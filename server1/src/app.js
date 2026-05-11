@@ -1,0 +1,87 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import { env } from './config/env.js';
+import healthRoutes from './routes/healthRoutes.js';
+import authRoutes from './routes/authRoutes.js';
+import profileRoutes from './routes/profileRoutes.js';
+import shopRoutes from './routes/shopRoutes.js';
+import sellerCompatRoutes from './routes/sellerCompatRoutes.js';
+import businessDetailsRoutes from './routes/businessDetailsRoutes.js';
+import sellerOrderRoutes from './routes/sellerOrderRoutes.js';
+import sellerBookingRoutes from './routes/sellerBookingRoutes.js';
+import productRoutes from './modules/product/product.routes.js';
+import servicesRoutes from './modules/services/services.routes.js';
+import priceInventoryManagementRoutes from './modules/priceInventoryManagement/priceInventoryManagement.index.js';
+import skuManagementRoutes from './modules/skuManagement/skuManagement.index.js';
+import pricePoliciesManagementRoutes from './modules/pricePoliciesManagement/pricePoliciesManagement.index.js';
+import reviewsRatingsRoutes from './modules/reviewsRatings/reviewsRatings.index.js';
+import {
+  inquiriesRoutes,
+  messagesRoutes,
+  notificationsRoutes
+} from './modules/communication/communication.index.js';
+import { errorHandler, notFoundHandler } from './shared/middleware/errorHandler.js';
+
+const app = express();
+
+const localDevOrigins = [
+  'http://localhost:5000',
+  'http://127.0.0.1:5000'
+];
+
+const allowedOrigins = Array.from(new Set([...(env.allowedOrigins || []), ...localDevOrigins]));
+
+app.use(helmet());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      try {
+        const parsedOrigin = new URL(origin);
+        const isLocalhost = parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1';
+        if (isLocalhost) {
+          return callback(null, true);
+        }
+      } catch {
+        // ignore malformed origin and continue to CORS rejection
+      }
+
+      if (env.nodeEnv !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error('CORS not allowed'));
+    },
+    credentials: true
+  })
+);
+app.use(express.json({ limit: '3mb' }));
+app.use(morgan('dev'));
+
+app.use('/api', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
+app.use('/api/shop', shopRoutes);
+app.use('/api/business-details', businessDetailsRoutes);
+app.use('/api/seller', sellerCompatRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/services', servicesRoutes);
+app.use('/api/price-inventory-management', priceInventoryManagementRoutes);
+app.use('/api/sku-management', skuManagementRoutes);
+app.use('/api/price-policies-management', pricePoliciesManagementRoutes);
+app.use('/api/reviews-ratings', reviewsRatingsRoutes);
+app.use('/api/messages', messagesRoutes);
+app.use('/api/notifications', notificationsRoutes);
+app.use('/api/inquiries', inquiriesRoutes);
+app.use('/api/seller/orders', sellerOrderRoutes);
+app.use('/api/seller/bookings', sellerBookingRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;

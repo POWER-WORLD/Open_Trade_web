@@ -1,0 +1,2450 @@
+{
+  "D:\\Working\\work3\\admin\\eslint.config.mjs": {
+    "mtime": 1777994930.6284213,
+    "hash": "dfa1f5f6a7037bf39dc510f30b180002"
+  },
+  "D:\\Working\\work3\\admin\\next-env.d.ts": {
+    "mtime": 1777995570.1910858,
+    "hash": "d0f8375ae1199dc7acd3977fc33b78b8"
+  },
+  "D:\\Working\\work3\\admin\\next.config.ts": {
+    "mtime": 1777994930.6777463,
+    "hash": "9b77af189a21a7a64e4bd7a426f64176"
+  },
+  "D:\\Working\\work3\\admin\\postcss.config.mjs": {
+    "mtime": 1777994930.6367195,
+    "hash": "239f3ebf717465dc636818a1a619398d"
+  },
+  "D:\\Working\\work3\\admin\\scripts\\next-server.mjs": {
+    "mtime": 1778160243.7857313,
+    "hash": "b637115eaf700ad962fb24778e431a9a"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\layout.tsx": {
+    "mtime": 1778074952.3882337,
+    "hash": "05670ed81d0a5b0c382b0a5cadea1db2"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\page.tsx": {
+    "mtime": 1778075222.6528065,
+    "hash": "fc80bf3d4a147deb309c9300de40aae2"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\(entities)\\buyers\\page.tsx": {
+    "mtime": 1778074449.5423121,
+    "hash": "dab116cf29658537820b697923cdf90a"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\(entities)\\products\\page.tsx": {
+    "mtime": 1778085014.0731132,
+    "hash": "a9a9cb5106522258e415525ad46152f1"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\(entities)\\providers\\page.tsx": {
+    "mtime": 1778082136.2138038,
+    "hash": "3577e6f38ce262b9d919c83cf7f0b232"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\(entities)\\sellers\\page.tsx": {
+    "mtime": 1778074449.5423121,
+    "hash": "99540ce8c6f0b68bb8f71c7559d7b190"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\(entities)\\services\\page.tsx": {
+    "mtime": 1778085014.07575,
+    "hash": "7a28f6fd4aa700f350ca2c3f3c3de55c"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\(entities)\\shops\\page.tsx": {
+    "mtime": 1778082136.2138038,
+    "hash": "7265917ab27d813fbdf7856bdee2c93e"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\(entities)\\users\\page.tsx": {
+    "mtime": 1778074449.5423121,
+    "hash": "81d2eeaf6e771e60620af9d728d30ac1"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\api\\admin\\users\\route.ts": {
+    "mtime": 1778160946.9482598,
+    "hash": "10dc5982b8ac94d26075e3e3d69b2eb3"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\api\\admin\\[resource]\\route.ts": {
+    "mtime": 1778160946.9675994,
+    "hash": "e308fbc77182dddd2fac78d1cef4229b"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\AppShell.tsx": {
+    "mtime": 1778075224.6698608,
+    "hash": "8562d0589351ecfe3bebf6e2ca0793ef"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\Sidebar.tsx": {
+    "mtime": 1778075226.6937332,
+    "hash": "716339f3be384700075fbb65aa84396a"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\admin\\AdminCatalogPage.tsx": {
+    "mtime": 1778085014.0731132,
+    "hash": "9a1d36bcda2a12339e9e606a0880fb0d"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\admin\\AdminDirectoryPage.tsx": {
+    "mtime": 1778156315.499453,
+    "hash": "ebdd804537b1cfd1706e488f227965ca"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\admin\\AdminMarketplacePage.tsx": {
+    "mtime": 1778084369.2418902,
+    "hash": "e0f1fa841af4b03f62c82496056716c9"
+  },
+  "D:\\Working\\work3\\api-tests\\messaging-notification-inquiry-test.ps1": {
+    "mtime": 1776097781.5596738,
+    "hash": "059cf3d086b122b9effbf05f5d294b68"
+  },
+  "D:\\Working\\work3\\api-tests\\server1-messaging-notification-inquiry-test.ps1": {
+    "mtime": 1776099664.760849,
+    "hash": "428f0652885ebbf70ef993d1770bdc2e"
+  },
+  "D:\\Working\\work3\\buyer2\\eslint.config.mjs": {
+    "mtime": 1773757596.057618,
+    "hash": "dfa1f5f6a7037bf39dc510f30b180002"
+  },
+  "D:\\Working\\work3\\buyer2\\next-env.d.ts": {
+    "mtime": 1775817101.5875857,
+    "hash": "739b2bb1ae3ad1b2dea03f10280cac4c"
+  },
+  "D:\\Working\\work3\\buyer2\\next.config.ts": {
+    "mtime": 1776175354.2374382,
+    "hash": "b35a201864903de55f7e334f261effd6"
+  },
+  "D:\\Working\\work3\\buyer2\\postcss.config.mjs": {
+    "mtime": 1773757596.0684369,
+    "hash": "239f3ebf717465dc636818a1a619398d"
+  },
+  "D:\\Working\\work3\\buyer2\\scripts\\next-server.mjs": {
+    "mtime": 1778160243.7857313,
+    "hash": "b637115eaf700ad962fb24778e431a9a"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\layout.tsx": {
+    "mtime": 1777892222.0677128,
+    "hash": "b6e87ced52f9b2e014b64cdad52009df"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(auth)\\layout.tsx": {
+    "mtime": 1775654997.5180056,
+    "hash": "c6cc892f73c1dc28dd3ba82cb928adda"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(auth)\\login\\page.tsx": {
+    "mtime": 1775750367.8383908,
+    "hash": "7862030df9d3636d21005ae1eaf50abe"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(auth)\\signup\\page.tsx": {
+    "mtime": 1775734306.3274825,
+    "hash": "71fec30739676698ad6db3502caa0e2e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\layout.tsx": {
+    "mtime": 1776091758.9767191,
+    "hash": "d6be0240fb3271b35250888d75fa3386"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\loading.tsx": {
+    "mtime": 1775904402.856775,
+    "hash": "da09f9a5554b17c5e33e3028dd8eae26"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\page.tsx": {
+    "mtime": 1775741484.444452,
+    "hash": "ac9da85d9bea22854c65d227d6dca30d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\addresses\\page.tsx": {
+    "mtime": 1775751083.4870472,
+    "hash": "5a23480a3e496f1e8bca3a383182d0e8"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\bookings\\page.tsx": {
+    "mtime": 1776430966.1123106,
+    "hash": "4d43c0531544558606054c881de0d79e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\cart\\page.tsx": {
+    "mtime": 1778169467.3199365,
+    "hash": "e39d879d6d7bf42c27a0d6704c7d16c0"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\checkout\\page.tsx": {
+    "mtime": 1778168477.304445,
+    "hash": "877f43193bdc7f2c2dadb6ffa4f64398"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\deals\\page.tsx": {
+    "mtime": 1775481300.0752487,
+    "hash": "f1b8301ba0c03cb559fd98218525925c"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\featured\\page.tsx": {
+    "mtime": 1775402546.6281543,
+    "hash": "f0515f23314cd809fc47297be07af955"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\inquiries\\page.tsx": {
+    "mtime": 1776173252.7401135,
+    "hash": "69cd6e8ec8e966e1270960c3bc39b7b6"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\messages\\page.tsx": {
+    "mtime": 1776255051.4473343,
+    "hash": "a5d593b2e2a70b3271bbcf1f2ea7b386"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\new\\page.tsx": {
+    "mtime": 1775488397.4276156,
+    "hash": "d0cac4e6bc5087c04947bccb91b5f16b"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\notifications\\page.tsx": {
+    "mtime": 1776091758.9789102,
+    "hash": "ebf9af6fa7da57fd7a56117e04c8cca5"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\orders\\page.tsx": {
+    "mtime": 1778168640.5354247,
+    "hash": "d678d272a9dee1115724da61ba701706"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\product\\[id]\\page.tsx": {
+    "mtime": 1775565921.6930237,
+    "hash": "ece4dbd94a8bd44eb787ae1eb5c3bb81"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\products\\page.tsx": {
+    "mtime": 1773912349.095477,
+    "hash": "4a3088c3082006118305901415431deb"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\profile\\page.tsx": {
+    "mtime": 1775750367.8383908,
+    "hash": "709969d855c3a0040892d7200eee73a5"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\provider\\[slug]\\page.tsx": {
+    "mtime": 1775565921.6930237,
+    "hash": "e1e5a3c99a38145a6c6dab6e3a4fcba6"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\providers\\page.tsx": {
+    "mtime": 1773842520.599647,
+    "hash": "14b3071cca70f965e47723125cb4c467"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\reviews\\page.tsx": {
+    "mtime": 1777892143.4654381,
+    "hash": "33da712554b90b0afd83a844367b7150"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\service\\[id]\\page.tsx": {
+    "mtime": 1775565921.6930237,
+    "hash": "3d1661c25900cf78f5c18c7bfb3b34f0"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\service\\[id]\\book\\page.tsx": {
+    "mtime": 1776430964.0951998,
+    "hash": "9bcd32d2bfcebc3d046b071f5a05c319"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\services\\page.tsx": {
+    "mtime": 1773914810.0288463,
+    "hash": "ed24b4c925752750f3da01a9c8b148c2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\settings\\page.tsx": {
+    "mtime": 1775750367.8403966,
+    "hash": "1d1d03b4bd196f51e9c384b08e26ad8c"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\shop\\[slug]\\loading.tsx": {
+    "mtime": 1775219435.3665273,
+    "hash": "cfdd12b14410929f540cda240e845a86"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\shop\\[slug]\\page.tsx": {
+    "mtime": 1775565921.6930237,
+    "hash": "0f0e88a40f0e81410c69f58bb5870bb5"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\shop\\[slug]\\[productId]\\page.tsx": {
+    "mtime": 1775565921.6930237,
+    "hash": "ac88c5fcc9eb798b9f948b2151051fb6"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\shops\\page.tsx": {
+    "mtime": 1773836702.6953566,
+    "hash": "34b091f4a3e41e65879cbe504c5775a2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\(shop)\\wishlist\\page.tsx": {
+    "mtime": 1775751083.4870472,
+    "hash": "c11bcaf45cbbc3778666a61cbbe0d93d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\app\\(main)\\dashboard\\page.tsx": {
+    "mtime": 1775904402.856775,
+    "hash": "6aca4552c6e975e9ec6a5bef482deb0e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\account\\AccountPageShell.tsx": {
+    "mtime": 1776091758.9789102,
+    "hash": "6bd3f5df9592b507cf44ccc2c5088f1e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\account\\AddressManager.tsx": {
+    "mtime": 1775841360.2407138,
+    "hash": "fec0d789d071880ed2b3c1b8051b4368"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\account\\cardForBoth.tsx": {
+    "mtime": 1775752276.5165436,
+    "hash": "49b54ab00dfe76f08162991616723f32"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\account\\CartManager.tsx": {
+    "mtime": 1775750367.8403966,
+    "hash": "3d4f6b8fb8b86f64062b035dfed3d8b3"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\account\\WatchlistManager.tsx": {
+    "mtime": 1775750367.8403966,
+    "hash": "4ab91e7d49c232d772165d1b58c51130"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\auth\\RequireAuth.tsx": {
+    "mtime": 1775740197.263283,
+    "hash": "84217c79717cac355b375aac759771ca"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\dashboard\\DashboardLayout.tsx": {
+    "mtime": 1773837541.7444208,
+    "hash": "e8dc1d63f02e86f8ba847cd599dbc6b5"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\deals\\dealsFilterTypes.ts": {
+    "mtime": 1775482558.1261315,
+    "hash": "263bd112909670225d518a403b4ac596"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\deals\\DealsOnProducts.tsx": {
+    "mtime": 1775568427.0921574,
+    "hash": "380d496319f227de794276b0f60b6fa2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\deals\\DealsOnServices.tsx": {
+    "mtime": 1775904402.8613732,
+    "hash": "c9fc0d0b1f93e69ab89f9f7ba6e12f60"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\deals\\DealsShell.tsx": {
+    "mtime": 1775644967.6544385,
+    "hash": "e6c3c30fc3d8062bb46198e73c1de7a5"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\featured\\FeaturedProducts.tsx": {
+    "mtime": 1775565921.6930237,
+    "hash": "0b774f2d68300232402d39fd87fb18c3"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\featured\\FeaturedProviders.tsx": {
+    "mtime": 1775904402.8617556,
+    "hash": "a17b97746a3f020e1231e24164afa95f"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\featured\\FeaturedSection.tsx": {
+    "mtime": 1775568427.0941696,
+    "hash": "d685cf25200720112dd818f6d8bad125"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\featured\\featuredSelection.ts": {
+    "mtime": 1775403905.2553627,
+    "hash": "72c4c9db0f66a57c41a38c26dac67193"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\featured\\FeaturedServices.tsx": {
+    "mtime": 1775904402.8605497,
+    "hash": "b1d093f2bca01aee70a98975855db781"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\featured\\FeaturedShell.tsx": {
+    "mtime": 1775644959.8485892,
+    "hash": "50274bb5b55d3cde5db6f276afcab9f3"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\featured\\FeaturedShop.tsx": {
+    "mtime": 1775904402.8617556,
+    "hash": "73fe36b2955207b4838f412274c8570d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\footer\\Footer.tsx": {
+    "mtime": 1775569988.0040662,
+    "hash": "d88d625f15f6e9918b7d29f56e6005c7"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\footer\\FooterBottom.tsx": {
+    "mtime": 1775569988.0040662,
+    "hash": "a5889984e412a654aaf405cac699db0d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\footer\\FooterLinks.tsx": {
+    "mtime": 1775738643.2182574,
+    "hash": "bd06de6c0854bd03bf55c3b333703d9a"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\hero\\HeroBannerShell.tsx": {
+    "mtime": 1774971425.7760499,
+    "hash": "0265c5de2c1e817f986476c9bcb11f8d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\main\\MainAreaShell.tsx": {
+    "mtime": 1775569988.0040662,
+    "hash": "07d38a7028fce59e1575689288592905"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\main\\MainSectionCards.tsx": {
+    "mtime": 1775568427.0941696,
+    "hash": "2e7283782d54250f85afb457c8d45edb"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\main\\MainSectionFooter.tsx": {
+    "mtime": 1775136641.724904,
+    "hash": "6c2a35d82e8a27c75892f4a7551ce5be"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\main\\MainSectionHeader.tsx": {
+    "mtime": 1775136641.724904,
+    "hash": "f42010494b1724a345758f44eea2df53"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\main\\MainSectionShell.tsx": {
+    "mtime": 1775569988.0040662,
+    "hash": "63e6b1e33dd93f34fd9566de7e4fc471"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\navbar\\NavbarAsSidebar.tsx": {
+    "mtime": 1777892392.8694057,
+    "hash": "8cae33a60de51a6ed769e9da0371441f"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\navbar\\navbarCategoryData.ts": {
+    "mtime": 1775132618.6728559,
+    "hash": "fcb006c576587ef4475d2997f0969b07"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\navbar\\NavbarRowFour.tsx": {
+    "mtime": 1775746298.5110292,
+    "hash": "7d4d302906fcd6fbdd68784cb26d2cbe"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\navbar\\NavbarRowThree.tsx": {
+    "mtime": 1775645831.7842705,
+    "hash": "c046bbce690fbd6c334af5f01a983582"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\navbar\\NavbarRowTwo.tsx": {
+    "mtime": 1776086329.9302862,
+    "hash": "79b4220ad747958e123efef50acea725"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\navbar\\NavbarShell.tsx": {
+    "mtime": 1775746298.5110292,
+    "hash": "add4fb7dd83e314e44de3e69bb866419"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\new\\newFilterTypes.ts": {
+    "mtime": 1775489330.5549724,
+    "hash": "d7ca25dec784988387decae1f74d6418"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\new\\NewProducts.tsx": {
+    "mtime": 1775568427.0941696,
+    "hash": "e9c0aed256c9b395f49c9d00e25fd349"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\new\\NewServices.tsx": {
+    "mtime": 1775904402.8613732,
+    "hash": "b232f37088ca2cba2ce25b268179f86f"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\new\\NewThingsShell.tsx": {
+    "mtime": 1775644976.022106,
+    "hash": "beb4053c8f3f1f8eda5773cd5f501935"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\product\\IndividualProductShell.tsx": {
+    "mtime": 1778166492.427606,
+    "hash": "2945feff331eba225895c151bd228762"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\provider\\IndividualProviderShell.tsx": {
+    "mtime": 1775904402.8605497,
+    "hash": "bb428c85a6a944f59d2ad8b3d8a66713"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\service\\IndividualServiceShell.tsx": {
+    "mtime": 1778169452.6684134,
+    "hash": "4b03a3b7901aa4321ad8b308ed1a8702"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\shop\\IndividualShopShell.tsx": {
+    "mtime": 1775575960.294488,
+    "hash": "2c8f1df47b187f7903e08111dd4c2ae2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\sidebar\\IndividualServiceProviderSidebar.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "02cc989b635375ce99f8870309081ecf"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\sidebar\\IndividualShopSidebar.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "624f04cff25f924316dc18e9ae971bbe"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\sidebar\\SidebarHeader.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "c67ca1f4f8f34a29ff0e6da5b75ac56d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\sidebar\\SidebarItem.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "050bece02d07046c8d59285fca9c9829"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\sidebar\\SidebarSection.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "27f2727620c445e81b622ada5e1f8f17"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\sidebar\\SidebarShell.tsx": {
+    "mtime": 1775569512.8746388,
+    "hash": "479fee074c03bb49b8c7c8c32937c8b2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\sidebar\\SidebarToggle.tsx": {
+    "mtime": 1773761506.0825953,
+    "hash": "61427ef46aeccbf597404e995765434f"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\site\\MainSiteShell.tsx": {
+    "mtime": 1775904402.8594139,
+    "hash": "e3243bff79e67e65c48211fbc72dcbb8"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\layout\\trending\\TrendingShell.tsx": {
+    "mtime": 1775904402.8594139,
+    "hash": "6d773564e4e03b578e530016a133c7e2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\product\\ProductActions.tsx": {
+    "mtime": 1775049819.7611425,
+    "hash": "d78944e4eba3a1bec57440469df319e1"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\product\\ProductGallery.tsx": {
+    "mtime": 1775493998.0295722,
+    "hash": "5244b0fd159558da93d2a9caefc5351c"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\product\\ProductInfo.tsx": {
+    "mtime": 1775049819.7614503,
+    "hash": "c456b7b3a3ddf03c0101daa26dd20fcf"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\product\\ProductReviews.tsx": {
+    "mtime": 1775049819.7614503,
+    "hash": "3f73d83ec183ec89e66c964647459a86"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\product\\ProductSellerInfo.tsx": {
+    "mtime": 1775049819.7614503,
+    "hash": "41c61fc206a68455e35a724da7693232"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\product\\ProductTabs.tsx": {
+    "mtime": 1775049819.7614503,
+    "hash": "1d60bd44bd48e9dea2cb57b371e77674"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceActions.tsx": {
+    "mtime": 1775135062.9684365,
+    "hash": "b25dc6a1080539ec903a3cb5533a67e2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceAvailability.tsx": {
+    "mtime": 1775135062.9684365,
+    "hash": "e185ea2ca036c8bb2a7a152809de6a35"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceBookingModal.tsx": {
+    "mtime": 1778169434.1043072,
+    "hash": "699087f197fdbaef73d40eca390d012f"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceDetailsTabs.tsx": {
+    "mtime": 1775135062.9684365,
+    "hash": "c7457ca3b13ebe381296228975b17964"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceInfo.tsx": {
+    "mtime": 1775135062.9684365,
+    "hash": "885eac463cb07b4297dec1e23ac84694"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceMedia.tsx": {
+    "mtime": 1775493998.0295722,
+    "hash": "83decba4f6c4b12c4c22512ffbf7be08"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServicePackages.tsx": {
+    "mtime": 1775135062.9684365,
+    "hash": "8a1d9263d16b803524605bd2803b57c2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceProviderInfo.tsx": {
+    "mtime": 1775135062.9684365,
+    "hash": "3a1fb7a4fb541e6bc2d80b191937400e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\service\\ServiceReviews.tsx": {
+    "mtime": 1775135062.9693525,
+    "hash": "cf58d338bdb51fbadd9365c41fa09183"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\shared\\Breadcrumbs.tsx": {
+    "mtime": 1774870316.2839587,
+    "hash": "f31abd46e1116edaa3b49e42955abc61"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\shared\\FilterBar.tsx": {
+    "mtime": 1775136641.724904,
+    "hash": "1bd2ee482ee025580522748259197eea"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\shared\\Pagination.tsx": {
+    "mtime": 1775136641.724904,
+    "hash": "8588124160417146a205f9e5dc183f29"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\ui\\CardWrapper.tsx": {
+    "mtime": 1775566908.0455775,
+    "hash": "56ef79cd83ceee46473ef7b35964de77"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\ui\\RatingBreakdown.tsx": {
+    "mtime": 1777892000.5940852,
+    "hash": "faf42447604216fddaec168ce26843cc"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\ui\\RatingStars.tsx": {
+    "mtime": 1773760778.175966,
+    "hash": "990ec04b746692f1d6c518f2547b0869"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\ui\\ResponseAlert.tsx": {
+    "mtime": 1775754291.3913808,
+    "hash": "23810a0db0d7e23276abf08f38bf4675"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\ui\\StarRatingDisplay.tsx": {
+    "mtime": 1777891998.5774293,
+    "hash": "0f08dcbccdbcbc56de44c6eff723cace"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\components\\ui\\StarRatingInput.tsx": {
+    "mtime": 1777891994.9624076,
+    "hash": "8ca3a32fc56274bc8767d48974be5309"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\constants\\cardLayout.ts": {
+    "mtime": 1775645144.3798857,
+    "hash": "ae6d9cfe20a1fe2d8351346f3da729cd"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\contexts\\AuthContext.tsx": {
+    "mtime": 1776173252.737931,
+    "hash": "7b88cdc22c70f8054537c8554e250a00"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\home\\components\\DefaultHeroBanner.tsx": {
+    "mtime": 1775740197.263283,
+    "hash": "734f7a7bfeb7538714ee00d8ce613736"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\home\\components\\IndividualShopProviderBanner.tsx": {
+    "mtime": 1776255825.3209126,
+    "hash": "606cc096ab382b337679998e31a4ff35"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\home\\constants\\detailFieldMap.ts": {
+    "mtime": 1774865343.2506843,
+    "hash": "df066b926b29ede96de1e14029d98b99"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\products\\components\\ProductCard.tsx": {
+    "mtime": 1776341278.2912314,
+    "hash": "6ab4f49ec3130968f573e4c3f51239fa"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\products\\components\\ProductSidebar.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "4bd12661842c7f553c65fa11b1ecdffc"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\providers\\components\\ServiceProvidersCard.tsx": {
+    "mtime": 1776341342.1307945,
+    "hash": "17fa85be8f793ded7011d0d967df9807"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\providers\\components\\ServiceProvidersSidebar.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "d9d82eca42824c9f57331d1d3edf20f6"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\reviews\\api\\reviewApi.ts": {
+    "mtime": 1777892021.3261404,
+    "hash": "b10981b7c590ab3fd93bde1819c79459"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\reviews\\components\\EntityReviewsSection.tsx": {
+    "mtime": 1777986373.150258,
+    "hash": "1aa9c84694d5599531f71f7a8239e64f"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\reviews\\components\\ReviewCard.tsx": {
+    "mtime": 1777892066.2152815,
+    "hash": "f9ad44d4199e9dae487fcef8cee13fc7"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\reviews\\components\\ReviewForm.tsx": {
+    "mtime": 1777892038.0675242,
+    "hash": "22f6cb384d6915749594fd39b5c354c1"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\reviews\\components\\ReviewsList.tsx": {
+    "mtime": 1777892085.3854015,
+    "hash": "1b085cce1e4ba113eab4837ce8e3e6d2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\services\\components\\ServicesCard.tsx": {
+    "mtime": 1776341340.1162233,
+    "hash": "bbffadb64ba62f4118068e4479edc4a3"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\services\\components\\ServicesSidebar.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "ea3dd6dd95447104d88ec92213b7d5e2"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\shop\\components\\ShopCard.tsx": {
+    "mtime": 1776341336.7788765,
+    "hash": "1866a1801fd368bf3eb1bda21efb01b7"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\features\\shop\\components\\ShopSidebar.tsx": {
+    "mtime": 1775569512.8847337,
+    "hash": "4308462650e9d18cacad01e0abb8448d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\hooks\\useMainSection.ts": {
+    "mtime": 1775220331.761885,
+    "hash": "8938b002e58e8f42918338e3aba5152a"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\hooks\\useProductDetail.ts": {
+    "mtime": 1775914282.7751925,
+    "hash": "e6205ebd48afecb262e50e817ba7525d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\hooks\\useServiceDetail.ts": {
+    "mtime": 1775914282.7762606,
+    "hash": "41aaf3d9f33a10dd40524193ad0ce993"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\lib\\marketplaceApi.ts": {
+    "mtime": 1778160946.9691684,
+    "hash": "f6a5f2464b4656c8a2157a1008e719fe"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\lib\\productData.ts": {
+    "mtime": 1775904402.8528056,
+    "hash": "11195afcb85157ce13b678e096c501a4"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\lib\\providerData.ts": {
+    "mtime": 1775904402.856775,
+    "hash": "e52fba21949cfe4f1dabe393a9bf90ab"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\lib\\serviceData.ts": {
+    "mtime": 1775904402.856775,
+    "hash": "484aa493d9edc9e9278a98f32392ba7a"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\lib\\shopData.ts": {
+    "mtime": 1775904402.8528056,
+    "hash": "95140390a3695120aadeaafd47336f6e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\services\\api.js": {
+    "mtime": 1778166478.9227755,
+    "hash": "187b1e6590d78c4e3f02aeb19c01a6a4"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\services\\apiClient.js": {
+    "mtime": 1778160946.9691684,
+    "hash": "5d41b22f1487166a279be172f9f35215"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\services\\auth.js": {
+    "mtime": 1776091758.9767191,
+    "hash": "6cec66b2ebb3bbfe172b2c2f7c9e61c3"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\services\\cloudinaryUpload.ts": {
+    "mtime": 1776175354.2374382,
+    "hash": "fabff341904e907992894eecae0fa844"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\services\\communicationService.js": {
+    "mtime": 1776091758.9767191,
+    "hash": "6622fb8d80a51f840b910ea048681e1e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\services\\socketClient.js": {
+    "mtime": 1778160946.9691684,
+    "hash": "61a09908e89532593d3f3279d9918f8d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\store\\marketplaceCategoryContext.tsx": {
+    "mtime": 1775395222.4978917,
+    "hash": "ccb38009eaf9ab0d9441bc23fc777b9e"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\types\\account.ts": {
+    "mtime": 1775841360.2407138,
+    "hash": "fe6af581c5dc64910fc51eb539ca770c"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\types\\global.d.ts": {
+    "mtime": 1775655064.9748569,
+    "hash": "4246c4062b26bfa0a4656a63e7594457"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\types\\product.ts": {
+    "mtime": 1775986926.5599937,
+    "hash": "6dd16c25de84992d16034230f06542ab"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\types\\provider.ts": {
+    "mtime": 1775986926.5599937,
+    "hash": "58085528fea1bb828bb5b3b9e4a0bd7d"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\types\\service.ts": {
+    "mtime": 1775986926.5599937,
+    "hash": "9b7a3066388d982d7244e7fa09dc9e08"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\types\\shop.ts": {
+    "mtime": 1775986926.5599937,
+    "hash": "0c4be8bd134248f8f02f6e4bfefd9e3f"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\utils\\detailRoutes.ts": {
+    "mtime": 1775565921.6906765,
+    "hash": "91cdfac04eb65e394f51e4d6ff42dbc9"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\utils\\imageSource.ts": {
+    "mtime": 1775923381.1328626,
+    "hash": "f14610d811b394b87b4273d60c519505"
+  },
+  "D:\\Working\\work3\\buyer2\\src\\utils\\navbarCategoryFilter.ts": {
+    "mtime": 1775395222.4978917,
+    "hash": "086bab8d6040217befe76e12f27171bf"
+  },
+  "D:\\Working\\work3\\deliver4\\vite.config.js": {
+    "mtime": 1778160243.777696,
+    "hash": "1dc5dd042c108e32f58381134f099260"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\App.jsx": {
+    "mtime": 1777986373.1491935,
+    "hash": "474dceab3b22764649019f93fe273902"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\main.jsx": {
+    "mtime": 1777986373.1491935,
+    "hash": "109e3df51d4bfe57180f11079c34e3c4"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\components\\GraphifyModal.jsx": {
+    "mtime": 1777986373.1491935,
+    "hash": "88a7ad65bada15a7924bd95f365f0fd6"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\components\\StatusBadge.jsx": {
+    "mtime": 1777986373.1491935,
+    "hash": "efe6f540ac1ea6597c35d8e9f33f7b01"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\components\\TaskCard.jsx": {
+    "mtime": 1777986373.1491935,
+    "hash": "043d1d1b654f3a6a48c8bddb561b857a"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\pages\\DashboardPage.jsx": {
+    "mtime": 1777989371.7441213,
+    "hash": "73835b5d91021a31dded68870405baf2"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\pages\\LoginPage.jsx": {
+    "mtime": 1777986373.1497533,
+    "hash": "918e3c10b87b7c0d6bc46aec3c722501"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\pages\\TaskDetailPage.jsx": {
+    "mtime": 1777989369.6513906,
+    "hash": "32856d6166bd5e2a3e3071e00a2318ce"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\services\\api.js": {
+    "mtime": 1778160946.9691684,
+    "hash": "d091fade7eebce3d8fa945d4b6c949b3"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\state\\AuthContext.jsx": {
+    "mtime": 1777986373.1491935,
+    "hash": "64d124aa6b7957003b868a02cc7f7193"
+  },
+  "D:\\Working\\work3\\deliver4\\src\\utils\\format.js": {
+    "mtime": 1777986373.1491935,
+    "hash": "4b7641082df7b6403fbf3067896c7f25"
+  },
+  "D:\\Working\\work3\\seller1\\next-env.d.ts": {
+    "mtime": 1778426505.7659433,
+    "hash": "45607135041ddca1b2b79d64372c04cf"
+  },
+  "D:\\Working\\work3\\seller1\\next.config.ts": {
+    "mtime": 1778351711.9600008,
+    "hash": "53254613cff86cb2bb1e1391b27bf864"
+  },
+  "D:\\Working\\work3\\seller1\\postcss.config.js": {
+    "mtime": 1770988279.0033722,
+    "hash": "ebb08c590491dc33e287ab07fa0bf729"
+  },
+  "D:\\Working\\work3\\seller1\\tailwind.config.js": {
+    "mtime": 1778245454.3740623,
+    "hash": "cc8a5853cfb996649dfb5e7fbc798ec7"
+  },
+  "D:\\Working\\work3\\seller1\\scripts\\next-server.mjs": {
+    "mtime": 1778245454.3828447,
+    "hash": "b637115eaf700ad962fb24778e431a9a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\App.tsx": {
+    "mtime": 1778331069.7768607,
+    "hash": "6b1778a41882a682537030dc5f14d0ba"
+  },
+  "D:\\Working\\work3\\seller1\\src\\app\\layout.tsx": {
+    "mtime": 1778245454.3828447,
+    "hash": "da2598b185542ecddb75276b99dc0ec0"
+  },
+  "D:\\Working\\work3\\seller1\\src\\app\\[[...slug]]\\page.tsx": {
+    "mtime": 1778311143.6366146,
+    "hash": "bbaad27398cda03540721177c78c07d9"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\CallToAction.tsx": {
+    "mtime": 1778331707.669942,
+    "hash": "20bf7514e3cb029acd3ce2d76fc6ef89"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\DynamicSellerDashboard.tsx": {
+    "mtime": 1778332035.2493436,
+    "hash": "de32c6abb0761dd51a4991cb815a506e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\HeroImage.tsx": {
+    "mtime": 1778331710.054192,
+    "hash": "eb4c51311768c1dcceb689122f89e1af"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\LegacySellerApp.tsx": {
+    "mtime": 1778342710.1224668,
+    "hash": "f58652ca7718067703cf673c8d0c4d20"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\OTPVerification.tsx": {
+    "mtime": 1778248603.1047778,
+    "hash": "c0e0161d9c6d6e5c786610185255f661"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ProtectedRoute.tsx": {
+    "mtime": 1778248603.1047778,
+    "hash": "c6d981141eecc4b9c3b61aa80399d566"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ScrollToTop.tsx": {
+    "mtime": 1778331713.5375652,
+    "hash": "0bf1e3836a5de3f98c8e19e0df701816"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\WelcomeMessage.tsx": {
+    "mtime": 1778331715.9249275,
+    "hash": "6b0625a68605fb862a6f7e1a0f88b2c9"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\bookings\\BookingDetailsPage.tsx": {
+    "mtime": 1778250186.6396558,
+    "hash": "0661a5712196bfbe4b0d6ecea653ab9a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\bookings\\BookingsPage.tsx": {
+    "mtime": 1778250186.6396558,
+    "hash": "a9b2288d04b15de3cc3e208142f572c5"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\common\\DataTable.tsx": {
+    "mtime": 1778332009.606142,
+    "hash": "c54470f55ccd2a47075dbd7286018417"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\common\\RatingStars.tsx": {
+    "mtime": 1778331735.316972,
+    "hash": "8a91646a5d2629311406dc091670cd04"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\common\\StatusBadge.tsx": {
+    "mtime": 1778331737.346122,
+    "hash": "95873cd3fd6849301e57b37b84f92f7d"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\dashboard\\DashboardContent.tsx": {
+    "mtime": 1778249407.1244698,
+    "hash": "7db433881081a539348d2d2584fc504a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\dashboard\\VerificationBanner.tsx": {
+    "mtime": 1778343296.2340913,
+    "hash": "9b8a168e4c714b05b35f14f8c9033187"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\forms\\SellerLoginForm.tsx": {
+    "mtime": 1778248129.512152,
+    "hash": "687a40beadd696fcfcced8e7d4456b7b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\forms\\SellerRegistrationForm.backup.tsx": {
+    "mtime": 1778332161.0224104,
+    "hash": "680639e27b7e355f309cad0ab476461d"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\forms\\SellerRegistrationForm.tsx": {
+    "mtime": 1778248603.1047778,
+    "hash": "73186c71adbeabf35d986507090c7c3e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\layout\\DynamicSidebar.tsx": {
+    "mtime": 1778331918.3042555,
+    "hash": "28d1787941a8e1bec84f316a9d782b75"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\layout\\MainContent.tsx": {
+    "mtime": 1778331876.3359041,
+    "hash": "332f5a7502b2a702a7c6e4970f6c5f5d"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\layout\\Navbar.tsx": {
+    "mtime": 1778331898.8160148,
+    "hash": "d15e48263498787ac7bd9ea2aa76073a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\layout\\SellerLayout.tsx": {
+    "mtime": 1778342706.881386,
+    "hash": "e34f5202efe0d7f19554019f03dd2234"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\layout\\SidebarMenu.tsx": {
+    "mtime": 1778331856.5546553,
+    "hash": "52f4d850bccea1ba6168aa22c29aeab6"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\layout\\SidebarSection.tsx": {
+    "mtime": 1778331874.3125415,
+    "hash": "33e66403d80c3b29cc02f2dbdbbf8bcc"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\notifications\\NotificationsPage.tsx": {
+    "mtime": 1778342719.8843489,
+    "hash": "45babc60845d0cfb43533f3667c397b7"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddB2BSupplierProductPage.tsx": {
+    "mtime": 1778309446.7151382,
+    "hash": "1f2657dca48457d24742db629b758a87"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddBeautyProductPage.tsx": {
+    "mtime": 1778307784.366763,
+    "hash": "75d64315f99e4534358858fa9b2d85b3"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddBooksProductPage.tsx": {
+    "mtime": 1778307321.0999746,
+    "hash": "83ed1c324d4139f5d65bcf347b3e10ec"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddBrandStoreProductPage.tsx": {
+    "mtime": 1778309023.017665,
+    "hash": "94d74bef64ea14165017ad7f482a1087"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddBulkDistributorProductPage.tsx": {
+    "mtime": 1778309446.7151382,
+    "hash": "fddf1b4b937abfb9bec325c943ffdb2a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddConsumerGoodsManufacturingProductPage.tsx": {
+    "mtime": 1778309023.017665,
+    "hash": "ad0420e529078f185cf1e9b7751497d4"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddCoursesProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "f48f93190c47f532e00730c0158f3594"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddCustomManufacturingProductPage.tsx": {
+    "mtime": 1778309446.7127137,
+    "hash": "de6ad75f4265bb89d61543e8530b5325"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddD2CBrandProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "845f2dde5e2ed9e6011fceba7e59cb17"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddDigitalContentProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "7532b3b6b1348dccd1caa4f9322fd272"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddDomesticDropshipperProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "defd130b03e684cd9facd123970fa82b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddEbooksProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "d905a5ed80a69a02b3b0a2a10b1ae224"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddElectronicsProductPage.tsx": {
+    "mtime": 1778252390.3769114,
+    "hash": "6bd5ff6c5758694086f778043f3fabc9"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddFashionProductPage.tsx": {
+    "mtime": 1778342769.5036106,
+    "hash": "618426b67365f654ffa0464df8e2bd9b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddFranchiseStoreProductPage.tsx": {
+    "mtime": 1778309023.017665,
+    "hash": "9e865c53529efb13c31c9d11f564b3a7"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddGlobalTraderProductPage.tsx": {
+    "mtime": 1778309446.7157571,
+    "hash": "04b572bd3856e1e6222af63ea7b806d0"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddHandmadeProductPage.tsx": {
+    "mtime": 1778308495.9967873,
+    "hash": "b1ace4586fe357a90726ded608c994b6"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddHomeDecorProductPage.tsx": {
+    "mtime": 1778307012.8328712,
+    "hash": "c02ef83e9512de55d1c827c835512679"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddIndustrialManufacturingProductPage.tsx": {
+    "mtime": 1778309023.017665,
+    "hash": "30f629ca2db80c96c0f5ef78f888fd06"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddInternationalDropshipperProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "184750bdbc0242f25e16c97f4de3251a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddInternationalExporterProductPage.tsx": {
+    "mtime": 1778309446.7151382,
+    "hash": "750d5b839001fd60ce606c5762897be1"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddInternationalImporterProductPage.tsx": {
+    "mtime": 1778309446.7151382,
+    "hash": "60c1e63e9a5f0fdc7290813d0885b578"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddMultiCategoryProductPage.tsx": {
+    "mtime": 1778308495.9967873,
+    "hash": "5149f67536a4df07265aca43bad542f8"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddMultiSupplierDropshippingProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "797a4ac5bc7222e9894f77ebb234a2be"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddNationalDistributorProductPage.tsx": {
+    "mtime": 1778309446.7151382,
+    "hash": "b96264c1170a5c195402a3833f2de0f6"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddOwnBrandProductPage.tsx": {
+    "mtime": 1778309446.7157571,
+    "hash": "6ec2f86261d0d8e69e772b27fa6308ae"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddPrivateBrandProductionProductPage.tsx": {
+    "mtime": 1778309446.7127137,
+    "hash": "9f6cac450d2a81b8acda0a465ed74524"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddRebrandedProductsPage.tsx": {
+    "mtime": 1778309446.7157571,
+    "hash": "7b4036e14e3313f3d312b3a517fc61bf"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddRegionalDistributorProductPage.tsx": {
+    "mtime": 1778309446.7151382,
+    "hash": "eb56865342ebac93b01c56b30a686d49"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddSoftwareProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "a7037bfb0840db9e6efbc4fdfa058450"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddSpecialtyStoreProductPage.tsx": {
+    "mtime": 1778308495.9967873,
+    "hash": "756f76dc14595487895948c5cfa9bce1"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddSportsProductPage.tsx": {
+    "mtime": 1778307881.7537966,
+    "hash": "7b8aa2f266896783d5f8fa3b7f14d170"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddSupermarketProductPage.tsx": {
+    "mtime": 1778309023.017665,
+    "hash": "1b5383d1b35a222c8a0acf3aeaf48dea"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddTemplatesProductPage.tsx": {
+    "mtime": 1778309739.5566716,
+    "hash": "d26619f82d65684e8a6a7676da21678b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\productmanagement\\addproductpages\\AddWhiteLabelProductPage.tsx": {
+    "mtime": 1778309446.7127137,
+    "hash": "eb262764ce34a76911cea348b2a8f6c9"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddAccountingServicesPage.tsx": {
+    "mtime": 1778328907.1547496,
+    "hash": "b27e66545921d22f4b1ecd916c3b7f37"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddAppDevelopmentServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "464fa97016fb8ca8127725a8f7a4d5a1"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddArchitectureServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "b411762af9c7ba8bc42b13709ee88235"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddAutomotiveServicesPage.tsx": {
+    "mtime": 1778310047.997269,
+    "hash": "933ea43a593f50e452cd3a057734d6b7"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddBPOServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "00910d139524cdd0efee5f8f5e4b6d3a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddBusinessConsultingServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "9a8e82d76a366c48e2ad676f6daa8c7e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddCloudServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "c6b8fe99958159e879015561103e4d3a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddCoachingServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "c151570cabf75f127da9a544b7714a75"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddConsultingServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "69fa73a3e843d803daacc0f366878a45"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddContentWritingServicesPage.tsx": {
+    "mtime": 1778328907.1660097,
+    "hash": "a4efccd2fee9c1ccf5cf393c9dd7bc8e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddDesignAgencyServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "09c489b435afab7c2ed1192a2e9adba5"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddDevelopmentAgencyServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "04e88dc0fd308b97e1888eef048c0a51"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddDigitalMarketingServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "3eee292cf2430165f64d32644045e86c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddEventManagementAgencyServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "1e10462937943a877e60e15042913c2f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddFinancialConsultingServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "a97d1ad4119f02e473478e70b3dc1032"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddGraphicDesignServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "80dd335b4ee3ba376b53f3981abff22a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddHealthcareServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "f8ee7d1fddfde38aad332d2ba4b86b94"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddHomeServicesPage.tsx": {
+    "mtime": 1778310047.997269,
+    "hash": "bc6d461f404bc3db6173d1a98ab4d010"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddITInfrastructureServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "eb36c87595fc517e2a31e3fc5b397ff2"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddITSupportServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "9ae0655a626dfa780dcf09ffd773f576"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddLegalServicesPage.tsx": {
+    "mtime": 1778328907.1706438,
+    "hash": "7ac74f69b0b53d415de1acc1e16baf07"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddLogisticsServicesPage.tsx": {
+    "mtime": 1778328390.067105,
+    "hash": "35dad5e81e7c51ea1b7454a17f29589a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddMarketingAgencyServicesPage.tsx": {
+    "mtime": 1778328438.9534614,
+    "hash": "49acf0131bf6042f0142e905ef2c3e89"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddPersonalServicesPage.tsx": {
+    "mtime": 1778310047.997269,
+    "hash": "1fa49cd53e8edff5f65d65d001f772dd"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddPrintShopServicesPage.tsx": {
+    "mtime": 1778328438.9534614,
+    "hash": "072374c3e6f1fe36d162f5a9e2bfcd67"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddRecruitmentAgencyServicesPage.tsx": {
+    "mtime": 1778328438.9531488,
+    "hash": "658e47c6985ad2009806e37d001408e8"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddRepairMaintenanceServicesPage.tsx": {
+    "mtime": 1778310047.997269,
+    "hash": "4640e951c2935f4a472b1cc851427394"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddRepairShopServicesPage.tsx": {
+    "mtime": 1778328438.9449048,
+    "hash": "ad014579cfc2be0f88ac64e796a7c251"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddRestaurantServicesPage.tsx": {
+    "mtime": 1778328438.9449048,
+    "hash": "043decb095f92cd1f8127c1abbd06506"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddSalonSpaServicesPage.tsx": {
+    "mtime": 1778310047.997269,
+    "hash": "d25fd8a26c102435ef1a1598c05b8757"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddSEOSpecialistServicesPage.tsx": {
+    "mtime": 1778328438.9449048,
+    "hash": "f9d5b156c50243c580c8a13c287e53e0"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddStartupConsultingServicesPage.tsx": {
+    "mtime": 1778328438.9449048,
+    "hash": "9d5c64abbf92d503bfabd215f0bfcd55"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddVideoEditingServicesPage.tsx": {
+    "mtime": 1778328438.9449048,
+    "hash": "a6a1f52c85505d9de14806ca435efd19"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddVirtualAssistanceServicesPage.tsx": {
+    "mtime": 1778328438.9449048,
+    "hash": "0015684d1d71475e8292becffb9a5016"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\servicemanagement\\addservicepages\\AddWebDevelopmentServicesPage.tsx": {
+    "mtime": 1778328438.9292388,
+    "hash": "2c5c97d4175e7d54666b47934a16ddc9"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\settings\\BankDetailsPage.tsx": {
+    "mtime": 1778342669.7173386,
+    "hash": "149a7deaafb4ca66149e42f87115c34a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\settings\\SecurityPage.tsx": {
+    "mtime": 1778418015.0342844,
+    "hash": "2f9f68fdb4dd8109ea3525829342753e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\badge.tsx": {
+    "mtime": 1778331755.703592,
+    "hash": "1f18c5ac0c57133832a24635b27a3c36"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\button.tsx": {
+    "mtime": 1778331757.7192996,
+    "hash": "1e2ad068a37794caa0f1ca968445fa1f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\card.tsx": {
+    "mtime": 1778331772.467269,
+    "hash": "3eb74ed1fdfe4e21ba1e1f2809aa8a40"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\file-upload-field.tsx": {
+    "mtime": 1778430796.0296881,
+    "hash": "d9f5df40427a4ca7719986b0a640d78c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\form-input.tsx": {
+    "mtime": 1778343515.1508417,
+    "hash": "d5f793554751f54211a06a4389c6b94b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\form-select.tsx": {
+    "mtime": 1778332405.2944427,
+    "hash": "cf9175cbf72f8bd33e9accdcf5ffb5eb"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\loading-spinner.tsx": {
+    "mtime": 1778331777.7461264,
+    "hash": "3cdb1c819202eb933724c9d8c74f0fea"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\otp-input.tsx": {
+    "mtime": 1778343519.389256,
+    "hash": "c764841be62fc58928e1756f9f3acf50"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\product-images-field.tsx": {
+    "mtime": 1778251348.286553,
+    "hash": "56be7d95878d8a2fd90dace6944bd39d"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\rich-text-editor.tsx": {
+    "mtime": 1778343292.0100696,
+    "hash": "55e40a1220b9d42501438a9920e087fc"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\skeleton-loader.tsx": {
+    "mtime": 1778331779.7608533,
+    "hash": "1f7d768e2de24aef21082946ef7f083d"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\table.tsx": {
+    "mtime": 1778331806.2580318,
+    "hash": "65b206de3816d7651267413c7a690d03"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\toast.tsx": {
+    "mtime": 1778331837.4501553,
+    "hash": "bc167331948356e2a7df3c6795a15ab7"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\toaster.tsx": {
+    "mtime": 1778331839.4686544,
+    "hash": "2ecb9925943dd8d22d7d8278837a6228"
+  },
+  "D:\\Working\\work3\\seller1\\src\\components\\ui\\use-toast.ts": {
+    "mtime": 1770989432.3554306,
+    "hash": "91c4c26197bd6aa6fff7eb3a048c621f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\businessDetailsConfig.ts": {
+    "mtime": 1771263287.6341498,
+    "hash": "65b99d6897ab355df15be00751cb4b94"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\sidebarConfig.ts": {
+    "mtime": 1771672701.3499947,
+    "hash": "d18b8299ecc65be993f3f664ad1802d8"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\modules\\coreModules.ts": {
+    "mtime": 1776427972.1411152,
+    "hash": "c026cfc32aeb36200a288acf474679f3"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\modules\\goodsModules.ts": {
+    "mtime": 1776605053.5691943,
+    "hash": "6f37c33cdb44a2ba6adf32c158a39ba7"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\modules\\hybridModules.ts": {
+    "mtime": 1770989125.9737282,
+    "hash": "eaa9a221582853c9f62963ad2642486a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\modules\\serviceModules.ts": {
+    "mtime": 1777892341.1700237,
+    "hash": "bcacdab201a47a263da71425425a6a6e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\permissions\\accountStatusPermissions.ts": {
+    "mtime": 1770989072.693805,
+    "hash": "9a5b89511cfe88e79c17417ec8f78bb9"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\permissions\\featureToggles.ts": {
+    "mtime": 1770989060.1143548,
+    "hash": "114f64c8d844dc6f938cc4c0d7def512"
+  },
+  "D:\\Working\\work3\\seller1\\src\\config\\permissions\\subscriptionTierPermissions.ts": {
+    "mtime": 1770989046.1903977,
+    "hash": "9bd79601e9c47d715b5b8d84b36ad458"
+  },
+  "D:\\Working\\work3\\seller1\\src\\contexts\\AuthContext.tsx": {
+    "mtime": 1778331971.1102333,
+    "hash": "f432680a2fe6a1ffae122b487cfcc3fc"
+  },
+  "D:\\Working\\work3\\seller1\\src\\contexts\\SellerContext.tsx": {
+    "mtime": 1778331988.6598315,
+    "hash": "add2421cefec5836a58ecc5311ace1e5"
+  },
+  "D:\\Working\\work3\\seller1\\src\\hooks\\useFeaturePermissions.ts": {
+    "mtime": 1770988444.8021543,
+    "hash": "0bb8e41cb3828dff04efcd8b09c6103c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\hooks\\useMockData.ts": {
+    "mtime": 1778343527.049695,
+    "hash": "1001b2fd15ff72c9cb837d4f76684e8a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\hooks\\useProductImages.ts": {
+    "mtime": 1778252249.911308,
+    "hash": "87a168737154d94ce1394c2642fe5af2"
+  },
+  "D:\\Working\\work3\\seller1\\src\\hooks\\useSidebarModules.ts": {
+    "mtime": 1776428096.79814,
+    "hash": "14e53920c74920f478e707cde419e5ec"
+  },
+  "D:\\Working\\work3\\seller1\\src\\lib\\entityCardUtils.ts": {
+    "mtime": 1778252249.911308,
+    "hash": "1a624e506ca458685c3bc7cdbe45d3e7"
+  },
+  "D:\\Working\\work3\\seller1\\src\\lib\\react-hot-toast-compat.ts": {
+    "mtime": 1778343578.6022017,
+    "hash": "fb9627aebdd9102fafbdad14ee6c6699"
+  },
+  "D:\\Working\\work3\\seller1\\src\\lib\\utils.ts": {
+    "mtime": 1770988394.8873608,
+    "hash": "ca1b221b61db87497fa4c74aac5c4098"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\AnalyticsDashboard.tsx": {
+    "mtime": 1778332054.6184642,
+    "hash": "dfdcd73de1c3b75138471af1ea4a28f1"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\AnalyticsPerformancePage.tsx": {
+    "mtime": 1778332112.2323143,
+    "hash": "fcb697aeeae6ac6e05544f78195c83a8"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\ProductBestsellersPage.tsx": {
+    "mtime": 1778252017.5024674,
+    "hash": "5db125d7aab375dcfc4c785acac856d8"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\ProductCartPage.tsx": {
+    "mtime": 1778252017.5024674,
+    "hash": "d725515bcecf838789f3db905957c3c9"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\ProductMovementPage.tsx": {
+    "mtime": 1778252017.5024674,
+    "hash": "281212d79a8a99a6e3a91cf790a76446"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\ProductPerformancePage.tsx": {
+    "mtime": 1778252017.5024674,
+    "hash": "6a71e21ff7fbf6d90df7464982f1a2bb"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\ServiceCompletionPage.tsx": {
+    "mtime": 1778332112.2279568,
+    "hash": "ae42125264a3b52ea760339f7152462c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\ServicePerformancePage.tsx": {
+    "mtime": 1778332095.240518,
+    "hash": "afbff5d13aed83f17f1e1d5f1d323b1b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\analytics\\ServiceRetentionPage.tsx": {
+    "mtime": 1778332112.0479858,
+    "hash": "b103ae9367a10226fd13430fb1d58a48"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\bookings\\BookingDetailsPage.tsx": {
+    "mtime": 1778250186.641161,
+    "hash": "e4f6bac1169be1007e9b6616479d244f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\bookings\\BookingsPage.tsx": {
+    "mtime": 1778250186.641161,
+    "hash": "15be937d9538c128547fcdb62ae36468"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\common\\UnderConstructionPage.tsx": {
+    "mtime": 1778250186.641161,
+    "hash": "9866b6604f1671b3798d182f58df8cdc"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\communication\\MessagesPage.tsx": {
+    "mtime": 1778430105.041639,
+    "hash": "769f12854d94d0aadf1ec3e0c7385dc3"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\customers\\CustomersPage.tsx": {
+    "mtime": 1778332095.2515044,
+    "hash": "8350714c031748999196a94c286d2f3d"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\dashboard\\DashboardContent.tsx": {
+    "mtime": 1778249407.1234646,
+    "hash": "5adf98864dd005db5c9cfdb7a9b04b1a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\dashboard\\DashboardStatsPage.tsx": {
+    "mtime": 1778249407.1244698,
+    "hash": "237279085e1f1b1e4ec801d3e2721982"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\digital\\DigitalProductsPage.tsx": {
+    "mtime": 1778332095.237466,
+    "hash": "5daf2ce66836584d81af0a05b852b000"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\digital\\DownloadsPage.tsx": {
+    "mtime": 1778332095.2393134,
+    "hash": "60e30f2fcf97eb431e476e1e9e2225aa"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\digital\\LicenseManagement.tsx": {
+    "mtime": 1778332095.2342758,
+    "hash": "7da8de967f1427f8e01c91046b54f82d"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\inquiries\\InquiriesPage.tsx": {
+    "mtime": 1778338591.2828593,
+    "hash": "7e0bc3f1a7ba647194b81711fce36ce6"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\inventory\\InventoryManagementPage.tsx": {
+    "mtime": 1778352081.1045086,
+    "hash": "4fc5c09a7a689166ce1edc4f416e63db"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\inventory\\InventorySkuPage.tsx": {
+    "mtime": 1778352081.1093822,
+    "hash": "aec10bd67a9d60f0e597dafb22e43e61"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\manufacturer\\BulkOrderRequests.tsx": {
+    "mtime": 1778332095.2548406,
+    "hash": "87f5bcfe96bb2e8d5d25f6ea6c6cbdf3"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\manufacturer\\DistributorManagement.tsx": {
+    "mtime": 1778332095.2479496,
+    "hash": "41701eac1cf9c8092b397eaad15f64e5"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\manufacturer\\WarehouseManagement.tsx": {
+    "mtime": 1778332095.0437977,
+    "hash": "eeaf510a8c53d9c3ff462e25ee9df735"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\marketing\\PromotionsCampaignsPage.tsx": {
+    "mtime": 1778250186.6436737,
+    "hash": "c2885e3c5995397098fa13fea7fae992"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\marketing\\PromotionsCouponsPage.tsx": {
+    "mtime": 1778250186.6436737,
+    "hash": "4acebd9ed3a63c1d863af56f2359943a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\marketing\\PromotionsFlashSalesPage.tsx": {
+    "mtime": 1778250186.6436737,
+    "hash": "d3900a6727f6114b53b40872996b3940"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\marketing\\PromotionsPage.tsx": {
+    "mtime": 1778332095.2362268,
+    "hash": "ca2eace070d06e1733096cc317e3792a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\notifications\\NotificationsPage.tsx": {
+    "mtime": 1778249407.1256013,
+    "hash": "203076b0a271e663004a6ffeaa1e4533"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\orders\\OrderDetailsPage.tsx": {
+    "mtime": 1778332157.2711964,
+    "hash": "a0fcd7fded855d93e94504c9fd92b928"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\orders\\OrdersPage.tsx": {
+    "mtime": 1778332246.9193156,
+    "hash": "1ea643ea164aa77883e2e7cb211858a5"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\payments\\PaymentPayoutsPage.tsx": {
+    "mtime": 1778249667.1791317,
+    "hash": "df2d3cdff7a6254b870cde39af7273cb"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\payments\\PaymentSettingsPage.tsx": {
+    "mtime": 1778249667.0700083,
+    "hash": "efbe70d50263dbe0d1f45b67b213d00c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\payments\\PaymentsPage.tsx": {
+    "mtime": 1778249407.128424,
+    "hash": "943083f621bb5d0173cc19914a52ed86"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\payments\\PaymentTransactionsPage.tsx": {
+    "mtime": 1778249667.0313866,
+    "hash": "6ed015e80b9846fd719c7b8e3d819b3c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\portfolio\\PortfolioCertificationsPage.tsx": {
+    "mtime": 1778250186.6446817,
+    "hash": "4daed2125511dce58c824d7b9b277aeb"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\portfolio\\PortfolioExperiencePage.tsx": {
+    "mtime": 1778250186.6446817,
+    "hash": "cd481f4dd6b60b1c0068761442120ad3"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\portfolio\\PortfolioPage.tsx": {
+    "mtime": 1778249407.128424,
+    "hash": "b8d9345587566255e877a989d625cfc3"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\portfolio\\PortfolioSamplesPage.tsx": {
+    "mtime": 1778249795.0925305,
+    "hash": "8e4d5ba08670ff287fa6a1311522fc4c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\productmanagement\\addproduct.tsx": {
+    "mtime": 1778352081.1093822,
+    "hash": "f8602f1cba20daafcf3c0639bd49a3ac"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\productmanagement\\productshow.tsx": {
+    "mtime": 1778352081.1108909,
+    "hash": "991ea98545155f0882a4f47f1740f548"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reports\\ReportsPage.tsx": {
+    "mtime": 1778249407.1256013,
+    "hash": "25ef2622f8104cd1048bd1bb9867b484"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ProductReviewsRatingsPage.tsx": {
+    "mtime": 1778342697.811953,
+    "hash": "4ed9282188dac0c26bb3635ad6487dbe"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ProviderReviewsRatingsPage.tsx": {
+    "mtime": 1778342690.198851,
+    "hash": "3d58af6f9a5c05fcaa778fcc3b0af3eb"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ReviewsPage.tsx": {
+    "mtime": 1778332095.2532477,
+    "hash": "99251dde7c5b07569c5ca6e8d4e5ed0c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ReviewsRatingsManagementPage.tsx": {
+    "mtime": 1778338646.6707125,
+    "hash": "dcdc34ca9b60c54254f93864a8391fcb"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ReviewsRatingsPage.tsx": {
+    "mtime": 1778250186.6436737,
+    "hash": "3c52dd3331699c1b8c7f4070713d114e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ReviewsResponsesPage.tsx": {
+    "mtime": 1778250186.6436737,
+    "hash": "cc37d20b11d40df8d9f0dccc09e5ea5e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ServiceReviewsRatingsPage.tsx": {
+    "mtime": 1778342694.0676415,
+    "hash": "03de7ad47951e2588ebdf1ac09222254"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\reviews\\ShopReviewsRatingsPage.tsx": {
+    "mtime": 1778342703.1109862,
+    "hash": "492fd94ccd4d787439f44b9235325257"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\sellerloginragistration\\OTPVerificationPage.tsx": {
+    "mtime": 1778248603.1047778,
+    "hash": "9420b573bad66eddbe5acda22d72b734"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\sellerloginragistration\\SellerLoginPage.tsx": {
+    "mtime": 1778248603.1047778,
+    "hash": "ced078fe94bca1c93d6a4a4b75ab4a0b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\sellerloginragistration\\SellerRegistrationPage.tsx": {
+    "mtime": 1778248603.1047778,
+    "hash": "b207278b8f50f2cb9244c10255d278aa"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\sellerloginragistration\\Sellertypes.tsx": {
+    "mtime": 1778343147.8430734,
+    "hash": "293c03de63d3c57fe62bc4da27dddfef"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\servicemanagement\\addservice.tsx": {
+    "mtime": 1778352081.1124797,
+    "hash": "662bebaaf9aab173ccdf1a1193169d5e"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\servicemanagement\\ServicePackagesManagementPage.tsx": {
+    "mtime": 1778352081.1124797,
+    "hash": "84919e9651b4d87d2170be59b560727a"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\servicemanagement\\ServicePricingPoliciesPage.tsx": {
+    "mtime": 1778352081.1124797,
+    "hash": "70d452668ceefc913c924611373aa52c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\servicemanagement\\servicesshow.tsx": {
+    "mtime": 1778352081.1108909,
+    "hash": "649672d861f7241fb3608d524332cbb8"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\services\\AvailabilityCalendar.tsx": {
+    "mtime": 1778332095.2321095,
+    "hash": "f5079a950925efb5b80b011033b0a517"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\services\\CalendarHolidaysPage.tsx": {
+    "mtime": 1778249795.047608,
+    "hash": "3eb9d9357ea45605bbcfdfdd8a5785cd"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\services\\CalendarHoursPage.tsx": {
+    "mtime": 1778249795.047608,
+    "hash": "4704097e91f300cf2c4cd0169d958ec8"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\services\\CalendarViewPage.tsx": {
+    "mtime": 1778250186.6446817,
+    "hash": "423419db2d188e94b804bb7af564ab06"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\services\\ServiceAreas.tsx": {
+    "mtime": 1778332095.2455318,
+    "hash": "cfe4186c7e2f7d462236b29fc8170d28"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\AccReviewPage.tsx": {
+    "mtime": 1778491789.3519726,
+    "hash": "127d192523be5fdd2af13e59c7d258bf"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\BankDetailsPage.tsx": {
+    "mtime": 1778249194.0752602,
+    "hash": "57abad6d0e866edaf4689a6fffe47020"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\BusinessDetailsPage.tsx": {
+    "mtime": 1778426887.0007362,
+    "hash": "e884e89ae44c5983deb1c9b611dc0c09"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\Profileinfo.tsx": {
+    "mtime": 1778430402.0835862,
+    "hash": "4b549b4fe5cc26c83e041fd3c70b22c7"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\SecurityPage.tsx": {
+    "mtime": 1778249407.127108,
+    "hash": "bbdb60e0e03c5f5e62984a539a649c88"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\SettingsOverviewPage.tsx": {
+    "mtime": 1778250186.6396558,
+    "hash": "5ec2d47d023d81ad1d90170c734b136f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\SpaceShopinfo.tsx": {
+    "mtime": 1778343338.2889364,
+    "hash": "4485e767ea1a7c6505a16ff0cd5f3220"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\shipping\\ShippingPage.tsx": {
+    "mtime": 1778332095.243765,
+    "hash": "977f83c4e1a18f901d876b3aff1ae72c"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\shipping\\ShippingPartnersPage.tsx": {
+    "mtime": 1778249667.237238,
+    "hash": "b316d9a7c88a873c8bddd3b908bf8c8f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\shipping\\ShippingReturnsPage.tsx": {
+    "mtime": 1778249667.237238,
+    "hash": "8584ef169306455f6a2421428383f2dd"
+  },
+  "D:\\Working\\work3\\seller1\\src\\pages\\shipping\\ShippingTrackingPage.tsx": {
+    "mtime": 1778249667.2074542,
+    "hash": "e731f45a640b955db342bb3ae47bfea6"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\apiClient.ts": {
+    "mtime": 1778351711.9600008,
+    "hash": "6e768a4df0ca270cb1c905edd794f3ae"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\bookingService.ts": {
+    "mtime": 1778343314.3055356,
+    "hash": "a03557c8461e91356338e4ffd1d9eadf"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\cloudinaryUpload.ts": {
+    "mtime": 1778351711.9600008,
+    "hash": "1a0eb8e72ef111138ba7c6d0dc6ad496"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\communicationService.ts": {
+    "mtime": 1778342728.3445208,
+    "hash": "4c9304d376d41e39a9953e2d0e5771bb"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\mockData.ts": {
+    "mtime": 1778343322.5145245,
+    "hash": "8101dc068c0cef85b2d23f4e75e3aba1"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\orderService.ts": {
+    "mtime": 1778343318.435825,
+    "hash": "e7c4b1856e6267930280449aae82c48f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\priceInventoryManagementService.ts": {
+    "mtime": 1778342744.8905213,
+    "hash": "2c2d7cc39f16d8827ee61fdb7b9ddd25"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\pricePoliciesManagementService.ts": {
+    "mtime": 1778342737.1917014,
+    "hash": "3806482ade4b737b597a13802dfb3120"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\productService.ts": {
+    "mtime": 1778342752.2255895,
+    "hash": "579a3bb5dd793d02c59a824df9b5ea79"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\reviewsRatingsService.ts": {
+    "mtime": 1778343548.7174108,
+    "hash": "c2d709c37c193a5ded396aca3df22689"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\serviceService.ts": {
+    "mtime": 1778343307.6138558,
+    "hash": "fc373b8ce7d94ec3d0e976f4d9998047"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\skuManagementService.ts": {
+    "mtime": 1778342740.8887112,
+    "hash": "4e40a1ea0b843930d987096e643130ba"
+  },
+  "D:\\Working\\work3\\seller1\\src\\services\\socketClient.ts": {
+    "mtime": 1778351711.9600008,
+    "hash": "670c419f1a64161ce82d8dbdaeeb296f"
+  },
+  "D:\\Working\\work3\\seller1\\src\\types\\react-helmet.d.ts": {
+    "mtime": 1778248603.1047778,
+    "hash": "1a86981a3c9c5a4d35b4edb090ecee7b"
+  },
+  "D:\\Working\\work3\\seller1\\src\\types\\react-hook-form-compat.d.ts": {
+    "mtime": 1778343510.0278778,
+    "hash": "c60c5c7b1a1520ecb0836f93104812d5"
+  },
+  "D:\\Working\\work3\\server1\\scripts\\seed-five-shops.mjs": {
+    "mtime": 1775892541.7997084,
+    "hash": "10031f867febde5ac6e803846c11a804"
+  },
+  "D:\\Working\\work3\\server1\\scripts\\test-product-endpoints.mjs": {
+    "mtime": 1775892541.7997084,
+    "hash": "ad8b1fb7c828cd87b4047543fb86b9d0"
+  },
+  "D:\\Working\\work3\\server1\\src\\app.js": {
+    "mtime": 1776430608.6250772,
+    "hash": "ee544e400165f13761c8c68f3ff1bc34"
+  },
+  "D:\\Working\\work3\\server1\\src\\server.js": {
+    "mtime": 1775990219.682143,
+    "hash": "94ba794dccec7bcbc439a79d35610141"
+  },
+  "D:\\Working\\work3\\server1\\src\\config\\env.js": {
+    "mtime": 1778161644.2070124,
+    "hash": "c8b9b2ad65a74fc1e1d0790d0fd12114"
+  },
+  "D:\\Working\\work3\\server1\\src\\config\\mongo.js": {
+    "mtime": 1771136963.7972145,
+    "hash": "a672ce9268a9641628fdeab91f1e4ccd"
+  },
+  "D:\\Working\\work3\\server1\\src\\config\\postgres.js": {
+    "mtime": 1776430568.9936593,
+    "hash": "dd8668b675c5be33937a30fc03bfc387"
+  },
+  "D:\\Working\\work3\\server1\\src\\database\\initSchema.js": {
+    "mtime": 1775913286.6187952,
+    "hash": "11d756458fa21ecd63bc9678eef125b9"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\index.js": {
+    "mtime": 1771681987.814827,
+    "hash": "1f19fd0cb6173a71741bb9f64555686d"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\controllers\\businessDetailsController.js": {
+    "mtime": 1771681987.8069754,
+    "hash": "1b2490eefc04fb9cee093a5fde24fff9"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\controllers\\profileController.js": {
+    "mtime": 1771681987.8069754,
+    "hash": "d0c26d675b37565f85456767778b2204"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\controllers\\shopController.js": {
+    "mtime": 1772026602.3318832,
+    "hash": "a587529e6f917088a8d899e6f8396a74"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\dtos\\businessDetailsSchemas.js": {
+    "mtime": 1775922387.9673505,
+    "hash": "8109280337effd565485332fa7561b90"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\dtos\\profileSchemas.js": {
+    "mtime": 1775922387.9645877,
+    "hash": "704fa062af7753fb00b8ce7d856b4150"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\dtos\\shopSchemas.js": {
+    "mtime": 1775922387.9673505,
+    "hash": "bebc2a7ea564016520dcc334b3eb6d1f"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\entities\\SellerShopEntity.js": {
+    "mtime": 1775884219.1378675,
+    "hash": "76e151f7d3b07a5c534445733312685b"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\repositories\\accountRepository.js": {
+    "mtime": 1775913286.616043,
+    "hash": "bf15c399498717768313967d2f623788"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\services\\businessDetailsService.js": {
+    "mtime": 1775922387.9673505,
+    "hash": "2ff25c936c77ea8f9223ac7a92f5c225"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\services\\profileService.js": {
+    "mtime": 1775840441.3447807,
+    "hash": "29fd0c18ea9c4f723328e526c7cf6a0c"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\account\\services\\shopService.js": {
+    "mtime": 1775884219.1378675,
+    "hash": "3af676b7ceeef37e9c016d8917d7f1cd"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\catalog\\entities\\sellerTaxonomy.js": {
+    "mtime": 1771741445.3366928,
+    "hash": "741aa83cdfed4efb198ca2ea99be86b8"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\communication\\communication.controller.js": {
+    "mtime": 1776088020.4007208,
+    "hash": "f58e73f5d6336dc2507d09f9747995da"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\communication\\communication.index.js": {
+    "mtime": 1776088020.4007208,
+    "hash": "2fe31f609e7bb7e13df8c7d1644d3c3b"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\communication\\communication.model.js": {
+    "mtime": 1778069489.5517027,
+    "hash": "71ad4985592b4bf2763ba39d0b520469"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\communication\\communication.routes.js": {
+    "mtime": 1776088020.4007208,
+    "hash": "ae3890f906de14cb8c3ea00fc9c76870"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\communication\\communication.service.js": {
+    "mtime": 1776173252.7408977,
+    "hash": "3a02d3afff7cd7dbc121d2a6bd17b485"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\communication\\communication.socket.js": {
+    "mtime": 1776173252.7408977,
+    "hash": "ef5bd852ff697c32ae54cda8b236a2a0"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\index.js": {
+    "mtime": 1775833167.3445864,
+    "hash": "ac3a2bdf6bd390961dced40effd7d35b"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\controllers\\authController.js": {
+    "mtime": 1772026602.3287058,
+    "hash": "ac25a84e5ffce43eb1bb692f3c321bc8"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\dtos\\authSchemas.js": {
+    "mtime": 1775884219.1378675,
+    "hash": "a160be2a8dd373386a197da2422f16f2"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\entities\\OtpCodeEntity.js": {
+    "mtime": 1772026602.3287058,
+    "hash": "1cda7f251dcba2d249ad08ee94473eba"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\interfaces\\authGuard.js": {
+    "mtime": 1771681987.8069754,
+    "hash": "75739628fa8d5f3b27510ccc5b964f4a"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\repositories\\identityRepository.js": {
+    "mtime": 1775912957.7733042,
+    "hash": "0a9a925347d80622692175ea0b6dd6f9"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\services\\authService.js": {
+    "mtime": 1775833167.3445864,
+    "hash": "e1141e805c149c3938908a7e4736e896"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\identity\\services\\otpService.js": {
+    "mtime": 1771681987.8069754,
+    "hash": "5e1215c4c3c42678eb243da1a8248472"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\priceInventoryManagement\\priceInventoryManagement.controller.js": {
+    "mtime": 1775889036.0570672,
+    "hash": "f3196d3c6c462ca3983539eb7fa8a6d7"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\priceInventoryManagement\\priceInventoryManagement.index.js": {
+    "mtime": 1775889036.0570672,
+    "hash": "908445835866e8c54fbd21053c8f4192"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\priceInventoryManagement\\priceInventoryManagement.model.js": {
+    "mtime": 1775889036.0570672,
+    "hash": "a0d792279d7976b9302ab1bb52902715"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\priceInventoryManagement\\priceInventoryManagement.routes.js": {
+    "mtime": 1775889036.0570672,
+    "hash": "1736de8cb9b9563ce1b39a619e45a1b0"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\priceInventoryManagement\\priceInventoryManagement.service.js": {
+    "mtime": 1775889036.0570672,
+    "hash": "0d6a1bed2d03def14a1495c46adc3430"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\pricePoliciesManagement\\pricePoliciesManagement.controller.js": {
+    "mtime": 1775975636.060522,
+    "hash": "b5b2aa4f9f29245ea8c412913e6bd34e"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\pricePoliciesManagement\\pricePoliciesManagement.index.js": {
+    "mtime": 1775975636.0615215,
+    "hash": "ee3d07210d169e3ab021ab91e863268b"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\pricePoliciesManagement\\pricePoliciesManagement.model.js": {
+    "mtime": 1775975636.060522,
+    "hash": "28b6a369dd906915d07f683c3c3b1669"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\pricePoliciesManagement\\pricePoliciesManagement.routes.js": {
+    "mtime": 1775975636.060522,
+    "hash": "168ee359dad334bc5e7c828bb45d9929"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\pricePoliciesManagement\\pricePoliciesManagement.service.js": {
+    "mtime": 1775975636.060522,
+    "hash": "f42143f675f26e274b5dceb620163976"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\product\\product.controller.js": {
+    "mtime": 1775885000.669279,
+    "hash": "b450a852e9b3cb704f65b48b30242acc"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\product\\product.model.js": {
+    "mtime": 1775889036.0570672,
+    "hash": "14d2df41a89f33bfb832a074b73cdae5"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\product\\product.routes.js": {
+    "mtime": 1775922387.9673505,
+    "hash": "7382f03695fb2fe004d75f8eee23549a"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\product\\product.service.js": {
+    "mtime": 1775889222.6172435,
+    "hash": "4ae26d9cf8b8f03eeb39de2112ba9d48"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\reviewsRatings\\reviewsRatings.controller.js": {
+    "mtime": 1775979288.6964896,
+    "hash": "e73a373271f4728da78da4f2b572281a"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\reviewsRatings\\reviewsRatings.index.js": {
+    "mtime": 1775979288.6964896,
+    "hash": "12ac9f5e51466119d9f5b3411a0db0aa"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\reviewsRatings\\reviewsRatings.model.js": {
+    "mtime": 1777891830.1780126,
+    "hash": "75106cc26f90016bc0fc5887d7a79b9b"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\reviewsRatings\\reviewsRatings.routes.js": {
+    "mtime": 1777891851.7876503,
+    "hash": "1bd7ee0a771a5cfdcb9566ff97cd66ab"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\reviewsRatings\\reviewsRatings.service.js": {
+    "mtime": 1777891842.4737153,
+    "hash": "2df6ac2b699e76fbee29d2ad467abcd0"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\services\\services.controller.js": {
+    "mtime": 1775889867.7187283,
+    "hash": "3de26aa2e1a4c0a3b08a919610bc52f9"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\services\\services.model.js": {
+    "mtime": 1778069323.6400464,
+    "hash": "a62145f5b37b84cb35f7fd595e3f4594"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\services\\services.routes.js": {
+    "mtime": 1775922387.9673505,
+    "hash": "a6139c2a5c7cec4bb1dce6b805fe31d3"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\services\\services.service.js": {
+    "mtime": 1775889867.7187283,
+    "hash": "af4251d6a4e43506670d16fe158e5d18"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\skuManagement\\skuManagement.controller.js": {
+    "mtime": 1775889222.6226418,
+    "hash": "bc0b3f676036f221b983d5a6189b6a7d"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\skuManagement\\skuManagement.index.js": {
+    "mtime": 1775889222.6226418,
+    "hash": "7e460f791d785a635f55acedd0f7c048"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\skuManagement\\skuManagement.model.js": {
+    "mtime": 1775889222.6226418,
+    "hash": "2e5cefb12414237c4c8c5fb82383a127"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\skuManagement\\skuManagement.routes.js": {
+    "mtime": 1775889222.6226418,
+    "hash": "3f3c731cb2365454c78d2f1f9635d0c0"
+  },
+  "D:\\Working\\work3\\server1\\src\\modules\\skuManagement\\skuManagement.service.js": {
+    "mtime": 1775889222.6226418,
+    "hash": "f38ca4f527fd7f2795736a716e20abf4"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\authRoutes.js": {
+    "mtime": 1772026602.3287058,
+    "hash": "f6fc81aa1de8befd9323fdad06b9dce9"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\businessDetailsRoutes.js": {
+    "mtime": 1771681987.814827,
+    "hash": "169799b1e68c2068ffc24bcf644d5e09"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\healthRoutes.js": {
+    "mtime": 1771136693.4663994,
+    "hash": "80ec881bbbbca07b60d7955aa3c8d87c"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\profileRoutes.js": {
+    "mtime": 1771686721.5551224,
+    "hash": "06e34f33adde30d892bde47753469d55"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\sellerBookingRoutes.js": {
+    "mtime": 1776606320.4991634,
+    "hash": "6178faec91697a56ffe672c9f9ab2a4c"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\sellerCompatRoutes.js": {
+    "mtime": 1771681987.8154953,
+    "hash": "968ae260e280acbf45f2cfcb476b6aa6"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\sellerOrderRoutes.js": {
+    "mtime": 1776606303.5320275,
+    "hash": "b24e1ba73987d47e196cac961addac6a"
+  },
+  "D:\\Working\\work3\\server1\\src\\routes\\shopRoutes.js": {
+    "mtime": 1772026602.3359337,
+    "hash": "c4b904cc8dbb9c2d06e9911cfc00d250"
+  },
+  "D:\\Working\\work3\\server1\\src\\shared\\base\\AppError.js": {
+    "mtime": 1771681987.806549,
+    "hash": "9da99b30d7b729ea5ecdae163ef939d5"
+  },
+  "D:\\Working\\work3\\server1\\src\\shared\\middleware\\asyncHandler.js": {
+    "mtime": 1771681987.8069754,
+    "hash": "9ac4e89841bcd4a05b27a11ef414cf34"
+  },
+  "D:\\Working\\work3\\server1\\src\\shared\\middleware\\errorHandler.js": {
+    "mtime": 1771681987.8069754,
+    "hash": "c2aa8935158312951058ec9643d50b38"
+  },
+  "D:\\Working\\work3\\server1\\src\\shared\\middleware\\validate.js": {
+    "mtime": 1771681987.8069754,
+    "hash": "bcc2c267274d6a1b5858bd6a42fc094a"
+  },
+  "D:\\Working\\work3\\server1\\src\\shared\\utils\\idGenerator.js": {
+    "mtime": 1775979288.6964896,
+    "hash": "8716ef384b772eb84de48949594a96f0"
+  },
+  "D:\\Working\\work3\\server1\\src\\shared\\utils\\imageValidation.js": {
+    "mtime": 1773062005.635856,
+    "hash": "80f1c7a2aad9cc301cfc20c878b5a511"
+  },
+  "D:\\Working\\work3\\server1\\src\\shared\\utils\\mappers.js": {
+    "mtime": 1775913286.6165903,
+    "hash": "9b9ffe83f8fb9109218a4f61d7108f99"
+  },
+  "D:\\Working\\work3\\server2\\test-api.js": {
+    "mtime": 1776432389.667751,
+    "hash": "b6c19fdd7bee388ef43b1a153527788f"
+  },
+  "D:\\Working\\work3\\server2\\src\\app.ts": {
+    "mtime": 1777891971.595509,
+    "hash": "0b1f14619cbf56c4add5a14750e4b8b9"
+  },
+  "D:\\Working\\work3\\server2\\src\\server.ts": {
+    "mtime": 1776091758.9767191,
+    "hash": "21c5d6c53904e4b0597fe4fb0a159bce"
+  },
+  "D:\\Working\\work3\\server2\\src\\config\\db.ts": {
+    "mtime": 1778069901.9993734,
+    "hash": "424153fdb78d413d0c7a16114fd51bfa"
+  },
+  "D:\\Working\\work3\\server2\\src\\config\\env.ts": {
+    "mtime": 1778161644.2070124,
+    "hash": "d7cbdcfc040ef9b37098068eb88efe35"
+  },
+  "D:\\Working\\work3\\server2\\src\\config\\logger.ts": {
+    "mtime": 1775734306.330187,
+    "hash": "5a7cf27bb8437fa722a9c1005749b6ca"
+  },
+  "D:\\Working\\work3\\server2\\src\\middlewares\\auth.middleware.ts": {
+    "mtime": 1775734306.3321855,
+    "hash": "3ade567a510fd5b2869287658a5c92a4"
+  },
+  "D:\\Working\\work3\\server2\\src\\middlewares\\error.middleware.ts": {
+    "mtime": 1776432450.708804,
+    "hash": "8e7de0e21e1c771ba4677fbb80f24424"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\auth\\auth.controller.ts": {
+    "mtime": 1775734306.3321855,
+    "hash": "a7f37fee907556abdbbca81c40171caa"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\auth\\auth.repository.ts": {
+    "mtime": 1775750367.8403966,
+    "hash": "94e1ccf9b01ac9b828982f10167cdd68"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\auth\\auth.routes.ts": {
+    "mtime": 1775734306.3321855,
+    "hash": "5ab8a32862bc2371bb623d5055391a29"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\auth\\auth.schema.ts": {
+    "mtime": 1775734306.3321855,
+    "hash": "a47041f3364f209a544cff0774f8365b"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\auth\\auth.service.ts": {
+    "mtime": 1775734675.2472072,
+    "hash": "9f452d5ad98cb83100b7a2163fc2d948"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\buyer\\buyer.controller.ts": {
+    "mtime": 1778166451.3034432,
+    "hash": "7c4060269f50b10ceb2870a921a9912a"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\buyer\\buyer.routes.ts": {
+    "mtime": 1778166466.6908526,
+    "hash": "d53be1381b1c39c75a7af1ed892ccf81"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\buyer\\buyer.schema.ts": {
+    "mtime": 1778166404.7085013,
+    "hash": "a4979ab5031a05a858e00ade6baa5e2a"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\buyer\\buyer.service.ts": {
+    "mtime": 1778171426.4550955,
+    "hash": "8977fa7d81ebd7845b6e5cc1c1e4663d"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\marketplace\\marketplace.controller.ts": {
+    "mtime": 1775904402.8528056,
+    "hash": "6c3b7c075c40957012b47d5a13128d11"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\marketplace\\marketplace.routes.ts": {
+    "mtime": 1775900120.2258427,
+    "hash": "f1932dee27cfc3f0c9ea8ce2fc40ca6d"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\marketplace\\marketplace.service.ts": {
+    "mtime": 1776433472.487482,
+    "hash": "cbef7766f0a1a0bce7006345ac601ca6"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\messages\\messages.controller.ts": {
+    "mtime": 1776091758.9767191,
+    "hash": "c94bba2ee7cc02c73a37ce3f219177c5"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\messages\\messages.index.ts": {
+    "mtime": 1776091758.9767191,
+    "hash": "1d6e0a571d2f1fdf67413a790cb11953"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\messages\\messages.model.ts": {
+    "mtime": 1778069557.0444944,
+    "hash": "c498396273d87733df5ad1b3007b2810"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\messages\\messages.routes.ts": {
+    "mtime": 1776091758.9767191,
+    "hash": "73052121d3be439449d60efee1187c8f"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\messages\\messages.schema.ts": {
+    "mtime": 1776173252.7408977,
+    "hash": "503077dd2d386d31dad22685f1da02ee"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\messages\\messages.service.ts": {
+    "mtime": 1776173429.4555068,
+    "hash": "f5afc7d60c9da46708f8fa5bc792406a"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\messages\\messages.socket.ts": {
+    "mtime": 1776091758.9747143,
+    "hash": "4676bd7233a9bf1a4bb28e67d898deaf"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\review\\review.controller.ts": {
+    "mtime": 1777892549.4101803,
+    "hash": "f14afdaf2583b37bbea0c6c240b32c79"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\review\\review.routes.ts": {
+    "mtime": 1777891958.8642063,
+    "hash": "b3be1fc407c6953dbb4dabed8d403cb9"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\review\\review.schema.ts": {
+    "mtime": 1777891870.1274252,
+    "hash": "55a83327cfae962964f4b58f2b74785a"
+  },
+  "D:\\Working\\work3\\server2\\src\\modules\\review\\review.service.ts": {
+    "mtime": 1777986373.1491935,
+    "hash": "fed0f781519eff5d2fde0a03eaef85c5"
+  },
+  "D:\\Working\\work3\\server2\\src\\types\\express.d.ts": {
+    "mtime": 1775734306.3321855,
+    "hash": "db564bd3cc40a7ac34807f40fcd8c36b"
+  },
+  "D:\\Working\\work3\\server2\\src\\utils\\appError.ts": {
+    "mtime": 1775734306.330187,
+    "hash": "59ffb3dae2b1f8d7cf76e6c3a6164e6b"
+  },
+  "D:\\Working\\work3\\server2\\src\\utils\\hash.ts": {
+    "mtime": 1775734306.3321855,
+    "hash": "dcaafc29d1b82df04e967840e21126d4"
+  },
+  "D:\\Working\\work3\\server2\\src\\utils\\idGenerator.ts": {
+    "mtime": 1775734306.3321855,
+    "hash": "af0987ae89f0d3454be438475e1b4314"
+  },
+  "D:\\Working\\work3\\server2\\src\\utils\\response.ts": {
+    "mtime": 1775734306.330187,
+    "hash": "512a052e99fa6a7ac93ca145332e8e58"
+  },
+  "D:\\Working\\work3\\server3\\scripts\\apply-init.js": {
+    "mtime": 1777987953.569026,
+    "hash": "7688b62a9ea4fd7fa2c28f4ed2ee759c"
+  },
+  "D:\\Working\\work3\\server3\\scripts\\init.sql": {
+    "mtime": 1777988841.1038418,
+    "hash": "1744a9cb1dc469d22b30cfe94668bf5f"
+  },
+  "D:\\Working\\work3\\server3\\scripts\\seed-demo.js": {
+    "mtime": 1777988078.574051,
+    "hash": "25a46e05d6170df09d5cb1e295705a28"
+  },
+  "D:\\Working\\work3\\server3\\src\\app.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "f6833aa5899f79868306eb9a964fe2a9"
+  },
+  "D:\\Working\\work3\\server3\\src\\server.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "d37f6ec316f27e69bf2efd8d8efc2678"
+  },
+  "D:\\Working\\work3\\server3\\src\\config\\env.ts": {
+    "mtime": 1778161644.21392,
+    "hash": "3fb89d3d669ddaad727f95d1c1ceefa3"
+  },
+  "D:\\Working\\work3\\server3\\src\\config\\logger.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "6c2365ad2a4631de21502155ee13226d"
+  },
+  "D:\\Working\\work3\\server3\\src\\db\\pool.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "86afdc2d2e541272ee91e1e1e7f364e3"
+  },
+  "D:\\Working\\work3\\server3\\src\\middlewares\\auth.middleware.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "db858e536e53df38ada17a086f09ed08"
+  },
+  "D:\\Working\\work3\\server3\\src\\middlewares\\error.middleware.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "a5fc8b3985135ba7b64729f02fea8361"
+  },
+  "D:\\Working\\work3\\server3\\src\\middlewares\\role.middleware.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "46bab86495397289ac69f0f4c3d78707"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.controller.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "562c9496ff20e3d45436feda2fa67e07"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.routes.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "a56fd81f082df831c5f9a86cb24e72a6"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.schema.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "00435a2c93f296f5b4b49bba58b7cb6f"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.service.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "5fb2c860269128c526447bbc9d1668be"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\delivery\\delivery.controller.ts": {
+    "mtime": 1777989169.8514712,
+    "hash": "8e28c3278d447f3fe770a56fb397af62"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\delivery\\delivery.routes.ts": {
+    "mtime": 1777989153.2898808,
+    "hash": "1f6d93114688dcf154bf771ad11b3711"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\delivery\\delivery.schema.ts": {
+    "mtime": 1777989079.459221,
+    "hash": "0f603ce7fb0858c58e0eba5970a4d5f0"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\delivery\\delivery.service.ts": {
+    "mtime": 1777989102.9053698,
+    "hash": "2e539539d84cd7f40132c09bb3984e16"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\operator\\operator.controller.ts": {
+    "mtime": 1777989138.798908,
+    "hash": "55e7395b337ed4c5841bd455adcdbd18"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\operator\\operator.routes.ts": {
+    "mtime": 1777986373.1422331,
+    "hash": "5038b8c6893632559afd1834f0fd2ca4"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\operator\\operator.schema.ts": {
+    "mtime": 1777989084.723939,
+    "hash": "b6e673e5d05f37340701897757d97dc3"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\operator\\operator.service.ts": {
+    "mtime": 1777989117.944752,
+    "hash": "8abecf6b1cce4bf6e89d3cee5311887f"
+  },
+  "D:\\Working\\work3\\server3\\src\\types\\auth.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "0b2669f872e09c9154efad61c41a2648"
+  },
+  "D:\\Working\\work3\\server3\\src\\types\\express.d.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "5a684528121208ab78b32695b4147d71"
+  },
+  "D:\\Working\\work3\\server3\\src\\types\\index.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "dca7216af00d8c8d7bb2983f04679788"
+  },
+  "D:\\Working\\work3\\server3\\src\\utils\\appError.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "d554ac72d1673f4d1a4a7af39c8605d8"
+  },
+  "D:\\Working\\work3\\server3\\src\\utils\\response.ts": {
+    "mtime": 1777986373.1402123,
+    "hash": "67a367e034ad46900c6bcc942ee64002"
+  },
+  "D:\\Working\\work3\\server4\\prisma.config.ts": {
+    "mtime": 1777995024.2114234,
+    "hash": "f6143a6083213d512c0beaa8d98daf63"
+  },
+  "D:\\Working\\work3\\server4\\src\\server.ts": {
+    "mtime": 1778161644.21392,
+    "hash": "d9c9ae45ac05f9b077f065df36714d5e"
+  },
+  "D:\\Working\\work3\\server4\\src\\database\\mongodb.ts": {
+    "mtime": 1777995225.7871616,
+    "hash": "e6f57fa401378c22aafff378bc4e3288"
+  },
+  "D:\\Working\\work3\\server4\\src\\database\\prisma.ts": {
+    "mtime": 1777995227.7972043,
+    "hash": "5225fbdf4489e7956620ecf8477f1e3a"
+  },
+  "D:\\Working\\work3\\server4\\src\\database\\sellerPrisma.ts": {
+    "mtime": 1778074449.5423121,
+    "hash": "c4c950edbbc78f9b67d3156b62a7835a"
+  },
+  "D:\\Working\\work3\\server4\\src\\middleware\\auth.ts": {
+    "mtime": 1777995315.0238957,
+    "hash": "eb631d053ffbe227082b8afe25af63ca"
+  },
+  "D:\\Working\\work3\\server4\\src\\models\\Product.ts": {
+    "mtime": 1777995219.6514475,
+    "hash": "ff80677f559078005ed27a1e1299a98c"
+  },
+  "D:\\Working\\work3\\server4\\src\\models\\Review.ts": {
+    "mtime": 1777995223.7808957,
+    "hash": "6affb88b3b8dd62cd0348ef2d83bfae5"
+  },
+  "D:\\Working\\work3\\server4\\src\\models\\SellerShop.ts": {
+    "mtime": 1777995216.939895,
+    "hash": "6ba4e5cf077059b29e2cc2fc4d986f1d"
+  },
+  "D:\\Working\\work3\\server4\\src\\models\\Service.ts": {
+    "mtime": 1777995221.7713978,
+    "hash": "50835a04f6afccb53f4308f80202b83a"
+  },
+  "D:\\Working\\work3\\server4\\src\\routes\\adminRoutes.ts": {
+    "mtime": 1778085014.0731132,
+    "hash": "64b5d395b5b2b13f87bc4d00e099a0e7"
+  },
+  "D:\\Working\\work3\\BUSINESS_DETAILS_COMPREHENSIVE_ANALYSIS.md": {
+    "mtime": 1778421300.2689776,
+    "hash": "7151cd48aab3f4a1b3e68501976ebf32"
+  },
+  "D:\\Working\\work3\\copilot-context.md": {
+    "mtime": 1778306391.5728464,
+    "hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "D:\\Working\\work3\\info.txt": {
+    "mtime": 1777996807.2027621,
+    "hash": "5504434226b2efa73ea10fac3e47be0e"
+  },
+  "D:\\Working\\work3\\website_information.txt": {
+    "mtime": 1778072536.4845111,
+    "hash": "ce7f43a0fefa340460026a02803912e4"
+  },
+  "D:\\Working\\work3\\admin\\AGENTS.md": {
+    "mtime": 1777995220.402403,
+    "hash": "9e09241799026ac05be315a2f0b50055"
+  },
+  "D:\\Working\\work3\\admin\\CLAUDE.md": {
+    "mtime": 1777995220.402403,
+    "hash": "5c27369b226fcf2be8a6cfe52224e767"
+  },
+  "D:\\Working\\work3\\admin\\README.md": {
+    "mtime": 1777994930.6175785,
+    "hash": "f15aaa42d5d299d091b1171097ea56ad"
+  },
+  "D:\\Working\\work3\\buyer2\\README.md": {
+    "mtime": 1773757596.03574,
+    "hash": "f15aaa42d5d299d091b1171097ea56ad"
+  },
+  "D:\\Working\\work3\\buyer2\\docs\\CARD_INFORMATION_AUDIT.md": {
+    "mtime": 1776256549.017769,
+    "hash": "93943923d4bfa88d943544deac9ff307"
+  },
+  "D:\\Working\\work3\\buyer2\\docs\\MESSAGING_SYSTEM_MASTER_PROMPT.txt": {
+    "mtime": 1776086578.6334379,
+    "hash": "0e09c1f97ed243d3fd5763e6ed079a89"
+  },
+  "D:\\Working\\work3\\buyer2\\docs\\site-structure.md": {
+    "mtime": 1775651833.2292216,
+    "hash": "54224a4e71b9093b4f19b7b6048b4591"
+  },
+  "D:\\Working\\work3\\deliver4\\index.html": {
+    "mtime": 1777986373.1491935,
+    "hash": "0bb2b54e52342ddff131e1bb60f942bd"
+  },
+  "D:\\Working\\work3\\seller1\\project-structure.txt": {
+    "mtime": 1778351774.1923337,
+    "hash": "e7a94af495d8eb1a601a6ef8e941818e"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\BUSINESSDETAILS_DATA_DISPLAY_GUIDE.md": {
+    "mtime": 1778421300.2689776,
+    "hash": "7c5957b3da1547e019fe25e4343d59d0"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\BUSINESSDETAILS_FIX_SUMMARY.md": {
+    "mtime": 1778419932.5336285,
+    "hash": "747271449abd6ae468f25b0a14dd2929"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\BUSINESSDETAILS_USER_GUIDE.md": {
+    "mtime": 1778421300.2689776,
+    "hash": "05159160311fcf4f4a99502506d198f0"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\SELLER_REGISTRATION_PROCESS.md": {
+    "mtime": 1775892541.7986274,
+    "hash": "8eb1cf383ef4fcc678ec39e17ac00cc4"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\SIDEBAR_ANALYSIS_AND_FLOW.md": {
+    "mtime": 1772197716.3759642,
+    "hash": "a195507683a31725be9dde7989ea0918"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\SIDEBAR_ROUTES_REFERENCE.md": {
+    "mtime": 1771673194.0489814,
+    "hash": "6f33722a3b8a7ec833a0b8a47bf8df02"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\SIDEBAR_USED_UNUSED_FILES.md": {
+    "mtime": 1772198811.9159007,
+    "hash": "8b1914f8db177c4f2f6cf43251a597f9"
+  },
+  "D:\\Working\\work3\\server1\\API_ENDPOINT_SENDER_RESPONSE_DATA.md": {
+    "mtime": 1775892541.801748,
+    "hash": "e7e576c03c9e407749f7934aa8982efa"
+  },
+  "D:\\Working\\work3\\server1\\DB_SCHEMAS_COLUMNS.md": {
+    "mtime": 1775889867.7166462,
+    "hash": "3134a8b7b4ae7eadfeda8727c5965b05"
+  },
+  "D:\\Working\\work3\\server1\\README.md": {
+    "mtime": 1775892541.7997084,
+    "hash": "2c4b7b20af4d4445085d5ce9cb25466f"
+  },
+  "D:\\Working\\work3\\server2\\README.md": {
+    "mtime": 1775826024.3034132,
+    "hash": "bf6f1bf03839303db50e9d73af2a2197"
+  },
+  "D:\\Working\\work3\\server2\\docs\\API_DB_REFERENCE.md": {
+    "mtime": 1775841360.2404058,
+    "hash": "16c015073dbf4fb330b7dbd5d9695466"
+  },
+  "D:\\Working\\work3\\server2\\docs\\AUTH_DB_TRANSMISSION_AND_RESPONSE.md": {
+    "mtime": 1775828103.1180534,
+    "hash": "25cb2d65fcf3687be230131c66b8e45d"
+  },
+  "D:\\Working\\work3\\server2\\docs\\DB_CREATION_GUIDE.md": {
+    "mtime": 1775905268.5151942,
+    "hash": "0ba230e7cdcce1f5b75d948b14ec5cdc"
+  },
+  "D:\\Working\\work3\\server2\\docs\\OPENTRADE_COMPLETE_ENDPOINTS_DATABASE_COLLECTIONS.txt": {
+    "mtime": 1775899976.9470348,
+    "hash": "6d3b4093ff1c0c984848f06f3feea43f"
+  },
+  "D:\\Working\\work3\\server2\\docs\\SELLER_DB_JSON_REFERENCE.md": {
+    "mtime": 1775911481.861093,
+    "hash": "ca58b4da8b635e9e5ba4db9c2a0eed3d"
+  },
+  "D:\\Working\\work3\\server3\\README.md": {
+    "mtime": 1777986950.8208802,
+    "hash": "59562be862366bed57a77844c7506c37"
+  },
+  "D:\\Working\\work3\\admin\\public\\file.svg": {
+    "mtime": 1777994930.6441996,
+    "hash": "d09f95206c3fa0bb9bd9fefabfd0ea71"
+  },
+  "D:\\Working\\work3\\admin\\public\\globe.svg": {
+    "mtime": 1777994930.6529055,
+    "hash": "2aaafa6a49b6563925fe440891e32717"
+  },
+  "D:\\Working\\work3\\admin\\public\\next.svg": {
+    "mtime": 1777994930.653314,
+    "hash": "8e061864f388b47f33a1c3780831193e"
+  },
+  "D:\\Working\\work3\\admin\\public\\vercel.svg": {
+    "mtime": 1777994930.6631565,
+    "hash": "c0af2f507b369b085b35ef4bbe3bcf1e"
+  },
+  "D:\\Working\\work3\\admin\\public\\window.svg": {
+    "mtime": 1777994930.663664,
+    "hash": "a2760511c65806022ad20adf74370ff3"
+  },
+  "D:\\Working\\work3\\buyer2\\public\\file.svg": {
+    "mtime": 1773757596.0728502,
+    "hash": "d09f95206c3fa0bb9bd9fefabfd0ea71"
+  },
+  "D:\\Working\\work3\\buyer2\\public\\globe.svg": {
+    "mtime": 1773757596.0793867,
+    "hash": "2aaafa6a49b6563925fe440891e32717"
+  },
+  "D:\\Working\\work3\\buyer2\\public\\next.svg": {
+    "mtime": 1773757596.0793867,
+    "hash": "8e061864f388b47f33a1c3780831193e"
+  },
+  "D:\\Working\\work3\\buyer2\\public\\vercel.svg": {
+    "mtime": 1773757596.0898855,
+    "hash": "c0af2f507b369b085b35ef4bbe3bcf1e"
+  },
+  "D:\\Working\\work3\\buyer2\\public\\window.svg": {
+    "mtime": 1773757596.0929081,
+    "hash": "a2760511c65806022ad20adf74370ff3"
+  },
+  "D:\\Working\\work3\\buyer2\\public\\images\\image_not_available.png": {
+    "mtime": 1775911784.3726497,
+    "hash": "5202785af138ab4c90b6a2a821a6b742"
+  }
+}

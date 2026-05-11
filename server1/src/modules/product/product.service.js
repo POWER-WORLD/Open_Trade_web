@@ -1,0 +1,417 @@
+import mongoose from 'mongoose';
+import { AppError } from '../../shared/base/AppError.js';
+import { Product } from './product.model.js';
+import { createProductId } from '../../shared/utils/idGenerator.js';
+
+const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const deriveCategory = (attributes = {}) => normalizeText(attributes.sellerType || attributes.category);
+
+const deriveSubcategory = (attributes = {}) => normalizeText(attributes.sellerSubType || attributes.subcategory);
+
+const mapProductForResponse = (productLike) => {
+  const source = typeof productLike?.toObject === 'function' ? productLike.toObject() : productLike;
+  const attributes = source?.attributes && typeof source.attributes === 'object' ? source.attributes : {};
+
+  return {
+    ...source,
+    category: deriveCategory(attributes),
+    subcategory: deriveSubcategory(attributes)
+  };
+};
+
+const buildIdentifierFilter = (productId) => {
+  if (mongoose.Types.ObjectId.isValid(productId)) {
+    return {
+      $or: [
+        { _id: productId },
+        { product_id: productId }
+      ]
+    };
+  }
+
+  return { product_id: productId };
+};
+
+const buildLegacyIdentifierFilter = (productId) => {
+  if (mongoose.Types.ObjectId.isValid(productId)) {
+    return {
+      $or: [
+        { _id: new mongoose.Types.ObjectId(productId) },
+        { product_id: productId }
+      ]
+    };
+  }
+
+  return { product_id: productId };
+};
+
+const BLOCKED_PRODUCT_ATTRIBUTE_KEYS = new Set([
+  'price',
+  'sellingPrice',
+  'mrp',
+  'distributorPrice',
+  'quotedUnitPrice',
+  'sellingPricePerLicense',
+  'bundlePrice',
+  'annualPlanPrice',
+  'extendedLicensePrice',
+  'basePrice',
+  'discountedPrice',
+  'listPrice',
+  'salePrice',
+  'costPrice',
+  'taxRate',
+  'taxClass',
+  'discountType',
+  'discountValue',
+  'stock',
+  'stockQuantity',
+  'availableStock',
+  'reservedStock',
+  'incomingStock',
+  'reorderLevel',
+  'safetyStock',
+  'minOrderQty',
+  'maxOrderQty',
+  'allowBackorder',
+  'availableDownloads',
+  'sku',
+  'barcode',
+  'hsnCode',
+  'gtin',
+  'internalReference'
+]);
+
+const buildAttributes = (payload = {}) => {
+  const baseAttributes = payload.attributes && typeof payload.attributes === 'object'
+    ? { ...payload.attributes }
+    : {};
+
+  Object.keys(baseAttributes).forEach((key) => {
+    if (BLOCKED_PRODUCT_ATTRIBUTE_KEYS.has(key)) {
+      delete baseAttributes[key];
+    }
+  });
+
+  const category = normalizeText(payload.category || payload.sellerType);
+  const subcategory = normalizeText(payload.subcategory || payload.sellerSubType);
+
+  if (category) {
+    baseAttributes.sellerType = category;
+    baseAttributes.category = category;
+  }
+
+  if (subcategory) {
+    baseAttributes.sellerSubType = subcategory;
+    baseAttributes.subcategory = subcategory;
+  }
+
+  return baseAttributes;
+};
+
+export class ProductService {
+  async addProduct({ sellerId, shopId, payload }) {
+    if (!shopId) {
+      throw new AppError(400, 'shopId is required');
+    }
+
+    const attributes = buildAttributes(payload);
+    let product = null;
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        product = await Product.create({
+          product_id: createProductId(),
+          shopId,
+          productName: payload.productName,
+          description: payload.description || '',
+          images: Array.isArray(payload.images) ? payload.images : [],
+          status: payload.status || 'active',
+          attributes
+        });
+        break;
+      } catch (error) {
+        if (error?.code === 11000 && error?.keyPattern?.product_id && attempt < 3) {
+          continue;
+        }
+
+        throw error;
+      }
+    }
+
+    return {
+      message: 'Product added successfully',
+      product: mapProductForResponse(product)
+    };
+  }
+
+  async getProducts({ sellerId, shopId, filters }) {
+    if (!shopId) {
+      throw new AppError(400, 'shopId is required');
+    }
+
+    // Migrate legacy documents that were keyed by sellerId/category/subcategory.
+    if (sellerId) {
+      const legacyProducts = await Product.collection
+        .find({ shopId: { $exists: false }, sellerId })
+        .toArray();
+
+      await Promise.all(
+        legacyProducts.map((item) => {
+          const nextAttributes = item.attributes && typeof item.attributes === 'object'
+            ? { ...item.attributes }
+            : {};
+
+          if (normalizeText(item.category)) {
+            nextAttributes.sellerType = normalizeText(item.category);
+            nextAttributes.category = normalizeText(item.category);
+          }
+
+          if (normalizeText(item.subcategory)) {
+            nextAttributes.sellerSubType = normalizeText(item.subcategory);
+            nextAttributes.subcategory = normalizeText(item.subcategory);
+          }
+
+          return Product.collection.updateOne(
+            { _id: item._id },
+            {
+              $set: {
+                shopId,
+                attributes: nextAttributes
+              },
+              $unset: {
+                sellerId: '',
+                category: '',
+                subcategory: ''
+              }
+            }
+          );
+        })
+      );
+    }
+
+    const andFilters = [{ shopId }];
+
+    if (filters?.status) {
+      andFilters.push({ status: filters.status });
+    }
+
+    if (filters?.category) {
+      andFilters.push({
+        $or: [
+          { 'attributes.sellerType': filters.category },
+          { 'attributes.category': filters.category }
+        ]
+      });
+    }
+
+    if (filters?.subcategory) {
+      andFilters.push({
+        $or: [
+          { 'attributes.sellerSubType': filters.subcategory },
+          { 'attributes.subcategory': filters.subcategory }
+        ]
+      });
+    }
+
+    if (filters?.search) {
+      andFilters.push({
+        $or: [
+          { product_id: { $regex: filters.search, $options: 'i' } },
+          { productName: { $regex: filters.search, $options: 'i' } },
+          { description: { $regex: filters.search, $options: 'i' } }
+        ]
+      });
+    }
+
+    const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
+
+    const products = await Product.find(query).sort({ createdAt: -1 });
+
+    return {
+      products: products.map((item) => mapProductForResponse(item)),
+      total: products.length
+    };
+  }
+
+  async updateProduct({ sellerId, shopId, productId, payload }) {
+    if (!shopId) {
+      throw new AppError(400, 'shopId is required');
+    }
+
+    const product = await Product.findOne({
+      shopId,
+      ...buildIdentifierFilter(productId)
+    });
+
+    if (!product && sellerId) {
+      const legacy = await Product.collection.findOne({
+        sellerId,
+        ...buildLegacyIdentifierFilter(productId)
+      });
+
+      if (legacy) {
+        const nextAttributes = legacy.attributes && typeof legacy.attributes === 'object'
+          ? { ...legacy.attributes }
+          : {};
+
+        if (normalizeText(legacy.category)) {
+          nextAttributes.sellerType = normalizeText(legacy.category);
+          nextAttributes.category = normalizeText(legacy.category);
+        }
+
+        if (normalizeText(legacy.subcategory)) {
+          nextAttributes.sellerSubType = normalizeText(legacy.subcategory);
+          nextAttributes.subcategory = normalizeText(legacy.subcategory);
+        }
+
+        await Product.collection.updateOne(
+          { _id: legacy._id },
+          {
+            $set: {
+              shopId,
+              attributes: nextAttributes
+            },
+            $unset: {
+              sellerId: '',
+              category: '',
+              subcategory: ''
+            }
+          }
+        );
+      }
+    }
+
+    const resolvedProduct = product || await Product.findOne({
+      shopId,
+      ...buildIdentifierFilter(productId)
+    });
+
+    if (!resolvedProduct) {
+      throw new AppError(404, 'Product not found');
+    }
+
+    const nextAttributes = buildAttributes({
+      ...payload,
+      attributes: payload.attributes ?? resolvedProduct.attributes
+    });
+
+    if (payload.productName !== undefined) resolvedProduct.productName = payload.productName;
+    if (payload.description !== undefined) resolvedProduct.description = payload.description;
+    if (payload.images !== undefined) resolvedProduct.images = Array.isArray(payload.images) ? payload.images : [];
+    if (payload.status !== undefined) resolvedProduct.status = payload.status;
+    if (payload.attributes !== undefined || payload.category !== undefined || payload.subcategory !== undefined) {
+      resolvedProduct.attributes = nextAttributes;
+    }
+
+    await resolvedProduct.save();
+
+    return {
+      message: 'Product updated successfully',
+      product: mapProductForResponse(resolvedProduct)
+    };
+  }
+
+  async deleteProduct({ sellerId, shopId, productId }) {
+    if (!shopId) {
+      throw new AppError(400, 'shopId is required');
+    }
+
+    let product = await Product.findOneAndDelete({
+      shopId,
+      ...buildIdentifierFilter(productId)
+    });
+
+    if (!product) {
+      if (sellerId) {
+        const legacy = await Product.collection.findOne({
+          sellerId,
+          ...buildLegacyIdentifierFilter(productId)
+        });
+
+        if (legacy) {
+          await Product.collection.deleteOne({ _id: legacy._id });
+          product = legacy;
+        }
+      }
+    }
+
+    if (!product) {
+      throw new AppError(404, 'Product not found');
+    }
+
+    return {
+      message: 'Product deleted successfully'
+    };
+  }
+
+  async changeProductStatus({ sellerId, shopId, productId, status }) {
+    if (!shopId) {
+      throw new AppError(400, 'shopId is required');
+    }
+
+    const product = await Product.findOne({
+      shopId,
+      ...buildIdentifierFilter(productId)
+    });
+
+    if (!product && sellerId) {
+      const legacy = await Product.collection.findOne({
+        sellerId,
+        ...buildLegacyIdentifierFilter(productId)
+      });
+
+      if (legacy) {
+        const nextAttributes = legacy.attributes && typeof legacy.attributes === 'object'
+          ? { ...legacy.attributes }
+          : {};
+
+        if (normalizeText(legacy.category)) {
+          nextAttributes.sellerType = normalizeText(legacy.category);
+          nextAttributes.category = normalizeText(legacy.category);
+        }
+
+        if (normalizeText(legacy.subcategory)) {
+          nextAttributes.sellerSubType = normalizeText(legacy.subcategory);
+          nextAttributes.subcategory = normalizeText(legacy.subcategory);
+        }
+
+        await Product.collection.updateOne(
+          { _id: legacy._id },
+          {
+            $set: {
+              shopId,
+              status,
+              attributes: nextAttributes,
+              updatedAt: new Date()
+            },
+            $unset: {
+              sellerId: '',
+              category: '',
+              subcategory: ''
+            }
+          }
+        );
+
+        const migrated = await Product.findOne({ _id: legacy._id });
+        return {
+          message: 'Product status updated successfully',
+          product: mapProductForResponse(migrated)
+        };
+      }
+    }
+
+    if (!product) {
+      throw new AppError(404, 'Product not found');
+    }
+
+    product.status = status;
+    await product.save();
+
+    return {
+      message: 'Product status updated successfully',
+      product: mapProductForResponse(product)
+    };
+  }
+}

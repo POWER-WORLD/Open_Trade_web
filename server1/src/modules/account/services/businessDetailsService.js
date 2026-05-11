@@ -1,0 +1,188 @@
+import { AppError } from '../../../shared/base/AppError.js';
+
+const SHARED_FIELDS = new Set([
+  'country',
+  'sellerCategory',
+  'legalFullName',
+  'dateOfBirth',
+  'businessLegalName',
+  'businessContactEmail',
+  'businessContactPhone',
+  'residentialAddress',
+  'businessAddress',
+  'shopAddress',
+  'registeredBusinessAddress',
+  'registeredOfficeAddress'
+]);
+
+const COUNTRY_ALIAS_TO_CODE = {
+  IN: 'IN',
+  INDIA: 'IN',
+  US: 'US',
+  USA: 'US',
+  'UNITED STATES': 'US',
+  UK: 'UK',
+  'UNITED KINGDOM': 'UK',
+  GB: 'UK',
+  AE: 'AE',
+  UAE: 'AE',
+  'UNITED ARAB EMIRATES': 'AE'
+};
+
+const normalizeCountryCode = (value) => {
+  if (!value) return 'IN';
+  const key = String(value).trim().toUpperCase();
+  return COUNTRY_ALIAS_TO_CODE[key] || 'IN';
+};
+
+const toDateOnly = (value) => {
+  if (!value) return '';
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+
+  const text = String(value).trim();
+  if (!text) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return text.slice(0, 10);
+
+  const parsed = new Date(text);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+
+  return '';
+};
+
+const normalizeCategories = (shop) => {
+  const categories = Array.isArray(shop?.categories)
+    ? shop.categories.filter(Boolean)
+    : [];
+
+  return shop?.space_type === 'hybrid_seller' ? categories : categories.slice(0, 1);
+};
+
+const getSharedData = ({ user, shop }) => {
+  const categories = normalizeCategories(shop);
+  const residentialAddress = user?.personal_address?.fullAddressLine || '';
+  const businessAddress = shop?.store_address?.fullAddress || '';
+  const countryCode = normalizeCountryCode(user?.personal_address?.country || shop?.store_address?.country || 'IN');
+
+  return {
+    country: countryCode,
+    countryCode,
+    sellerCategory: categories,
+    fullName: user?.full_name || '',
+    dateOfBirth: toDateOnly(user?.date_of_birth),
+    businessLegalName: shop?.space_name || '',
+    businessContactEmail: shop?.business_email || user?.email || '',
+    businessContactPhone: shop?.business_phone || user?.phone || '',
+    residentialAddress,
+    businessAddress,
+    shopAddress: businessAddress,
+    registeredBusinessAddress: businessAddress,
+    registeredOfficeAddress: businessAddress,
+    userId: user?.user_id || '',
+    sellerId: shop?.seller_id || user?.user_id || '',
+    shopId: shop?.shop_id || ''
+  };
+};
+
+const sanitizeDetailsPayload = (payload = {}) => {
+  const details = {};
+
+  Object.entries(payload).forEach(([key, value]) => {
+    if (SHARED_FIELDS.has(key)) return;
+
+    if (key === 'certificates') {
+      details.certificates = Array.isArray(value)
+        ? value.map((item) => {
+            const next = item && typeof item === 'object' ? { ...item } : {};
+            delete next.fileData;
+
+            if (typeof next.fileUrl === 'string') {
+              next.fileUrl = next.fileUrl.trim();
+            }
+
+            return next;
+          })
+        : [];
+      return;
+    }
+
+    details[key] = value;
+  });
+
+  return details;
+};
+
+export class BusinessDetailsService {
+  constructor({ accountRepository }) {
+    this.accountRepository = accountRepository;
+  }
+
+  async getMyBusinessDetails({ userId, sellerId }) {
+    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+    if (!user) {
+      throw new AppError(404, 'User not found');
+    }
+
+    const shop = await this.accountRepository.findShopByUserId(userId, sellerId);
+    if (!shop) {
+      throw new AppError(404, 'Shop not found');
+    }
+
+    const businessDetails = await this.accountRepository.findBusinessDetailsBySellerId(sellerId);
+    const businessDetail = businessDetails?.business_detail || businessDetails?.details || {};
+
+    return {
+      sharedData: getSharedData({ user, shop }),
+      businessDetail,
+      details: businessDetail
+    };
+  }
+
+  async upsertMyBusinessDetails({ userId, sellerId, payload }) {
+    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+    if (!user) {
+      throw new AppError(404, 'User not found');
+    }
+
+    const shop = await this.accountRepository.findShopByUserId(userId, sellerId);
+    if (!shop) {
+      throw new AppError(404, 'Shop not found');
+    }
+
+    const cleanedDetails = sanitizeDetailsPayload(payload || {});
+    const record = await this.accountRepository.upsertBusinessDetails(sellerId, cleanedDetails);
+    const businessDetail = record?.business_detail || record?.details || {};
+
+    return {
+      message: 'Business details updated successfully',
+      sharedData: getSharedData({ user, shop }),
+      businessDetail,
+      details: businessDetail
+    };
+  }
+
+  async clearMyBusinessDetails({ userId, sellerId }) {
+    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+    if (!user) {
+      throw new AppError(404, 'User not found');
+    }
+
+    await this.accountRepository.deleteBusinessDetailsBySellerId(sellerId);
+
+    const shop = await this.accountRepository.findShopByUserId(userId, sellerId);
+    if (!shop) {
+      throw new AppError(404, 'Shop not found');
+    }
+
+    return {
+      message: 'Business details cleared successfully',
+      sharedData: getSharedData({ user, shop }),
+      businessDetail: {},
+      details: {}
+    };
+  }
+}

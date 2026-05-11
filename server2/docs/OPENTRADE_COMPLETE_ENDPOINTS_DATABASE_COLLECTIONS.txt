@@ -1,0 +1,722 @@
+db connections stings –
+……………………………………….
+POSTGRE_SELLER_DATABASE_URL=postgresql://neondb_owner:npg_0m7iARZvepfn@ep-lingering-dust-aigrke3a-pooler.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+MONGO_SELLER_DATABASE_URL=mongodb+srv://username_2:Jl0THgbgKwc6E6fT@cluster0.lwfb7u5.mongodb.net/?appName=Cluster0
+
+
+
+
+OpenTrade Complete Endpoints, Databases, and Collections Guide
+Version 1.0
+Date 2026-04-11
+Source of truth server1 backend codebase
+
+Purpose
+This document provides a complete and practical reference for another website or consumer system to fetch OpenTrade seller-side data correctly.
+It covers all available backend endpoints, authentication behavior, PostgreSQL tables, MongoDB collections, entity relationships, and recommended data access patterns.
+
+Important implementation note
+In the current backend, buyer public listing endpoints are not yet separated as unauthenticated routes.
+Most catalog endpoints currently require authentication and return seller-scoped data.
+If another site must consume platform-wide buyer data, either:
+1) create public read endpoints in backend, or
+2) use a read-only database integration layer with strict filtering rules.
+
+System baseline
+Backend base URL
+http://localhost:5000
+
+API namespace prefix
+/api
+
+Authentication model
+JWT bearer token is required on protected endpoints.
+Header format
+Authorization: Bearer <token>
+
+CORS model
+Configured for localhost development origins and env-driven allowed origins.
+
+Accepted seller modes in runtime
+goods
+services
+hybrid_seller
+
+Canonical ownership keys
+user_id account identity
+seller_id seller ownership identity
+shop_id shop identity
+product_id product identity
+service_id service identity
+
+Provider identity note
+Current runtime uses shopId to scope services.
+A separate provider_id field is not implemented in services collection at this time.
+For external integration, provider can be represented as shop profile when consuming services.
+
+Complete endpoint catalog
+
+Health endpoint
+Method GET
+Path /api/health
+Auth required No
+Purpose service health check
+Response example
+status ok
+service seller-backend
+
+Auth endpoints
+Method POST
+Path /api/auth/register
+Auth required No
+Purpose create seller account and initial shop
+Body fields
+fullName required
+email required
+phone optional
+password required
+spaceName required
+spaceType required goods or services or hybrid_seller
+category optional alias input
+categories optional array preferred
+subcategory optional alias input
+subcategories optional array preferred
+Output
+message
+ids user_id and shop_id
+otp previews in development
+
+Method POST
+Path /api/auth/login
+Auth required No
+Purpose seller login
+Body fields
+emailOrPhone required
+password required
+Output
+token
+seller payload with user and shop context
+
+Method POST
+Path /api/auth/verify-otp
+Auth required No
+Purpose verify registration OTP and return token
+Body options
+Single channel flow
+email or phone plus otp
+Dual channel flow
+email plus phone plus emailOtp plus phoneOtp
+Output
+message
+token
+seller payload
+
+Method POST
+Path /api/auth/resend-otp
+Auth required No
+Purpose resend OTP
+Body fields
+email optional
+phone optional
+purpose optional registration profile_email_change profile_phone_change
+Output
+message and otp preview in development
+
+Method POST
+Path /api/auth/forgot-password/request-otp
+Auth required No
+Purpose send forgot-password OTP to email
+Body fields
+email required
+
+Method POST
+Path /api/auth/forgot-password/reset
+Auth required No
+Purpose reset password using OTP
+Body fields
+email required
+otp required
+newPassword required
+confirmPassword required
+
+Method POST
+Path /api/auth/change-password
+Auth required Yes
+Purpose change password for logged-in seller
+Body fields
+previousPassword required
+newPassword required
+confirmPassword required
+
+Method POST
+Path /api/auth/request-contact-change-otp
+Auth required Yes
+Purpose issue OTP for email or phone update
+Body fields
+type required email or phone
+newValue required
+
+Method POST
+Path /api/auth/verify-contact-change-otp
+Auth required Yes
+Purpose verify OTP and apply email or phone change
+Body fields
+type required
+newValue required
+otp required
+
+Seller compatibility endpoint
+Method POST
+Path /api/seller/resend-otp
+Auth required No
+Purpose compatibility alias for resend OTP
+Body same as auth resend OTP schema
+
+Profile endpoints
+Method GET
+Path /api/profile/me
+Auth required Yes
+Purpose fetch seller profile data
+
+Method PUT
+Path /api/profile/me
+Auth required Yes
+Purpose update seller profile
+Body fields optional unless stated
+fullName
+profilePhoto url or base64 image
+emailAddress change requires OTP flow
+phoneNumber change requires OTP flow
+dateOfBirth
+gender male female non_binary prefer_not_to_say
+nationality
+alternateContactNumber
+address object
+shortBio
+socialMediaLinks array
+
+Method GET
+Path /api/profile/payment-details
+Auth required Yes
+Purpose fetch payment details
+
+Method PUT
+Path /api/profile/payment-details
+Auth required Yes
+Purpose upsert payment details
+Body fields
+bankAccounts array min 1 max 2 required by schema
+upi optional
+paypal optional
+
+Method DELETE
+Path /api/profile/payment-details
+Auth required Yes
+Purpose clear payment details
+
+Shop endpoints
+Method GET
+Path /api/shop/me
+Auth required Yes
+Purpose fetch seller shop
+
+Method PUT
+Path /api/shop/me
+Auth required Yes
+Purpose update seller shop
+Body fields optional
+spaceName
+shopLogo url or base64 image
+coverBannerImage url or base64 image
+shopDescription
+establishedYear
+businessEmail
+businessPhone
+customerSupportNumber
+shopImages max 12
+locationType online_only physical_store both
+category and categories
+subcategory and subcategories
+storeAddress object
+operatingHours object
+
+Method PATCH
+Path /api/shop/me/status
+Auth required Yes
+Purpose update shop status
+Body
+status active or inactive
+
+Business details endpoints
+Method GET
+Path /api/business-details/me
+Auth required Yes
+Purpose fetch business details
+
+Method PUT
+Path /api/business-details/me
+Auth required Yes
+Purpose upsert business details
+Body
+flexible JSON object
+certificates field validated if present
+
+Method DELETE
+Path /api/business-details/me
+Auth required Yes
+Purpose clear business details
+
+Products endpoints
+Method POST
+Path /api/products
+Auth required Yes
+Purpose create product
+Body accepted aliases
+productName or title or name or templateTitle or courseTitle or contentTitle
+Optional fields
+description
+images or imageUrls
+status
+attributes
+category and sellerType aliases
+subcategory and sellerSubType aliases
+Output
+message
+product object
+
+Method GET
+Path /api/products
+Auth required Yes
+Purpose get products for authenticated shop
+Query filters
+status
+category
+subcategory
+search
+
+Method PUT
+Path /api/products/:productId
+Auth required Yes
+Purpose update product
+
+Method DELETE
+Path /api/products/:productId
+Auth required Yes
+Purpose delete product
+
+Method PATCH
+Path /api/products/:productId/status
+Auth required Yes
+Purpose change product status
+Body
+status active or inactive
+
+Services endpoints
+Method POST
+Path /api/services
+Auth required Yes
+Purpose create service
+Body required fields
+serviceName
+category
+subcategory
+price
+Optional fields
+description
+location
+images
+status
+attributes
+Output
+message
+service object
+
+Method GET
+Path /api/services
+Auth required Yes
+Purpose get services for authenticated shop
+Query filters
+status
+category
+subcategory
+search
+
+Method GET
+Path /api/services/:serviceId
+Auth required Yes
+Purpose get single service
+
+Method PUT
+Path /api/services/:serviceId
+Auth required Yes
+Purpose update service
+
+Method DELETE
+Path /api/services/:serviceId
+Auth required Yes
+Purpose delete service
+
+Method PATCH
+Path /api/services/:serviceId/status
+Auth required Yes
+Purpose change service status
+Body
+status active or inactive
+
+Price inventory management endpoints
+Method GET
+Path /api/price-inventory-management/rows
+Auth required Yes
+Purpose fetch rows merged with product data
+Query filters
+search
+status
+
+Method PUT
+Path /api/price-inventory-management/rows/:productId
+Auth required Yes
+Purpose upsert pricing and inventory by productId
+Body fields optional
+pricing object currency listPrice salePrice costPrice taxRate discountType discountValue
+inventory object availableStock reservedStock incomingStock reorderLevel safetyStock allowBackorder minOrderQty maxOrderQty
+status active inactive out_of_stock preorder
+
+SKU management endpoints
+Method GET
+Path /api/sku-management/rows
+Auth required Yes
+Purpose fetch sku rows merged with product data
+Query filters
+search
+status
+
+Method PUT
+Path /api/sku-management/rows/:productId
+Auth required Yes
+Purpose upsert sku metadata by productId
+Body fields optional
+skuCode
+barcode
+hsnCode
+gtin
+internalReference
+status active or inactive
+
+PostgreSQL storage model
+
+Connection source
+Environment variable POSTGRES_URL
+Config file uses pg Pool
+
+Physical modular schemas created by initializer
+identity schema
+account schema
+catalog schema
+
+identity schema tables
+identity.users
+identity.roles
+identity.user_roles
+identity.auth_tokens
+identity.password_resets
+identity.verification_codes
+
+account schema tables
+account.seller_profiles
+account.profile_social_links
+account.seller_shops
+account.shop_addresses
+account.business_details
+account.bank_accounts
+account.business_documents
+
+catalog schema tables
+catalog.service_categories
+catalog.services
+catalog.pricing_plans
+catalog.packages
+catalog.package_services
+
+Runtime legacy tables still used by repositories
+seller_users
+seller_shops fallback read path used when migrating to Mongo SellerShop
+seller_payment_methods
+seller_business_details
+
+Current SQL repository usage summary
+seller_users
+used for identity, auth, profile core fields, verification flags, password updates
+
+seller_payment_methods
+used for payment details get upsert delete
+
+seller_business_details
+used for business details get upsert delete
+
+seller_shops
+read fallback only when shop is absent in Mongo and then migrated into SellerShop collection
+
+Recommended read-only SQL exposure for other site
+Use a read-replica or dedicated read user.
+Never expose write credentials.
+Expose SQL views for public-safe data only.
+
+Example public-safe SQL view strategy
+v_public_sellers from seller_users with non-sensitive fields only
+v_public_shops from seller_shops or merged shop read model with active status filter
+v_public_business_summary from seller_business_details extracted safe keys
+
+MongoDB storage model
+
+Connection source
+Environment variables MONGODB_URL and MONGODB_DB_NAME
+Default db name my_market
+
+Mongo models and effective collections
+Model Product
+Default collection products
+Purpose product catalog documents
+Key fields
+product_id unique
+shopId
+productName
+description
+images
+status
+attributes dynamic metadata
+
+Model Service
+Default collection services
+Purpose service catalog documents
+Key fields
+service_id unique
+shopId
+serviceName
+category
+subcategory
+price
+location
+images
+status
+attributes
+
+Model SellerShop
+Default collection sellershops
+Purpose canonical shop profile and taxonomy for sellers
+Key fields
+sellerId unique
+shopId unique
+spaceName
+spaceType
+categories
+subcategories
+media and contact fields
+status
+
+Model PriceInventoryManagement
+Explicit collection price_inventory_management
+Purpose product-level pricing and inventory records
+Key fields
+shopId + productId unique composite
+pricing object
+inventory object
+status
+updatedBy
+
+Model SkuManagement
+Explicit collection sku_management
+Purpose product-level sku and barcode metadata
+Key fields
+shopId + productId unique composite
+shopId + skuCode unique composite
+skuCode
+barcode
+hsnCode
+gtin
+internalReference
+status
+updatedBy
+
+Model OtpCode
+Default collection otpcodes
+Purpose OTP issuance and verification tracking
+Key fields
+identifier
+purpose
+otp
+metadata
+expiresAt TTL
+consumed
+
+Entity relationships for external consumption
+
+Current implemented relation map
+seller_users.user_id and seller_users.seller_id are ownership roots
+SellerShop.sellerId links to seller_users.seller_id
+SellerShop.shopId is shop scope key
+Product.shopId links products to shop
+Service.shopId links services to shop
+PriceInventoryManagement.shopId plus productId links to Product.product_id within shop
+SkuManagement.shopId plus productId links to Product.product_id within shop
+
+Practical relation chain
+seller -> shop -> products
+seller -> shop -> services
+product -> price inventory row
+product -> sku row
+
+Provider relation mapping in current code
+provider_id is not a separate field in services module.
+Use shopId as provider scope for service listings.
+If needed, create provider abstraction view in integration layer.
+
+How another site can consume data safely
+
+Recommended approach A API-based consumption
+Best for controlled access and long-term maintainability.
+
+Step 1 authenticate integration account
+Use login endpoint to obtain JWT.
+
+Step 2 fetch seller-scoped data
+GET /api/shop/me
+GET /api/products
+GET /api/services
+GET /api/price-inventory-management/rows
+GET /api/sku-management/rows
+
+Step 3 transform response in external site
+Merge product, pricing, and sku by productId.
+Merge shop details by shopId.
+Merge services by shopId.
+
+Step 4 cache externally
+Cache key should include seller or shop scope and query filters.
+
+Limitations of approach A in current code
+Catalog list endpoints are protected and scoped to token owner.
+This is not yet a platform-wide public buyer feed.
+
+Recommended approach B read-only database integration
+Best when another site needs multi-seller aggregated listing now.
+
+Security baseline
+Create read-only database users for PostgreSQL and Mongo.
+Restrict to selected views or collections.
+No write permissions.
+
+Suggested SQL extraction examples
+Read active users
+SELECT user_id, seller_id, full_name, email_verified, phone_verified, created_at, updated_at FROM seller_users;
+
+Read business details
+SELECT seller_id, business_detail, updated_at FROM seller_business_details;
+
+Suggested Mongo extraction examples
+Read active shops
+db.sellershops.find({ status: 'active' }, { _id: 0, sellerId: 1, shopId: 1, spaceName: 1, spaceType: 1, categories: 1, subcategories: 1, locationType: 1, storeAddress: 1, updatedAt: 1 });
+
+Read active products
+db.products.find({ status: 'active' }, { _id: 0, product_id: 1, shopId: 1, productName: 1, description: 1, images: 1, attributes: 1, updatedAt: 1 });
+
+Read active services
+db.services.find({ status: 'active' }, { _id: 0, service_id: 1, shopId: 1, serviceName: 1, category: 1, subcategory: 1, price: 1, location: 1, images: 1, updatedAt: 1 });
+
+Read price inventory
+db.price_inventory_management.find({}, { _id: 0, shopId: 1, productId: 1, pricing: 1, inventory: 1, status: 1, updatedAt: 1 });
+
+Read sku metadata
+db.sku_management.find({}, { _id: 0, shopId: 1, productId: 1, skuCode: 1, barcode: 1, hsnCode: 1, gtin: 1, internalReference: 1, status: 1, updatedAt: 1 });
+
+Cross-site unified read model design
+
+Recommended unified entities in external site
+UnifiedShop
+shopId
+sellerId
+spaceName
+spaceType
+categories
+subcategories
+address summary
+status
+
+UnifiedProduct
+productId
+shopId
+sellerId derived via shop map
+name
+description
+images
+status
+attributes
+pricing from price_inventory_management
+sku from sku_management
+
+UnifiedService
+serviceId
+shopId
+sellerId derived via shop map
+name
+category
+subcategory
+price
+location
+status
+attributes
+
+Minimum publish filters for buyer-safe output
+shop status active
+product status active
+service status active
+optionally exclude incomplete records with missing required IDs
+
+Data freshness strategy for external site
+Option 1 periodic sync every 1 to 5 minutes
+Option 2 change-data-capture or event bus if added later
+Option 3 webhook on publish state changes if introduced
+
+Suggested sync order
+1 fetch shops first
+2 fetch products second
+3 fetch services third
+4 fetch price inventory and sku fourth
+5 build denormalized read indexes in external system
+
+Error handling contract for API consumers
+Validation errors HTTP 400 with message and errors array
+Unauthorized HTTP 401 for missing or invalid token
+Not found HTTP 404 for missing scoped entities
+Conflict HTTP 409 for duplicate uniqueness violations
+
+Security and compliance requirements for cross-site usage
+Do not expose password_hash or OTP values
+Do not expose internal payment raw records unless required and legally compliant
+Use encrypted connection for DB and API
+Rotate integration credentials regularly
+Log external read access with correlation IDs
+
+Operational checklist for external site onboarding
+1 Confirm endpoint base URL and token strategy
+2 Confirm scope model seller-scoped or platform-wide
+3 Create read-only DB credentials if using direct DB reads
+4 Implement mapping for shopId and productId and serviceId
+5 Apply active status filters consistently
+6 Validate payload schemas before rendering
+7 Add retry and backoff for transient failures
+8 Monitor sync lag and failed records
+
+Gap list if true buyer public APIs are required
+Current backend does not expose public unauthenticated list endpoints for shops, products, services, providers.
+To support buyer-grade public feeds, add endpoints such as:
+GET /api/public/shops
+GET /api/public/products
+GET /api/public/services
+GET /api/public/providers
+These should enforce active and approved publication filters and remove private fields.
+
+Final integration summary
+All seller master identity and profile data starts in PostgreSQL.
+Shop, product, service, price inventory, and sku operational catalog data is primarily in MongoDB collections in current runtime.
+External systems should consume data either through authenticated APIs for seller scope, or through controlled read-only DB pipelines for aggregated multi-seller feeds.
+Use shopId as the central bridge key for products and services in the current implementation.

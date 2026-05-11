@@ -1,0 +1,29 @@
+import { apiRequest } from './apiClient';
+
+export const getPriceInventoryRows = async ({ token, searchParams = {} }) => {
+  const params = new URLSearchParams();
+
+  Object.entries(searchParams).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      params.set(key, String(value));
+    }
+  });
+
+  const queryString = params.toString();
+  const path = queryString
+    ? `/api/price-inventory-management/rows?${queryString}`
+    : '/api/price-inventory-management/rows';
+
+  return apiRequest(path, {
+    method: 'GET',
+    token
+  });
+};
+
+export const upsertPriceInventoryByProductId = async ({ token, productId, payload }) => {
+  return apiRequest(`/api/price-inventory-management/rows/${productId}`, {
+    method: 'PUT',
+    token,
+    body: payload
+  });
+};

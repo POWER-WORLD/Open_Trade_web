@@ -1,0 +1,453 @@
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { apiRequest } from '@/services/apiClient';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type SpaceType = 'goods' | 'services' | 'hybrid_seller';
+
+interface BusinessInfo {
+  business_name: string;
+  description?: string;
+  business_email: string;
+  business_phone: string;
+}
+
+interface SellerProfile {
+  seller_id?: string | number;
+  user_id?: string | number;
+  userId?: string | number;
+  sellerId?: string | number;
+  shop_id?: string | number | null;
+  shopId?: string | number;
+  fullName?: string;
+  email?: string;
+  emailAddress?: string;
+  phone?: string;
+  phoneNumber?: string;
+  spaceName?: string;
+  space_name?: string;
+  space_type?: SpaceType | string;
+  spaceType?: SpaceType | string;
+  categories?: string[];
+  category?: string | string[];
+  subcategories?: string[];
+  subcategory?: string | string[];
+  dateOfBirth?: string;
+  date_of_birth?: string;
+  account_status?: string;
+  subscription_tier?: string;
+  feature_toggles?: string[];
+  verification_status?: string;
+  business_info?: Partial<BusinessInfo>;
+  [key: string]: unknown;
+}
+
+interface AuthContextValue {
+  currentUser: SellerProfile | null;
+  token: string | null;
+  loading: boolean;
+  login: (credentials: Record<string, string>) => Promise<Record<string, unknown>>;
+  logout: () => void;
+  register: (data: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  verifyOTP: (data: Record<string, string>) => Promise<Record<string, unknown>>;
+  setCurrentUserData: (nextUser: SellerProfile) => void;
+  syncUserFromBackend: (existingToken: string, existingExpiresAt?: number) => Promise<void>;
+  isAuthenticated: boolean;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const SESSION_EXPIRES_KEY = 'sellerSessionExpiresAt';
+const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const decodeJwtPayload = (token: string): Record<string, unknown> | null => {
+  if (!token || typeof token !== 'string') return null;
+
+  const parts = token.split('.');
+  if (parts.length < 2) return null;
+
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padding = '='.repeat((4 - (base64.length % 4)) % 4);
+    const json = atob(base64 + padding);
+    return JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+};
+
+const getSessionExpiryFromToken = (token: string): number => {
+  const payload = decodeJwtPayload(token);
+  if (payload?.exp && Number.isFinite(Number(payload.exp))) {
+    return Number(payload.exp) * 1000;
+  }
+
+  return Date.now() + SESSION_MAX_AGE_MS;
+};
+
+const persistAuth = ({ token, seller, expiresAt }: { token: string; seller: SellerProfile; expiresAt: number }): void => {
+  localStorage.setItem('sellerToken', token);
+  localStorage.setItem('sellerUser', JSON.stringify(seller));
+  localStorage.setItem(SESSION_EXPIRES_KEY, String(expiresAt));
+};
+
+const clearPersistedAuth = (): void => {
+  localStorage.removeItem('sellerToken');
+  localStorage.removeItem('sellerUser');
+  localStorage.removeItem(SESSION_EXPIRES_KEY);
+};
+
+const normalizeSpaceTypeValue = (value: unknown): SpaceType => {
+  const normalized = String(value || '')
+    .trim()
+    .toLowerCase();
+
+  if (normalized === 'goods') return 'goods';
+  if (normalized === 'services') return 'services';
+  if (normalized === 'hybrid_seller') return 'hybrid_seller';
+  return 'goods';
+};
+
+const normalizeToArray = (value: unknown): string[] => {
+  if (Array.isArray(value)) {
+    return (value as unknown[])
+      .flatMap((item) => normalizeToArray(item))
+      .filter(Boolean) as string[];
+  }
+
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+
+  return [];
+};
+
+const normalizeKey = (value: unknown): string =>
+  String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+
+const mapSpaceType = (value: unknown): SpaceType => {
+  return normalizeSpaceTypeValue(normalizeKey(value));
+};
+
+const normalizeRegistrationList = (value: unknown): string[] => {
+  const result: string[] = [];
+  const seen = new Set<string>();
+
+  normalizeToArray(value).forEach((item) => {
+    const normalized = normalizeKey(item);
+    if (!normalized || seen.has(normalized)) {
+      return;
+    }
+
+    seen.add(normalized);
+    result.push(normalized);
+  });
+
+  return result;
+};
+
+const normalizeTaxonomyList = (...values: unknown[]): string[] => normalizeRegistrationList(values);
+
+const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerProfile | null => {
+  if (!seller) return null;
+
+  const fallbackSpaceType = normalizeSpaceTypeValue(seller.space_type || seller.spaceType || 'goods');
+  const normalizedCategories = normalizeTaxonomyList(seller.categories, seller.category);
+  const normalizedSubcategories = normalizeTaxonomyList(seller.subcategories, seller.subcategory);
+
+  return {
+    ...seller,
+    dateOfBirth: seller.dateOfBirth || seller.date_of_birth || '',
+    date_of_birth: seller.date_of_birth || seller.dateOfBirth || '',
+    seller_id: seller.seller_id || seller.user_id || seller.userId,
+    user_id: seller.user_id || seller.seller_id || seller.userId,
+    shop_id: seller.shop_id || seller.shopId || null,
+    space_type: fallbackSpaceType,
+    spaceType: fallbackSpaceType,
+    categories: normalizedCategories,
+    subcategories: normalizedSubcategories,
+    account_status: seller.account_status || 'approved',
+    subscription_tier: seller.subscription_tier || 'basic',
+    feature_toggles: seller.feature_toggles || [],
+    verification_status: seller.verification_status || 'approved',
+    business_info: {
+      ...(seller.business_info || {}),
+      business_name: seller.business_info?.business_name || (seller.spaceName as string) || (seller.space_name as string) || '',
+      business_email: seller.business_info?.business_email || (seller.email as string) || '',
+      business_phone: seller.business_info?.business_phone || (seller.phone as string) || ''
+    }
+  };
+};
+
+interface ProfileResponse {
+  profile: {
+    fullName?: string;
+    userId?: string | number;
+    sellerId?: string | number;
+    dateOfBirth?: string;
+    emailAddress?: string;
+    phoneNumber?: string;
+    [key: string]: unknown;
+  };
+}
+
+interface ShopResponse {
+  shop: {
+    shopId?: string | number;
+    sellerId?: string | number;
+    spaceName?: string;
+    spaceType?: string;
+    shopDescription?: string;
+    businessEmail?: string;
+    businessPhone?: string;
+    categories?: string[];
+    category?: string;
+    subcategories?: string[];
+    subcategory?: string;
+    [key: string]: unknown;
+  };
+}
+
+const mapProfileShopToSeller = (
+  profile: ProfileResponse['profile'],
+  shop: ShopResponse['shop']
+): Partial<SellerProfile> => {
+  const normalizedCategories = normalizeTaxonomyList(shop?.categories, shop?.category);
+  const normalizedSubcategories = normalizeTaxonomyList(shop?.subcategories, shop?.subcategory);
+
+  return {
+    seller_id: profile.sellerId || shop.sellerId || profile.userId,
+    user_id: profile.userId,
+    shop_id: shop.shopId,
+    fullName: profile.fullName,
+    dateOfBirth: profile.dateOfBirth,
+    date_of_birth: profile.dateOfBirth,
+    email: profile.emailAddress,
+    phone: profile.phoneNumber,
+    spaceName: shop.spaceName,
+    space_type: shop.spaceType as SpaceType,
+    categories: normalizedCategories,
+    subcategories: normalizedSubcategories,
+    business_info: {
+      business_name: shop.spaceName || '',
+      description: shop.shopDescription,
+      business_email: shop.businessEmail || '',
+      business_phone: shop.businessPhone || ''
+    },
+    account_status: 'approved',
+    subscription_tier: 'basic',
+    feature_toggles: []
+  };
+};
+
+// ─── Context ──────────────────────────────────────────────────────────────────
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+interface AuthProviderProps {
+  children: ReactNode;
+}
+
+export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+  const [currentUser, setCurrentUser] = useState<SellerProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState<string | null>(null);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
+
+  const syncUserFromBackend = async (existingToken: string, existingExpiresAt: number = getSessionExpiryFromToken(existingToken)): Promise<void> => {
+    const profileResponse = await apiRequest('/api/profile/me', {
+      method: 'GET',
+      token: existingToken
+    }) as ProfileResponse;
+
+    const shopResponse = await apiRequest('/api/shop/me', {
+      method: 'GET',
+      token: existingToken
+    }) as ShopResponse;
+
+    const mergedSeller = normalizeSellerProfile(mapProfileShopToSeller(profileResponse.profile, shopResponse.shop));
+    if (!mergedSeller) return;
+    persistAuth({ token: existingToken, seller: mergedSeller, expiresAt: existingExpiresAt });
+    setSessionExpiresAt(existingExpiresAt);
+    setCurrentUser(mergedSeller);
+  };
+
+  const setAuthenticatedUser = ({ token: nextToken, seller }: { token: string; seller: Partial<SellerProfile> }): void => {
+    const normalizedSeller = normalizeSellerProfile(seller);
+    if (!normalizedSeller) return;
+    const expiresAt = getSessionExpiryFromToken(nextToken);
+    persistAuth({ token: nextToken, seller: normalizedSeller, expiresAt });
+    setToken(nextToken);
+    setSessionExpiresAt(expiresAt);
+    setCurrentUser(normalizedSeller);
+  };
+
+  useEffect(() => {
+    const storedToken = localStorage.getItem('sellerToken');
+    const storedUser = localStorage.getItem('sellerUser');
+    const storedExpiry = localStorage.getItem(SESSION_EXPIRES_KEY);
+
+    if (storedToken && storedUser) {
+      const derivedExpiry = getSessionExpiryFromToken(storedToken);
+      const parsedExpiry = Number(storedExpiry);
+      const expiresAt = Number.isFinite(parsedExpiry) && parsedExpiry > 0 ? parsedExpiry : derivedExpiry;
+
+      if (Date.now() >= expiresAt) {
+        clearPersistedAuth();
+        setToken(null);
+        setCurrentUser(null);
+        setSessionExpiresAt(null);
+        setLoading(false);
+        return;
+      }
+
+      let parsedUser: SellerProfile | null = null;
+      try {
+        parsedUser = normalizeSellerProfile(JSON.parse(storedUser) as Partial<SellerProfile>);
+      } catch {
+        clearPersistedAuth();
+        setToken(null);
+        setCurrentUser(null);
+        setSessionExpiresAt(null);
+        setLoading(false);
+        return;
+      }
+
+      setToken(storedToken);
+      setSessionExpiresAt(expiresAt);
+      setCurrentUser(parsedUser);
+
+      syncUserFromBackend(storedToken, expiresAt).catch(() => {
+        clearPersistedAuth();
+        setToken(null);
+        setCurrentUser(null);
+        setSessionExpiresAt(null);
+      }).finally(() => {
+        setLoading(false);
+      });
+
+      return;
+    }
+
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!token || !sessionExpiresAt) return;
+
+    const remainingMs = sessionExpiresAt - Date.now();
+    if (remainingMs <= 0) {
+      clearPersistedAuth();
+      setToken(null);
+      setCurrentUser(null);
+      setSessionExpiresAt(null);
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      clearPersistedAuth();
+      setToken(null);
+      setCurrentUser(null);
+      setSessionExpiresAt(null);
+    }, remainingMs);
+
+    return () => clearTimeout(timeout);
+  }, [token, sessionExpiresAt]);
+
+  const login = async (credentials: Record<string, string>): Promise<Record<string, unknown>> => {
+    const response = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: credentials
+    }) as { token: string; seller: Partial<SellerProfile> };
+
+    setAuthenticatedUser({ token: response.token, seller: response.seller });
+    return response as Record<string, unknown>;
+  };
+
+  const logout = (): void => {
+    clearPersistedAuth();
+    setToken(null);
+    setSessionExpiresAt(null);
+    setCurrentUser(null);
+  };
+
+  const register = async (data: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const normalizedCategory = normalizeRegistrationList(data.categories);
+    const normalizedSubcategory = normalizeRegistrationList(data.subcategories);
+
+    return apiRequest('/api/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: data.fullName,
+        email: data.email,
+        ...(data.phone ? { phone: data.phone } : {}),
+        password: data.password,
+        spaceName: data.spaceName,
+        spaceType: mapSpaceType(data.spaceType),
+        categories: normalizedCategory,
+        subcategories: normalizedSubcategory
+      }
+    }) as Promise<Record<string, unknown>>;
+  };
+
+  const verifyOTP = async (data: Record<string, string>): Promise<Record<string, unknown>> => {
+    const payload = data.emailOtp && data.phoneOtp
+      ? {
+          email: data.email,
+          phone: data.phone,
+          emailOtp: data.emailOtp,
+          phoneOtp: data.phoneOtp
+        }
+      : {
+          otp: data.otp,
+          ...(data.email ? { email: data.email } : { phone: data.phone })
+        };
+
+    const response = await apiRequest('/api/auth/verify-otp', {
+      method: 'POST',
+      body: payload
+    }) as { token: string; seller: Partial<SellerProfile> };
+
+    setAuthenticatedUser({ token: response.token, seller: response.seller });
+    return response as Record<string, unknown>;
+  };
+
+  const setCurrentUserData = (nextUser: SellerProfile): void => {
+    if (!token) return;
+    const normalizedSeller = normalizeSellerProfile(nextUser);
+    if (!normalizedSeller) return;
+    const expiresAt = sessionExpiresAt || getSessionExpiryFromToken(token);
+    persistAuth({ token, seller: normalizedSeller, expiresAt });
+    setSessionExpiresAt(expiresAt);
+    setCurrentUser(normalizedSeller);
+  };
+
+  const value: AuthContextValue = {
+    currentUser,
+    token,
+    loading,
+    login,
+    logout,
+    register,
+    verifyOTP,
+    setCurrentUserData,
+    syncUserFromBackend,
+    isAuthenticated: !!token && !!currentUser
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+export const useAuth = (): AuthContextValue => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within AuthProvider');
+  }
+  return context;
+};

@@ -1,0 +1,364 @@
+import type { Server as HttpServer } from 'node:http';
+
+import { type Socket, Server } from 'socket.io';
+import { z } from 'zod';
+
+import { env } from '../../config/env';
+import { logger } from '../../config/logger';
+import { verifyAccessToken } from '../../utils/token';
+import { readConversationParamsSchema, sendMessageBodySchema } from './messages.schema';
+import { messagesService, normalizeIdentity, uniqueNormalizedIds } from './messages.service';
+
+type SocketAck<T> = (response: { ok: true; data: T } | { ok: false; error: { message: string } }) => void;
+
+type AuthenticatedSocket = Socket & {
+  data: {
+    identityIds: string[];
+  };
+};
+
+const typingPayloadSchema = z.object({
+  conversationId: z.string().trim().min(1),
+  senderId: z.string().trim().min(1),
+  receiverId: z.string().trim().min(1),
+  isTyping: z.boolean(),
+});
+
+const presenceCheckPayloadSchema = z.object({
+  participantIds: z.array(z.string().trim().min(1)).max(200).default([]),
+});
+
+const roomForParticipant = (participantId: string): string => `participant:${normalizeIdentity(participantId)}`;
+
+let ioInstance: Server | null = null;
+const presenceMap = new Map<string, Set<string>>();
+const socketIdentitiesMap = new Map<string, string[]>();
+
+function toErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return 'Unexpected socket error.';
+}
+
+function isParticipantOnline(participantId: string): boolean {
+  const key = normalizeIdentity(participantId);
+  const sockets = presenceMap.get(key);
+  return Boolean(sockets && sockets.size > 0);
+}
+
+function emitPresence(participantId: string, online: boolean): void {
+  if (!ioInstance) {
+    return;
+  }
+
+  ioInstance.emit('messages:presence', {
+    participantId,
+    online,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+function addSocketPresence(participantId: string, socketId: string): void {
+  const key = normalizeIdentity(participantId);
+  const sockets = presenceMap.get(key) ?? new Set<string>();
+  const wasOffline = sockets.size === 0;
+
+  sockets.add(socketId);
+  presenceMap.set(key, sockets);
+
+  if (wasOffline) {
+    emitPresence(key, true);
+  }
+}
+
+function removeSocketPresence(participantId: string, socketId: string): void {
+  const key = normalizeIdentity(participantId);
+  const sockets = presenceMap.get(key);
+
+  if (!sockets) {
+    return;
+  }
+
+  sockets.delete(socketId);
+
+  if (sockets.size === 0) {
+    presenceMap.delete(key);
+    emitPresence(key, false);
+  }
+}
+
+function getOnlineIds(): string[] {
+  return [...presenceMap.entries()]
+    .filter((entry) => entry[1].size > 0)
+    .map((entry) => entry[0]);
+}
+
+function authenticateSocket(socket: Socket): string[] {
+  const authToken = typeof socket.handshake.auth?.token === 'string' ? socket.handshake.auth.token : null;
+
+  let headerToken: string | null = null;
+  const headerValue = socket.handshake.headers.authorization;
+
+  if (typeof headerValue === 'string' && headerValue.startsWith('Bearer ')) {
+    headerToken = headerValue.slice('Bearer '.length).trim();
+  }
+
+  const token = authToken ?? headerToken;
+
+  if (!token) {
+    throw new Error('Authorization token is required for socket connection.');
+  }
+
+  const payload = verifyAccessToken(token);
+
+  if (payload.type !== 'access') {
+    throw new Error('Invalid token type for socket connection.');
+  }
+
+  const identities = uniqueNormalizedIds([payload.userId, payload.buyerId]);
+
+  if (identities.length === 0) {
+    throw new Error('Authenticated socket has no valid identities.');
+  }
+
+  return identities;
+}
+
+function emitToParticipants(participantIds: string[], eventName: string, payload: Record<string, unknown>): void {
+  if (!ioInstance) {
+    return;
+  }
+
+  const rooms = [...new Set(participantIds.map((participantId) => roomForParticipant(participantId)))];
+
+  for (const room of rooms) {
+    ioInstance.to(room).emit(eventName, payload);
+  }
+}
+
+function handleConnection(socket: AuthenticatedSocket): void {
+  const identities = socket.data.identityIds;
+  socketIdentitiesMap.set(socket.id, identities);
+
+  for (const participantId of identities) {
+    socket.join(roomForParticipant(participantId));
+    addSocketPresence(participantId, socket.id);
+  }
+
+  socket.emit('messages:presence:snapshot', {
+    onlineIds: getOnlineIds(),
+    updatedAt: new Date().toISOString(),
+  });
+
+  socket.on('messages:send', async (rawPayload: unknown, ack?: SocketAck<unknown>) => {
+    try {
+      const payload = sendMessageBodySchema.parse(rawPayload);
+      const result = await messagesService.sendMessage({
+        payload,
+        actorAliases: identities,
+        isRecipientOnline: isParticipantOnline,
+      });
+
+      emitMessagesNew({
+        participantIds: result.conversation.participants,
+        conversation: result.conversation,
+        message: result.message,
+      });
+
+      ack?.({
+        ok: true,
+        data: result,
+      });
+    } catch (error) {
+      ack?.({
+        ok: false,
+        error: {
+          message: toErrorMessage(error),
+        },
+      });
+    }
+  });
+
+  socket.on('messages:read', async (rawPayload: unknown, ack?: SocketAck<unknown>) => {
+    try {
+      const payload = z
+        .object({
+          conversationId: readConversationParamsSchema.shape.conversationId,
+          readerId: z.string().trim().min(1).optional(),
+        })
+        .parse(rawPayload);
+
+      const options: {
+        conversationIdOrKey: string;
+        actorAliases: string[];
+        readerId?: string;
+      } = {
+        conversationIdOrKey: payload.conversationId,
+        actorAliases: identities,
+      };
+
+      if (payload.readerId) {
+        options.readerId = payload.readerId;
+      }
+
+      const result = await messagesService.markConversationRead(options);
+
+      emitMessagesRead(result);
+
+      ack?.({
+        ok: true,
+        data: result,
+      });
+    } catch (error) {
+      ack?.({
+        ok: false,
+        error: {
+          message: toErrorMessage(error),
+        },
+      });
+    }
+  });
+
+  socket.on('messages:typing', async (rawPayload: unknown, ack?: SocketAck<unknown>) => {
+    try {
+      const payload = typingPayloadSchema.parse(rawPayload);
+      const senderId = normalizeIdentity(payload.senderId);
+      const receiverId = normalizeIdentity(payload.receiverId);
+
+      if (!identities.includes(senderId)) {
+        throw new Error('senderId must match your authenticated identity.');
+      }
+
+      emitToParticipants([receiverId], 'messages:typing', {
+        conversationId: payload.conversationId,
+        senderId,
+        receiverId,
+        isTyping: payload.isTyping,
+        updatedAt: new Date().toISOString(),
+      });
+
+      ack?.({
+        ok: true,
+        data: {
+          sent: true,
+        },
+      });
+    } catch (error) {
+      ack?.({
+        ok: false,
+        error: {
+          message: toErrorMessage(error),
+        },
+      });
+    }
+  });
+
+  socket.on('messages:presence:check', async (rawPayload: unknown, ack?: SocketAck<unknown>) => {
+    try {
+      const payload = presenceCheckPayloadSchema.parse(rawPayload);
+      const normalizedIds = uniqueNormalizedIds(payload.participantIds);
+      const onlineIds = normalizedIds.filter((participantId) => isParticipantOnline(participantId));
+
+      socket.emit('messages:presence:snapshot', {
+        onlineIds,
+        updatedAt: new Date().toISOString(),
+      });
+
+      ack?.({
+        ok: true,
+        data: {
+          onlineIds,
+        },
+      });
+    } catch (error) {
+      ack?.({
+        ok: false,
+        error: {
+          message: toErrorMessage(error),
+        },
+      });
+    }
+  });
+
+  socket.on('disconnect', () => {
+    const ids = socketIdentitiesMap.get(socket.id) ?? [];
+
+    for (const participantId of ids) {
+      removeSocketPresence(participantId, socket.id);
+    }
+
+    socketIdentitiesMap.delete(socket.id);
+  });
+}
+
+export function emitMessagesNew(payload: {
+  participantIds: string[];
+  conversation: Record<string, unknown>;
+  message: Record<string, unknown>;
+}): void {
+  emitToParticipants(payload.participantIds, 'messages:new', {
+    conversation: payload.conversation,
+    message: payload.message,
+  });
+}
+
+export function emitMessagesRead(payload: {
+  participantIds: string[];
+  conversationId: string;
+  readerId: string;
+  updatedCount: number;
+  updatedAt: string;
+}): void {
+  emitToParticipants(payload.participantIds, 'messages:read', {
+    conversationId: payload.conversationId,
+    readerId: payload.readerId,
+    updatedCount: payload.updatedCount,
+    updatedAt: payload.updatedAt,
+  });
+}
+
+export function initializeMessagesSocket(httpServer: HttpServer): Server {
+  if (ioInstance) {
+    return ioInstance;
+  }
+
+  ioInstance = new Server(httpServer, {
+    path: env.socketPath,
+    cors: {
+      origin: env.corsOrigins.includes('*') ? '*' : env.corsOrigins,
+      credentials: true,
+    },
+  });
+
+  ioInstance.use((socket, next) => {
+    try {
+      const identities = authenticateSocket(socket);
+      (socket as AuthenticatedSocket).data.identityIds = identities;
+      next();
+    } catch (error) {
+      next(new Error(toErrorMessage(error)));
+    }
+  });
+
+  ioInstance.on('connection', (socket) => {
+    const castSocket = socket as AuthenticatedSocket;
+
+    logger.info(
+      {
+        socketId: castSocket.id,
+        identityIds: castSocket.data.identityIds,
+      },
+      'Messages socket connected',
+    );
+
+    handleConnection(castSocket);
+  });
+
+  return ioInstance;
+}
+
+export function getMessagesSocket(): Server | null {
+  return ioInstance;
+}
