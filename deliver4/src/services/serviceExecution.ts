@@ -1,0 +1,180 @@
+import { getServiceBookingById, getServiceBookingSummaries, serviceNotifications, servicePerformanceStats } from "@/features/service-execution/data";
+import type {
+  ServiceBookingDetail,
+  ServiceBookingStatus,
+  ServiceCompletionPayload,
+  ServiceDashboardStats,
+  ServiceNotification,
+  ServicePagination,
+  ServicePerformanceStats
+} from "@/types/serviceExecution";
+
+type BookingUpdatePayload = {
+  status: ServiceBookingStatus;
+  otp?: string;
+  note?: string;
+  internalNote?: string;
+};
+
+type ApiSlice<T> = {
+  data: T;
+};
+
+function cloneBooking(booking: ServiceBookingDetail): ServiceBookingDetail {
+  return {
+    ...booking,
+    category: { ...booking.category },
+    serviceAddress: { ...booking.serviceAddress },
+    appointmentWindow: { ...booking.appointmentWindow },
+    liveTracking: { ...booking.liveTracking },
+    timeline: booking.timeline.map((step) => ({ ...step })),
+    workSession: { ...booking.workSession },
+    completionProof: {
+      ...booking.completionProof,
+      beforeImages: [...booking.completionProof.beforeImages],
+      afterImages: [...booking.completionProof.afterImages]
+    }
+  };
+}
+
+function buildStats(): ServiceDashboardStats {
+  const bookings = getServiceBookingSummaries();
+  return {
+    todayBookings: bookings.length,
+    pendingBookings: bookings.filter((booking) => ["booked", "confirmed", "assigned"].includes(booking.status)).length,
+    activeServices: bookings.filter((booking) => ["accepted", "on_the_way", "reached_location", "service_started", "in_progress", "paused"].includes(booking.status)).length,
+    completedServices: bookings.filter((booking) => booking.status === "completed").length,
+    earningsToday: 245.5,
+    customerRating: 4.9,
+    completionRate: 96,
+    averageCompletionMinutes: 54
+  };
+}
+
+function buildPagination(total: number, page = 1, limit = 10): ServicePagination {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit))
+  };
+}
+
+function filterBookings(params: { status?: string; category?: string; search?: string }) {
+  return getServiceBookingSummaries().filter((booking) => {
+    const matchesStatus = !params.status || booking.status === params.status;
+    const matchesCategory = !params.category || params.category === "All Categories" || booking.category.name === params.category;
+    const searchValue = `${booking.bookingId} ${booking.customerName} ${booking.serviceName} ${booking.customerAddress}`.toLowerCase();
+    const matchesSearch = !params.search || searchValue.includes(params.search.toLowerCase());
+    return matchesStatus && matchesCategory && matchesSearch;
+  });
+}
+
+export async function fetchServiceDashboard(): Promise<ApiSlice<{ stats: ServiceDashboardStats; activeBookings: ServiceBookingDetail[] }>> {
+  return {
+    data: {
+      stats: buildStats(),
+      activeBookings: getServiceBookingSummaries()
+        .filter((booking) => booking.status !== "completed" && booking.status !== "cancelled")
+        .slice(0, 3)
+        .map((booking) => getServiceBookingById(booking.bookingId))
+        .filter((booking): booking is ServiceBookingDetail => Boolean(booking))
+    }
+  };
+}
+
+export async function fetchServiceBookings(params: { status?: string; category?: string; search?: string; page?: number; limit?: number }) {
+  const filtered = filterBookings(params);
+  const page = params.page ?? 1;
+  const limit = params.limit ?? 10;
+  const start = (page - 1) * limit;
+  return {
+    data: {
+      bookings: filtered.slice(start, start + limit),
+      pagination: buildPagination(filtered.length, page, limit)
+    }
+  };
+}
+
+export async function fetchServiceBooking(bookingId: string) {
+  const booking = getServiceBookingById(bookingId);
+  return {
+    data: {
+      booking: booking ? cloneBooking(booking) : null
+    }
+  };
+}
+
+export async function updateServiceBookingStatus(bookingId: string, payload: BookingUpdatePayload) {
+  const booking = getServiceBookingById(bookingId);
+  if (!booking) {
+    throw new Error("Booking not found");
+  }
+
+  const next = cloneBooking(booking);
+  next.status = payload.status;
+  next.updatedAt = new Date().toISOString();
+  next.timeline = next.timeline.map((step) => {
+    if (step.status === payload.status) {
+      return { ...step, completed: true, timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
+    }
+    return step;
+  });
+
+  if (payload.status === "accepted" && !next.workSession.startTime) {
+    next.workSession.startTime = new Date().toISOString();
+  }
+  if (payload.status === "paused") {
+    next.workSession.pauseTime = new Date().toISOString();
+    next.workSession.isActive = false;
+  }
+  if (payload.status === "in_progress") {
+    next.workSession.resumeTime = new Date().toISOString();
+    next.workSession.isActive = true;
+  }
+  if (payload.status === "completed") {
+    next.workSession.completionTime = new Date().toISOString();
+    next.workSession.isActive = false;
+    next.completionProof.otpConfirmed = Boolean(payload.otp);
+  }
+  if (payload.note) {
+    next.completionProof.note = payload.note;
+  }
+  if (payload.internalNote) {
+    next.internalNotes = payload.internalNote;
+  }
+
+  return { data: { booking: next } };
+}
+
+export async function uploadServiceCompletionProof(bookingId: string, payload: ServiceCompletionPayload) {
+  const booking = getServiceBookingById(bookingId);
+  if (!booking) {
+    throw new Error("Booking not found");
+  }
+
+  const next = cloneBooking(booking);
+  next.completionProof = {
+    ...next.completionProof,
+    beforeImages: payload.beforeImages,
+    afterImages: payload.afterImages,
+    otpConfirmed: Boolean(payload.otp),
+    signatureName: payload.signatureName ?? next.completionProof.signatureName ?? null,
+    note: payload.note ?? next.completionProof.note ?? null
+  };
+
+  return { data: { booking: next } };
+}
+
+export async function updateServiceLocation(payload: { bookingId: string; latitude: number; longitude: number; accuracy?: number }) {
+  void payload;
+  return { data: { success: true } };
+}
+
+export async function fetchServiceNotifications(): Promise<ApiSlice<{ notifications: ServiceNotification[] }>> {
+  return { data: { notifications: serviceNotifications } };
+}
+
+export async function fetchServicePerformance(): Promise<ApiSlice<{ performance: ServicePerformanceStats }>> {
+  return { data: { performance: servicePerformanceStats } };
+}

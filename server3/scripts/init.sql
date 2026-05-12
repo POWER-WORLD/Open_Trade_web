@@ -83,6 +83,36 @@ ALTER TABLE orders
   ADD COLUMN IF NOT EXISTS otp VARCHAR(10) DEFAULT '123456',
   ADD COLUMN IF NOT EXISTS delivery_notes TEXT;
 
+ALTER TABLE orders
+  ALTER COLUMN delivery_status SET DEFAULT 'assigned';
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS payment_type VARCHAR(20) NOT NULL DEFAULT 'prepaid',
+  ADD COLUMN IF NOT EXISTS cod_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS cod_collected_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS cod_collected_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS cod_settlement_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  ADD COLUMN IF NOT EXISTS delivery_distance_km NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS estimated_time_minutes INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS priority VARCHAR(20) NOT NULL DEFAULT 'medium',
+  ADD COLUMN IF NOT EXISTS pickup_location JSONB,
+  ADD COLUMN IF NOT EXISTS proof_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  ADD COLUMN IF NOT EXISTS proof_photo_url TEXT,
+  ADD COLUMN IF NOT EXISTS proof_signature_name TEXT,
+  ADD COLUMN IF NOT EXISTS proof_notes TEXT,
+  ADD COLUMN IF NOT EXISTS delivery_status_updated_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS accepted_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS picked_up_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS out_for_delivery_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS reached_location_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS failed_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS rejected_reason TEXT,
+  ADD COLUMN IF NOT EXISTS failed_reason TEXT,
+  ADD COLUMN IF NOT EXISTS delivery_fee NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS customer_rating NUMERIC(3, 2);
+
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -117,3 +147,67 @@ CREATE INDEX IF NOT EXISTS idx_orders_assigned_delivery_agent_id ON orders (assi
 CREATE INDEX IF NOT EXISTS idx_orders_delivery_status ON orders (delivery_status);
 CREATE INDEX IF NOT EXISTS idx_bookings_assigned_operator_id ON bookings (assigned_operator_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_completion_status ON bookings (completion_status);
+
+-- Delivery operations tables
+CREATE TABLE IF NOT EXISTS delivery_status_logs (
+  id BIGSERIAL PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+  agent_id BIGINT NOT NULL REFERENCES delivery_agents(id) ON DELETE CASCADE,
+  status VARCHAR(30) NOT NULL,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS delivery_locations (
+  id BIGSERIAL PRIMARY KEY,
+  agent_id BIGINT NOT NULL REFERENCES delivery_agents(id) ON DELETE CASCADE,
+  order_id UUID NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+  latitude NUMERIC(9, 6) NOT NULL,
+  longitude NUMERIC(9, 6) NOT NULL,
+  accuracy_meters NUMERIC(10, 2),
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS delivery_notifications (
+  id BIGSERIAL PRIMARY KEY,
+  agent_id BIGINT NOT NULL REFERENCES delivery_agents(id) ON DELETE CASCADE,
+  title VARCHAR(200) NOT NULL,
+  body TEXT NOT NULL,
+  category VARCHAR(60) NOT NULL,
+  severity VARCHAR(20) NOT NULL DEFAULT 'info',
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS delivery_cod_records (
+  id BIGSERIAL PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+  agent_id BIGINT NOT NULL REFERENCES delivery_agents(id) ON DELETE CASCADE,
+  amount_due NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  amount_collected NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  collected_at TIMESTAMPTZ,
+  settlement_reference VARCHAR(120),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS delivery_earnings (
+  id BIGSERIAL PRIMARY KEY,
+  agent_id BIGINT NOT NULL REFERENCES delivery_agents(id) ON DELETE CASCADE,
+  period_start DATE NOT NULL,
+  period_end DATE NOT NULL,
+  base_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  bonus_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS delivery_proofs (
+  id BIGSERIAL PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+  agent_id BIGINT NOT NULL REFERENCES delivery_agents(id) ON DELETE CASCADE,
+  photo_url TEXT,
+  signature_name TEXT,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

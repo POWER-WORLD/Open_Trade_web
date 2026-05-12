@@ -127,4 +127,42 @@ export const operatorService = {
 
     return updated;
   },
+
+  async getDashboard(operatorDbId: number) {
+    const summaryRows = await query<{ completion_status: string; total: string }>(
+      `SELECT completion_status, COUNT(*)::text AS total
+       FROM bookings
+       WHERE assigned_operator_id = $1
+       GROUP BY completion_status`,
+      [operatorDbId],
+    );
+
+    const stats = {
+      pending: 0,
+      in_progress: 0,
+      completed: 0,
+    };
+
+    for (const row of summaryRows) {
+      const key = row.completion_status as keyof typeof stats;
+      if (key in stats) {
+        stats[key] = Number(row.total || 0);
+      }
+    }
+
+    const recent = await operatorService.getAssignedBookings(operatorDbId, 1, 5);
+
+    return {
+      stats,
+      recentBookings: recent.items,
+    };
+  },
+
+  async getNotifications(operatorDbId: number) {
+    return {
+      unread: 0,
+      items: [],
+      meta: { operatorId: operatorDbId },
+    };
+  },
 };

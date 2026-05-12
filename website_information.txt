@@ -1,5 +1,6 @@
+***************************************************************************
 Opentrade Platform – System Overview
-
+***************************************************************************
 Opentrade is a multi-role marketplace ecosystem designed to support both goods (products) and services, inspired by real-world platforms like Amazon, UrbanClap, and Alibaba.
 
 The platform is divided into four independent but interconnected systems, each with its own frontend and backend:
@@ -118,3 +119,110 @@ Service → Completed
 Flow
 
 Admin assigns → operator executes → marks complete → system updates
+
+**************************************************************************************
+Your Current Systems and Their Responsibilities
+**************************************************************************************
+
+1. Seller System
+
+This is the supply side of the marketplace.
+
+There are two seller types:
+
+Goods Provider
+Service Provider
+Responsibilities
+
+Goods Seller:
+
+Create shop
+Add products
+Manage inventory
+Manage orders
+View analytics
+
+Service Provider:
+
+Create provider profile
+Add services
+Manage bookings
+Manage availability
+View analytics
+Backend Responsibilities
+Product/service CRUD
+Shop/provider management
+Order/booking handling
+Messaging
+Seller analytics
+
+This system is correct and necessary.
+
+2. Buyer System
+
+This is the consumer side of the platform.
+
+Responsibilities
+Browse marketplace
+Search/filter
+Add to cart
+Book services
+Place orders
+Track deliveries
+Track bookings
+Chat with seller/provider
+Review products/services
+Backend Responsibilities
+Marketplace APIs
+Cart system
+Booking system
+User profile system
+Review system
+Buyer messaging
+
+This system is also correct.
+
+3. Admin System (King Panel)
+
+This is the control center of the platform.
+
+Responsibilities
+Full CRUD on everything
+Manage users
+Manage sellers
+Manage delivery persons
+Manage operators
+View analytics
+Moderate reviews
+Handle disputes
+Monitor platform health
+Backend Responsibilities
+Admin APIs
+Moderation logic
+Assignment systems
+Analytics engine
+
+This system is essential.
+
+4. Delivery / Execution System
+
+This is your operations layer.
+
+Two user types
+Delivery Person (products)
+Service Operator (services)
+Responsibilities
+
+Delivery Person:
+
+View assigned orders
+Update delivery status
+Mark delivered
+
+Service Operator:
+
+View assigned bookings
+Mark service completed
+Update progress
+
+This system is also correct.

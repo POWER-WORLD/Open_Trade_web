@@ -36,3 +36,29 @@ export async function updateBookingStatusController(req: Request, res: Response,
     next(error);
   }
 }
+
+export async function getOperatorDashboardController(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.auth?.operatorId) {
+      throw new AppError(403, 'Authorization required.');
+    }
+
+    const data = await operatorService.getDashboard(req.auth.operatorId);
+    sendSuccess(res, 200, 'Operator dashboard fetched.', data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getOperatorNotificationsController(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.auth?.operatorId) {
+      throw new AppError(403, 'Authorization required.');
+    }
+
+    const data = await operatorService.getNotifications(req.auth.operatorId);
+    sendSuccess(res, 200, 'Operator notifications fetched.', data);
+  } catch (error) {
+    next(error);
+  }
+}

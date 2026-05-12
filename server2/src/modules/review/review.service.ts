@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { env } from '../../config/env';
 import { prisma } from '../../config/db';
 import { AppError } from '../../utils/appError';
+import { marketplaceService } from '../marketplace/marketplace.service';
 import type { EntityType } from './review.schema';
 
 /* ------------------------------------------------------------------ */
@@ -188,16 +189,45 @@ async function hasEligibleCompletion(buyerId: string, entityType: EntityType, en
   }
 
   if (entityType === 'shop') {
-    const order = await prisma.order.findFirst({
+    const deliveredFilter = {
+      buyerId,
+      OR: [{ status: 'delivered' }, { deliveryStatus: 'delivered' }],
+    };
+
+    const orderByShop = await prisma.order.findFirst({
       where: {
-        buyerId,
+        ...deliveredFilter,
         shopId: entityId,
-        OR: [{ status: 'delivered' }, { deliveryStatus: 'delivered' }],
       },
       select: { orderId: true },
     });
 
-    return Boolean(order);
+    if (orderByShop) {
+      return true;
+    }
+
+    const shops = await marketplaceService.getShops();
+    const shop = shops.find((item) => item.id === entityId);
+
+    if (!shop) {
+      return false;
+    }
+
+    const sellerIds = [shop.sellerId, shop.sellerUserId].filter((value) => Boolean(value));
+
+    if (sellerIds.length === 0) {
+      return false;
+    }
+
+    const orderBySeller = await prisma.order.findFirst({
+      where: {
+        ...deliveredFilter,
+        sellerId: { in: sellerIds },
+      },
+      select: { orderId: true },
+    });
+
+    return Boolean(orderBySeller);
   }
 
   if (entityType === 'service') {

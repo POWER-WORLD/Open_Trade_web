@@ -21,10 +21,22 @@ This service powers delivery agents and service operators for order delivery and
 
 - POST /api/operator/login
 
+## Delivery Auth
+
+- POST /api/delivery/login
+
 ## Delivery
 
-- GET /api/delivery/orders/:agent_id
-- PATCH /api/delivery/order/:id/status
+- GET /api/delivery/dashboard
+- GET /api/delivery/orders
+- GET /api/delivery/orders/:id
+- PATCH /api/delivery/orders/:id/status
+- POST /api/delivery/orders/:id/proof
+- POST /api/delivery/location/update
+- GET /api/delivery/notifications
+- GET /api/delivery/earnings
+- GET /api/delivery/performance
+- GET /api/delivery/orders/:agent_id (legacy)
 
 ## Service Operators
 
