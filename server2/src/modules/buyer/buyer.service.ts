@@ -715,11 +715,14 @@ export const buyerService = {
 
     const paymentMethod = payload.payment_method ?? 'card';
 
+    if (!payload.seller_id || payload.seller_id === 'unknown') {
+      throw new AppError(400, 'Seller ID is required to place this order.');
+    }
+
     // --- Direct Buy-Now flow (no cart) ---
     if (payload.buy_now_item) {
       const item = payload.buy_now_item;
       const totalAmount = item.unit_price * item.quantity;
-
       const order = await prisma.order.create({
         data: {
           buyerId,

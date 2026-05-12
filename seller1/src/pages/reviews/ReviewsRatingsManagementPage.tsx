@@ -154,7 +154,7 @@ interface TargetOption {
 const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> = ({ targetType, pageTitle }) => {
   const { token, currentUser } = useAuth();
 
-  const shopId = currentUser?.shop_id || currentUser?.shopId || '';
+  const shopId = String(currentUser?.shop_id || currentUser?.shopId || '');
   const targetCopy = TARGET_COPY[targetType] || TARGET_COPY.shop;
 
   const [loading, setLoading] = useState(false);

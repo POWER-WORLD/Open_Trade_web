@@ -1,313 +1,487 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { orderService } from "../../services/orderService";
-import {
-  Package, Search, Eye, Filter, ChevronLeft, ChevronRight,
-  TrendingUp, Clock, CheckCircle, DollarSign, XCircle, LayoutGrid
-} from "lucide-react";
-import { useAuth } from "../../contexts/AuthContext";
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-interface Order {
-  order_id: string | number;
-  buyer_id: string | number;
+import { useAuth } from '@/contexts/AuthContext';
+import { orderService } from '@/services/orderService';
+
+type RawOrderItem = {
+  order_item_id?: string;
+  orderItemId?: string;
+  product_id?: string;
+  productId?: string;
+  title?: string;
+  thumbnail?: string;
+  quantity?: number;
+  price?: number;
+  total_price?: number;
+  totalPrice?: number;
+  currency?: string;
+};
+
+type RawOrder = {
+  order_id?: string | number;
+  orderId?: string | number;
+  buyer_id?: string | number;
+  buyerId?: string | number;
+  buyer_name?: string;
+  buyerName?: string;
+  total_amount?: number | string;
+  totalAmount?: number | string;
+  status?: string;
+  payment_method?: string;
+  paymentMethod?: string;
+  payment_status?: string;
+  paymentStatus?: string;
+  created_at?: string;
+  createdAt?: string;
+  updated_at?: string;
+  updatedAt?: string;
+  address?: Record<string, unknown>;
+  items?: RawOrderItem[];
+};
+
+type Order = {
+  id: string;
+  buyerId: string;
+  buyerName: string;
   status: string;
-  total_amount: string | number;
-  created_at: string;
-}
+  paymentMethod: string;
+  paymentStatus: string;
+  totalAmount: number;
+  createdAt: string;
+  updatedAt: string;
+  address: Record<string, unknown> | null;
+  items: Array<{
+    id: string;
+    productId: string;
+    title: string;
+    quantity: number;
+    price: number;
+    totalPrice: number;
+    thumbnail?: string;
+    currency?: string;
+  }>;
+};
 
-interface Stats {
-  total_orders: number;
-  total_revenue: string | number;
-  pending_count: number;
-  completed_count: number;
-}
-
-interface Pagination {
+type Pagination = {
   page: number;
   limit: number;
   total: number;
   totalPages: number;
+};
+
+type ApiResponse = {
+  data?: {
+    orders?: RawOrder[];
+    items?: RawOrder[];
+    pagination?: Partial<Pagination>;
+    stats?: {
+      total_orders?: number;
+      total_revenue?: number | string;
+      pending_count?: number;
+      completed_count?: number;
+    };
+  };
+  orders?: RawOrder[];
+  items?: RawOrder[];
+  pagination?: Partial<Pagination>;
+  stats?: {
+    total_orders?: number;
+    total_revenue?: number | string;
+    pending_count?: number;
+    completed_count?: number;
+  };
+};
+
+type Stats = {
+  totalOrders: number;
+  pendingOrders: number;
+  shippedOrders: number;
+  deliveredOrders: number;
+  totalRevenue: number;
+};
+
+const STATUS_FILTERS = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
+const STATUS_OPTIONS = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
+const PAGE_SIZE = 20;
+
+const STATUS_META: Record<string, { label: string; className: string }> = {
+  pending: { label: 'Pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
+  confirmed: { label: 'Confirmed', className: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200' },
+  shipped: { label: 'Shipped', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200' },
+  delivered: { label: 'Delivered', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  cancelled: { label: 'Cancelled', className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
+};
+
+function asString(value: unknown, fallback = ''): string {
+  return value === null || value === undefined ? fallback : String(value);
 }
 
-interface Filters {
-  status: string;
-  search: string;
+function asNumber(value: unknown, fallback = 0): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-export default function OrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 10, total: 0, totalPages: 1 });
+function buyerNameFrom(order: RawOrder): string {
+  const address = order.address;
+  const addressName = address && typeof address === 'object' ? asString((address as Record<string, unknown>).full_name, '') : '';
+  return asString(order.buyer_name ?? order.buyerName ?? addressName, 'Anonymous buyer');
+}
 
-  const [filters, setFilters] = useState<Filters>({
-    status: 'all',
-    search: ''
-  });
-  const [searchInput, setSearchInput] = useState('');
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+}
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const navigate = useNavigate();
+function formatCurrency(amount: number, currency = 'USD'): string {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
+function normalizeOrder(order: RawOrder): Order {
+  const rawItems = Array.isArray(order.items) ? order.items : [];
+
+  return {
+    id: asString(order.order_id ?? order.orderId),
+    buyerId: asString(order.buyer_id ?? order.buyerId),
+    buyerName: buyerNameFrom(order),
+    status: asString(order.status, 'pending'),
+    paymentMethod: asString(order.payment_method ?? order.paymentMethod, 'cod'),
+    paymentStatus: asString(order.payment_status ?? order.paymentStatus, 'pending'),
+    totalAmount: asNumber(order.total_amount ?? order.totalAmount),
+    createdAt: asString(order.created_at ?? order.createdAt),
+    updatedAt: asString(order.updated_at ?? order.updatedAt),
+    address: order.address && typeof order.address === 'object' ? order.address : null,
+    items: rawItems.map((item) => ({
+      id: asString(item.order_item_id ?? item.orderItemId ?? item.product_id ?? item.productId),
+      productId: asString(item.product_id ?? item.productId),
+      title: asString(item.title, 'Untitled item'),
+      quantity: asNumber(item.quantity),
+      price: asNumber(item.price),
+      totalPrice: asNumber(item.total_price ?? item.totalPrice),
+      thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
+      currency: typeof item.currency === 'string' ? item.currency : undefined,
+    })),
+  };
+}
+
+function normalizeResponse(response: ApiResponse): { orders: Order[]; pagination: Pagination; stats: Stats } {
+  const rawOrders = response.data?.orders ?? response.data?.items ?? response.orders ?? response.items ?? [];
+  const orders = Array.isArray(rawOrders) ? rawOrders.map(normalizeOrder) : [];
+  const totalOrders = response.data?.stats?.total_orders ?? response.stats?.total_orders ?? orders.length;
+  const totalRevenue = asNumber(response.data?.stats?.total_revenue ?? response.stats?.total_revenue, orders.reduce((sum, order) => sum + order.totalAmount, 0));
+  const pendingOrders = response.data?.stats?.pending_count ?? response.stats?.pending_count ?? orders.filter((order) => order.status === 'pending').length;
+  const deliveredOrders = response.data?.stats?.completed_count ?? response.stats?.completed_count ?? orders.filter((order) => order.status === 'delivered').length;
+  const shippedOrders = orders.filter((order) => order.status === 'shipped').length;
+
+  return {
+    orders,
+    pagination: {
+      page: response.data?.pagination?.page ?? response.pagination?.page ?? 1,
+      limit: response.data?.pagination?.limit ?? response.pagination?.limit ?? PAGE_SIZE,
+      total: response.data?.pagination?.total ?? response.pagination?.total ?? orders.length,
+      totalPages: response.data?.pagination?.totalPages ?? response.pagination?.totalPages ?? 1,
+    },
+    stats: {
+      totalOrders,
+      pendingOrders,
+      shippedOrders,
+      deliveredOrders,
+      totalRevenue,
+    },
+  };
+}
+
+export default function OrdersPage(): JSX.Element {
   const { token } = useAuth();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
+  const [stats, setStats] = useState<Stats>({
+    totalOrders: 0,
+    pendingOrders: 0,
+    shippedOrders: 0,
+    deliveredOrders: 0,
+    totalRevenue: 0,
+  });
+  const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]>('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [mutatingOrderId, setMutatingOrderId] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const fetchOrders = useCallback(async () => {
     if (!token) return;
+
+    setLoading(true);
+    setError('');
+
     try {
-      setLoading(true);
-      const res = await orderService.getOrders({
+      const response = (await orderService.getOrders({
         token,
         page: pagination.page,
         limit: pagination.limit,
-        status: filters.status,
-        search: filters.search
-      });
-      const data = (res as { data?: { orders?: Order[]; stats?: Stats; pagination?: Pagination } }).data;
-      setOrders(data?.orders || []);
-      if (data?.stats) setStats(data.stats);
-      if (data?.pagination) setPagination(data.pagination);
+        status: statusFilter,
+        search: searchQuery,
+      })) as ApiResponse;
+
+      const normalized = normalizeResponse(response);
+      setOrders(normalized.orders);
+      setPagination(normalized.pagination);
+      setStats(normalized.stats);
     } catch (err) {
-      setError((err as Error).message || "Failed to load orders");
+      setError(err instanceof Error ? err.message : 'Failed to load orders.');
     } finally {
       setLoading(false);
     }
-  }, [token, pagination.page, pagination.limit, filters.status, filters.search]);
+  }, [pagination.page, pagination.limit, searchQuery, statusFilter, token]);
 
   useEffect(() => {
-    fetchOrders();
-    // Setting up polling for real-time like updates (every 30 seconds)
-    const interval = setInterval(() => {
-      fetchOrders();
-    }, 30000);
-    return () => clearInterval(interval);
+    void fetchOrders();
   }, [fetchOrders]);
 
-  const handleStatusChange = async (orderId: string | number, newStatus: string) => {
+  const visibleOrders = useMemo(() => {
+    const normalizedSearch = searchQuery.trim().toLowerCase();
+
+    return orders.filter((order) => {
+      const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
+      const matchesSearch =
+        !normalizedSearch ||
+        order.id.toLowerCase().includes(normalizedSearch) ||
+        order.buyerId.toLowerCase().includes(normalizedSearch) ||
+        order.buyerName.toLowerCase().includes(normalizedSearch) ||
+        order.items.some((item) => item.title.toLowerCase().includes(normalizedSearch) || item.productId.toLowerCase().includes(normalizedSearch));
+
+      return matchesStatus && matchesSearch;
+    });
+  }, [orders, searchQuery, statusFilter]);
+
+  const updateOrderStatus = useCallback(async (orderId: string, nextStatus: string) => {
+    if (!token) return;
+
+    const previousOrders = orders;
+    setMutatingOrderId(orderId);
+    setOrders((current) => current.map((order) => (order.id === orderId ? { ...order, status: nextStatus } : order)));
+
     try {
-      await orderService.updateOrderStatus({ token, orderId, status: newStatus });
-      fetchOrders(); // refresh
+      await orderService.updateOrderStatus({ token, orderId, status: nextStatus });
+      await fetchOrders();
     } catch (err) {
-      alert("Failed to update status: " + (err as Error).message);
+      setOrders(previousOrders);
+      setError(err instanceof Error ? err.message : 'Failed to update order status.');
+    } finally {
+      setMutatingOrderId(null);
     }
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setFilters(f => ({ ...f, search: searchInput }));
-    setPagination(p => ({ ...p, page: 1 }));
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'delivered': return <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider flex items-center gap-1 w-max"><CheckCircle size={12}/>Delivered</span>;
-      case 'shipped': return <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider flex items-center gap-1 w-max"><TrendingUp size={12}/>Shipped</span>;
-      case 'cancelled': return <span className="bg-rose-100 text-rose-700 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider flex items-center gap-1 w-max"><XCircle size={12}/>Cancelled</span>;
-      case 'confirmed': return <span className="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider flex items-center gap-1 w-max"><CheckCircle size={12}/>Confirmed</span>;
-      default: return <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider flex items-center gap-1 w-max"><Clock size={12}/>Pending</span>;
-    }
-  };
-
-  if (error) return <div className="p-6 text-red-500 bg-red-50 border border-red-200 rounded-xl m-6">Error: {error}</div>;
+  }, [fetchOrders, orders, token]);
 
   return (
-    <div className="mx-auto max-w-7xl p-6 lg:p-8 space-y-8 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-            <span className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl shadow-sm"><Package size={24} /></span>
-            Orders Dashboard
-          </h1>
-          <p className="text-sm text-slate-500 mt-2">Monitor store activity, manage shipments, and analyze trends.</p>
-        </div>
-      </div>
+    <section className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+      <header className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-6 text-white shadow-xl shadow-slate-950/10">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">Sales Management</p>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Orders Dashboard</h1>
+            <p className="max-w-2xl text-sm text-slate-300">
+              Monitor order flow, update fulfillment state, and keep every transaction in sync with a modern seller workflow.
+            </p>
+          </div>
 
-      {/* Stats row */}
-      {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-2xl p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 flex items-center gap-4 transition-transform hover:-translate-y-1">
-            <div className="p-3.5 bg-blue-50 text-blue-600 rounded-xl"><LayoutGrid size={24} /></div>
-            <div>
-              <p className="text-sm font-medium text-slate-500">Total Orders</p>
-              <h3 className="text-2xl font-bold text-slate-900">{stats.total_orders}</h3>
+          <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur">
+              <div className="text-slate-400">Orders</div>
+              <div className="mt-1 text-2xl font-semibold text-white">{stats.totalOrders}</div>
             </div>
-          </div>
-          <div className="bg-white rounded-2xl p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 flex items-center gap-4 transition-transform hover:-translate-y-1">
-            <div className="p-3.5 bg-emerald-50 text-emerald-600 rounded-xl"><DollarSign size={24} /></div>
-            <div>
-              <p className="text-sm font-medium text-slate-500">Total Revenue</p>
-              <h3 className="text-2xl font-bold text-slate-900">${parseFloat(String(stats.total_revenue || 0)).toLocaleString(undefined, {minimumFractionDigits: 2})}</h3>
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur">
+              <div className="text-slate-400">Pending</div>
+              <div className="mt-1 text-2xl font-semibold text-white">{stats.pendingOrders}</div>
             </div>
-          </div>
-          <div className="bg-white rounded-2xl p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 flex items-center gap-4 transition-transform hover:-translate-y-1">
-            <div className="p-3.5 bg-amber-50 text-amber-600 rounded-xl"><Clock size={24} /></div>
-            <div>
-              <p className="text-sm font-medium text-slate-500">Pending</p>
-              <h3 className="text-2xl font-bold text-slate-900">{stats.pending_count}</h3>
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur">
+              <div className="text-slate-400">Shipped</div>
+              <div className="mt-1 text-2xl font-semibold text-white">{stats.shippedOrders}</div>
             </div>
-          </div>
-          <div className="bg-white rounded-2xl p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-slate-100 flex items-center gap-4 transition-transform hover:-translate-y-1">
-            <div className="p-3.5 bg-indigo-50 text-indigo-600 rounded-xl"><CheckCircle size={24} /></div>
-            <div>
-              <p className="text-sm font-medium text-slate-500">Delivered</p>
-              <h3 className="text-2xl font-bold text-slate-900">{stats.completed_count}</h3>
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur">
+              <div className="text-slate-400">Revenue</div>
+              <div className="mt-1 text-2xl font-semibold text-white">{formatCurrency(stats.totalRevenue)}</div>
             </div>
           </div>
         </div>
-      )}
+      </header>
 
-      {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-4 justify-between items-center">
-        <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-96 flex">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" size={18} />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by ID or Buyer..."
-            className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"
-          />
-          <button type="submit" className="hidden"></button>
-        </form>
-
-        <div className="flex w-full sm:w-auto items-center gap-3">
-          <div className="relative flex items-center">
-            <Filter className="absolute left-3 text-slate-400 z-10" size={16} />
-            <select
-              title="Filter by status"
-              value={filters.status}
-              onChange={(e) => {
-                setFilters(f => ({ ...f, status: e.target.value }));
-                setPagination(p => ({ ...p, page: 1 }));
-              }}
-              className="pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none appearance-none font-medium transition-colors hover:bg-slate-100 cursor-pointer"
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <form
+            className="flex w-full flex-col gap-3 sm:flex-row lg:max-w-2xl"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearchQuery(searchInput.trim());
+              setPagination((current) => ({ ...current, page: 1 }));
+            }}
+          >
+            <input
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search by order id, buyer, or product"
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-slate-400 focus:bg-white"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
             >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="shipped">Shipped</option>
-              <option value="delivered">Delivered</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
+              Search
+            </button>
+          </form>
+
+          <div className="flex flex-wrap gap-2">
+            {STATUS_FILTERS.map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(status);
+                  setPagination((current) => ({ ...current, page: 1 }));
+                }}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                  statusFilter === status ? 'bg-slate-950 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {status === 'all' ? 'All orders' : STATUS_META[status]?.label ?? status}
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Primary Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col relative min-h-[400px]">
-        {loading && (
-          <div className="absolute inset-0 bg-white/60 backdrop-blur-sm z-10 flex items-center justify-center rounded-2xl">
-            <div className="flex items-center gap-3 px-6 py-3 bg-white rounded-xl shadow-lg border border-slate-100 text-indigo-600 font-semibold animate-bounce">
-              <Package className="animate-spin" /> Loading data...
-            </div>
-          </div>
-        )}
+      {error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {error}
+        </div>
+      ) : null}
 
-        <div className="flex-1 overflow-x-auto">
-          {orders.length === 0 && !loading ? (
-            <div className="p-16 text-center flex flex-col items-center justify-center h-full">
-              <div className="p-6 bg-slate-50 text-indigo-200 rounded-full mb-5 shadow-inner">
-                <Package size={56} />
-              </div>
-              <h3 className="text-xl font-bold text-slate-800">No orders</h3>
-              <p className="text-slate-500 max-w-sm mt-2">There are currently no orders to display.</p>
-            </div>
-          ) : (
-            <table className="min-w-full divide-y divide-slate-100">
+      <div className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+        {loading ? (
+          <div className="flex min-h-[320px] items-center justify-center">
+            <div className="h-12 w-12 animate-spin rounded-full border-4 border-slate-300 border-t-slate-950" />
+          </div>
+        ) : visibleOrders.length === 0 ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+            <div className="rounded-full bg-slate-100 px-5 py-5 text-3xl">📦</div>
+            <h2 className="text-xl font-semibold text-slate-900">No orders found</h2>
+            <p className="max-w-md text-sm text-slate-500">
+              Try a different search or status filter. New buyer orders will appear here automatically once they are created.
+            </p>
+            <Link to="/seller/bookings" className="mt-2 rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
+              Review bookings instead
+            </Link>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200">
               <thead className="bg-slate-50/80">
                 <tr>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Order Info</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date created</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Amount</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                  <th scope="col" className="px-6 py-4 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Order</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Buyer</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Placed</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Amount</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Status</th>
+                  <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100/80 bg-white">
-                {orders.map((order) => (
-                  <tr key={order.order_id} className="hover:bg-slate-50/50 transition-colors group">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-4">
-                        <div className="h-12 w-12 flex-shrink-0 rounded-xl bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-600 flex items-center justify-center font-bold border border-indigo-100/50 shadow-sm">
-                          <Package size={20} className="opacity-80" />
+              <tbody className="divide-y divide-slate-100">
+                {visibleOrders.map((order) => {
+                  const statusMeta = STATUS_META[order.status] ?? STATUS_META.pending;
+                  const currency = order.items[0]?.currency ?? 'USD';
+
+                  return (
+                    <tr key={order.id} className="transition-colors hover:bg-slate-50/70">
+                      <td className="px-6 py-4 align-top">
+                        <div className="space-y-1">
+                          <div className="text-sm font-semibold text-slate-900">#{order.id.slice(0, 10).toUpperCase()}</div>
+                          <div className="text-xs text-slate-500">{order.items.length} item(s)</div>
                         </div>
-                        <div>
-                          <div className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                            #{order.order_id.toString().slice(-8).toUpperCase()}
-                          </div>
-                          <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
-                            Current Buyer ID: <span className="font-mono text-slate-600 bg-slate-100 px-1 py-0.5 rounded">{order.buyer_id}</span>
-                          </div>
+                      </td>
+                      <td className="px-6 py-4 align-top">
+                        <div className="space-y-1">
+                          <div className="text-sm font-medium text-slate-900">{order.buyerName}</div>
+                          <div className="text-xs text-slate-500">Buyer ID: {order.buyerId || '—'}</div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="text-sm font-medium text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
-                        {new Date(order.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-bold text-slate-900 tracking-tight">
-                        ${parseFloat(String(order.total_amount)).toFixed(2)}
-                      </div>
-                      <div className="text-[11px] text-slate-400 font-medium">via Card</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {getStatusBadge(order.status)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right space-x-3">
-                      <button
-                        onClick={() => navigate(`/seller/orders/${order.order_id}`)}
-                        className="inline-flex items-center justify-center p-2.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all shadow-sm border border-transparent hover:border-indigo-100"
-                        title="View Details"
-                      >
-                        <Eye size={18} />
-                      </button>
-                      <select
-                        title="Update status"
-                        className="text-sm font-semibold bg-white border border-slate-200 text-slate-700 rounded-xl py-2 pl-3 pr-8 focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm cursor-pointer hover:bg-slate-50 transition-colors"
-                        value={order.status}
-                        onChange={(e) => handleStatusChange(order.order_id, e.target.value)}
-                        disabled={order.status === "delivered" || order.status === "cancelled"}
-                      >
-                        <option value="pending" disabled={order.status !== 'pending'}>Set Pending</option>
-                        <option value="confirmed">Confirm Order</option>
-                        <option value="shipped">Mark Shipped</option>
-                        <option value="delivered">Mark Delivered</option>
-                        <option value="cancelled">Cancel Order</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-6 py-4 align-top text-sm text-slate-600">{formatDateTime(order.createdAt)}</td>
+                      <td className="px-6 py-4 align-top">
+                        <div className="text-sm font-semibold text-slate-900">{formatCurrency(order.totalAmount, currency)}</div>
+                        <div className="text-xs text-slate-500 capitalize">{order.paymentMethod.replace(/_/g, ' ')}</div>
+                      </td>
+                      <td className="px-6 py-4 align-top">
+                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusMeta.className}`}>
+                          {statusMeta.label}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 align-top">
+                        <div className="flex flex-col items-end gap-3">
+                          <select
+                            value={order.status}
+                            disabled={mutatingOrderId === order.id}
+                            onChange={(event) => void updateOrderStatus(order.id, event.target.value)}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {STATUS_OPTIONS.map((status) => (
+                              <option key={status} value={status}>
+                                {STATUS_META[status].label}
+                              </option>
+                            ))}
+                          </select>
+                          <Link
+                            to={`/seller/orders/${order.id}`}
+                            className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+                          >
+                            View details
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {orders.length > 0 && (
-          <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between rounded-b-2xl">
-            <div className="text-sm text-slate-500 font-medium">
-              Showing <span className="font-bold text-slate-700">{(pagination.page - 1) * pagination.limit + 1}</span> to <span className="font-bold text-slate-700">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> of <span className="font-bold text-slate-700">{pagination.total}</span> results
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setPagination(p => ({ ...p, page: Math.max(1, p.page - 1) }))}
-                disabled={pagination.page === 1}
-                className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <button
-                onClick={() => setPagination(p => ({ ...p, page: Math.min(p.totalPages, p.page + 1) }))}
-                disabled={pagination.page >= pagination.totalPages}
-                className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
           </div>
         )}
       </div>
-    </div>
+
+      <div className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <p className="text-sm text-slate-500">
+          Page <span className="font-semibold text-slate-900">{pagination.page}</span> of{' '}
+          <span className="font-semibold text-slate-900">{pagination.totalPages}</span> • {pagination.total} orders total
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={pagination.page <= 1 || loading}
+            onClick={() => setPagination((current) => ({ ...current, page: Math.max(1, current.page - 1) }))}
+            className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            disabled={pagination.page >= pagination.totalPages || loading}
+            onClick={() => setPagination((current) => ({ ...current, page: current.page + 1 }))}
+            className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </section>
+
   );
 }

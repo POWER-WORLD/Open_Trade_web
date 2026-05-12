@@ -85,14 +85,14 @@ The form fields in BusinessDetailsPage appear empty because:
 
 ### Route: `GET /api/business-details/me`
 
-**File:** [server1/src/routes/businessDetailsRoutes.js](server1/src/routes/businessDetailsRoutes.js)
+**File:** [server1/src/routes/businessDetailsRoutes.js](../server1/src/routes/businessDetailsRoutes.js)
 ```javascript
 router.get('/me', requireAuth, asyncHandler(businessDetailsController.getMyBusinessDetails));
 ```
 
 ### Controller: `businessDetailsController.getMyBusinessDetails()`
 
-**File:** [server1/src/modules/account/controllers/businessDetailsController.js](server1/src/modules/account/controllers/businessDetailsController.js)
+**File:** [server1/src/modules/account/controllers/businessDetailsController.js](../server1/src/modules/account/controllers/businessDetailsController.js)
 
 ```javascript
 getMyBusinessDetails = async (req, res) => {
@@ -107,7 +107,7 @@ getMyBusinessDetails = async (req, res) => {
 
 ### Service: `businessDetailsService.getMyBusinessDetails()`
 
-**File:** [server1/src/modules/account/services/businessDetailsService.js](server1/src/modules/account/services/businessDetailsService.js)
+**File:** [server1/src/modules/account/services/businessDetailsService.js](../server1/src/modules/account/services/businessDetailsService.js)
 
 ```javascript
 async getMyBusinessDetails({ userId, sellerId }) {
@@ -134,7 +134,7 @@ async getMyBusinessDetails({ userId, sellerId }) {
 
 ### Repository: `findBusinessDetailsBySellerId()`
 
-**File:** [server1/src/modules/account/repositories/accountRepository.js](server1/src/modules/account/repositories/accountRepository.js)
+**File:** [server1/src/modules/account/repositories/accountRepository.js](../server1/src/modules/account/repositories/accountRepository.js)
 
 ```javascript
 async findBusinessDetailsBySellerId(sellerId) {
@@ -150,7 +150,7 @@ async findBusinessDetailsBySellerId(sellerId) {
 
 ### Database Schema: `seller_business_details` Table
 
-**File:** [server1/src/database/initSchema.js](server1/src/database/initSchema.js#L420)
+**File:** [server1/src/database/initSchema.js](../server1/src/database/initSchema.js#L420)
 
 ```sql
 CREATE TABLE IF NOT EXISTS seller_business_details (
@@ -175,7 +175,7 @@ CREATE TABLE IF NOT EXISTS seller_business_details (
 
 ### BusinessDetailsPage.tsx - Data Loading
 
-**File:** [seller1/src/pages/settings/BusinessDetailsPage.tsx](seller1/src/pages/settings/BusinessDetailsPage.tsx#L116)
+**File:** [seller1/src/pages/settings/BusinessDetailsPage.tsx](../seller1/src/pages/settings/BusinessDetailsPage.tsx#L116)
 
 #### State Initialization:
 ```typescript
@@ -270,7 +270,7 @@ const fieldMetadata: FieldMeta[] = useMemo(() => {
 
 ## Part 4: Field Mappings - businessDetailsConfig.ts
 
-**File:** [seller1/src/config/businessDetailsConfig.ts](seller1/src/config/businessDetailsConfig.ts)
+**File:** [seller1/src/config/businessDetailsConfig.ts](../seller1/src/config/businessDetailsConfig.ts)
 
 ### Category-to-Group Mapping:
 ```javascript
@@ -391,7 +391,7 @@ if (loading) {
 
 ## Part 6: Example Data from Seeds
 
-**File:** [server1/scripts/seed-five-shops.mjs](server1/scripts/seed-five-shops.mjs#L464)
+**File:** [server1/scripts/seed-five-shops.mjs](../server1/scripts/seed-five-shops.mjs#L464)
 
 ### Seed Data Structure:
 ```javascript
@@ -778,26 +778,26 @@ interface FieldMeta {
 ### Backend (server1)
 | File | Purpose |
 |------|---------|
-| [src/routes/businessDetailsRoutes.js](server1/src/routes/businessDetailsRoutes.js) | Route definitions (GET/PUT/DELETE /me) |
-| [src/modules/account/controllers/businessDetailsController.js](server1/src/modules/account/controllers/businessDetailsController.js) | Request handlers |
-| [src/modules/account/services/businessDetailsService.js](server1/src/modules/account/services/businessDetailsService.js) | Business logic (getSharedData, sanitize) |
-| [src/modules/account/repositories/accountRepository.js](server1/src/modules/account/repositories/accountRepository.js) | DB queries |
-| [src/modules/account/dtos/businessDetailsSchemas.js](server1/src/modules/account/dtos/businessDetailsSchemas.js) | Zod validation schema |
-| [src/database/initSchema.js](server1/src/database/initSchema.js) | Table definition |
-| [API_ENDPOINT_SENDER_RESPONSE_DATA.md](server1/API_ENDPOINT_SENDER_RESPONSE_DATA.md) | API documentation |
+| [src/routes/businessDetailsRoutes.js](../server1/src/routes/businessDetailsRoutes.js) | Route definitions (GET/PUT/DELETE /me) |
+| [src/modules/account/controllers/businessDetailsController.js](../server1/src/modules/account/controllers/businessDetailsController.js) | Request handlers |
+| [src/modules/account/services/businessDetailsService.js](../server1/src/modules/account/services/businessDetailsService.js) | Business logic (getSharedData, sanitize) |
+| [src/modules/account/repositories/accountRepository.js](../server1/src/modules/account/repositories/accountRepository.js) | DB queries |
+| [src/modules/account/dtos/businessDetailsSchemas.js](../server1/src/modules/account/dtos/businessDetailsSchemas.js) | Zod validation schema |
+| [src/database/initSchema.js](../server1/src/database/initSchema.js) | Table definition |
+| [API_ENDPOINT_SENDER_RESPONSE_DATA.md](../server1/API_ENDPOINT_SENDER_RESPONSE_DATA.md) | API documentation |
 
 ### Frontend (seller1)
 | File | Purpose |
 |------|---------|
-| [src/pages/settings/BusinessDetailsPage.tsx](seller1/src/pages/settings/BusinessDetailsPage.tsx) | Main page component |
-| [src/config/businessDetailsConfig.ts](seller1/src/config/businessDetailsConfig.ts) | Field mappings, groups, config |
-| [src/services/apiClient.ts](seller1/src/services/apiClient.ts) | HTTP client |
+| [src/pages/settings/BusinessDetailsPage.tsx](../seller1/src/pages/settings/BusinessDetailsPage.tsx) | Main page component |
+| [src/config/businessDetailsConfig.ts](../seller1/src/config/businessDetailsConfig.ts) | Field mappings, groups, config |
+| [src/services/apiClient.ts](../seller1/src/services/apiClient.ts) | HTTP client |
 
 ### Scripts & Docs
 | File | Purpose |
 |------|---------|
-| [server1/scripts/seed-five-shops.mjs](server1/scripts/seed-five-shops.mjs) | Sample data seeding |
-| [server1/docs/CARD_INFORMATION_AUDIT.md](buyer2/docs/CARD_INFORMATION_AUDIT.md) | Payment/business info structure |
+| [server1/scripts/seed-five-shops.mjs](../server1/scripts/seed-five-shops.mjs) | Sample data seeding |
+| [server1/docs/CARD_INFORMATION_AUDIT.md](../buyer2/docs/CARD_INFORMATION_AUDIT.md) | Payment/business info structure |
 
 ---
 

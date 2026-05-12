@@ -293,7 +293,7 @@ export async function getOrderByIdController(
   try {
     const { orderId } = req.params;
     if (!orderId) throw new AppError(400, 'Order ID is required.');
-    const order = await buyerService.getOrderById(requireBuyerId(req), orderId);
+    const order = await buyerService.getOrderById(requireBuyerId(req), String(orderId));
     sendSuccess(res, 200, 'Order fetched successfully.', { order });
   } catch (error) {
     next(error);
@@ -308,7 +308,7 @@ export async function cancelOrderController(
   try {
     const { orderId } = req.params;
     if (!orderId) throw new AppError(400, 'Order ID is required.');
-    const order = await buyerService.cancelOrder(requireBuyerId(req), orderId);
+    const order = await buyerService.cancelOrder(requireBuyerId(req), String(orderId));
     sendSuccess(res, 200, 'Order cancelled successfully.', { order });
   } catch (error) {
     next(error);
