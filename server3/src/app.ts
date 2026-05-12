@@ -6,9 +6,8 @@ import pinoHttp from 'pino-http';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
-import { authRouter } from './modules/auth/auth.routes';
 import { deliveryRouter } from './modules/delivery/delivery.routes';
-import { operatorRouter } from './modules/operator/operator.routes';
+import { serviceExecutorRouter } from './modules/serviceExecutor/serviceExecutor.routes';
 
 const app = express();
 
@@ -38,9 +37,8 @@ app.get('/health', (_req: Request, res: Response) => {
   });
 });
 
-app.use('/api/operator', authRouter);
 app.use('/api/delivery', deliveryRouter);
-app.use('/api/operator', operatorRouter);
+app.use('/api/executor', serviceExecutorRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

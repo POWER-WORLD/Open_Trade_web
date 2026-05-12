@@ -114,7 +114,7 @@ export const authService = {
     };
 
     return jwt.sign(payload, env.jwtSecret, {
-      expiresIn: env.jwtExpiresIn,
+      expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'],
     });
   },
 };

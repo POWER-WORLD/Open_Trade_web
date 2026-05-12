@@ -148,6 +148,94 @@ CREATE INDEX IF NOT EXISTS idx_orders_delivery_status ON orders (delivery_status
 CREATE INDEX IF NOT EXISTS idx_bookings_assigned_operator_id ON bookings (assigned_operator_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_completion_status ON bookings (completion_status);
 
+-- Service execution: executor readiness columns and tables
+ALTER TABLE bookings
+  ADD COLUMN IF NOT EXISTS assigned_executor_id BIGINT,
+  ADD COLUMN IF NOT EXISTS service_status VARCHAR(40) NOT NULL DEFAULT 'booked',
+  ADD COLUMN IF NOT EXISTS service_priority VARCHAR(20) NOT NULL DEFAULT 'medium',
+  ADD COLUMN IF NOT EXISTS service_address JSONB,
+  ADD COLUMN IF NOT EXISTS estimated_duration_minutes INT DEFAULT 0;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'fk_bookings_executor'
+  ) THEN
+    ALTER TABLE bookings
+      ADD CONSTRAINT fk_bookings_executor
+      FOREIGN KEY (assigned_executor_id) REFERENCES service_operators(id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_bookings_assigned_executor_id ON bookings (assigned_executor_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_service_status ON bookings (service_status);
+
+-- Service execution logs, locations, proofs, notifications, work sessions, earnings
+CREATE TABLE IF NOT EXISTS service_status_logs (
+  id BIGSERIAL PRIMARY KEY,
+  booking_id UUID NOT NULL REFERENCES bookings(booking_id) ON DELETE CASCADE,
+  executor_id BIGINT NOT NULL REFERENCES service_operators(id) ON DELETE CASCADE,
+  status VARCHAR(40) NOT NULL,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS service_locations (
+  id BIGSERIAL PRIMARY KEY,
+  executor_id BIGINT NOT NULL REFERENCES service_operators(id) ON DELETE CASCADE,
+  booking_id UUID NOT NULL REFERENCES bookings(booking_id) ON DELETE CASCADE,
+  latitude NUMERIC(9,6) NOT NULL,
+  longitude NUMERIC(9,6) NOT NULL,
+  accuracy_meters NUMERIC(10,2),
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS service_notifications (
+  id BIGSERIAL PRIMARY KEY,
+  executor_id BIGINT NOT NULL REFERENCES service_operators(id) ON DELETE CASCADE,
+  title VARCHAR(200) NOT NULL,
+  body TEXT NOT NULL,
+  category VARCHAR(60) NOT NULL,
+  severity VARCHAR(20) NOT NULL DEFAULT 'info',
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS service_proofs (
+  id BIGSERIAL PRIMARY KEY,
+  booking_id UUID NOT NULL REFERENCES bookings(booking_id) ON DELETE CASCADE,
+  executor_id BIGINT NOT NULL REFERENCES service_operators(id) ON DELETE CASCADE,
+  before_images JSONB,
+  after_images JSONB,
+  otp VARCHAR(32),
+  signature_name TEXT,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS service_work_sessions (
+  id BIGSERIAL PRIMARY KEY,
+  booking_id UUID NOT NULL REFERENCES bookings(booking_id) ON DELETE CASCADE,
+  executor_id BIGINT NOT NULL REFERENCES service_operators(id) ON DELETE CASCADE,
+  started_at TIMESTAMPTZ,
+  paused_at TIMESTAMPTZ,
+  resumed_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  total_minutes INT DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS service_executor_earnings (
+  id BIGSERIAL PRIMARY KEY,
+  executor_id BIGINT NOT NULL REFERENCES service_operators(id) ON DELETE CASCADE,
+  period_start DATE NOT NULL,
+  period_end DATE NOT NULL,
+  base_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  bonus_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Delivery operations tables
 CREATE TABLE IF NOT EXISTS delivery_status_logs (
   id BIGSERIAL PRIMARY KEY,

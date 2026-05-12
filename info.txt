@@ -1,3 +1,5 @@
+admin not required login credentials.
+
 seller login:
 email - namanall@gmail.com
 password - Naman@123
@@ -5,6 +7,19 @@ password - Naman@123
 buyer login:
 email - naman@gmail.com
 password - Naman@123
+
+Delivery agent:
+ID: DELIV-1001
+Password: Delivery@123
+
+Service executor:
+ID: OPER-2001
+Password: Service@123
+
+
+
+
+
 
 // To update the graphify package, run the following command in your terminal:
 python -m graphify update .     

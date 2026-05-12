@@ -1,6 +1,6 @@
 # server3 - Delivery and Service Completion API
 
-This service powers delivery agents and service operators for order delivery and booking completion.
+This service powers delivery agents and service executors for order delivery and booking completion.
 
 ## Setup
 
@@ -17,13 +17,13 @@ This service powers delivery agents and service operators for order delivery and
 
 - GET /health
 
-## Auth
-
-- POST /api/operator/login
-
 ## Delivery Auth
 
 - POST /api/delivery/login
+
+## Service Executor Auth
+
+- POST /api/executor/login
 
 ## Delivery
 
@@ -38,7 +38,15 @@ This service powers delivery agents and service operators for order delivery and
 - GET /api/delivery/performance
 - GET /api/delivery/orders/:agent_id (legacy)
 
-## Service Operators
+## Service Executor
 
-- GET /api/operator/bookings/:operator_id
-- PATCH /api/operator/booking/:id/status
+- GET /api/executor/dashboard
+- GET /api/executor/bookings
+- GET /api/executor/bookings/:id
+- PATCH /api/executor/bookings/:id/status
+- POST /api/executor/bookings/:id/proof
+- POST /api/executor/location/update
+- GET /api/executor/notifications
+- GET /api/executor/earnings
+- GET /api/executor/performance
+- GET /api/executor/bookings/:executor_id (legacy)
