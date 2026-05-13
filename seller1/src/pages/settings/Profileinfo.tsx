@@ -572,19 +572,46 @@ const Profileinfo: React.FC = () => {
             </div>
             <FormInput label="Alternate Contact" type="tel" value={formData.alternateContactNumber} onChange={setField('alternateContactNumber')} disabled={savingSections.personal} />
             <FormInput label="Date of Birth" type="date" value={formData.dateOfBirth} onChange={setField('dateOfBirth')} disabled={savingSections.personal} />
-            <FormSelect label="Gender" value={formData.gender} onChange={setField('gender')} disabled={savingSections.personal}>
-              <option value="">Select Gender</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-              <option value="other">Other</option>
-            </FormSelect>
-            <FormSelect label="Nationality" value={formData.nationality} onChange={setField('nationality')} disabled={savingSections.personal}>
-              <option value="">Select Nationality</option>
-              <option value="indian">Indian</option>
-              <option value="us">US</option>
-              <option value="uk">UK</option>
-              <option value="other">Other</option>
-            </FormSelect>
+            <FormSelect
+              label="Gender"
+              value={formData.gender}
+              onChange={setField('gender')}
+              disabled={savingSections.personal}
+              options={[
+                { value: '', label: 'Select Gender' },
+                { value: 'male', label: 'Male' },
+                { value: 'female', label: 'Female' },
+                { value: 'other', label: 'Other' }
+              ]}
+            />
+            <FormSelect
+              label="Nationality"
+              value={formData.nationality}
+              onChange={setField('nationality')}
+              disabled={savingSections.personal}
+              options={[
+                { value: '', label: 'Select Nationality' },
+                { value: 'indian', label: 'Indian' },
+                { value: 'us', label: 'United States' },
+                { value: 'uk', label: 'United Kingdom' },
+                { value: 'canada', label: 'Canada' },
+                { value: 'australia', label: 'Australia' },
+                { value: 'singapore', label: 'Singapore' },
+                { value: 'dubai', label: 'United Arab Emirates' },
+                { value: 'malaysia', label: 'Malaysia' },
+                { value: 'thailand', label: 'Thailand' },
+                { value: 'germany', label: 'Germany' },
+                { value: 'france', label: 'France' },
+                { value: 'japan', label: 'Japan' },
+                { value: 'china', label: 'China' },
+                { value: 'south_korea', label: 'South Korea' },
+                { value: 'pakistan', label: 'Pakistan' },
+                { value: 'bangladesh', label: 'Bangladesh' },
+                { value: 'sri_lanka', label: 'Sri Lanka' },
+                { value: 'nepal', label: 'Nepal' },
+                { value: 'other', label: 'Other' }
+              ]}
+            />
             <FileUploadField
               label="Profile Photo"
               disabled={savingSections.personal}

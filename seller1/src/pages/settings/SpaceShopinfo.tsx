@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { FormInput } from '@/components/ui/form-input';
 import { FormSelect } from '@/components/ui/form-select';
@@ -8,6 +8,19 @@ import { FileUploadField } from '@/components/ui/file-upload-field';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Store,
+  Image as ImageIcon,
+  Mail,
+  Phone,
+  MapPin,
+  Clock,
+  Building2,
+  RefreshCw,
+  Info
+} from 'lucide-react';
 
 interface SpaceShopFormData {
   spaceName: string;
@@ -106,8 +119,10 @@ const SpaceShopinfo: React.FC = () => {
     'sunday'
   ];
 
-  const setField = (field: keyof SpaceShopFormData) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const value = (event.target as HTMLInputElement).type === 'checkbox' ? (event.target as HTMLInputElement).checked : event.target.value;
+  const setField = (field: keyof SpaceShopFormData) => (event: any) => {
+    const target = event && event.target ? event.target : event;
+    const isCheckbox = (target && (target as HTMLInputElement).type) === 'checkbox';
+    const value = isCheckbox ? (target as HTMLInputElement).checked : target.value;
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -148,6 +163,13 @@ const SpaceShopinfo: React.FC = () => {
     setFormData((prev) => ({ ...prev, shopImages: [] }));
   };
 
+  const removeGalleryImage = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      shopImages: prev.shopImages.filter((_, i) => i !== index)
+    }));
+  };
+
   const mapShopToForm = (shop: any) => {
     const workingDaysValue = shop.operatingHours?.workingDays;
     const isCustomWorkingDays = Array.isArray(workingDaysValue);
@@ -161,6 +183,14 @@ const SpaceShopinfo: React.FC = () => {
       : shop.subcategories
       ? [shop.subcategories]
       : [];
+
+    // Translate server workingDays enum/array to UI-friendly values
+    const translatedWorkingDays = (() => {
+      if (isCustomWorkingDays) return 'custom';
+      if (workingDaysValue === 'mon_sat') return 'monday_to_saturday';
+      if (workingDaysValue === 'mon_sun') return 'all_days';
+      return workingDaysValue || '';
+    })();
 
     setFormData({
       spaceName: shop.spaceName || currentUser?.spaceName || '',
@@ -196,8 +226,10 @@ const SpaceShopinfo: React.FC = () => {
           : '',
       openingTime: shop.operatingHours?.openingTime || '',
       closingTime: shop.operatingHours?.closingTime || '',
-      workingDays: isCustomWorkingDays ? 'custom' : workingDaysValue || '',
-      customWorkingDays: isCustomWorkingDays ? workingDaysValue : [],
+      workingDays: translatedWorkingDays,
+      customWorkingDays: isCustomWorkingDays
+        ? (workingDaysValue as any[]).map((d) => String(d || '').toLowerCase())
+        : [],
       holidayMode: !!(shop.operatingHours?.holidayMode ?? shop.holidayMode)
     });
 
@@ -488,11 +520,23 @@ const SpaceShopinfo: React.FC = () => {
       };
     }
 
+    const translateWorkingDaysToServer = () => {
+      // custom -> send array of selected weekdays
+      if (formData.workingDays === 'custom') return formData.customWorkingDays;
+      // UI tokens -> server enum
+      if (formData.workingDays === 'monday_to_saturday') return 'mon_sat';
+      if (formData.workingDays === 'all_days') return 'mon_sun';
+      if (formData.workingDays === 'monday_to_friday')
+        return ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+      // default: pass through (may be empty string)
+      return formData.workingDays || undefined;
+    };
+
     return {
       operatingHours: {
         openingTime: formData.openingTime,
         closingTime: formData.closingTime,
-        workingDays: formData.workingDays === 'custom' ? formData.customWorkingDays : formData.workingDays,
+        workingDays: translateWorkingDaysToServer(),
         holidayMode: formData.holidayMode
       }
     };
@@ -652,6 +696,34 @@ const SpaceShopinfo: React.FC = () => {
             onRemove={clearShopImages}
             removeLabel="Clear Gallery"
           />
+          
+          {formData.shopImages.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-gray-700">Uploaded Gallery Images</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {formData.shopImages.map((image, index) => (
+                  <div key={index} className="relative group">
+                    <img
+                      src={image}
+                      alt={`Gallery image ${index + 1}`}
+                      className="w-full h-32 object-cover rounded-lg border border-gray-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeGalleryImage(index)}
+                      className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                      title="Remove image"
+                    >
+                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
           <div className="flex justify-end">
             <Button onClick={() => handleSaveSection('gallery')} disabled={loading || savingSections.gallery}>
               {savingSections.gallery ? 'Saving...' : 'Save Gallery'}
@@ -683,6 +755,7 @@ const SpaceShopinfo: React.FC = () => {
             label="Location Type"
             value={formData.locationType}
             onChange={setField('locationType')}
+            disabled={loading}
             options={[
               { value: 'online_only', label: 'Online Only' },
               { value: 'physical_store', label: 'Physical Store' },
@@ -703,9 +776,6 @@ const SpaceShopinfo: React.FC = () => {
             <Button variant="outline" onClick={handleUseCurrentLocation} disabled={loading || locatingAddress}>
               {locatingAddress ? 'Detecting...' : 'Use Current Location'}
             </Button>
-            <Button onClick={() => handleSaveSection('location')} disabled={loading || savingSections.location}>
-              {savingSections.location ? 'Saving...' : 'Save Location Type'}
-            </Button>
             <Button onClick={() => handleSaveSection('address')} disabled={loading || savingSections.address}>
               {savingSections.address ? 'Saving...' : 'Save Address'}
             </Button>
@@ -724,6 +794,7 @@ const SpaceShopinfo: React.FC = () => {
             label="Working Days"
             value={formData.workingDays}
             onChange={setField('workingDays')}
+            disabled={loading}
             options={[
               { value: 'monday_to_friday', label: 'Monday to Friday' },
               { value: 'monday_to_saturday', label: 'Monday to Saturday' },

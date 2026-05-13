@@ -150,6 +150,27 @@ CREATE INDEX IF NOT EXISTS idx_identity_verification_codes_user_id ON identity.v
 CREATE INDEX IF NOT EXISTS idx_identity_verification_codes_status ON identity.verification_codes(status);
 
 -- ============================================================
+-- SELLER USERS TABLE (Public Schema)
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS seller_users (
+  user_id VARCHAR(32) PRIMARY KEY,
+  seller_id VARCHAR(32),
+  full_name VARCHAR(180) NOT NULL,
+  email VARCHAR(180) UNIQUE NOT NULL,
+  phone VARCHAR(30) UNIQUE,
+  password_hash TEXT NOT NULL,
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_seller_users_email ON seller_users(email);
+CREATE INDEX IF NOT EXISTS idx_seller_users_phone ON seller_users(phone);
+CREATE INDEX IF NOT EXISTS idx_seller_users_seller_id ON seller_users(seller_id);
+
+-- ============================================================
 -- 2) Account Module (opentrade_account_db)
 -- ============================================================
 
@@ -353,6 +374,12 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_identity_verification_codes_updated_at') THEN
     CREATE TRIGGER trg_identity_verification_codes_updated_at
       BEFORE UPDATE ON identity.verification_codes
+      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_seller_users_updated_at') THEN
+    CREATE TRIGGER trg_seller_users_updated_at
+      BEFORE UPDATE ON seller_users
       FOR EACH ROW EXECUTE FUNCTION set_updated_at();
   END IF;
 

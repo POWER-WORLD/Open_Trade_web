@@ -228,8 +228,10 @@ export const BankDetailsPage: React.FC = () => {
               onChange={setBankField(0, 'accountType')}
               disabled={loading || saving}
               options={[
-                { value: 'savings', label: 'Savings' },
-                { value: 'current', label: 'Current' }
+                { value: 'savings', label: 'Savings Account' },
+                { value: 'current', label: 'Current Account' },
+                { value: 'businessSavings', label: 'Business Savings' },
+                { value: 'businessCurrent', label: 'Business Current' }
               ]}
             />
           </div>
@@ -251,8 +253,10 @@ export const BankDetailsPage: React.FC = () => {
                   onChange={setBankField(1, 'accountType')}
                   disabled={loading || saving}
                   options={[
-                    { value: 'savings', label: 'Savings' },
-                    { value: 'current', label: 'Current' }
+                    { value: 'savings', label: 'Savings Account' },
+                    { value: 'current', label: 'Current Account' },
+                    { value: 'businessSavings', label: 'Business Savings' },
+                    { value: 'businessCurrent', label: 'Business Current' }
                   ]}
                 />
               </div>
