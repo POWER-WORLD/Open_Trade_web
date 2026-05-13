@@ -3,17 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import type { OpsRole } from "@/types/auth";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuthStore } from "@/store/authStore";
 import { ROUTES } from "@/constants/routes";
 
-interface LoginFormProps {
-  role: OpsRole;
-}
-
-export default function LoginForm({ role }: LoginFormProps) {
+export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [employeeId, setEmployeeId] = useState("");
@@ -32,14 +27,14 @@ export default function LoginForm({ role }: LoginFormProps) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await login({ role, employeeId, password });
+    await login({ employeeId, password });
   }
 
   return (
     <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
       {denied ? (
         <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-          Access denied. Please authenticate with the correct role.
+          Access denied. Please authenticate with the correct employee account.
         </div>
       ) : null}
       {error ? (

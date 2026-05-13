@@ -12,4 +12,10 @@ export const loginSchema = z
     path: ['employee_id'],
   });
 
+export const publicLoginSchema = z.object({
+  employee_id: z.string().trim().min(1),
+  password: z.string().min(6),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
+export type PublicLoginInput = z.infer<typeof publicLoginSchema>;

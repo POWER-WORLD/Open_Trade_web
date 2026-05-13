@@ -2,12 +2,22 @@ export type OpsRole = "delivery-agent" | "service-executor";
 
 export type ApiRole = "delivery_person" | "service_operator";
 
+export type AccountStatus =
+  | "pending"
+  | "under_review"
+  | "approved"
+  | "rejected"
+  | "resubmission_required"
+  | "inactive"
+  | "active"
+  | "suspended";
+
 export interface OpsUserProfile {
   id: string;
   employeeId: string;
   name: string;
   role: OpsRole;
-  status: "active" | "inactive" | "suspended";
+  status: AccountStatus;
 }
 
 export interface AuthSession {
@@ -16,7 +26,7 @@ export interface AuthSession {
 }
 
 export interface LoginPayload {
-  role: OpsRole;
+  role?: OpsRole;
   employeeId: string;
   password: string;
 }
@@ -31,6 +41,7 @@ export interface ApiLoginResponse {
       employee_id: string;
       name: string;
       email: string;
+      status: AccountStatus;
     };
   };
   error: unknown;

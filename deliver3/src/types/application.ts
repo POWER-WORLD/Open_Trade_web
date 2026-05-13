@@ -1,0 +1,98 @@
+export type ApplicationRole = "delivery-agent" | "service-executor";
+
+export type ApplicationStatus =
+  | "pending"
+  | "under_review"
+  | "approved"
+  | "rejected"
+  | "resubmission_required";
+
+export type ApplicationDocumentType =
+  | "profile_photo"
+  | "government_id"
+  | "driving_license"
+  | "certification"
+  | "portfolio"
+  | "work_image";
+
+export interface ApplicationDocumentDraft {
+  type: ApplicationDocumentType;
+  label: string;
+  files: File[];
+}
+
+export interface ApplicationUploadManifest {
+  type: ApplicationDocumentType;
+  label: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+}
+
+export interface BaseApplicationDraft {
+  fullName: string;
+  phone: string;
+  email: string;
+  address: string;
+  city: string;
+  state: string;
+  country: string;
+  pincode: string;
+  emergencyContact: string;
+  availability: string;
+}
+
+export interface DeliveryApplicationDraft extends BaseApplicationDraft {
+  previousDeliveryExperience: string;
+  preferredDeliveryZones: string;
+  languagePreferences: string;
+  vehicleType: string;
+  vehicleNumber: string;
+}
+
+export interface ServiceExecutorApplicationDraft extends BaseApplicationDraft {
+  skills: string;
+  yearsOfExperience: string;
+  certifications: string;
+  serviceCategories: string;
+  preferredWorkingZones: string;
+  previousCompanyDetails: string;
+  portfolioNote: string;
+}
+
+export interface ApplicationSubmissionResult {
+  applicationNumber: string;
+  status: ApplicationStatus;
+  role: ApplicationRole;
+  reviewEta: string;
+  submittedAt: string;
+}
+
+export interface ApplicationStatusLog {
+  status: ApplicationStatus;
+  label: string;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface ApplicationStatusResult {
+  applicationNumber: string;
+  role: ApplicationRole;
+  fullName: string;
+  phone: string;
+  email: string;
+  status: ApplicationStatus;
+  employeeId?: string | null;
+  activatedAt?: string | null;
+  rejectedReason?: string | null;
+  logs: ApplicationStatusLog[];
+}
+
+export interface ApplicationLoginResult {
+  token: string;
+  role: ApplicationRole;
+  employeeId: string;
+  status: string;
+  name: string;
+  email: string;
+}

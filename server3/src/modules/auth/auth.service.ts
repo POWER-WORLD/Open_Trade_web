@@ -32,6 +32,7 @@ export type AuthUser = {
   dbId: number;
   name: string;
   email: string;
+  status: string;
 };
 
 async function findDeliveryAgent(identifier: string): Promise<DeliveryAgentRow | null> {
@@ -54,6 +55,53 @@ async function findServiceOperator(identifier: string): Promise<ServiceOperatorR
   );
 }
 
+function getStatusError(status: string) {
+  const normalized = status.toLowerCase();
+  if (normalized === 'pending' || normalized === 'under_review') {
+    return new AppError(403, 'Application is pending review.', { status: 'pending' });
+  }
+  if (normalized === 'approved' || normalized === 'inactive') {
+    return new AppError(403, 'Account activation is pending.', { status: 'activation_pending' });
+  }
+  if (normalized === 'rejected') {
+    return new AppError(403, 'Application was rejected.', { status: 'rejected' });
+  }
+  if (normalized === 'suspended') {
+    return new AppError(403, 'Account is suspended.', { status: 'suspended' });
+  }
+  return new AppError(401, 'Invalid credentials.');
+}
+
+function ensureActiveStatus(status: string) {
+  if (status !== 'active') {
+    throw getStatusError(status);
+  }
+}
+
+function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperatorRow): AuthUser {
+  if (role === 'delivery_person') {
+    const agent = record as DeliveryAgentRow;
+    return {
+      role,
+      employeeId: agent.agent_id,
+      dbId: agent.id,
+      name: agent.name,
+      email: agent.email,
+      status: agent.status,
+    };
+  }
+
+  const operator = record as ServiceOperatorRow;
+  return {
+    role,
+    employeeId: operator.operator_id,
+    dbId: operator.id,
+    name: operator.name,
+    email: operator.email,
+    status: operator.status,
+  };
+}
+
 export const authService = {
   async authenticate(
     role: AuthRole,
@@ -65,41 +113,49 @@ export const authService = {
       if (!record) {
         throw new AppError(401, 'Invalid credentials.');
       }
-      if (record.status !== 'active') {
-        throw new AppError(403, 'Account is inactive.');
-      }
+      ensureActiveStatus(record.status);
       const ok = await bcrypt.compare(password, record.password_hash);
       if (!ok) {
         throw new AppError(401, 'Invalid credentials.');
       }
-      return {
-        role,
-        employeeId: record.agent_id,
-        dbId: record.id,
-        name: record.name,
-        email: record.email,
-      };
+      return toUser(role, record);
     }
 
     const record = await findServiceOperator(identifier);
     if (!record) {
       throw new AppError(401, 'Invalid credentials.');
     }
-    if (record.status !== 'active') {
-      throw new AppError(403, 'Account is inactive.');
-    }
+    ensureActiveStatus(record.status);
     const ok = await bcrypt.compare(password, record.password_hash);
     if (!ok) {
       throw new AppError(401, 'Invalid credentials.');
     }
 
-    return {
-      role,
-      employeeId: record.operator_id,
-      dbId: record.id,
-      name: record.name,
-      email: record.email,
-    };
+    return toUser(role, record);
+  },
+
+  async authenticateAny(identifier: string, password: string): Promise<AuthUser> {
+    const delivery = await findDeliveryAgent(identifier);
+    if (delivery) {
+      ensureActiveStatus(delivery.status);
+      const ok = await bcrypt.compare(password, delivery.password_hash);
+      if (!ok) {
+        throw new AppError(401, 'Invalid credentials.');
+      }
+      return toUser('delivery_person', delivery);
+    }
+
+    const operator = await findServiceOperator(identifier);
+    if (operator) {
+      ensureActiveStatus(operator.status);
+      const ok = await bcrypt.compare(password, operator.password_hash);
+      if (!ok) {
+        throw new AppError(401, 'Invalid credentials.');
+      }
+      return toUser('service_operator', operator);
+    }
+
+    throw new AppError(401, 'Invalid credentials.');
   },
 
   issueToken(user: AuthUser): string {

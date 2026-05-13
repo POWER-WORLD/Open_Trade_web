@@ -3,20 +3,13 @@ import { apiRequest } from "@/services/http";
 import { fromApiRole, toApiRole } from "@/features/auth/roles";
 
 export async function login(payload: LoginPayload): Promise<AuthSession> {
-  const isDelivery = payload.role === "delivery-agent";
-  const endpoint = isDelivery ? "/delivery/login" : "/executor/login";
-  const body = isDelivery
-    ? {
-        employee_id: payload.employeeId,
-        password: payload.password
-      }
-    : {
-        role: toApiRole(payload.role),
-        employee_id: payload.employeeId,
-        password: payload.password
-      };
+  const body = {
+    ...(payload.role ? { role: toApiRole(payload.role) } : {}),
+    employee_id: payload.employeeId,
+    password: payload.password
+  };
 
-  const response = await apiRequest<ApiLoginResponse>(endpoint, {
+  const response = await apiRequest<ApiLoginResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify(body)
   });
@@ -30,7 +23,7 @@ export async function login(payload: LoginPayload): Promise<AuthSession> {
       employeeId: user.employee_id,
       name: user.name,
       role: fromApiRole(user.role),
-      status: "active"
+      status: user.status
     }
   };
 }

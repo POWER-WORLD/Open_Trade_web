@@ -6,6 +6,8 @@ import pinoHttp from 'pino-http';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
+import { authRouter } from './modules/auth/auth.routes';
+import { applicationRouter } from './modules/applications/application.routes';
 import { deliveryRouter } from './modules/delivery/delivery.routes';
 import { serviceExecutorRouter } from './modules/serviceExecutor/serviceExecutor.routes';
 
@@ -37,6 +39,8 @@ app.get('/health', (_req: Request, res: Response) => {
   });
 });
 
+app.use('/api/auth', authRouter);
+app.use('/api/applications', applicationRouter);
 app.use('/api/delivery', deliveryRouter);
 app.use('/api/executor', serviceExecutorRouter);
 

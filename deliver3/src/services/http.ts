@@ -16,6 +16,14 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
   });
 
   if (!response.ok) {
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const payload = (await response.json()) as { message?: string; error?: { details?: unknown } | unknown };
+      const details = payload.error && typeof payload.error === "object" && "details" in payload.error ? (payload.error as { details?: unknown }).details : null;
+      const detailMessage = details && typeof details === "object" ? JSON.stringify(details) : null;
+      throw new Error(payload.message || detailMessage || "Request failed");
+    }
+
     const message = await response.text();
     throw new Error(message || "Request failed");
   }
