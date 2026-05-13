@@ -612,14 +612,60 @@ const SpaceShopinfo: React.FC = () => {
         <title>Space/Shop Information - Seller Dashboard</title>
       </Helmet>
 
-      <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">Shop / Space Information</h1>
+      <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+        {/* Page header */}
+        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
+          <div className="pointer-events-none absolute -left-24 -bottom-24 h-56 w-56 rounded-full bg-blue-200/10 blur-3xl" />
 
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900">Basic Information</h2>
-            <p className="text-sm text-gray-500">Public-facing information shown to buyers.</p>
+          <div className="relative flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
+                <Info className="h-3.5 w-3.5" />
+                Public storefront details
+              </div>
+              <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl text-slate-900">Shop / Space Information</h1>
+              <p className="mt-2 max-w-2xl text-sm text-slate-700 sm:text-base">
+                Manage what buyers see: branding, gallery, address, and operating hours.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  if (!token) return;
+                  setLoading(true);
+                  try {
+                    const response = await apiRequest('/api/shop/me', {
+                      method: 'GET',
+                      token
+                    });
+                    mapShopToForm((response as { shop: any }).shop);
+                    toast({ title: 'Refreshed', description: 'Shop data refreshed successfully.' });
+                  } catch (error: any) {
+                    toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                disabled={loading}
+                className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </div>
           </div>
+        </div>
+
+        {/* Sections */}
+        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Basic Information</h2>
+            <p className="mt-1 text-sm text-slate-500">Public-facing information shown to buyers.</p>
+          </div>
+
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormInput label="Shop / Space Name" placeholder="Urban Trend Store" value={formData.spaceName} onChange={setField('spaceName')} disabled={loading} />
@@ -671,16 +717,16 @@ const SpaceShopinfo: React.FC = () => {
           <RichTextEditor label="Shop Description" value={formData.shopDescription} onChange={setRichField('shopDescription')} />
 
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('basic')} disabled={loading || savingSections.basic}>
+            <Button onClick={() => handleSaveSection('basic')} disabled={loading || savingSections.basic} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
               {savingSections.basic ? 'Saving...' : 'Save Basic Information'}
             </Button>
           </div>
         </div>
 
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
+        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Shop Gallery</h2>
-            <p className="text-sm text-gray-500">Upload up to {MAX_SHOP_GALLERY_IMAGES} gallery images.</p>
+            <h2 className="text-lg font-semibold text-slate-900">Shop Gallery</h2>
+            <p className="text-sm text-slate-500">Upload up to {MAX_SHOP_GALLERY_IMAGES} gallery images.</p>
           </div>
           <FileUploadField
             label="Gallery Images"
@@ -699,19 +745,19 @@ const SpaceShopinfo: React.FC = () => {
           
           {formData.shopImages.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-gray-700">Uploaded Gallery Images</h3>
+              <h3 className="text-sm font-semibold text-slate-700">Uploaded Gallery Images</h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                 {formData.shopImages.map((image, index) => (
-                  <div key={index} className="relative group">
+                  <div key={index} className="relative group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <img
                       src={image}
                       alt={`Gallery image ${index + 1}`}
-                      className="w-full h-32 object-cover rounded-lg border border-gray-200"
+                      className="h-32 w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                     <button
                       type="button"
                       onClick={() => removeGalleryImage(index)}
-                      className="absolute top-1 right-1 bg-red-600 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute right-2 top-2 rounded-full bg-slate-950/80 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100"
                       title="Remove image"
                     >
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -725,15 +771,15 @@ const SpaceShopinfo: React.FC = () => {
           )}
           
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('gallery')} disabled={loading || savingSections.gallery}>
+            <Button onClick={() => handleSaveSection('gallery')} disabled={loading || savingSections.gallery} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
               {savingSections.gallery ? 'Saving...' : 'Save Gallery'}
             </Button>
           </div>
         </div>
 
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
+        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Business Contact</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Business Contact</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormInput label="Business Email" value={formData.businessEmail} onChange={setField('businessEmail')} disabled={loading} />
@@ -741,15 +787,15 @@ const SpaceShopinfo: React.FC = () => {
             <FormInput label="Customer Support Number" value={formData.customerSupportNumber} onChange={setField('customerSupportNumber')} disabled={loading} />
           </div>
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('business')} disabled={loading || savingSections.business}>
+            <Button onClick={() => handleSaveSection('business')} disabled={loading || savingSections.business} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
               {savingSections.business ? 'Saving...' : 'Save Business Contact'}
             </Button>
           </div>
         </div>
 
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
+        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Location & Address</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Location & Address</h2>
           </div>
           <FormSelect
             label="Location Type"
@@ -773,18 +819,18 @@ const SpaceShopinfo: React.FC = () => {
           </div>
           <FormInput label="Full Address" value={formData.fullAddress} onChange={setField('fullAddress')} disabled={loading} />
           <div className="flex flex-wrap gap-3 justify-end">
-            <Button variant="outline" onClick={handleUseCurrentLocation} disabled={loading || locatingAddress}>
+            <Button variant="outline" onClick={handleUseCurrentLocation} disabled={loading || locatingAddress} className="rounded-xl">
               {locatingAddress ? 'Detecting...' : 'Use Current Location'}
             </Button>
-            <Button onClick={() => handleSaveSection('address')} disabled={loading || savingSections.address}>
+            <Button onClick={() => handleSaveSection('address')} disabled={loading || savingSections.address} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
               {savingSections.address ? 'Saving...' : 'Save Address'}
             </Button>
           </div>
         </div>
 
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
+        <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 space-y-6 shadow-sm">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Operating Hours</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Operating Hours</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormInput label="Opening Time" type="time" value={formData.openingTime} onChange={setField('openingTime')} disabled={loading} />
@@ -809,10 +855,10 @@ const SpaceShopinfo: React.FC = () => {
                   key={day}
                   type="button"
                   onClick={() => toggleCustomWorkingDay(day)}
-                  className={`px-3 py-1.5 rounded-md border text-sm ${
+                  className={`px-3 py-1.5 rounded-xl border text-sm ${
                     formData.customWorkingDays.includes(day)
                       ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-700 border-gray-300'
+                      : 'bg-white text-slate-700 border-slate-200'
                   }`}
                 >
                   {day.charAt(0).toUpperCase() + day.slice(1)}
@@ -820,17 +866,17 @@ const SpaceShopinfo: React.FC = () => {
               ))}
             </div>
           )}
-          <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700">
             <input
               type="checkbox"
               checked={formData.holidayMode}
               onChange={setField('holidayMode')}
-              className="h-4 w-4 rounded border-gray-300"
+              className="h-4 w-4 rounded border-slate-300"
             />
             Holiday mode enabled
           </label>
           <div className="flex justify-end">
-            <Button onClick={() => handleSaveSection('hours')} disabled={loading || savingSections.hours}>
+            <Button onClick={() => handleSaveSection('hours')} disabled={loading || savingSections.hours} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
               {savingSections.hours ? 'Saving...' : 'Save Operating Hours'}
             </Button>
           </div>

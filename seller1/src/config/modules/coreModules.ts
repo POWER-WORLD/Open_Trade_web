@@ -68,18 +68,18 @@ export const CORE_MODULES = [
       { label: 'Customer Inquiries', route: '/seller/inquiries' }
     ]
   },
-  {
-    id: 'reviews',
-    label: 'Reviews & Ratings',
-    route: '/seller/reviews/shop',
-    icon: Star,
-    section: 'Reputation',
-    permissions: ['basic', 'premium', 'enterprise'],
-    description: 'Customer reviews and ratings',
-    submenus: [
-      { label: 'Shop Reviews & Ratings', route: '/seller/reviews/shop' }
-    ]
-  },
+  // {
+  //   id: 'reviews',
+  //   label: 'Reviews & Ratings',
+  //   route: '/seller/reviews/shop',
+  //   icon: Star,
+  //   section: 'Reputation',
+  //   permissions: ['basic', 'premium', 'enterprise'],
+  //   description: 'Customer reviews and ratings',
+  //   submenus: [
+  //     { label: 'Shop Reviews & Ratings', route: '/seller/reviews/shop' }
+  //   ]
+  // },
   {
     id: 'review',
     label: 'Account review',

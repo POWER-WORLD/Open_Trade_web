@@ -83,7 +83,6 @@ import SpaceShopinfo from './pages/settings/SpaceShopinfo';
 import BusinessDetailsPage from './pages/settings/BusinessDetailsPage';
 import BankDetailsPage from './pages/settings/BankDetailsPage';
 import SecurityPage from './pages/settings/SecurityPage';
-import SettingsOverviewPage from './pages/settings/SettingsOverviewPage';
 
 const PlaceholderPage = ({ title }: { title: string }) => (
   <div className="p-8 text-center">
@@ -196,7 +195,6 @@ function App() {
         <Route path="/seller/reviews/products" element={<ProtectedRoute><SellerLayout><ProductReviewsRatingsPage /></SellerLayout></ProtectedRoute>} />
         <Route path="/seller/reviews/services" element={<ProtectedRoute><SellerLayout><ServiceReviewsRatingsPage /></SellerLayout></ProtectedRoute>} />
         <Route path="/seller/reviews/providers" element={<ProtectedRoute><SellerLayout><ProviderReviewsRatingsPage /></SellerLayout></ProtectedRoute>} />
-        <Route path="/seller/settings" element={<ProtectedRoute><SellerLayout><SettingsOverviewPage /></SellerLayout></ProtectedRoute>} />
         <Route path="/seller/settings/Profileinfo" element={<ProtectedRoute><SellerLayout><Profileinfo /></SellerLayout></ProtectedRoute>} />
         <Route path="/seller/settings/SpaceShopinfo" element={<ProtectedRoute><SellerLayout><SpaceShopinfo /></SellerLayout></ProtectedRoute>} />
         <Route path="/seller/settings/business" element={<ProtectedRoute><SellerLayout><BusinessDetailsPage /></SellerLayout></ProtectedRoute>} />

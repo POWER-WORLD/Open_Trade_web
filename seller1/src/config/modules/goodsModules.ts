@@ -106,6 +106,7 @@ export const GOODS_MODULES = [
     permissions: ['basic', 'premium', 'enterprise'],
     description: 'Customer reviews and ratings',
     submenus: [
+      { label: 'Shop Reviews & Ratings', route: '/seller/reviews/shop' },  
       { label: 'Products Reviews & Ratings', route: '/seller/reviews/products' }
     ]
   }

@@ -23,3 +23,8 @@ Password: Service@123
 
 // To update the graphify package, run the following command in your terminal:
 python -m graphify update .     
+
+// To push code on github, use the following commands:
+PS D:\Working\work3> git add .
+PS D:\Working\work3> git commit -m "$(Get-Date)" 
+PS D:\Working\work3> git push origin main

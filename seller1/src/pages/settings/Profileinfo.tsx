@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { Plus, Trash2, MapPin, X, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, MapPin, X, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 
 const MAX_PERSONAL_SOCIAL_MEDIA_LINKS = 5;
 const MAX_BIO_LENGTH = 500;
@@ -523,6 +523,53 @@ const Profileinfo: React.FC = () => {
     }));
   };
 
+  const mapProfileDataToForm = (profile: any) => {
+    const normalizedLinks = normalizePersonalSocialMediaLinks(profile?.personalSocialMediaLinks);
+    setFormData({
+      fullName: profile?.fullName || '',
+      userId: profile?.userId || '',
+      profilePhoto: profile?.profilePhoto || null,
+      emailAddress: profile?.emailAddress || '',
+      phoneNumber: profile?.phoneNumber || '',
+      dateOfBirth: profile?.dateOfBirth || '',
+      gender: profile?.gender || '',
+      nationality: profile?.nationality || '',
+      alternateContactNumber: profile?.alternateContactNumber || '',
+      addressCountry: profile?.address?.country || '',
+      addressState: profile?.address?.state || '',
+      addressCity: profile?.address?.city || '',
+      addressPostalCode: profile?.address?.postalCode || '',
+      addressFullLine: profile?.address?.fullAddressLine || '',
+      addressLatitude: profile?.address?.latitude?.toString() || '',
+      addressLongitude: profile?.address?.longitude?.toString() || '',
+      addressAltitude: profile?.address?.altitude?.toString() || '',
+      shortBio: profile?.shortBio || '',
+      personalSocialMediaLinks: normalizedLinks
+    });
+    setEmailVerified(profile?.emailVerified || false);
+    setPhoneVerified(profile?.phoneVerified || false);
+  };
+
+  const handleRefreshData = async () => {
+    if (!token) return;
+    try {
+      setLoading(true);
+      const response = await apiRequest('/api/profile/me', {
+        method: 'GET',
+        token
+      });
+
+      const profile = response?.profile || response || {};
+      mapProfileDataToForm(profile);
+      setInitialFormData(profile);
+      toast({ title: 'Refreshed', description: 'Profile data refreshed successfully.' });
+    } catch (error) {
+      toast({ title: 'Refresh failed', description: (error as Error).message, variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const setSocialMediaLink = (index: number, field: keyof SocialMediaLink, value: string) => {
     setFormData((prev) => ({
       ...prev,
@@ -536,13 +583,13 @@ const Profileinfo: React.FC = () => {
     }));
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
+  // if (loading) {
+  //   return (
+  //     <div className="flex items-center justify-center min-h-[400px]">
+  //       <LoadingSpinner size="lg" />
+  //     </div>
+  //   );
+  // }
 
   return (
     <>
@@ -550,12 +597,40 @@ const Profileinfo: React.FC = () => {
         <title>Profile Information - Seller Dashboard</title>
       </Helmet>
 
-      <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">Profile Information</h1>
-
+      <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
+          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
+          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Personal account profile
+              </div>
+              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-slate-900">Profile Information</h1>
+              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
+                Manage your identity, contact details, address, and optional public links from a cleaner, more responsive workspace.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleRefreshData}
+                disabled={loading}
+                className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </div>
+          </div>
+        </div>
         {/* Personal Information */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-gray-900">Personal Details</h2>
+        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Personal Details</h2>
+            <p className="mt-1 text-sm text-slate-500">Core identity and verification information.</p>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -633,12 +708,12 @@ const Profileinfo: React.FC = () => {
             />
           </div>
 
-          <div className="flex gap-2">
-            <Button onClick={handleSavePersonal} disabled={savingSections.personal} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={handleSavePersonal} disabled={savingSections.personal} className="rounded-xl bg-slate-900 px-5 text-white shadow-sm hover:bg-slate-800">
               {savingSections.personal ? 'Saving...' : 'Save Personal Details'}
             </Button>
             {hasUnsavedChanges && (
-              <Button onClick={resetFormData} variant="outline" disabled={savingSections.personal}>
+              <Button onClick={resetFormData} variant="outline" disabled={savingSections.personal} className="rounded-xl">
                 Reset Changes
               </Button>
             )}
@@ -647,22 +722,25 @@ const Profileinfo: React.FC = () => {
 
         {/* Profile Photo Preview */}
         {profilePhotoPreview && (
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Profile Photo Preview</h2>
-            <img src={profilePhotoPreview} alt="Profile" className="w-32 h-32 rounded-lg object-cover" />
+          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">
+            <h2 className="mb-4 text-lg font-semibold text-slate-900">Profile Photo Preview</h2>
+            <img src={profilePhotoPreview} alt="Profile" className="h-36 w-36 rounded-2xl object-cover ring-4 ring-slate-100" />
           </div>
         )}
 
         {/* Address Information */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">Address Information</h2>
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Address Information</h2>
+              <p className="text-sm text-slate-500">Location data used across shop and business views.</p>
+            </div>
             <Button
               variant="outline"
               size="sm"
               onClick={handleUseCurrentLocation}
               disabled={locatingAddress || savingSections.address}
-              className="gap-2"
+              className="gap-2 rounded-xl"
             >
               <MapPin className="w-4 h-4" />
               {locatingAddress ? 'Detecting...' : 'Use Current Location'}
@@ -682,12 +760,12 @@ const Profileinfo: React.FC = () => {
             <FormInput label="Altitude (meters)" type="number" value={formData.addressAltitude} onChange={setField('addressAltitude')} disabled={savingSections.address} />
           </div>
 
-          <div className="flex gap-2">
-            <Button onClick={handleSaveAddress} disabled={savingSections.address} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={handleSaveAddress} disabled={savingSections.address} className="rounded-xl bg-slate-900 px-5 text-white shadow-sm hover:bg-slate-800">
               {savingSections.address ? 'Saving...' : 'Save Address'}
             </Button>
             {hasUnsavedChanges && (
-              <Button onClick={resetFormData} variant="outline" disabled={savingSections.address}>
+              <Button onClick={resetFormData} variant="outline" disabled={savingSections.address} className="rounded-xl">
                 Reset Changes
               </Button>
             )}
@@ -695,8 +773,11 @@ const Profileinfo: React.FC = () => {
         </div>
 
         {/* Optional Information */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-gray-900">Optional Information</h2>
+        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Optional Information</h2>
+            <p className="mt-1 text-sm text-slate-500">Short bio and personal links for richer seller profiles.</p>
+          </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -711,7 +792,7 @@ const Profileinfo: React.FC = () => {
               disabled={savingSections.optional}
               rows={4}
               maxLength={MAX_BIO_LENGTH}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 disabled:bg-slate-50"
               placeholder="Tell us about yourself..."
             />
           </div>
@@ -724,7 +805,7 @@ const Profileinfo: React.FC = () => {
                 size="sm"
                 onClick={addSocialMediaLink}
                 disabled={formData.personalSocialMediaLinks.length >= MAX_PERSONAL_SOCIAL_MEDIA_LINKS || savingSections.optional}
-                className="gap-1"
+                className="gap-1 rounded-xl"
               >
                 <Plus className="w-4 h-4" /> Add Link
               </Button>
@@ -765,12 +846,12 @@ const Profileinfo: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex gap-2">
-            <Button onClick={handleSaveOptional} disabled={savingSections.optional} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={handleSaveOptional} disabled={savingSections.optional} className="rounded-xl bg-slate-900 px-5 text-white shadow-sm hover:bg-slate-800">
               {savingSections.optional ? 'Saving...' : 'Save Optional Details'}
             </Button>
             {hasUnsavedChanges && (
-              <Button onClick={resetFormData} variant="outline" disabled={savingSections.optional}>
+              <Button onClick={resetFormData} variant="outline" disabled={savingSections.optional} className="rounded-xl">
                 Reset Changes
               </Button>
             )}
@@ -779,15 +860,15 @@ const Profileinfo: React.FC = () => {
 
         {/* Email OTP Verification Modal */}
         {emailOtpModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-            <div className="bg-white rounded-lg p-6 max-w-sm w-full mx-4 shadow-lg">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm">
+            <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)]">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-gray-900">Verify Email</h3>
-                <button onClick={() => setEmailOtpModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <button onClick={() => setEmailOtpModalOpen(false)} className="text-slate-400 transition-colors hover:text-slate-600">
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <p className="text-sm text-gray-600 mb-4">Enter the 6-digit OTP sent to {formData.emailAddress}</p>
+              <p className="mb-4 text-sm text-slate-600">Enter the 6-digit OTP sent to {formData.emailAddress}</p>
               <div className="mb-4">
                 <OTPInput value={emailOtpValue} onChange={setEmailOtpValue} length={6} />
               </div>
@@ -798,19 +879,10 @@ const Profileinfo: React.FC = () => {
                 </div>
               )}
               <div className="space-y-3">
-                <Button
-                  onClick={handleVerifyEmailOtp}
-                  disabled={emailOtpSubmitting || emailOtpValue.length !== 6}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-                >
+                <Button onClick={handleVerifyEmailOtp} disabled={emailOtpSubmitting || emailOtpValue.length !== 6} className="w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800">
                   {emailOtpSubmitting ? 'Verifying...' : 'Verify'}
                 </Button>
-                <Button
-                  onClick={handleResendEmailOtp}
-                  disabled={!emailOtpCanResend}
-                  variant="outline"
-                  className="w-full"
-                >
+                <Button onClick={handleResendEmailOtp} disabled={!emailOtpCanResend} variant="outline" className="w-full rounded-xl">
                   {emailOtpCanResend ? 'Resend OTP' : `Resend in ${emailOtpCountdown}s`}
                 </Button>
               </div>
@@ -820,15 +892,15 @@ const Profileinfo: React.FC = () => {
 
         {/* Phone OTP Verification Modal */}
         {phoneOtpModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-            <div className="bg-white rounded-lg p-6 max-w-sm w-full mx-4 shadow-lg">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm">
+            <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)]">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-gray-900">Verify Phone</h3>
-                <button onClick={() => setPhoneOtpModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <button onClick={() => setPhoneOtpModalOpen(false)} className="text-slate-400 transition-colors hover:text-slate-600">
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <p className="text-sm text-gray-600 mb-4">Enter the 6-digit OTP sent to {formData.phoneNumber}</p>
+              <p className="mb-4 text-sm text-slate-600">Enter the 6-digit OTP sent to {formData.phoneNumber}</p>
               <div className="mb-4">
                 <OTPInput value={phoneOtpValue} onChange={setPhoneOtpValue} length={6} />
               </div>
@@ -839,19 +911,10 @@ const Profileinfo: React.FC = () => {
                 </div>
               )}
               <div className="space-y-3">
-                <Button
-                  onClick={handleVerifyPhoneOtp}
-                  disabled={phoneOtpSubmitting || phoneOtpValue.length !== 6}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-                >
+                <Button onClick={handleVerifyPhoneOtp} disabled={phoneOtpSubmitting || phoneOtpValue.length !== 6} className="w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800">
                   {phoneOtpSubmitting ? 'Verifying...' : 'Verify'}
                 </Button>
-                <Button
-                  onClick={handleResendPhoneOtp}
-                  disabled={!phoneOtpCanResend}
-                  variant="outline"
-                  className="w-full"
-                >
+                <Button onClick={handleResendPhoneOtp} disabled={!phoneOtpCanResend} variant="outline" className="w-full rounded-xl">
                   {phoneOtpCanResend ? 'Resend OTP' : `Resend in ${phoneOtpCountdown}s`}
                 </Button>
               </div>

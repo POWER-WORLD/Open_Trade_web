@@ -7,8 +7,7 @@ import { FileUploadField } from '@/components/ui/file-upload-field';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import { apiRequest } from '@/services/apiClient';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { AlertCircle, Building2, ChevronRight, RefreshCw, Check, Copy } from 'lucide-react';
+import { Building2, ChevronRight, RefreshCw, Check, Copy } from 'lucide-react';
 import {
   GROUP_KEYS,
   GROUP_LABELS,
@@ -39,7 +38,6 @@ const BusinessDetailsPage: React.FC = () => {
   const { token } = useAuth();
   const { toast } = useToast();
 
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingGroup, setSavingGroup] = useState<string | null>(null); // Track which group is saving
   const [refreshing, setRefreshing] = useState(false);
@@ -122,7 +120,6 @@ const BusinessDetailsPage: React.FC = () => {
     if (!token) return;
 
     try {
-      setLoading(true);
       const [profileRes, businessRes] = await Promise.all([
         apiRequest('/api/profile/me', { method: 'GET', token }),
         apiRequest('/api/business-details/me', { method: 'GET', token })
@@ -143,8 +140,6 @@ const BusinessDetailsPage: React.FC = () => {
         description: (error as Error).message,
         variant: 'destructive'
       });
-    } finally {
-      setLoading(false);
     }
   }, [token, toast]);
 
@@ -271,305 +266,265 @@ const BusinessDetailsPage: React.FC = () => {
     setRefreshing(false);
   };
 
-  if (loading) {
-    return (
-      <>
-        <Helmet>
-          <title>Business Details - Seller Dashboard</title>
-        </Helmet>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="flex flex-col items-center gap-3">
-            <LoadingSpinner size="lg" />
-            <p className="text-sm text-gray-500">Loading business details...</p>
-          </div>
-        </div>
-      </>
-    );
-  }
-
   return (
     <>
       <Helmet>
         <title>Business Details - Seller Dashboard</title>
       </Helmet>
 
-      <div className="space-y-6">
+      <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <Building2 className="w-7 h-7 text-blue-600" />
-              Business Details
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Update your business information based on your seller type
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={refreshing || saving}
-            className="gap-2"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </Button>
-        </div>
-
-        {/* Info Banner */}
-        {activeGroups.length === 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-            <div className="text-sm text-amber-800">
-              <p className="font-medium mb-1">No Seller Category Assigned</p>
-              <p className="text-amber-700/80">
-                Update your profile to assign a seller category before you can enter business details.
+        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
+          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
+          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
+                <Building2 className="h-3.5 w-3.5" />
+                Dynamic business profile
+              </div>
+              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-slate-900">Business Details</h1>
+              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
+                Update business information by seller group with a cleaner layout, better spacing, and stronger focus on the data you need to complete.
               </p>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleRefresh}
+              disabled={refreshing || saving}
+              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              {refreshing ? 'Refreshing...' : 'Refresh'}
+            </Button>
           </div>
-        )}
-        <div className="bg-white rounded-lg border border-gray-200">
-          <div className="p-6 space-y-8">
+        </div>
+
+        <div className="rounded-3xl border border-slate-200/80 bg-white/95 shadow-sm">
+          <div className="space-y-8 p-5 sm:p-6">
             {/* Shared Data - Read Only Reference */}
-            {activeGroups.length > 0 && (
-              <div className="pb-6 border-b border-gray-200">
-                <h2 className="text-base font-semibold text-gray-900 mb-4">Current Profile Information</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {businessSharedData?.country && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <p className="text-xs text-gray-500 mb-1">Country</p>
-                      <p className="text-sm font-medium text-gray-900">{businessSharedData.country}</p>
-                    </div>
-                  )}
-                  {businessSharedData?.sellerCategory && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <p className="text-xs text-gray-500 mb-1">Seller Category</p>
-                      <p className="text-sm font-medium text-gray-900">{Array.isArray(businessSharedData.sellerCategory) ? businessSharedData.sellerCategory.join(', ') : businessSharedData.sellerCategory}</p>
-                    </div>
-                  )}
-                  {businessSharedData?.fullName && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <p className="text-xs text-gray-500 mb-1">Full Name</p>
-                      <p className="text-sm font-medium text-gray-900">{businessSharedData.fullName}</p>
-                    </div>
-                  )}
-                  {businessSharedData?.businessLegalName && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <p className="text-xs text-gray-500 mb-1">Business Legal Name</p>
-                      <p className="text-sm font-medium text-gray-900">{businessSharedData.businessLegalName}</p>
-                    </div>
-                  )}
-                  {businessSharedData?.businessContactEmail && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <p className="text-xs text-gray-500 mb-1">Business Email</p>
-                      <p className="text-sm font-medium text-gray-900">{businessSharedData.businessContactEmail}</p>
-                    </div>
-                  )}
-                  {businessSharedData?.businessContactPhone && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <p className="text-xs text-gray-500 mb-1">Business Phone</p>
-                      <p className="text-sm font-medium text-gray-900">{businessSharedData.businessContactPhone}</p>
-                    </div>
-                  )}
-                  {businessSharedData?.dateOfBirth && (
-                    <div className="bg-gray-50 rounded-lg p-4">
-                      <p className="text-xs text-gray-500 mb-1">Date of Birth</p>
-                      <p className="text-sm font-medium text-gray-900">{businessSharedData.dateOfBirth}</p>
-                    </div>
-                  )}
-                  {businessSharedData?.residentialAddress && (
-                    <div className="bg-gray-50 rounded-lg p-4 lg:col-span-2">
-                      <p className="text-xs text-gray-500 mb-1">Residential Address</p>
-                      <p className="text-sm font-medium text-gray-900">{businessSharedData.residentialAddress}</p>
-                    </div>
-                  )}
+            <div className="border-b border-slate-200 pb-6">
+              <h2 className="mb-4 text-base font-semibold text-slate-900">Current Profile Information</h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Country</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.country || '—'}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Seller Category</p>
+                  <p className="text-sm font-medium text-slate-900">
+                    {businessSharedData?.sellerCategory
+                      ? Array.isArray(businessSharedData.sellerCategory)
+                        ? businessSharedData.sellerCategory.join(', ')
+                        : businessSharedData.sellerCategory
+                      : 'Loading key...'}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Full Name</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.fullName || '—'}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Business Legal Name</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.businessLegalName || '—'}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Business Email</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.businessContactEmail || '—'}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Business Phone</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.businessContactPhone || '—'}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Date of Birth</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.dateOfBirth || '—'}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 lg:col-span-2 shadow-sm">
+                  <p className="mb-1 text-xs text-slate-500">Residential Address</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.residentialAddress || '—'}</p>
                 </div>
               </div>
-            )}
+            </div>
 
             {/* Seller Type Summary */}
-            {activeGroups.length > 0 && (
-              <div className="pb-6 border-b border-gray-200">
-                <h2 className="text-base font-semibold text-gray-900 mb-4">Seller Type</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {activeGroups.map((group: string) => (
-                    <div
-                      key={group}
-                      className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm font-bold">
-                          {group}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900">
-                            {GROUP_LABELS[group as keyof typeof GROUP_LABELS]}
-                          </p>
-                          {documentsByGroup[group]?.length > 0 && (
-                            <div className="mt-2 text-xs text-gray-600">
-                              <p className="font-medium mb-1">Required Documents:</p>
-                              <ul className="list-disc list-inside space-y-0.5">
-                                {documentsByGroup[group].map((doc: string) => (
-                                  <li key={doc}>{doc}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
+            <div className="border-b border-slate-200 pb-6">
+              <h2 className="mb-4 text-base font-semibold text-slate-900">Seller Type</h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {activeGroups.length > 0 ? activeGroups.map((group: string) => (
+                  <div
+                    key={group}
+                    className="rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50 to-indigo-50 p-4 shadow-sm"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white">
+                        {group}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-slate-900">
+                          {GROUP_LABELS[group as keyof typeof GROUP_LABELS]}
+                        </p>
+                        {documentsByGroup[group]?.length > 0 && (
+                          <div className="mt-2 text-xs text-slate-600">
+                            <p className="mb-1 font-medium">Required Documents:</p>
+                            <ul className="list-inside list-disc space-y-0.5">
+                              {documentsByGroup[group].map((doc: string) => (
+                                <li key={doc}>{doc}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                )) : (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-4 text-sm text-slate-500 md:col-span-2">
+                    Seller key is loading. This section will update automatically when the profile data arrives.
+                  </div>
+                )}
               </div>
-            )}
+            </div>
 
             {/* Form Fields by Group */}
-            {activeGroups.length > 0 && (
-              <div className="space-y-8">
-                {activeGroups.map((group: string) => {
-                  const groupFields = fieldMetadata.filter((m) => m.group === group);
-                  return (
-                    <div key={group} className="pb-6 border-b border-gray-100 last:pb-0 last:border-0">
-                      <div className="flex items-center gap-2 mb-4">
-                        <ChevronRight className="w-5 h-5 text-blue-600" />
-                        <h3 className="text-base font-semibold text-gray-900">
-                          {GROUP_LABELS[group as keyof typeof GROUP_LABELS]}
-                        </h3>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {groupFields.map(({ field, label, type }) => (
-                          <div key={field}>
-                            {type === 'email' && (
-                              <FormInput
-                                type="email"
-                                label={label}
-                                value={businessDetails[field] || ''}
-                                onChange={(e) => handleFieldChange(field, e.target.value)}
-                                disabled={saving}
-                                placeholder={`Enter ${label.toLowerCase()}`}
-                              />
-                            )}
-
-                            {type === 'phone' && (
-                              <FormInput
-                                type="tel"
-                                label={label}
-                                value={businessDetails[field] || ''}
-                                onChange={(e) => handleFieldChange(field, e.target.value)}
-                                disabled={saving}
-                                placeholder={`Enter ${label.toLowerCase()}`}
-                              />
-                            )}
-
-                            {type === 'date' && (
-                              <FormInput
-                                type="date"
-                                label={label}
-                                value={businessDetails[field] || ''}
-                                onChange={(e) => handleFieldChange(field, e.target.value)}
-                                disabled={saving}
-                              />
-                            )}
-
-                            {type === 'textarea' && (
-                              <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                  {label}
-                                </label>
-                                <textarea
-                                  value={businessDetails[field] || ''}
-                                  onChange={(e) => handleFieldChange(field, e.target.value)}
-                                  disabled={saving}
-                                  rows={3}
-                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-500"
-                                  placeholder={`Enter ${label.toLowerCase()}`}
-                                />
-                              </div>
-                            )}
-
-                            {type === 'file' && (
-                              <FileUploadField
-                                label={label}
-                                disabled={saving}
-                                onFilesSelected={(files) => {
-                                  if (files && files.length > 0) {
-                                    handleFieldChange(field, files[0]);
-                                  }
-                                }}
-                                onError={(error) => {
-                                  toast({
-                                    title: 'Upload Error',
-                                    description: error,
-                                    variant: 'destructive'
-                                  });
-                                }}
-                              />
-                            )}
-
-                            {type === 'text' && (
-                              <FormInput
-                                label={label}
-                                value={businessDetails[field] || ''}
-                                onChange={(e) => handleFieldChange(field, e.target.value)}
-                                disabled={saving}
-                                placeholder={`Enter ${label.toLowerCase()}`}
-                              />
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Save Button for This Group */}
-                      <div className="mt-4 flex justify-end gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                          disabled={savingGroup === group}
-                        >
-                          Back to Top
-                        </Button>
-                        <Button
-                          onClick={() => handleSaveGroup(group)}
-                          disabled={savingGroup !== null}
-                          className="bg-blue-600 hover:bg-blue-700 text-white"
-                        >
-                          {savingGroup === group ? (
-                            <>
-                              <RefreshCw className="w-4 h-4 animate-spin mr-2" />
-                              Saving...
-                            </>
-                          ) : (
-                            <>
-                              <Check className="w-4 h-4 mr-2" />
-                              Save {GROUP_LABELS[group as keyof typeof GROUP_LABELS]}
-                            </>
-                          )}
-                        </Button>
-                      </div>
+            <div className="space-y-8">
+              {activeGroups.length > 0 ? activeGroups.map((group: string) => {
+                const groupFields = fieldMetadata.filter((m) => m.group === group);
+                return (
+                  <div key={group} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-sm last:pb-5">
+                    <div className="mb-4 flex items-center gap-2">
+                      <ChevronRight className="w-5 h-5 text-slate-900" />
+                      <h3 className="text-base font-semibold text-slate-900">
+                        {GROUP_LABELS[group as keyof typeof GROUP_LABELS]}
+                      </h3>
                     </div>
-                  );
-                })}
-              </div>
-            )}
 
-            {/* Empty State */}
-            {activeGroups.length === 0 && (
-              <div className="text-center py-12 text-gray-500">
-                <Building2 className="w-12 h-12 mx-auto mb-3 opacity-40" />
-                <p className="text-sm">
-                  No seller category assigned. Please update your profile category first.
-                </p>
-              </div>
-            )}
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {groupFields.map(({ field, label, type }) => (
+                        <div key={field}>
+                          {type === 'email' && (
+                            <FormInput
+                              type="email"
+                              label={label}
+                              value={businessDetails[field] || ''}
+                              onChange={(e) => handleFieldChange(field, e.target.value)}
+                              disabled={saving}
+                              placeholder={`Enter ${label.toLowerCase()}`}
+                            />
+                          )}
+
+                          {type === 'phone' && (
+                            <FormInput
+                              type="tel"
+                              label={label}
+                              value={businessDetails[field] || ''}
+                              onChange={(e) => handleFieldChange(field, e.target.value)}
+                              disabled={saving}
+                              placeholder={`Enter ${label.toLowerCase()}`}
+                            />
+                          )}
+
+                          {type === 'date' && (
+                            <FormInput
+                              type="date"
+                              label={label}
+                              value={businessDetails[field] || ''}
+                              onChange={(e) => handleFieldChange(field, e.target.value)}
+                              disabled={saving}
+                            />
+                          )}
+
+                          {type === 'textarea' && (
+                            <div>
+                              <label className="mb-2 block text-sm font-medium text-gray-700">
+                                {label}
+                              </label>
+                              <textarea
+                                value={businessDetails[field] || ''}
+                                onChange={(e) => handleFieldChange(field, e.target.value)}
+                                disabled={saving}
+                                rows={3}
+                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-500"
+                                placeholder={`Enter ${label.toLowerCase()}`}
+                              />
+                            </div>
+                          )}
+
+                          {type === 'file' && (
+                            <FileUploadField
+                              label={label}
+                              disabled={saving}
+                              onFilesSelected={(files) => {
+                                if (files && files.length > 0) {
+                                  handleFieldChange(field, files[0]);
+                                }
+                              }}
+                              onError={(error) => {
+                                toast({
+                                  title: 'Upload Error',
+                                  description: error,
+                                  variant: 'destructive'
+                                });
+                              }}
+                            />
+                          )}
+
+                          {type === 'text' && (
+                            <FormInput
+                              label={label}
+                              value={businessDetails[field] || ''}
+                              onChange={(e) => handleFieldChange(field, e.target.value)}
+                              disabled={saving}
+                              placeholder={`Enter ${label.toLowerCase()}`}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Save Button for This Group */}
+                    <div className="mt-4 flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                        disabled={savingGroup === group}
+                        className="rounded-xl"
+                      >
+                        Back to Top
+                      </Button>
+                      <Button
+                        onClick={() => handleSaveGroup(group)}
+                        disabled={savingGroup !== null}
+                        className="rounded-xl bg-slate-900 text-white shadow-sm hover:bg-slate-800"
+                      >
+                        {savingGroup === group ? (
+                          <>
+                            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Check className="mr-2 h-4 w-4" />
+                            Save {GROUP_LABELS[group as keyof typeof GROUP_LABELS]}
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              }) : (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-6 text-sm text-slate-500">
+                  Business detail sections will appear here after the seller key is resolved.
+                </div>
+              )}
+            </div>
+
           </div>
 
           {/* Action Buttons - Bottom (Optional: Save All at Once) */}
           {activeGroups.length > 0 && (
-            <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-between items-center">
-              <p className="text-sm text-gray-600">
+            <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/80 px-6 py-4">
+              <p className="text-sm text-slate-600">
                 💡 Tip: You can save each section individually using the buttons above, or save all at once here.
               </p>
             </div>

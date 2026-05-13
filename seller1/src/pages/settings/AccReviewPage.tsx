@@ -268,21 +268,21 @@ const AccReviewPage: React.FC = () => {
     </div>
   );
 
-  if (loading) {
-    return (
-      <>
-        <Helmet>
-          <title>Account Review - Seller Dashboard</title>
-        </Helmet>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="flex flex-col items-center gap-3">
-            <LoadingSpinner size="lg" />
-            <p className="text-sm text-gray-500">Loading account review...</p>
-          </div>
-        </div>
-      </>
-    );
-  }
+  // if (loading) {
+  //   return (
+  //     <>
+  //       <Helmet>
+  //         <title>Account Review - Seller Dashboard</title>
+  //       </Helmet>
+  //       <div className="flex items-center justify-center min-h-[400px]">
+  //         <div className="flex flex-col items-center gap-3">
+  //           <LoadingSpinner size="lg" />
+  //           <p className="text-sm text-gray-500">Loading account review...</p>
+  //         </div>
+  //       </div>
+  //     </>
+  //   );
+  // }
 
   return (
     <>
@@ -290,36 +290,40 @@ const AccReviewPage: React.FC = () => {
         <title>Account Review - Seller Dashboard</title>
       </Helmet>
 
-      <div className="space-y-6">
+      <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <User className="w-7 h-7 text-blue-600" />
-              Account Review
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Review your complete account information across all sections
-            </p>
+        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
+          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
+          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
+                <User className="h-3.5 w-3.5" />
+                Read-only account summary
+              </div>
+              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Account Review</h1>
+              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
+                Review your complete account information across all sections in a consolidated, responsive dashboard layout.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={loadAllData}
+              disabled={loading}
+              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white shadow-md hover:bg-blue-600"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
           </div>
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={loadAllData}
-            disabled={loading}
-            className="gap-2"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Refresh
-          </Button>
         </div>
 
         {/* Info Banner */}
-        <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
+        <div className="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50/80 p-4 shadow-sm">
           <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-blue-800">
+          <div className="text-sm text-sky-800">
             <p className="font-medium mb-1">Review Your Information</p>
-            <p className="text-blue-700/80">
+            <p className="text-sky-700/80">
               This page shows a consolidated view of your Profile, Shop/Space, Business Details, Bank Details, and Security settings. 
               Click the section headers to navigate to individual pages for editing.
             </p>
@@ -330,7 +334,7 @@ const AccReviewPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           
           {/* Profile Information */}
-          <Card className="hover:shadow-md transition-shadow duration-200">
+          <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl">
             <CardHeader className="pb-2">
               <SectionNumber 
                 number="1" 
@@ -377,7 +381,7 @@ const AccReviewPage: React.FC = () => {
           </Card>
 
           {/* Shop / Space Information */}
-          <Card className="hover:shadow-md transition-shadow duration-200">
+          <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl">
             <CardHeader className="pb-2">
               <SectionNumber 
                 number="2" 
@@ -427,7 +431,7 @@ const AccReviewPage: React.FC = () => {
           </Card>
 
           {/* Business Details */}
-          <Card className="hover:shadow-md transition-shadow duration-200 lg:col-span-2">
+          <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl lg:col-span-2">
             <CardHeader className="pb-2">
               <SectionNumber 
                 number="3" 
@@ -491,7 +495,7 @@ const AccReviewPage: React.FC = () => {
           </Card>
 
           {/* Bank / Payment Details */}
-          <Card className="hover:shadow-md transition-shadow duration-200">
+          <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl">
             <CardHeader className="pb-2">
               <SectionNumber 
                 number="4" 
@@ -590,7 +594,7 @@ const AccReviewPage: React.FC = () => {
           </Card>
 
           {/* Security Summary */}
-          <Card className="hover:shadow-md transition-shadow duration-200">
+          <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl">
             <CardHeader className="pb-2">
               <SectionNumber 
                 number="5" 
@@ -639,11 +643,11 @@ const AccReviewPage: React.FC = () => {
         </div>
 
         {/* Footer Action */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-gray-200">
-          <p className="text-sm text-gray-500">
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-200 pt-6 sm:flex-row">
+          <p className="text-sm text-slate-500">
             Need to make changes? Visit the individual settings pages to update your information.
           </p>
-          <Button type="button" disabled className="gap-2">
+          <Button type="button" disabled className="gap-2 rounded-xl">
             <UserCheck className="w-4 h-4" />
             Review Only (Edit from individual settings pages)
           </Button>

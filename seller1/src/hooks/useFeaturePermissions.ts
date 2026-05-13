@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { ACCOUNT_STATUS_PERMISSIONS } from '@/config/permissions/accountStatusPermissions';
-import { SUBSCRIPTION_TIER_PERMISSIONS } from '@/config/permissions/subscriptionTierPermissions';
-import { FEATURE_TOGGLES } from '@/config/permissions/featureToggles';
+import { ACCOUNT_STATUS_PERMISSIONS } from '@/config/modules/permissions/accountStatusPermissions';
+import { SUBSCRIPTION_TIER_PERMISSIONS } from '@/config/modules/permissions/subscriptionTierPermissions';
+import { FEATURE_TOGGLES } from '@/config/modules/permissions/featureToggles';
 
 export const useFeaturePermissions = (sellerProfile) => {
   const { account_status, subscription_tier, feature_toggles = [] } = sellerProfile || {};
