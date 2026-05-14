@@ -27,6 +27,10 @@ export interface ApplicationUploadManifest {
   fileName: string;
   mimeType: string;
   size: number;
+  url: string;
+  publicId?: string | null;
+  resourceType?: string | null;
+  uploadedAt: string;
 }
 
 export interface BaseApplicationDraft {

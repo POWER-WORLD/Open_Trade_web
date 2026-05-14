@@ -9,8 +9,10 @@ export interface UploadManifest {
   fileName: string;
   mimeType: string;
   size: number;
-  uploadedAt: Date;
+  uploadedAt: string;
   url: string;
+  publicId?: string | null;
+  resourceType?: string | null;
 }
 
 export interface DeliveryAgentApplication {

@@ -6,6 +6,10 @@ const uploadManifestSchema = z.object({
   fileName: z.string().trim().min(1),
   mimeType: z.string().trim().min(1),
   size: z.coerce.number().int().min(1),
+  url: z.string().trim().url(),
+  publicId: z.string().trim().min(1).nullable().optional(),
+  resourceType: z.string().trim().min(1).nullable().optional(),
+  uploadedAt: z.string().trim().datetime().optional(),
 });
 
 const baseApplicationSchema = z.object({

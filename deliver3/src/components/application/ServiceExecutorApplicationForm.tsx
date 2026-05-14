@@ -2,8 +2,9 @@
 
 import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Wrench } from "lucide-react";
 
+import ApplicationReviewCard from "@/components/application/ApplicationReviewCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -146,15 +147,28 @@ export default function ServiceExecutorApplicationForm({ onSubmit, onBack, initi
           <section className="space-y-4">
             <div className="grid gap-4">
               <UploadField label="Portfolio / work images" description="Share examples of previous work or service outcomes." accept="image/*" multiple files={portfolio} onChange={setPortfolio} />
-              <div className="rounded-3xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/45 p-5 text-sm text-slate-300">
-                <div className="flex items-center gap-2 text-slate-100">
-                  <BriefcaseBusiness className="h-4 w-4 text-[color:var(--color-brand)]" />
-                  Review and submit
-                </div>
-                <p className="mt-2 text-slate-400">
-                  This application will remain pending until the admin review, activation, and credential issuance flow is completed.
-                </p>
+              <div>
+                <label className="text-xs uppercase tracking-[0.24em] text-slate-500">Portfolio note</label>
+                <Input
+                  value={form.portfolioNote}
+                  onChange={(event) => updateField("portfolioNote", event.target.value)}
+                  className="mt-2"
+                  placeholder="Short note about your portfolio or case studies"
+                  required
+                />
               </div>
+              <ApplicationReviewCard
+                role="service-executor"
+                draft={form}
+                documents={[
+                  { type: "profile_photo", label: "Profile photo", files: profilePhoto },
+                  { type: "government_id", label: "Government ID", files: governmentId },
+                  { type: "certification", label: "Certifications", files: certifications },
+                  { type: "portfolio", label: "Portfolio images", files: portfolio }
+                ]}
+                title="Review your service executor application"
+                description="Confirm your profile, work history, and portfolio before the application is sent for admin review."
+              />
             </div>
           </section>
         ) : null}

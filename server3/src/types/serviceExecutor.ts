@@ -3,6 +3,9 @@ export interface UploadManifest {
   url: string;
   mimeType?: string;
   size?: number;
+  publicId?: string | null;
+  resourceType?: string | null;
+  uploadedAt?: string;
 }
 
 export type ApplicationStatus = 'pending' | 'under_review' | 'approved' | 'rejected' | 'resubmission_required';

@@ -2,8 +2,9 @@
 
 import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, ShieldCheck, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Truck } from "lucide-react";
 
+import ApplicationReviewCard from "@/components/application/ApplicationReviewCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -147,15 +148,17 @@ export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initial
 
         {currentStep === 3 ? (
           <section className="space-y-4">
-            <div className="rounded-3xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/45 p-5 text-sm text-slate-300">
-              <div className="flex items-center gap-2 text-slate-100">
-                <ShieldCheck className="h-4 w-4 text-[color:var(--color-brand)]" />
-                Review and submit
-              </div>
-              <p className="mt-2 text-slate-400">
-                This application will be stored as pending until the admin review and activation workflow approves the account.
-              </p>
-            </div>
+            <ApplicationReviewCard
+              role="delivery-agent"
+              draft={form}
+              documents={[
+                { type: "profile_photo", label: "Profile photo", files: profilePhoto },
+                { type: "government_id", label: "Government ID", files: governmentId },
+                { type: "driving_license", label: "Driving license", files: drivingLicense }
+              ]}
+              title="Review your delivery agent application"
+              description="Double-check the details below before you send the application for admin review."
+            />
           </section>
         ) : null}
 

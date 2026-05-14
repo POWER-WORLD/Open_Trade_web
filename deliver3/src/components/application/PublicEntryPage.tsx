@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRight, FileSearch, Layers3, ShieldCheck, Sparkles, Truck } from "lucide-react";
 
 import ApplicationStatusCard from "@/components/application/ApplicationStatusCard";
@@ -14,7 +14,8 @@ import { Card } from "@/components/ui/Card";
 import { Divider } from "@/components/ui/Divider";
 import { APP_NAME, BRAND_REGION } from "@/constants/brand";
 import { applicationRoleOptions } from "@/features/applications/roles";
-import { submitApplication, serializeApplicationFiles, trackApplicationStatus } from "@/services/applications";
+import { submitApplication, trackApplicationStatus } from "@/services/applications";
+import { uploadFileToCloudinary } from "@/services/cloudinary";
 import type {
   ApplicationDocumentDraft,
   ApplicationRole,
@@ -26,8 +27,6 @@ import type {
 import { cn } from "@/lib/utils";
 
 type ViewMode = "login" | "register" | "track";
-
-const DRAFT_STORAGE_KEY = "opentrade-application-drafts";
 
 const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft> = {
   "delivery-agent": {
@@ -68,35 +67,6 @@ const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceEx
   }
 };
 
-function loadDraftFromStorage() {
-  if (typeof window === "undefined") {
-    return defaultDraft;
-  }
-
-  const saved = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-  if (!saved) {
-    return defaultDraft;
-  }
-
-  try {
-    const parsed = JSON.parse(saved) as Partial<Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft>>;
-
-    return {
-      "delivery-agent": {
-        ...defaultDraft["delivery-agent"],
-        ...(parsed["delivery-agent"] ?? {})
-      },
-      "service-executor": {
-        ...defaultDraft["service-executor"],
-        ...(parsed["service-executor"] ?? {})
-      }
-    };
-  } catch {
-    window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-    return defaultDraft;
-  }
-}
-
 const operationalHighlights = [
   { label: "Public onboarding", value: "Applications first", icon: Layers3 },
   { label: "Operational access", value: "Approved employees only", icon: ShieldCheck },
@@ -116,18 +86,33 @@ export default function PublicEntryPage() {
   const [statusResult, setStatusResult] = useState<ApplicationStatusResult | null>(null);
   const [trackingValue, setTrackingValue] = useState("");
   const [loginResult, setLoginResult] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft>>(() => loadDraftFromStorage());
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-  }, [draft]);
+  const [draft, setDraft] = useState<Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft>>(defaultDraft);
 
   async function handleSubmitApplication(role: ApplicationRole, form: DeliveryApplicationDraft | ServiceExecutorApplicationDraft, documents: ApplicationDocumentDraft[]) {
-    const uploads = serializeApplicationFiles(documents);
+    const uploads = await Promise.all(
+      documents.flatMap((document) =>
+        document.files.map(async (file) => {
+          const uploaded = await uploadFileToCloudinary({
+            file,
+            folder: `applications/${role}/${document.type}`,
+            resourceType: "auto"
+          });
+
+          return {
+            type: document.type,
+            label: document.label,
+            fileName: file.name,
+            mimeType: file.type || "application/octet-stream",
+            size: file.size,
+            url: uploaded.secureUrl,
+            publicId: uploaded.publicId,
+            resourceType: uploaded.resourceType,
+            uploadedAt: new Date().toISOString()
+          };
+        })
+      )
+    );
+
     const result = await submitApplication(role, form, uploads);
     setSubmission(result);
     setView("login");
