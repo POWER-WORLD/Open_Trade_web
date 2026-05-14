@@ -43,7 +43,6 @@ export default function ApplicationDetailPage({ params }: { params: { applicatio
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const toast = useToast();
 
   useEffect(() => {
     fetchDetail();

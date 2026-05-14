@@ -8,7 +8,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { User, Activity, Star, TrendingUp, Truck, MapPin } from 'lucide-react';
 import Link from 'next/link';
-import { SortableTable, type SortableColumn } from '../../../../components/ui/SortableTable';
+import { SortableTable, type SortableColumn } from '../../../components/ui/SortableTable';
 
 interface DeliveryAgent {
   _id: string;

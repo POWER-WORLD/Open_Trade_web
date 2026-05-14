@@ -42,9 +42,10 @@ export const serviceExecutorApplicationSchema = baseApplicationSchema.extend({
 
 export const applicationStatusQuerySchema = z.object({
   applicationNumber: z.string().trim().min(1).optional(),
+  applicationId: z.string().trim().min(1).optional(),
   identifier: z.string().trim().min(1).optional(),
-}).refine((data) => Boolean(data.applicationNumber || data.identifier), {
-  message: 'applicationNumber or identifier is required',
+}).refine((data) => Boolean(data.applicationNumber || data.applicationId || data.identifier), {
+  message: 'applicationNumber, applicationId or identifier is required',
   path: ['applicationNumber'],
 });
 

@@ -50,3 +50,9 @@ This service powers delivery agents and service executors for order delivery and
 - GET /api/executor/earnings
 - GET /api/executor/performance
 - GET /api/executor/bookings/:executor_id (legacy)
+
+## Admin Workforce Relay
+
+- POST /api/applications/delivery-agent
+- POST /api/applications/service-executor
+- GET /api/applications/status

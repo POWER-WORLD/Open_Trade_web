@@ -57,7 +57,7 @@ export default function ApplicationDetailPage({
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const toast = useToast();
+  
 
   // Form states
   const [approvalData, setApprovalData] = useState({
@@ -302,23 +302,32 @@ export default function ApplicationDetailPage({
               </div>
               <div>
                 <p className="text-slate-400 text-sm">Preferred Delivery Zones</p>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {application.preferredDeliveryZones.map(zone => (
-                    <span key={zone} className="px-3 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-sm border border-indigo-500/30">
-                      {zone}
-                    </span>
-                  ))}
-                </div>
+<div className="flex flex-wrap gap-2 mt-2">
+  {application?.preferredDeliveryZones && application.preferredDeliveryZones.length > 0 ? (
+    application.preferredDeliveryZones.map((zone) => (
+      <span key={zone} className="px-3 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-sm border border-indigo-500/30">
+        {zone}
+      </span>
+    ))
+  ) : (
+    <span className="text-slate-400 text-sm italic">Not provided</span>
+  )}
+</div>
               </div>
               <div>
                 <p className="text-slate-400 text-sm">Language Preferences</p>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {application.languagePreferences.map(lang => (
-                    <span key={lang} className="px-3 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm border border-purple-500/30">
-                      {lang}
-                    </span>
-                  ))}
-                </div>
+<div className="flex flex-wrap gap-2 mt-2">
+  {application?.languagePreferences && application.languagePreferences.length > 0 ? (
+    application.languagePreferences.map((lang) => (
+      <span key={lang} className="px-3 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm border border-purple-500/30">
+        {lang}
+      </span>
+    ))
+  ) : (
+    <span className="text-slate-400 text-sm italic">Not provided</span>
+  )}
+</div>
+
               </div>
               <div>
                 <p className="text-slate-400 text-sm">Availability</p>
@@ -343,9 +352,9 @@ export default function ApplicationDetailPage({
               Uploaded Documents
             </h2>
             <div className="space-y-3">
-              {application.uploads.length === 0 ? (
-                <p className="text-slate-400">No documents uploaded</p>
-              ) : (
+{!application?.uploads || application.uploads.length === 0 ? (
+  <p className="text-slate-400">No documents uploaded</p>
+) : (
                 application.uploads.map((upload, idx) => (
                   <div key={idx} className="flex items-center justify-between p-3 bg-slate-700/30 rounded-lg border border-slate-600/50">
                     <div className="flex items-center gap-3">
@@ -565,7 +574,12 @@ export default function ApplicationDetailPage({
           </div>
         </div>
       </div>
-      <LightboxViewer images={application.uploads.map(u => u.url)} initialIndex={lightboxIndex} open={lightboxOpen} onClose={() => setLightboxOpen(false)} />
+<LightboxViewer 
+  images={(application?.uploads || []).map(u => u.url)} 
+  initialIndex={lightboxIndex} 
+  open={lightboxOpen} 
+  onClose={() => setLightboxOpen(false)} 
+/>
 
       <ApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={application.preferredDeliveryZones} defaultCategories={[]} onApprove={async ({ password, assignedZones: z, assignedCategories: c }) => {
         setApprovalData({ ...approvalData, password });
@@ -575,7 +589,7 @@ export default function ApplicationDetailPage({
 
       <ConfirmDialog open={confirmOpen} title="Request Changes" description="Send a request for changes to the applicant." onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' }); }} />
 
-    </ToastProvider>
     </div>
+    </ToastProvider>
   );
 }

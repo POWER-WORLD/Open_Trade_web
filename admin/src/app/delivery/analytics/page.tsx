@@ -8,7 +8,7 @@
 import { useState, useEffect } from 'react';
 import { TrendingUp, Package, AlertCircle, Users, Clock, Star } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { Sparkline } from '../../../../components/ui/Sparkline';
+import { Sparkline } from '../../../components/ui/Sparkline';
 
 interface AnalyticsData {
   completedDeliveries: number;

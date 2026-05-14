@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { ServiceCompletionProof, ServiceCompletionPayload } from "@/types/serviceExecution";
+import { uploadImageToCloudinary } from "@/services/cloudinary";
 
 interface ServiceCompletionUploaderProps {
   proof: ServiceCompletionProof;
@@ -19,6 +20,8 @@ export function ServiceCompletionUploader({ proof, busy, onSubmit }: ServiceComp
   const [otp, setOtp] = useState("");
   const [signatureName, setSignatureName] = useState(proof.signatureName ?? "");
   const [note, setNote] = useState(proof.note ?? "");
+  const [uploadingBefore, setUploadingBefore] = useState(false);
+  const [uploadingAfter, setUploadingAfter] = useState(false);
 
   return (
     <Card className="space-y-4">
@@ -30,11 +33,65 @@ export function ServiceCompletionUploader({ proof, busy, onSubmit }: ServiceComp
       <div className="grid gap-3">
         <div>
           <label className="text-xs uppercase tracking-[0.2em] text-slate-400">Before images</label>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={async (event) => {
+              const files = Array.from(event.target.files ?? []);
+              if (files.length === 0) return;
+              setUploadingBefore(true);
+              try {
+                const urls = [] as string[];
+                for (const f of files) {
+                  try {
+                    const url = await uploadImageToCloudinary(f);
+                    urls.push(url);
+                  } catch (err) {
+                    console.error("upload before image failed", err);
+                  }
+                }
+                const existing = beforeImages.split(",").map((s) => s.trim()).filter(Boolean);
+                setBeforeImages([...existing, ...urls].join(", "));
+              } finally {
+                setUploadingBefore(false);
+              }
+            }}
+            className="mt-2 w-full text-xs text-slate-300"
+          />
           <Input value={beforeImages} onChange={(event) => setBeforeImages(event.target.value)} className="mt-2" placeholder="image url, image url" />
+          {uploadingBefore ? <p className="mt-2 text-xs text-slate-400">Uploading before images…</p> : null}
         </div>
         <div>
           <label className="text-xs uppercase tracking-[0.2em] text-slate-400">After images</label>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={async (event) => {
+              const files = Array.from(event.target.files ?? []);
+              if (files.length === 0) return;
+              setUploadingAfter(true);
+              try {
+                const urls = [] as string[];
+                for (const f of files) {
+                  try {
+                    const url = await uploadImageToCloudinary(f);
+                    urls.push(url);
+                  } catch (err) {
+                    console.error("upload after image failed", err);
+                  }
+                }
+                const existing = afterImages.split(",").map((s) => s.trim()).filter(Boolean);
+                setAfterImages([...existing, ...urls].join(", "));
+              } finally {
+                setUploadingAfter(false);
+              }
+            }}
+            className="mt-2 w-full text-xs text-slate-300"
+          />
           <Input value={afterImages} onChange={(event) => setAfterImages(event.target.value)} className="mt-2" placeholder="image url, image url" />
+          {uploadingAfter ? <p className="mt-2 text-xs text-slate-400">Uploading after images…</p> : null}
         </div>
         {proof.otpRequired ? (
           <div>

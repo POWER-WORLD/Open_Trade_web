@@ -63,13 +63,85 @@
     "mtime": 1778160946.9675994,
     "hash": "e308fbc77182dddd2fac78d1cef4229b"
   },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\active-deliveries\\page.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "937a165e978f7248ab99841cfc46507f"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\activity-monitoring\\page.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "4dbf2b8a603210dd8a3181cd511c394c"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\analytics\\page.tsx": {
+    "mtime": 1778686634.7806761,
+    "hash": "caeb3b90015eb66b7b31ee2355395697"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\approved-agents\\page.tsx": {
+    "mtime": 1778686634.7467928,
+    "hash": "2620fd981140d5fb0ece08f92732a2da"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\assignments\\page.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "1bbc26cb2124092b7f4b8f7184adb666"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\cod-management\\page.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "df653fe8434b4a664b2f07ee6ade46f3"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\pending-applications\\page.tsx": {
+    "mtime": 1778685412.644717,
+    "hash": "028fd0568143871b937edf8c10f5845f"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\pending-applications\\[applicationId]\\page.tsx": {
+    "mtime": 1778686144.348201,
+    "hash": "5d6ae34c8111d266f30d4249c20b5a9e"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\delivery\\suspended-agents\\page.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "9c58514f84318154fb79c7628b6a9101"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\active-services\\page.tsx": {
+    "mtime": 1778686356.3411105,
+    "hash": "d023e3b675ccc414a28957f36a0d5603"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\activity-monitoring\\page.tsx": {
+    "mtime": 1778686356.345181,
+    "hash": "8761f4a7067e4b7574e2177fcfa20ff2"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\analytics\\page.tsx": {
+    "mtime": 1778686634.7811542,
+    "hash": "12cde915b9eeb44a286af848415f5b89"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\approved-executors\\page.tsx": {
+    "mtime": 1778686634.7811542,
+    "hash": "6489cf287bdffc2b7d3e53ecb5c763a5"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\assignments\\page.tsx": {
+    "mtime": 1778686356.3411105,
+    "hash": "76856ae4c92843edf22d801bbbb3a0be"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\pending-applications\\page.tsx": {
+    "mtime": 1778685412.644717,
+    "hash": "25b292eb258bd9f4ac1a864128d92e28"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\pending-applications\\[applicationId]\\page.tsx": {
+    "mtime": 1778686144.348201,
+    "hash": "8d1d695a44cd1d3f9dfa510bd2557571"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\suspended-executors\\page.tsx": {
+    "mtime": 1778686356.345181,
+    "hash": "c31b3f439a507a061d7800f0ff51e3fe"
+  },
+  "D:\\Working\\work3\\admin\\src\\app\\service\\work-sessions\\page.tsx": {
+    "mtime": 1778686356.345181,
+    "hash": "59c84a13896d32f6bd3c7d69937cc901"
+  },
   "D:\\Working\\work3\\admin\\src\\components\\AppShell.tsx": {
     "mtime": 1778075224.6698608,
     "hash": "8562d0589351ecfe3bebf6e2ca0793ef"
   },
   "D:\\Working\\work3\\admin\\src\\components\\Sidebar.tsx": {
-    "mtime": 1778075226.6937332,
-    "hash": "716339f3be384700075fbb65aa84396a"
+    "mtime": 1778684538.8576212,
+    "hash": "06b160578cb4f9d47df813971c1fb681"
   },
   "D:\\Working\\work3\\admin\\src\\components\\admin\\AdminCatalogPage.tsx": {
     "mtime": 1778085014.0731132,
@@ -82,6 +154,66 @@
   "D:\\Working\\work3\\admin\\src\\components\\admin\\AdminMarketplacePage.tsx": {
     "mtime": 1778084369.2418902,
     "hash": "e0f1fa841af4b03f62c82496056716c9"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\delivery\\CODSummaryCard.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "1908ecc781de617d271bad71c8fd128f"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\delivery\\DeliveryAgentInfoCard.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "ece5bf53cd4e73a601a2f2be1a0daf82"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\delivery\\DeliveryAnalyticsCard.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "eacf4dddb9d63fbebd3357171df1fd7f"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\delivery\\DeliveryApplicationCard.tsx": {
+    "mtime": 1778684538.8576212,
+    "hash": "57fa7e9d789281d411b26cabceb5abcc"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\delivery\\DeliveryStatusBadge.tsx": {
+    "mtime": 1778686144.348201,
+    "hash": "4aafc640dfcad86fe1962159ed2de4ed"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\delivery\\index.ts": {
+    "mtime": 1778684538.8576212,
+    "hash": "f15fc60e821625f51f281df7b092ee6f"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\service\\ExecutorStatusBadge.tsx": {
+    "mtime": 1778686144.348201,
+    "hash": "e13cb8f158e823ea45011a2ff98263fd"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\service\\ServiceApplicationCard.tsx": {
+    "mtime": 1778685412.644717,
+    "hash": "c42753d7bbbdd4cf8f35fd2f87decd33"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\service\\ServiceExecutorCard.tsx": {
+    "mtime": 1778685412.644717,
+    "hash": "04a8157d9b38b45af404d7a5ce19d312"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\ui\\ApprovalModal.tsx": {
+    "mtime": 1778686634.7806761,
+    "hash": "63ee85d6e5f5a5c7d6532ef496e62ae2"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\ui\\ConfirmDialog.tsx": {
+    "mtime": 1778686634.7811542,
+    "hash": "63cd0dbd60ec38ff55ad0a941ed62293"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\ui\\LightboxViewer.tsx": {
+    "mtime": 1778686634.7811542,
+    "hash": "347b0dfa82c833a6cf278ab5a40f7715"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\ui\\SortableTable.tsx": {
+    "mtime": 1778686634.7811542,
+    "hash": "1e5c4c101aafeff5e126406ee92fc413"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\ui\\Sparkline.tsx": {
+    "mtime": 1778686634.7811542,
+    "hash": "e92bac87c9eb35375d410f61aec86481"
+  },
+  "D:\\Working\\work3\\admin\\src\\components\\ui\\ToastProvider.tsx": {
+    "mtime": 1778686144.35222,
+    "hash": "f53c9630ae8ad69192c8e9bf244d1aa3"
   },
   "D:\\Working\\work3\\api-tests\\messaging-notification-inquiry-test.ps1": {
     "mtime": 1776097781.5596738,
@@ -720,8 +852,8 @@
     "hash": "9e208d9aadfe533cf35d7eafa4002a51"
   },
   "D:\\Working\\work3\\deliver3\\next-env.d.ts": {
-    "mtime": 1778609327.3289652,
-    "hash": "29f60a376e12bf72b67d4994fcc84214"
+    "mtime": 1778678566.5988827,
+    "hash": "b698cdd97fe8e3bd16dcd74899ad7cef"
   },
   "D:\\Working\\work3\\deliver3\\next.config.ts": {
     "mtime": 1778579755.3302462,
@@ -740,16 +872,16 @@
     "hash": "d3f72339bdf8b6c4a162d3a93818f807"
   },
   "D:\\Working\\work3\\deliver3\\src\\app\\page.tsx": {
-    "mtime": 1778579755.3349416,
-    "hash": "cea7451912867aa795ba63474c2ab5b5"
+    "mtime": 1778678725.0282388,
+    "hash": "c184e3d2b1ae746c037227a01bf7d2fa"
   },
   "D:\\Working\\work3\\deliver3\\src\\app\\(auth)\\layout.tsx": {
     "mtime": 1778579755.3349416,
     "hash": "a88a4541ca4a313e099628d82392b152"
   },
   "D:\\Working\\work3\\deliver3\\src\\app\\(auth)\\login\\page.tsx": {
-    "mtime": 1778609832.1099863,
-    "hash": "0264d208feec6248ab13d2082db929d3"
+    "mtime": 1778678725.0282388,
+    "hash": "c184e3d2b1ae746c037227a01bf7d2fa"
   },
   "D:\\Working\\work3\\deliver3\\src\\app\\(delivery-agent)\\delivery\\layout.tsx": {
     "mtime": 1778608370.1544435,
@@ -815,9 +947,49 @@
     "mtime": 1778579755.3432584,
     "hash": "94cae9448b4844cd8913414c48445ecb"
   },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\ApplicationStatusCard.tsx": {
+    "mtime": 1778679717.6901777,
+    "hash": "02119315cc4dc2b812f91f31ecc2e762"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\ApplicationSuccessScreen.tsx": {
+    "mtime": 1778679717.6901777,
+    "hash": "c22393236ce41297496f76f5a04d1381"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\DeliveryAgentApplicationForm.tsx": {
+    "mtime": 1778679717.6901777,
+    "hash": "4d17aa5a57209e71a863a600ed6158d9"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\LoginCard.tsx": {
+    "mtime": 1778679717.6858394,
+    "hash": "e809b30193700201d90116d5a097daee"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\PublicEntryPage.tsx": {
+    "mtime": 1778679717.6901777,
+    "hash": "03dcf6f756c264289c68e7a7b52a4890"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\RoleSelectionCard.tsx": {
+    "mtime": 1778679717.6901777,
+    "hash": "3b309b1643a9da1e78dde6ca8b4d70ca"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\ServiceExecutorApplicationForm.tsx": {
+    "mtime": 1778679717.6901777,
+    "hash": "75aafbdcab31f54454188a098d315600"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\StatusTimeline.tsx": {
+    "mtime": 1778678725.0312438,
+    "hash": "258604ed693cb102e513a1d1d75619a9"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\UploadField.tsx": {
+    "mtime": 1778679717.6901777,
+    "hash": "4a2eb6da768ce958300a5dc496c1f3d0"
+  },
+  "D:\\Working\\work3\\deliver3\\src\\components\\application\\VerificationBadge.tsx": {
+    "mtime": 1778678725.0312438,
+    "hash": "1d46c8bee50701e0a3e3f3ba071ced1f"
+  },
   "D:\\Working\\work3\\deliver3\\src\\components\\auth\\LoginForm.tsx": {
-    "mtime": 1778579755.3392856,
-    "hash": "252cb294198e8879193733385d163c24"
+    "mtime": 1778679514.4108274,
+    "hash": "96a0847a1b5799a79613beff355cdec2"
   },
   "D:\\Working\\work3\\deliver3\\src\\components\\auth\\RoleCard.tsx": {
     "mtime": 1778609832.1099863,
@@ -880,8 +1052,8 @@
     "hash": "cac761830e00032eaa6e95cd8dba83e8"
   },
   "D:\\Working\\work3\\deliver3\\src\\components\\layout\\AuthLayout.tsx": {
-    "mtime": 1778579755.336277,
-    "hash": "fc204264ba66ca10d3303f45bbdc76fa"
+    "mtime": 1778680568.1023476,
+    "hash": "0c0b6ad65b84c9000ff0321b5016b649"
   },
   "D:\\Working\\work3\\deliver3\\src\\components\\layout\\MobileSidebar.tsx": {
     "mtime": 1778610751.6798446,
@@ -1015,6 +1187,10 @@
     "mtime": 1778591325.6621716,
     "hash": "fce0923b1e3f64a347bc0b23951706ca"
   },
+  "D:\\Working\\work3\\deliver3\\src\\features\\applications\\roles.ts": {
+    "mtime": 1778678725.0282388,
+    "hash": "dd96a5fe58ee0f953f6fafff9a7a710f"
+  },
   "D:\\Working\\work3\\deliver3\\src\\features\\auth\\roles.ts": {
     "mtime": 1778579755.335272,
     "hash": "fae3bcba6995b59ef8d664e35c938150"
@@ -1040,8 +1216,8 @@
     "hash": "768ae9669953389604ea004f57da931b"
   },
   "D:\\Working\\work3\\deliver3\\src\\hooks\\useMounted.ts": {
-    "mtime": 1778579755.336277,
-    "hash": "6c468c1f4ce190408e4314201c59221f"
+    "mtime": 1778679514.4108274,
+    "hash": "295e10770004d5512283bf0469995169"
   },
   "D:\\Working\\work3\\deliver3\\src\\hooks\\useServiceExecutorSession.ts": {
     "mtime": 1778591325.6652217,
@@ -1055,17 +1231,21 @@
     "mtime": 1778579755.3322458,
     "hash": "13415c6d5ed198a443027c5dfa7275e7"
   },
+  "D:\\Working\\work3\\deliver3\\src\\services\\applications.ts": {
+    "mtime": 1778678725.0312438,
+    "hash": "2da8e8c717e6644c3509fd35d0a2412d"
+  },
   "D:\\Working\\work3\\deliver3\\src\\services\\auth.ts": {
-    "mtime": 1778591325.6652217,
-    "hash": "c2ca58857483dcb905ff379d4bc783b9"
+    "mtime": 1778679514.4108274,
+    "hash": "5c8c55511ca0ae9c66188a521f9c92bc"
   },
   "D:\\Working\\work3\\deliver3\\src\\services\\delivery.ts": {
     "mtime": 1778588470.0844278,
     "hash": "59871c516dce6a6ca08d6a5085b11774"
   },
   "D:\\Working\\work3\\deliver3\\src\\services\\http.ts": {
-    "mtime": 1778607856.8705392,
-    "hash": "9d284c74644f00132929350054f9eeb8"
+    "mtime": 1778678725.04181,
+    "hash": "ebcd3c48ae9a841c2c682e771cd06808"
   },
   "D:\\Working\\work3\\deliver3\\src\\services\\serviceExecution.ts": {
     "mtime": 1778608205.888821,
@@ -1091,9 +1271,13 @@
     "mtime": 1778579755.3349416,
     "hash": "6aaade794fdeba635c4014ebb4fc1cc2"
   },
+  "D:\\Working\\work3\\deliver3\\src\\types\\application.ts": {
+    "mtime": 1778678725.0282388,
+    "hash": "1ddfb649217b7549fbcaebf130c45833"
+  },
   "D:\\Working\\work3\\deliver3\\src\\types\\auth.ts": {
-    "mtime": 1778579755.3332446,
-    "hash": "cb277feff5a15e1799e3f1951b531c85"
+    "mtime": 1778679514.4108274,
+    "hash": "00655964362fbf422d74631a9e8823e3"
   },
   "D:\\Working\\work3\\deliver3\\src\\types\\delivery.ts": {
     "mtime": 1778588470.0844278,
@@ -1128,8 +1312,8 @@
     "hash": "b637115eaf700ad962fb24778e431a9a"
   },
   "D:\\Working\\work3\\seller1\\src\\App.tsx": {
-    "mtime": 1778331069.7768607,
-    "hash": "6b1778a41882a682537030dc5f14d0ba"
+    "mtime": 1778663705.4762733,
+    "hash": "f35011096cd79d73879b0f0f6777bdd2"
   },
   "D:\\Working\\work3\\seller1\\src\\app\\layout.tsx": {
     "mtime": 1778245454.3828447,
@@ -1520,12 +1704,12 @@
     "hash": "2c5c97d4175e7d54666b47934a16ddc9"
   },
   "D:\\Working\\work3\\seller1\\src\\components\\settings\\BankDetailsPage.tsx": {
-    "mtime": 1778342669.7173386,
-    "hash": "149a7deaafb4ca66149e42f87115c34a"
+    "mtime": 1778657456.641043,
+    "hash": "2ef2c4e3ecacdb12a1839a52098fb2fa"
   },
   "D:\\Working\\work3\\seller1\\src\\components\\settings\\SecurityPage.tsx": {
-    "mtime": 1778418015.0342844,
-    "hash": "2f9f68fdb4dd8109ea3525829342753e"
+    "mtime": 1778657456.641043,
+    "hash": "a00b96c78c55ece01de4c2d728a217a0"
   },
   "D:\\Working\\work3\\seller1\\src\\components\\ui\\badge.tsx": {
     "mtime": 1778331755.703592,
@@ -1596,12 +1780,12 @@
     "hash": "d18b8299ecc65be993f3f664ad1802d8"
   },
   "D:\\Working\\work3\\seller1\\src\\config\\modules\\coreModules.ts": {
-    "mtime": 1776427972.1411152,
-    "hash": "c026cfc32aeb36200a288acf474679f3"
+    "mtime": 1778664949.2015066,
+    "hash": "620ef17a17ffa09ae8d691df3e635823"
   },
   "D:\\Working\\work3\\seller1\\src\\config\\modules\\goodsModules.ts": {
-    "mtime": 1776605053.5691943,
-    "hash": "6f37c33cdb44a2ba6adf32c158a39ba7"
+    "mtime": 1778665077.9463232,
+    "hash": "9dccf773c5f4a36c64d7d970417b79fa"
   },
   "D:\\Working\\work3\\seller1\\src\\config\\modules\\hybridModules.ts": {
     "mtime": 1770989125.9737282,
@@ -1611,15 +1795,15 @@
     "mtime": 1777892341.1700237,
     "hash": "bcacdab201a47a263da71425425a6a6e"
   },
-  "D:\\Working\\work3\\seller1\\src\\config\\permissions\\accountStatusPermissions.ts": {
+  "D:\\Working\\work3\\seller1\\src\\config\\modules\\permissions\\accountStatusPermissions.ts": {
     "mtime": 1770989072.693805,
     "hash": "9a5b89511cfe88e79c17417ec8f78bb9"
   },
-  "D:\\Working\\work3\\seller1\\src\\config\\permissions\\featureToggles.ts": {
+  "D:\\Working\\work3\\seller1\\src\\config\\modules\\permissions\\featureToggles.ts": {
     "mtime": 1770989060.1143548,
     "hash": "114f64c8d844dc6f938cc4c0d7def512"
   },
-  "D:\\Working\\work3\\seller1\\src\\config\\permissions\\subscriptionTierPermissions.ts": {
+  "D:\\Working\\work3\\seller1\\src\\config\\modules\\permissions\\subscriptionTierPermissions.ts": {
     "mtime": 1770989046.1903977,
     "hash": "9bd79601e9c47d715b5b8d84b36ad458"
   },
@@ -1632,8 +1816,8 @@
     "hash": "add2421cefec5836a58ecc5311ace1e5"
   },
   "D:\\Working\\work3\\seller1\\src\\hooks\\useFeaturePermissions.ts": {
-    "mtime": 1770988444.8021543,
-    "hash": "0bb8e41cb3828dff04efcd8b09c6103c"
+    "mtime": 1778664827.7656598,
+    "hash": "2e448772103abe7da5829c51a3e2d5cf"
   },
   "D:\\Working\\work3\\seller1\\src\\hooks\\useMockData.ts": {
     "mtime": 1778343527.049695,
@@ -1920,32 +2104,28 @@
     "hash": "cfe4186c7e2f7d462236b29fc8170d28"
   },
   "D:\\Working\\work3\\seller1\\src\\pages\\settings\\AccReviewPage.tsx": {
-    "mtime": 1778491789.3519726,
-    "hash": "127d192523be5fdd2af13e59c7d258bf"
+    "mtime": 1778664204.5605764,
+    "hash": "abce04244addfc37a0b18ec743c26c10"
   },
   "D:\\Working\\work3\\seller1\\src\\pages\\settings\\BankDetailsPage.tsx": {
-    "mtime": 1778249194.0752602,
-    "hash": "57abad6d0e866edaf4689a6fffe47020"
+    "mtime": 1778664406.3714015,
+    "hash": "a003227c9ec996ed3e39f7d1174c2111"
   },
   "D:\\Working\\work3\\seller1\\src\\pages\\settings\\BusinessDetailsPage.tsx": {
-    "mtime": 1778426887.0007362,
-    "hash": "e884e89ae44c5983deb1c9b611dc0c09"
+    "mtime": 1778664204.5605764,
+    "hash": "4a7841e98ef5dd9107e1ccfdbf712442"
   },
   "D:\\Working\\work3\\seller1\\src\\pages\\settings\\Profileinfo.tsx": {
-    "mtime": 1778430402.0835862,
-    "hash": "4b549b4fe5cc26c83e041fd3c70b22c7"
+    "mtime": 1778664235.7072875,
+    "hash": "792496cdda7d94cee0ef6f5342901d77"
   },
   "D:\\Working\\work3\\seller1\\src\\pages\\settings\\SecurityPage.tsx": {
-    "mtime": 1778249407.127108,
-    "hash": "bbdb60e0e03c5f5e62984a539a649c88"
-  },
-  "D:\\Working\\work3\\seller1\\src\\pages\\settings\\SettingsOverviewPage.tsx": {
-    "mtime": 1778250186.6396558,
-    "hash": "5ec2d47d023d81ad1d90170c734b136f"
+    "mtime": 1778664543.0266678,
+    "hash": "2cd9f8252659753d051fbdb34f6cbe37"
   },
   "D:\\Working\\work3\\seller1\\src\\pages\\settings\\SpaceShopinfo.tsx": {
-    "mtime": 1778343338.2889364,
-    "hash": "4485e767ea1a7c6505a16ff0cd5f3220"
+    "mtime": 1778664329.3713887,
+    "hash": "b736b7067796a576bf6f980c80cbedd9"
   },
   "D:\\Working\\work3\\seller1\\src\\pages\\shipping\\ShippingPage.tsx": {
     "mtime": 1778495051.2291503,
@@ -2052,8 +2232,8 @@
     "hash": "dd8668b675c5be33937a30fc03bfc387"
   },
   "D:\\Working\\work3\\server1\\src\\database\\initSchema.js": {
-    "mtime": 1775913286.6187952,
-    "hash": "11d756458fa21ecd63bc9678eef125b9"
+    "mtime": 1778652430.5203533,
+    "hash": "cb0c41e93c20e99dc5e9c685c1fbc236"
   },
   "D:\\Working\\work3\\server1\\src\\modules\\account\\index.js": {
     "mtime": 1771681987.814827,
@@ -2492,8 +2672,8 @@
     "hash": "25a46e05d6170df09d5cb1e295705a28"
   },
   "D:\\Working\\work3\\server3\\src\\app.ts": {
-    "mtime": 1778607856.8700266,
-    "hash": "0d6ac0fd2437244da2ef6fb229362338"
+    "mtime": 1778678725.04181,
+    "hash": "36bf322d14308c011663432de4ebd4ca"
   },
   "D:\\Working\\work3\\server3\\src\\server.ts": {
     "mtime": 1777986373.1402123,
@@ -2523,21 +2703,61 @@
     "mtime": 1777986373.1402123,
     "hash": "46bab86495397289ac69f0f4c3d78707"
   },
+  "D:\\Working\\work3\\server3\\src\\modules\\admin\\delivery\\delivery-admin.routes.ts": {
+    "mtime": 1778684538.8576212,
+    "hash": "e7c5f732a41410fe583a02b1da827c0f"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\admin\\delivery\\delivery-admin.schema.ts": {
+    "mtime": 1778684538.8576212,
+    "hash": "540341ece45a277196c105bfe6e05c5c"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\admin\\delivery\\delivery-admin.service.ts": {
+    "mtime": 1778684538.8576212,
+    "hash": "acfc5d68e1794a62d35f3c6e5b16e4e6"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\admin\\service-executor\\service-executor.routes.ts": {
+    "mtime": 1778685148.1777918,
+    "hash": "b7bfa840fffc24b678ffa3a61f31cdf8"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\admin\\service-executor\\service-executor.schema.ts": {
+    "mtime": 1778685148.1777918,
+    "hash": "48e159bffd45f25ecf53045061f54923"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\admin\\service-executor\\service-executor.service.ts": {
+    "mtime": 1778685148.1777918,
+    "hash": "7508f7d3ed6cbb5d9c6423d3bcc113bc"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\applications\\application.controller.ts": {
+    "mtime": 1778678725.04181,
+    "hash": "3ad0a6d5d99ecfb6e6bb4a97c63e874b"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\applications\\application.routes.ts": {
+    "mtime": 1778678725.04181,
+    "hash": "a1bcc88a30abdb06663f7d4a266ae7f7"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\applications\\application.schema.ts": {
+    "mtime": 1778678725.04181,
+    "hash": "3d1b8a1fab3b8e5ac8c36aa4561e3046"
+  },
+  "D:\\Working\\work3\\server3\\src\\modules\\applications\\application.service.ts": {
+    "mtime": 1778678725.04181,
+    "hash": "ce5ae82ff2222d061fe1dc5879bc7ec6"
+  },
   "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.controller.ts": {
-    "mtime": 1777986373.1402123,
-    "hash": "562c9496ff20e3d45436feda2fa67e07"
+    "mtime": 1778678725.04181,
+    "hash": "faca2bf0c3801a8f1bafa3a82ada51fd"
   },
   "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.routes.ts": {
-    "mtime": 1777986373.1402123,
-    "hash": "a56fd81f082df831c5f9a86cb24e72a6"
+    "mtime": 1778678725.04181,
+    "hash": "ef1d30579c7acf923f0f2ab46cc4954a"
   },
   "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.schema.ts": {
-    "mtime": 1777986373.1402123,
-    "hash": "00435a2c93f296f5b4b49bba58b7cb6f"
+    "mtime": 1778678725.04181,
+    "hash": "6604ba53e54ff1af42dc3e074f1aca44"
   },
   "D:\\Working\\work3\\server3\\src\\modules\\auth\\auth.service.ts": {
-    "mtime": 1778608205.8536286,
-    "hash": "51e8dd7eb611fa559804922dbf8b2129"
+    "mtime": 1778678725.04181,
+    "hash": "2280dfe62aa2080c5bc2751ae52d471b"
   },
   "D:\\Working\\work3\\server3\\src\\modules\\delivery\\delivery.controller.ts": {
     "mtime": 1778588470.0844278,
@@ -2572,8 +2792,12 @@
     "hash": "d103e10eac962b1246e681e484d0661d"
   },
   "D:\\Working\\work3\\server3\\src\\types\\auth.ts": {
-    "mtime": 1777986373.1402123,
-    "hash": "0b2669f872e09c9154efad61c41a2648"
+    "mtime": 1778678725.04181,
+    "hash": "bd8d12c3e5c643d737381282eab38d05"
+  },
+  "D:\\Working\\work3\\server3\\src\\types\\delivery.ts": {
+    "mtime": 1778684538.8576212,
+    "hash": "0f14a18ef702c0295817d4009aab0813"
   },
   "D:\\Working\\work3\\server3\\src\\types\\express.d.ts": {
     "mtime": 1777986373.1402123,
@@ -2582,6 +2806,10 @@
   "D:\\Working\\work3\\server3\\src\\types\\index.ts": {
     "mtime": 1777986373.1402123,
     "hash": "dca7216af00d8c8d7bb2983f04679788"
+  },
+  "D:\\Working\\work3\\server3\\src\\types\\serviceExecutor.ts": {
+    "mtime": 1778685148.1773539,
+    "hash": "4913b7fc045a3fe4d7d1cc22ef616860"
   },
   "D:\\Working\\work3\\server3\\src\\utils\\appError.ts": {
     "mtime": 1777986373.1402123,
@@ -2635,13 +2863,9 @@
     "mtime": 1778085014.0731132,
     "hash": "64b5d395b5b2b13f87bc4d00e099a0e7"
   },
-  "D:\\Working\\work3\\copilot-context.md": {
-    "mtime": 1778306391.5728464,
-    "hash": "d41d8cd98f00b204e9800998ecf8427e"
-  },
-  "D:\\Working\\work3\\info.txt": {
-    "mtime": 1778610527.0295937,
-    "hash": "574ab9651bd87a702699d64db5daabe1"
+  "D:\\Working\\work3\\login_information.txt": {
+    "mtime": 1778655293.1766653,
+    "hash": "ce97229492a1da4e6a258d9989030b75"
   },
   "D:\\Working\\work3\\website_information.txt": {
     "mtime": 1778575702.0477529,
@@ -2650,6 +2874,18 @@
   "D:\\Working\\work3\\admin\\README.md": {
     "mtime": 1777994930.6175785,
     "hash": "f15aaa42d5d299d091b1171097ea56ad"
+  },
+  "D:\\Working\\work3\\admin\\docs\\ADMIN_SERVICE_EXECUTOR_AUDIT_REPORT.md": {
+    "mtime": 1778686962.485149,
+    "hash": "816412d55789ced2077539a906f03c34"
+  },
+  "D:\\Working\\work3\\admin\\docs\\DELIVERY_AGENT_MANAGEMENT_DOCS.md": {
+    "mtime": 1778684538.8576212,
+    "hash": "1b70be7fb8832f930381c3f86a44f63b"
+  },
+  "D:\\Working\\work3\\admin\\docs\\IMPLEMENTATION_SUMMARY.md": {
+    "mtime": 1778684538.8648064,
+    "hash": "ad5c8ce55e107eac836646d605c8dcfb"
   },
   "D:\\Working\\work3\\buyer2\\README.md": {
     "mtime": 1773757596.03574,
@@ -2694,6 +2930,10 @@
   "D:\\Working\\work3\\seller1\\docs\\BUYER_ORDER_SYSTEM_ANALYSIS.md": {
     "mtime": 1778497398.1123316,
     "hash": "4684d245db7e481c132f69d52b1cc303"
+  },
+  "D:\\Working\\work3\\seller1\\docs\\REGISTRATION_FIX_SUMMARY.md": {
+    "mtime": 1778652430.5203533,
+    "hash": "c55eab169d4eeafe83bf196b318b3206"
   },
   "D:\\Working\\work3\\seller1\\docs\\SELLER_REGISTRATION_PROCESS.md": {
     "mtime": 1775892541.7986274,
@@ -2760,8 +3000,8 @@
     "hash": "6f63c982d697c891861fb7112de25b61"
   },
   "D:\\Working\\work3\\server3\\docs\\SERVICE_EXECUTOR_REPORT.md": {
-    "mtime": 1778609092.5490015,
-    "hash": "734441de42e5ce1ef479f710105d227f"
+    "mtime": 1778683515.8419623,
+    "hash": "64ab4bb6b5c94adf41c2a505fe0c9860"
   },
   "D:\\Working\\work3\\admin\\public\\file.svg": {
     "mtime": 1777994930.6441996,

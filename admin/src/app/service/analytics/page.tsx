@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { TrendingUp, Wrench, AlertCircle, Users, Clock, Star } from 'lucide-react';
-import { Sparkline } from '../../../../components/ui/Sparkline';
+import { Sparkline } from '../../../components/ui/Sparkline';
 
 interface AnalyticsData {
   completedServices: number;

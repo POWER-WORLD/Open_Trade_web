@@ -1,22 +1,13 @@
-// NOTE: Requires MongoDB connection wiring in server3. This file implements core logic
-// and expects a `getDb()` helper to be available in your server3 codebase. Replace
-// getDb() with your project's DB access pattern.
-
-import { ObjectId } from 'mongodb';
 import { ServiceExecutorApplication, ServiceExecutor, ServiceAssignment, ServiceActivityLog } from '../../../types/serviceExecutor';
+import { getMongoDb } from '../../../database/mongodb';
 
 const COLLECTION_APPLICATIONS = 'service_executor_applications';
 const COLLECTION_EXECUTORS = 'service_executors';
 const COLLECTION_ASSIGNMENTS = 'service_executor_assignments';
 const COLLECTION_ACTIVITY = 'service_executor_activity_logs';
 
-// Placeholder getDb - integrate with server3's DB connector
 function getDb() {
-  // TODO: Replace with real MongoDB client/connection used by server3
-  // Example: return globalThis.__MONGO_DB_CONN__; or import from a db module
-  // For now this will throw so integrator knows to wire DB
-  // eslint-disable-next-line @typescript-eslint/no-throw-literal
-  throw new Error('getDb() not implemented - wire your MongoDB connection');
+  return getMongoDb();
 }
 
 export async function listPendingApplications({ q, city, state, category, page = 1, limit = 20 }: any) {
@@ -153,12 +144,21 @@ export async function resetExecutorPassword(employeeId: string, newPassword: str
   return { success: true };
 }
 
-export async function createAssignment(payload: ServiceAssignment, adminId?: string) {
+export async function createAssignment(
+  payload: Omit<ServiceAssignment, 'assignmentId' | 'status' | 'createdAt'> & Partial<Pick<ServiceAssignment, 'status'>>,
+  adminId?: string,
+) {
   const db = getDb();
-  payload.assignmentId = 'ASSIGN-' + Date.now();
-  payload.createdAt = new Date().toISOString();
-  await db.collection(COLLECTION_ASSIGNMENTS).insertOne(payload as any);
-  const log: ServiceActivityLog = { action: 'assignment_created', adminId, details: { assignmentId: payload.assignmentId, employeeId: payload.employeeId }, createdAt: new Date().toISOString() } as any;
+  const assignmentId = 'ASSIGN-' + Date.now();
+  const createdAt = new Date().toISOString();
+  const assignment: ServiceAssignment = {
+    ...payload,
+    assignmentId,
+    status: payload.status || 'assigned',
+    createdAt,
+  };
+  await db.collection(COLLECTION_ASSIGNMENTS).insertOne(assignment as any);
+  const log: ServiceActivityLog = { action: 'assignment_created', adminId, details: { assignmentId, employeeId: assignment.employeeId }, createdAt: new Date().toISOString() } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
-  return { assignmentId: payload.assignmentId };
+  return { assignmentId };
 }

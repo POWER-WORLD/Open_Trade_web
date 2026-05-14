@@ -7,6 +7,7 @@ import type { DeliveryProof } from "@/types/delivery";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { uploadImageToCloudinary } from "@/services/cloudinary";
 
 interface DeliveryProofUploaderProps {
   proof: DeliveryProof;
@@ -20,6 +21,7 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
   const [otp, setOtp] = useState("");
   const [signatureName, setSignatureName] = useState(proof.signatureName ?? "");
   const [note, setNote] = useState("");
+  const [uploading, setUploading] = useState(false);
 
   return (
     <Card className="space-y-4">
@@ -39,10 +41,25 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
           <input
             type="file"
             accept="image/*"
-            onChange={(event) => setFileName(event.target.files?.[0]?.name ?? "")}
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              setFileName(file.name);
+              try {
+                setUploading(true);
+                const url = await uploadImageToCloudinary(file);
+                setPhotoUrl(url);
+              } catch (err) {
+                console.error(err);
+                // keep fileName for user feedback
+              } finally {
+                setUploading(false);
+              }
+            }}
             className="mt-2 w-full text-xs text-slate-300"
           />
           {fileName ? <p className="mt-2 text-xs text-slate-400">Selected: {fileName}</p> : null}
+          {uploading ? <p className="mt-2 text-xs text-slate-400">Uploading to Cloudinary…</p> : null}
         </div>
         <div>
           <label className="text-xs uppercase tracking-[0.2em] text-slate-400">Photo URL</label>
@@ -77,9 +94,9 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
       <Button
         size="sm"
         onClick={() => onSubmit({ photoUrl, otp: otp || undefined, signatureName, note })}
-        disabled={busy}
+        disabled={busy || uploading}
       >
-        {busy ? "Uploading..." : "Submit proof"}
+        {busy || uploading ? "Uploading..." : "Submit proof"}
       </Button>
     </Card>
   );

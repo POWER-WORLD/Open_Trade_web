@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 const ADMIN_API_URL = process.env.NEXT_PUBLIC_ADMIN_API_URL;
 const ADMIN_SECRET_KEY = process.env.ADMIN_SECRET_KEY;
 
-const ALLOWED_RESOURCES = new Set(['buyers', 'sellers', 'shops', 'providers', 'products', 'services']);
+const ALLOWED_RESOURCES = new Set(['buyers', 'sellers', 'shops', 'providers', 'products', 'services', 'service-applications', 'delivery-applications']);
 
 function cleanBaseUrl(value: string) {
   return value.replace(/\/+$/, '');

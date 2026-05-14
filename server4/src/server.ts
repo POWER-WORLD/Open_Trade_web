@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { connectMongoDB } from './database/mongodb';
 import adminRoutes from './routes/adminRoutes';
+import workforceRoutes from './routes/workforceRoutes';
 
 dotenv.config();
 
@@ -13,6 +14,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/admin', adminRoutes);
+app.use('/admin', workforceRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'Admin Server is running' });

@@ -1,4 +1,6 @@
 import { getServiceBookingById, getServiceBookingSummaries, serviceNotifications, servicePerformanceStats } from "@/features/service-execution/data";
+import { apiRequest } from "@/services/http";
+import { SESSION_COOKIE } from "@/lib/session";
 import type {
   ServiceBookingDetail,
   ServiceBookingStatus,
@@ -19,6 +21,15 @@ type BookingUpdatePayload = {
 type ApiSlice<T> = {
   data: T;
 };
+
+function getSessionToken() {
+  if (typeof document === "undefined") {
+    return "";
+  }
+
+  const entry = document.cookie.split("; ").find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`));
+  return entry ? decodeURIComponent(entry.split("=").slice(1).join("=")) : "";
+}
 
 function cloneBooking(booking: ServiceBookingDetail): ServiceBookingDetail {
   return {
@@ -71,6 +82,19 @@ function filterBookings(params: { status?: string; category?: string; search?: s
 }
 
 export async function fetchServiceDashboard(): Promise<ApiSlice<{ stats: ServiceDashboardStats; activeBookings: ServiceBookingDetail[] }>> {
+  const token = getSessionToken();
+
+  if (token) {
+    try {
+      const response = await apiRequest<ApiSlice<{ stats: ServiceDashboardStats; activeBookings: ServiceBookingDetail[] }>>("/executor/dashboard", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return response;
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
   return {
     data: {
       stats: buildStats(),
@@ -84,9 +108,29 @@ export async function fetchServiceDashboard(): Promise<ApiSlice<{ stats: Service
 }
 
 export async function fetchServiceBookings(params: { status?: string; category?: string; search?: string; page?: number; limit?: number }) {
-  const filtered = filterBookings(params);
+  const token = getSessionToken();
   const page = params.page ?? 1;
   const limit = params.limit ?? 10;
+
+  if (token) {
+    try {
+      const query = new URLSearchParams();
+      if (params.status) query.set("status", params.status);
+      if (params.category) query.set("category", params.category);
+      if (params.search) query.set("search", params.search);
+      query.set("page", String(page));
+      query.set("limit", String(limit));
+
+      const response = await apiRequest<ApiSlice<{ bookings: ServiceBookingDetail[]; pagination: ServicePagination }>>(`/executor/bookings?${query.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return response;
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
+  const filtered = filterBookings(params);
   const start = (page - 1) * limit;
   const bookings = filtered
     .slice(start, start + limit)
@@ -102,6 +146,19 @@ export async function fetchServiceBookings(params: { status?: string; category?:
 }
 
 export async function fetchServiceBooking(bookingId: string) {
+  const token = getSessionToken();
+
+  if (token) {
+    try {
+      const response = await apiRequest<ApiSlice<{ booking: ServiceBookingDetail | null }>>(`/executor/bookings/${bookingId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return response;
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
   const booking = getServiceBookingById(bookingId);
   return {
     data: {
@@ -111,6 +168,21 @@ export async function fetchServiceBooking(bookingId: string) {
 }
 
 export async function updateServiceBookingStatus(bookingId: string, payload: BookingUpdatePayload) {
+  const token = getSessionToken();
+
+  if (token) {
+    try {
+      const response = await apiRequest<ApiSlice<{ booking: ServiceBookingDetail }>>(`/executor/bookings/${bookingId}/status`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload)
+      });
+      return response;
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
   const booking = getServiceBookingById(bookingId);
   if (!booking) {
     throw new Error("Booking not found");
@@ -153,6 +225,21 @@ export async function updateServiceBookingStatus(bookingId: string, payload: Boo
 }
 
 export async function uploadServiceCompletionProof(bookingId: string, payload: ServiceCompletionPayload) {
+  const token = getSessionToken();
+
+  if (token) {
+    try {
+      const response = await apiRequest<ApiSlice<{ booking: ServiceBookingDetail }>>(`/executor/bookings/${bookingId}/proof`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload)
+      });
+      return response;
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
   const booking = getServiceBookingById(bookingId);
   if (!booking) {
     throw new Error("Booking not found");
@@ -172,14 +259,52 @@ export async function uploadServiceCompletionProof(bookingId: string, payload: S
 }
 
 export async function updateServiceLocation(payload: { bookingId: string; latitude: number; longitude: number; accuracy?: number }) {
+  const token = getSessionToken();
+
+  if (token) {
+    try {
+      return await apiRequest<ApiSlice<{ success: boolean }>>("/executor/location/update", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload)
+      });
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
   void payload;
   return { data: { success: true } };
 }
 
 export async function fetchServiceNotifications(): Promise<ApiSlice<{ notifications: ServiceNotification[] }>> {
+  const token = getSessionToken();
+
+  if (token) {
+    try {
+      return await apiRequest<ApiSlice<{ notifications: ServiceNotification[] }>>("/executor/notifications", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
   return { data: { notifications: serviceNotifications } };
 }
 
 export async function fetchServicePerformance(): Promise<ApiSlice<{ performance: ServicePerformanceStats }>> {
+  const token = getSessionToken();
+
+  if (token) {
+    try {
+      return await apiRequest<ApiSlice<{ performance: ServicePerformanceStats }>>("/executor/performance", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch {
+      // Fall through to the seeded data fallback.
+    }
+  }
+
   return { data: { performance: servicePerformanceStats } };
 }

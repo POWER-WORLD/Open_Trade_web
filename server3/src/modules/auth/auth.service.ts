@@ -1,10 +1,10 @@
-import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
 import { env } from '../../config/env';
 import { queryOne } from '../../db/pool';
 import { AppError } from '../../utils/appError';
 import type { AuthPayload, AuthRole } from '../../types/auth';
+import { verifyPassword } from '../../utils/password';
 
 type DeliveryAgentRow = {
   id: number;
@@ -114,7 +114,7 @@ export const authService = {
         throw new AppError(401, 'Invalid credentials.');
       }
       ensureActiveStatus(record.status);
-      const ok = await bcrypt.compare(password, record.password_hash);
+      const ok = await verifyPassword(password, record.password_hash);
       if (!ok) {
         throw new AppError(401, 'Invalid credentials.');
       }
@@ -126,7 +126,7 @@ export const authService = {
       throw new AppError(401, 'Invalid credentials.');
     }
     ensureActiveStatus(record.status);
-    const ok = await bcrypt.compare(password, record.password_hash);
+    const ok = await verifyPassword(password, record.password_hash);
     if (!ok) {
       throw new AppError(401, 'Invalid credentials.');
     }
@@ -138,7 +138,7 @@ export const authService = {
     const delivery = await findDeliveryAgent(identifier);
     if (delivery) {
       ensureActiveStatus(delivery.status);
-      const ok = await bcrypt.compare(password, delivery.password_hash);
+      const ok = await verifyPassword(password, delivery.password_hash);
       if (!ok) {
         throw new AppError(401, 'Invalid credentials.');
       }
@@ -148,7 +148,7 @@ export const authService = {
     const operator = await findServiceOperator(identifier);
     if (operator) {
       ensureActiveStatus(operator.status);
-      const ok = await bcrypt.compare(password, operator.password_hash);
+      const ok = await verifyPassword(password, operator.password_hash);
       if (!ok) {
         throw new AppError(401, 'Invalid credentials.');
       }

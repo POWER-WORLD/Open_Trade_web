@@ -5,10 +5,14 @@ import { app } from './app';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { pool } from './db/pool';
+import { connectMongoDB } from './database/mongodb';
+import mongoose from 'mongoose';
 
 let server: Server | null = null;
 
 async function bootstrap(): Promise<void> {
+  // Ensure Postgres and MongoDB are reachable before starting
+  await connectMongoDB();
   await pool.query('SELECT 1');
 
   server = createServer(app).listen(env.port, () => {
@@ -26,6 +30,12 @@ async function shutdown(signal: string): Promise<void> {
   }
 
   await pool.end();
+  try {
+    await mongoose.disconnect();
+    logger.info('MongoDB disconnected');
+  } catch (err) {
+    logger.warn({ err }, 'Failed to disconnect MongoDB');
+  }
   logger.info('Shutdown complete.');
 }
 

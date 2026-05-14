@@ -1,212 +1,101 @@
 import { AppError } from '../../utils/appError';
-import type { ApplicationStatus, ApplicationRole } from '../../types/auth';
+import { getMongoDb } from '../../database/mongodb';
 import type { DeliveryApplicationInput, ServiceExecutorApplicationInput, UploadManifestInput } from './application.schema';
 
 type ApplicationDocument = UploadManifestInput;
 
-type BaseApplicationRecord = {
-  applicationNumber: string;
-  role: ApplicationRole;
-  fullName: string;
-  phone: string;
-  email: string;
-  status: ApplicationStatus;
-  submittedAt: string;
-  updatedAt: string;
-  reviewEta: string;
-  employeeId: string | null;
-  activatedAt: string | null;
-  rejectedReason: string | null;
-  draft: Record<string, unknown>;
-};
+const DELIVERY_APPLICATIONS = 'delivery_agent_applications';
+const SERVICE_APPLICATIONS = 'service_executor_applications';
 
-type ApplicationLog = {
-  status: ApplicationStatus;
-  label: string;
-  note?: string | null;
-  createdAt: string;
-};
-
-const deliveryApplications = new Map<string, BaseApplicationRecord>();
-const serviceExecutorApplications = new Map<string, BaseApplicationRecord>();
-const applicationDocuments = new Map<string, ApplicationDocument[]>();
-const applicationLogs = new Map<string, ApplicationLog[]>();
-
-function todayStamp() {
-  const now = new Date();
-  return now.toISOString().slice(0, 10).replace(/-/g, '');
+function clean(value: unknown) {
+  return String(value ?? '').trim();
 }
 
-function nextNumber(prefix: string, counter: number) {
-  return `${prefix}-${todayStamp()}-${String(counter).padStart(4, '0')}`;
-}
-
-function collectionForRole(role: ApplicationRole) {
-  return role === 'delivery_person' ? deliveryApplications : serviceExecutorApplications;
-}
-
-function expectedUploads(role: ApplicationRole) {
-  return role === 'delivery_person'
-    ? ['profile_photo', 'government_id', 'driving_license']
-    : ['profile_photo', 'government_id', 'certification', 'portfolio'];
-}
-
-function validateUploads(role: ApplicationRole, uploads: ApplicationDocument[]) {
-  const required = expectedUploads(role);
-  for (const item of required) {
-    if (!uploads.some((upload) => upload.type === item)) {
-      throw new AppError(400, 'Required documents are missing.', { missing: required.filter((entry) => !uploads.some((upload) => upload.type === entry)) });
-    }
-  }
-
-  for (const upload of uploads) {
-    if (!upload.mimeType.startsWith('image/') && upload.mimeType !== 'application/pdf') {
-      throw new AppError(400, 'Unsupported upload format.', { fileName: upload.fileName });
-    }
-  }
-}
-
-function buildLogs(record: BaseApplicationRecord, note?: string | null): ApplicationLog[] {
-  return [
-    {
-      status: 'pending',
-      label: 'Application received',
-      note: 'The application is queued for review.',
-      createdAt: record.submittedAt,
-    },
-    {
-      status: record.status,
-      label:
-        record.status === 'under_review'
-          ? 'Under review'
-          : record.status === 'approved'
-            ? 'Approved'
-            : record.status === 'rejected'
-              ? 'Rejected'
-              : record.status === 'resubmission_required'
-                ? 'Resubmission required'
-                : 'Pending',
-      note: note ?? null,
-      createdAt: record.updatedAt,
-    },
-  ];
-}
-
-function toResult(record: BaseApplicationRecord, logs: ApplicationLog[]) {
-  return {
-    applicationNumber: record.applicationNumber,
-    role: record.role,
-    fullName: record.fullName,
-    phone: record.phone,
-    email: record.email,
-    status: record.status,
-    employeeId: record.employeeId,
-    activatedAt: record.activatedAt,
-    rejectedReason: record.rejectedReason,
-    logs,
-  };
-}
-
-function findDuplicate(email: string, phone: string) {
-  for (const record of [...deliveryApplications.values(), ...serviceExecutorApplications.values()]) {
-    if (record.email.toLowerCase() === email.toLowerCase() || record.phone === phone) {
-      return record;
-    }
-  }
-  return null;
-}
-
-function createRecord(role: ApplicationRole, payload: DeliveryApplicationInput | ServiceExecutorApplicationInput) {
-  const collection = collectionForRole(role);
-  const prefix = role === 'delivery_person' ? 'DLV' : 'EXE';
-  const counter = collection.size + 1;
-  const applicationNumber = nextNumber(prefix, counter);
+async function createApplication(collectionName: string, role: 'delivery-agent' | 'service-executor', body: Record<string, unknown>) {
+  const collection = getMongoDb().collection(collectionName);
+  const applicationId = String(body.applicationId || body.applicationNumber || `${role === 'delivery-agent' ? 'DLV' : 'EXE'}-APP-${Date.now()}`);
   const now = new Date().toISOString();
-
-  const duplicate = findDuplicate(payload.email, payload.phone);
-  if (duplicate) {
-    throw new AppError(409, 'An application already exists for this email or phone number.', {
-      applicationNumber: duplicate.applicationNumber,
-    });
-  }
-
-  validateUploads(role, payload.uploads);
-
-  const record: BaseApplicationRecord = {
-    applicationNumber,
+  const document = {
+    applicationId,
     role,
-    fullName: payload.fullName,
-    phone: payload.phone,
-    email: payload.email,
+    fullName: clean(body.fullName),
+    phone: clean(body.phone),
+    email: clean(body.email),
+    address: clean(body.address),
+    city: clean(body.city),
+    state: clean(body.state),
+    country: clean(body.country),
+    pincode: clean(body.pincode),
     status: 'pending',
     submittedAt: now,
     updatedAt: now,
-    reviewEta: '24-48 business hours',
-    employeeId: null,
-    activatedAt: null,
-    rejectedReason: null,
-    draft: payload,
+    uploads: Array.isArray(body.uploads) ? body.uploads : [],
+    draft: body,
   };
 
-  collection.set(applicationNumber, record);
-  applicationDocuments.set(applicationNumber, payload.uploads);
-  applicationLogs.set(applicationNumber, buildLogs(record));
-
-  return record;
-}
-
-function findByNumber(applicationNumber: string) {
-  return deliveryApplications.get(applicationNumber) ?? serviceExecutorApplications.get(applicationNumber) ?? null;
-}
-
-function findByIdentifier(identifier: string) {
-  const normalized = identifier.trim().toLowerCase();
-  for (const record of [...deliveryApplications.values(), ...serviceExecutorApplications.values()]) {
-    if (
-      record.email.toLowerCase() === normalized ||
-      record.phone.toLowerCase() === normalized ||
-      record.applicationNumber.toLowerCase() === normalized
-    ) {
-      return record;
-    }
-  }
-  return null;
+  await collection.updateOne({ applicationId }, { $set: document }, { upsert: true });
+  return document;
 }
 
 export const applicationService = {
-  submitDeliveryApplication(payload: DeliveryApplicationInput) {
-    const record = createRecord('delivery_person', payload);
-    return {
-      applicationNumber: record.applicationNumber,
-      status: record.status,
-      role: record.role,
-      reviewEta: record.reviewEta,
-      submittedAt: record.submittedAt,
-    };
-  },
-
-  submitServiceExecutorApplication(payload: ServiceExecutorApplicationInput) {
-    const record = createRecord('service_operator', payload);
-    return {
-      applicationNumber: record.applicationNumber,
-      status: record.status,
-      role: record.role,
-      reviewEta: record.reviewEta,
-      submittedAt: record.submittedAt,
-    };
-  },
-
-  getStatus(params: { applicationNumber?: string; identifier?: string }) {
-    const record = params.applicationNumber ? findByNumber(params.applicationNumber) : findByIdentifier(params.identifier ?? '');
-    if (!record) {
-      throw new AppError(404, 'Application not found.');
+  async submitDeliveryApplication(payload: DeliveryApplicationInput) {
+    try {
+      const document = await createApplication(DELIVERY_APPLICATIONS, 'delivery-agent', payload as unknown as Record<string, unknown>);
+      return {
+        applicationNumber: document.applicationId,
+        status: document.status,
+        role: document.role,
+        reviewEta: '24-48 business hours',
+        submittedAt: document.submittedAt,
+      };
+    } catch (err) {
+      throw new AppError(500, 'Failed to submit delivery application', { error: String(err) });
     }
-
-    const logs = applicationLogs.get(record.applicationNumber) ?? buildLogs(record);
-    return toResult(record, logs);
   },
 
-  getDocuments(applicationNumber: string) {
-    return applicationDocuments.get(applicationNumber) ?? [];
+  async submitServiceExecutorApplication(payload: ServiceExecutorApplicationInput) {
+    try {
+      const document = await createApplication(SERVICE_APPLICATIONS, 'service-executor', payload as unknown as Record<string, unknown>);
+      return {
+        applicationNumber: document.applicationId,
+        status: document.status,
+        role: document.role,
+        reviewEta: '24-48 business hours',
+        submittedAt: document.submittedAt,
+      };
+    } catch (err) {
+      throw new AppError(500, 'Failed to submit service executor application', { error: String(err) });
+    }
+  },
+
+  async getStatus(params: { applicationNumber?: string; identifier?: string }) {
+    try {
+      const identifier = String(params.applicationNumber || params.identifier || '').trim();
+      if (!identifier) throw new AppError(400, 'applicationId or identifier is required');
+      const delivery = await getMongoDb().collection(DELIVERY_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] });
+      const service = await getMongoDb().collection(SERVICE_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] });
+      const application = delivery || service;
+      if (!application) throw new AppError(404, 'Application not found');
+
+      return {
+        applicationNumber: String(application.applicationId || application.applicationNumber || ''),
+        role: String(application.role || ''),
+        fullName: String(application.fullName || ''),
+        phone: String(application.phone || ''),
+        email: String(application.email || ''),
+        status: String(application.status || 'pending'),
+        employeeId: application.employeeId ?? null,
+        activatedAt: application.activatedAt ?? null,
+        rejectedReason: application.rejectionReason ?? application.rejectedReason ?? null,
+        logs: Array.isArray(application.logs) ? application.logs : [],
+      };
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      throw new AppError(500, 'Failed to fetch application status', { error: String(err) });
+    }
+  },
+
+  getDocuments(_applicationNumber: string) {
+    return [] as ApplicationDocument[];
   },
 };
