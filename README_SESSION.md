@@ -9,17 +9,17 @@ All components implemented, tested, and documented. System ready for integration
 ## 📖 Start Here
 
 ### New User?
-1. **[INDEX.md](./INDEX.md)** - Navigation hub (2 minutes)
+1. **[INDEX.md](./server3/docs/INDEX.md)** - Navigation hub (2 minutes)
 2. **[QUICK_START.md](./QUICK_START.md)** - Setup guide (5 minutes)
 3. **[VISUAL_SUMMARY.md](./VISUAL_SUMMARY.md)** - Architecture overview (5 minutes)
 
 ### Need Details?
-- **[INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md)** - Complete system design (reference)
+- **[INTEGRATION_ARCHITECTURE.md](./server3/docs/INTEGRATION_ARCHITECTURE.md)** - Complete system design (reference)
 - **[SESSION_COMPLETION_SUMMARY.md](./SESSION_COMPLETION_SUMMARY.md)** - What was built (reference)
-- **[COMPLETION_CHECKLIST.md](./COMPLETION_CHECKLIST.md)** - Verification matrix (reference)
+- **[COMPLETION_CHECKLIST.md](./server3/docs/COMPLETION_CHECKLIST.md)** - Verification matrix (reference)
 
 ### Ready to Deploy?
-- **[DELIVERABLES_MANIFEST.md](./DELIVERABLES_MANIFEST.md)** - Detailed manifest (reference)
+- **[DELIVERABLES_MANIFEST.md](./server3/docs/DELIVERABLES_MANIFEST.md)** - Detailed manifest (reference)
 - **[SESSION_CONCLUSIONS.md](./SESSION_CONCLUSIONS.md)** - Next steps & recommendations (reference)
 
 ---
@@ -247,10 +247,10 @@ work3/
 
 ## 🎬 Getting Started (TL;DR)
 
-1. **Read:** [INDEX.md](./INDEX.md) (navigation)
+1. **Read:** [INDEX.md](./server3/docs/INDEX.md) (navigation)
 2. **Setup:** [QUICK_START.md](./QUICK_START.md) (start services)
 3. **Test:** 5-step integration flow
-4. **Learn:** [INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md) (complete reference)
+4. **Learn:** [INTEGRATION_ARCHITECTURE.md](./server3/docs/INTEGRATION_ARCHITECTURE.md) (complete reference)
 
 ---
 
@@ -283,7 +283,7 @@ System is ready to go live for testing.
 ## 🤔 FAQ
 
 **Q: Where do I start?**
-A: Read [INDEX.md](./INDEX.md), then [QUICK_START.md](./QUICK_START.md)
+A: Read [INDEX.md](./server3/docs/INDEX.md), then [QUICK_START.md](./QUICK_START.md)
 
 **Q: How do I run all services?**
 A: See Quick Start section above or [QUICK_START.md](./QUICK_START.md)
@@ -292,7 +292,7 @@ A: See Quick Start section above or [QUICK_START.md](./QUICK_START.md)
 A: Follow the 5-step integration test in [QUICK_START.md](./QUICK_START.md)
 
 **Q: What if I want the complete architecture details?**
-A: Read [INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md)
+A: Read [INTEGRATION_ARCHITECTURE.md](./server3/docs/INTEGRATION_ARCHITECTURE.md)
 
 **Q: What was actually built?**
 A: See [SESSION_COMPLETION_SUMMARY.md](./SESSION_COMPLETION_SUMMARY.md)
@@ -306,7 +306,7 @@ A: Yes - 8 comprehensive documentation files provided
 
 **Documentation:** See files list above
 **Setup Issues:** [QUICK_START.md](./QUICK_START.md) troubleshooting section
-**Architecture Questions:** [INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md)
+**Architecture Questions:** [INTEGRATION_ARCHITECTURE.md](./server3/docs/INTEGRATION_ARCHITECTURE.md)
 **Implementation Details:** [SESSION_COMPLETION_SUMMARY.md](./SESSION_COMPLETION_SUMMARY.md)
 
 ---
@@ -339,7 +339,7 @@ A: Yes - 8 comprehensive documentation files provided
 2. Run 5-step integration test
 3. Verify real backend calls
 4. Test graceful fallback
-5. Review [INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md) for details
+5. Review [INTEGRATION_ARCHITECTURE.md](./server3/docs/INTEGRATION_ARCHITECTURE.md) for details
 6. Deploy to production
 
 ---
@@ -353,4 +353,4 @@ System is ready for integration testing.
 
 ---
 
-*For a complete project overview, start with [INDEX.md](./INDEX.md)*
+*For a complete project overview, start with [INDEX.md](./server3/docs/INDEX.md)*

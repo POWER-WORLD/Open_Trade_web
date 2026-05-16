@@ -384,7 +384,7 @@ Read these in order:
 
 ## 🚀 Next Action
 
-**Go to: [INDEX.md](./INDEX.md)**
+**Go to: [INDEX.md](./server3/docs/INDEX.md)**
 
 Start with the navigation hub, then follow to QUICK_START.md for immediate setup and testing.
 

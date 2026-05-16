@@ -40,6 +40,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ resource: 
     );
   }
 
+  if (resource.endsWith('applications')) {
+    return NextResponse.json(payload, { status: response.status });
+  }
+
   const users = Array.isArray(payload?.users)
     ? payload.users
     : Array.isArray(payload?.items)

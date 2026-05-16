@@ -1,16 +1,16 @@
-# Graph Report - work3  (2026-05-13)
+# Graph Report - work3  (2026-05-14)
 
 ## Corpus Check
-- 716 files · ~340,620 words
+- 722 files · ~359,119 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2701 nodes · 4200 edges · 173 communities detected
-- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 421 edges (avg confidence: 0.8)
+- 2746 nodes · 4294 edges · 179 communities detected
+- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 422 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `967190ea`
+- Built from commit: `beed8aec`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -73,6 +73,7 @@
 - [[_COMMUNITY_Community 55|Community 55]]
 - [[_COMMUNITY_Community 56|Community 56]]
 - [[_COMMUNITY_Community 57|Community 57]]
+- [[_COMMUNITY_Community 58|Community 58]]
 - [[_COMMUNITY_Community 59|Community 59]]
 - [[_COMMUNITY_Community 60|Community 60]]
 - [[_COMMUNITY_Community 61|Community 61]]
@@ -82,7 +83,6 @@
 - [[_COMMUNITY_Community 66|Community 66]]
 - [[_COMMUNITY_Community 67|Community 67]]
 - [[_COMMUNITY_Community 68|Community 68]]
-- [[_COMMUNITY_Community 69|Community 69]]
 - [[_COMMUNITY_Community 70|Community 70]]
 - [[_COMMUNITY_Community 71|Community 71]]
 - [[_COMMUNITY_Community 72|Community 72]]
@@ -101,33 +101,34 @@
 - [[_COMMUNITY_Community 85|Community 85]]
 - [[_COMMUNITY_Community 86|Community 86]]
 - [[_COMMUNITY_Community 87|Community 87]]
+- [[_COMMUNITY_Community 88|Community 88]]
 - [[_COMMUNITY_Community 89|Community 89]]
+- [[_COMMUNITY_Community 90|Community 90]]
 - [[_COMMUNITY_Community 91|Community 91]]
-- [[_COMMUNITY_Community 93|Community 93]]
+- [[_COMMUNITY_Community 92|Community 92]]
 - [[_COMMUNITY_Community 94|Community 94]]
-- [[_COMMUNITY_Community 95|Community 95]]
+- [[_COMMUNITY_Community 96|Community 96]]
 - [[_COMMUNITY_Community 97|Community 97]]
+- [[_COMMUNITY_Community 98|Community 98]]
 - [[_COMMUNITY_Community 99|Community 99]]
-- [[_COMMUNITY_Community 100|Community 100]]
 - [[_COMMUNITY_Community 101|Community 101]]
 - [[_COMMUNITY_Community 103|Community 103]]
 - [[_COMMUNITY_Community 104|Community 104]]
-- [[_COMMUNITY_Community 105|Community 105]]
 - [[_COMMUNITY_Community 106|Community 106]]
 - [[_COMMUNITY_Community 107|Community 107]]
-- [[_COMMUNITY_Community 108|Community 108]]
 - [[_COMMUNITY_Community 109|Community 109]]
+- [[_COMMUNITY_Community 110|Community 110]]
+- [[_COMMUNITY_Community 111|Community 111]]
+- [[_COMMUNITY_Community 112|Community 112]]
 - [[_COMMUNITY_Community 113|Community 113]]
 - [[_COMMUNITY_Community 114|Community 114]]
 - [[_COMMUNITY_Community 115|Community 115]]
-- [[_COMMUNITY_Community 116|Community 116]]
-- [[_COMMUNITY_Community 117|Community 117]]
-- [[_COMMUNITY_Community 118|Community 118]]
-- [[_COMMUNITY_Community 168|Community 168]]
-- [[_COMMUNITY_Community 169|Community 169]]
-- [[_COMMUNITY_Community 170|Community 170]]
-- [[_COMMUNITY_Community 171|Community 171]]
-- [[_COMMUNITY_Community 172|Community 172]]
+- [[_COMMUNITY_Community 119|Community 119]]
+- [[_COMMUNITY_Community 120|Community 120]]
+- [[_COMMUNITY_Community 121|Community 121]]
+- [[_COMMUNITY_Community 122|Community 122]]
+- [[_COMMUNITY_Community 123|Community 123]]
+- [[_COMMUNITY_Community 124|Community 124]]
 - [[_COMMUNITY_Community 173|Community 173]]
 - [[_COMMUNITY_Community 174|Community 174]]
 - [[_COMMUNITY_Community 175|Community 175]]
@@ -174,20 +175,25 @@
 - [[_COMMUNITY_Community 216|Community 216]]
 - [[_COMMUNITY_Community 217|Community 217]]
 - [[_COMMUNITY_Community 218|Community 218]]
-- [[_COMMUNITY_Community 250|Community 250]]
-- [[_COMMUNITY_Community 251|Community 251]]
-- [[_COMMUNITY_Community 252|Community 252]]
-- [[_COMMUNITY_Community 253|Community 253]]
+- [[_COMMUNITY_Community 219|Community 219]]
+- [[_COMMUNITY_Community 220|Community 220]]
+- [[_COMMUNITY_Community 221|Community 221]]
+- [[_COMMUNITY_Community 222|Community 222]]
+- [[_COMMUNITY_Community 223|Community 223]]
 - [[_COMMUNITY_Community 254|Community 254]]
 - [[_COMMUNITY_Community 255|Community 255]]
 - [[_COMMUNITY_Community 256|Community 256]]
-- [[_COMMUNITY_Community 343|Community 343]]
-- [[_COMMUNITY_Community 344|Community 344]]
-- [[_COMMUNITY_Community 345|Community 345]]
-- [[_COMMUNITY_Community 346|Community 346]]
-- [[_COMMUNITY_Community 347|Community 347]]
-- [[_COMMUNITY_Community 406|Community 406]]
-- [[_COMMUNITY_Community 407|Community 407]]
+- [[_COMMUNITY_Community 257|Community 257]]
+- [[_COMMUNITY_Community 258|Community 258]]
+- [[_COMMUNITY_Community 259|Community 259]]
+- [[_COMMUNITY_Community 260|Community 260]]
+- [[_COMMUNITY_Community 349|Community 349]]
+- [[_COMMUNITY_Community 350|Community 350]]
+- [[_COMMUNITY_Community 351|Community 351]]
+- [[_COMMUNITY_Community 352|Community 352]]
+- [[_COMMUNITY_Community 353|Community 353]]
+- [[_COMMUNITY_Community 412|Community 412]]
+- [[_COMMUNITY_Community 413|Community 413]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `useProductImages()` - 141 edges
@@ -195,8 +201,8 @@
 3. `RichTextEditor()` - 73 edges
 4. `ProductImagesField()` - 71 edges
 5. `sendSuccess()` - 67 edges
-6. `Card()` - 51 edges
-7. `cn()` - 46 edges
+6. `Card()` - 52 edges
+7. `cn()` - 47 edges
 8. `toast()` - 35 edges
 9. `apiRequest()` - 31 edges
 10. `AppError` - 29 edges
@@ -213,147 +219,147 @@
 - `handleSortChange()` --calls--> `loadReviews()`  [INFERRED]
   buyer2/src/features/reviews/components/EntityReviewsSection.tsx → seller1/src/pages/reviews/ReviewsRatingsManagementPage.tsx
 
-## Communities (434 total, 100 thin omitted)
+## Communities (440 total, 99 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.02
-Nodes (63): AddB2BSupplierProductPage(), AddBeautyProductPage(), AddBooksProductPage(), AddBrandStoreProductPage(), AddBulkDistributorProductPage(), AddConsumerGoodsManufacturingProductPage(), AddCoursesProductPage(), AddCustomManufacturingProductPage() (+55 more)
+Nodes (63): AddBeautyProductPage(), AddBooksProductPage(), AddBrandStoreProductPage(), AddBulkDistributorProductPage(), AddConsumerGoodsManufacturingProductPage(), AddCoursesProductPage(), AddCustomManufacturingProductPage(), AddD2CBrandProductPage() (+55 more)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.05
-Nodes (37): AppError, AuthController, createRequireAuth(), buildAttributes(), buildIdentifierFilter(), buildLegacyIdentifierFilter(), deriveCategory(), deriveSubcategory() (+29 more)
-
-### Community 2 - "Community 2"
 Cohesion: 0.06
 Nodes (64): loginController(), refreshTokenController(), signupController(), addBuyerAddressController(), addBuyerCartItemController(), addBuyerWishlistItemController(), cancelOrderController(), changeBuyerPasswordController() (+56 more)
 
-### Community 3 - "Community 3"
-Cohesion: 0.05
-Nodes (44): buildParticipantsKey(), dedupeMessagesById(), formatDateTime(), getConversationKey(), getInitials(), handleNewMessage(), handlePresenceUpdate(), handleReadReceipt() (+36 more)
-
-### Community 4 - "Community 4"
+### Community 2 - "Community 2"
 Cohesion: 0.08
 Nodes (48): checkReviewEligibility(), createReview(), deleteReview(), getBuyerReviews(), getEntityRatingStats(), getEntityReviews(), reportReview(), updateReview() (+40 more)
 
+### Community 3 - "Community 3"
+Cohesion: 0.06
+Nodes (26): createInquiriesRouter(), createMessagesRouter(), createNotificationsRouter(), asyncHandler(), validateBody(), createPriceInventoryManagementRouter(), PricePoliciesManagementController, createPricePoliciesManagementRouter() (+18 more)
+
+### Community 4 - "Community 4"
+Cohesion: 0.07
+Nodes (35): initializeCommunicationSocket(), connectDatabase(), disconnectDatabase(), validateEnv(), connectMongo(), testPostgresConnection(), AuthProvider(), clearPersistedAuth() (+27 more)
+
 ### Community 5 - "Community 5"
-Cohesion: 0.06
-Nodes (37): initializeCommunicationSocket(), connectDatabase(), disconnectDatabase(), validateEnv(), connectMongo(), testPostgresConnection(), AuthProvider(), clearPersistedAuth() (+29 more)
-
-### Community 6 - "Community 6"
-Cohesion: 0.06
-Nodes (24): createInquiriesRouter(), createMessagesRouter(), createNotificationsRouter(), asyncHandler(), validateBody(), PriceInventoryManagementController, createPriceInventoryManagementRouter(), buildRow() (+16 more)
-
-### Community 7 - "Community 7"
 Cohesion: 0.09
 Nodes (25): HomePage(), DealsPage(), FeaturedShell(), FeaturedPage(), ProductRoutePage(), ServiceRoutePage(), fetchMarketplaceCollection(), fetchMarketplaceSingle() (+17 more)
 
-### Community 8 - "Community 8"
+### Community 6 - "Community 6"
+Cohesion: 0.07
+Nodes (35): buildParticipantsKey(), dedupeMessagesById(), formatDateTime(), getConversationKey(), getInitials(), handleNewMessage(), handlePresenceUpdate(), handleReadReceipt() (+27 more)
+
+### Community 7 - "Community 7"
 Cohesion: 0.05
 Nodes (22): buildParticipantsKey(), getMessageImageUrl(), handleAttachmentSelect(), handleIncomingMessage(), handlePresence(), isLikelyImageUrl(), normalizeIdentity(), toConversationSummary() (+14 more)
 
+### Community 8 - "Community 8"
+Cohesion: 0.09
+Nodes (24): AuthController, createRequireAuth(), buildAttributes(), buildIdentifierFilter(), buildLegacyIdentifierFilter(), deriveCategory(), deriveSubcategory(), mapProductForResponse() (+16 more)
+
 ### Community 9 - "Community 9"
 Cohesion: 0.06
-Nodes (15): BusinessDetailsController, ProfileController, ShopController, BusinessDetailsService, getSharedData(), normalizeCategories(), normalizeCountryCode(), sanitizeDetailsPayload() (+7 more)
+Nodes (19): AddFashionProductPage(), BookingDetailsPage(), BookingsPage(), DynamicSellerDashboard(), OTPVerification(), ProtectedRoute(), useAuth(), DashboardContent() (+11 more)
 
 ### Community 10 - "Community 10"
-Cohesion: 0.07
-Nodes (15): AddFashionProductPage(), BookingDetailsPage(), BookingsPage(), ProtectedRoute(), useAuth(), DashboardContent(), InventorySkuPage(), MainContent() (+7 more)
+Cohesion: 0.11
+Nodes (30): getServiceBookingById(), getServiceBookingSummaries(), buildDeliveryDashboard(), buildOrderSummaryFromTask(), fetchDeliveryDashboard(), fetchDeliveryEarnings(), fetchDeliveryNotifications(), fetchDeliveryOrder() (+22 more)
 
 ### Community 11 - "Community 11"
 Cohesion: 0.09
 Nodes (11): normalizeShopTaxonomyFields(), toLegacyShopRow(), toPlainObject(), toUniqueStringArray(), AccountRepository, hasAnyPaymentValue(), mapPaymentMethodRowToPayload(), normalizeObject() (+3 more)
 
 ### Community 12 - "Community 12"
-Cohesion: 0.09
-Nodes (27): buildMessagePreview(), buildParticipantsKey(), ensureActorAliases(), ensureMongoReady(), getCounterpartId(), getParticipantSetting(), isParticipant(), normalizeIdentity() (+19 more)
+Cohesion: 0.13
+Nodes (20): TaskCard(), DashboardPage(), LoginPage(), TaskDetailPage(), getDeliveryOrders(), getOperatorBookings(), loginOperator(), pingLocation() (+12 more)
 
 ### Community 13 - "Community 13"
 Cohesion: 0.09
-Nodes (23): handleSubmit(), handleSubmitApplication(), handleTrackApplication(), fromApiRole(), toApiRole(), clearSessionCookies(), setSessionCookies(), loginEmployee() (+15 more)
+Nodes (27): buildMessagePreview(), buildParticipantsKey(), ensureActorAliases(), ensureMongoReady(), getCounterpartId(), getParticipantSetting(), isParticipant(), normalizeIdentity() (+19 more)
 
 ### Community 14 - "Community 14"
 Cohesion: 0.17
 Nodes (21): buildMessagePreview(), buildNotificationBodyPreview(), buildParticipantsKey(), buildParticipantsKeyFromPair(), CommunicationService, extractParticipantsFromPairConversationId(), mapConversationSummary(), mapInquiryItem() (+13 more)
 
-### Community 15 - "Community 15"
-Cohesion: 0.09
-Nodes (24): handleResend(), handleVerify(), use-toast.js, getCurrentPosition(), handleRefreshData(), handleResendEmailOtp(), handleResendPhoneOtp(), handleSaveAddress() (+16 more)
+### Community 16 - "Community 16"
+Cohesion: 0.1
+Nodes (25): buildLogs(), clean(), collectionForRole(), createApplication(), createRecord(), expectedUploads(), findDuplicate(), nextNumber() (+17 more)
 
 ### Community 17 - "Community 17"
+Cohesion: 0.06
+Nodes (6): RatingStars(), StatusBadge(), utils.js, SidebarMenu(), SidebarSection(), cn()
+
+### Community 19 - "Community 19"
 Cohesion: 0.11
 Nodes (26): formatCurrency(), getCatalogCategory(), getCatalogDescription(), getCatalogImage(), getCatalogOwner(), getCatalogSubCategory(), getCatalogTags(), getCatalogTitle() (+18 more)
 
-### Community 18 - "Community 18"
+### Community 20 - "Community 20"
 Cohesion: 0.07
 Nodes (3): DeliveryProofUploader(), Card(), Input()
 
-### Community 19 - "Community 19"
-Cohesion: 0.16
-Nodes (17): TaskCard(), DashboardPage(), LoginPage(), TaskDetailPage(), getDeliveryOrders(), getOperatorBookings(), loginOperator(), pingLocation() (+9 more)
-
-### Community 20 - "Community 20"
+### Community 21 - "Community 21"
 Cohesion: 0.14
 Nodes (15): ensureAuthenticated(), handleContactAction(), ensureAuthenticated(), handleAddToWishlist(), ensureAuthenticated(), handleWatchlist(), ensureAuthenticated(), handleAddToWatchlist() (+7 more)
 
 ### Community 22 - "Community 22"
-Cohesion: 0.13
-Nodes (19): createEmptyPackage(), loadRows(), onCancelEdit(), onSave(), onSearchSubmit(), onStartEdit(), ServicePackagesManagementPage(), toNumber() (+11 more)
+Cohesion: 0.14
+Nodes (24): adminAuth(), fetchCollectionDocuments(), getMongoDb(), getSellerTypeLabel(), mapBuyerUser(), mapProviderRecord(), mapSellerUser(), mapShopRecord() (+16 more)
 
 ### Community 23 - "Community 23"
 Cohesion: 0.14
 Nodes (22): onSubmit(), AddProductPage(), buildEditPayload(), buildLabelAliasMap(), expandProductSubcategories(), getSellerSubcategories(), getSubcategoryLabel(), normalizeRawSubcategoryInput() (+14 more)
 
 ### Community 24 - "Community 24"
+Cohesion: 0.11
+Nodes (20): getCurrentPosition(), handleRefreshData(), handleResendEmailOtp(), handleResendPhoneOtp(), handleSaveAddress(), handleSaveOptional(), handleSavePersonal(), handleUseCurrentLocation() (+12 more)
+
+### Community 25 - "Community 25"
 Cohesion: 0.15
 Nodes (21): apiRequest(), buildApiError(), performRequest(), refreshAccessToken(), buildApiError(), cleanBaseUrl(), parsePayload(), performRequest() (+13 more)
 
-### Community 25 - "Community 25"
-Cohesion: 0.07
-Nodes (6): RatingStars(), StatusBadge(), utils.js, SidebarMenu(), SidebarSection(), cn()
-
 ### Community 26 - "Community 26"
+Cohesion: 0.14
+Nodes (18): createEmptyPackage(), loadRows(), onCancelEdit(), onSave(), onSearchSubmit(), onStartEdit(), ServicePackagesManagementPage(), toNumber() (+10 more)
+
+### Community 27 - "Community 27"
 Cohesion: 0.16
 Nodes (27): asBoolean(), asImageArray(), asImageSource(), asNumber(), asRecord(), asString(), asStringArray(), buildMarketplaceSnapshot() (+19 more)
 
-### Community 27 - "Community 27"
+### Community 28 - "Community 28"
+Cohesion: 0.1
+Nodes (7): DeliveryProgressWidget(), DeliveryTimeline(), DeliveryTrackingPanel(), useDeliverySession(), useDeliverySocket(), EmptyState(), SectionHeader()
+
+### Community 29 - "Community 29"
 Cohesion: 0.1
 Nodes (5): RequireAuth(), createInquiry(), normalizeIdentity(), toInquiry(), ResponseAlert()
 
-### Community 28 - "Community 28"
-Cohesion: 0.16
-Nodes (20): AddServicePage(), buildEditPayload(), buildLabelAliasMap(), expandServiceSubcategories(), getSellerSubcategories(), getSubcategoryLabel(), normalizeRawSubcategoryInput(), normalizeSubcategory() (+12 more)
-
-### Community 29 - "Community 29"
+### Community 30 - "Community 30"
 Cohesion: 0.13
 Nodes (16): getCategories(), getContactEmail(), getContactPhone(), getDescription(), getFollowersCount(), getProviderStats(), getRating(), getRecordId() (+8 more)
 
-### Community 30 - "Community 30"
-Cohesion: 0.13
-Nodes (5): DeliveryProgressWidget(), useDeliverySession(), useDeliverySocket(), EmptyState(), SectionHeader()
-
 ### Community 31 - "Community 31"
-Cohesion: 0.11
-Nodes (3): DeliveryStatusBadge(), ServiceStatusBadge(), Badge()
+Cohesion: 0.09
+Nodes (8): BusinessDetailsController, ProfileController, ShopController, ProfileService, mapProfileInfo(), mapSellerPayload(), mapShopInfo(), normalizePersonalSocialMediaLinks()
 
 ### Community 32 - "Community 32"
-Cohesion: 0.31
-Nodes (14): buildAtoZDetails(), findFirstValue(), flattenObjectEntries(), formatValue(), getImageList(), getValueByPath(), hasMeaningfulValue(), isPlainObject() (+6 more)
+Cohesion: 0.27
+Nodes (15): buildAtoZDetails(), findFirstValue(), flattenObjectEntries(), formatValue(), getImageList(), getValueByPath(), hasMeaningfulValue(), isPlainObject() (+7 more)
 
 ### Community 33 - "Community 33"
+Cohesion: 0.1
+Nodes (4): CODSummaryCard(), DeliveryStatusBadge(), ServiceStatusBadge(), Badge()
+
+### Community 34 - "Community 34"
 Cohesion: 0.17
 Nodes (17): CommunicationController, buildSocketError(), emitMessageCreatedEvent(), emitMessageReadEvent(), emitNewMessage(), emitPresenceUpdate(), emitReadReceipt(), emitTyping() (+9 more)
 
-### Community 34 - "Community 34"
-Cohesion: 0.26
-Nodes (17): approveDeliveryApplication(), assignDelivery(), buildActivityLog(), ensureUniqueEmployeeId(), generateEmployeeId(), getActiveDeliveries(), getActivityMonitoring(), getAgentByEmployeeId() (+9 more)
-
 ### Community 35 - "Community 35"
-Cohesion: 0.24
-Nodes (14): getServiceBookingById(), getServiceBookingSummaries(), buildPagination(), buildStats(), cloneBooking(), fetchServiceBooking(), fetchServiceBookings(), fetchServiceDashboard() (+6 more)
+Cohesion: 0.27
+Nodes (10): buildIdentifierFilter(), buildRatingBreakdown(), hasResponseText(), normalizeText(), ReviewsRatingsService, sanitizeMetadata(), toBoolean(), toSafeInteger() (+2 more)
 
 ### Community 36 - "Community 36"
-Cohesion: 0.15
-Nodes (10): DynamicSellerDashboard(), OTPVerification(), closePasswordModal(), handleChangePassword(), handleToggleAccountStatus(), loadShopStatus(), SecurityPage(), setPasswordField() (+2 more)
+Cohesion: 0.26
+Nodes (17): approveDeliveryApplication(), assignDelivery(), buildActivityLog(), ensureUniqueEmployeeId(), generateEmployeeId(), getActiveDeliveries(), getActivityMonitoring(), getAgentByEmployeeId() (+9 more)
 
 ### Community 38 - "Community 38"
 Cohesion: 0.14
@@ -368,159 +374,187 @@ Cohesion: 0.14
 Nodes (8): getDefaultVariantSelection(), toMoney(), useProductDetail(), ProductDetailContent(), ProductActions(), ProductInfo(), ProductSellerInfo(), ProductTabs()
 
 ### Community 41 - "Community 41"
-Cohesion: 0.14
-Nodes (7): formatShortDate(), formatTime(), TaskDetailHeader(), TaskMeta(), TaskStatusBadge(), TaskTimeline(), Divider()
-
-### Community 42 - "Community 42"
 Cohesion: 0.16
 Nodes (10): buildSectionPayload(), fetchAltitudeFromElevationApi(), getCurrentPosition(), handleSaveSection(), handleShopImagesChange(), handleShopImagesError(), handleUseCurrentLocation(), loadShop() (+2 more)
 
+### Community 42 - "Community 42"
+Cohesion: 0.14
+Nodes (7): formatShortDate(), formatTime(), TaskDetailHeader(), TaskMeta(), TaskStatusBadge(), TaskTimeline(), Divider()
+
 ### Community 43 - "Community 43"
-Cohesion: 0.24
-Nodes (11): PricePoliciesManagementController, buildIdentifierFilter(), buildRow(), clampNumber(), normalizePackages(), normalizePolicies(), normalizePricing(), normalizeText() (+3 more)
+Cohesion: 0.14
+Nodes (8): handleResend(), handleVerify(), use-toast.js, SellerLoginForm(), BusinessDetailsPage(), toCategoryArray(), generateId(), useToast()
 
 ### Community 44 - "Community 44"
-Cohesion: 0.23
-Nodes (11): handleBackToListing(), getShopDetailHref(), buildTerms(), filterByCategoryTerms(), filterProductsForNavbarCategory(), filterProvidersForNavbarCategory(), filterServicesForNavbarCategory(), filterShopsForNavbarCategory() (+3 more)
-
-### Community 45 - "Community 45"
-Cohesion: 0.2
-Nodes (12): getActiveGroupsFromCategories(), getCategoriesFromSeller(), getRequiredDocumentsFromGroups(), getRequiredFieldsFromGroups(), normalizeCategory(), businessDetailsConfig.js, BusinessDetailsPage(), handleAutoFill() (+4 more)
-
-### Community 46 - "Community 46"
 Cohesion: 0.27
 Nodes (12): addSecondBankAccount(), BankDetailsPage(), buildPayload(), clearQrCodeImage(), createEmptyBankAccount(), handleSave(), loadPaymentDetails(), removeSecondBankAccount() (+4 more)
 
-### Community 47 - "Community 47"
+### Community 45 - "Community 45"
+Cohesion: 0.17
+Nodes (6): handleFeatureClick(), formatAddress(), formatValue(), CardFooter(), CardHeader(), CardTitle()
+
+### Community 46 - "Community 46"
 Cohesion: 0.21
 Nodes (9): FeaturedProviders(), getFeaturedProducts(), getFeaturedProviders(), getFeaturedServices(), getFeaturedShops(), isFeaturedItem(), isFeaturedValue(), resolveFeatured() (+1 more)
 
-### Community 48 - "Community 48"
+### Community 47 - "Community 47"
 Cohesion: 0.26
 Nodes (10): InventoryManagementPage(), loadRows(), onCancelEdit(), onSave(), onSearchSubmit(), onStartEdit(), toDisplayNumber(), toNumber() (+2 more)
+
+### Community 48 - "Community 48"
+Cohesion: 0.24
+Nodes (9): PriceInventoryManagementController, buildRow(), clampNumber(), deriveStatus(), normalizeInventory(), normalizePricing(), PriceInventoryManagementService, sanitizeCurrency() (+1 more)
 
 ### Community 49 - "Community 49"
 Cohesion: 0.2
 Nodes (7): normalizeIdentity(), readActorIds(), handleSync(), setGuestDefaults(), syncNavbarState(), getUser(), handleSubmit()
 
 ### Community 50 - "Community 50"
-Cohesion: 0.32
-Nodes (10): adminAuth(), fetchCollectionDocuments(), getMongoDb(), getSellerTypeLabel(), mapBuyerUser(), mapProviderRecord(), mapSellerUser(), mapShopRecord() (+2 more)
+Cohesion: 0.27
+Nodes (10): AddServicePage(), buildEditPayload(), buildLabelAliasMap(), expandServiceSubcategories(), getSellerSubcategories(), getSubcategoryLabel(), normalizeRawSubcategoryInput(), normalizeSubcategory() (+2 more)
 
 ### Community 51 - "Community 51"
 Cohesion: 0.21
-Nodes (6): handleFeatureClick(), CardFooter(), CardHeader(), CardTitle(), SkeletonCard(), SkeletonLoader()
+Nodes (6): apiRequest(), closePasswordModal(), handleChangePassword(), handleToggleAccountStatus(), loadShopStatus(), setPasswordField()
+
+### Community 52 - "Community 52"
+Cohesion: 0.19
+Nodes (4): handleBackToListing(), getProductDetailHref(), getProviderDetailHref(), getShopDetailHref()
 
 ### Community 53 - "Community 53"
+Cohesion: 0.26
+Nodes (7): InventorySkuPage(), loadRows(), onCancelEdit(), onSave(), onSearchSubmit(), getSkuRows(), upsertSkuByProductId()
+
+### Community 54 - "Community 54"
+Cohesion: 0.26
+Nodes (10): getActiveGroupsFromCategories(), getCategoriesFromSeller(), getRequiredDocumentsFromGroups(), getRequiredFieldsFromGroups(), normalizeCategory(), businessDetailsConfig.js, handleAutoFill(), handleFieldChange() (+2 more)
+
+### Community 57 - "Community 57"
 Cohesion: 0.21
 Nodes (6): parseAddressId(), parseNumericId(), toCartItem(), toNumber(), comparePassword(), hashPassword()
 
-### Community 54 - "Community 54"
-Cohesion: 0.33
-Nodes (12): approveApplication(), createAssignment(), generateEmployeeIdCandidate(), generateUniqueEmployeeId(), getApplicationById(), getDb(), getExecutorById(), listExecutors() (+4 more)
-
-### Community 55 - "Community 55"
+### Community 58 - "Community 58"
 Cohesion: 0.17
 Nodes (4): ApplicationDetailPage(), fetchApplications(), ExecutorStatusBadge(), ServiceApplicationCard()
 
-### Community 56 - "Community 56"
+### Community 59 - "Community 59"
+Cohesion: 0.18
+Nodes (3): goToDetail(), handleKeyDown(), getServiceDetailHref()
+
+### Community 60 - "Community 60"
+Cohesion: 0.36
+Nodes (10): changeServiceStatus(), createService(), createServiceFromDynamicPayload(), deleteService(), getServices(), getSingleService(), mapDynamicPayloadToService(), normalizeImages() (+2 more)
+
+### Community 61 - "Community 61"
 Cohesion: 0.32
 Nodes (6): SkuManagementController, buildFallbackSku(), buildRow(), getLegacySku(), normalizeText(), SkuManagementService
 
-### Community 57 - "Community 57"
-Cohesion: 0.27
-Nodes (8): buildLogs(), collectionForRole(), createRecord(), expectedUploads(), findDuplicate(), nextNumber(), todayStamp(), validateUploads()
-
-### Community 59 - "Community 59"
-Cohesion: 0.25
-Nodes (6): getDenseCardColumnCount(), getVisibleColumnCount(), syncColumns(), getVisibleCardCount(), if(), getShopProductDetailHref()
-
-### Community 61 - "Community 61"
-Cohesion: 0.27
-Nodes (5): asNumber(), asString(), buyerNameFrom(), normalizeOrder(), normalizeResponse()
-
 ### Community 63 - "Community 63"
-Cohesion: 0.27
-Nodes (6): ensureActiveStatus(), findDeliveryAgent(), findServiceOperator(), getStatusError(), query(), queryOne()
+Cohesion: 0.26
+Nodes (7): handleSubmit(), fromApiRole(), toApiRole(), clearSessionCookies(), setSessionCookies(), loginEmployee(), login()
 
 ### Community 64 - "Community 64"
-Cohesion: 0.24
-Nodes (5): RootLayout(), emitToasts(), removeToast(), ResponseAlertViewport(), upsertToast()
+Cohesion: 0.33
+Nodes (9): buildTerms(), filterByCategoryTerms(), filterProductsForNavbarCategory(), filterProvidersForNavbarCategory(), filterServicesForNavbarCategory(), filterShopsForNavbarCategory(), normalizeKey(), normalizeSpaces() (+1 more)
 
 ### Community 65 - "Community 65"
 Cohesion: 0.25
-Nodes (3): goToDetail(), handleKeyDown(), getProductDetailHref()
+Nodes (6): getDenseCardColumnCount(), getVisibleColumnCount(), syncColumns(), getVisibleCardCount(), if(), getShopProductDetailHref()
+
+### Community 66 - "Community 66"
+Cohesion: 0.27
+Nodes (5): asNumber(), asString(), buyerNameFrom(), normalizeOrder(), normalizeResponse()
+
+### Community 67 - "Community 67"
+Cohesion: 0.31
+Nodes (6): BusinessDetailsService, getSharedData(), normalizeCategories(), normalizeCountryCode(), sanitizeDetailsPayload(), toDateOnly()
 
 ### Community 68 - "Community 68"
+Cohesion: 0.27
+Nodes (6): ensureActiveStatus(), findDeliveryAgent(), findServiceOperator(), getStatusError(), query(), queryOne()
+
+### Community 70 - "Community 70"
+Cohesion: 0.24
+Nodes (5): RootLayout(), emitToasts(), removeToast(), ResponseAlertViewport(), upsertToast()
+
+### Community 72 - "Community 72"
+Cohesion: 0.33
+Nodes (6): handleSubmitApplication(), handleTrackApplication(), serializeApplicationFiles(), submitApplication(), trackApplicationStatus(), withRole()
+
+### Community 75 - "Community 75"
 Cohesion: 0.36
 Nodes (6): getModulesBySpaceType(), getSectionOrderBySpaceType(), normalizeSpaceType(), SellerProvider(), useSellerContext(), sidebarConfig.js
 
-### Community 69 - "Community 69"
+### Community 76 - "Community 76"
 Cohesion: 0.31
 Nodes (6): closeForgotModal(), getBackendMessage(), onSubmit(), requestForgotOtp(), resendForgotOtp(), resetForgotPassword()
 
-### Community 71 - "Community 71"
-Cohesion: 0.25
-Nodes (3): CODSummaryCard(), DeliveryTimeline(), DeliveryTrackingPanel()
+### Community 77 - "Community 77"
+Cohesion: 0.46
+Nodes (7): cleanBaseUrl(), DELETE(), GET(), PATCH(), POST(), proxy(), PUT()
 
-### Community 73 - "Community 73"
+### Community 79 - "Community 79"
 Cohesion: 0.46
 Nodes (5): baseToast(), createToast(), normalizeMessage(), Toaster(), Toaster()
 
-### Community 76 - "Community 76"
-Cohesion: 0.29
-Nodes (3): useSidebarModules.js, useSidebarModules(), DynamicSidebar()
-
-### Community 78 - "Community 78"
+### Community 82 - "Community 82"
 Cohesion: 0.33
 Nodes (3): getBackendMessage(), nextStep(), onSubmit()
 
-### Community 79 - "Community 79"
+### Community 83 - "Community 83"
 Cohesion: 0.62
 Nodes (6): callApi(), createEmail(), createPhone(), randomDigits(), run(), runSeedForShop()
 
-### Community 80 - "Community 80"
+### Community 84 - "Community 84"
 Cohesion: 0.43
 Nodes (4): getReviewModel(), getReviewReportModel(), getReviewVoteModel(), getSellerMongoConnection()
 
-### Community 82 - "Community 82"
+### Community 86 - "Community 86"
+Cohesion: 0.29
+Nodes (3): useSidebarModules.js, useSidebarModules(), DynamicSidebar()
+
+### Community 88 - "Community 88"
 Cohesion: 0.73
 Nodes (5): extractImageSource(), isBase64Payload(), normalizeCloudinarySource(), normalizeImageList(), normalizeImageSource()
 
-### Community 85 - "Community 85"
+### Community 91 - "Community 91"
 Cohesion: 0.6
 Nodes (5): buildTimeline(), mapOrderDetail(), mapOrderSummary(), normalizeAddress(), normalizePickup()
 
-### Community 86 - "Community 86"
+### Community 92 - "Community 92"
 Cohesion: 0.47
 Nodes (3): errorHandler(), notFoundHandler(), sendError()
 
-### Community 94 - "Community 94"
+### Community 97 - "Community 97"
 Cohesion: 0.6
 Nodes (3): generateCustomers(), generateOrders(), generateProducts()
 
-### Community 95 - "Community 95"
+### Community 98 - "Community 98"
 Cohesion: 0.7
 Nodes (4): buildCustomId(), generateUniqueBuyerIdentifiers(), randomAlphaNumeric(), randomSixDigitNumber()
 
-### Community 100 - "Community 100"
+### Community 101 - "Community 101"
+Cohesion: 0.7
+Nodes (4): buildCloudinaryUploadUrl(), getCloudinaryConfig(), uploadFileToCloudinary(), uploadImageToCloudinary()
+
+### Community 106 - "Community 106"
 Cohesion: 0.83
 Nodes (3): callApi(), randomInt(), run()
 
 ## Knowledge Gaps
 - **10 isolated node(s):** `hybridModules.js`, `serviceModules.js`, `accountStatusPermissions.js`, `featureToggles.js`, `subscriptionTierPermissions.js` (+5 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **100 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **99 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `useAuth()` connect `Community 10` to `Community 3`, `Community 4`, `Community 5`, `Community 15`, `Community 22`, `Community 23`, `Community 28`, `Community 32`, `Community 36`, `Community 42`, `Community 45`, `Community 46`, `Community 48`, `Community 51`, `Community 61`, `Community 68`, `Community 69`, `Community 72`, `Community 76`, `Community 78`, `Community 83`, `Community 93`?**
-  _High betweenness centrality (0.323) - this node is a cross-community bridge._
-- **Why does `useProductImages()` connect `Community 0` to `Community 128`, `Community 129`, `Community 130`, `Community 131`, `Community 132`, `Community 133`, `Community 134`, `Community 135`, `Community 154`, `Community 137`, `Community 138`, `Community 139`, `Community 140`, `Community 141`, `Community 142`, `Community 136`, `Community 16`, `Community 145`, `Community 146`, `Community 147`, `Community 144`, `Community 21`, `Community 150`, `Community 23`, `Community 152`, `Community 148`, `Community 153`, `Community 155`, `Community 156`, `Community 157`, `Community 151`, `Community 159`, `Community 160`, `Community 161`, `Community 162`, `Community 163`, `Community 164`, `Community 165`, `Community 166`, `Community 167`, `Community 158`, `Community 256`, `Community 10`, `Community 143`, `Community 255`, `Community 254`, `Community 253`, `Community 250`, `Community 149`, `Community 251`, `Community 252`, `Community 119`, `Community 120`, `Community 121`, `Community 122`, `Community 123`, `Community 124`, `Community 125`, `Community 126`, `Community 127`?**
-  _High betweenness centrality (0.125) - this node is a cross-community bridge._
-- **Why does `bootstrap()` connect `Community 5` to `Community 12`?**
-  _High betweenness centrality (0.113) - this node is a cross-community bridge._
+- **Why does `useAuth()` connect `Community 9` to `Community 2`, `Community 4`, `Community 6`, `Community 12`, `Community 23`, `Community 24`, `Community 26`, `Community 32`, `Community 41`, `Community 43`, `Community 44`, `Community 45`, `Community 47`, `Community 50`, `Community 51`, `Community 53`, `Community 54`, `Community 66`, `Community 75`, `Community 76`, `Community 82`, `Community 86`, `Community 89`, `Community 105`?**
+  _High betweenness centrality (0.335) - this node is a cross-community bridge._
+- **Why does `AuthProvider()` connect `Community 4` to `Community 49`?**
+  _High betweenness centrality (0.134) - this node is a cross-community bridge._
+- **Why does `App()` connect `Community 4` to `Community 12`?**
+  _High betweenness centrality (0.133) - this node is a cross-community bridge._
 - **Are the 70 inferred relationships involving `useProductImages()` (e.g. with `AddB2BSupplierProductPage()` and `AddBeautyProductPage()`) actually correct?**
   _`useProductImages()` has 70 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 34 inferred relationships involving `useAuth()` (e.g. with `ProtectedRoute()` and `DashboardContent()`) actually correct?**

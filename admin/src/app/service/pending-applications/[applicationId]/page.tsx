@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { use, useState, useEffect } from 'react';
 import { ExecutorStatusBadge } from '../../../../components/service/ExecutorStatusBadge';
 import LightboxViewer from '../../../../components/ui/LightboxViewer';
 import ApprovalModal from '../../../../components/ui/ApprovalModal';
@@ -18,19 +18,19 @@ interface ApplicationDetail {
   city?: string;
   state?: string;
   postalCode?: string;
-  serviceCategories: string[];
-  experienceYears: number;
-  certifications: Array<{ name: string; fileUrl: string }>;
-  documents: Array<{ name: string; fileUrl: string }>;
-  portfolio: string[];
+  serviceCategories?: string[];
+  experienceYears?: number;
+  certifications?: Array<{ name: string; fileUrl: string }>;
+  documents?: Array<{ name: string; fileUrl: string }>;
+  portfolio?: string[];
   emergencyContact?: { name: string; phone: string };
-  preferredZones: string[];
+  preferredZones?: string[];
   submittedAt: string;
   status: string;
 }
 
-export default function ApplicationDetailPage({ params }: { params: { applicationId: string } }) {
-  const { applicationId } = params;
+export default function ApplicationDetailPage({ params }: { params: Promise<{ applicationId: string }> }) {
+  const { applicationId } = use(params);
   const [detail, setDetail] = useState<ApplicationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
@@ -43,6 +43,12 @@ export default function ApplicationDetailPage({ params }: { params: { applicatio
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const serviceCategories = detail?.serviceCategories ?? [];
+  const certifications = detail?.certifications ?? [];
+  const documents = detail?.documents ?? [];
+  const portfolio = detail?.portfolio ?? [];
+  const preferredZones = detail?.preferredZones ?? [];
 
   useEffect(() => {
     fetchDetail();
@@ -61,13 +67,26 @@ export default function ApplicationDetailPage({ params }: { params: { applicatio
     }
   };
 
-  const handleApprove = async () => {
+  const handleApprove = async (override?: { password?: string; assignedZones?: string[]; assignedCategories?: string[] }) => {
+    const nextPassword = override?.password ?? password;
+    const nextAssignedZones = override?.assignedZones ?? assignedZones;
+    const nextAssignedCategories = override?.assignedCategories ?? assignedCategories;
+
+    if (!nextPassword || nextAssignedZones.length === 0 || nextAssignedCategories.length === 0) {
+      (window as any).__PUSH_TOAST?.({
+        title: 'Approval failed',
+        description: 'Password, zones, and categories are required',
+        kind: 'error'
+      });
+      return;
+    }
+
     setApproving(true);
     try {
       const res = await fetch(`/api/admin/service-applications/${applicationId}/approve`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password, assignedZones, assignedCategories }),
+        body: JSON.stringify({ password: nextPassword, assignedZones: nextAssignedZones, assignedCategories: nextAssignedCategories }),
       });
       const json = await res.json();
       if (json.success) {
@@ -138,16 +157,16 @@ export default function ApplicationDetailPage({ params }: { params: { applicatio
           <section className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
             <h3 className="font-semibold text-slate-200">Service Skills & Experience</h3>
             <div className="mt-3 text-slate-300">
-              <p className="font-medium">Categories: {detail.serviceCategories.join(', ')}</p>
-              <p className="mt-2">Experience: {detail.experienceYears} years</p>
+              <p className="font-medium">Categories: {serviceCategories.length > 0 ? serviceCategories.join(', ') : 'Not provided yet'}</p>
+              <p className="mt-2">Experience: {detail.experienceYears ?? 0} years</p>
               <div className="mt-3">
                 <h4 className="text-sm text-slate-300 font-semibold">Certifications</h4>
                 <ul className="mt-2 space-y-2">
-                  {detail.certifications.map((c) => (
+                  {certifications.length > 0 ? certifications.map((c) => (
                     <li key={c.name} className="text-slate-300">
                       <a href={c.fileUrl} target="_blank" className="text-indigo-400 underline">{c.name}</a>
                     </li>
-                  ))}
+                  )) : <li className="text-slate-400">No certifications uploaded</li>}
                 </ul>
               </div>
             </div>
@@ -156,10 +175,10 @@ export default function ApplicationDetailPage({ params }: { params: { applicatio
           <section className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
             <h3 className="font-semibold text-slate-200">Portfolio</h3>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              {detail.portfolio.length === 0 ? (
+              {portfolio.length === 0 ? (
                 <p className="text-slate-400">No portfolio images uploaded</p>
               ) : (
-                detail.portfolio.map((url, idx) => (
+                portfolio.map((url, idx) => (
                   <button key={idx} onClick={() => { setLightboxIndex(idx); setLightboxOpen(true); }} className="block rounded overflow-hidden" aria-label={`Open portfolio image ${idx + 1}`}>
                     <img src={url} alt={`portfolio-${idx}`} className="w-full h-28 object-cover" />
                   </button>
@@ -197,13 +216,10 @@ export default function ApplicationDetailPage({ params }: { params: { applicatio
           </div>
         </aside>
       </div>
-        <LightboxViewer images={detail.portfolio} initialIndex={lightboxIndex} open={lightboxOpen} onClose={() => setLightboxOpen(false)} />
+        <LightboxViewer images={portfolio} initialIndex={lightboxIndex} open={lightboxOpen} onClose={() => setLightboxOpen(false)} />
 
         <ApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={detail.preferredZones} defaultCategories={detail.serviceCategories} onApprove={async ({ password, assignedZones: z, assignedCategories: c }) => {
-          setPassword(password);
-          setAssignedZones(z);
-          setAssignedCategories(c);
-          await handleApprove();
+          await handleApprove({ password, assignedZones: z, assignedCategories: c });
         }} />
 
         <ConfirmDialog open={confirmOpen} title="Request Changes" description="Send a request for changes to the applicant." onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' }); }} />

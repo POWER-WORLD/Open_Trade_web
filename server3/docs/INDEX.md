@@ -11,7 +11,7 @@ This project successfully implements a unified workforce control plane that conn
 ## 📚 Documentation Files
 
 ### Getting Started
-1. **[QUICK_START.md](./QUICK_START.md)** - 30-second setup guide
+1. **[QUICK_START.md](../../QUICK_START.md)** - 30-second setup guide
    - Start all four services
    - Test flow from application → approval → login
    - Troubleshooting quick reference
@@ -25,7 +25,7 @@ This project successfully implements a unified workforce control plane that conn
    - Testing checklist with step-by-step procedures
 
 ### Session Work
-3. **[SESSION_COMPLETION_SUMMARY.md](./SESSION_COMPLETION_SUMMARY.md)** - What was built
+3. **[SESSION_COMPLETION_SUMMARY.md](../../SESSION_COMPLETION_SUMMARY.md)** - What was built
    - Overview of implementation
    - Files created vs. modified
    - Key technical decisions
@@ -316,4 +316,4 @@ ADMIN_SECRET_KEY=workforce-control-secret-key-2024
 **Code Quality:** 0 Errors, 100% Type Safe
 **Backward Compatibility:** Yes
 
-Start with **[QUICK_START.md](./QUICK_START.md)** → then read **[INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md)** for details.
+Start with **[QUICK_START.md](../../QUICK_START.md)** → then read **[INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md)** for details.

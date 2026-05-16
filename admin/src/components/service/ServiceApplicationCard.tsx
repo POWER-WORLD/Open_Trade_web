@@ -11,8 +11,8 @@ interface Props {
   email: string;
   city: string;
   state: string;
-  serviceCategories: string[];
-  experienceYears: number;
+  serviceCategories?: string[];
+  experienceYears?: number;
   submittedAt: string;
   status: string;
 }
@@ -24,11 +24,13 @@ export function ServiceApplicationCard({
   email,
   city,
   state,
-  serviceCategories,
-  experienceYears,
+  serviceCategories = [],
+  experienceYears = 0,
   submittedAt,
   status,
 }: Props) {
+  const categories = Array.isArray(serviceCategories) ? serviceCategories.filter(Boolean) : [];
+
   return (
     <Link href={`/service/pending-applications/${applicationId}`}>
       <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-all cursor-pointer">
@@ -64,7 +66,10 @@ export function ServiceApplicationCard({
             <Calendar className="w-3.5 h-3.5" />
             {new Date(submittedAt).toLocaleDateString()}
           </div>
-          <div className="text-slate-300 text-xs">{serviceCategories.join(', ')}</div>
+          <div className="text-slate-300 text-xs text-right max-w-[60%] truncate">
+            {categories.length > 0 ? categories.join(', ') : 'Service categories pending'}
+            {experienceYears > 0 ? ` • ${experienceYears} yrs` : ''}
+          </div>
         </div>
       </div>
     </Link>

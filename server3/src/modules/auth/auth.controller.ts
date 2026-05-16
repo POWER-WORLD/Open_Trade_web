@@ -8,7 +8,8 @@ import { loginSchema, publicLoginSchema } from './auth.schema';
 export async function publicLoginController(req: Request, res: Response, next: NextFunction) {
   try {
     const payload = publicLoginSchema.parse(req.body);
-    const user = await authService.authenticateAny(payload.employee_id, payload.password);
+    const identifier = payload.employee_id ?? payload.email ?? '';
+    const user = await authService.authenticateAny(identifier, payload.password);
     const token = authService.issueToken(user);
 
     sendSuccess(res, 200, 'Login successful.', {

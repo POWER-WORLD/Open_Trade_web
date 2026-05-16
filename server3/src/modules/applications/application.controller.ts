@@ -6,10 +6,18 @@ import { applicationStatusQuerySchema, deliveryApplicationSchema, serviceExecuto
 
 export async function submitDeliveryApplicationController(req: Request, res: Response, next: NextFunction) {
   try {
+    const timestamp = new Date().toISOString();
+    console.log(`[submitDeliveryApplicationController] ${timestamp} | Delivery application submission request received`);
+    console.log('[submitDeliveryApplicationController] Email:', req.body?.email);
+    console.log('[submitDeliveryApplicationController] Uploads count:', req.body?.uploads?.length || 0);
+    
     const payload = deliveryApplicationSchema.parse(req.body);
     const result = await applicationService.submitDeliveryApplication(payload);
+    
+    console.log(`[submitDeliveryApplicationController] ${timestamp} | Delivery application submitted successfully. ID:`, result.applicationNumber);
     sendSuccess(res, 201, 'Application submitted.', result);
   } catch (error) {
+    console.error('[submitDeliveryApplicationController] Error:', error);
     next(error);
   }
 }

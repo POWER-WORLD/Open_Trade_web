@@ -8,6 +8,7 @@ import type {
   ApplicationUploadManifest
 } from "@/types/application";
 import { apiRequest } from "@/services/http";
+import { fromApiRole } from "@/features/auth/roles";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -42,6 +43,10 @@ export function serializeApplicationFiles(documents: Array<{ type: ApplicationUp
 
 export async function submitApplication(role: ApplicationRole, draft: DeliveryApplicationDraft | ServiceExecutorApplicationDraft, uploads: ApplicationUploadManifest[]) {
   const endpoint = role === "delivery-agent" ? "/applications/delivery-agent" : "/applications/service-executor";
+  console.log('[submitApplication] Starting API call to:', endpoint);
+  console.log('[submitApplication] Role:', role);
+  console.log('[submitApplication] Uploads count:', uploads.length);
+  
   const response = await apiRequest<ApiResponse<ApplicationSubmissionResult>>(endpoint, {
     method: "POST",
     body: JSON.stringify({
@@ -49,7 +54,8 @@ export async function submitApplication(role: ApplicationRole, draft: DeliveryAp
       uploads
     })
   });
-
+  
+  console.log('[submitApplication] API response received:', response.data);
   return response.data;
 }
 
@@ -66,13 +72,41 @@ export async function trackApplicationStatus(params: { applicationNumber?: strin
     `/applications/status${query.toString() ? `?${query.toString()}` : ""}`
   );
 
-  return response.data;
+  // Normalize API response (snake_case) to frontend types (camelCase)
+  const d: any = response.data;
+
+  const mapped = {
+    applicationNumber: d.application_number ?? d.applicationNumber,
+    role: typeof d.role === "string" && (d.role.includes("_") || d.role === "delivery_person" || d.role === "service_operator") ? fromApiRole(d.role) : d.role,
+    fullName: d.full_name ?? d.fullName,
+    phone: d.phone,
+    email: d.email,
+    status: d.status,
+    employeeId: d.employee_id ?? d.employeeId ?? null,
+    activatedAt: d.activated_at ?? d.activatedAt ?? null,
+    temporaryPassword: d.temporary_password ?? d.temporaryPassword ?? null,
+    rejectedReason: d.rejected_reason ?? d.rejectedReason ?? null,
+    logs: Array.isArray(d.logs)
+      ? d.logs.map((log: any) => ({
+          status: log.status,
+          label: log.label,
+          note: log.note ?? log.note,
+          createdAt: log.created_at ?? log.createdAt
+        }))
+      : []
+  } as ApplicationStatusResult;
+
+  return mapped;
 }
 
 export async function loginEmployee(payload: { employeeId: string; password: string }) {
+  const identifier = payload.employeeId.trim();
   const response = await apiRequest<ApiResponse<ApplicationLoginResult>>("/auth/login", {
     method: "POST",
-    body: JSON.stringify({ employee_id: payload.employeeId, password: payload.password })
+    body: JSON.stringify({
+      ...(identifier.includes("@") ? { email: identifier } : { employee_id: identifier }),
+      password: payload.password
+    })
   });
 
   return response.data;

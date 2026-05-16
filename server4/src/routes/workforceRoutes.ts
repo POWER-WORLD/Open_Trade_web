@@ -56,7 +56,17 @@ function normalizeList(value: unknown) {
   return [];
 }
 
+function normalizeObject(value: unknown) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+
+  return {};
+}
+
 function publicApplication(document: any) {
+  const draft = normalizeObject(document.draft);
+
   return {
     applicationId: String(document.applicationId || document.applicationNumber || document._id),
     role: document.role,
@@ -73,6 +83,13 @@ function publicApplication(document: any) {
     activatedAt: document.activatedAt ?? null,
     rejectionReason: document.rejectionReason ?? null,
     reviewNotes: document.reviewNotes ?? null,
+    serviceCategories: normalizeList(document.serviceCategories ?? draft.serviceCategories),
+    experienceYears: Number(document.experienceYears ?? draft.experienceYears ?? 0),
+    certifications: Array.isArray(document.certifications) ? document.certifications : Array.isArray(draft.certifications) ? draft.certifications : [],
+    documents: Array.isArray(document.documents) ? document.documents : Array.isArray(draft.documents) ? draft.documents : [],
+    portfolio: Array.isArray(document.portfolio) ? document.portfolio : Array.isArray(draft.portfolio) ? draft.portfolio : [],
+    emergencyContact: document.emergencyContact ?? draft.emergencyContact ?? null,
+    preferredZones: normalizeList(document.preferredZones ?? draft.preferredZones),
     uploads: Array.isArray(document.uploads) ? document.uploads : [],
     submittedAt: String(document.submittedAt || document.createdAt || new Date().toISOString()),
     updatedAt: String(document.updatedAt || document.submittedAt || new Date().toISOString()),
@@ -217,6 +234,8 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     city: application.city,
     state: application.state,
     status: 'active',
+    // store the hashed password in Mongo so other services (auth) can verify
+    passwordHash: hashedPassword,
     accountActivatedAt: now,
     lastLoginAt: null,
     online: false,
@@ -240,6 +259,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
       status: 'approved',
       employeeId,
       activatedAt: now,
+      temporaryPassword: tempPassword,
       reviewNotes: String(body.reviewNotes || body.notes || ''),
       updatedAt: now,
     },

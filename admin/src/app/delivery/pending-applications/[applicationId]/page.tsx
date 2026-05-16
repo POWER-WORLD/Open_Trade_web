@@ -38,7 +38,9 @@ interface ApplicationDetail {
     url: string;
   }>;
   submittedAt: string;
+  draft?: (Partial<Omit<ApplicationDetail, 'draft'>> & Record<string, unknown>);
 }
+
 
 export default function ApplicationDetailPage({
   params,
@@ -57,7 +59,8 @@ export default function ApplicationDetailPage({
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  
+  const [approvalResult, setApprovalResult] = useState<{ employeeId: string; temporaryPassword: string } | null>(null);
+
 
   // Form states
   const [approvalData, setApprovalData] = useState({
@@ -75,6 +78,23 @@ export default function ApplicationDetailPage({
   const regions = ['North', 'South', 'East', 'West', 'Central', 'Northeast', 'Northwest'];
   const documentTypes = ['profile_photo', 'government_id', 'driving_license'];
 
+  const toArray = (v: any): string[] => {
+    if (!v) return [];
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'string') return v.split(/[;,\s]+/).map((s) => s.trim()).filter(Boolean);
+    return [];
+  };
+
+  const copyText = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      (window as any).__PUSH_TOAST?.({ title: 'Copied', description: 'Temporary password copied to clipboard.', kind: 'success' });
+    } catch (error) {
+      console.error('Failed to copy text:', error);
+      (window as any).__PUSH_TOAST?.({ title: 'Copy failed', description: 'Copy the password manually.', kind: 'error' });
+    }
+  };
+
   useEffect(() => {
     (async () => {
       const { applicationId: id } = await params;
@@ -90,7 +110,8 @@ export default function ApplicationDetailPage({
       const data = await response.json();
 
       if (data.success) {
-        setApplication(data.data);
+        // backend returns { data: { application: { ... } } }
+        setApplication(data.data?.application || data.data);
       }
     } catch (error) {
       console.error('Failed to fetch application:', error);
@@ -99,13 +120,22 @@ export default function ApplicationDetailPage({
     }
   };
 
-  const handleApprove = async () => {
-    if (!approvalData.password || approvalData.password !== approvalData.confirmPassword) {
+  const handleApprove = async (override?: { password?: string; assignedRegions?: string[]; reviewNotes?: string }) => {
+    const password = override?.password ?? approvalData.password;
+    const assignedRegions = override?.assignedRegions ?? approvalData.assignedRegions;
+    const reviewNotes = override?.reviewNotes ?? approvalData.reviewNotes;
+
+    if (!password) {
+      alert('Please provide a temporary password');
+      return;
+    }
+
+    if (!override?.password && password !== approvalData.confirmPassword) {
       alert('Passwords do not match');
       return;
     }
 
-    if (approvalData.assignedRegions.length === 0) {
+    if (assignedRegions.length === 0) {
       alert('Please select at least one region');
       return;
     }
@@ -116,17 +146,26 @@ export default function ApplicationDetailPage({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          password: approvalData.password,
-          assignedRegions: approvalData.assignedRegions,
-          reviewNotes: approvalData.reviewNotes,
+          password,
+          assignedRegions,
+          reviewNotes,
         }),
       });
 
       const data = await response.json();
 
       if (data.success) {
-        (window as any).__PUSH_TOAST?.({ title: 'Approved', description: `Employee ID: ${data.data.employeeId}`, kind: 'success' });
-        router.push('/delivery/pending-applications');
+        setApprovalResult({
+          employeeId: data.data.employeeId,
+          temporaryPassword: data.data.temporaryPassword,
+        });
+        (window as any).__PUSH_TOAST?.({
+          title: 'Approved',
+          description: `Employee ID: ${data.data.employeeId} | Temp password: ${data.data.temporaryPassword}`,
+          kind: 'success',
+        });
+        setShowApprovalForm(false);
+        setApprovalOpen(false);
       } else {
         (window as any).__PUSH_TOAST?.({ title: 'Approval failed', description: data.message || 'Unknown', kind: 'error' });
       }
@@ -190,406 +229,436 @@ export default function ApplicationDetailPage({
   return (
     <ToastProvider>
       <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link
-          href="/delivery/pending-applications"
-          className="p-2 hover:bg-slate-800/50 rounded-lg transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h1 className="text-3xl font-bold text-slate-100">Application Review</h1>
-          <p className="text-slate-400 mt-1">ID: {application.applicationId}</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Personal Information */}
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-              <User className="w-5 h-5 text-indigo-400" />
-              Personal Information
-            </h2>
-            <div className="grid grid-cols-2 gap-4">
+        {approvalResult ? (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <p className="text-slate-400 text-sm">Full Name</p>
-                <p className="text-slate-100 font-medium mt-1">{application.fullName}</p>
+                <p className="font-semibold">Delivery agent approved</p>
+                <p className="mt-1 text-emerald-100/90">Employee ID: {approvalResult.employeeId}</p>
+                <p className="mt-1 text-emerald-100/90">Temporary password: {approvalResult.temporaryPassword}</p>
               </div>
-              <div>
-                <p className="text-slate-400 text-sm">Phone</p>
-                <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-slate-500" />
-                  {application.phone}
-                </p>
-              </div>
-              <div className="col-span-2">
-                <p className="text-slate-400 text-sm">Email</p>
-                <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-slate-500" />
-                  {application.email}
-                </p>
-              </div>
-              <div className="col-span-2">
-                <p className="text-slate-400 text-sm">Address</p>
-                <p className="text-slate-100 font-medium mt-1">{application.address}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Address Information */}
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-indigo-400" />
-              Address Information
-            </h2>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-slate-400 text-sm">City</p>
-                <p className="text-slate-100 font-medium mt-1">{application.city}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-sm">State</p>
-                <p className="text-slate-100 font-medium mt-1">{application.state}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-sm">Country</p>
-                <p className="text-slate-100 font-medium mt-1">{application.country}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-sm">Pincode</p>
-                <p className="text-slate-100 font-medium mt-1">{application.pincode}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Vehicle Details */}
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-              <Truck className="w-5 h-5 text-indigo-400" />
-              Vehicle Details
-            </h2>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-slate-400 text-sm">Vehicle Type</p>
-                <p className="text-slate-100 font-medium mt-1 capitalize">{application.vehicleType}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-sm">Vehicle Number</p>
-                <p className="text-slate-100 font-medium mt-1">{application.vehicleNumber}</p>
-              </div>
-              {application.vehicleModel && (
-                <div className="col-span-2">
-                  <p className="text-slate-400 text-sm">Vehicle Model</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.vehicleModel}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Delivery Experience */}
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-indigo-400" />
-              Delivery Experience & Preferences
-            </h2>
-            <div className="space-y-4">
-              <div>
-                <p className="text-slate-400 text-sm">Previous Delivery Experience</p>
-                <p className="text-slate-100 font-medium mt-1">{application.previousDeliveryExperience}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 text-sm">Preferred Delivery Zones</p>
-<div className="flex flex-wrap gap-2 mt-2">
-  {application?.preferredDeliveryZones && application.preferredDeliveryZones.length > 0 ? (
-    application.preferredDeliveryZones.map((zone) => (
-      <span key={zone} className="px-3 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-sm border border-indigo-500/30">
-        {zone}
-      </span>
-    ))
-  ) : (
-    <span className="text-slate-400 text-sm italic">Not provided</span>
-  )}
-</div>
-              </div>
-              <div>
-                <p className="text-slate-400 text-sm">Language Preferences</p>
-<div className="flex flex-wrap gap-2 mt-2">
-  {application?.languagePreferences && application.languagePreferences.length > 0 ? (
-    application.languagePreferences.map((lang) => (
-      <span key={lang} className="px-3 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm border border-purple-500/30">
-        {lang}
-      </span>
-    ))
-  ) : (
-    <span className="text-slate-400 text-sm italic">Not provided</span>
-  )}
-</div>
-
-              </div>
-              <div>
-                <p className="text-slate-400 text-sm">Availability</p>
-                <p className="text-slate-100 font-medium mt-1 capitalize">{application.availability}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Emergency Contact */}
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-              <Heart className="w-5 h-5 text-indigo-400" />
-              Emergency Contact
-            </h2>
-            <p className="text-slate-100 font-medium">{application.emergencyContact}</p>
-          </div>
-
-          {/* Documents */}
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-              <Files className="w-5 h-5 text-indigo-400" />
-              Uploaded Documents
-            </h2>
-            <div className="space-y-3">
-{!application?.uploads || application.uploads.length === 0 ? (
-  <p className="text-slate-400">No documents uploaded</p>
-) : (
-                application.uploads.map((upload, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 bg-slate-700/30 rounded-lg border border-slate-600/50">
-                    <div className="flex items-center gap-3">
-                      <FileText className="w-4 h-4 text-indigo-400" />
-                      <span className="text-slate-300 font-medium">{upload.fileName}</span>
-                      <span className="text-xs text-slate-500 capitalize">({upload.type})</span>
-                    </div>
-                    <button onClick={() => { setLightboxIndex(0); setLightboxOpen(true); }} className="text-indigo-400 hover:text-indigo-300 text-sm font-medium" aria-label={`Open ${upload.fileName}`}>
-                      View
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Sidebar - Actions */}
-        <div className="space-y-4">
-          {/* Approval Form */}
-          {!showRejectionForm && (
-            <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/30 rounded-xl p-6 space-y-4">
-              <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                Approve Application
-              </h3>
-
-              {!showApprovalForm ? (
-                <div className="flex gap-2">
-                  <button onClick={() => setApprovalOpen(true)} className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium">Open Approve Modal</button>
-                  <button onClick={() => setShowApprovalForm(true)} className="flex-1 px-4 py-2.5 bg-slate-700 text-slate-200 rounded-lg">Inline Form</button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-2">
-                      Assigned Regions
-                    </label>
-                    <div className="space-y-2">
-                      {regions.map(region => (
-                        <label key={region} className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={approvalData.assignedRegions.includes(region)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setApprovalData({
-                                  ...approvalData,
-                                  assignedRegions: [...approvalData.assignedRegions, region],
-                                });
-                              } else {
-                                setApprovalData({
-                                  ...approvalData,
-                                  assignedRegions: approvalData.assignedRegions.filter(r => r !== region),
-                                });
-                              }
-                            }}
-                            className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-indigo-600 cursor-pointer"
-                          />
-                          <span className="text-slate-300">{region}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-2">
-                      Password
-                    </label>
-                    <input
-                      type="password"
-                      value={approvalData.password}
-                      onChange={(e) => setApprovalData({ ...approvalData, password: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50"
-                      placeholder="Set agent password"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-2">
-                      Confirm Password
-                    </label>
-                    <input
-                      type="password"
-                      value={approvalData.confirmPassword}
-                      onChange={(e) => setApprovalData({ ...approvalData, confirmPassword: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50"
-                      placeholder="Confirm password"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-2">
-                      Review Notes (Optional)
-                    </label>
-                    <textarea
-                      value={approvalData.reviewNotes}
-                      onChange={(e) => setApprovalData({ ...approvalData, reviewNotes: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50 text-sm"
-                      rows={3}
-                      placeholder="Add any notes..."
-                    ></textarea>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleApprove}
-                      disabled={approving}
-                      className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
-                    >
-                      {approving ? 'Approving...' : 'Confirm Approval'}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowApprovalForm(false);
-                        setApprovalData({ password: '', confirmPassword: '', assignedRegions: [], reviewNotes: '' });
-                      }}
-                      className="flex-1 px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium transition-colors"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Rejection Form */}
-          {!showApprovalForm && (
-            <div className="bg-gradient-to-br from-red-500/10 to-rose-500/10 border border-red-500/30 rounded-xl p-6 space-y-4">
-              <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-                <div className="w-2 h-2 bg-red-500 rounded-full"></div>
-                Reject Application
-              </h3>
-
-              {!showRejectionForm ? (
+              <div className="flex flex-wrap gap-2">
                 <button
-                  onClick={() => setShowRejectionForm(true)}
-                  className="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
+                  type="button"
+                  onClick={() => void copyText(approvalResult.temporaryPassword)}
+                  className="rounded-lg border border-emerald-400/40 px-3 py-2 font-medium text-emerald-50 hover:bg-emerald-400/10"
                 >
-                  Reject Application
+                  Copy password
                 </button>
-              ) : (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-2">
-                      Rejection Reason *
-                    </label>
-                    <textarea
-                      value={rejectionData.reason}
-                      onChange={(e) => setRejectionData({ ...rejectionData, reason: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                      rows={4}
-                      placeholder="Explain why application is being rejected..."
-                    ></textarea>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-2">
-                      Request Resubmission For
-                    </label>
-                    <div className="space-y-2">
-                      {documentTypes.map(doc => (
-                        <label key={doc} className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={rejectionData.resubmissionRequiredFor.includes(doc)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setRejectionData({
-                                  ...rejectionData,
-                                  resubmissionRequiredFor: [...rejectionData.resubmissionRequiredFor, doc],
-                                });
-                              } else {
-                                setRejectionData({
-                                  ...rejectionData,
-                                  resubmissionRequiredFor: rejectionData.resubmissionRequiredFor.filter(d => d !== doc),
-                                });
-                              }
-                            }}
-                            className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-red-600 cursor-pointer"
-                          />
-                          <span className="text-slate-300 capitalize">{doc.replace('_', ' ')}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleReject}
-                      disabled={rejecting}
-                      className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
-                    >
-                      {rejecting ? 'Rejecting...' : 'Confirm Rejection'}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowRejectionForm(false);
-                        setRejectionData({ reason: '', resubmissionRequiredFor: [] });
-                      }}
-                      className="flex-1 px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium transition-colors"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => router.push('/delivery/pending-applications')}
+                  className="rounded-lg bg-emerald-500 px-3 py-2 font-medium text-white hover:bg-emerald-400"
+                >
+                  Back to applications
+                </button>
+              </div>
             </div>
-          )}
+          </div>
+        ) : null}
 
-          {/* Info Card */}
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
-            <p className="text-xs text-slate-400">
-              <strong>Application Date:</strong> {new Date(application.submittedAt).toLocaleDateString()}
-            </p>
+        {/* Header */}
+        <div className="flex items-center gap-4">
+          <Link
+            href="/delivery/pending-applications"
+            className="p-2 hover:bg-slate-800/50 rounded-lg transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold text-slate-100">Application Review</h1>
+            <p className="text-slate-400 mt-1">ID: {application.applicationId}</p>
           </div>
         </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Main Content */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Personal Information */}
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
+              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
+                <User className="w-5 h-5 text-indigo-400" />
+                Personal Information
+              </h2>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-slate-400 text-sm">Full Name</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.fullName || application.draft?.fullName}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">Phone</p>
+                  <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
+                    <Phone className="w-4 h-4 text-slate-500" />
+                    {application.phone || application.draft?.phone}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-slate-400 text-sm">Email</p>
+                  <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-slate-500" />
+                    {application.email || application.draft?.email}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-slate-400 text-sm">Address</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.address || application.draft?.address}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Address Information */}
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
+              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-indigo-400" />
+                Address Information
+              </h2>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-slate-400 text-sm">City</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.city || application.draft?.city}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">State</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.state || application.draft?.state}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">Country</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.country || application.draft?.country}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">Pincode</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.pincode || application.draft?.pincode}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Vehicle Details */}
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
+              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
+                <Truck className="w-5 h-5 text-indigo-400" />
+                Vehicle Details
+              </h2>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-slate-400 text-sm">Vehicle Type</p>
+                  <p className="text-slate-100 font-medium mt-1 capitalize">{application.vehicleType || application.draft?.vehicleType}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">Vehicle Number</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.vehicleNumber || application.draft?.vehicleNumber}</p>
+                </div>
+                {(application.vehicleModel || application.draft?.vehicleModel) && (
+                  <div className="col-span-2">
+                    <p className="text-slate-400 text-sm">Vehicle Model</p>
+                    <p className="text-slate-100 font-medium mt-1">{application.vehicleModel || application.draft?.vehicleModel}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Delivery Experience */}
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
+              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-indigo-400" />
+                Delivery Experience & Preferences
+              </h2>
+              <div className="space-y-4">
+                <div>
+                  <p className="text-slate-400 text-sm">Previous Delivery Experience</p>
+                  <p className="text-slate-100 font-medium mt-1">{String(application.previousDeliveryExperience || application.draft?.previousDeliveryExperience || application.draft?.experience || '')}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">Preferred Delivery Zones</p>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones ).length > 0 ? (
+                      toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones || application.draft?.assignedRegions).map((zone) => (
+                        <span key={zone} className="px-3 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-sm border border-indigo-500/30">
+                          {zone}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-slate-400 text-sm italic">Not provided</span>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">Language Preferences</p>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {toArray(application.languagePreferences || application.draft?.languagePreferences).length > 0 ? (
+                      toArray(application.languagePreferences || application.draft?.languagePreferences).map((lang) => (
+                        <span key={lang} className="px-3 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm border border-purple-500/30">
+                          {lang}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-slate-400 text-sm italic">Not provided</span>
+                    )}
+                  </div>
+
+                </div>
+                <div>
+                  <p className="text-slate-400 text-sm">Availability</p>
+                  <p className="text-slate-100 font-medium mt-1 capitalize">{application.availability || application.draft?.availability}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Emergency Contact */}
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
+              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
+                <Heart className="w-5 h-5 text-indigo-400" />
+                Emergency Contact
+              </h2>
+              <p className="text-slate-100 font-medium">{application.emergencyContact || application.draft?.emergencyContact}</p>
+            </div>
+
+            {/* Documents */}
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
+              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
+                <Files className="w-5 h-5 text-indigo-400" />
+                Uploaded Documents
+              </h2>
+              <div className="space-y-3">
+                {!application?.uploads || application.uploads.length === 0 ? (
+                  <p className="text-slate-400">No documents uploaded</p>
+                ) : (
+                  application.uploads.map((upload, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-3 bg-slate-700/30 rounded-lg border border-slate-600/50">
+                      <div className="flex items-center gap-3">
+                        <FileText className="w-4 h-4 text-indigo-400" />
+                        <span className="text-slate-300 font-medium">{upload.fileName}</span>
+                        <span className="text-xs text-slate-500 capitalize">({upload.type})</span>
+                      </div>
+                      <button onClick={() => { setLightboxIndex(idx); setLightboxOpen(true); }} className="text-indigo-400 hover:text-indigo-300 text-sm font-medium" aria-label={`Open ${upload.fileName}`}>
+                        View
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Sidebar - Actions */}
+          <div className="space-y-4">
+            {/* Approval Form */}
+            {!showRejectionForm && (
+              <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/30 rounded-xl p-6 space-y-4">
+                <h3 className="font-semibold text-slate-100 flex items-center gap-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  Approve Application
+                </h3>
+
+                {!showApprovalForm ? (
+                  <div className="flex gap-2">
+                    <button onClick={() => setApprovalOpen(true)} className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium">Open Approve Modal</button>
+                    <button onClick={() => setShowApprovalForm(true)} className="flex-1 px-4 py-2.5 bg-slate-700 text-slate-200 rounded-lg">Inline Form</button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                        Assigned Regions
+                      </label>
+                      <div className="space-y-2">
+                        {regions.map(region => (
+                          <label key={region} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={approvalData.assignedRegions.includes(region)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setApprovalData({
+                                    ...approvalData,
+                                    assignedRegions: [...approvalData.assignedRegions, region],
+                                  });
+                                } else {
+                                  setApprovalData({
+                                    ...approvalData,
+                                    assignedRegions: approvalData.assignedRegions.filter(r => r !== region),
+                                  });
+                                }
+                              }}
+                              className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-indigo-600 cursor-pointer"
+                            />
+                            <span className="text-slate-300">{region}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                        Password
+                      </label>
+                      <input
+                        type="password"
+                        value={approvalData.password}
+                        onChange={(e) => setApprovalData({ ...approvalData, password: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50"
+                        placeholder="Set agent password"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                        Confirm Password
+                      </label>
+                      <input
+                        type="password"
+                        value={approvalData.confirmPassword}
+                        onChange={(e) => setApprovalData({ ...approvalData, confirmPassword: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50"
+                        placeholder="Confirm password"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                        Review Notes (Optional)
+                      </label>
+                      <textarea
+                        value={approvalData.reviewNotes}
+                        onChange={(e) => setApprovalData({ ...approvalData, reviewNotes: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50 text-sm"
+                        rows={3}
+                        placeholder="Add any notes..."
+                      ></textarea>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => void handleApprove()}
+                        disabled={approving}
+                        className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+                      >
+                        {approving ? 'Approving...' : 'Confirm Approval'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowApprovalForm(false);
+                          setApprovalData({ password: '', confirmPassword: '', assignedRegions: [], reviewNotes: '' });
+                        }}
+                        className="flex-1 px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Rejection Form */}
+            {!showApprovalForm && (
+              <div className="bg-gradient-to-br from-red-500/10 to-rose-500/10 border border-red-500/30 rounded-xl p-6 space-y-4">
+                <h3 className="font-semibold text-slate-100 flex items-center gap-2">
+                  <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+                  Reject Application
+                </h3>
+
+                {!showRejectionForm ? (
+                  <button
+                    onClick={() => setShowRejectionForm(true)}
+                    className="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
+                  >
+                    Reject Application
+                  </button>
+                ) : (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                        Rejection Reason *
+                      </label>
+                      <textarea
+                        value={rejectionData.reason}
+                        onChange={(e) => setRejectionData({ ...rejectionData, reason: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-500/50"
+                        rows={4}
+                        placeholder="Explain why application is being rejected..."
+                      ></textarea>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                        Request Resubmission For
+                      </label>
+                      <div className="space-y-2">
+                        {documentTypes.map(doc => (
+                          <label key={doc} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={rejectionData.resubmissionRequiredFor.includes(doc)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setRejectionData({
+                                    ...rejectionData,
+                                    resubmissionRequiredFor: [...rejectionData.resubmissionRequiredFor, doc],
+                                  });
+                                } else {
+                                  setRejectionData({
+                                    ...rejectionData,
+                                    resubmissionRequiredFor: rejectionData.resubmissionRequiredFor.filter(d => d !== doc),
+                                  });
+                                }
+                              }}
+                              className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-red-600 cursor-pointer"
+                            />
+                            <span className="text-slate-300 capitalize">{doc.replace('_', ' ')}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={handleReject}
+                        disabled={rejecting}
+                        className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+                      >
+                        {rejecting ? 'Rejecting...' : 'Confirm Rejection'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowRejectionForm(false);
+                          setRejectionData({ reason: '', resubmissionRequiredFor: [] });
+                        }}
+                        className="flex-1 px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Info Card */}
+            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+              <p className="text-xs text-slate-400">
+                <strong>Application Date:</strong> {new Date(application.submittedAt).toLocaleDateString()}
+              </p>
+            </div>
+          </div>
+        </div>
+        <LightboxViewer
+          images={(application?.uploads || []).map(u => u.url)}
+          initialIndex={lightboxIndex}
+          open={lightboxOpen}
+          onClose={() => setLightboxOpen(false)}
+        />
+
+        <ApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones || application.draft?.assignedRegions)} defaultCategories={[]} onApprove={async ({ password, assignedZones: z }) => {
+          await handleApprove({
+            password,
+            assignedRegions: z,
+            reviewNotes: approvalData.reviewNotes,
+          });
+        }} />
+
+        <ConfirmDialog open={confirmOpen} title="Request Changes" description="Send a request for changes to the applicant." onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' }); }} />
+
       </div>
-<LightboxViewer 
-  images={(application?.uploads || []).map(u => u.url)} 
-  initialIndex={lightboxIndex} 
-  open={lightboxOpen} 
-  onClose={() => setLightboxOpen(false)} 
-/>
-
-      <ApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={application.preferredDeliveryZones} defaultCategories={[]} onApprove={async ({ password, assignedZones: z, assignedCategories: c }) => {
-        setApprovalData({ ...approvalData, password });
-        setApprovalData({ ...approvalData, assignedRegions: z.length ? z : approvalData.assignedRegions });
-        await handleApprove();
-      }} />
-
-      <ConfirmDialog open={confirmOpen} title="Request Changes" description="Send a request for changes to the applicant." onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' }); }} />
-
-    </div>
     </ToastProvider>
   );
 }

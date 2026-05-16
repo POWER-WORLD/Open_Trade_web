@@ -88,6 +88,7 @@ export interface ApplicationStatusResult {
   status: ApplicationStatus;
   employeeId?: string | null;
   activatedAt?: string | null;
+  temporaryPassword?: string | null;
   rejectedReason?: string | null;
   logs: ApplicationStatusLog[];
 }

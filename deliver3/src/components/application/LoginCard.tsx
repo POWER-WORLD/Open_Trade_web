@@ -75,11 +75,11 @@ export default function LoginCard({ onSuccess }: LoginCardProps) {
         ) : null}
 
         <div>
-          <label className="text-xs uppercase tracking-[0.24em] text-slate-500">Employee ID</label>
+          <label className="text-xs uppercase tracking-[0.24em] text-slate-500">Employee ID or Email</label>
           <Input
             value={employeeId}
             onChange={(event) => setEmployeeId(event.target.value)}
-            placeholder="OT-EMP-204"
+            placeholder="DLV-2026-0001 or name@example.com"
             className="mt-2"
             required
           />

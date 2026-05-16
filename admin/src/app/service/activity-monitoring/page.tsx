@@ -233,6 +233,13 @@ export default function ServiceActivityMonitoringPage() {
           </button>
         </div>
       )}
+
+      {/* Info */}
+      <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
+        <p className="text-blue-300 text-sm">
+          <strong>Auto-refresh:</strong> This page refreshes every 30 seconds to show the latest activities.
+        </p>
+      </div>
     </div>
   );
 }

@@ -86,6 +86,7 @@ export const applicationService = {
         status: String(application.status || 'pending'),
         employeeId: application.employeeId ?? null,
         activatedAt: application.activatedAt ?? null,
+        temporaryPassword: application.temporaryPassword ?? null,
         rejectedReason: application.rejectionReason ?? application.rejectedReason ?? null,
         logs: Array.isArray(application.logs) ? application.logs : [],
       };

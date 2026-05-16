@@ -364,7 +364,7 @@ Future work can easily extend this system:
 2. **Start:** 4 services (server3, server4, admin, deliver3)
 3. **Test:** 5-step integration flow
 4. **Verify:** Real API calls in DevTools
-5. **Read:** [INTEGRATION_ARCHITECTURE.md](./INTEGRATION_ARCHITECTURE.md) for details
+5. **Read:** [INTEGRATION_ARCHITECTURE.md](./server3/docs/INTEGRATION_ARCHITECTURE.md) for details
 
 ---
 

@@ -1,7 +1,12 @@
+/**
+ * Suspended Executors Management Page
+ * Manage and reactivate suspended/blocked service executors
+ */
+
 'use client';
 
-import { useEffect, useState } from 'react';
-import { RotateCcw, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { AlertCircle, RotateCcw, Trash2, Filter } from 'lucide-react';
 
 interface SuspendedExecutor {
   _id: string;
@@ -50,7 +55,9 @@ export default function SuspendedExecutorsPage() {
       const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'active' }),
+        body: JSON.stringify({
+          status: 'active',
+        }),
       });
 
       if (response.ok) {
@@ -62,34 +69,102 @@ export default function SuspendedExecutorsPage() {
     }
   };
 
+  const handleDelete = async (employeeId: string) => {
+    if (!confirm('Are you sure you want to delete this executor?')) return;
+    try {
+      const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        alert('Executor deleted successfully');
+        fetchSuspendedExecutors();
+      }
+    } catch (error) {
+      console.error('Delete error:', error);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold text-slate-100">Suspended Executors</h1>
         <p className="text-slate-400">Manage suspended and blocked service executors</p>
       </div>
 
-      <div className="flex gap-4">
+      {/* Status Filter */}
+      <div className="flex flex-wrap gap-4">
         <button
           onClick={() => setFilterStatus('suspended')}
-          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${filterStatus === 'suspended' ? 'bg-yellow-600 text-white' : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'}`}
+          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${
+            filterStatus === 'suspended'
+              ? 'bg-yellow-600 text-white'
+              : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'
+          }`}
         >
           Suspended
         </button>
         <button
           onClick={() => setFilterStatus('blocked')}
-          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${filterStatus === 'blocked' ? 'bg-red-600 text-white' : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'}`}
+          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${
+            filterStatus === 'blocked'
+              ? 'bg-red-600 text-white'
+              : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'
+          }`}
         >
           Blocked
         </button>
         <button
           onClick={() => setFilterStatus('unavailable')}
-          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${filterStatus === 'unavailable' ? 'bg-gray-600 text-white' : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'}`}
+          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${
+            filterStatus === 'unavailable'
+              ? 'bg-gray-600 text-white'
+              : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'
+          }`}
         >
           Unavailable
         </button>
       </div>
 
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-slate-400 text-sm font-medium">Total {filterStatus.charAt(0).toUpperCase() + filterStatus.slice(1)}</p>
+              <p className="text-2xl font-bold text-slate-100 mt-1">{executors.length}</p>
+            </div>
+            <AlertCircle className="w-10 h-10 text-red-500/30" />
+          </div>
+        </div>
+        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-slate-400 text-sm font-medium">Avg Completed Services</p>
+              <p className="text-2xl font-bold text-slate-100 mt-1">
+                {executors.length > 0 
+                  ? Math.round(executors.reduce((sum, e) => sum + e.completedServices, 0) / executors.length)
+                  : 0}
+              </p>
+            </div>
+            <Filter className="w-10 h-10 text-blue-500/30" />
+          </div>
+        </div>
+        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-slate-400 text-sm font-medium">Total Services</p>
+              <p className="text-2xl font-bold text-slate-100 mt-1">
+                {executors.reduce((sum, e) => sum + e.completedServices, 0)}
+              </p>
+            </div>
+            <Filter className="w-10 h-10 text-purple-500/30" />
+          </div>
+        </div>
+      </div>
+
+      {/* Executors List */}
       <div className="space-y-4">
         {loading ? (
           <div className="text-center py-12">
@@ -101,10 +176,13 @@ export default function SuspendedExecutorsPage() {
           </div>
         ) : (
           executors.map((executor) => (
-            <div key={executor._id} className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-colors">
+            <div
+              key={executor._id}
+              className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-colors"
+            >
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 <div>
-                  <p className="text-xs text-slate-400 uppercase">Executor ID</p>
+                  <p className="text-xs text-slate-400 uppercase">Employee ID</p>
                   <p className="font-semibold text-slate-100 mt-1">{executor.employeeId}</p>
                 </div>
 
@@ -125,7 +203,7 @@ export default function SuspendedExecutorsPage() {
                   <p className="text-xs text-slate-400 uppercase">Status & History</p>
                   <div className="mt-1">
                     <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold border ${
-                      filterStatus === 'suspended'
+                      filterStatus === 'suspended' 
                         ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30'
                         : filterStatus === 'blocked'
                         ? 'bg-red-500/20 text-red-300 border-red-500/30'
@@ -133,7 +211,7 @@ export default function SuspendedExecutorsPage() {
                     }`}>
                       {filterStatus.toUpperCase()}
                     </span>
-                    <p className="text-slate-400 text-xs mt-1">{executor.completedServices} completed services</p>
+                    <p className="text-slate-400 text-xs mt-1">{executor.completedServices} services</p>
                   </div>
                 </div>
 
@@ -144,6 +222,13 @@ export default function SuspendedExecutorsPage() {
                   >
                     <RotateCcw className="w-4 h-4" />
                     Reactivate
+                  </button>
+                  <button
+                    onClick={() => handleDelete(executor.employeeId)}
+                    className="flex-1 px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-lg font-medium transition-colors text-sm flex items-center justify-center gap-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete
                   </button>
                 </div>
               </div>

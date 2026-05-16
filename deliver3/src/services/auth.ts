@@ -3,9 +3,10 @@ import { apiRequest } from "@/services/http";
 import { fromApiRole, toApiRole } from "@/features/auth/roles";
 
 export async function login(payload: LoginPayload): Promise<AuthSession> {
+  const identifier = payload.employeeId.trim();
   const body = {
     ...(payload.role ? { role: toApiRole(payload.role) } : {}),
-    employee_id: payload.employeeId,
+    ...(identifier.includes("@") ? { email: identifier } : { employee_id: identifier }),
     password: payload.password
   };
 

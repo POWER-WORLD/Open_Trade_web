@@ -56,18 +56,27 @@ export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initial
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    console.log('[DeliveryAgentApplicationForm] handleSubmit called, currentStep:', currentStep);
+    
     if (currentStep < 3) {
+      console.log('[DeliveryAgentApplicationForm] Moving to next step');
       setCurrentStep((value) => value + 1);
       return;
     }
 
+    console.log('[DeliveryAgentApplicationForm] Submitting application');
     setBusy(true);
     try {
-      await onSubmit(form, [
-        { type: "profile_photo", label: "Profile photo", files: profilePhoto },
-        { type: "government_id", label: "Government ID", files: governmentId },
-        { type: "driving_license", label: "Driving license", files: drivingLicense }
-      ]);
+      const documents = [
+        { type: "profile_photo" as const, label: "Profile photo", files: profilePhoto },
+        { type: "government_id" as const, label: "Government ID", files: governmentId },
+        { type: "driving_license" as const, label: "Driving license", files: drivingLicense }
+      ];
+      console.log('[DeliveryAgentApplicationForm] Documents to upload:', documents.map(d => ({ ...d, files: d.files.length + ' files' })));
+      await onSubmit(form, documents);
+      console.log('[DeliveryAgentApplicationForm] onSubmit completed successfully');
+    } catch (error) {
+      console.error('[DeliveryAgentApplicationForm] onSubmit error:', error);
     } finally {
       setBusy(false);
     }
@@ -152,9 +161,9 @@ export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initial
               role="delivery-agent"
               draft={form}
               documents={[
-                { type: "profile_photo", label: "Profile photo", files: profilePhoto },
-                { type: "government_id", label: "Government ID", files: governmentId },
-                { type: "driving_license", label: "Driving license", files: drivingLicense }
+                { type: "profile_photo" as const, label: "Profile photo", files: profilePhoto },
+                { type: "government_id" as const, label: "Government ID", files: governmentId },
+                { type: "driving_license" as const, label: "Driving license", files: drivingLicense }
               ]}
               title="Review your delivery agent application"
               description="Double-check the details below before you send the application for admin review."

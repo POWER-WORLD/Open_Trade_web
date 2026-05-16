@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 
 import { env } from '../../config/env';
 import { queryOne } from '../../db/pool';
+import { getMongoDb } from '../../database/mongodb';
 import { AppError } from '../../utils/appError';
 import type { AuthPayload, AuthRole } from '../../types/auth';
 import { verifyPassword } from '../../utils/password';
@@ -53,6 +54,13 @@ async function findServiceOperator(identifier: string): Promise<ServiceOperatorR
      LIMIT 1`,
     [identifier],
   );
+}
+
+async function findServiceOperatorInMongo(identifier: string) {
+  const db = getMongoDb();
+  const query = { $or: [{ operatorId: identifier }, { employeeId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }] };
+  const doc = await db.collection('service_executors').findOne(query) || await db.collection('service_executors').findOne({ $or: [{ employeeId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }] });
+  return doc;
 }
 
 function getStatusError(status: string) {
@@ -111,7 +119,14 @@ export const authService = {
     if (role === 'delivery_person') {
       const record = await findDeliveryAgent(identifier);
       if (!record) {
-        throw new AppError(401, 'Invalid credentials.');
+        // Fallback: check MongoDB worker profiles created by older admin flows
+        const mongo = getMongoDb();
+        const doc = await mongo.collection('delivery_agents').findOne({ $or: [{ employeeId: identifier }, { agentId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }] });
+        if (!doc) throw new AppError(401, 'Invalid credentials.');
+        ensureActiveStatus(doc.status || 'active');
+        const okMongo = await verifyPassword(password, doc.hashedPassword || doc.passwordHash || doc.password || '');
+        if (!okMongo) throw new AppError(401, 'Invalid credentials.');
+        return toUser(role, { id: doc._id, agent_id: doc.employeeId || doc.agentId || doc.agent_id, name: doc.fullName || doc.name, email: doc.email, phone: doc.phone, password_hash: doc.hashedPassword || doc.passwordHash || '', status: doc.status || 'active' } as any);
       }
       ensureActiveStatus(record.status);
       const ok = await verifyPassword(password, record.password_hash);
@@ -123,7 +138,13 @@ export const authService = {
 
     const record = await findServiceOperator(identifier);
     if (!record) {
-      throw new AppError(401, 'Invalid credentials.');
+      // Fallback to MongoDB records (legacy admin approval path)
+      const mongoDoc = await findServiceOperatorInMongo(identifier);
+      if (!mongoDoc) throw new AppError(401, 'Invalid credentials.');
+      ensureActiveStatus(mongoDoc.status || 'active');
+      const okMongo = await verifyPassword(password, mongoDoc.hashedPassword || mongoDoc.passwordHash || mongoDoc.password || '');
+      if (!okMongo) throw new AppError(401, 'Invalid credentials.');
+      return toUser(role, { id: mongoDoc._id, operator_id: mongoDoc.employeeId || mongoDoc.operatorId || mongoDoc.operator_id, name: mongoDoc.fullName || mongoDoc.name, email: mongoDoc.email, phone: mongoDoc.phone, password_hash: mongoDoc.hashedPassword || mongoDoc.passwordHash || '', status: mongoDoc.status || 'active' } as any);
     }
     ensureActiveStatus(record.status);
     const ok = await verifyPassword(password, record.password_hash);
