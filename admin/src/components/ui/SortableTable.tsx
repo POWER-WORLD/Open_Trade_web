@@ -72,7 +72,7 @@ export function SortableTable<T>({ data, columns, rowKey, emptyState, onRowClick
               )}
             </th>
           ))}
-          {actions && <th scope="col" className="px-4 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>}
+          {actions && <th scope="col" className="px-1 py-3 text-right text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>}
         </tr>
       </thead>
       <tbody>
@@ -96,7 +96,7 @@ export function SortableTable<T>({ data, columns, rowKey, emptyState, onRowClick
                   {column.render ? column.render(row) : null}
                 </td>
               ))}
-              {actions && <td className="px-4 py-4 align-top">{actions(row)}</td>}
+              {actions && <td className="px-1 py-4 align-top flex justify-end">{actions(row)}</td>}
             </tr>
           );
         })}

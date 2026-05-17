@@ -3,7 +3,7 @@
 import { use, useState, useEffect } from 'react';
 import { ExecutorStatusBadge } from '../../../../components/service/ExecutorStatusBadge';
 import LightboxViewer from '../../../../components/ui/LightboxViewer';
-import ApprovalModal from '../../../../components/ui/ApprovalModal';
+import ServiceApprovalModal from '../../../../components/ui/ServiceApprovalModal';
 import { ToastProvider } from '../../../../components/ui/ToastProvider';
 import ConfirmDialog from '../../../../components/ui/ConfirmDialog';
 
@@ -218,7 +218,7 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ ap
       </div>
         <LightboxViewer images={portfolio} initialIndex={lightboxIndex} open={lightboxOpen} onClose={() => setLightboxOpen(false)} />
 
-        <ApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={detail.preferredZones} defaultCategories={detail.serviceCategories} onApprove={async ({ password, assignedZones: z, assignedCategories: c }) => {
+        <ServiceApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={detail.preferredZones} defaultCategories={detail.serviceCategories} onApprove={async ({ password, assignedZones: z, assignedCategories: c }) => {
           await handleApprove({ password, assignedZones: z, assignedCategories: c });
         }} />
 

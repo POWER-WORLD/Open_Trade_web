@@ -20,6 +20,11 @@ interface PendingApplication {
   previousDeliveryExperience: string;
   submittedAt: string;
   status: string;
+  draft?: {
+    vehicleType?: string;
+    previousDeliveryExperience?: string;
+    experience?: string;
+  };
 }
 
 interface ApplicationsData {
@@ -39,6 +44,11 @@ export default function PendingApplicationsPage() {
   const [filterVehicle, setFilterVehicle] = useState('');
 
   const itemsPerPage = 20;
+
+  const getVehicleType = (app: PendingApplication) => app.vehicleType || app.draft?.vehicleType || '';
+
+  const getExperience = (app: PendingApplication) =>
+    app.previousDeliveryExperience || app.draft?.previousDeliveryExperience || app.draft?.experience || '';
 
   useEffect(() => {
     fetchApplications();
@@ -205,7 +215,7 @@ export default function PendingApplicationsPage() {
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Vehicle</th>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Experience</th>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Applied</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>
+                    <th className="px-1 py-3 text-right text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -232,18 +242,18 @@ export default function PendingApplicationsPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
                           <Truck className="w-4 h-4 text-blue-400" />
-                          <span className="capitalize text-slate-300">{app.vehicleType}</span>
+                          <span className="capitalize text-slate-300">{getVehicleType(app)}</span>
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="text-slate-300">{app.previousDeliveryExperience}</span>
+                        <span className="text-slate-300">{getExperience(app)}</span>
                       </td>
                       <td className="px-6 py-4">
                         <span className="text-xs text-slate-400">
                           {new Date(app.submittedAt).toLocaleDateString()}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-1 py-4 flex justify-end">
                         <Link
                           href={`/delivery/pending-applications/${app.applicationId}`}
                           className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg transition-colors"
@@ -289,7 +299,11 @@ export default function PendingApplicationsPage() {
                     </div>
                     <div>
                       <p className="text-slate-400">Vehicle</p>
-                      <p className="text-slate-200 font-medium capitalize">{app.vehicleType}</p>
+                      <p className="text-slate-200 font-medium capitalize">{getVehicleType(app)}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400">Experience</p>
+                      <p className="text-slate-200 font-medium">{getExperience(app)}</p>
                     </div>
                   </div>
 

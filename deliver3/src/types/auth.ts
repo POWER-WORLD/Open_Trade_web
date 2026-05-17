@@ -26,7 +26,7 @@ export interface AuthSession {
 }
 
 export interface LoginPayload {
-  role?: OpsRole;
+  role: OpsRole;
   employeeId: string;
   password: string;
 }

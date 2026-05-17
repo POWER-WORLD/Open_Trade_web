@@ -5,11 +5,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, UserCheck } from "lucide-react";
 
+import RoleSelector from "@/components/auth/RoleSelector";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { loginEmployee } from "@/services/applications";
 import { setSessionCookies } from "@/lib/session";
+import type { ApplicationRole } from "@/types/application";
 
 interface LoginCardProps {
   onSuccess?: (session: { token: string; role: string; employeeId: string; status: string }) => void;
@@ -19,6 +21,7 @@ export default function LoginCard({ onSuccess }: LoginCardProps) {
   const router = useRouter();
   const [employeeId, setEmployeeId] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<ApplicationRole>("delivery-agent");
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "success">("idle");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -28,7 +31,7 @@ export default function LoginCard({ onSuccess }: LoginCardProps) {
     setMessage(null);
 
     try {
-      const result = await loginEmployee({ employeeId, password });
+      const result = await loginEmployee({ employeeId, password, role });
       setSessionCookies(result.token, result.role);
       setStatus("success");
       setMessage(`Login successful. ${result.role === "delivery-agent" ? "Delivery" : "Service"} access granted.`);
@@ -83,6 +86,16 @@ export default function LoginCard({ onSuccess }: LoginCardProps) {
             className="mt-2"
             required
           />
+        </div>
+
+        <div>
+          <label className="text-xs uppercase tracking-[0.24em] text-slate-500">Role</label>
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            Pick the account type that matches your approval before signing in.
+          </p>
+          <div className="mt-3">
+            <RoleSelector value={role} onChange={setRole} />
+          </div>
         </div>
 
         <div>

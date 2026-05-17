@@ -83,6 +83,45 @@ function buildActivityLog(
   };
 }
 
+type DeliveryApplicationRecord = DeliveryAgentApplication & {
+  draft?: Record<string, unknown>;
+};
+
+function normalizeApplication(application: DeliveryApplicationRecord): DeliveryAgentApplication {
+  const draft = application.draft ?? {};
+
+  return {
+    ...application,
+    vehicleType: application.vehicleType || String(draft.vehicleType || ''),
+    vehicleNumber: application.vehicleNumber || String(draft.vehicleNumber || ''),
+    vehicleModel: application.vehicleModel || String(draft.vehicleModel || ''),
+    previousDeliveryExperience:
+      application.previousDeliveryExperience || String(draft.previousDeliveryExperience || draft.experience || ''),
+    preferredDeliveryZones: Array.isArray(application.preferredDeliveryZones)
+      ? application.preferredDeliveryZones
+      : Array.isArray(draft.preferredDeliveryZones)
+        ? (draft.preferredDeliveryZones as string[])
+        : typeof draft.preferredDeliveryZones === 'string'
+          ? String(draft.preferredDeliveryZones).split(/[;,\n]+/).map((value) => value.trim()).filter(Boolean)
+          : [],
+    languagePreferences: Array.isArray(application.languagePreferences)
+      ? application.languagePreferences
+      : Array.isArray(draft.languagePreferences)
+        ? (draft.languagePreferences as string[])
+        : typeof draft.languagePreferences === 'string'
+          ? String(draft.languagePreferences).split(/[;,\n]+/).map((value) => value.trim()).filter(Boolean)
+          : [],
+    availability: application.availability || String(draft.availability || ''),
+    emergencyContact: application.emergencyContact || String(draft.emergencyContact || ''),
+    emergencyContactPhone: application.emergencyContactPhone || String(draft.emergencyContactPhone || ''),
+    uploads: Array.isArray(application.uploads)
+      ? application.uploads
+      : Array.isArray(draft.uploads)
+        ? (draft.uploads as DeliveryAgentApplication['uploads'])
+        : [],
+  };
+}
+
 // Pending Applications Management
 export async function getPendingApplications(
   filter?: {
@@ -102,7 +141,9 @@ export async function getPendingApplications(
 
   if (filter?.city) query.city = filter.city;
   if (filter?.state) query.state = filter.state;
-  if (filter?.vehicleType) query.vehicleType = filter.vehicleType;
+  if (filter?.vehicleType) {
+    query.$or = [{ vehicleType: filter.vehicleType }, { 'draft.vehicleType': filter.vehicleType }];
+  }
 
   const skip = filter?.skip || 0;
   const limit = filter?.limit || 20;
@@ -118,7 +159,7 @@ export async function getPendingApplications(
   ]);
 
   return {
-    applications,
+    applications: applications.map((application) => normalizeApplication(application as DeliveryApplicationRecord)),
     total,
     page: Math.floor(skip / limit) + 1,
     pages: Math.ceil(total / limit),
@@ -134,7 +175,7 @@ export async function getApplicationById(applicationId: string) {
     throw new AppError(404, 'Application not found');
   }
 
-  return application;
+  return normalizeApplication(application as DeliveryApplicationRecord);
 }
 
 export async function approveDeliveryApplication(

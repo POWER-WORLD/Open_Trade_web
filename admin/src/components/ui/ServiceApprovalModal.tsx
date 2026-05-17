@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-interface ApprovalModalProps {
+interface ServiceApprovalModalProps {
   open: boolean;
   onClose: () => void;
   onApprove: (payload: { password: string; assignedZones: string[]; assignedCategories: string[] }) => Promise<void> | void;
@@ -19,8 +19,9 @@ function passwordStrength(password: string) {
   return score; // 0-4
 }
 
-export default function ApprovalModal({ open, onClose, onApprove, defaultZones = [], defaultCategories = [] }: ApprovalModalProps) {
+export default function ServiceApprovalModal({ open, onClose, onApprove, defaultZones = [], defaultCategories = [] }: ServiceApprovalModalProps) {
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [categories, setCategories] = useState<string[]>(defaultCategories);
   const [zones, setZones] = useState<string[]>(defaultZones);
   const [submitting, setSubmitting] = useState(false);
@@ -38,6 +39,10 @@ export default function ApprovalModal({ open, onClose, onApprove, defaultZones =
 
   const toggleItem = (arr: string[], set: (s: string[]) => void, val: string) => {
     if (arr.includes(val)) set(arr.filter(a => a !== val)); else set([...arr, val]);
+  };
+
+  const canSubmit = () => {
+    return strength >= 2 && password === confirmPassword && categories.length > 0 && zones.length > 0;
   };
 
   const regions = ['North', 'South', 'East', 'West', 'Central'];
@@ -59,6 +64,11 @@ export default function ApprovalModal({ open, onClose, onApprove, defaultZones =
               <div className={`h-2 flex-1 rounded ${strength >= 1 ? 'bg-red-500' : 'bg-slate-700'}`} style={{ width: `${(strength/4)*100}%` }} />
               <div className="text-xs text-slate-400">Strength: {strength}/4</div>
             </div>
+          </div>
+
+          <div>
+            <label className="text-sm text-slate-300">Confirm Password</label>
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full mt-2 px-3 py-2 rounded bg-slate-800 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" />
           </div>
 
           <div>

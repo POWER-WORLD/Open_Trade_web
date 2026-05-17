@@ -10,7 +10,7 @@ import { ArrowLeft, FileText, User, MapPin, Truck, Phone, Mail, Heart, Trophy, F
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import LightboxViewer from '../../../../components/ui/LightboxViewer';
-import ApprovalModal from '../../../../components/ui/ApprovalModal';
+import DeliveryApprovalModal from '../../../../components/ui/DeliveryApprovalModal';
 import { ToastProvider } from '../../../../components/ui/ToastProvider';
 import ConfirmDialog from '../../../../components/ui/ConfirmDialog';
 
@@ -648,11 +648,11 @@ export default function ApplicationDetailPage({
           onClose={() => setLightboxOpen(false)}
         />
 
-        <ApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones || application.draft?.assignedRegions)} defaultCategories={[]} onApprove={async ({ password, assignedZones: z }) => {
+        <DeliveryApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultRegions={toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones || application.draft?.assignedRegions)} onApprove={async ({ password, assignedRegions: r, reviewNotes: rn }) => {
           await handleApprove({
             password,
-            assignedRegions: z,
-            reviewNotes: approvalData.reviewNotes,
+            assignedRegions: r,
+            reviewNotes: rn ?? approvalData.reviewNotes,
           });
         }} />
 

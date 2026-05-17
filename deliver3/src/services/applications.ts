@@ -8,7 +8,7 @@ import type {
   ApplicationUploadManifest
 } from "@/types/application";
 import { apiRequest } from "@/services/http";
-import { fromApiRole } from "@/features/auth/roles";
+import { fromApiRole, toApiRole } from "@/features/auth/roles";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -99,11 +99,12 @@ export async function trackApplicationStatus(params: { applicationNumber?: strin
   return mapped;
 }
 
-export async function loginEmployee(payload: { employeeId: string; password: string }) {
+export async function loginEmployee(payload: { employeeId: string; password: string; role: ApplicationRole }) {
   const identifier = payload.employeeId.trim();
   const response = await apiRequest<ApiResponse<ApplicationLoginResult>>("/auth/login", {
     method: "POST",
     body: JSON.stringify({
+      role: toApiRole(payload.role),
       ...(identifier.includes("@") ? { email: identifier } : { employee_id: identifier }),
       password: payload.password
     })

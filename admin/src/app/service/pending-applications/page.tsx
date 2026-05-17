@@ -220,7 +220,7 @@ export default function PendingApplicationsPage() {
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Categories</th>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Experience</th>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Applied</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>
+                    <th className="px-1 py-3 text-right text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -260,7 +260,7 @@ export default function PendingApplicationsPage() {
                           {new Date(app.submittedAt).toLocaleDateString()}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-1 py-4 flex justify-end">
                         <Link
                           href={`/service/pending-applications/${app.applicationId}`}
                           className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg transition-colors"
