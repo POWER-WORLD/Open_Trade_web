@@ -8,6 +8,7 @@ import { useDeliveryStore } from "@/store/deliveryStore";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 import { useUiStore } from "@/store/uiStore";
 import { roleLabels } from "@/features/auth/roles";
+import { isDeliveryActiveStatus } from "@/constants/delivery";
 import MobileSidebar from "@/components/layout/MobileSidebar";
 import NotificationRail from "@/components/layout/NotificationRail";
 import Sidebar from "@/components/layout/Sidebar";
@@ -17,38 +18,40 @@ interface AppShellProps {
   role: OpsRole;
   navItems: NavItem[];
   children: ReactNode;
-  
-}
-
-function buildSummary(role: OpsRole, deliveryCount: number, highPriority: number, blocked: number): StatusSummaryItem[] {
-  if (role === "delivery-agent") {
-    return [
-      { label: "Active", value: deliveryCount, tone: "info" },
-      { label: "High Priority", value: highPriority, tone: "warning" },
-      { label: "Blocked", value: blocked, tone: "danger" }
-    ];
-  }
-
-  const serviceBookings = useServiceExecutionStore.getState().bookings;
-  const active = serviceBookings.filter((booking) => !["completed", "cancelled", "rejected", "failed"].includes(booking.status)).length;
-  const blockedCount = serviceBookings.filter((booking) => ["cancelled", "rejected", "failed", "rescheduled"].includes(booking.status)).length;
-  const highPriorityCount = serviceBookings.filter((booking) => booking.priority === "high" || booking.priority === "urgent").length;
-
-  return [
-    { label: "Active", value: active, tone: "info" },
-    { label: "High Priority", value: highPriorityCount, tone: "warning" },
-    { label: "Blocked", value: blockedCount, tone: "danger" }
-  ];
 }
 
 export default function AppShell({ role, navItems, children }: AppShellProps) {
   const { sidebarOpen, setSidebarOpen } = useUiStore();
   const deliveryOrders = useDeliveryStore((state) => state.orders);
-  const deliveryActive = deliveryOrders.filter((order) => order.status !== "delivered").length;
-  const deliveryHighPriority = deliveryOrders.filter((order) => order.priority === "high" || order.priority === "urgent").length;
-  const deliveryBlocked = deliveryOrders.filter((order) => order.status === "failed" || order.status === "rejected").length;
-  const summary = buildSummary(role, deliveryActive, deliveryHighPriority, deliveryBlocked);
-
+  const serviceBookings = useServiceExecutionStore((state) => state.bookings);
+  const summary: StatusSummaryItem[] =
+    role === "delivery-agent"
+      ? [
+          { label: "Active Deliveries", value: deliveryOrders.filter((order) => isDeliveryActiveStatus(order.status)).length, tone: "info" },
+          {
+            label: "High Priority Loads",
+            value: deliveryOrders.filter((order) => order.priority === "high" || order.priority === "urgent").length,
+            tone: "warning"
+          },
+          { label: "Delayed / Failed", value: deliveryOrders.filter((order) => !isDeliveryActiveStatus(order.status) && order.status !== "delivered").length, tone: "danger" }
+        ]
+      : [
+          {
+            label: "Active Services",
+            value: serviceBookings.filter((booking) => !["completed", "cancelled", "rejected", "failed"].includes(booking.status)).length,
+            tone: "info"
+          },
+          {
+            label: "High Priority Jobs",
+            value: serviceBookings.filter((booking) => booking.priority === "high" || booking.priority === "urgent").length,
+            tone: "warning"
+          },
+          {
+            label: "Paused / Failed",
+            value: serviceBookings.filter((booking) => ["cancelled", "rejected", "failed", "rescheduled"].includes(booking.status)).length,
+            tone: "danger"
+          }
+        ];
 
   return (
     <div className="min-h-screen bg-[color:var(--color-ops-950)]">

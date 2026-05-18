@@ -14,6 +14,7 @@ import { notifications } from "@/features/notifications/data";
 export default function NotificationRail({ role }: { role: OpsRole }) {
   const deliveryNotifications = useDeliveryStore((state) => state.notifications);
   const serviceNotifications = useServiceExecutionStore((state) => state.notifications);
+  const title = role === "delivery-agent" ? "Delivery Alerts" : "Service Alerts";
   const items =
     role === "delivery-agent"
       ? deliveryNotifications.map((item) => ({
@@ -44,7 +45,7 @@ export default function NotificationRail({ role }: { role: OpsRole }) {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Notifications</p>
-          <h2 className="text-lg font-semibold text-slate-100">Ops Alerts</h2>
+          <h2 className="text-lg font-semibold text-slate-100">{title}</h2>
         </div>
         <Badge tone="info">{items.length} new</Badge>
       </div>

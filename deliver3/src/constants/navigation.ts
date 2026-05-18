@@ -6,9 +6,13 @@ import {
   Gauge,
   History,
   Package,
+  DollarSign,
   UserCircle,
+  Wallet,
   Wrench
 } from "lucide-react";
+
+import { ROUTES } from "@/constants/routes";
 
 export interface NavItem {
   label: string;
@@ -17,19 +21,23 @@ export interface NavItem {
 }
 
 export const deliveryNavigation: NavItem[] = [
-  { label: "Dashboard", href: "/delivery/dashboard", icon: Gauge },
-  { label: "Orders", href: "/delivery/orders", icon: Package },
-  { label: "Earnings", href: "/delivery/earnings", icon: CreditCard },
-  { label: "Notifications", href: "/delivery/notifications", icon: Bell },
-  { label: "Profile", href: "/delivery/profile", icon: UserCircle }
+  { label: "Dashboard", href: ROUTES.delivery.dashboard, icon: Gauge },
+  { label: "Active Deliveries", href: ROUTES.delivery.orders, icon: Package },
+  { label: "Delivery History", href: ROUTES.delivery.history, icon: History },
+  { label: "COD Management", href: ROUTES.delivery.cod, icon: Wallet },
+  { label: "Earnings", href: ROUTES.delivery.earnings, icon: CreditCard },
+  { label: "Notifications", href: ROUTES.delivery.notifications, icon: Bell },
+  { label: "Profile & Availability", href: ROUTES.delivery.profile, icon: UserCircle }
 ];
 
 export const executorNavigation: NavItem[] = [
-  { label: "Dashboard", href: "/executor/dashboard", icon: Gauge },
-  { label: "Bookings", href: "/executor/bookings", icon: ClipboardList },
-  { label: "History", href: "/executor/history", icon: History },
-  { label: "Notifications", href: "/executor/notifications", icon: Bell },
-  { label: "Profile", href: "/executor/profile", icon: UserCircle }
+  { label: "Dashboard", href: ROUTES.executor.dashboard, icon: Gauge },
+  { label: "Assigned Services", href: ROUTES.executor.services, icon: ClipboardList },
+  { label: "Work Sessions", href: ROUTES.executor.workSessions, icon: Wrench },
+  { label: "Service History", href: ROUTES.executor.history, icon: History },
+  { label: "Earnings", href: ROUTES.executor.earnings, icon: DollarSign },
+  { label: "Notifications", href: ROUTES.executor.notifications, icon: Bell },
+  { label: "Profile & Availability", href: ROUTES.executor.profile, icon: UserCircle }
 ];
 
 export const navCategoryLabel = {

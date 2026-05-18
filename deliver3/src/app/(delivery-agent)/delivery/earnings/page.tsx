@@ -35,8 +35,8 @@ export default function DeliveryEarningsPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Performance Dashboard"
-        description="Track delivery performance, earnings, and completion ratios."
+        title="Delivery Earnings"
+        description="Track delivery earnings, completion ratios, and customer feedback."
       />
 
       <div className="grid gap-4 md:grid-cols-3">

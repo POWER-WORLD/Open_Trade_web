@@ -1,44 +1,64 @@
-import { ClipboardCheck, Settings, Timer } from "lucide-react";
+"use client";
 
-import { MetricCard } from "@/components/dashboard/MetricCard";
-import { QuickActionCard } from "@/components/dashboard/QuickActionCard";
+import { useEffect } from "react";
+
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
-import { TaskList } from "@/components/tasks/TaskList";
 import { Button } from "@/components/ui/Button";
-import { serviceTasks } from "@/features/service-execution/data";
+import { ServiceDashboardStats } from "@/components/service-execution/ServiceDashboardStats";
+import { ServiceAssignmentCard } from "@/components/service-execution/ServiceAssignmentCard";
+import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
+import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
 export default function ExecutorDashboardPage() {
+  const { token, ready } = useServiceExecutorSession();
+  const { dashboard, bookings, performance, fetchDashboard, fetchNotifications, fetchPerformance } = useServiceExecutionStore();
+
+  useEffect(() => {
+    if (!ready || !token) {
+      return;
+    }
+
+    void fetchDashboard();
+    void fetchNotifications();
+    void fetchPerformance();
+  }, [fetchDashboard, fetchNotifications, fetchPerformance, ready, token]);
+
+  const stats = dashboard ?? {
+    todayBookings: 0,
+    pendingBookings: 0,
+    activeServices: 0,
+    completedServices: 0,
+    earningsToday: 0,
+    customerRating: 0,
+    completionRate: 0,
+    averageCompletionMinutes: 0
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Service Dashboard"
-        description="Track service bookings, update on-site progress, and submit completion proof."
-        action={<Button>Begin shift</Button>}
+        title="Service Executor Dashboard"
+        description="Track active services, work sessions, and completion proof for field execution."
+        action={<Button>Begin service shift</Button>}
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <MetricCard label="Bookings today" value="9" helper="3 in progress" icon={<ClipboardCheck className="h-5 w-5" />} />
-        <MetricCard label="Quality checks" value="2" helper="Pending review" icon={<Settings className="h-5 w-5" />} />
-        <MetricCard label="Next slot" value="45 min" helper="Arrival window" icon={<Timer className="h-5 w-5" />} />
-      </div>
+      <ServiceDashboardStats stats={stats} performance={performance} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <QuickActionCard
-          title="Pre-visit checklist"
-          description="Review parts, tools, and safety steps before arrival."
-          icon={<ClipboardCheck className="h-5 w-5" />}
-          action={<Button size="sm">Open checklist</Button>}
+      <SectionHeader title="Assigned service queue" description="Bookings currently assigned to you." />
+      {bookings.length === 0 ? (
+        <EmptyState
+          title="No service bookings yet"
+          description="Assigned bookings will appear here once dispatch routes them to your account."
+          action={<Button onClick={() => { void fetchDashboard(); void fetchNotifications(); void fetchPerformance(); }}>Refresh dashboard</Button>}
         />
-        <QuickActionCard
-          title="Service notes"
-          description="Record operational notes for the operations supervisor."
-          icon={<Settings className="h-5 w-5" />}
-          action={<Button size="sm" variant="secondary">Add notes</Button>}
-        />
-      </div>
-
-      <SectionHeader title="Assigned service tasks" description="Bookings currently assigned to you." />
-      <TaskList tasks={serviceTasks} basePath="/executor/booking" />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {bookings.map((booking) => (
+            <ServiceAssignmentCard key={booking.bookingId} booking={booking} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

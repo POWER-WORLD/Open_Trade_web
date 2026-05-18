@@ -25,19 +25,18 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
       const payload = (await response.json()) as { message?: string; error?: any };
-      // Log full payload for debugging
-      console.error('[apiRequest] Error payload from server:', payload);
 
       // Try to extract detailed validation errors
       const details = payload?.error && typeof payload.error === "object" && 'details' in payload.error ? payload.error.details : payload?.error;
       const detailMessage = details && typeof details === "object" ? JSON.stringify(details, null, 2) : String(details ?? '');
 
-      const message = payload?.message ? `${payload.message}${detailMessage ? ' - ' + detailMessage : ''}` : detailMessage || 'Request failed';
+      const fallbackMessage = `${response.status} ${response.statusText}`.trim();
+      const message = payload?.message ? `${payload.message}${detailMessage ? ' - ' + detailMessage : ''}` : detailMessage || fallbackMessage || 'Request failed';
       throw new Error(message);
     }
 
     const message = await response.text();
-    throw new Error(message || "Request failed");
+    throw new Error(message || `${response.status} ${response.statusText}` || "Request failed");
   }
 
   const data = (await response.json()) as T;

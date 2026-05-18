@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { DollarSign, MapPinned, ShieldCheck, Timer, Truck } from "lucide-react";
 
-import { DeliveryStatsCard } from "@/components/delivery/DeliveryStatsCard";
-import { DeliveryTaskCard } from "@/components/delivery/DeliveryTaskCard";
+import { DeliveryDashboardStats } from "@/components/delivery/DeliveryDashboardStats";
+import { DeliveryAssignmentCard } from "@/components/delivery/DeliveryAssignmentCard";
 import { DeliveryProgressWidget } from "@/components/delivery/DeliveryProgressWidget";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
@@ -41,56 +40,19 @@ export default function DeliveryDashboardPage() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Delivery Dashboard"
-        description="Operational control for today's deliveries, COD collections, and proof uploads."
-        action={<Button>Start shift</Button>}
+        title="Delivery Agent Dashboard"
+        description="Operational control for active deliveries, COD collections, and proof uploads."
+        action={<Button>Start delivery shift</Button>}
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <DeliveryStatsCard
-          label="Today deliveries"
-          value={String(stats.todayDeliveries)}
-          helper={`${stats.pendingDeliveries} pending`}
-          icon={<Truck className="h-5 w-5" />}
-        />
-        <DeliveryStatsCard
-          label="COD pending"
-          value={stats.codPending.toFixed(2)}
-          helper="Collections outstanding"
-          icon={<DollarSign className="h-5 w-5" />}
-        />
-        <DeliveryStatsCard
-          label="Performance"
-          value={`${stats.performanceScore}%`}
-          helper={`${stats.customerRating.toFixed(1)} rating`}
-          icon={<ShieldCheck className="h-5 w-5" />}
-        />
-      </div>
+      <DeliveryDashboardStats stats={stats} />
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <DeliveryProgressWidget order={orders[0] ?? null} />
-        <DeliveryStatsCard
-          label="Active deliveries"
-          value={String(stats.activeDeliveries)}
-          helper={`${stats.completedDeliveries} completed`}
-          icon={<MapPinned className="h-5 w-5" />}
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DeliveryStatsCard
-          label="Earnings"
-          value={stats.earningsToday.toFixed(2)}
-          helper="Today's earnings"
-          icon={<DollarSign className="h-5 w-5" />}
-        />
-        <DeliveryStatsCard
-          label="Next ETA"
-          value={orders[0]?.etaMinutes ? `${orders[0].etaMinutes} mins` : "--"}
-          helper="Upcoming stop"
-          icon={<Timer className="h-5 w-5" />}
-        />
-      </div>
+      {orders.length > 0 ? (
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <DeliveryProgressWidget order={orders[0]} />
+          <DeliveryAssignmentCard order={orders[0]} />
+        </div>
+      ) : null}
 
       <SectionHeader title="Active delivery queue" description="Orders currently assigned to you." />
       {orders.length === 0 ? (
@@ -101,7 +63,7 @@ export default function DeliveryDashboardPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {orders.map((order) => (
-            <DeliveryTaskCard key={order.orderId} order={order} />
+            <DeliveryAssignmentCard key={order.orderId} order={order} />
           ))}
         </div>
       )}

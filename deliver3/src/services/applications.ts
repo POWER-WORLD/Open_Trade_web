@@ -8,6 +8,7 @@ import type {
   ApplicationUploadManifest
 } from "@/types/application";
 import { apiRequest } from "@/services/http";
+import type { ApiLoginResponse, ApiRole } from "@/types/auth";
 import { fromApiRole, toApiRole } from "@/features/auth/roles";
 
 type ApiResponse<T> = {
@@ -19,6 +20,34 @@ type ApiResponse<T> = {
 
 export interface SerializedApplicationDraft extends Record<string, unknown> {
   uploads: ApplicationUploadManifest[];
+}
+
+type AuthSessionUser = {
+  role: string;
+  employee_id?: string;
+  employeeId?: string;
+  name: string;
+  email: string;
+  status: string;
+};
+
+function normalizeRole(role: string): ApplicationRole {
+  if (role === "delivery-agent" || role === "service-executor") {
+    return role;
+  }
+
+  return fromApiRole(role as ApiRole);
+}
+
+function normalizeLoginResult(token: string, user: AuthSessionUser): ApplicationLoginResult {
+  return {
+    token,
+    role: normalizeRole(user.role),
+    employeeId: user.employee_id ?? user.employeeId ?? "",
+    status: user.status,
+    name: user.name,
+    email: user.email
+  };
 }
 
 function withRole(role: ApplicationRole, draft: DeliveryApplicationDraft | ServiceExecutorApplicationDraft): SerializedApplicationDraft {
@@ -101,7 +130,7 @@ export async function trackApplicationStatus(params: { applicationNumber?: strin
 
 export async function loginEmployee(payload: { employeeId: string; password: string; role: ApplicationRole }) {
   const identifier = payload.employeeId.trim();
-  const response = await apiRequest<ApiResponse<ApplicationLoginResult>>("/auth/login", {
+  const response = await apiRequest<ApiLoginResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify({
       role: toApiRole(payload.role),
@@ -110,15 +139,15 @@ export async function loginEmployee(payload: { employeeId: string; password: str
     })
   });
 
-  return response.data;
+  return normalizeLoginResult(response.data.token, response.data.user);
 }
 
 export async function fetchCurrentEmployee(token: string) {
-  const response = await apiRequest<ApiResponse<ApplicationLoginResult>>("/auth/me", {
+  const response = await apiRequest<ApiResponse<{ user: AuthSessionUser }>>("/auth/me", {
     headers: {
       Authorization: `Bearer ${token}`
     }
   });
 
-  return response.data;
+  return normalizeLoginResult(token, response.data.user);
 }

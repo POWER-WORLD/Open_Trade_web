@@ -47,6 +47,23 @@ export const DELIVERY_FLOW: DeliveryStatus[] = [
   "delivered"
 ];
 
+export const DELIVERY_ACTIVE_STATUSES: DeliveryStatus[] = [
+  "placed",
+  "confirmed",
+  "packed",
+  "assigned",
+  "accepted",
+  "picked_up",
+  "out_for_delivery",
+  "reached_location"
+];
+
+export const DELIVERY_CLOSED_STATUSES: DeliveryStatus[] = ["delivered", "rejected", "failed"];
+
+export function isDeliveryActiveStatus(status: DeliveryStatus) {
+  return DELIVERY_ACTIVE_STATUSES.includes(status);
+}
+
 export const DELIVERY_ACTIONS: Record<DeliveryStatus, Array<{ label: string; status: DeliveryStatus }>> = {
   placed: [],
   confirmed: [],

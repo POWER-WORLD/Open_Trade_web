@@ -9,6 +9,7 @@ import type {
 } from "@/types/delivery";
 import { apiRequest } from "@/services/http";
 import { deliveryTasks } from "@/features/delivery/data";
+import { DELIVERY_ACTIVE_STATUSES } from "@/constants/delivery";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -135,10 +136,10 @@ const deliveryPerformanceStats: DeliveryPerformanceStats = {
 };
 
 function buildDeliveryDashboard(): { stats: DeliveryDashboardStats; activeOrders: DeliveryOrderSummary[] } {
-  const orders = getDeliveryOrderSummaries().slice(0, 3);
+  const orders = getDeliveryOrderSummaries().filter((order) => DELIVERY_ACTIVE_STATUSES.includes(order.status)).slice(0, 3);
   const stats: DeliveryDashboardStats = {
     todayDeliveries: 9,
-    pendingDeliveries: orders.filter((order) => order.status !== "delivered").length,
+    pendingDeliveries: orders.filter((order) => DELIVERY_ACTIVE_STATUSES.includes(order.status)).length,
     completedDeliveries: 5,
     activeDeliveries: orders.length,
     codPending: 1200,

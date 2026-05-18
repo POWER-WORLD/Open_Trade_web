@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { readSessionCookies } from "@/lib/session";
 import { useAuthStore } from "@/store/authStore";
 
 export function useDeliverySession() {
@@ -8,9 +9,18 @@ export function useDeliverySession() {
 
   return useMemo(
     () => ({
-      token,
+      token: (() => {
+        const session = readSessionCookies();
+        return token || session.token;
+      })(),
       employeeId: profile?.employeeId ?? "",
-      ready: Boolean(token && profile?.employeeId)
+      ready: (() => {
+        const session = readSessionCookies();
+        const sessionToken = token || session.token;
+        const sessionRole = profile?.role ?? session.role;
+
+        return Boolean(sessionToken && sessionRole === "delivery-agent");
+      })()
     }),
     [profile?.employeeId, token]
   );

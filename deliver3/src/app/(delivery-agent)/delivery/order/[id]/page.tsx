@@ -7,7 +7,7 @@ import { DeliveryActionPanel } from "@/components/delivery/DeliveryActionPanel";
 import { DeliveryProofUploader } from "@/components/delivery/DeliveryProofUploader";
 import { DeliveryStatusBadge } from "@/components/delivery/DeliveryStatusBadge";
 import { DeliveryTrackingPanel } from "@/components/delivery/DeliveryTrackingPanel";
-import { DeliveryTimeline } from "@/components/delivery/DeliveryTimeline";
+import { DeliveryTimelineCard } from "@/components/delivery/DeliveryTimelineCard";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
@@ -56,12 +56,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-4">
-          <Card>
-            <h3 className="text-sm font-semibold text-slate-100">Delivery timeline</h3>
-            <div className="mt-4">
-              <DeliveryTimeline steps={activeOrder.timeline} />
-            </div>
-          </Card>
+          <DeliveryTimelineCard steps={activeOrder.timeline} />
 
           <Card className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-100">Order information</h3>
