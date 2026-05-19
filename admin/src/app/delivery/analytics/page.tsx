@@ -1,263 +1,426 @@
-/**
- * Delivery Analytics Dashboard
- * Comprehensive operational metrics and performance analytics
- */
+"use client";
 
-'use client';
-
-import { useState, useEffect } from 'react';
-import { TrendingUp, Package, AlertCircle, Users, Clock, Star } from 'lucide-react';
-import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { Sparkline } from '../../../components/ui/Sparkline';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Package, RefreshCcw, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Area, AreaChart } from 'recharts';
+import { AnalyticsOverviewCard } from '@/components/delivery/AnalyticsOverviewCard';
+import { ActivityFeedCard, type ActivityFeedItem } from '@/components/delivery/ActivityFeedCard';
+import { OperationalAlertCard } from '@/components/delivery/OperationalAlertCard';
+import { deliveryAdminRoutes, fetchDeliveryAdmin, formatCurrency, formatDateTime, toneForStatus } from '@/lib/deliveryAdmin';
 
 interface AnalyticsData {
-  completedDeliveries: number;
-  failedDeliveries: number;
-  activeDeliveries: number;
-  totalAgents: number;
-  activeAgents: number;
-  completionRate: number;
+  stats: {
+    totalWorkers: number;
+    activeWorkers: number;
+    suspendedWorkers: number;
+    activeAssignments: number;
+    completedAssignments: number;
+  };
+}
+
+interface DeliveryAgentRecord {
+  employeeId: string;
+  status: string;
+  city: string;
+  state: string;
+  assignedRegions: string[];
+}
+
+interface DeliveryAssignmentRecord {
+  assignmentId: string;
+  status: string;
+  employeeId: string;
+  isCOD: boolean;
+  codAmount?: number;
+  assignedAt: string;
+  deliveredAt?: string | null;
+  failedAt?: string | null;
+}
+
+interface ActivityLogRecord {
+  logId?: string;
+  employeeId: string;
+  action: string;
+  adminId?: string;
+  details?: {
+    status?: string;
+    reason?: string;
+    assignmentId?: string;
+    totalAmount?: number;
+    settlementBatchId?: string;
+  };
+  createdAt: string;
+}
+
+interface CODSummary {
+  totalDue: number;
+  totalCollected: number;
+  pending: number;
+  pendingCount: number;
+  settledCount: number;
+  collectedCount: number;
+  flaggedCount: number;
+  averageTicket: number;
+  settlementRate: number;
+}
+
+function average(values: number[]) {
+  if (values.length === 0) {
+    return 0;
+  }
+
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function trendFromSeries(values: number[]) {
+  if (values.length < 2) {
+    return { value: 0, direction: 'up' as const };
+  }
+
+  const midpoint = Math.max(1, Math.floor(values.length / 2));
+  const left = average(values.slice(0, midpoint));
+  const right = average(values.slice(midpoint));
+  const diff = right - left;
+
+  return {
+    value: Math.abs(diff),
+    direction: diff >= 0 ? 'up' as const : 'down' as const,
+  };
+}
+
+function actionTone(action: string, status?: string) {
+  if (status) {
+    return toneForStatus(status);
+  }
+
+  if (action.includes('completed') || action.includes('collected') || action.includes('settlement_processed')) {
+    return 'emerald';
+  }
+
+  if (action.includes('failed') || action.includes('suspension')) {
+    return 'rose';
+  }
+
+  if (action.includes('reassigned') || action.includes('status_changed')) {
+    return 'violet';
+  }
+
+  if (action.includes('assignment') || action.includes('login')) {
+    return 'blue';
+  }
+
+  return 'slate';
 }
 
 export default function DeliveryAnalyticsPage() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [agents, setAgents] = useState<DeliveryAgentRecord[]>([]);
+  const [assignments, setAssignments] = useState<DeliveryAssignmentRecord[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLogRecord[]>([]);
+  const [codSummary, setCodSummary] = useState<CODSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchAnalytics();
-    const interval = setInterval(fetchAnalytics, 60000); // Refresh every minute
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchAnalytics = async () => {
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true);
     try {
-      const response = await fetch('/api/admin/delivery/analytics');
-      const data = await response.json();
+      const [analyticsPayload, agentsPayload, assignmentsPayload, activityPayload, codPayload] = await Promise.all([
+        fetchDeliveryAdmin<{ data: AnalyticsData }>(deliveryAdminRoutes.analytics),
+        fetchDeliveryAdmin<{ data: { agents: DeliveryAgentRecord[] } }>(deliveryAdminRoutes.agents, { page: 1, limit: 200 }),
+        fetchDeliveryAdmin<{ data: { assignments: DeliveryAssignmentRecord[] } }>(deliveryAdminRoutes.assignments, { page: 1, limit: 200 }),
+        fetchDeliveryAdmin<{ data: { logs: ActivityLogRecord[] } }>(deliveryAdminRoutes.activityMonitoring, { page: 1, limit: 80, q: undefined }),
+        fetchDeliveryAdmin<{ data: { summary: CODSummary } }>(deliveryAdminRoutes.codStatus),
+      ]);
 
-      if (data.success) {
-        setAnalytics(data.data);
-      }
+      setAnalytics(analyticsPayload?.data || null);
+      setAgents(agentsPayload?.data?.agents || []);
+      setAssignments(assignmentsPayload?.data?.assignments || []);
+      setActivityLogs(activityPayload?.data?.logs || []);
+      setCodSummary(codPayload?.data?.summary || null);
+      setLastUpdated(new Date().toISOString());
     } catch (error) {
-      console.error('Failed to fetch analytics:', error);
+      console.error('Failed to load analytics dashboard:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // Mock data for charts
-  const deliveryTrendData = [
-    { date: 'Mon', completed: 45, failed: 5 },
-    { date: 'Tue', completed: 52, failed: 3 },
-    { date: 'Wed', completed: 48, failed: 6 },
-    { date: 'Thu', completed: 61, failed: 4 },
-    { date: 'Fri', completed: 55, failed: 7 },
-    { date: 'Sat', completed: 67, failed: 5 },
-    { date: 'Sun', completed: 42, failed: 8 },
-  ];
+  useEffect(() => {
+    void loadAnalytics();
+    const interval = setInterval(() => {
+      void loadAnalytics();
+    }, 60000);
 
-  const deliveryStatusData = [
-    { name: 'Completed', value: analytics?.completedDeliveries || 0, color: '#10b981' },
-    { name: 'Failed', value: analytics?.failedDeliveries || 0, color: '#ef4444' },
-    { name: 'Active', value: analytics?.activeDeliveries || 0, color: '#3b82f6' },
-  ];
+    return () => clearInterval(interval);
+  }, [loadAnalytics]);
 
-  const agentPerformanceData = [
-    { region: 'North', completed: 234, active: 12 },
-    { region: 'South', completed: 198, active: 10 },
-    { region: 'East', completed: 212, active: 11 },
-    { region: 'West', completed: 245, active: 13 },
-    { region: 'Central', completed: 167, active: 8 },
-  ];
+  const assignmentStatusData = useMemo(() => {
+    const buckets = [
+      { name: 'Active', value: assignments.filter((assignment) => ['assigned', 'accepted', 'picked_up', 'in_transit', 'near_destination', 'delayed'].includes(assignment.status)).length, color: '#3b82f6' },
+      { name: 'Completed', value: assignments.filter((assignment) => ['delivered', 'completed'].includes(assignment.status)).length, color: '#10b981' },
+      { name: 'Failed', value: assignments.filter((assignment) => ['failed', 'cancelled'].includes(assignment.status)).length, color: '#f43f5e' },
+    ];
 
-  const kpiTrends = {
-    completed: [18, 24, 21, 30, 28, 34, 32],
-    failed: [4, 2, 5, 3, 6, 4, 5],
-    active: [22, 25, 24, 27, 29, 28, 30],
-    totalAgents: [44, 45, 46, 47, 48, 49, 50],
-    activeAgents: [31, 32, 34, 33, 35, 36, 37],
-    completionRate: [86, 88, 87, 90, 89, 91, 92],
-  };
+    return buckets.filter((bucket) => bucket.value > 0);
+  }, [assignments]);
 
-  if (loading) {
+  const agentHealthData = useMemo(() => {
+    const statuses = ['active', 'on_delivery', 'suspended', 'blocked', 'unavailable', 'inactive'];
+    return statuses.map((status, index) => ({
+      name: status.replace(/_/g, ' '),
+      value: agents.filter((agent) => agent.status === status).length,
+      color: ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#94a3b8', '#64748b'][index],
+    })).filter((entry) => entry.value > 0);
+  }, [agents]);
+
+  const regionData = useMemo(() => {
+    const regionCounts = new Map<string, number>();
+
+    agents.forEach((agent) => {
+      if (agent.assignedRegions.length === 0) {
+        const key = agent.state || agent.city || 'Unassigned';
+        regionCounts.set(key, (regionCounts.get(key) || 0) + 1);
+        return;
+      }
+
+      agent.assignedRegions.forEach((region) => {
+        regionCounts.set(region, (regionCounts.get(region) || 0) + 1);
+      });
+    });
+
+    return Array.from(regionCounts.entries())
+      .map(([region, value]) => ({ region, value }))
+      .sort((left, right) => right.value - left.value)
+      .slice(0, 6);
+  }, [agents]);
+
+  const activitySeries = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() - (6 - index));
+      const key = date.toISOString().slice(0, 10);
+      return { key, label: date.toLocaleDateString(undefined, { weekday: 'short' }), total: 0, completed: 0, failed: 0 };
+    });
+
+    activityLogs.forEach((log) => {
+      const key = new Date(log.createdAt).toISOString().slice(0, 10);
+      const bucket = days.find((day) => day.key === key);
+      if (!bucket) {
+        return;
+      }
+
+      bucket.total += 1;
+      if (log.action.includes('completed') || log.action.includes('settlement_processed')) {
+        bucket.completed += 1;
+      }
+      if (log.action.includes('failed') || log.action.includes('suspension')) {
+        bucket.failed += 1;
+      }
+    });
+
+    return days;
+  }, [activityLogs]);
+
+  const activityTrend = useMemo(() => activitySeries.map((entry) => entry.total), [activitySeries]);
+  const completionTrend = useMemo(() => activitySeries.map((entry) => entry.completed), [activitySeries]);
+  const failureTrend = useMemo(() => activitySeries.map((entry) => entry.failed), [activitySeries]);
+
+  const recentFeedItems: ActivityFeedItem[] = useMemo(() => activityLogs.slice(0, 8).map((log) => ({
+    id: log.logId || `${log.action}-${log.createdAt}`,
+    title: log.action.replace(/_/g, ' ').toUpperCase(),
+    description: log.details?.reason || log.details?.status || log.details?.assignmentId || 'Operational activity event',
+    timestamp: log.createdAt,
+    tone: actionTone(log.action, log.details?.status),
+    meta: `Employee ${log.employeeId}${log.adminId ? ` • ${log.adminId}` : ''}`,
+  })), [activityLogs]);
+
+  const totalWorkers = analytics?.stats?.totalWorkers || 0;
+  const activeWorkers = analytics?.stats?.activeWorkers || 0;
+  const suspendedWorkers = analytics?.stats?.suspendedWorkers || 0;
+  const activeAssignments = analytics?.stats?.activeAssignments || 0;
+  const completedAssignments = analytics?.stats?.completedAssignments || 0;
+  const completionRate = totalWorkers > 0 ? (activeWorkers / totalWorkers) * 100 : 0;
+
+  if (loading && !analytics) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="inline-block w-8 h-8 border-4 border-slate-700 border-t-indigo-500 rounded-full animate-spin"></div>
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-700 border-t-indigo-500" />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-slate-100">Delivery Analytics</h1>
-        <p className="text-slate-400">Monitor comprehensive delivery operational metrics</p>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-200">
+            <Activity className="h-3.5 w-3.5" />
+            Delivery intelligence
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-3xl font-bold text-slate-100">Delivery Analytics</h1>
+            <p className="max-w-3xl text-slate-400">Live operational metrics, agent health, delivery health, and cash reconciliation in one analytics surface.</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void loadAnalytics()}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3 text-sm font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-900/70"
+        >
+          <RefreshCcw className="h-4 w-4" />
+          Refresh snapshot
+        </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/30 rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-green-300 text-sm font-medium">Completed Deliveries</p>
-              <p className="text-3xl font-bold text-green-200 mt-2">{analytics?.completedDeliveries}</p>
-            </div>
-            <Package className="w-12 h-12 text-green-500/30" />
-          </div>
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <Sparkline values={kpiTrends.completed} color="#34d399" label="Completed deliveries trend" />
-            <span className="text-xs text-green-200/70">7-day trend</span>
-          </div>
-        </div>
-
-        <div className="bg-gradient-to-br from-red-500/10 to-rose-500/10 border border-red-500/30 rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-red-300 text-sm font-medium">Failed Deliveries</p>
-              <p className="text-3xl font-bold text-red-200 mt-2">{analytics?.failedDeliveries}</p>
-            </div>
-            <AlertCircle className="w-12 h-12 text-red-500/30" />
-          </div>
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <Sparkline values={kpiTrends.failed} color="#f87171" label="Failed deliveries trend" />
-            <span className="text-xs text-red-200/70">7-day trend</span>
-          </div>
-        </div>
-
-        <div className="bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border border-blue-500/30 rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-blue-300 text-sm font-medium">Active Deliveries</p>
-              <p className="text-3xl font-bold text-blue-200 mt-2">{analytics?.activeDeliveries}</p>
-            </div>
-            <TrendingUp className="w-12 h-12 text-blue-500/30" />
-          </div>
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <Sparkline values={kpiTrends.active} color="#60a5fa" label="Active deliveries trend" />
-            <span className="text-xs text-blue-200/70">7-day trend</span>
-          </div>
-        </div>
-
-        <div className="bg-gradient-to-br from-purple-500/10 to-pink-500/10 border border-purple-500/30 rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-purple-300 text-sm font-medium">Total Agents</p>
-              <p className="text-3xl font-bold text-purple-200 mt-2">{analytics?.totalAgents}</p>
-            </div>
-            <Users className="w-12 h-12 text-purple-500/30" />
-          </div>
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <Sparkline values={kpiTrends.totalAgents} color="#c084fc" label="Total agents trend" />
-            <span className="text-xs text-purple-200/70">7-day trend</span>
-          </div>
-        </div>
-
-        <div className="bg-gradient-to-br from-yellow-500/10 to-orange-500/10 border border-yellow-500/30 rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-yellow-300 text-sm font-medium">Active Agents</p>
-              <p className="text-3xl font-bold text-yellow-200 mt-2">{analytics?.activeAgents}</p>
-            </div>
-            <Users className="w-12 h-12 text-yellow-500/30" />
-          </div>
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <Sparkline values={kpiTrends.activeAgents} color="#fbbf24" label="Active agents trend" />
-            <span className="text-xs text-yellow-200/70">7-day trend</span>
-          </div>
-        </div>
-
-        <div className="bg-gradient-to-br from-indigo-500/10 to-blue-500/10 border border-indigo-500/30 rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-indigo-300 text-sm font-medium">Completion Rate</p>
-              <p className="text-3xl font-bold text-indigo-200 mt-2">{analytics?.completionRate}%</p>
-            </div>
-            <TrendingUp className="w-12 h-12 text-indigo-500/30" />
-          </div>
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <Sparkline values={kpiTrends.completionRate} color="#818cf8" label="Completion rate trend" />
-            <span className="text-xs text-indigo-200/70">7-day trend</span>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <AnalyticsOverviewCard title="Total workers" value={totalWorkers} icon={<Users className="h-5 w-5" />} tone="blue" sparkline={activityTrend} trend={trendFromSeries(activityTrend)} details="Delivery workforce records in the current snapshot" />
+        <AnalyticsOverviewCard title="Active workers" value={activeWorkers} icon={<Users className="h-5 w-5" />} tone="emerald" sparkline={completionTrend} trend={trendFromSeries(completionTrend)} details="Workers marked active or online" />
+        <AnalyticsOverviewCard title="Suspended workers" value={suspendedWorkers} icon={<AlertTriangle className="h-5 w-5" />} tone="rose" sparkline={failureTrend} trend={trendFromSeries(failureTrend)} details="Blocked or suspended delivery agents" />
+        <AnalyticsOverviewCard title="Active assignments" value={activeAssignments} icon={<Package className="h-5 w-5" />} tone="cyan" sparkline={activityTrend} trend={trendFromSeries(activityTrend)} details="Assignments currently in motion" />
+        <AnalyticsOverviewCard title="Completed assignments" value={completedAssignments} icon={<CheckCircle2 className="h-5 w-5" />} tone="emerald" sparkline={completionTrend} trend={trendFromSeries(completionTrend)} details="Closed delivery lifecycle records" />
+        <AnalyticsOverviewCard title="COD pending" value={codSummary ? formatCurrency(codSummary.pending) : formatCurrency(0)} icon={<Wallet className="h-5 w-5" />} tone="yellow" sparkline={failureTrend} trend={trendFromSeries(failureTrend)} details={codSummary ? `${codSummary.pendingCount} settlements pending` : 'Cash-on-delivery backlog'} />
       </div>
 
-      {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Delivery Trend */}
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="text-lg font-semibold text-slate-100 mb-4">Weekly Delivery Trend</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={deliveryTrendData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#404d66" />
-              <XAxis stroke="#71849e" />
-              <YAxis stroke="#71849e" />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569', borderRadius: '8px' }} />
-              <Legend />
-              <Line type="monotone" dataKey="completed" stroke="#10b981" strokeWidth={2} />
-              <Line type="monotone" dataKey="failed" stroke="#ef4444" strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-slate-100">Assignment mix</h3>
+              <p className="mt-1 text-sm text-slate-400">Live split across active, completed, and failed delivery states.</p>
+            </div>
+            <TrendingUp className="h-5 w-5 text-slate-500" />
+          </div>
 
-        {/* Delivery Status Distribution */}
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="text-lg font-semibold text-slate-100 mb-4">Delivery Status Distribution</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie data={deliveryStatusData} cx="50%" cy="50%" labelLine={false} label={(entry) => `${entry.name}: ${entry.value}`} outerRadius={80}>
-                {deliveryStatusData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+          <div className="mt-4 h-[320px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={assignmentStatusData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={72} outerRadius={120} paddingAngle={4}>
+                  {assignmentStatusData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
 
-        {/* Regional Performance */}
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6 lg:col-span-2">
-          <h3 className="text-lg font-semibold text-slate-100 mb-4">Regional Performance</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={agentPerformanceData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#404d66" />
-              <XAxis stroke="#71849e" />
-              <YAxis stroke="#71849e" />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569', borderRadius: '8px' }} />
-              <Legend />
-              <Bar dataKey="completed" fill="#3b82f6" radius={[8, 8, 0, 0]} />
-              <Bar dataKey="active" fill="#fbbf24" radius={[8, 8, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-slate-100">Worker health</h3>
+              <p className="mt-1 text-sm text-slate-400">Current health state of the delivery workforce by status.</p>
+            </div>
+            <Users className="h-5 w-5 text-slate-500" />
+          </div>
+
+          <div className="mt-4 h-[320px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={agentHealthData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                <XAxis dataKey="name" stroke="#94a3b8" />
+                <YAxis stroke="#94a3b8" />
+                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
+                <Legend />
+                <Bar dataKey="value" radius={[10, 10, 0, 0]}>
+                  {agentHealthData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 xl:col-span-2">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-slate-100">Operational activity trend</h3>
+              <p className="mt-1 text-sm text-slate-400">Recent delivery activity, completion, and failure volume.</p>
+            </div>
+            <Clock3 className="h-5 w-5 text-slate-500" />
+          </div>
+
+          <div className="mt-4 h-[320px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={activitySeries}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                <XAxis dataKey="label" stroke="#94a3b8" />
+                <YAxis stroke="#94a3b8" />
+                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
+                <Legend />
+                <Area type="monotone" dataKey="total" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.2} />
+                <Area type="monotone" dataKey="completed" stroke="#10b981" fill="#10b981" fillOpacity={0.2} />
+                <Area type="monotone" dataKey="failed" stroke="#f43f5e" fill="#f43f5e" fillOpacity={0.2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 xl:col-span-1">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-slate-100">Regional load</h3>
+              <p className="mt-1 text-sm text-slate-400">Assignment pressure by region or coverage cluster.</p>
+            </div>
+            <Package className="h-5 w-5 text-slate-500" />
+          </div>
+
+          <div className="mt-4 h-[320px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={regionData} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                <XAxis type="number" stroke="#94a3b8" />
+                <YAxis type="category" dataKey="region" stroke="#94a3b8" width={120} />
+                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
+                <Bar dataKey="value" fill="#8b5cf6" radius={[0, 10, 10, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
       </div>
 
-      {/* Performance Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="font-semibold text-slate-100 mb-3">Average Metrics</h3>
-          <div className="space-y-2 text-sm">
-            <p className="text-slate-300">Avg Delivery Time: <strong>45 mins</strong></p>
-            <p className="text-slate-300">Avg Rating: <strong>4.6/5.0</strong></p>
-            <p className="text-slate-300">Deliveries/Agent: <strong>18/day</strong></p>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+        <ActivityFeedCard
+          title="Recent operational activity"
+          subtitle="Latest events from delivery operations, COD processing, and workforce control"
+          items={recentFeedItems}
+          emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No recent activity recorded.</div>}
+        />
 
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="font-semibold text-slate-100 mb-3">Top Performers</h3>
-          <div className="space-y-2 text-sm">
-            <p className="text-slate-300">DLV-2026-0001 <strong className="text-green-400">92%</strong></p>
-            <p className="text-slate-300">DLV-2026-0003 <strong className="text-green-400">89%</strong></p>
-            <p className="text-slate-300">DLV-2026-0005 <strong className="text-green-400">87%</strong></p>
-          </div>
-        </div>
+        <div className="space-y-4">
+          <OperationalAlertCard
+            title={suspendedWorkers > 0 ? 'Workforce review required' : 'Operational health is stable'}
+            message={suspendedWorkers > 0
+              ? `${suspendedWorkers} delivery agents are suspended or blocked and should be reviewed before peak routing windows.`
+              : 'No suspended delivery workers are currently recorded in the snapshot.'}
+            tone={suspendedWorkers > 0 ? 'rose' : 'emerald'}
+            meta={lastUpdated ? `Snapshot updated ${formatDateTime(lastUpdated)}` : 'Live snapshot'}
+          />
 
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="font-semibold text-slate-100 mb-3">Alerts</h3>
-          <div className="space-y-2 text-sm">
-            <p className="text-yellow-300">• 3 agents below target</p>
-            <p className="text-red-300">• 2 failed deliveries today</p>
-            <p className="text-blue-300">• Peak hours: 2-5 PM</p>
-          </div>
+          <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
+            <h3 className="text-base font-semibold text-slate-100">Snapshot highlights</h3>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-500">Completion rate</p>
+                <p className="mt-1 text-lg font-semibold text-slate-100">{completionRate.toFixed(1)}%</p>
+              </div>
+              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-500">COD pending</p>
+                <p className="mt-1 text-lg font-semibold text-slate-100">{codSummary ? formatCurrency(codSummary.pending) : formatCurrency(0)}</p>
+              </div>
+              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-500">COD settlement rate</p>
+                <p className="mt-1 text-lg font-semibold text-slate-100">{codSummary ? `${codSummary.settlementRate.toFixed(1)}%` : '0.0%'}</p>
+              </div>
+              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-500">Last update</p>
+                <p className="mt-1 text-lg font-semibold text-slate-100">{lastUpdated ? formatDateTime(lastUpdated) : 'N/A'}</p>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>
