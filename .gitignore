@@ -37,6 +37,6 @@ next-env.d.ts
 # folders
 .idea/
 .vscode/
-agent/
+.agents/
 api-tests/
 graphify-out/
