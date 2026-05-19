@@ -1,0 +1,476 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { ProductCard } from "@/features/products/components/ProductCard";
+import { ServiceProvidersCard } from "@/features/providers/components/ServiceProvidersCard";
+import { ServicesCard } from "@/features/services/components/ServicesCard";
+import { ShopCard } from "@/features/shop/components/ShopCard";
+import type { ProductData } from "@/lib/productData";
+import type { ServiceData } from "@/lib/serviceData";
+import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
+import type { ServiceProviderData } from "@/types/provider";
+import type { ShopData } from "@/types/shop";
+import { TRENDING_SHELL_MAX_WIDTH_CLASS, getDenseCardColumnCount } from "@/constants/cardLayout";
+import { getProductDetailHref, getServiceDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
+
+type TrendingShellProps = {
+  children?: ReactNode;
+  shopsData?: ShopData[];
+  productsData?: ProductData[];
+  servicesData?: ServiceData[];
+  providersData?: ServiceProviderData[];
+};
+
+const AUTO_ROTATE_MS = 2000;
+const MANUAL_PAUSE_MS = 3500;
+const TRANSITION_MS = 500;
+const MAX_TRENDING_ITEMS = 10;
+const DETAIL_TRENDING_ITEMS = 5;
+const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-violet-600"];
+type TrendingCategory = "shops" | "products" | "services" | "providers";
+type TrendingItem = ShopData | ProductData | ServiceData | ServiceProviderData;
+type TrendingHandlers = {
+  onVisitShop?: (shop: ShopData) => void;
+  onViewProvider?: (provider: ServiceProviderData) => void;
+  onViewProduct?: (product: ProductData) => void;
+  onViewService?: (service: ServiceData) => void;
+  getProductHref?: (product: ProductData) => string;
+  getProductLogoImage?: (product: ProductData) => string | undefined;
+  getServiceProviderName?: (service: ServiceData) => string;
+  getServiceProviderAvatarImage?: (service: ServiceData) => string | undefined;
+  preventProductNavigation?: boolean;
+  preventServiceNavigation?: boolean;
+};
+
+const getVisibleCardCount = () => {
+  if (typeof window === "undefined") {
+    return 3;
+  }
+
+  return getDenseCardColumnCount(window.innerWidth);
+};
+
+function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx: number, handlers: TrendingHandlers) {
+  if (category === "shops") {
+    const shop = item as ShopData;
+
+    return (
+      <ShopCard
+        shopId={shop.id}
+        slug={shop.slug}
+        bannerImage={shop.media.bannerImage}
+        logoImage={shop.media.logoImage}
+        logoBg={logoBgPalette[idx % logoBgPalette.length]}
+        logoText={shop.name.slice(0, 2).toUpperCase()}
+        name={shop.name}
+        description={shop.description}
+        tagline={shop.tagline}
+        status={shop.status}
+        rating={shop.rating}
+        reviewsCount={shop.reviewsCount}
+        productsCount={shop.stats.productsCount}
+        followersCount={shop.followersCount}
+        tags={shop.tags}
+        isVerified={shop.isVerified}
+        verificationLevel={shop.verificationLevel}
+        onVisitShop={() => handlers.onVisitShop?.(shop)}
+        actionLabel="Visit Shop"
+      />
+    );
+  }
+
+  if (category === "products") {
+    const product = item as ProductData;
+    const hasDiscount = product.pricing.discountPrice < product.pricing.price;
+    const productHref = handlers.getProductHref ? handlers.getProductHref(product) : getProductDetailHref(product.id);
+
+    return (
+      <ProductCard
+        image={product.media.thumbnail}
+        logoImage={handlers.getProductLogoImage?.(product)}
+        discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
+        storeName={product.brand}
+        title={product.name}
+        rating={product.rating}
+        price={new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(hasDiscount ? product.pricing.discountPrice : product.pricing.price)}
+        oldPrice={hasDiscount ? new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(product.pricing.price) : undefined}
+        shippingText={product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`}
+        stockText={product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock"}
+        href={productHref}
+        actionLabel="View Product"
+        onActionClick={() => handlers.onViewProduct?.(product)}
+      />
+    );
+  }
+
+  if (category === "services") {
+    const service = item as ServiceData;
+    const serviceCategory = service.category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+    return (
+      <ServicesCard
+        href={getServiceDetailHref(service.id)}
+        onBook={() => handlers.onViewService?.(service)}
+        actionLabel="View Service"
+        serviceTitle={service.name}
+        serviceCategory={serviceCategory}
+        description={service.description}
+        price={service.pricing.basePrice}
+        currency={service.pricing.currency}
+        priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
+        duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
+        rating={service.rating}
+        reviewsCount={service.reviewsCount}
+        image={service.media.thumbnail}
+        providerName={handlers.getServiceProviderName?.(service) ?? `Provider ${service.providerId.replace("provider_", "#")}`}
+        providerAvatarImage={handlers.getServiceProviderAvatarImage?.(service)}
+        tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
+        isPopular={service.bookingCount >= 2000}
+        availableNow={service.status === "active" && service.availability.timeSlots.length > 0}
+      />
+    );
+  }
+
+  const provider = item as ServiceProviderData;
+  const normalizedAreas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
+  const providerType = normalizedAreas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
+
+  return (
+    <ServiceProvidersCard
+      providerId={provider.id}
+      slug={provider.slug}
+      bannerImage={provider.media.bannerImage}
+      avatarImage={provider.media.logoImage || provider.provider?.avatar}
+      avatarBg={logoBgPalette[idx % logoBgPalette.length]}
+      avatarText={provider.name.slice(0, 2).toUpperCase()}
+      name={provider.name}
+      providerType={providerType}
+      serviceCategory={provider.categories[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
+      specialty={provider.tagline || provider.description}
+      rating={provider.rating}
+      reviewsCount={provider.reviewsCount}
+      experience={provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined}
+      jobsCompleted={provider.stats?.jobsCompleted}
+      responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
+      rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
+      tags={provider.tags}
+      onViewProvider={() => handlers.onViewProvider?.(provider)}
+      actionLabel="View Provider"
+    />
+  );
+}
+
+type TrendingCarouselProps = {
+  category: TrendingCategory;
+  items: TrendingItem[];
+  title: string;
+  handlers: TrendingHandlers;
+};
+
+function TrendingCarousel({ category, items, title, handlers }: TrendingCarouselProps) {
+  const [visibleCards, setVisibleCards] = useState(3);
+  const [activeIndex, setActiveIndex] = useState(items.length);
+  const [isTransitionEnabled, setIsTransitionEnabled] = useState(true);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isUserPaused, setIsUserPaused] = useState(false);
+  const manualPauseTimeoutRef = useRef<number | null>(null);
+
+  const loopedItems = useMemo(() => {
+    return [...items, ...items, ...items];
+  }, [items]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setVisibleCards(getVisibleCardCount());
+    };
+
+    handleResize();
+
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isTransitionEnabled) {
+      return;
+    }
+
+    const rafId = window.requestAnimationFrame(() => {
+      setIsTransitionEnabled(true);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [isTransitionEnabled, activeIndex]);
+
+  useEffect(() => {
+    if (items.length <= 1 || isHovered || isUserPaused) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setActiveIndex((prev) => prev + 1);
+    }, AUTO_ROTATE_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [items.length, isHovered, isUserPaused]);
+
+  useEffect(() => {
+    return () => {
+      if (manualPauseTimeoutRef.current) {
+        window.clearTimeout(manualPauseTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const pauseOnManualInteraction = () => {
+    setIsUserPaused(true);
+
+    if (manualPauseTimeoutRef.current) {
+      window.clearTimeout(manualPauseTimeoutRef.current);
+    }
+
+    manualPauseTimeoutRef.current = window.setTimeout(() => {
+      setIsUserPaused(false);
+    }, MANUAL_PAUSE_MS);
+  };
+
+  const moveNext = () => {
+    if (items.length <= 1) {
+      return;
+    }
+
+    pauseOnManualInteraction();
+    setActiveIndex((prev) => prev + 1);
+  };
+
+  const movePrev = () => {
+    if (items.length <= 1) {
+      return;
+    }
+
+    pauseOnManualInteraction();
+    setActiveIndex((prev) => prev - 1);
+  };
+
+  const handleTransitionEnd = () => {
+    const baseLength = items.length;
+
+    if (activeIndex >= baseLength * 2) {
+      setIsTransitionEnabled(false);
+      setActiveIndex((prev) => prev - baseLength);
+      return;
+    }
+
+    if (activeIndex < baseLength) {
+      setIsTransitionEnabled(false);
+      setActiveIndex((prev) => prev + baseLength);
+    }
+  };
+
+  const cardBasisPercent = 100 / Math.max(1, visibleCards);
+
+  return (
+    <div
+      className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      <div className="mb-3.5 flex items-center justify-between gap-2.5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Trending Now</p>
+          <h3 className="text-base font-semibold text-slate-900 sm:text-lg lg:text-[1.05rem]">{title}</h3>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Show previous trending card"
+            onClick={movePrev}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+          >
+            <i className="fa-solid fa-chevron-left text-xs" />
+          </button>
+          <button
+            type="button"
+            aria-label="Show next trending card"
+            onClick={moveNext}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+          >
+            <i className="fa-solid fa-chevron-right text-xs" />
+          </button>
+        </div>
+      </div>
+
+      <div className="-mx-1.5 overflow-hidden">
+        <div
+          className="flex"
+          style={{
+            transform: `translateX(-${activeIndex * cardBasisPercent}%)`,
+            transition: isTransitionEnabled ? `transform ${TRANSITION_MS}ms ease` : "none",
+          }}
+          onTransitionEnd={handleTransitionEnd}
+        >
+          {loopedItems.map((item, idx) => {
+            const key = `trending-${category}-${idx}`;
+
+            return (
+              <div key={key} style={{ flex: `0 0 ${cardBasisPercent}%` }} className="min-w-0 px-1.5">
+                {renderTrendingCard(category, item, idx, handlers)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TrendingShell({ children, shopsData, productsData, servicesData, providersData }: TrendingShellProps) {
+  const { activeView, selectedShopId, selectedProviderId, selectedProductData, selectedServiceData, selectedEntity, selectedCategory, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategory();
+  const shopSlug = selectedEntity?.type === "shop" ? selectedEntity.data.slug : null;
+  const shopsById = useMemo(() => new Map((shopsData ?? []).map((shop) => [shop.id, shop])), [shopsData]);
+  const providersById = useMemo(() => new Map((providersData ?? []).map((provider) => [provider.id, provider])), [providersData]);
+
+  const detailTrendingConfig = useMemo(() => {
+    if (activeView === "shop_detail") {
+      const shopProducts = (productsData ?? []).filter((product) => product.shopId === selectedShopId).slice(0, DETAIL_TRENDING_ITEMS);
+      const shopName = selectedEntity?.type === "shop" ? selectedEntity.data.name : "this Shop";
+
+      return {
+        category: "products" as TrendingCategory,
+        items: shopProducts as TrendingItem[],
+        title: `Top Products from ${shopName}`,
+        isDetailMode: true,
+      };
+    }
+
+    if (activeView === "provider_detail") {
+      const providerServices = (servicesData ?? []).filter((service) => service.providerId === selectedProviderId).slice(0, DETAIL_TRENDING_ITEMS);
+      const providerName = selectedEntity?.type === "provider" ? selectedEntity.data.name : "this Provider";
+
+      return {
+        category: "services" as TrendingCategory,
+        items: providerServices as TrendingItem[],
+        title: `Top Services from ${providerName}`,
+        isDetailMode: true,
+      };
+    }
+
+    if (activeView === "product_detail" && selectedProductData) {
+      const relatedProducts = (productsData ?? [])
+        .filter((product) => product.id !== selectedProductData.id)
+        .filter((product) => product.category === selectedProductData.category || product.shopId === selectedProductData.shopId)
+        .slice(0, DETAIL_TRENDING_ITEMS);
+
+      return {
+        category: "products" as TrendingCategory,
+        items: relatedProducts as TrendingItem[],
+        title: `Related to ${selectedProductData.name}`,
+        isDetailMode: true,
+      };
+    }
+
+    if (activeView === "service_detail" && selectedServiceData) {
+      const relatedServices = (servicesData ?? [])
+        .filter((service) => service.id !== selectedServiceData.id)
+        .filter((service) => service.providerId === selectedServiceData.providerId || service.category === selectedServiceData.category)
+        .slice(0, DETAIL_TRENDING_ITEMS);
+
+      return {
+        category: "services" as TrendingCategory,
+        items: relatedServices as TrendingItem[],
+        title: `Related to ${selectedServiceData.name}`,
+        isDetailMode: true,
+      };
+    }
+
+    return null;
+  }, [activeView, productsData, selectedEntity, selectedProductData, selectedProviderId, selectedServiceData, selectedShopId, servicesData]);
+
+  const globalTopItems = useMemo(() => {
+    if (selectedCategory === "shops") {
+      return [...(shopsData ?? [])].sort((a, b) => b.wishlistCount - a.wishlistCount).slice(0, MAX_TRENDING_ITEMS);
+    }
+
+    if (selectedCategory === "products") {
+      return [...(productsData ?? [])].sort((a, b) => b.soldCount - a.soldCount).slice(0, MAX_TRENDING_ITEMS);
+    }
+
+    if (selectedCategory === "services") {
+      return [...(servicesData ?? [])].sort((a, b) => b.bookingCount - a.bookingCount).slice(0, MAX_TRENDING_ITEMS);
+    }
+
+    return [...(providersData ?? [])].sort((a, b) => (b.bookingCount ?? 0) - (a.bookingCount ?? 0)).slice(0, MAX_TRENDING_ITEMS);
+  }, [selectedCategory, shopsData, productsData, servicesData, providersData]);
+
+  const category = detailTrendingConfig?.category ?? (selectedCategory as TrendingCategory);
+  const items = detailTrendingConfig?.items ?? globalTopItems;
+  const title = detailTrendingConfig?.title ?? `Top 10 ${category}`;
+  const isDetailMode = detailTrendingConfig?.isDetailMode ?? false;
+
+  const handlers: TrendingHandlers = useMemo(
+    () => ({
+      onVisitShop: (shop) => {
+        setShopDetailView(shop);
+      },
+      onViewProvider: (provider) => {
+        setProviderDetailView(provider);
+      },
+      onViewProduct: activeView === "shop_detail" ? undefined : (product) => {
+        setProductDetailView(product);
+      },
+      onViewService: (service) => {
+        setServiceDetailView(service);
+      },
+      getProductLogoImage: (product) => shopsById.get(product.shopId)?.media.logoImage,
+      getServiceProviderName: (service) => providersById.get(service.providerId)?.name ?? `Provider ${service.providerId.replace("provider_", "#")}`,
+      getServiceProviderAvatarImage: (service) => {
+        const provider = providersById.get(service.providerId);
+        return provider?.media.logoImage || provider?.provider?.avatar;
+      },
+      getProductHref: (product) => {
+        if (activeView === "shop_detail" && shopSlug) {
+          return getShopProductDetailHref(shopSlug, product.id);
+        }
+
+        return getProductDetailHref(product.id);
+      },
+      preventProductNavigation: false,
+      preventServiceNavigation: false,
+    }),
+    [activeView, providersById, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView, shopSlug, shopsById],
+  );
+
+  const carouselKey = useMemo(() => {
+    const ids = items
+      .map((item) => item.id)
+      .join("-");
+
+    return `${activeView}-${category}-${ids}`;
+  }, [activeView, category, items]);
+
+  const shouldRenderChildren = Boolean(children) && !isDetailMode;
+
+  return (
+    <section className="border-y border-slate-200 bg-slate-50">
+      <div className={`${TRENDING_SHELL_MAX_WIDTH_CLASS} px-3 py-4 sm:px-4 sm:py-4 lg:px-5 lg:py-5 xl:px-6`}>
+        {shouldRenderChildren ? (
+          children
+        ) : items.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">No trending items available</div>
+        ) : (
+          <TrendingCarousel key={carouselKey} category={category} items={items} title={title} handlers={handlers} />
+        )}
+      </div>
+    </section>
+  );
+}
+

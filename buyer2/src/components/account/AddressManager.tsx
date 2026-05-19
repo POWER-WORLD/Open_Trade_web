@@ -1,0 +1,222 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import type { BuyerAddress } from "@/types/account";
+
+type AddressFormInput = {
+  full_name: string;
+  address_line: string;
+  city: string;
+  state: string;
+  pincode: string;
+  country: string;
+  is_default?: boolean;
+};
+
+type AddressManagerProps = {
+  addresses: BuyerAddress[];
+  isBusy?: boolean;
+  onAddAddress: (input: AddressFormInput) => Promise<void>;
+  onUpdateAddress: (addressId: string, input: AddressFormInput) => Promise<void>;
+  onDeleteAddress: (addressId: string) => Promise<void>;
+  onSetDefaultAddress: (addressId: string) => Promise<void>;
+};
+
+const EMPTY_FORM: AddressFormInput = {
+  full_name: "",
+  address_line: "",
+  city: "",
+  state: "",
+  pincode: "",
+  country: "",
+  is_default: false,
+};
+
+export function AddressManager({
+  addresses,
+  isBusy = false,
+  onAddAddress,
+  onUpdateAddress,
+  onDeleteAddress,
+  onSetDefaultAddress,
+}: AddressManagerProps) {
+  const [form, setForm] = useState<AddressFormInput>(EMPTY_FORM);
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+
+  const sortedAddresses = useMemo(
+    () => [...addresses].sort((a, b) => Number(b.is_default) - Number(a.is_default)),
+    [addresses],
+  );
+
+  const handleChange = (field: keyof AddressFormInput, value: string | boolean) => {
+    setForm((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleSubmit = async () => {
+    if (editingAddressId) {
+      await onUpdateAddress(editingAddressId, form);
+    } else {
+      await onAddAddress(form);
+    }
+
+    setForm(EMPTY_FORM);
+    setEditingAddressId(null);
+  };
+
+  const startEdit = (address: BuyerAddress) => {
+    setEditingAddressId(address.id);
+    setForm({
+      full_name: address.full_name,
+      address_line: address.address_line,
+      city: address.city,
+      state: address.state,
+      pincode: address.pincode,
+      country: address.country,
+      is_default: address.is_default,
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingAddressId(null);
+    setForm(EMPTY_FORM);
+  };
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-4 border-b border-slate-200 pb-3">
+          <h2 className="text-lg font-bold text-slate-900">Saved Addresses</h2>
+          <p className="text-sm text-slate-600">Select a default address for faster checkout.</p>
+        </div>
+
+        {sortedAddresses.length === 0 ? (
+          <p className="text-sm text-slate-600">No addresses yet. Add your first address.</p>
+        ) : (
+          <div className="space-y-3">
+            {sortedAddresses.map((address) => (
+              <article key={address.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {address.full_name}
+                      {address.is_default ? (
+                        <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                          Default
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-slate-600">{address.phone}</p>
+                    <p className="mt-1 text-sm text-slate-700">
+                      {address.address_line}, {address.city}, {address.state} {address.pincode}, {address.country}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {!address.is_default ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void onSetDefaultAddress(address.id)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Set Default
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => startEdit(address)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void onDeleteAddress(address.id)}
+                      className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-400 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </article>
+
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <h3 className="text-lg font-bold text-slate-900">
+          {editingAddressId ? "Edit Address" : "Add Address"}
+        </h3>
+
+        <div className="mt-4 space-y-3">
+          <InputField label="Full Name" value={form.full_name} onChange={(value) => handleChange("full_name", value)} />
+          <InputField label="Address Line" value={form.address_line} onChange={(value) => handleChange("address_line", value)} />
+
+          <div className="grid grid-cols-2 gap-2">
+            <InputField label="City" value={form.city} onChange={(value) => handleChange("city", value)} />
+            <InputField label="State" value={form.state} onChange={(value) => handleChange("state", value)} />
+            <InputField label="Pincode" value={form.pincode} onChange={(value) => handleChange("pincode", value)} />
+            <InputField label="Country" value={form.country} onChange={(value) => handleChange("country", value)} />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={Boolean(form.is_default)}
+              onChange={(event) => handleChange("is_default", event.target.checked)}
+            />
+            Set as default address
+          </label>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleSubmit()}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {editingAddressId ? "Update" : "Add"}
+            </button>
+            {editingAddressId ? (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={cancelEdit}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}
+
+type InputFieldProps = {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+};
+
+function InputField({ label, value, onChange }: InputFieldProps) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium text-slate-700">{label}</span>
+      <input
+        type="text"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25"
+      />
+    </label>
+  );
+}

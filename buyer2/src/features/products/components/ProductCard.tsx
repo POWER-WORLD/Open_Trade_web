@@ -1,0 +1,245 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { CardWrapper } from "@/components/ui/CardWrapper";
+import { RatingStars } from "@/components/ui/RatingStars";
+import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { buyerApi } from "@/services/api";
+import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
+
+type ProductCardProps = {
+  image: string;
+  logoImage?: string;
+  discountBadge?: string;
+  storeName: string;
+  title: string;
+  rating: string | number;
+  price: string;
+  oldPrice?: string;
+  shippingText: string;
+  stockText: string;
+  isVerified?: boolean;
+  verificationLevel?: string;
+  href?: string;
+  actionLabel?: string;
+  onActionClick?: () => void;
+  onAddToCart?: () => void;
+  onAddToWishlist?: () => void;
+  itemId?: string;
+  currency?: string;
+  unitPrice?: number;
+  preventActionNavigation?: boolean;
+  fluidLayout?: boolean;
+};
+
+const parseItemIdFromHref = (href?: string) => {
+  if (!href) {
+    return "";
+  }
+
+  const withoutQuery = href.split("?")[0]?.replace(/\/+$/, "") ?? "";
+  return decodeURIComponent(withoutQuery.split("/").pop() ?? "");
+};
+
+export function ProductCard({
+  image,
+  logoImage,
+  discountBadge,
+  storeName,
+  title,
+  rating,
+  price,
+  oldPrice,
+  shippingText,
+  stockText,
+  isVerified,
+  verificationLevel,
+  href,
+  actionLabel = "View Product",
+  onActionClick,
+  onAddToWishlist,
+  itemId,
+  preventActionNavigation = false,
+}: ProductCardProps) {
+  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(rating);
+  const resolvedLogoImage = logoImage?.trim() || image;
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [isWatchlistBusy, setIsWatchlistBusy] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState("");
+  const [actionFeedbackVariant, setActionFeedbackVariant] = useState<"success" | "error">("success");
+
+  const resolvedItemId = itemId || parseItemIdFromHref(href);
+  const isInStock = !stockText?.toLowerCase().includes("out of stock");
+
+  const handleActionButtonClick = () => {
+    onActionClick?.();
+
+    if (!href || preventActionNavigation) {
+      return;
+    }
+
+    setIsNavigating(true);
+    router.push(href);
+  };
+
+  const ensureAuthenticated = () => {
+    if (isAuthenticated()) {
+      return true;
+    }
+
+    const redirectPath = pathname || href || "/shops";
+    setAuthNotice("Please login to continue");
+    setRedirectAfterLogin(redirectPath);
+    router.push(`/login?redirectAfterLogin=${encodeURIComponent(redirectPath)}`);
+    return false;
+  };
+
+  const handleAddToWishlist = async () => {
+    if (!resolvedItemId) {
+      return;
+    }
+
+    setActionFeedback("");
+
+    if (!ensureAuthenticated()) {
+      return;
+    }
+
+    setIsWatchlistBusy(true);
+
+    try {
+      if (onAddToWishlist) {
+        onAddToWishlist();
+      } else {
+        await buyerApi.addWishlistItem({
+          item_type: "product",
+          item_id: resolvedItemId,
+          title,
+          thumbnail: image,
+        });
+      }
+
+      setActionFeedbackVariant("success");
+      setActionFeedback("Added to watchlist.");
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : "Unable to add item to watchlist.";
+      setActionFeedbackVariant("error");
+      setActionFeedback(message);
+    } finally {
+      setIsWatchlistBusy(false);
+    }
+  };
+
+  return (
+    <CardWrapper className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl">
+      {/* ── Product image ── */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden">
+        {href ? (
+          <Link href={href} aria-label={`View ${title}`} className="block h-full">
+            <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={image} alt={title} width={800} height={600} unoptimized />
+          </Link>
+        ) : (
+          <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={image} alt={title} width={800} height={600} unoptimized />
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+
+        {/* top-left badges */}
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1.5">
+          {isVerified && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white shadow-md backdrop-blur-sm">
+              <i className="fa-solid fa-check-circle" />
+              {verificationLevel || "Verified"}
+            </span>
+          )}
+          {discountBadge && (
+            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold text-white shadow-md backdrop-blur-sm ${discountBadge === "NEW" ? "bg-emerald-500/90" : "bg-rose-500/90"}`}>
+              {discountBadge}
+            </span>
+          )}
+        </div>
+
+        {/* top-right stock badge */}
+        <div className="pointer-events-none absolute right-3 top-3">
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold text-white shadow-md backdrop-blur-sm ${isInStock ? "bg-emerald-500/90" : "bg-red-500/90"}`}>
+            <span className={`inline-block h-1.5 w-1.5 rounded-full ${isInStock ? "bg-white animate-pulse" : "bg-red-200"}`} />
+            {isInStock ? "In Stock" : "Out of Stock"}
+          </span>
+        </div>
+      </div>
+
+      {/* ── Content area ── */}
+      <div className="relative flex flex-1 flex-col gap-3 px-4 pb-4 pt-7">
+        {/* offset store logo */}
+        <div className="absolute -top-5 left-4">
+          <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
+            <Image src={resolvedLogoImage} alt={`${storeName} logo`} fill sizes="40px" className="object-cover" unoptimized={resolvedLogoImage.startsWith("http")} />
+          </div>
+        </div>
+
+        {/* title */}
+        <div className="min-w-0">
+          {href ? (
+            <Link href={href} className="line-clamp-2 text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-primary">
+              {title}
+            </Link>
+          ) : (
+            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-slate-900">{title}</h3>
+          )}
+        </div>
+
+        {/* rating */}
+        <div className="flex items-center gap-1.5">
+          <RatingStars rating={Number.isNaN(parsedRating) ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-primary" />
+          <span className="text-[11px] text-slate-500">(1,823)</span>
+        </div>
+
+        {/* price row */}
+        <div className="flex items-baseline gap-2">
+          <span className="text-base font-bold text-slate-900">{price}</span>
+          {oldPrice && <span className="text-xs text-slate-400 line-through">{oldPrice}</span>}
+          {discountBadge && discountBadge !== "NEW" && (
+            <span className="ml-auto rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
+              {discountBadge}
+            </span>
+          )}
+        </div>
+
+        {/* shipping */}
+        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+          <i className="fa-solid fa-truck-fast text-primary" />
+          <span className="line-clamp-1">{shippingText}</span>
+        </div>
+
+        {/* actions */}
+        <div className="mt-auto flex gap-2 pt-1">
+          <button
+            className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-primary-dark disabled:cursor-wait disabled:opacity-80"
+            type="button"
+            onClick={handleActionButtonClick}
+            disabled={isNavigating}
+            aria-busy={isNavigating}
+          >
+            {isNavigating ? "Opening..." : actionLabel}
+          </button>
+          <button
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition-all duration-200 hover:border-primary hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-70"
+            type="button"
+            aria-label="Add product to watchlist"
+            onClick={() => void handleAddToWishlist()}
+            disabled={isWatchlistBusy}
+          >
+            <i className="fa-solid fa-heart text-sm" />
+          </button>
+        </div>
+
+        <ResponseAlert message={actionFeedback} variant={actionFeedbackVariant} />
+      </div>
+    </CardWrapper>
+  );
+}

@@ -1,0 +1,320 @@
+import { clearAuthData, getRefreshToken, getToken, setAuthData } from '@/services/auth';
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.VITE_API_BASE_URL ||
+  '';
+
+if (!API_BASE_URL) {
+  throw new Error('Buyer API base URL is not configured.');
+}
+const CART_UPDATED_EVENT_NAME = 'buyer:cart-updated';
+
+function notifyCartUpdated() {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  window.dispatchEvent(new CustomEvent(CART_UPDATED_EVENT_NAME));
+}
+
+async function apiRequest(path, options = {}) {
+  const { response, payload } = await performRequest(path, options);
+
+  if (response.ok) {
+    return payload;
+  }
+
+  if (response.status === 401 && options.requiresAuth && !options.skipAuthRefresh) {
+    const refreshedToken = await refreshAccessToken();
+
+    if (refreshedToken) {
+      const retry = await performRequest(path, { ...options, skipAuthRefresh: true }, refreshedToken);
+
+      if (retry.response.ok) {
+        return retry.payload;
+      }
+
+      if (retry.response.status === 401) {
+        clearAuthData();
+      }
+
+      throw buildApiError(retry.response, retry.payload);
+    }
+
+    clearAuthData();
+  }
+
+  throw buildApiError(response, payload);
+}
+
+async function refreshAccessToken() {
+  const refreshToken = getRefreshToken();
+
+  if (!refreshToken) {
+    return null;
+  }
+
+  const { response, payload } = await performRequest(
+    '/auth/refresh-token',
+    {
+      method: 'POST',
+      body: {
+        refresh_token: refreshToken,
+      },
+      skipAuthRefresh: true,
+    },
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const token = payload?.data?.token;
+
+  if (!token) {
+    return null;
+  }
+
+  setAuthData(token, payload?.data?.user, payload?.data?.refresh_token ?? refreshToken);
+  return token;
+}
+
+async function performRequest(path, options = {}, accessTokenOverride = null) {
+  const { method = 'GET', body, requiresAuth = false, headers = {} } = options;
+
+  const requestHeaders = {
+    'Content-Type': 'application/json',
+    ...headers,
+  };
+
+  if (requiresAuth) {
+    const token = accessTokenOverride ?? getToken();
+
+    if (token) {
+      requestHeaders.Authorization = `Bearer ${token}`;
+    }
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: requestHeaders,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  let payload = null;
+
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  return { response, payload };
+}
+
+function buildApiError(response, payload) {
+  const message = payload?.message || `Request failed with status ${response.status}`;
+  const error = new Error(message);
+  error.status = response.status;
+  error.payload = payload;
+
+  return error;
+}
+
+export const authApi = {
+  signup: (input) =>
+    apiRequest('/auth/signup', {
+      method: 'POST',
+      body: input,
+    }),
+
+  login: (input) =>
+    apiRequest('/auth/login', {
+      method: 'POST',
+      body: input,
+    }),
+
+  refreshToken: (refreshToken) =>
+    apiRequest('/auth/refresh-token', {
+      method: 'POST',
+      body: {
+        refresh_token: refreshToken,
+      },
+      skipAuthRefresh: true,
+    }),
+};
+
+export const buyerApi = {
+  getProfile: () =>
+    apiRequest('/buyer/profile', {
+      requiresAuth: true,
+    }),
+
+  updateProfile: (input) =>
+    apiRequest('/buyer/profile', {
+      method: 'PUT',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  changePassword: (input) =>
+    apiRequest('/buyer/profile/change-password', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  getAddresses: () =>
+    apiRequest('/buyer/addresses', {
+      requiresAuth: true,
+    }),
+
+  addAddress: (input) =>
+    apiRequest('/buyer/addresses', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  updateAddress: (addressId, input) =>
+    apiRequest(`/buyer/addresses/${encodeURIComponent(addressId)}`, {
+      method: 'PUT',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  deleteAddress: (addressId) =>
+    apiRequest(`/buyer/addresses/${encodeURIComponent(addressId)}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    }),
+
+  setDefaultAddress: (addressId) =>
+    apiRequest(`/buyer/addresses/${encodeURIComponent(addressId)}/default`, {
+      method: 'PATCH',
+      requiresAuth: true,
+    }),
+
+  getCart: () =>
+    apiRequest('/buyer/cart', {
+      requiresAuth: true,
+    }),
+
+  addCartItem: async (input) => {
+    const payload = await apiRequest('/buyer/cart/items', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
+    });
+
+    notifyCartUpdated();
+    return payload;
+  },
+
+  updateCartItemQuantity: async (itemId, quantity) => {
+    const payload = await apiRequest(`/buyer/cart/items/${encodeURIComponent(itemId)}`, {
+      method: 'PATCH',
+      requiresAuth: true,
+      body: {
+        quantity,
+      },
+    });
+
+    notifyCartUpdated();
+    return payload;
+  },
+
+  removeCartItem: async (itemId) => {
+    const payload = await apiRequest(`/buyer/cart/items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    });
+
+    notifyCartUpdated();
+    return payload;
+  },
+
+  getWatchlist: () =>
+    apiRequest('/buyer/watchlist', {
+      requiresAuth: true,
+    }),
+
+  getWishlist: () =>
+    apiRequest('/buyer/watchlist', {
+      requiresAuth: true,
+    }),
+
+  addWatchlistItem: (input) =>
+    apiRequest('/buyer/watchlist/items', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  addWishlistItem: (input) =>
+    apiRequest('/buyer/watchlist/items', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  removeWatchlistItem: (itemId) =>
+    apiRequest(`/buyer/watchlist/items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    }),
+
+  removeWishlistItem: (itemId) =>
+    apiRequest(`/buyer/watchlist/items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+      requiresAuth: true,
+    }),
+
+  moveWatchlistItemToCart: async (itemId) => {
+    const payload = await apiRequest(`/buyer/watchlist/items/${encodeURIComponent(itemId)}/move-to-cart`, {
+      method: 'POST',
+      requiresAuth: true,
+    });
+
+    notifyCartUpdated();
+    return payload;
+  },
+
+  getOrders: () =>
+    apiRequest('/buyer/orders', {
+      requiresAuth: true,
+    }),
+
+  getOrderById: (orderId) =>
+    apiRequest(`/buyer/orders/${encodeURIComponent(orderId)}`, {
+      requiresAuth: true,
+    }),
+
+  createOrder: (input) =>
+    apiRequest('/buyer/orders', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  cancelOrder: (orderId) =>
+    apiRequest(`/buyer/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: 'PATCH',
+      requiresAuth: true,
+    }),
+
+  getBookings: () =>
+    apiRequest('/buyer/bookings', {
+      requiresAuth: true,
+    }),
+
+  createBooking: (input) =>
+    apiRequest('/buyer/bookings', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
+    }),
+};
+
+export { API_BASE_URL, apiRequest };

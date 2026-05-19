@@ -1,0 +1,119 @@
+const DATA_URI_PREFIX = "data:image/jpeg;base64,";
+const CLOUDINARY_HOST = "res.cloudinary.com";
+
+const BASE64_PAYLOAD_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
+const DATA_PREFIX_PATTERN = /^data:image\/[A-Za-z0-9.+-]+;base64,?$/i;
+
+function isBase64Payload(value: string): boolean {
+  return value.length > 100 && BASE64_PAYLOAD_PATTERN.test(value);
+}
+
+function extractImageSource(value: unknown): string {
+  if (typeof value === "string") {
+    const source = value.trim();
+
+    if (!source) {
+      return "";
+    }
+
+    if (source.startsWith("{")) {
+      try {
+        return extractImageSource(JSON.parse(source));
+      } catch {
+        return source;
+      }
+    }
+
+    return source;
+  }
+
+  if (!value || typeof value !== "object") {
+    return "";
+  }
+
+  const record = value as Record<string, unknown>;
+  const candidateKeys = ["secure_url", "url", "src", "image", "imageUrl", "image_url"];
+
+  for (const key of candidateKeys) {
+    const candidate = record[key];
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+
+  return "";
+}
+
+function normalizeCloudinarySource(source: string): string {
+  if (!source) {
+    return source;
+  }
+
+  if (source.startsWith(`http://${CLOUDINARY_HOST}/`)) {
+    return source.replace(/^http:\/\//i, "https://");
+  }
+
+  if (source.startsWith(`//${CLOUDINARY_HOST}/`)) {
+    return `https:${source}`;
+  }
+
+  if (source.startsWith(`${CLOUDINARY_HOST}/`)) {
+    return `https://${source}`;
+  }
+
+  return source;
+}
+
+export function normalizeImageSource(value: unknown): string {
+  const source = normalizeCloudinarySource(extractImageSource(value));
+
+  if (!source) {
+    return "";
+  }
+
+  if (source.startsWith("data:image/") || source.startsWith("http://") || source.startsWith("https://") || source.startsWith("/")) {
+    return source;
+  }
+
+  if (isBase64Payload(source)) {
+    return `${DATA_URI_PREFIX}${source}`;
+  }
+
+  return source;
+}
+
+export function normalizeImageList(values: unknown[] | undefined | null): string[] {
+  if (!Array.isArray(values) || values.length === 0) {
+    return [];
+  }
+
+  const normalized: string[] = [];
+  let dataPrefix = DATA_URI_PREFIX;
+
+  for (const item of values) {
+    const source = normalizeCloudinarySource(extractImageSource(item));
+
+    if (!source) {
+      continue;
+    }
+
+    if (DATA_PREFIX_PATTERN.test(source)) {
+      dataPrefix = source.endsWith(",") ? source : `${source},`;
+      continue;
+    }
+
+    if (source.startsWith("data:image/") || source.startsWith("http://") || source.startsWith("https://") || source.startsWith("/")) {
+      normalized.push(source);
+      continue;
+    }
+
+    if (isBase64Payload(source)) {
+      normalized.push(`${dataPrefix}${source}`);
+      continue;
+    }
+
+    normalized.push(source);
+  }
+
+  return Array.from(new Set(normalized));
+}

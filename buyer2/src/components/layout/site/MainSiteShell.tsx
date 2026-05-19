@@ -1,0 +1,556 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+
+import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
+import { MainAreaShell } from "@/components/layout/main/MainAreaShell";
+import { MainSectionShell } from "@/components/layout/main/MainSectionShell";
+import { IndividualProviderShell } from "@/components/layout/provider/IndividualProviderShell";
+import { IndividualProductShell } from "@/components/layout/product/IndividualProductShell";
+import { IndividualServiceShell } from "@/components/layout/service/IndividualServiceShell";
+import { IndividualShopShell } from "@/components/layout/shop/IndividualShopShell";
+import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
+import { TrendingShell } from "@/components/layout/trending/TrendingShell";
+import { ProductCard } from "@/features/products/components/ProductCard";
+import { ProductSidebar } from "@/features/products/components/ProductSidebar";
+import { ServicesCard } from "@/features/services/components/ServicesCard";
+import { ServicesSidebar } from "@/features/services/components/ServicesSidebar";
+import { ServiceProvidersCard } from "@/features/providers/components/ServiceProvidersCard";
+import { ServiceProvidersSidebar } from "@/features/providers/components/ServiceProvidersSidebar";
+import { ShopCard } from "@/features/shop/components/ShopCard";
+import { ShopSidebar } from "@/features/shop/components/ShopSidebar";
+import type { ProductData } from "@/lib/productData";
+import type { ServiceData } from "@/lib/serviceData";
+import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
+import type { MarketplaceViewMode } from "@/store/marketplaceCategoryContext";
+import type { ServiceProviderData } from "@/types/provider";
+import type { ShopData } from "@/types/shop";
+import { getProductDetailHref, getProviderDetailHref, getServiceDetailHref, getShopDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
+import { filterProductsForNavbarCategory, filterProvidersForNavbarCategory, filterServicesForNavbarCategory, filterShopsForNavbarCategory } from "@/utils/navbarCategoryFilter";
+
+export interface MainSiteShellProps {
+  sidebar?: ReactNode;
+  trending?: ReactNode;
+  children: ReactNode;
+  shopsData?: ShopData[];
+  providersData?: ServiceProviderData[];
+  productsData?: ProductData[];
+  servicesData?: ServiceData[];
+  selectedShop?: ShopData;
+  selectedProvider?: ServiceProviderData;
+  selectedProduct?: ProductData;
+  selectedService?: ServiceData;
+}
+
+const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-violet-600"];
+
+const categoryKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+export function MainSiteShell({ sidebar, trending, children, shopsData, providersData, productsData, servicesData, selectedShop, selectedProvider, selectedProduct, selectedService }: MainSiteShellProps) {
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [servicesSearchQuery, setServicesSearchQuery] = useState("");
+  const [servicesActiveCategory, setServicesActiveCategory] = useState("all");
+  const [servicesSortBy, setServicesSortBy] = useState("relevance");
+  const [servicesMinRating, setServicesMinRating] = useState(0);
+  const [servicesPriceRange, setServicesPriceRange] = useState<[number, number]>([0, 5000]);
+  const [servicesAvailableOnly, setServicesAvailableOnly] = useState(false);
+  const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
+  const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
+  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selectedProductId, selectedServiceId, setShopDetailView, setProviderDetailView, setProductDetailView, setServiceDetailView, resetViewMode } = useMarketplaceCategory();
+  const router = useRouter();
+  const pathname = usePathname() ?? "";
+
+  const shopRouteMatch = pathname.match(/^\/shop\/([^/]+)(?:\/([^/]+))?\/?$/);
+  const productRouteMatch = pathname.match(/^\/product\/([^/]+)\/?$/);
+  const serviceRouteMatch = pathname.match(/^\/service\/([^/]+)\/?$/);
+  const routeShopSlug = shopRouteMatch?.[1] ?? null;
+  const routeProductId = shopRouteMatch?.[2] ?? null;
+  const routeStandaloneProductId = productRouteMatch?.[1] ?? null;
+  const routeStandaloneServiceId = serviceRouteMatch?.[1] ?? null;
+  const isShopDetailRoute = pathname.startsWith("/shop/");
+  const isShopProductRoute = Boolean(routeShopSlug && routeProductId);
+  const isProviderDetailRoute = pathname.startsWith("/provider/");
+  const isStandaloneProductRoute = Boolean(routeStandaloneProductId);
+  const isStandaloneServiceRoute = Boolean(routeStandaloneServiceId);
+  const isShopListRoute = pathname === "/" || pathname === "/shops";
+  const isProductListRoute = pathname === "/" || pathname === "/products";
+  const isServiceListRoute = pathname === "/" || pathname === "/services";
+  const isProviderListRoute = pathname === "/" || pathname === "/providers";
+
+  useEffect(() => {
+    if (isStandaloneProductRoute && selectedProduct) {
+      setProductDetailView(selectedProduct);
+      return;
+    }
+
+    if (isStandaloneServiceRoute && selectedService) {
+      setServiceDetailView(selectedService);
+      return;
+    }
+
+    if (isShopProductRoute && selectedShop && routeProductId && productsData?.length) {
+      const scopedProduct = productsData.find((product) => (product.id === routeProductId || product.slug === routeProductId) && product.shopId === selectedShop.id);
+
+      if (scopedProduct) {
+        setProductDetailView(scopedProduct);
+        return;
+      }
+    }
+
+    if (isShopDetailRoute && selectedShop) {
+      setShopDetailView(selectedShop);
+      return;
+    }
+
+    if (isProviderDetailRoute && selectedProvider) {
+      setProviderDetailView(selectedProvider);
+      return;
+    }
+
+    resetViewMode();
+  }, [isProviderDetailRoute, isShopDetailRoute, isShopProductRoute, isStandaloneProductRoute, isStandaloneServiceRoute, productsData, resetViewMode, routeProductId, selectedProduct, selectedProvider, selectedService, selectedShop, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView]);
+
+  const detailMode: MarketplaceViewMode = isShopProductRoute || isStandaloneProductRoute ? "productDetail" : isStandaloneServiceRoute ? "serviceDetail" : isShopDetailRoute ? "shopDetail" : isProviderDetailRoute ? "providerDetail" : viewMode;
+  const resolvedShop = selectedShop ?? (selectedEntity?.type === "shop" ? selectedEntity.data : undefined);
+  const resolvedProvider = selectedProvider ?? (selectedEntity?.type === "provider" ? selectedEntity.data : undefined);
+  const resolvedService = selectedService ?? (selectedEntity?.type === "service" ? selectedEntity.data : undefined) ?? (servicesData ?? []).find((service) => service.id === selectedServiceId || service.slug === routeStandaloneServiceId);
+  const routeScopedProduct = isShopProductRoute && selectedShop && routeProductId
+    ? (productsData ?? []).find((product) => (product.id === routeProductId || product.slug === routeProductId) && product.shopId === selectedShop.id)
+    : undefined;
+  const resolvedProduct = routeScopedProduct
+    ?? selectedProduct
+    ?? (selectedEntity?.type === "product" ? selectedEntity.data : undefined)
+    ?? (productsData ?? []).find((product) => product.id === selectedProductId || product.slug === routeStandaloneProductId);
+  const isShopDetailView = detailMode === "shopDetail" && Boolean(resolvedShop);
+  const isProviderDetailView = detailMode === "providerDetail" && Boolean(resolvedProvider);
+  const isProductDetailView = detailMode === "productDetail" && Boolean(resolvedProduct);
+  const isServiceDetailView = detailMode === "serviceDetail" && Boolean(resolvedService);
+  const shouldRenderShopListLayout = detailMode === "default" && isShopListRoute && Boolean(shopsData?.length) && (selectedCategory === "shops" || pathname === "/shops");
+  const shouldRenderProductListLayout = detailMode === "default" && isProductListRoute && Boolean(productsData?.length) && (selectedCategory === "products" || pathname === "/products");
+  const shouldRenderServiceListLayout = detailMode === "default" && isServiceListRoute && Boolean(servicesData?.length) && (selectedCategory === "services" || pathname === "/services");
+  const shouldRenderProviderListLayout = detailMode === "default" && isProviderListRoute && Boolean(providersData?.length) && (selectedCategory === "providers" || pathname === "/providers");
+
+  const navbarFilteredShops = useMemo(
+    () => filterShopsForNavbarCategory(shopsData ?? [], selectedNavbarCategories.shops),
+    [selectedNavbarCategories.shops, shopsData],
+  );
+
+  const navbarFilteredProducts = useMemo(
+    () => filterProductsForNavbarCategory(productsData ?? [], selectedNavbarCategories.products),
+    [productsData, selectedNavbarCategories.products],
+  );
+
+  const navbarFilteredProviders = useMemo(
+    () => filterProvidersForNavbarCategory(providersData ?? [], selectedNavbarCategories.serviceProviders),
+    [providersData, selectedNavbarCategories.serviceProviders],
+  );
+
+  const navbarFilteredServices = useMemo(
+    () => filterServicesForNavbarCategory(servicesData ?? [], selectedNavbarCategories.allServices),
+    [selectedNavbarCategories.allServices, servicesData],
+  );
+
+  const shopById = useMemo(
+    () => new Map((shopsData ?? []).map((shop) => [shop.id, shop])),
+    [shopsData],
+  );
+
+  const providerById = useMemo(
+    () => new Map((providersData ?? []).map((provider) => [provider.id, provider])),
+    [providersData],
+  );
+
+  const formatMoney = (value: number, currency: string) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(value);
+
+  const handleBackToListing = () => {
+    if (isStandaloneProductRoute) {
+      router.push("/products");
+      return;
+    }
+
+    if (isStandaloneServiceRoute) {
+      router.push("/services");
+      return;
+    }
+
+    if (isShopProductRoute && routeShopSlug) {
+      router.push(getShopDetailHref(routeShopSlug));
+      return;
+    }
+
+    resetViewMode();
+  };
+
+  if (shouldRenderShopListLayout) {
+    const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.categories))).slice(0, 10);
+
+    return (
+      <div className="space-y-4 lg:space-y-5">
+        <HeroBannerShell />
+
+        <MainAreaShell>
+          <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Shop Filters" icon="fa-solid fa-store">
+            <ShopSidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} categories={shopCategories} embedded />
+          </SidebarShell>
+
+          <MainSectionShell
+            enableUniversal
+            activeType="shops"
+            dataList={navbarFilteredShops}
+            sidebarToggleLabel="Shop Filters"
+            onToggleSidebar={() => setMobileSidebarOpen(true)}
+            defaultItemsPerPage={20}
+            getSearchText={(shop) => `${shop.name} ${shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`}
+            getRating={(shop) => shop.rating}
+            renderCard={(shop, idx) => (
+              <ShopCard
+                key={shop.id}
+                shopId={shop.id}
+                slug={shop.slug}
+                bannerImage={shop.media.bannerImage}
+                logoImage={shop.media.logoImage}
+                logoBg={logoBgPalette[idx % logoBgPalette.length]}
+                logoText={shop.name.slice(0, 2).toUpperCase()}
+                name={shop.name}
+                description={shop.description}
+                tagline={shop.tagline}
+                status={shop.status}
+                rating={shop.rating}
+                reviewsCount={shop.reviewsCount}
+                productsCount={shop.stats.productsCount}
+                followersCount={shop.followersCount}
+                tags={shop.tags}
+                isVerified={shop.isVerified}
+                verificationLevel={shop.verificationLevel}
+                onVisitShop={() => setShopDetailView(shop)}
+              />
+            )}
+          />
+        </MainAreaShell>
+
+        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+      </div>
+    );
+  }
+
+  if (shouldRenderProductListLayout) {
+    const productCategories = Array.from(new Set(navbarFilteredProducts.map((product) => product.category))).slice(0, 12);
+
+    return (
+      <div className="space-y-4 lg:space-y-5">
+        <HeroBannerShell />
+        <MainAreaShell>
+          <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Product Filters" icon="fa-solid fa-boxes-stacked">
+            <ProductSidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} categories={productCategories} embedded />
+          </SidebarShell>
+
+          <MainSectionShell
+            enableUniversal
+            activeType="products"
+            dataList={navbarFilteredProducts}
+            cardsClassName="gap-3"
+            supportsPriceFilter
+            sidebarToggleLabel="Product Filters"
+            onToggleSidebar={() => setMobileSidebarOpen(true)}
+            defaultItemsPerPage={20}
+            getSearchText={(product) => `${product.name} ${product.brand} ${product.category} ${product.subCategory} ${product.description} ${product.tags.join(" ")}`}
+            getRating={(product) => product.rating}
+            getPrice={(product) => (product.pricing.discountPrice > 0 ? product.pricing.discountPrice : product.pricing.price)}
+            renderCard={(product, idx) => {
+              const hasDiscount = product.pricing.discountPrice < product.pricing.price;
+              const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
+              const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
+              const productShop = shopById.get(product.shopId);
+
+              return (
+                <ProductCard
+                  key={`${product.id}-${idx}`}
+                  href={getProductDetailHref(product.id)}
+                  image={product.media.thumbnail}
+                  logoImage={productShop?.media.logoImage}
+                  discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
+                  storeName={product.brand}
+                  title={product.name}
+                  rating={product.rating}
+                  price={formatMoney(hasDiscount ? product.pricing.discountPrice : product.pricing.price, product.pricing.currency)}
+                  oldPrice={hasDiscount ? formatMoney(product.pricing.price, product.pricing.currency) : undefined}
+                  shippingText={shippingText}
+                  stockText={stockText}
+                  actionLabel="View Product"
+                />
+              );
+            }}
+          />
+        </MainAreaShell>
+
+        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+      </div>
+    );
+  }
+
+  if (shouldRenderServiceListLayout) {
+    const serviceCategories = Array.from(new Set(navbarFilteredServices.map((service) => categoryKey(service.category)))).slice(0, 16);
+    const serviceLocations = Array.from(new Set(navbarFilteredServices.flatMap((service) => service.serviceAreas))).slice(0, 24);
+
+    const filteredServices = navbarFilteredServices.filter((service) => {
+      if (servicesActiveCategory !== "all" && categoryKey(service.category) !== servicesActiveCategory) {
+        return false;
+      }
+
+      if (servicesSearchQuery) {
+        const q = servicesSearchQuery.toLowerCase();
+        const haystack = `${service.name} ${service.description} ${service.tags.join(" ")} ${service.subCategory} ${service.category}`.toLowerCase();
+        if (!haystack.includes(q)) {
+          return false;
+        }
+      }
+
+      if (servicesMinRating > 0 && service.rating < servicesMinRating) {
+        return false;
+      }
+
+      if (service.pricing.basePrice < servicesPriceRange[0] || service.pricing.basePrice > servicesPriceRange[1]) {
+        return false;
+      }
+
+      if (servicesAvailableOnly && service.status !== "active") {
+        return false;
+      }
+
+      if (servicesPopularOnly && service.bookingCount < 1000) {
+        return false;
+      }
+
+      if (servicesSelectedLocations.length > 0 && !service.serviceAreas.some((area) => servicesSelectedLocations.includes(area))) {
+        return false;
+      }
+
+      return true;
+    });
+
+    const sortedServices = [...filteredServices].sort((a, b) => {
+      if (servicesSortBy === "price_low_high") {
+        return a.pricing.basePrice - b.pricing.basePrice;
+      }
+
+      if (servicesSortBy === "price_high_low") {
+        return b.pricing.basePrice - a.pricing.basePrice;
+      }
+
+      if (servicesSortBy === "rating_high") {
+        return b.rating - a.rating;
+      }
+
+      return b.bookingCount - a.bookingCount;
+    });
+
+    return (
+      <div className="space-y-4 lg:space-y-5">
+        <HeroBannerShell />
+
+        <MainAreaShell>
+          <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Service Filters" icon="fa-solid fa-list-check">
+            <ServicesSidebar
+              searchQuery={servicesSearchQuery}
+              setSearchQuery={setServicesSearchQuery}
+              activeCategory={servicesActiveCategory}
+              setActiveCategory={setServicesActiveCategory}
+              sortBy={servicesSortBy}
+              setSortBy={setServicesSortBy}
+              minRating={servicesMinRating}
+              setMinRating={setServicesMinRating}
+              priceRange={servicesPriceRange}
+              setPriceRange={setServicesPriceRange}
+              availableOnly={servicesAvailableOnly}
+              setAvailableOnly={setServicesAvailableOnly}
+              popularOnly={servicesPopularOnly}
+              setPopularOnly={setServicesPopularOnly}
+              selectedLocations={servicesSelectedLocations}
+              setSelectedLocations={setServicesSelectedLocations}
+              locationOptions={serviceLocations}
+              categoryGroups={[{ group: "All Services", categories: serviceCategories }]}
+              isOpen={mobileSidebarOpen}
+              onClose={() => setMobileSidebarOpen(false)}
+              embedded
+            />
+          </SidebarShell>
+
+          <MainSectionShell
+            enableUniversal
+            activeType="services"
+            dataList={sortedServices}
+            cardsClassName="gap-3"
+            supportsPriceFilter
+            sidebarToggleLabel="Service Filters"
+            onToggleSidebar={() => setMobileSidebarOpen(true)}
+            defaultItemsPerPage={20}
+            getSearchText={(service) => `${service.name} ${service.description} ${service.tags.join(" ")} ${service.category} ${service.subCategory}`}
+            getRating={(service) => service.rating}
+            getPrice={(service) => service.pricing.basePrice}
+            renderCard={(service) => {
+              const serviceProvider = providerById.get(service.providerId);
+
+              return (
+                <ServicesCard
+                  key={service.id}
+                  href={getServiceDetailHref(service.id)}
+                  actionLabel="View Service"
+                  serviceTitle={service.name}
+                  serviceCategory={categoryKey(service.category)}
+                  description={service.description}
+                  price={service.pricing.basePrice}
+                  currency={service.pricing.currency}
+                  priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
+                  duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
+                  rating={service.rating}
+                  reviewsCount={service.reviewsCount}
+                  image={service.media.thumbnail}
+                  providerName={serviceProvider?.name ?? `Provider ${service.providerId.replace("provider_", "#")}`}
+                  providerAvatarImage={serviceProvider?.media.logoImage || serviceProvider?.provider?.avatar}
+                  tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
+                  isPopular={service.bookingCount >= 2000}
+                  availableNow={service.status === "active" && service.availability.timeSlots.length > 0}
+                />
+              );
+            }}
+          />
+        </MainAreaShell>
+
+        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+      </div>
+    );
+  }
+
+  if (isServiceDetailView) {
+    return (
+      <div className="space-y-4 lg:space-y-5">
+        <IndividualServiceShell
+          selectedServiceId={(resolvedService as ServiceData | undefined)?.id ?? selectedServiceId}
+          servicesData={servicesData}
+          providersData={providersData}
+          onBackToListing={handleBackToListing}
+          onSelectService={(service) => router.push(getServiceDetailHref(service.id))}
+          onViewProvider={(provider) => router.push(getProviderDetailHref(provider.slug))}
+        />
+
+        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+      </div>
+    );
+  }
+
+  if (shouldRenderProviderListLayout) {
+    const providerCategories = Array.from(
+      new Set(
+        navbarFilteredProviders
+          .flatMap((provider) => provider.categories)
+          .map((category) => category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")),
+      ),
+    )
+      .filter(Boolean)
+      .slice(0, 16);
+
+    return (
+      <div className="space-y-4 lg:space-y-5">
+        <HeroBannerShell />
+
+        <MainAreaShell>
+          <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Provider Filters" icon="fa-solid fa-briefcase">
+            <ServiceProvidersSidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} serviceGroups={[{ group: "All Categories", categories: providerCategories }]} embedded />
+          </SidebarShell>
+
+          <MainSectionShell
+            enableUniversal
+            activeType="providers"
+            dataList={navbarFilteredProviders}
+            cardsClassName="gap-3"
+            sidebarToggleLabel="Provider Filters"
+            onToggleSidebar={() => setMobileSidebarOpen(true)}
+            defaultItemsPerPage={20}
+            getSearchText={(provider) => `${provider.name} ${provider.description} ${provider.tagline || ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`}
+            getRating={(provider) => provider.rating ?? 0}
+            renderCard={(provider, idx) => {
+              const normalizedAreas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
+              const providerType = normalizedAreas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
+
+              return (
+                <ServiceProvidersCard
+                  key={provider.id}
+                  providerId={provider.id}
+                  slug={provider.slug}
+                  bannerImage={provider.media.bannerImage}
+                  avatarImage={provider.media.logoImage || provider.provider?.avatar}
+                  avatarBg={logoBgPalette[idx % logoBgPalette.length]}
+                  avatarText={provider.name.slice(0, 2).toUpperCase()}
+                  name={provider.name}
+                  providerType={providerType}
+                  serviceCategory={provider.categories[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
+                  specialty={provider.tagline || provider.description}
+                  rating={provider.rating}
+                  reviewsCount={provider.reviewsCount}
+                  experience={provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined}
+                  jobsCompleted={provider.stats?.jobsCompleted}
+                  responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
+                  rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
+                  tags={provider.tags}
+                  actionLabel="View Provider"
+                />
+              );
+            }}
+          />
+        </MainAreaShell>
+
+        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 lg:space-y-5">
+      {isProductDetailView ? (
+        <IndividualProductShell
+          selectedProductId={(resolvedProduct as ProductData).id}
+          productsData={productsData}
+          shopsData={shopsData}
+          onBackToListing={handleBackToListing}
+          onSelectProduct={(product) => {
+            if (resolvedShop) {
+              router.push(getShopProductDetailHref((resolvedShop as ShopData).slug, product.id));
+              return;
+            }
+
+            router.push(getProductDetailHref(product.id));
+          }}
+        />
+      ) : (
+        isShopDetailView ? (
+          <IndividualShopShell shop={resolvedShop as ShopData} productsData={productsData} onBackToBrowse={() => router.push("/shops")} />
+        ) : isProviderDetailView ? (
+          <IndividualProviderShell provider={resolvedProvider as ServiceProviderData} servicesData={servicesData} onBackToBrowse={() => router.push("/providers")} onSelectService={(service) => router.push(getServiceDetailHref(service.id))} />
+        ) : (
+          <>
+            <HeroBannerShell />
+
+            <MainAreaShell>
+              {sidebar ? (
+                <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Filters" icon="fa-solid fa-sliders">
+                  {sidebar}
+                </SidebarShell>
+              ) : null}
+
+              <MainSectionShell mainColSpanClassName={sidebar ? "lg:col-span-10" : "lg:col-span-12"}>{children}</MainSectionShell>
+            </MainAreaShell>
+          </>
+        )
+      )}
+
+      <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData}>{trending}</TrendingShell>
+    </div>
+  );
+}

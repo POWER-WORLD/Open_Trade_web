@@ -1,0 +1,114 @@
+import { useMemo } from "react";
+
+import type { NewFilterState } from "@/components/layout/new/newFilterTypes";
+import { DENSE_CARD_GRID_CLASS } from "@/constants/cardLayout";
+import { ServicesCard } from "@/features/services/components/ServicesCard";
+import type { ServiceData } from "@/types/service";
+import { getServiceDetailHref } from "@/utils/detailRoutes";
+
+type NewServicesProps = {
+  servicesData: ServiceData[];
+  filters: NewFilterState;
+};
+
+const NEW_ITEMS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const REFERENCE_NOW_MS = Date.now();
+
+const categoryKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+const isWithinLastWeek = (createdAt: string, nowMs: number) => {
+  const createdMs = new Date(createdAt).getTime();
+
+  if (Number.isNaN(createdMs)) {
+    return false;
+  }
+
+  const delta = nowMs - createdMs;
+  return delta >= 0 && delta <= NEW_ITEMS_WINDOW_MS;
+};
+
+export function NewServices({ servicesData, filters }: NewServicesProps) {
+  const newServices = useMemo(() => {
+    const normalizedQuery = filters.searchQuery.trim().toLowerCase();
+
+    const filtered = servicesData.filter((service) => {
+      if (!isWithinLastWeek(service.createdAt, REFERENCE_NOW_MS)) {
+        return false;
+      }
+
+      if (filters.minRating > 0 && service.rating < filters.minRating) {
+        return false;
+      }
+
+      if (filters.showAvailableOnly && !(service.status === "active" && service.availability.timeSlots.length > 0)) {
+        return false;
+      }
+
+      if (normalizedQuery) {
+        const haystack = `${service.name} ${service.description} ${service.category} ${service.subCategory} ${service.tags.join(" ")} ${service.serviceAreas.join(" ")}`.toLowerCase();
+
+        if (!haystack.includes(normalizedQuery)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    return filtered.sort((a, b) => {
+      if (filters.sortBy === "rating_desc") {
+        return b.rating - a.rating;
+      }
+
+      if (filters.sortBy === "price_low_high") {
+        return a.pricing.basePrice - b.pricing.basePrice;
+      }
+
+      if (filters.sortBy === "price_high_low") {
+        return b.pricing.basePrice - a.pricing.basePrice;
+      }
+
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [servicesData, filters]);
+
+  return (
+    <section className="space-y-4">
+      <header className="space-y-1">
+        <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">Newly Added Services</h2>
+        <p className="text-sm text-slate-600 sm:text-base">Fresh services added in the last 7 days.</p>
+      </header>
+
+      {newServices.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No new items available.</div>
+      ) : (
+        <div className={DENSE_CARD_GRID_CLASS}>
+          {newServices.map((service) => (
+            <div key={service.id} className="transition-transform duration-200 hover:-translate-y-0.5">
+              <ServicesCard
+                href={getServiceDetailHref(service.id)}
+                actionLabel="View Service"
+                serviceTitle={service.name}
+                serviceCategory={categoryKey(service.category)}
+                description={service.description}
+                price={service.pricing.basePrice}
+                currency={service.pricing.currency}
+                priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
+                duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
+                rating={service.rating}
+                reviewsCount={service.reviewsCount}
+                image={service.media.thumbnail}
+                providerName={`Provider ${service.providerId.replace("provider_", "#")}`}
+                tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
+                isPopular={service.bookingCount >= 2000}
+                availableNow={service.status === "active" && service.availability.timeSlots.length > 0}
+                discountBadge="NEW"
+                fluidLayout
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
