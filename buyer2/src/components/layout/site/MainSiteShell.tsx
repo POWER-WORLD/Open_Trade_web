@@ -276,13 +276,17 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   image={product.media.thumbnail}
                   logoImage={productShop?.media.logoImage}
                   discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
-                  storeName={product.brand}
+                  storeName={productShop?.name ?? product.brand}
                   title={product.name}
                   rating={product.rating}
+                  reviewsCount={product.reviewsCount}
+                  soldCount={product.soldCount}
                   price={formatMoney(hasDiscount ? product.pricing.discountPrice : product.pricing.price, product.pricing.currency)}
                   oldPrice={hasDiscount ? formatMoney(product.pricing.price, product.pricing.currency) : undefined}
                   shippingText={shippingText}
                   stockText={stockText}
+                  isVerified={productShop?.isVerified}
+                  verificationLevel={productShop?.verificationLevel}
                   actionLabel="View Product"
                 />
               );
@@ -499,6 +503,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
                   rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
                   tags={provider.tags}
+                  isVerified={provider.isVerified}
+                  verificationLevel={provider.verificationLevel}
                   actionLabel="View Provider"
                 />
               );

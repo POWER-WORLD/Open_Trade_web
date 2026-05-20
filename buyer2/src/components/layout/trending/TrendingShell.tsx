@@ -38,8 +38,10 @@ type TrendingHandlers = {
   onViewService?: (service: ServiceData) => void;
   getProductHref?: (product: ProductData) => string;
   getProductLogoImage?: (product: ProductData) => string | undefined;
+  getProductShopData?: (product: ProductData) => ShopData | undefined;
   getServiceProviderName?: (service: ServiceData) => string;
   getServiceProviderAvatarImage?: (service: ServiceData) => string | undefined;
+  getProviderVerification?: (provider: ServiceProviderData) => { isVerified?: boolean; verificationLevel?: string };
   preventProductNavigation?: boolean;
   preventServiceNavigation?: boolean;
 };
@@ -85,19 +87,24 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
     const product = item as ProductData;
     const hasDiscount = product.pricing.discountPrice < product.pricing.price;
     const productHref = handlers.getProductHref ? handlers.getProductHref(product) : getProductDetailHref(product.id);
+    const productShop = handlers.getProductShopData?.(product);
 
     return (
       <ProductCard
         image={product.media.thumbnail}
         logoImage={handlers.getProductLogoImage?.(product)}
         discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
-        storeName={product.brand}
+        storeName={productShop?.name ?? product.brand}
         title={product.name}
         rating={product.rating}
+        reviewsCount={product.reviewsCount}
+        soldCount={product.soldCount}
         price={new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(hasDiscount ? product.pricing.discountPrice : product.pricing.price)}
         oldPrice={hasDiscount ? new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(product.pricing.price) : undefined}
         shippingText={product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`}
         stockText={product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock"}
+        isVerified={productShop?.isVerified}
+        verificationLevel={productShop?.verificationLevel}
         href={productHref}
         actionLabel="View Product"
         onActionClick={() => handlers.onViewProduct?.(product)}
@@ -136,6 +143,7 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
   const provider = item as ServiceProviderData;
   const normalizedAreas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
   const providerType = normalizedAreas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
+  const providerVerification = handlers.getProviderVerification?.(provider);
 
   return (
     <ServiceProvidersCard
@@ -156,6 +164,8 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
       responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
       rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
       tags={provider.tags}
+      isVerified={providerVerification?.isVerified ?? provider.isVerified}
+      verificationLevel={providerVerification?.verificationLevel ?? provider.verificationLevel}
       onViewProvider={() => handlers.onViewProvider?.(provider)}
       actionLabel="View Provider"
     />
@@ -431,11 +441,16 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
         setServiceDetailView(service);
       },
       getProductLogoImage: (product) => shopsById.get(product.shopId)?.media.logoImage,
+      getProductShopData: (product) => shopsById.get(product.shopId),
       getServiceProviderName: (service) => providersById.get(service.providerId)?.name ?? `Provider ${service.providerId.replace("provider_", "#")}`,
       getServiceProviderAvatarImage: (service) => {
         const provider = providersById.get(service.providerId);
         return provider?.media.logoImage || provider?.provider?.avatar;
       },
+      getProviderVerification: (provider) => ({
+        isVerified: provider.isVerified,
+        verificationLevel: provider.verificationLevel,
+      }),
       getProductHref: (product) => {
         if (activeView === "shop_detail" && shopSlug) {
           return getShopProductDetailHref(shopSlug, product.id);

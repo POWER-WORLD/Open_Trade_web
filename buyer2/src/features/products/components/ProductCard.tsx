@@ -18,6 +18,8 @@ type ProductCardProps = {
   storeName: string;
   title: string;
   rating: string | number;
+  reviewsCount?: string | number;
+  soldCount?: string | number;
   price: string;
   oldPrice?: string;
   shippingText: string;
@@ -52,6 +54,8 @@ export function ProductCard({
   storeName,
   title,
   rating,
+  reviewsCount,
+  soldCount,
   price,
   oldPrice,
   shippingText,
@@ -196,7 +200,9 @@ export function ProductCard({
         {/* rating */}
         <div className="flex items-center gap-1.5">
           <RatingStars rating={Number.isNaN(parsedRating) ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-primary" />
-          <span className="text-[11px] text-slate-500">(1,823)</span>
+          <span className="text-xs font-semibold text-slate-800">{typeof rating === "number" ? rating.toFixed(1) : rating}</span>
+          {reviewsCount != null && <span className="text-[11px] text-slate-500">({typeof reviewsCount === "number" ? reviewsCount.toLocaleString() : reviewsCount} reviews)</span>}
+          {soldCount != null && <span className="text-[11px] text-slate-400">· {typeof soldCount === "number" ? soldCount.toLocaleString() : soldCount} sold</span>}
         </div>
 
         {/* price row */}

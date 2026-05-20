@@ -91,13 +91,17 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
                 image={product.media.thumbnail}
                 logoImage={shop.media.logoImage}
                 discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
-                storeName={product.brand}
+                storeName={shop.name}
                 title={product.name}
                 rating={product.rating}
+                reviewsCount={product.reviewsCount}
+                soldCount={product.soldCount}
                 price={formatMoney(hasDiscount ? product.pricing.discountPrice : product.pricing.price, product.pricing.currency)}
                 oldPrice={hasDiscount ? formatMoney(product.pricing.price, product.pricing.currency) : undefined}
                 shippingText={shippingText}
                 stockText={stockText}
+                isVerified={shop.isVerified}
+                verificationLevel={shop.verificationLevel}
                 actionLabel="View Product"
               />
             );

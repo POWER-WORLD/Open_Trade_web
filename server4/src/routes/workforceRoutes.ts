@@ -110,7 +110,15 @@ function deliveryWorker(document: any, profile: any = {}) {
     phone: String(profile.phone || document.phone || ''),
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
+    address: String(profile.address || document.address || ''),
+    profileImage: String(profile.profileImage || document.profileImage || ''),
     vehicleType: String(profile.vehicleType || document.vehicleType || ''),
+    vehicleNumber: String(profile.vehicleNumber || document.vehicleNumber || ''),
+    vehicleModel: String(profile.vehicleModel || document.vehicleModel || ''),
+    deliveryType: String(profile.deliveryType || document.deliveryType || ''),
+    operationalStatus: String(profile.operationalStatus || document.operationalStatus || ''),
+    shiftInfo: profile.shiftInfo ?? document.shiftInfo ?? null,
+    currentWorkload: Number(profile.currentWorkload ?? document.currentWorkload ?? 0),
     assignedRegions: normalizeList(profile.assignedRegions),
     status: String(profile.status || document.status || 'active'),
     completedDeliveries: Number(profile.completedDeliveries ?? 0),
@@ -121,11 +129,17 @@ function deliveryWorker(document: any, profile: any = {}) {
     totalEarnings: Number(profile.totalEarnings ?? 0),
     accountActivatedAt: profile.accountActivatedAt ?? document.accountActivatedAt ?? null,
     lastLoginAt: profile.lastLoginAt ?? null,
+    lastLogoutAt: profile.lastLogoutAt ?? document.lastLogoutAt ?? null,
+    deletedAt: profile.deletedAt ?? document.deletedAt ?? null,
+    deletedBy: String(profile.deletedBy || document.deletedBy || ''),
     statusReason: String(profile.statusReason || profile.suspensionReason || ''),
     statusNotes: String(profile.statusNotes || ''),
     statusChangedAt: profile.statusChangedAt ?? null,
     suspendedBy: String(profile.suspendedBy || ''),
     previousStatus: String(profile.previousStatus || ''),
+    deviceHistory: Array.isArray(profile.deviceHistory) ? profile.deviceHistory : Array.isArray(document.deviceHistory) ? document.deviceHistory : [],
+    suspiciousActivities: Array.isArray(profile.suspiciousActivities) ? profile.suspiciousActivities : Array.isArray(document.suspiciousActivities) ? document.suspiciousActivities : [],
+    passwordResetHistory: Array.isArray(profile.passwordResetHistory) ? profile.passwordResetHistory : Array.isArray(document.passwordResetHistory) ? document.passwordResetHistory : [],
     online: Boolean(profile.online),
   };
 }
@@ -139,6 +153,14 @@ function serviceWorker(document: any, profile: any = {}) {
     phone: String(profile.phone || document.phone || ''),
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
+    address: String(profile.address || document.address || ''),
+    profileImage: String(profile.profileImage || document.profileImage || ''),
+    emergencyContact: profile.emergencyContact ?? document.emergencyContact ?? null,
+    documents: Array.isArray(profile.documents) ? profile.documents : Array.isArray(document.documents) ? document.documents : [],
+    certifications: Array.isArray(profile.certifications) ? profile.certifications : Array.isArray(document.certifications) ? document.certifications : [],
+    experienceYears: Number(profile.experienceYears ?? document.experienceYears ?? 0),
+    expertiseLevel: String(profile.expertiseLevel || document.expertiseLevel || ''),
+    supportedServiceTypes: normalizeList(profile.supportedServiceTypes || document.supportedServiceTypes),
     serviceCategories: normalizeList(profile.serviceCategories),
     assignedRegions: normalizeList(profile.assignedRegions),
     status: String(profile.status || document.status || 'active'),
@@ -147,7 +169,582 @@ function serviceWorker(document: any, profile: any = {}) {
     rating: Number(profile.rating ?? 0),
     accountActivatedAt: profile.accountActivatedAt ?? document.accountActivatedAt ?? null,
     lastLoginAt: profile.lastLoginAt ?? null,
+    lastLogoutAt: profile.lastLogoutAt ?? document.lastLogoutAt ?? null,
+    deletedAt: profile.deletedAt ?? document.deletedAt ?? null,
+    deletedBy: String(profile.deletedBy || document.deletedBy || ''),
+    passwordResetHistory: Array.isArray(profile.passwordResetHistory) ? profile.passwordResetHistory : Array.isArray(document.passwordResetHistory) ? document.passwordResetHistory : [],
+    deviceHistory: Array.isArray(profile.deviceHistory) ? profile.deviceHistory : Array.isArray(document.deviceHistory) ? document.deviceHistory : [],
+    suspiciousActivities: Array.isArray(profile.suspiciousActivities) ? profile.suspiciousActivities : Array.isArray(document.suspiciousActivities) ? document.suspiciousActivities : [],
     online: Boolean(profile.online),
+  };
+}
+
+function setIfDefined(target: Record<string, unknown>, key: string, value: unknown, transform?: (input: unknown) => unknown) {
+  if (value === undefined || value === null) {
+    return;
+  }
+
+  const nextValue = transform ? transform(value) : value;
+
+  if (nextValue === undefined || nextValue === null) {
+    return;
+  }
+
+  if (typeof nextValue === 'string' && nextValue.trim().length === 0) {
+    return;
+  }
+
+  target[key] = nextValue;
+}
+
+async function syncPrismaDeliveryAgent(employeeId: string, body: Record<string, unknown>, status?: string, passwordHash?: string) {
+  const updateData: Record<string, unknown> = {};
+
+  setIfDefined(updateData, 'name', body.fullName ?? body.name, clean);
+  setIfDefined(updateData, 'email', body.email, clean);
+  setIfDefined(updateData, 'phone', body.phone, clean);
+
+  if (status) {
+    updateData.status = status;
+  }
+
+  if (passwordHash) {
+    updateData.passwordHash = passwordHash;
+  }
+
+  if (Object.keys(updateData).length > 0) {
+    await (prisma as any).deliveryAgent.updateMany({
+      where: { agentId: employeeId },
+      data: updateData,
+    });
+  }
+}
+
+async function syncPrismaServiceOperator(employeeId: string, body: Record<string, unknown>, status?: string, passwordHash?: string) {
+  const updateData: Record<string, unknown> = {};
+
+  setIfDefined(updateData, 'name', body.fullName ?? body.name, clean);
+  setIfDefined(updateData, 'email', body.email, clean);
+  setIfDefined(updateData, 'phone', body.phone, clean);
+
+  if (status) {
+    updateData.status = status;
+  }
+
+  if (passwordHash) {
+    updateData.passwordHash = passwordHash;
+  }
+
+  if (Object.keys(updateData).length > 0) {
+    await (prisma as any).serviceOperator.updateMany({
+      where: { operatorId: employeeId },
+      data: updateData,
+    });
+  }
+}
+
+async function updateDeliveryWorkerProfile(employeeId: string, body: Record<string, unknown>, forcedStatus?: string) {
+  const workerCollection = getDb().collection(DELIVERY_WORKERS);
+  const worker = await workerCollection.findOne({ employeeId });
+
+  if (!worker) {
+    throw new Error('Delivery agent not found.');
+  }
+
+  const previousStatus = String(worker.status || 'active');
+  const status = clean(forcedStatus || body.status || body.newStatus || body.action || previousStatus) || previousStatus;
+  const adminId = String(body.adminId || body.performedBy || 'admin');
+  const reason = clean(body.reason || body.statusReason || body.reviewNotes || body.notes || `Status changed to ${status}`);
+  const notes = clean(body.notes || body.reviewNotes);
+  const now = new Date().toISOString();
+  const updatePayload: Record<string, unknown> = { updatedAt: now };
+
+  setIfDefined(updatePayload, 'fullName', body.fullName || body.name, clean);
+  setIfDefined(updatePayload, 'email', body.email, clean);
+  setIfDefined(updatePayload, 'phone', body.phone, clean);
+  setIfDefined(updatePayload, 'city', body.city, clean);
+  setIfDefined(updatePayload, 'state', body.state, clean);
+  setIfDefined(updatePayload, 'address', body.address, clean);
+  setIfDefined(updatePayload, 'profileImage', body.profileImage, clean);
+  setIfDefined(updatePayload, 'governmentId', body.governmentId, clean);
+  setIfDefined(updatePayload, 'emergencyContact', body.emergencyContact);
+  setIfDefined(updatePayload, 'vehicleType', body.vehicleType, clean);
+  setIfDefined(updatePayload, 'vehicleNumber', body.vehicleNumber, clean);
+  setIfDefined(updatePayload, 'vehicleModel', body.vehicleModel, clean);
+  setIfDefined(updatePayload, 'deliveryType', body.deliveryType, clean);
+  setIfDefined(updatePayload, 'operationalStatus', body.operationalStatus, clean);
+  setIfDefined(updatePayload, 'shiftInfo', body.shiftInfo);
+  setIfDefined(updatePayload, 'currentWorkload', body.currentWorkload, Number);
+  setIfDefined(updatePayload, 'assignedRegions', body.assignedRegions, normalizeList);
+  setIfDefined(updatePayload, 'deviceHistory', body.deviceHistory);
+  setIfDefined(updatePayload, 'suspiciousActivities', body.suspiciousActivities);
+  setIfDefined(updatePayload, 'passwordResetHistory', body.passwordResetHistory);
+  setIfDefined(updatePayload, 'online', body.online, Boolean);
+  setIfDefined(updatePayload, 'lastLoginAt', body.lastLoginAt);
+  setIfDefined(updatePayload, 'accountActivatedAt', body.accountActivatedAt);
+  setIfDefined(updatePayload, 'customerRating', body.customerRating, Number);
+  setIfDefined(updatePayload, 'completedDeliveries', body.completedDeliveries, Number);
+  setIfDefined(updatePayload, 'failedDeliveries', body.failedDeliveries, Number);
+  setIfDefined(updatePayload, 'deliveryCompletionRate', body.deliveryCompletionRate, Number);
+  setIfDefined(updatePayload, 'totalCODCollected', body.totalCODCollected, Number);
+  setIfDefined(updatePayload, 'totalEarnings', body.totalEarnings, Number);
+
+  if (status && status !== previousStatus) {
+    updatePayload.status = status;
+    updatePayload.previousStatus = previousStatus;
+    updatePayload.statusChangedAt = now;
+    updatePayload.statusReason = reason;
+    updatePayload.statusNotes = notes;
+
+    if (['suspended', 'blocked', 'unavailable'].includes(status)) {
+      updatePayload.suspendedBy = adminId;
+    }
+  }
+
+  await workerCollection.updateOne({ employeeId }, { $set: updatePayload });
+  await syncPrismaDeliveryAgent(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined);
+
+  if (status && status !== previousStatus) {
+    await writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
+      statusLogId: nextId('DLV-STS', await getDb().collection(DELIVERY_AGENT_STATUS_LOGS).countDocuments({})),
+      employeeId,
+      agentId: String(worker._id || worker.agentId || employeeId),
+      previousStatus,
+      newStatus: status,
+      reason,
+      performedBy: adminId,
+    });
+
+    if (['suspended', 'blocked', 'unavailable'].includes(status)) {
+      await writeStatusLog(DELIVERY_AGENT_SUSPENSIONS, {
+        suspensionId: nextId('DLV-SUS', await getDb().collection(DELIVERY_AGENT_SUSPENSIONS).countDocuments({})),
+        employeeId,
+        previousStatus,
+        currentStatus: status,
+        reason,
+        notes,
+        performedBy: adminId,
+        suspendedAt: now,
+        statusChangedAt: now,
+      });
+    }
+
+    await writeActivity(DELIVERY_ACTIVITY, {
+      employeeId,
+      action: 'worker_status_changed',
+      adminId,
+      details: { previousStatus, status, reason, notes },
+    });
+  } else if (Object.keys(updatePayload).length > 1) {
+    await writeActivity(DELIVERY_ACTIVITY, {
+      employeeId,
+      action: 'profile_update',
+      adminId,
+      details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
+    });
+  }
+
+  const updatedWorker = await workerCollection.findOne({ employeeId });
+  return deliveryWorker(updatedWorker || worker, updatedWorker || worker);
+}
+
+async function updateServiceWorkerProfile(employeeId: string, body: Record<string, unknown>, forcedStatus?: string) {
+  const workerCollection = getDb().collection(SERVICE_WORKERS);
+  const worker = await workerCollection.findOne({ employeeId });
+
+  if (!worker) {
+    throw new Error('Service executor not found.');
+  }
+
+  const previousStatus = String(worker.status || 'active');
+  const status = clean(forcedStatus || body.status || body.newStatus || body.action || previousStatus) || previousStatus;
+  const adminId = String(body.adminId || body.performedBy || 'admin');
+  const reason = clean(body.reason || body.statusReason || body.reviewNotes || body.notes || `Status changed to ${status}`);
+  const notes = clean(body.notes || body.reviewNotes);
+  const now = new Date().toISOString();
+  const updatePayload: Record<string, unknown> = { updatedAt: now };
+
+  setIfDefined(updatePayload, 'fullName', body.fullName || body.name, clean);
+  setIfDefined(updatePayload, 'email', body.email, clean);
+  setIfDefined(updatePayload, 'phone', body.phone, clean);
+  setIfDefined(updatePayload, 'city', body.city, clean);
+  setIfDefined(updatePayload, 'state', body.state, clean);
+  setIfDefined(updatePayload, 'address', body.address, clean);
+  setIfDefined(updatePayload, 'profileImage', body.profileImage, clean);
+  setIfDefined(updatePayload, 'emergencyContact', body.emergencyContact);
+  setIfDefined(updatePayload, 'serviceCategories', body.serviceCategories, normalizeList);
+  setIfDefined(updatePayload, 'assignedRegions', body.assignedRegions, normalizeList);
+  setIfDefined(updatePayload, 'certifications', body.certifications);
+  setIfDefined(updatePayload, 'documents', body.documents);
+  setIfDefined(updatePayload, 'experienceYears', body.experienceYears, Number);
+  setIfDefined(updatePayload, 'expertiseLevel', body.expertiseLevel, clean);
+  setIfDefined(updatePayload, 'supportedServiceTypes', body.supportedServiceTypes, normalizeList);
+  setIfDefined(updatePayload, 'deviceHistory', body.deviceHistory);
+  setIfDefined(updatePayload, 'suspiciousActivities', body.suspiciousActivities);
+  setIfDefined(updatePayload, 'passwordResetHistory', body.passwordResetHistory);
+  setIfDefined(updatePayload, 'online', body.online, Boolean);
+  setIfDefined(updatePayload, 'lastLoginAt', body.lastLoginAt);
+  setIfDefined(updatePayload, 'accountActivatedAt', body.accountActivatedAt);
+  setIfDefined(updatePayload, 'rating', body.rating, Number);
+  setIfDefined(updatePayload, 'completedServices', body.completedServices, Number);
+  setIfDefined(updatePayload, 'earnings', body.earnings, Number);
+
+  if (status && status !== previousStatus) {
+    updatePayload.status = status;
+    updatePayload.previousStatus = previousStatus;
+    updatePayload.statusChangedAt = now;
+    updatePayload.statusReason = reason;
+    updatePayload.statusNotes = notes;
+
+    if (['suspended', 'blocked', 'unavailable'].includes(status)) {
+      updatePayload.suspendedBy = adminId;
+    }
+  }
+
+  await workerCollection.updateOne({ employeeId }, { $set: updatePayload });
+  await syncPrismaServiceOperator(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined);
+
+  if (status && status !== previousStatus) {
+    await writeStatusLog(SERVICE_STATUS_LOGS, {
+      statusLogId: nextId('SRV-STS', await getDb().collection(SERVICE_STATUS_LOGS).countDocuments({})),
+      employeeId,
+      previousStatus,
+      newStatus: status,
+      reason,
+      performedBy: adminId,
+    });
+
+    await writeActivity(SERVICE_ACTIVITY, {
+      employeeId,
+      action: 'worker_status_changed',
+      adminId,
+      details: { previousStatus, status, reason, notes },
+    });
+  } else if (Object.keys(updatePayload).length > 1) {
+    await writeActivity(SERVICE_ACTIVITY, {
+      employeeId,
+      action: 'profile_update',
+      adminId,
+      details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
+    });
+  }
+
+  const updatedWorker = await workerCollection.findOne({ employeeId });
+  return serviceWorker(updatedWorker || worker, updatedWorker || worker);
+}
+
+async function resetDeliveryWorkerPassword(employeeId: string, newPassword: string, adminId: string) {
+  const workerCollection = getDb().collection(DELIVERY_WORKERS);
+  const worker = await workerCollection.findOne({ employeeId });
+
+  if (!worker) {
+    throw new Error('Delivery agent not found.');
+  }
+
+  const passwordHash = hashPassword(newPassword);
+  const now = new Date().toISOString();
+  const historyEntry = { resetAt: now, performedBy: adminId };
+  const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
+
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: {
+        passwordHash,
+        updatedAt: now,
+        passwordResetHistory: [...existingHistory, historyEntry],
+      },
+    },
+  );
+
+  await syncPrismaDeliveryAgent(employeeId, {}, String(worker.status || 'active'), passwordHash);
+
+  await writeActivity(DELIVERY_ACTIVITY, {
+    employeeId,
+    action: 'password_reset',
+    adminId,
+    details: { resetAt: now },
+  });
+
+  return {
+    employeeId,
+    passwordResetHistory: [...existingHistory, historyEntry],
+  };
+}
+
+async function resetServiceWorkerPassword(employeeId: string, newPassword: string, adminId: string) {
+  const workerCollection = getDb().collection(SERVICE_WORKERS);
+  const worker = await workerCollection.findOne({ employeeId });
+
+  if (!worker) {
+    throw new Error('Service executor not found.');
+  }
+
+  const passwordHash = hashPassword(newPassword);
+  const now = new Date().toISOString();
+  const historyEntry = { resetAt: now, performedBy: adminId };
+  const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
+
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: {
+        passwordHash,
+        updatedAt: now,
+        passwordResetHistory: [...existingHistory, historyEntry],
+      },
+    },
+  );
+
+  await syncPrismaServiceOperator(employeeId, {}, String(worker.status || 'active'), passwordHash);
+
+  await writeActivity(SERVICE_ACTIVITY, {
+    employeeId,
+    action: 'password_reset',
+    adminId,
+    details: { resetAt: now },
+  });
+
+  return {
+    employeeId,
+    passwordResetHistory: [...existingHistory, historyEntry],
+  };
+}
+
+async function softDeleteDeliveryWorker(employeeId: string, adminId: string) {
+  const workerCollection = getDb().collection(DELIVERY_WORKERS);
+  const worker = await workerCollection.findOne({ employeeId });
+
+  if (!worker) {
+    throw new Error('Delivery agent not found.');
+  }
+
+  const now = new Date().toISOString();
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: {
+        status: 'deleted',
+        deletedAt: now,
+        deletedBy: adminId,
+        online: false,
+        updatedAt: now,
+      },
+    },
+  );
+
+  await syncPrismaDeliveryAgent(employeeId, {}, 'deleted');
+
+  await writeActivity(DELIVERY_ACTIVITY, {
+    employeeId,
+    action: 'worker_deleted',
+    adminId,
+    details: { deletedAt: now },
+  });
+
+  return { employeeId, status: 'deleted', deletedAt: now };
+}
+
+async function softDeleteServiceWorker(employeeId: string, adminId: string) {
+  const workerCollection = getDb().collection(SERVICE_WORKERS);
+  const worker = await workerCollection.findOne({ employeeId });
+
+  if (!worker) {
+    throw new Error('Service executor not found.');
+  }
+
+  const now = new Date().toISOString();
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: {
+        status: 'deleted',
+        deletedAt: now,
+        deletedBy: adminId,
+        online: false,
+        updatedAt: now,
+      },
+    },
+  );
+
+  await syncPrismaServiceOperator(employeeId, {}, 'deleted');
+
+  await writeActivity(SERVICE_ACTIVITY, {
+    employeeId,
+    action: 'worker_deleted',
+    adminId,
+    details: { deletedAt: now },
+  });
+
+  return { employeeId, status: 'deleted', deletedAt: now };
+}
+
+async function forceLogoutDeliveryWorker(employeeId: string, adminId: string) {
+  const workerCollection = getDb().collection(DELIVERY_WORKERS);
+  const now = new Date().toISOString();
+
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: {
+        online: false,
+        lastLogoutAt: now,
+        updatedAt: now,
+      },
+    },
+  );
+
+  await writeActivity(DELIVERY_ACTIVITY, {
+    employeeId,
+    action: 'force_logout',
+    adminId,
+    details: { forcedAt: now },
+  });
+
+  return { employeeId, lastLogoutAt: now };
+}
+
+async function forceLogoutServiceWorker(employeeId: string, adminId: string) {
+  const workerCollection = getDb().collection(SERVICE_WORKERS);
+  const now = new Date().toISOString();
+
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: {
+        online: false,
+        lastLogoutAt: now,
+        updatedAt: now,
+      },
+    },
+  );
+
+  await writeActivity(SERVICE_ACTIVITY, {
+    employeeId,
+    action: 'force_logout',
+    adminId,
+    details: { forcedAt: now },
+  });
+
+  return { employeeId, lastLogoutAt: now };
+}
+
+async function createDeliveryAssignment(body: Record<string, unknown>, employeeIdOverride?: string) {
+  const assignmentId = nextId('DLV-ASG', await getDb().collection(DELIVERY_ASSIGNMENTS).countDocuments({}));
+  const now = new Date().toISOString();
+  const employeeId = clean(employeeIdOverride || body.employeeId);
+  const document = {
+    assignmentId,
+    orderId: clean(body.orderId),
+    employeeId,
+    customerName: clean(body.customerName),
+    customerPhone: clean(body.customerPhone),
+    pickupAddress: clean(body.pickupAddress),
+    deliveryAddress: clean(body.deliveryAddress),
+    status: 'assigned',
+    isCOD: Boolean(body.isCOD),
+    codAmount: body.codAmount ? Number(body.codAmount) : undefined,
+    deliveryZone: clean(body.deliveryZone || body.zone),
+    priority: clean(body.priority || 'normal'),
+    workloadNotes: clean(body.workloadNotes || ''),
+    estimatedDeliveryTime: clean(body.estimatedDeliveryTime || ''),
+    assignedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await getDb().collection(DELIVERY_ASSIGNMENTS).insertOne(document);
+  await writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
+    assignmentLogId: nextId('DLV-ASG-LOG', await getDb().collection(DELIVERY_ASSIGNMENT_LOGS).countDocuments({})),
+    assignmentId,
+    employeeId: document.employeeId,
+    previousStatus: 'pending',
+    newStatus: 'assigned',
+    action: 'assignment_created',
+    reason: 'New assignment created by admin',
+    performedBy: String(body.adminId || body.performedBy || 'admin'),
+    createdAt: now,
+  });
+  await writeActivity(DELIVERY_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', adminId: String(body.adminId || body.performedBy || 'admin'), details: document });
+  await writeNotification(DELIVERY_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Order ${document.orderId} is ready.`, category: 'assignment', severity: 'info', meta: document });
+
+  return document;
+}
+
+async function createServiceAssignment(body: Record<string, unknown>, employeeIdOverride?: string) {
+  const assignmentId = nextId('SRV-ASG', await getDb().collection(SERVICE_ASSIGNMENTS).countDocuments({}));
+  const now = new Date().toISOString();
+  const employeeId = clean(employeeIdOverride || body.employeeId);
+  const document = {
+    assignmentId,
+    requestId: clean(body.requestId),
+    employeeId,
+    customerName: clean(body.customerName),
+    customerPhone: clean(body.customerPhone),
+    serviceLocation: clean(body.serviceLocation),
+    serviceSummary: clean(body.serviceSummary),
+    status: 'assigned',
+    isPaid: Boolean(body.isPaid),
+    serviceFee: body.serviceFee ? Number(body.serviceFee) : undefined,
+    priority: clean(body.priority || 'normal'),
+    assignedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await getDb().collection(SERVICE_ASSIGNMENTS).insertOne(document);
+  await writeActivity(SERVICE_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', adminId: String(body.adminId || body.performedBy || 'admin'), details: document });
+  await writeNotification(SERVICE_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Service request ${document.requestId} is ready.`, category: 'assignment', severity: 'info', meta: document });
+
+  return document;
+}
+
+async function updateServiceAssignment(assignmentId: string, body: Record<string, unknown>, status?: string, action = 'assignment_updated', newEmployeeId?: string) {
+  const assignmentCollection = getDb().collection(SERVICE_ASSIGNMENTS);
+  const assignment = await assignmentCollection.findOne({ assignmentId });
+
+  if (!assignment) {
+    throw new Error('Service assignment not found.');
+  }
+
+  const previousStatus = String(assignment.status || 'assigned');
+  const previousEmployeeId = String(assignment.employeeId || '');
+  const now = new Date().toISOString();
+  const nextEmployeeId = clean(newEmployeeId || body.newEmployeeId || body.employeeId || body.targetEmployeeId || assignment.employeeId);
+  const nextStatus = clean(status || body.status || body.newStatus || previousStatus) || previousStatus;
+
+  await assignmentCollection.updateOne(
+    { assignmentId },
+    {
+      $set: {
+        ...(nextEmployeeId ? { employeeId: nextEmployeeId } : {}),
+        status: nextStatus,
+        priority: clean(body.priority || assignment.priority || 'normal'),
+        updatedAt: now,
+      },
+    },
+  );
+
+  await writeActivity(SERVICE_ACTIVITY, {
+    employeeId: nextEmployeeId || previousEmployeeId,
+    action,
+    adminId: String(body.adminId || body.performedBy || 'admin'),
+    details: {
+      assignmentId,
+      previousStatus,
+      newStatus: nextStatus,
+      previousEmployeeId,
+      nextEmployeeId,
+      reason: clean(body.reason || body.notes || body.comment || 'Manual assignment update'),
+    },
+  });
+
+  return {
+    assignmentId,
+    employeeId: nextEmployeeId,
+    previousEmployeeId,
+    previousStatus,
+    status: nextStatus,
   };
 }
 
@@ -632,11 +1229,60 @@ router.get('/delivery/agents/:employeeId', async (req, res) => {
 
 router.patch('/delivery/agents/:employeeId', async (req, res) => {
   try {
-    const status = clean(req.body.status || req.body.newStatus || req.body.action);
-    const result = await updateDeliveryWorkerStatus(req.params.employeeId, status, req.body as Record<string, unknown>);
+    const result = await updateDeliveryWorkerProfile(req.params.employeeId, req.body as Record<string, unknown>);
     res.json(toSuccess('Delivery agent updated.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to update delivery agent.', data: null, error: String(error) });
+  }
+});
+
+router.patch('/delivery/agents/:employeeId/status', async (req, res) => {
+  try {
+    const result = await updateDeliveryWorkerProfile(req.params.employeeId, req.body as Record<string, unknown>, clean(req.body.status || req.body.newStatus || req.body.action));
+    res.json(toSuccess('Delivery agent status updated.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to update delivery agent status.', data: null, error: String(error) });
+  }
+});
+
+router.post('/delivery/agents/:employeeId/reset-password', async (req, res) => {
+  try {
+    const newPassword = String(req.body.newPassword || req.body.password || '');
+    if (!newPassword || newPassword.length < 8) {
+      return res.status(400).json({ success: false, message: 'newPassword is required.', data: null, error: null });
+    }
+
+    const result = await resetDeliveryWorkerPassword(req.params.employeeId, newPassword, String(req.body.adminId || req.body.performedBy || 'admin'));
+    res.json(toSuccess('Delivery agent password reset.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to reset delivery agent password.', data: null, error: String(error) });
+  }
+});
+
+router.post('/delivery/agents/:employeeId/assignments', async (req, res) => {
+  try {
+    const document = await createDeliveryAssignment(req.body as Record<string, unknown>, req.params.employeeId);
+    res.status(201).json(toSuccess('Delivery assignment created.', document));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(error) });
+  }
+});
+
+router.post('/delivery/agents/:employeeId/force-logout', async (req, res) => {
+  try {
+    const result = await forceLogoutDeliveryWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
+    res.json(toSuccess('Delivery agent force logged out.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to force logout delivery agent.', data: null, error: String(error) });
+  }
+});
+
+router.delete('/delivery/agents/:employeeId', async (req, res) => {
+  try {
+    const result = await softDeleteDeliveryWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
+    res.json(toSuccess('Delivery agent deleted.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to delete delivery agent.', data: null, error: String(error) });
   }
 });
 
@@ -700,53 +1346,76 @@ router.get('/service/executors/:employeeId', async (req, res) => {
 
 router.patch('/service/executors/:employeeId', async (req, res) => {
   try {
-    const status = clean(req.body.status || req.body.newStatus || req.body.action);
-    await getDb().collection(SERVICE_WORKERS).updateOne({ employeeId: req.params.employeeId }, { $set: { status, updatedAt: new Date().toISOString() } });
-    await writeActivity(SERVICE_ACTIVITY, { employeeId: req.params.employeeId, action: 'worker_status_changed', adminId: String(req.body.adminId || 'admin'), details: { status } });
-    res.json(toSuccess('Service executor updated.', { employeeId: req.params.employeeId, status }));
+    const result = await updateServiceWorkerProfile(req.params.employeeId, req.body as Record<string, unknown>);
+    res.json(toSuccess('Service executor updated.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to update service executor.', data: null, error: String(error) });
   }
 });
 
+router.patch('/service/executors/:employeeId/status', async (req, res) => {
+  try {
+    const result = await updateServiceWorkerProfile(req.params.employeeId, req.body as Record<string, unknown>, clean(req.body.status || req.body.newStatus || req.body.action));
+    res.json(toSuccess('Service executor status updated.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to update service executor status.', data: null, error: String(error) });
+  }
+});
+
+router.post('/service/executors/:employeeId/reset-password', async (req, res) => {
+  try {
+    const newPassword = String(req.body.newPassword || req.body.password || '');
+    if (!newPassword || newPassword.length < 8) {
+      return res.status(400).json({ success: false, message: 'newPassword is required.', data: null, error: null });
+    }
+
+    const result = await resetServiceWorkerPassword(req.params.employeeId, newPassword, String(req.body.adminId || req.body.performedBy || 'admin'));
+    res.json(toSuccess('Service executor password reset.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to reset service executor password.', data: null, error: String(error) });
+  }
+});
+
+router.post('/service/executors/:employeeId/assignments', async (req, res) => {
+  try {
+    const document = await createServiceAssignment(req.body as Record<string, unknown>, req.params.employeeId);
+    res.status(201).json(toSuccess('Service assignment created.', document));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(error) });
+  }
+});
+
+router.post('/service/executors/:employeeId/force-logout', async (req, res) => {
+  try {
+    const result = await forceLogoutServiceWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
+    res.json(toSuccess('Service executor force logged out.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to force logout service executor.', data: null, error: String(error) });
+  }
+});
+
+router.delete('/service/executors/:employeeId', async (req, res) => {
+  try {
+    const result = await softDeleteServiceWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
+    res.json(toSuccess('Service executor deleted.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to delete service executor.', data: null, error: String(error) });
+  }
+});
+
 router.post('/delivery/assignments', async (req, res) => {
   try {
-    const assignmentId = nextId('DLV-ASG', await getDb().collection(DELIVERY_ASSIGNMENTS).countDocuments({}));
-    const now = new Date().toISOString();
-    const document = {
-      assignmentId,
-      orderId: clean(req.body.orderId),
-      employeeId: clean(req.body.employeeId),
-      customerName: clean(req.body.customerName),
-      customerPhone: clean(req.body.customerPhone),
-      pickupAddress: clean(req.body.pickupAddress),
-      deliveryAddress: clean(req.body.deliveryAddress),
-      status: 'assigned',
-      isCOD: Boolean(req.body.isCOD),
-      codAmount: req.body.codAmount ? Number(req.body.codAmount) : undefined,
-      deliveryZone: clean(req.body.deliveryZone || req.body.zone),
-      priority: clean(req.body.priority || 'normal'),
-      workloadNotes: clean(req.body.workloadNotes || ''),
-      estimatedDeliveryTime: clean(req.body.estimatedDeliveryTime || ''),
-      assignedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await getDb().collection(DELIVERY_ASSIGNMENTS).insertOne(document);
-    await writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
-      assignmentLogId: nextId('DLV-ASG-LOG', await getDb().collection(DELIVERY_ASSIGNMENT_LOGS).countDocuments({})),
-      assignmentId,
-      employeeId: document.employeeId,
-      previousStatus: 'pending',
-      newStatus: 'assigned',
-      action: 'assignment_created',
-      reason: 'New assignment created by admin',
-      performedBy: String(req.body.adminId || 'admin'),
-      createdAt: now,
-    });
-    await writeActivity(DELIVERY_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', adminId: String(req.body.adminId || 'admin'), details: document });
-    await writeNotification(DELIVERY_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Order ${document.orderId} is ready.`, category: 'assignment', severity: 'info', meta: document });
+    const document = await createDeliveryAssignment(req.body as Record<string, unknown>);
     res.json(toSuccess('Delivery assigned successfully.', document));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(error) });
+  }
+});
+
+router.post('/delivery/agents/:employeeId/assignments', async (req, res) => {
+  try {
+    const document = await createDeliveryAssignment(req.body as Record<string, unknown>, req.params.employeeId);
+    res.status(201).json(toSuccess('Delivery assignment created.', document));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(error) });
   }
@@ -754,27 +1423,17 @@ router.post('/delivery/assignments', async (req, res) => {
 
 router.post('/service/assignments', async (req, res) => {
   try {
-    const assignmentId = nextId('SRV-ASG', await getDb().collection(SERVICE_ASSIGNMENTS).countDocuments({}));
-    const now = new Date().toISOString();
-    const document = {
-      assignmentId,
-      requestId: clean(req.body.requestId),
-      employeeId: clean(req.body.employeeId),
-      customerName: clean(req.body.customerName),
-      customerPhone: clean(req.body.customerPhone),
-      serviceLocation: clean(req.body.serviceLocation),
-      serviceSummary: clean(req.body.serviceSummary),
-      status: 'assigned',
-      isPaid: Boolean(req.body.isPaid),
-      serviceFee: req.body.serviceFee ? Number(req.body.serviceFee) : undefined,
-      assignedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await getDb().collection(SERVICE_ASSIGNMENTS).insertOne(document);
-    await writeActivity(SERVICE_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', adminId: String(req.body.adminId || 'admin'), details: document });
-    await writeNotification(SERVICE_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Service request ${document.requestId} is ready.`, category: 'assignment', severity: 'info', meta: document });
+    const document = await createServiceAssignment(req.body as Record<string, unknown>);
     res.json(toSuccess('Service assigned successfully.', document));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(error) });
+  }
+});
+
+router.post('/service/executors/:employeeId/assignments', async (req, res) => {
+  try {
+    const document = await createServiceAssignment(req.body as Record<string, unknown>, req.params.employeeId);
+    res.status(201).json(toSuccess('Service assignment created.', document));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(error) });
   }
@@ -976,6 +1635,46 @@ router.get('/service/assignments', async (req, res) => {
   }
 });
 
+router.get('/service/assignments/:assignmentId', async (req, res) => {
+  try {
+    const assignment = await getDb().collection(SERVICE_ASSIGNMENTS).findOne({ assignmentId: req.params.assignmentId });
+    if (!assignment) {
+      return response404(res, 'Service assignment not found.');
+    }
+
+    res.json(toSuccess('Service assignment fetched.', { assignment }));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to load service assignment.', data: null, error: String(error) });
+  }
+});
+
+router.patch('/service/assignments/:assignmentId/reassign', async (req, res) => {
+  try {
+    const result = await updateServiceAssignment(req.params.assignmentId, req.body as Record<string, unknown>, 'assigned', 'assignment_reassigned');
+    res.json(toSuccess('Service assignment reassigned.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to reassign service assignment.', data: null, error: String(error) });
+  }
+});
+
+router.patch('/service/assignments/:assignmentId/status', async (req, res) => {
+  try {
+    const result = await updateServiceAssignment(req.params.assignmentId, req.body as Record<string, unknown>, clean(req.body.status || req.body.newStatus || req.body.action), 'assignment_status_updated');
+    res.json(toSuccess('Service assignment status updated.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to update service assignment status.', data: null, error: String(error) });
+  }
+});
+
+router.delete('/service/assignments/:assignmentId', async (req, res) => {
+  try {
+    const result = await updateServiceAssignment(req.params.assignmentId, req.body as Record<string, unknown>, 'cancelled', 'assignment_deleted');
+    res.json(toSuccess('Service assignment removed.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to remove service assignment.', data: null, error: String(error) });
+  }
+});
+
 router.get('/service/assignments/active', async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
@@ -1032,8 +1731,32 @@ router.get('/service/activity-monitoring', async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 25));
-    const total = await getDb().collection(SERVICE_ACTIVITY).countDocuments({});
-    const logs = await getDb().collection(SERVICE_ACTIVITY).find({}).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
+    const employeeId = clean(req.query.employeeId);
+    const activityType = clean(req.query.activityType || req.query.action);
+    const q = clean(req.query.q);
+    const filter: Record<string, unknown> = {};
+
+    if (employeeId) {
+      filter.employeeId = employeeId;
+    }
+
+    if (activityType) {
+      filter.action = activityType;
+    }
+
+    if (q) {
+      filter.$or = [
+        { action: new RegExp(q, 'i') },
+        { employeeId: new RegExp(q, 'i') },
+        { adminId: new RegExp(q, 'i') },
+        { 'details.reason': new RegExp(q, 'i') },
+        { 'details.status': new RegExp(q, 'i') },
+        { 'details.assignmentId': new RegExp(q, 'i') },
+      ];
+    }
+
+    const total = await getDb().collection(SERVICE_ACTIVITY).countDocuments(filter);
+    const logs = await getDb().collection(SERVICE_ACTIVITY).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
     res.json(toSuccess('Service activity fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service activity.', data: null, error: String(error) });
@@ -1238,8 +1961,15 @@ router.get('/service/work-sessions', async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 25));
-    const total = await getDb().collection(SERVICE_STATUS_LOGS).countDocuments({});
-    const logs = await getDb().collection(SERVICE_STATUS_LOGS).find({}).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
+    const employeeId = clean(req.query.employeeId);
+    const filter: Record<string, unknown> = {};
+
+    if (employeeId) {
+      filter.employeeId = employeeId;
+    }
+
+    const total = await getDb().collection(SERVICE_STATUS_LOGS).countDocuments(filter);
+    const logs = await getDb().collection(SERVICE_STATUS_LOGS).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
     res.json(toSuccess('Service work sessions fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load work sessions.', data: null, error: String(error) });
@@ -1268,8 +1998,15 @@ router.get('/service/status-logs', async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 25));
-    const total = await getDb().collection(SERVICE_STATUS_LOGS).countDocuments({});
-    const logs = await getDb().collection(SERVICE_STATUS_LOGS).find({}).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
+    const employeeId = clean(req.query.employeeId);
+    const filter: Record<string, unknown> = {};
+
+    if (employeeId) {
+      filter.employeeId = employeeId;
+    }
+
+    const total = await getDb().collection(SERVICE_STATUS_LOGS).countDocuments(filter);
+    const logs = await getDb().collection(SERVICE_STATUS_LOGS).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
     res.json(toSuccess('Service status logs fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service status logs.', data: null, error: String(error) });

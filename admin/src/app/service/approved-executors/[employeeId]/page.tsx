@@ -1,0 +1,1172 @@
+'use client';
+
+import { use, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  Activity,
+  Clock3,
+  Edit3,
+  FileText,
+  RefreshCw,
+  Shield,
+  ShieldCheck,
+  Star,
+  Trash2,
+  Unlock,
+  UserCog,
+  Wrench,
+} from 'lucide-react';
+import { ToastProvider } from '../../../../components/ui/ToastProvider';
+import {
+  WorkforceActivityTimeline,
+  WorkforceAnalyticsCard,
+  WorkforceAssignmentPanel,
+  WorkforcePerformanceChart,
+  WorkforceProfileHeader,
+  WorkforceSecurityPanel,
+  WorkforceStatusBadge,
+  type WorkforceAssignmentItem,
+  type WorkforceChartPoint,
+  type WorkforceMetric,
+  type WorkforceTimelineEvent,
+} from '../../../../components/workforce';
+import { fetchWorkforceAdmin, formatCurrency, formatDateTime, formatDuration, formatRelativeTime, workforceRoutes } from '../../../../lib/workforceAdmin';
+
+interface ApiResponse<T> {
+  success: boolean;
+  message?: string;
+  data?: T;
+}
+
+interface ServiceExecutorDetail {
+  _id: string;
+  employeeId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  city: string;
+  state: string;
+  address?: string;
+  profileImage?: string;
+  emergencyContact?: { name?: string; phone?: string } | null;
+  documents?: Array<Record<string, unknown> | string>;
+  certifications?: Array<Record<string, unknown> | string>;
+  experienceYears: number;
+  expertiseLevel?: string;
+  supportedServiceTypes: string[];
+  serviceCategories: string[];
+  assignedRegions: string[];
+  status: string;
+  completedServices: number;
+  earnings: number;
+  rating: number;
+  accountActivatedAt?: string | null;
+  lastLoginAt?: string | null;
+  lastLogoutAt?: string | null;
+  deletedAt?: string | null;
+  deletedBy?: string;
+  passwordResetHistory?: Array<Record<string, unknown>>;
+  deviceHistory?: Array<Record<string, unknown>>;
+  suspiciousActivities?: Array<Record<string, unknown>>;
+  online?: boolean;
+}
+
+interface ServiceAssignment {
+  assignmentId: string;
+  requestId?: string;
+  employeeId: string;
+  customerName?: string;
+  customerPhone?: string;
+  serviceLocation?: string;
+  serviceSummary?: string;
+  status: string;
+  isPaid?: boolean;
+  serviceFee?: number;
+  priority?: string;
+  assignedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  cancelledAt?: string;
+  cancelledReason?: string;
+}
+
+interface WorkSessionLog {
+  sessionId?: string;
+  serviceId?: string;
+  requestId?: string;
+  employeeId?: string;
+  customerName?: string;
+  status?: string;
+  startedAt?: string;
+  endedAt?: string;
+  remarks?: string;
+  createdAt?: string;
+  adminId?: string;
+  action?: string;
+  details?: Record<string, unknown>;
+}
+
+interface ActivityLog {
+  action: string;
+  employeeId?: string;
+  adminId?: string;
+  createdAt?: string;
+  details?: Record<string, unknown>;
+}
+
+interface ServiceAnalytics {
+  totalWorkers: number;
+  activeWorkers: number;
+  suspendedWorkers: number;
+  activeAssignments: number;
+  completedAssignments: number;
+}
+
+interface NotificationItem {
+  employeeId?: string;
+  title?: string;
+  body?: string;
+  category?: string;
+  severity?: string;
+  createdAt?: string;
+}
+
+interface ProfileFormState {
+  fullName: string;
+  email: string;
+  phone: string;
+  city: string;
+  state: string;
+  address: string;
+  expertiseLevel: string;
+  experienceYears: string;
+  serviceCategories: string;
+  supportedServiceTypes: string;
+  assignedRegions: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+}
+
+interface AssignmentFormState {
+  requestId: string;
+  customerName: string;
+  customerPhone: string;
+  serviceLocation: string;
+  serviceSummary: string;
+  priority: string;
+  serviceFee: string;
+  isPaid: boolean;
+}
+
+interface StatusFormState {
+  status: string;
+  reason: string;
+  notes: string;
+}
+
+interface PasswordFormState {
+  newPassword: string;
+  confirmPassword: string;
+}
+
+const listClass = 'w-full rounded-xl border border-slate-700/60 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40';
+const panelClass = 'rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 shadow-lg shadow-slate-950/20';
+const labelClass = 'text-xs font-semibold uppercase tracking-[0.22em] text-slate-500';
+
+function splitList(value: string) {
+  return value
+    .split(/[;,\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function initials(fullName: string) {
+  return fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'SE';
+}
+
+function pushToast(title: string, description: string, kind: 'success' | 'error' | 'info' = 'info') {
+  if (typeof window !== 'undefined' && (window as any).__PUSH_TOAST) {
+    (window as any).__PUSH_TOAST({ title, description, kind });
+    return;
+  }
+
+  if (kind === 'error') {
+    console.error(title, description);
+  } else {
+    console.log(title, description);
+  }
+}
+
+async function safeFetch<T>(path: string, params: Record<string, string | number | boolean | undefined> = {}) {
+  try {
+    return await fetchWorkforceAdmin<T>(path, params);
+  } catch (error) {
+    console.error('Request failed:', path, error);
+    return null;
+  }
+}
+
+function normalizeTimestamp(value: unknown): string | Date | null | undefined {
+  if (typeof value === 'string' || value instanceof Date) {
+    return value;
+  }
+
+  return undefined;
+}
+
+function readTextValue(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return String(record.label || record.name || record.title || record.value || record.fileUrl || record.url || record.id || '');
+  }
+
+  return '';
+}
+
+export default function ManageServiceExecutorPage({ params }: { params: Promise<{ employeeId: string }> }) {
+  const router = useRouter();
+  const { employeeId } = use(params);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ServiceExecutorDetail | null>(null);
+  const [activeAssignments, setActiveAssignments] = useState<ServiceAssignment[]>([]);
+  const [assignmentHistory, setAssignmentHistory] = useState<ServiceAssignment[]>([]);
+  const [workSessions, setWorkSessions] = useState<WorkSessionLog[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [statusLogs, setStatusLogs] = useState<ActivityLog[]>([]);
+  const [analytics, setAnalytics] = useState<ServiceAnalytics | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  const [profileForm, setProfileForm] = useState<ProfileFormState>({
+    fullName: '',
+    email: '',
+    phone: '',
+    city: '',
+    state: '',
+    address: '',
+    expertiseLevel: '',
+    experienceYears: '',
+    serviceCategories: '',
+    supportedServiceTypes: '',
+    assignedRegions: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+  });
+
+  const [statusForm, setStatusForm] = useState<StatusFormState>({ status: '', reason: '', notes: '' });
+  const [passwordForm, setPasswordForm] = useState<PasswordFormState>({ newPassword: '', confirmPassword: '' });
+  const [assignmentForm, setAssignmentForm] = useState<AssignmentFormState>({
+    requestId: '',
+    customerName: '',
+    customerPhone: '',
+    serviceLocation: '',
+    serviceSummary: '',
+    priority: 'normal',
+    serviceFee: '',
+    isPaid: false,
+  });
+
+  const loadData = async () => {
+    setLoading(true);
+
+    const [executorResult, activeResult, historyResult, workSessionResult, activityResult, statusResult, analyticsResult, notificationResult] = await Promise.all([
+      safeFetch<ApiResponse<{ executor: ServiceExecutorDetail }>>(`${workforceRoutes.service.executors}/${employeeId}`),
+      safeFetch<ApiResponse<{ assignments: ServiceAssignment[] }>>(workforceRoutes.service.activeServices, { employeeId, limit: 12 }),
+      safeFetch<ApiResponse<{ assignments: ServiceAssignment[] }>>(workforceRoutes.service.assignments, { employeeId, limit: 12 }),
+      safeFetch<ApiResponse<{ logs: WorkSessionLog[] }>>(workforceRoutes.service.workSessions, { employeeId, limit: 12 }),
+      safeFetch<ApiResponse<{ logs: ActivityLog[] }>>(workforceRoutes.service.activityMonitoring, { employeeId, limit: 12 }),
+      safeFetch<ApiResponse<{ logs: ActivityLog[] }>>(workforceRoutes.service.statusLogs, { employeeId, limit: 12 }),
+      safeFetch<ApiResponse<{ stats: ServiceAnalytics }>>(workforceRoutes.service.analytics),
+      safeFetch<ApiResponse<{ notifications: NotificationItem[] }>>(workforceRoutes.service.notifications),
+    ]);
+
+    const nextDetail = executorResult?.data?.executor ?? null;
+
+    setDetail(nextDetail);
+    setActiveAssignments(activeResult?.data?.assignments ?? []);
+    setAssignmentHistory(historyResult?.data?.assignments ?? []);
+    setWorkSessions(workSessionResult?.data?.logs ?? []);
+    setActivityLogs(activityResult?.data?.logs ?? []);
+    setStatusLogs(statusResult?.data?.logs ?? []);
+    setAnalytics(analyticsResult?.data?.stats ?? null);
+    setNotifications((notificationResult?.data?.notifications ?? []).filter((item) => !item.employeeId || item.employeeId === employeeId));
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, [employeeId]);
+
+  useEffect(() => {
+    if (!detail) {
+      return;
+    }
+
+    setProfileForm({
+      fullName: detail.fullName || '',
+      email: detail.email || '',
+      phone: detail.phone || '',
+      city: detail.city || '',
+      state: detail.state || '',
+      address: detail.address || '',
+      expertiseLevel: detail.expertiseLevel || '',
+      experienceYears: String(detail.experienceYears || ''),
+      serviceCategories: (detail.serviceCategories || []).join(', '),
+      supportedServiceTypes: (detail.supportedServiceTypes || []).join(', '),
+      assignedRegions: (detail.assignedRegions || []).join(', '),
+      emergencyContactName: detail.emergencyContact?.name || '',
+      emergencyContactPhone: detail.emergencyContact?.phone || '',
+    });
+    setStatusForm({
+      status: detail.status || 'active',
+      reason: '',
+      notes: '',
+    });
+  }, [detail]);
+
+  const timelineEvents = useMemo<WorkforceTimelineEvent[]>(() => {
+    const events: WorkforceTimelineEvent[] = [
+      ...activityLogs.map((entry, index) => ({
+        id: `activity-${index}-${entry.createdAt || entry.action}`,
+        label: entry.action.replace(/_/g, ' '),
+        description: entry.details?.reason ? String(entry.details.reason) : entry.details?.status ? `Status: ${String(entry.details.status)}` : `Admin: ${entry.adminId || 'system'}`,
+        timestamp: entry.createdAt,
+        status: String(entry.details?.status || entry.details?.newStatus || detail?.status || 'active'),
+        meta: entry.details?.assignmentId ? <span className="text-xs text-slate-400">Assignment {String(entry.details.assignmentId)}</span> : null,
+      })),
+      ...statusLogs.map((entry, index) => ({
+        id: `status-${index}-${entry.createdAt || entry.action}`,
+        label: entry.action ? entry.action.replace(/_/g, ' ') : 'Status update',
+        description: entry.details?.reason ? String(entry.details.reason) : `Admin: ${entry.adminId || 'system'}`,
+        timestamp: entry.createdAt,
+        status: String(entry.details?.newStatus || entry.details?.status || detail?.status || 'active'),
+      })),
+      ...notifications.map((entry, index) => ({
+        id: `notification-${index}-${entry.createdAt || entry.title || 'notice'}`,
+        label: entry.title || 'Notification',
+        description: entry.body || entry.category || 'Operational notice',
+        timestamp: entry.createdAt,
+        status: entry.severity || detail?.status || 'active',
+      })),
+    ];
+
+    return events
+      .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
+      .slice(0, 12);
+  }, [activityLogs, detail?.status, notifications, statusLogs]);
+
+  const activeAssignmentItems = useMemo<WorkforceAssignmentItem[]>(() => {
+    return activeAssignments.map((assignment) => ({
+      id: assignment.assignmentId,
+      title: assignment.requestId ? `Request ${assignment.requestId}` : assignment.assignmentId,
+      subtitle: [assignment.customerName, assignment.serviceLocation].filter(Boolean).join(' • ') || 'Service assignment',
+      status: assignment.status,
+      tone: assignment.status === 'completed' ? 'emerald' : assignment.status === 'failed' ? 'rose' : assignment.status === 'paused' ? 'amber' : 'blue',
+      meta: (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <span>Priority: {assignment.priority || 'normal'}</span>
+          <span>{assignment.isPaid ? 'Paid' : 'Unpaid'}</span>
+          <span>{formatCurrency(assignment.serviceFee || 0)}</span>
+        </div>
+      ),
+    }));
+  }, [activeAssignments]);
+
+  const assignmentHistoryItems = useMemo<WorkforceAssignmentItem[]>(() => {
+    return assignmentHistory.slice(0, 8).map((assignment) => ({
+      id: assignment.assignmentId,
+      title: assignment.requestId ? `Request ${assignment.requestId}` : assignment.assignmentId,
+      subtitle: [assignment.customerName, assignment.serviceLocation].filter(Boolean).join(' • ') || 'Service assignment history',
+      status: assignment.status,
+      tone: assignment.status === 'completed' ? 'emerald' : assignment.status === 'failed' ? 'rose' : assignment.status === 'cancelled' ? 'slate' : 'blue',
+      meta: (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <span>Assigned {formatRelativeTime(assignment.assignedAt || assignment.createdAt)}</span>
+          {assignment.cancelledAt ? <span>Cancelled {formatDateTime(assignment.cancelledAt)}</span> : null}
+        </div>
+      ),
+    }));
+  }, [assignmentHistory]);
+
+  const workSessionItems = useMemo<WorkforceAssignmentItem[]>(() => {
+    return workSessions.slice(0, 8).map((session, index) => ({
+      id: session.sessionId || `${session.createdAt || 'session'}-${index}`,
+      title: session.sessionId ? `Session ${session.sessionId}` : session.requestId ? `Request ${session.requestId}` : `Work session ${index + 1}`,
+      subtitle: [session.serviceId, session.customerName].filter(Boolean).join(' • ') || session.remarks || 'Service work session',
+      status: session.status || 'open',
+      tone: session.status === 'completed' ? 'emerald' : session.status === 'escalated' ? 'rose' : session.status === 'paused' ? 'amber' : 'blue',
+      meta: (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <span>{formatDuration(session.startedAt || session.createdAt, session.endedAt || undefined)}</span>
+          <span>{formatRelativeTime(session.startedAt || session.createdAt)}</span>
+        </div>
+      ),
+    }));
+  }, [workSessions]);
+
+  const analyticsChart = useMemo<WorkforceChartPoint[]>(() => {
+    const stats = analytics ?? { totalWorkers: 0, activeWorkers: 0, suspendedWorkers: 0, activeAssignments: 0, completedAssignments: 0 };
+
+    return [
+      { label: 'Workers', value: stats.totalWorkers },
+      { label: 'Active', value: stats.activeWorkers },
+      { label: 'Suspended', value: stats.suspendedWorkers },
+      { label: 'Assigned', value: stats.activeAssignments },
+      { label: 'Completed', value: stats.completedAssignments },
+    ];
+  }, [analytics]);
+
+  const headerMetrics = useMemo<WorkforceMetric[]>(() => {
+    return [
+      { label: 'Completed', value: detail?.completedServices || 0, tone: 'emerald', description: 'Finished service orders' },
+      { label: 'Rating', value: Number(detail?.rating || 0).toFixed(1), tone: 'amber', description: 'Customer feedback score' },
+      { label: 'Earnings', value: formatCurrency(detail?.earnings || 0), tone: 'blue', description: 'Gross revenue tracked' },
+      { label: 'Experience', value: `${detail?.experienceYears || 0} years`, tone: 'slate', description: 'Time in the field' },
+    ];
+  }, [detail]);
+
+  const analyticsCards = useMemo(() => {
+    const current = detail;
+    const sessionCount = workSessions.length;
+
+    return [
+      {
+        title: 'Completed Services',
+        value: current?.completedServices || 0,
+        icon: <Wrench className="h-5 w-5" />,
+        tone: 'emerald' as const,
+        sparkline: [8, 10, 13, 15, 18, 20, current?.completedServices || 0],
+        trend: { value: current?.completedServices || 0, direction: 'up' as const, label: 'done' },
+        details: 'Historical completion count',
+      },
+      {
+        title: 'Earnings',
+        value: formatCurrency(current?.earnings || 0),
+        icon: <Activity className="h-5 w-5" />,
+        tone: 'blue' as const,
+        sparkline: [12, 17, 14, 23, 26, 29, Number(current?.earnings || 0) / 1000],
+        trend: { value: Number(current?.rating || 0), direction: 'up' as const, label: 'rating' },
+        details: 'Gross service revenue',
+      },
+      {
+        title: 'Work Sessions',
+        value: sessionCount,
+        icon: <Clock3 className="h-5 w-5" />,
+        tone: 'amber' as const,
+        sparkline: [2, 3, 5, 6, 4, 7, sessionCount],
+        trend: { value: sessionCount, direction: 'up' as const, label: 'sessions' },
+        details: 'Recent session activity',
+      },
+      {
+        title: 'Rating',
+        value: Number(current?.rating || 0).toFixed(1),
+        icon: <Star className="h-5 w-5" />,
+        tone: 'slate' as const,
+        sparkline: [72, 74, 76, 79, 81, 83, Number(current?.rating || 0) * 10],
+        trend: { value: Math.round(Number(current?.rating || 0) * 10), direction: 'up' as const, label: 'quality' },
+        details: 'Customer satisfaction',
+      },
+    ];
+  }, [detail, workSessions.length]);
+
+  const handleProfileSave = async () => {
+    setSaving('profile');
+    try {
+      const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: profileForm.fullName,
+          email: profileForm.email,
+          phone: profileForm.phone,
+          city: profileForm.city,
+          state: profileForm.state,
+          address: profileForm.address,
+          expertiseLevel: profileForm.expertiseLevel,
+          experienceYears: profileForm.experienceYears ? Number(profileForm.experienceYears) : undefined,
+          serviceCategories: splitList(profileForm.serviceCategories),
+          supportedServiceTypes: splitList(profileForm.supportedServiceTypes),
+          assignedRegions: splitList(profileForm.assignedRegions),
+          emergencyContact: profileForm.emergencyContactName || profileForm.emergencyContactPhone ? {
+            name: profileForm.emergencyContactName,
+            phone: profileForm.emergencyContactPhone,
+          } : undefined,
+          adminId: 'admin',
+        }),
+      });
+      const json = await response.json();
+
+      if (json.success) {
+        pushToast('Service executor updated', 'Profile changes were saved.', 'success');
+        await loadData();
+      } else {
+        pushToast('Update failed', json.message || 'Unable to save profile changes.', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      pushToast('Update failed', 'Network or server error.', 'error');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleStatusApply = async () => {
+    if (!statusForm.status) {
+      pushToast('Status required', 'Select a status before submitting.', 'error');
+      return;
+    }
+
+    setSaving('status');
+    try {
+      const response = await fetch(`/api/admin/service/executors/${employeeId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: statusForm.status,
+          reason: statusForm.reason,
+          notes: statusForm.notes,
+          adminId: 'admin',
+        }),
+      });
+      const json = await response.json();
+
+      if (json.success) {
+        pushToast('Status updated', `Executor is now ${statusForm.status}.`, 'success');
+        await loadData();
+      } else {
+        pushToast('Status update failed', json.message || 'Unable to update status.', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      pushToast('Status update failed', 'Network or server error.', 'error');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!passwordForm.newPassword || passwordForm.newPassword.length < 8) {
+      pushToast('Password too short', 'Use at least 8 characters.', 'error');
+      return;
+    }
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      pushToast('Password mismatch', 'The confirmation password does not match.', 'error');
+      return;
+    }
+
+    setSaving('password');
+    try {
+      const response = await fetch(`/api/admin/service/executors/${employeeId}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: passwordForm.newPassword, adminId: 'admin' }),
+      });
+      const json = await response.json();
+
+      if (json.success) {
+        pushToast('Password reset', 'Temporary credentials were updated.', 'success');
+        setPasswordForm({ newPassword: '', confirmPassword: '' });
+        await loadData();
+      } else {
+        pushToast('Reset failed', json.message || 'Unable to reset password.', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      pushToast('Reset failed', 'Network or server error.', 'error');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleForceLogout = async () => {
+    setSaving('logout');
+    try {
+      const response = await fetch(`/api/admin/service/executors/${employeeId}/force-logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId: 'admin' }),
+      });
+      const json = await response.json();
+
+      if (json.success) {
+        pushToast('Executor logged out', 'Current session was terminated.', 'success');
+        await loadData();
+      } else {
+        pushToast('Logout failed', json.message || 'Unable to force logout.', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      pushToast('Logout failed', 'Network or server error.', 'error');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm('Delete this service executor? This will mark the account as deleted.')) {
+      return;
+    }
+
+    setSaving('delete');
+    try {
+      const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId: 'admin' }),
+      });
+      const json = await response.json();
+
+      if (json.success) {
+        pushToast('Executor removed', 'The account has been marked deleted.', 'success');
+        router.push('/service/approved-executors');
+      } else {
+        pushToast('Delete failed', json.message || 'Unable to delete the executor.', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      pushToast('Delete failed', 'Network or server error.', 'error');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleCreateAssignment = async () => {
+    if (!assignmentForm.requestId || !assignmentForm.customerName || !assignmentForm.serviceLocation) {
+      pushToast('Missing fields', 'Request ID, customer name, and service location are required.', 'error');
+      return;
+    }
+
+    setSaving('assignment');
+    try {
+      const response = await fetch(`/api/admin/service/executors/${employeeId}/assignments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestId: assignmentForm.requestId,
+          employeeId,
+          customerName: assignmentForm.customerName,
+          customerPhone: assignmentForm.customerPhone,
+          serviceLocation: assignmentForm.serviceLocation,
+          serviceSummary: assignmentForm.serviceSummary,
+          priority: assignmentForm.priority,
+          serviceFee: assignmentForm.serviceFee ? Number(assignmentForm.serviceFee) : undefined,
+          isPaid: assignmentForm.isPaid,
+          adminId: 'admin',
+        }),
+      });
+      const json = await response.json();
+
+      if (json.success) {
+        pushToast('Assignment created', 'Service work assigned to this executor.', 'success');
+        setAssignmentForm({
+          requestId: '',
+          customerName: '',
+          customerPhone: '',
+          serviceLocation: '',
+          serviceSummary: '',
+          priority: 'normal',
+          serviceFee: '',
+          isPaid: false,
+        });
+        await loadData();
+      } else {
+        pushToast('Assignment failed', json.message || 'Unable to create assignment.', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      pushToast('Assignment failed', 'Network or server error.', 'error');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const headerChips = useMemo(
+    () => [
+      { label: detail?.serviceCategories?.length ? `${detail.serviceCategories.length} categories` : 'No categories mapped', tone: 'blue' as const },
+      { label: detail?.supportedServiceTypes?.length ? `${detail.supportedServiceTypes.length} service types` : 'No service types', tone: 'slate' as const },
+      { label: detail?.lastLoginAt ? `Last login ${formatRelativeTime(detail.lastLoginAt)}` : 'No login recorded', tone: 'emerald' as const },
+    ],
+    [detail],
+  );
+
+  const serviceCategories = detail?.serviceCategories ?? [];
+  const supportedServiceTypes = detail?.supportedServiceTypes ?? [];
+  const assignedRegions = detail?.assignedRegions ?? [];
+  const certifications = detail?.certifications ?? [];
+  const documents = detail?.documents ?? [];
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-indigo-500" />
+      </div>
+    );
+  }
+
+  if (!detail) {
+    return (
+      <div className="space-y-4 py-8 text-center">
+        <p className="text-slate-400">Service executor not found.</p>
+        <Link href="/service/approved-executors" className="inline-flex items-center gap-2 rounded-lg border border-slate-700/50 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800/50">
+          <ArrowLeft className="h-4 w-4" />
+          Back to approved executors
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <ToastProvider>
+      <div className="space-y-6 pb-10">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/service/approved-executors" className="inline-flex items-center gap-2 rounded-lg border border-slate-700/50 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800/50">
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700/50 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800/50"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </button>
+        </div>
+
+        <WorkforceProfileHeader
+          imageUrl={detail.profileImage || null}
+          initials={initials(detail.fullName)}
+          employeeId={detail.employeeId}
+          fullName={detail.fullName}
+          subtitle={`${detail.city || 'Unassigned city'}${detail.state ? `, ${detail.state}` : ''}${detail.address ? ` • ${detail.address}` : ''}${detail.expertiseLevel ? ` • ${detail.expertiseLevel}` : ''}`}
+          status={detail.status}
+          online={Boolean(detail.online)}
+          chips={headerChips}
+          metrics={headerMetrics}
+          actions={
+            <>
+              <button type="button" onClick={() => void handleForceLogout()} className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-100 hover:bg-amber-500/20">
+                <Unlock className="h-4 w-4" />
+                Force logout
+              </button>
+              <button type="button" onClick={() => document.getElementById('profile-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="inline-flex items-center gap-2 rounded-xl border border-slate-700/60 bg-slate-900/50 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-800/80">
+                <Edit3 className="h-4 w-4" />
+                Edit profile
+              </button>
+              <button type="button" onClick={() => void handleDelete()} className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-500/20">
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
+            </>
+          }
+        />
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {analyticsCards.map((card) => (
+            <WorkforceAnalyticsCard key={card.title} title={card.title} value={card.value} icon={card.icon} tone={card.tone} sparkline={card.sparkline} trend={card.trend} details={card.details} />
+          ))}
+        </div>
+
+        <WorkforcePerformanceChart
+          title="Operational snapshot"
+          subtitle="Live workforce distribution and assignment throughput."
+          data={analyticsChart}
+          chartType="bar"
+          tone="blue"
+          valueLabel="Count"
+        />
+
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.95fr)]">
+          <div className="space-y-6">
+            <section className={panelClass}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-100">Operational details</h2>
+                  <p className="mt-1 text-sm text-slate-400">Service profile, coverage, and field readiness data.</p>
+                </div>
+                <WorkforceStatusBadge status={detail.status} online={Boolean(detail.online)} />
+              </div>
+
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className={labelClass}>Account activated</p>
+                  <p className="mt-2 text-sm text-slate-100">{formatDateTime(detail.accountActivatedAt)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{formatRelativeTime(detail.accountActivatedAt)}</p>
+                </div>
+                <div>
+                  <p className={labelClass}>Last login</p>
+                  <p className="mt-2 text-sm text-slate-100">{formatDateTime(detail.lastLoginAt)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{formatRelativeTime(detail.lastLoginAt)}</p>
+                </div>
+                <div>
+                  <p className={labelClass}>Last logout</p>
+                  <p className="mt-2 text-sm text-slate-100">{formatDateTime(detail.lastLogoutAt)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{formatRelativeTime(detail.lastLogoutAt)}</p>
+                </div>
+                <div>
+                  <p className={labelClass}>Experience</p>
+                  <p className="mt-2 text-sm text-slate-100">{detail.experienceYears || 0} years</p>
+                  <p className="mt-1 text-xs text-slate-500">{detail.expertiseLevel || 'No expertise level set'}</p>
+                </div>
+              </div>
+
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className={labelClass}>Service categories</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {serviceCategories.length > 0 ? serviceCategories.map((category) => (
+                      <span key={category} className="inline-flex items-center rounded-full border border-slate-700/50 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-200">{category}</span>
+                    )) : <span className="text-sm text-slate-500">No service categories mapped</span>}
+                  </div>
+                </div>
+                <div>
+                  <p className={labelClass}>Service types and regions</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {supportedServiceTypes.length > 0 ? supportedServiceTypes.map((serviceType) => (
+                      <span key={serviceType} className="inline-flex items-center rounded-full border border-slate-700/50 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-200">{serviceType}</span>
+                    )) : <span className="text-sm text-slate-500">No service types mapped</span>}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {assignedRegions.length > 0 ? assignedRegions.map((region) => (
+                      <span key={region} className="inline-flex items-center rounded-full border border-slate-700/50 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-200">{region}</span>
+                    )) : <span className="text-sm text-slate-500">No regions mapped</span>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className={labelClass}>Emergency contact</p>
+                  <p className="mt-2 text-sm text-slate-100">{detail.emergencyContact?.name || 'No contact on record'}</p>
+                  <p className="mt-1 text-xs text-slate-500">{detail.emergencyContact?.phone || 'No phone on record'}</p>
+                </div>
+                <div>
+                  <p className={labelClass}>Account notes</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">{detail.deletedAt ? `Deleted ${formatDateTime(detail.deletedAt)} by ${detail.deletedBy || 'admin'}.` : 'No deletion or suspension markers on record.'}</p>
+                </div>
+              </div>
+
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className={labelClass}>Certifications</p>
+                  <div className="mt-2 space-y-2">
+                    {certifications.length > 0 ? certifications.map((cert, index) => (
+                      <div key={index} className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3 text-sm text-slate-300">
+                        {readTextValue(cert) || `Certification ${index + 1}`}
+                      </div>
+                    )) : <p className="text-sm text-slate-500">No certifications uploaded</p>}
+                  </div>
+                </div>
+                <div>
+                  <p className={labelClass}>Documents</p>
+                  <div className="mt-2 space-y-2">
+                    {documents.length > 0 ? documents.map((document, index) => (
+                      <div key={index} className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3 text-sm text-slate-300">
+                        {readTextValue(document) || `Document ${index + 1}`}
+                      </div>
+                    )) : <p className="text-sm text-slate-500">No documents uploaded</p>}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <WorkforceAssignmentPanel
+              title="Active service assignments"
+              subtitle="Assignments currently in queue or in motion."
+              items={activeAssignmentItems}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No active assignments found for this executor.</div>}
+            />
+
+            <WorkforceAssignmentPanel
+              title="Assignment history"
+              subtitle="Recent service work for this executor."
+              items={assignmentHistoryItems}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No assignment history found.</div>}
+            />
+
+            <WorkforceAssignmentPanel
+              title="Work sessions"
+              subtitle="Session logs and service execution timing."
+              items={workSessionItems}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No work sessions found.</div>}
+            />
+
+            <WorkforceActivityTimeline
+              title="Activity timeline"
+              subtitle="Merged operational events, status changes, and notifications."
+              events={timelineEvents}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No activity available yet.</div>}
+            />
+
+            <WorkforceSecurityPanel
+              title="Security and session history"
+              subtitle="Audit trail, device history, and protection signals."
+              accountStatus={detail.status}
+              online={Boolean(detail.online)}
+              lastLoginAt={detail.lastLoginAt}
+              passwordResetHistory={detail.passwordResetHistory?.map((event, index) => ({
+                id: `reset-${index}`,
+                label: `Reset ${index + 1}`,
+                description: String(event.performedBy || event.adminId || 'admin'),
+                timestamp: normalizeTimestamp(event.resetAt || event.createdAt),
+              }))}
+              deviceHistory={detail.deviceHistory?.map((event, index) => ({
+                id: `device-${index}`,
+                label: String(event.deviceName || event.deviceId || event.ipAddress || `Device ${index + 1}`),
+                description: String(event.platform || event.browser || event.location || 'Device session'),
+                timestamp: normalizeTimestamp(event.lastSeenAt || event.createdAt),
+              }))}
+              suspiciousActivities={detail.suspiciousActivities?.map((event, index) => ({
+                id: `suspicious-${index}`,
+                label: String(event.title || event.reason || `Flag ${index + 1}`),
+                description: String(event.description || event.details || 'Suspicious activity'),
+                timestamp: normalizeTimestamp(event.createdAt || event.detectedAt),
+              }))}
+            />
+          </div>
+
+          <aside className="space-y-4">
+            <section id="profile-editor" className={panelClass}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-100">Profile editor</h3>
+                  <p className="mt-1 text-sm text-slate-400">Adjust service coverage and core contact details.</p>
+                </div>
+                <UserCog className="h-5 w-5 text-slate-500" />
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className={labelClass}>Full name</label>
+                  <input value={profileForm.fullName} onChange={(event) => setProfileForm((current) => ({ ...current, fullName: event.target.value }))} className={listClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Email</label>
+                  <input value={profileForm.email} onChange={(event) => setProfileForm((current) => ({ ...current, email: event.target.value }))} className={listClass} />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>Phone</label>
+                    <input value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} className={listClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Experience years</label>
+                    <input type="number" value={profileForm.experienceYears} onChange={(event) => setProfileForm((current) => ({ ...current, experienceYears: event.target.value }))} className={listClass} />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelClass}>Expertise level</label>
+                  <input value={profileForm.expertiseLevel} onChange={(event) => setProfileForm((current) => ({ ...current, expertiseLevel: event.target.value }))} className={listClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>City</label>
+                  <input value={profileForm.city} onChange={(event) => setProfileForm((current) => ({ ...current, city: event.target.value }))} className={listClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>State</label>
+                  <input value={profileForm.state} onChange={(event) => setProfileForm((current) => ({ ...current, state: event.target.value }))} className={listClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Address</label>
+                  <textarea value={profileForm.address} onChange={(event) => setProfileForm((current) => ({ ...current, address: event.target.value }))} className={`${listClass} min-h-24`} />
+                </div>
+                <div>
+                  <label className={labelClass}>Service categories</label>
+                  <textarea value={profileForm.serviceCategories} onChange={(event) => setProfileForm((current) => ({ ...current, serviceCategories: event.target.value }))} placeholder="Installation, repair, maintenance" className={`${listClass} min-h-20`} />
+                </div>
+                <div>
+                  <label className={labelClass}>Supported service types</label>
+                  <textarea value={profileForm.supportedServiceTypes} onChange={(event) => setProfileForm((current) => ({ ...current, supportedServiceTypes: event.target.value }))} placeholder="Home visit, pickup, emergency" className={`${listClass} min-h-20`} />
+                </div>
+                <div>
+                  <label className={labelClass}>Assigned regions</label>
+                  <textarea value={profileForm.assignedRegions} onChange={(event) => setProfileForm((current) => ({ ...current, assignedRegions: event.target.value }))} placeholder="North, South, East" className={`${listClass} min-h-20`} />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>Emergency contact name</label>
+                    <input value={profileForm.emergencyContactName} onChange={(event) => setProfileForm((current) => ({ ...current, emergencyContactName: event.target.value }))} className={listClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Emergency contact phone</label>
+                    <input value={profileForm.emergencyContactPhone} onChange={(event) => setProfileForm((current) => ({ ...current, emergencyContactPhone: event.target.value }))} className={listClass} />
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" disabled={saving === 'profile'} onClick={() => void handleProfileSave()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60">
+                <Edit3 className="h-4 w-4" />
+                {saving === 'profile' ? 'Saving profile...' : 'Save profile'}
+              </button>
+            </section>
+
+            <section className={panelClass}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-100">Status management</h3>
+                  <p className="mt-1 text-sm text-slate-400">Update the executor's operational state.</p>
+                </div>
+                <Clock3 className="h-5 w-5 text-slate-500" />
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className={labelClass}>Status</label>
+                  <select value={statusForm.status} onChange={(event) => setStatusForm((current) => ({ ...current, status: event.target.value }))} className={listClass}>
+                    {['active', 'busy', 'offline', 'suspended', 'blocked', 'unavailable', 'deleted'].map((option) => (
+                      <option key={option} value={option}>
+                        {option.replace(/_/g, ' ').toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Reason</label>
+                  <textarea value={statusForm.reason} onChange={(event) => setStatusForm((current) => ({ ...current, reason: event.target.value }))} className={`${listClass} min-h-20`} />
+                </div>
+                <div>
+                  <label className={labelClass}>Notes</label>
+                  <textarea value={statusForm.notes} onChange={(event) => setStatusForm((current) => ({ ...current, notes: event.target.value }))} className={`${listClass} min-h-20`} />
+                </div>
+              </div>
+
+              <button type="button" disabled={saving === 'status'} onClick={() => void handleStatusApply()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60">
+                <ShieldCheck className="h-4 w-4" />
+                {saving === 'status' ? 'Updating status...' : 'Apply status'}
+              </button>
+            </section>
+
+            <section className={panelClass}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-100">Security actions</h3>
+                  <p className="mt-1 text-sm text-slate-400">Reset credentials or terminate the current session.</p>
+                </div>
+                <Shield className="h-5 w-5 text-slate-500" />
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className={labelClass}>New password</label>
+                  <input type="password" value={passwordForm.newPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))} className={listClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Confirm password</label>
+                  <input type="password" value={passwordForm.confirmPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))} className={listClass} />
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button type="button" disabled={saving === 'password'} onClick={() => void handleResetPassword()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60">
+                  <Unlock className="h-4 w-4" />
+                  {saving === 'password' ? 'Resetting...' : 'Reset password'}
+                </button>
+                <button type="button" disabled={saving === 'logout'} onClick={() => void handleForceLogout()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-100 transition-colors hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-60">
+                  <ShieldCheck className="h-4 w-4" />
+                  {saving === 'logout' ? 'Logging out...' : 'Force logout'}
+                </button>
+              </div>
+            </section>
+
+            <section className={panelClass}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-100">Create assignment</h3>
+                  <p className="mt-1 text-sm text-slate-400">Dispatch a service request directly to this executor.</p>
+                </div>
+                <Wrench className="h-5 w-5 text-slate-500" />
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className={labelClass}>Request ID</label>
+                  <input value={assignmentForm.requestId} onChange={(event) => setAssignmentForm((current) => ({ ...current, requestId: event.target.value }))} className={listClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Customer name</label>
+                  <input value={assignmentForm.customerName} onChange={(event) => setAssignmentForm((current) => ({ ...current, customerName: event.target.value }))} className={listClass} />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>Customer phone</label>
+                    <input value={assignmentForm.customerPhone} onChange={(event) => setAssignmentForm((current) => ({ ...current, customerPhone: event.target.value }))} className={listClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Priority</label>
+                    <select value={assignmentForm.priority} onChange={(event) => setAssignmentForm((current) => ({ ...current, priority: event.target.value }))} className={listClass}>
+                      {['low', 'normal', 'high', 'urgent'].map((option) => (
+                        <option key={option} value={option}>{option.toUpperCase()}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className={labelClass}>Service location</label>
+                  <textarea value={assignmentForm.serviceLocation} onChange={(event) => setAssignmentForm((current) => ({ ...current, serviceLocation: event.target.value }))} className={`${listClass} min-h-20`} />
+                </div>
+                <div>
+                  <label className={labelClass}>Service summary</label>
+                  <textarea value={assignmentForm.serviceSummary} onChange={(event) => setAssignmentForm((current) => ({ ...current, serviceSummary: event.target.value }))} className={`${listClass} min-h-20`} />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>Service fee</label>
+                    <input type="number" value={assignmentForm.serviceFee} onChange={(event) => setAssignmentForm((current) => ({ ...current, serviceFee: event.target.value }))} className={listClass} />
+                  </div>
+                  <label className="flex items-center gap-2 rounded-xl border border-slate-700/60 bg-slate-900/50 px-3 py-2 text-sm text-slate-200">
+                    <input type="checkbox" checked={assignmentForm.isPaid} onChange={(event) => setAssignmentForm((current) => ({ ...current, isPaid: event.target.checked }))} className="h-4 w-4 rounded border-slate-600 bg-slate-800 text-indigo-500" />
+                    Paid service
+                  </label>
+                </div>
+              </div>
+
+              <button type="button" disabled={saving === 'assignment'} onClick={() => void handleCreateAssignment()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60">
+                <Wrench className="h-4 w-4" />
+                {saving === 'assignment' ? 'Creating...' : 'Create assignment'}
+              </button>
+            </section>
+
+            <section className={panelClass}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-100">Quick checks</h3>
+                  <p className="mt-1 text-sm text-slate-400">Fast signals for daily operations.</p>
+                </div>
+                <FileText className="h-5 w-5 text-slate-500" />
+              </div>
+
+              <div className="mt-4 space-y-3 text-sm text-slate-300">
+                <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Current state</p>
+                  <p className="mt-1 font-medium text-slate-100">{detail.status}</p>
+                </div>
+                <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Last observed</p>
+                  <p className="mt-1 font-medium text-slate-100">{detail.lastLoginAt ? formatDateTime(detail.lastLoginAt) : 'No login recorded'}</p>
+                </div>
+                <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Workload</p>
+                  <p className="mt-1 font-medium text-slate-100">{activeAssignments.length} active assignments</p>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </ToastProvider>
+  );
+}
