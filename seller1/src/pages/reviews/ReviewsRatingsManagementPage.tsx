@@ -71,7 +71,7 @@ interface ReviewFormState {
 
 const createDefaultFormState = ({ targetType, shopId }: { targetType: string, shopId: string }): ReviewFormState => ({
   targetType,
-  targetId: targetType === 'shop' ? String(shopId || '').trim() : '',
+  targetId: targetType === 'shop' || targetType === 'provider' ? String(shopId || '').trim() : '',
   targetName: '',
   reviewerId: '',
   reviewerName: '',
@@ -217,6 +217,16 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
         setTargetOptions(
           resolvedShopId
             ? [{ value: resolvedShopId, label: (currentUser as any)?.spaceName || (currentUser as any)?.business_info?.business_name || 'Current Shop' }]
+            : []
+        );
+        return;
+      }
+
+      if (targetType === 'provider') {
+        const resolvedProviderId = String(shopId || '').trim();
+        setTargetOptions(
+          resolvedProviderId
+            ? [{ value: resolvedProviderId, label: (currentUser as any)?.spaceName || (currentUser as any)?.business_info?.business_name || 'Current Provider' }]
             : []
         );
         return;

@@ -225,10 +225,10 @@ export class ReviewsRatingsService {
 
     const targetType = normalizeText(payload.targetType).toLowerCase();
     if (!ALLOWED_TARGET_TYPES.includes(targetType)) {
-      throw new AppError(400, 'targetType must be one of shop, product, service');
+      throw new AppError(400, 'targetType must be one of shop, product, service, provider');
     }
 
-    const targetId = normalizeText(payload.targetId || (targetType === 'shop' ? shopId : ''));
+    const targetId = normalizeText(payload.targetId || (targetType === 'shop' || targetType === 'provider' ? shopId : ''));
     if (!targetId) {
       throw new AppError(400, 'targetId is required');
     }
@@ -339,7 +339,7 @@ export class ReviewsRatingsService {
     if (payload.targetType !== undefined) {
       const nextTargetType = normalizeText(payload.targetType).toLowerCase();
       if (!ALLOWED_TARGET_TYPES.includes(nextTargetType)) {
-        throw new AppError(400, 'targetType must be one of shop, product, service');
+        throw new AppError(400, 'targetType must be one of shop, product, service, provider');
       }
       review.targetType = nextTargetType;
     }

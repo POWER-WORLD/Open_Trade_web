@@ -6,6 +6,7 @@ import { useRouter, useParams } from "next/navigation";
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 
 export default function BookServicePage() {
@@ -29,12 +30,19 @@ export default function BookServicePage() {
     setError("");
 
     try {
+      const service = await getServiceById(serviceId);
+      const providerId = String(service?.providerId ?? service?.sellerUserId ?? service?.sellerId ?? "").trim();
+
+      if (!providerId) {
+        throw new Error("Unable to determine service provider for this booking.");
+      }
+
       await buyerApi.createBooking({
-        provider_id: "PROVIDER_DEMO_123", // mock provider for MVP
+        provider_id: providerId,
         service_id: serviceId,
         booking_date: bookingDate,
         time_slot: timeSlot,
-        price: 99.99, // mock price
+        price: Number(service?.pricing?.basePrice ?? 99.99),
         notes,
       });
 

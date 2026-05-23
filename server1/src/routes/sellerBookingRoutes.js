@@ -1,21 +1,63 @@
 import express from 'express';
 import { buyerPgPool } from '../config/postgres.js';
 import { requireAuth } from '../modules/identity/index.js';
+import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 
 const router = express.Router();
+
+const normalizeIdentifiers = (values = []) => {
+  const identifiers = values
+    .map((value) => (value == null ? '' : String(value).trim()))
+    .filter(Boolean);
+
+  return Array.from(new Set(identifiers));
+};
+
+const resolveSellerIdentifiers = async (auth = {}) => {
+  const baseIdentifiers = normalizeIdentifiers([auth.seller_id, auth.user_id, auth.shop_id]);
+
+  if (baseIdentifiers.length === 0) {
+    return [];
+  }
+
+  // Some booking flows persist provider_id as shop_id while auth may only carry seller/user IDs.
+  const shops = await SellerShop.find(
+    {
+      $or: [
+        { sellerId: { $in: baseIdentifiers } },
+        { shopId: { $in: baseIdentifiers } }
+      ]
+    },
+    { sellerId: 1, shopId: 1 }
+  )
+    .lean()
+    .exec();
+
+  const expandedIdentifiers = [
+    ...baseIdentifiers,
+    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId])
+  ];
+
+  return normalizeIdentifiers(expandedIdentifiers);
+};
 
 // GET /api/seller/bookings
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const providerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
+
+    if (sellerIdentifiers.length === 0) {
+      return res.status(401).json({ status: 'error', message: 'Unauthorized: seller identity missing' });
+    }
+
     const { status, search, page = 1, limit = 10 } = req.query;
 
     // 1. Fetch exactly as before to prevent any SQL schema errors
     const result = await buyerPgPool.query(
       `SELECT * FROM public.bookings 
-       WHERE provider_id = $1 
+       WHERE provider_id::text = ANY($1::text[])
        ORDER BY created_at DESC`,
-      [providerId]
+      [sellerIdentifiers]
     );
 
     let allBookings = result.rows;
@@ -83,7 +125,12 @@ router.get('/', requireAuth, async (req, res, next) => {
 // PATCH /api/seller/bookings/:id/status
 router.patch('/:id/status', requireAuth, async (req, res, next) => {
   try {
-    const providerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
+
+    if (sellerIdentifiers.length === 0) {
+      return res.status(401).json({ status: 'error', message: 'Unauthorized: seller identity missing' });
+    }
+
     const { id } = req.params;
     const { status } = req.body;
 
@@ -93,8 +140,8 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
 
     // Verify booking belongs to this seller
     const checkResult = await buyerPgPool.query(
-      `SELECT booking_id FROM public.bookings WHERE booking_id = $1 AND provider_id = $2`,
-      [id, providerId]
+      `SELECT booking_id FROM public.bookings WHERE booking_id = $1 AND provider_id::text = ANY($2::text[])`,
+      [id, sellerIdentifiers]
     );
 
     if (checkResult.rows.length === 0) {

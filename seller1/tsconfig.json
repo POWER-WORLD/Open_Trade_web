@@ -25,6 +25,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "react-hot-toast": [
+        "./src/lib/react-hot-toast-compat.ts"
       ]
     },
     "ignoreDeprecations": "5.0",

@@ -9,6 +9,7 @@ import { MainSectionShell } from "@/components/layout/main/MainSectionShell";
 import { IndividualServiceProviderSidebar } from "@/components/layout/sidebar/IndividualServiceProviderSidebar";
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
 import { IndividualShopProviderBanner } from "@/features/home/components/IndividualShopProviderBanner";
+import { EntityReviewsSection } from "@/features/reviews/components/EntityReviewsSection";
 import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/lib/serviceData";
 import type { ServiceProviderData } from "@/types/provider";
@@ -117,6 +118,15 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
           )}
         />
       </MainAreaShell>
+       {/* service provider review */}
+      <div className="mx-auto w-full max-w-[1920px] px-4 pb-6 sm:px-5 lg:px-6 xl:px-7">
+        <EntityReviewsSection
+          entityType="provider"
+          entityId={provider.id}
+          shopId={provider.id}
+          sellerId={provider.sellerId ?? provider.sellerUserId ?? ""}
+        />
+      </div>
     </>
   );
 }

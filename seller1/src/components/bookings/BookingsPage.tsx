@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { bookingService } from '@/services/bookingService';
 import {
   Calendar, Search, Eye, Filter, ChevronLeft, ChevronRight,
@@ -37,6 +38,7 @@ export const BookingsPage: React.FC = () => {
       if (res.data?.pagination) setPagination(res.data.pagination);
     } catch (err: any) {
       setError(err.message || 'Failed to load bookings');
+      toast.error(err.message || 'Failed to load bookings');
     } finally {
       setLoading(false);
     }
@@ -55,7 +57,7 @@ export const BookingsPage: React.FC = () => {
       await bookingService.updateBookingStatus({ token, bookingId, status: newStatus });
       fetchBookings();
     } catch (err: any) {
-      alert('Failed to update status: ' + err.message);
+      toast.error('Failed to update status: ' + err.message);
     }
   };
 

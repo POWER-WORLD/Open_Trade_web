@@ -26,8 +26,11 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-background border',
-        destructive: 'group destructive border-destructive bg-destructive text-destructive-foreground',
+        default: 'border-slate-200 bg-white text-slate-950',
+        info: 'info border-sky-200 bg-sky-50 text-sky-950',
+        success: 'success border-emerald-200 bg-emerald-50 text-emerald-950',
+        warning: 'warning border-amber-200 bg-amber-50 text-amber-950',
+        destructive: 'destructive border-rose-200 bg-rose-50 text-rose-950',
       },
     },
     defaultVariants: {
@@ -72,7 +75,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      'absolute right-2 top-2 rounded-md p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 group-hover:opacity-100 group-[.destructive]:text-red-300 group-[.destructive]:hover:text-red-50 group-[.destructive]:focus:ring-red-400 group-[.destructive]:focus:ring-offset-red-600',
+      'absolute right-2 top-2 rounded-md p-1 text-slate-500 opacity-0 transition-opacity hover:text-slate-900 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 group-hover:opacity-100 group-[.destructive]:text-rose-700 group-[.destructive]:hover:text-rose-950 group-[.success]:text-emerald-700 group-[.success]:hover:text-emerald-950 group-[.warning]:text-amber-700 group-[.warning]:hover:text-amber-950 group-[.info]:text-sky-700 group-[.info]:hover:text-sky-950',
       className,
     )}
     toast-close=""
@@ -89,7 +92,7 @@ const ToastTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Title
     ref={ref}
-    className={cn('text-sm font-semibold', className)}
+    className={cn('text-sm font-semibold tracking-tight', className)}
     {...props}
   />
 ));
@@ -101,7 +104,7 @@ const ToastDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Description
     ref={ref}
-    className={cn('text-sm opacity-90', className)}
+    className={cn('text-sm leading-relaxed opacity-90', className)}
     {...props}
   />
 ));

@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
@@ -8,6 +10,15 @@ const nextConfig: NextConfig = {
   },
   // Update this line below:
   skipProxyUrlNormalize: true, 
+  webpack: (config) => {
+    config.resolve ??= {};
+    config.resolve.alias = {
+      ...(config.resolve.alias ?? {}),
+      'react-hot-toast': path.resolve(process.cwd(), 'src/lib/react-hot-toast-compat.ts'),
+    };
+
+    return config;
+  },
   env: {
     NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL || '',
     NEXT_PUBLIC_SOCKET_PATH: process.env.NEXT_PUBLIC_SOCKET_PATH || '/socket.io',

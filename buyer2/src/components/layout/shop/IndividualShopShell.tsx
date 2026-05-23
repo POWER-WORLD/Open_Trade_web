@@ -13,6 +13,7 @@ import { ProductCard } from "@/features/products/components/ProductCard";
 import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
 import { getShopProductDetailHref } from "@/utils/detailRoutes";
+import { EntityReviewsSection } from "@/features/reviews/components/EntityReviewsSection";
 
 type IndividualShopShellProps = {
   shop: ShopData;
@@ -108,6 +109,15 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
           }}
         />
       </MainAreaShell>
+      {/* shop reviews */}
+      <div className="mx-auto w-full max-w-[1920px] px-4 pb-6 sm:px-5 lg:px-6 xl:px-7">
+        <EntityReviewsSection
+          entityType="shop"
+          entityId={shop.id}
+          shopId={shop.id}
+          sellerId={shop.sellerId}
+        />
+      </div>
     </>
   );
 }

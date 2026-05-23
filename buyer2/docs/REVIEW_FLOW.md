@@ -53,6 +53,10 @@ A buyer can review a provider if a booking exists with `status` or `completionSt
 - Location: `buyer2/src/app/(main)/(shop)/reviews/page.tsx`
 - Lists reviews created by the buyer (with edit and delete actions).
 
+### Provider Detail Page
+- Location: `buyer2/src/components/layout/provider/IndividualProviderShell.tsx`
+- Uses `EntityReviewsSection` to show provider ratings and allow eligible buyers to write a provider review.
+
 ## Review Flow Diagram
 
 ```mermaid
@@ -127,5 +131,6 @@ Key fields:
 - Non-delivered order shows locked state.
 - Review history shows new review after submission.
 - Product and service detail pages show reviews and allow review when eligible.
+- Provider detail page shows reviews and allows review when eligible.
 - Review update and delete work from My Reviews page.
 - Eligibility API returns correct result for product, shop, service, provider.

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { bookingService } from '@/services/bookingService';
 import { ArrowLeft as FiArrowLeft, Calendar as FiCalendar, Clock as FiClock, User as FiUser, FileText as FiFileText } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,6 +23,7 @@ export const BookingDetailsPage: React.FC = () => {
       setBooking(res.data?.booking);
     } catch (err: any) {
       setError(err.message || 'Failed to load booking details');
+      toast.error(err.message || 'Failed to load booking details');
     } finally {
       setLoading(false);
     }
@@ -36,7 +38,7 @@ export const BookingDetailsPage: React.FC = () => {
       await bookingService.updateBookingStatus({ token, bookingId: id, status: newStatus });
       fetchBooking();
     } catch (err: any) {
-      alert('Failed to update status: ' + err.message);
+      toast.error('Failed to update status: ' + err.message);
     }
   };
 

@@ -8,6 +8,7 @@ import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { ServiceBookingModal, buildDefaultBookingPlans } from "@/components/service/ServiceBookingModal";
 import type { BookingFormData } from "@/components/service/ServiceBookingModal";
+import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 import type { BuyerCartItem } from "@/types/account";
 
@@ -132,25 +133,41 @@ export default function CartPage() {
   // Service booking modal confirmed → navigate to checkout in booking mode
   const handleBookingConfirmed = (item: BuyerCartItem, data: BookingFormData) => {
     setBookingItem(null);
-    const params = new URLSearchParams({
-      bookingMode: "true",
-      fromCart: "true",
-      cartItemId: item.ref_id,
-      serviceId: item.item_id,
-      title: item.title,
-      thumbnail: item.thumbnail ?? "",
-      price: String(data.planPrice || item.unit_price || 0),
-      currency: item.currency ?? "USD",
-      planId: data.planId,
-      planName: data.planName,
-      bookingDate: data.bookingDate,
-      timeSlot: data.timeSlot,
-      serviceType: data.serviceType,
-      serviceLocation: data.serviceLocation,
-      contactPhone: data.contactPhone,
-      specialInstructions: data.specialInstructions,
-    });
-    router.push(`/checkout?${params.toString()}`);
+
+    void (async () => {
+      let providerId = "";
+      let sellerId = "";
+
+      try {
+        const service = await getServiceById(item.item_id);
+        providerId = service?.providerId ?? "";
+        sellerId = service?.sellerUserId ?? service?.sellerId ?? "";
+      } catch {
+        // Best-effort enrichment only; checkout has its own fallback resolution.
+      }
+
+      const params = new URLSearchParams({
+        bookingMode: "true",
+        fromCart: "true",
+        cartItemId: item.ref_id,
+        serviceId: item.item_id,
+        providerId,
+        sellerId,
+        title: item.title,
+        thumbnail: item.thumbnail ?? "",
+        price: String(data.planPrice || item.unit_price || 0),
+        currency: item.currency ?? "USD",
+        planId: data.planId,
+        planName: data.planName,
+        bookingDate: data.bookingDate,
+        timeSlot: data.timeSlot,
+        serviceType: data.serviceType,
+        serviceLocation: data.serviceLocation,
+        contactPhone: data.contactPhone,
+        specialInstructions: data.specialInstructions,
+      });
+      router.push(`/checkout?${params.toString()}`);
+    })();
   };
 
   return (

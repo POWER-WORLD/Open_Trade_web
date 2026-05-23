@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import toast from 'react-hot-toast';
 import { orderService } from "../../services/orderService";
 import {
   ArrowLeft as FiArrowLeft,
@@ -43,6 +44,7 @@ export default function OrderDetailsPage() {
       setOrder((res as { data?: { order?: Order } }).data?.order ?? null);
     } catch (err) {
       setError((err as Error).message || "Failed to load order details");
+      toast.error((err as Error).message || 'Failed to load order details');
     } finally {
       setLoading(false);
     }
@@ -57,7 +59,7 @@ export default function OrderDetailsPage() {
       await orderService.updateOrderStatus({ token, orderId: id, status: newStatus });
       fetchOrder(); // refresh
     } catch (err) {
-      alert("Failed to update status: " + (err as Error).message);
+      toast.error("Failed to update status: " + (err as Error).message);
     }
   };
 

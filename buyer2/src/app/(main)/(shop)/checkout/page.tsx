@@ -8,6 +8,7 @@ import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { getProductById } from "@/lib/productData";
+import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -215,8 +216,19 @@ export default function CheckoutPage() {
           setIsSubmitting(false);
           return;
         }
+
+        let resolvedProviderId = bProviderId;
+        if (!resolvedProviderId && bServiceId) {
+          const service = await getServiceById(bServiceId);
+          resolvedProviderId = service?.providerId ?? service?.sellerUserId ?? service?.sellerId ?? "";
+        }
+
+        if (!resolvedProviderId) {
+          throw new Error("Unable to determine service provider for this booking. Please retry from the service details page.");
+        }
+
         await buyerApi.createBooking({
-          provider_id: bProviderId || "unknown",
+          provider_id: resolvedProviderId,
           service_id: bServiceId,
           booking_date: bBookingDate,
           time_slot: bTimeSlot,
