@@ -268,22 +268,6 @@ const AccReviewPage: React.FC = () => {
     </div>
   );
 
-  // if (loading) {
-  //   return (
-  //     <>
-  //       <Helmet>
-  //         <title>Account Review - Seller Dashboard</title>
-  //       </Helmet>
-  //       <div className="flex items-center justify-center min-h-[400px]">
-  //         <div className="flex flex-col items-center gap-3">
-  //           <LoadingSpinner size="lg" />
-  //           <p className="text-sm text-gray-500">Loading account review...</p>
-  //         </div>
-  //       </div>
-  //     </>
-  //   );
-  // }
-
   return (
     <>
       <Helmet>

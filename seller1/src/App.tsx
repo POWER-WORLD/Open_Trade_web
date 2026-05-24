@@ -13,8 +13,8 @@ import { Toaster } from 'react-hot-toast';
 // Feature Pages
 import AddProductPage from './pages/productmanagement/addproduct';
 import ProductShowPage from './pages/productmanagement/productshow';
-import OrdersPage from './pages/orders/OrdersPage';
-import OrderDetailsPage from './pages/orders/OrderDetailsPage';
+import OrdersPage from './components/orders/OrdersPage';
+import OrderDetailsPage from './components/orders/OrderDetailsPage';
 import CustomersPage from './pages/customers/CustomersPage';
 import BookingsPage from './pages/bookings/BookingsPage';
 import BookingDetailsPage from './pages/bookings/BookingDetailsPage';
