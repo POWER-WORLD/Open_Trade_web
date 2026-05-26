@@ -1,5 +1,13 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 
+type UnauthorizedHandler = (error: Error & { status?: number; payload?: unknown }) => void | Promise<void>;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null): void => {
+  unauthorizedHandler = handler;
+};
+
 type ApiRequestOptions = {
   token?: string;
   headers?: Record<string, string>;
@@ -31,6 +39,11 @@ export const apiRequest = async (path: string, options: ApiRequestOptions = {}) 
     };
     error.status = response.status;
     error.payload = data;
+
+    if (response.status === 401 && unauthorizedHandler) {
+      await unauthorizedHandler(error);
+    }
+
     throw error;
   }
 

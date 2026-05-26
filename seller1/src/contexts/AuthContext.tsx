@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { apiRequest } from '@/services/apiClient';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { apiRequest, setUnauthorizedHandler } from '@/services/apiClient';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -95,6 +95,31 @@ const clearPersistedAuth = (): void => {
   localStorage.removeItem('sellerToken');
   localStorage.removeItem('sellerUser');
   localStorage.removeItem(SESSION_EXPIRES_KEY);
+};
+
+const readPersistedAuth = (): { token: string; seller: SellerProfile; expiresAt: number } | null => {
+  const storedToken = localStorage.getItem('sellerToken');
+  const storedUser = localStorage.getItem('sellerUser');
+  const storedExpiry = localStorage.getItem(SESSION_EXPIRES_KEY);
+
+  if (!storedToken || !storedUser) {
+    return null;
+  }
+
+  try {
+    const parsedUser = normalizeSellerProfile(JSON.parse(storedUser) as Partial<SellerProfile>);
+    if (!parsedUser) {
+      return null;
+    }
+
+    const derivedExpiry = getSessionExpiryFromToken(storedToken);
+    const parsedExpiry = Number(storedExpiry);
+    const expiresAt = Number.isFinite(parsedExpiry) && parsedExpiry > 0 ? parsedExpiry : derivedExpiry;
+
+    return { token: storedToken, seller: parsedUser, expiresAt };
+  } catch {
+    return null;
+  }
 };
 
 const normalizeSpaceTypeValue = (value: unknown): SpaceType => {
@@ -260,7 +285,31 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [token, setToken] = useState<string | null>(null);
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
 
-  const syncUserFromBackend = async (existingToken: string, existingExpiresAt: number = getSessionExpiryFromToken(existingToken)): Promise<void> => {
+  const clearAuthState = useCallback((): void => {
+    clearPersistedAuth();
+    setToken(null);
+    setCurrentUser(null);
+    setSessionExpiresAt(null);
+  }, []);
+
+  const syncFromStorage = useCallback((): void => {
+    const persisted = readPersistedAuth();
+    if (!persisted) {
+      clearAuthState();
+      return;
+    }
+
+    if (Date.now() >= persisted.expiresAt) {
+      clearAuthState();
+      return;
+    }
+
+    setToken(persisted.token);
+    setCurrentUser(persisted.seller);
+    setSessionExpiresAt(persisted.expiresAt);
+  }, [clearAuthState]);
+
+  const syncUserFromBackend = useCallback(async (existingToken: string, existingExpiresAt: number = getSessionExpiryFromToken(existingToken)): Promise<void> => {
     const profileResponse = await apiRequest('/api/profile/me', {
       method: 'GET',
       token: existingToken
@@ -274,60 +323,40 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const mergedSeller = normalizeSellerProfile(mapProfileShopToSeller(profileResponse.profile, shopResponse.shop));
     if (!mergedSeller) return;
     persistAuth({ token: existingToken, seller: mergedSeller, expiresAt: existingExpiresAt });
+    setToken(existingToken);
     setSessionExpiresAt(existingExpiresAt);
     setCurrentUser(mergedSeller);
-  };
+  }, []);
 
-  const setAuthenticatedUser = ({ token: nextToken, seller }: { token: string; seller: Partial<SellerProfile> }): void => {
+  const setAuthenticatedUser = ({ token: nextToken, seller, expiresAt }: { token: string; seller: Partial<SellerProfile>; expiresAt?: number }): void => {
     const normalizedSeller = normalizeSellerProfile(seller);
     if (!normalizedSeller) return;
-    const expiresAt = getSessionExpiryFromToken(nextToken);
-    persistAuth({ token: nextToken, seller: normalizedSeller, expiresAt });
+    const resolvedExpiresAt = Number.isFinite(expiresAt as number) && (expiresAt as number) > 0
+      ? Number(expiresAt)
+      : getSessionExpiryFromToken(nextToken);
+
+    persistAuth({ token: nextToken, seller: normalizedSeller, expiresAt: resolvedExpiresAt });
     setToken(nextToken);
-    setSessionExpiresAt(expiresAt);
+    setSessionExpiresAt(resolvedExpiresAt);
     setCurrentUser(normalizedSeller);
   };
 
   useEffect(() => {
-    const storedToken = localStorage.getItem('sellerToken');
-    const storedUser = localStorage.getItem('sellerUser');
-    const storedExpiry = localStorage.getItem(SESSION_EXPIRES_KEY);
+    const persisted = readPersistedAuth();
 
-    if (storedToken && storedUser) {
-      const derivedExpiry = getSessionExpiryFromToken(storedToken);
-      const parsedExpiry = Number(storedExpiry);
-      const expiresAt = Number.isFinite(parsedExpiry) && parsedExpiry > 0 ? parsedExpiry : derivedExpiry;
-
-      if (Date.now() >= expiresAt) {
-        clearPersistedAuth();
-        setToken(null);
-        setCurrentUser(null);
-        setSessionExpiresAt(null);
+    if (persisted) {
+      if (Date.now() >= persisted.expiresAt) {
+        clearAuthState();
         setLoading(false);
         return;
       }
 
-      let parsedUser: SellerProfile | null = null;
-      try {
-        parsedUser = normalizeSellerProfile(JSON.parse(storedUser) as Partial<SellerProfile>);
-      } catch {
-        clearPersistedAuth();
-        setToken(null);
-        setCurrentUser(null);
-        setSessionExpiresAt(null);
-        setLoading(false);
-        return;
-      }
+      setToken(persisted.token);
+      setSessionExpiresAt(persisted.expiresAt);
+      setCurrentUser(persisted.seller);
 
-      setToken(storedToken);
-      setSessionExpiresAt(expiresAt);
-      setCurrentUser(parsedUser);
-
-      syncUserFromBackend(storedToken, expiresAt).catch(() => {
-        clearPersistedAuth();
-        setToken(null);
-        setCurrentUser(null);
-        setSessionExpiresAt(null);
+      syncUserFromBackend(persisted.token, persisted.expiresAt).catch(() => {
+        clearAuthState();
       }).finally(() => {
         setLoading(false);
       });
@@ -343,38 +372,59 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const remainingMs = sessionExpiresAt - Date.now();
     if (remainingMs <= 0) {
-      clearPersistedAuth();
-      setToken(null);
-      setCurrentUser(null);
-      setSessionExpiresAt(null);
+      clearAuthState();
       return;
     }
 
     const timeout = setTimeout(() => {
-      clearPersistedAuth();
-      setToken(null);
-      setCurrentUser(null);
-      setSessionExpiresAt(null);
+      clearAuthState();
     }, remainingMs);
 
     return () => clearTimeout(timeout);
   }, [token, sessionExpiresAt]);
 
+  useEffect(() => {
+    setUnauthorizedHandler(async (error) => {
+      if (error.status === 401) {
+        clearAuthState();
+      }
+    });
+
+    return () => setUnauthorizedHandler(null);
+  }, [clearAuthState]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (![ 'sellerToken', 'sellerUser', SESSION_EXPIRES_KEY ].includes(event.key || '')) {
+        return;
+      }
+
+      if (!event.newValue) {
+        clearAuthState();
+        return;
+      }
+
+      if (event.key === 'sellerUser' || event.key === SESSION_EXPIRES_KEY) {
+        syncFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, [clearAuthState, syncFromStorage]);
+
   const login = async (credentials: Record<string, string>): Promise<Record<string, unknown>> => {
     const response = await apiRequest('/api/auth/login', {
       method: 'POST',
       body: credentials
-    }) as { token: string; seller: Partial<SellerProfile> };
+    }) as { token: string; seller: Partial<SellerProfile>; sessionExpiresAt?: number };
 
-    setAuthenticatedUser({ token: response.token, seller: response.seller });
+    setAuthenticatedUser({ token: response.token, seller: response.seller, expiresAt: response.sessionExpiresAt });
     return response as Record<string, unknown>;
   };
 
   const logout = (): void => {
-    clearPersistedAuth();
-    setToken(null);
-    setSessionExpiresAt(null);
-    setCurrentUser(null);
+    clearAuthState();
   };
 
   const register = async (data: Record<string, unknown>): Promise<Record<string, unknown>> => {
@@ -412,9 +462,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const response = await apiRequest('/api/auth/verify-otp', {
       method: 'POST',
       body: payload
-    }) as { token: string; seller: Partial<SellerProfile> };
+    }) as { token: string; seller: Partial<SellerProfile>; sessionExpiresAt?: number };
 
-    setAuthenticatedUser({ token: response.token, seller: response.seller });
+    setAuthenticatedUser({ token: response.token, seller: response.seller, expiresAt: response.sessionExpiresAt });
     return response as Record<string, unknown>;
   };
 

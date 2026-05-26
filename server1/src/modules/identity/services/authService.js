@@ -157,9 +157,11 @@ export class AuthService {
       seller_id: user.seller_id || shop.seller_id || resolvedSellerId,
       shop_id: shop.shop_id
     });
+    const sessionExpiresAt = this.tokenService.getAccessTokenExpiresAt(token);
 
     return {
       token,
+      sessionExpiresAt,
       seller: this.mappers.mapSellerPayload({ user, shop })
     };
   }
@@ -206,10 +208,12 @@ export class AuthService {
         seller_id: updatedUser.seller_id || shop.seller_id || resolvedSellerId,
         shop_id: shop.shop_id
       });
+      const sessionExpiresAt = this.tokenService.getAccessTokenExpiresAt(token);
 
       return {
         message: 'Email and phone OTP verified successfully',
         token,
+        sessionExpiresAt,
         seller: this.mappers.mapSellerPayload({ user: updatedUser, shop })
       };
     }
@@ -259,10 +263,12 @@ export class AuthService {
       seller_id: updatedUser.seller_id || shop.seller_id || resolvedSellerId,
       shop_id: shop.shop_id
     });
+    const sessionExpiresAt = this.tokenService.getAccessTokenExpiresAt(token);
 
     return {
       message: 'OTP verified successfully',
       token,
+      sessionExpiresAt,
       seller: this.mappers.mapSellerPayload({ user: updatedUser, shop })
     };
   }

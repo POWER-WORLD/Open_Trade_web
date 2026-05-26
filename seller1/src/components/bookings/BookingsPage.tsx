@@ -90,6 +90,7 @@ interface BookingStats {
 const STATUS_FILTERS: BookingFilterStatus[] = ['all', 'pending', 'confirmed', 'completed', 'cancelled'];
 const STATUS_OPTIONS: BookingStatus[] = ['pending', 'confirmed', 'completed', 'cancelled'];
 const PAGE_SIZE = 10;
+const REFRESH_INTERVAL_MS = 2 * 60 * 1000;
 
 const STATUS_META: Record<BookingStatus, { label: string; className: string }> = {
   pending: { label: 'Pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
@@ -218,13 +219,31 @@ export const BookingsPage: React.FC = () => {
   }, [filters.search, filters.status, pagination.limit, pagination.page, token]);
 
   useEffect(() => {
-    void fetchBookings();
+    const loadIfVisible = () => {
+      if (document.hidden) return;
+      void fetchBookings();
+    };
+
+    if (!document.hidden) {
+      void fetchBookings();
+    }
 
     const intervalId = window.setInterval(() => {
-      void fetchBookings();
-    }, 30000);
+      loadIfVisible();
+    }, REFRESH_INTERVAL_MS);
 
-    return () => window.clearInterval(intervalId);
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        void fetchBookings();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [fetchBookings]);
 
   const handleStatusChange = useCallback(
@@ -392,6 +411,7 @@ export const BookingsPage: React.FC = () => {
         </div>
 
         <div className="relative flex min-h-[400px] flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
+          
           {loading ? (
             <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-white/60 backdrop-blur-sm">
               <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white px-6 py-3 font-semibold text-violet-600 shadow-lg animate-pulse">
