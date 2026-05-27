@@ -3,6 +3,9 @@ import { buyerPgPool } from '../config/postgres.js';
 import { requireAuth } from '../modules/identity/index.js';
 
 const router = express.Router();
+const ORDER_STATUS_VALUES = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
+
+const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
 
 // GET /api/seller/orders
 router.get('/', requireAuth, async (req, res, next) => {
@@ -32,33 +35,64 @@ router.get('/', requireAuth, async (req, res, next) => {
     // 2. Perform stats calculation in JS (bulletproof)
     let totalRevenue = 0;
     let pendingCount = 0;
-    let completedCount = 0;
+    let processingCount = 0;
+    let packedCount = 0;
+    let shippedCount = 0;
+    let deliveredCount = 0;
+    let cancelledCount = 0;
+    let returnCount = 0;
+    let refundedCount = 0;
+    let codPendingCount = 0;
+    let delayedDeliveryCount = 0;
 
     for (let order of allOrders) {
       totalRevenue += parseFloat(order.total_amount || 0);
-      if (order.status === 'pending') pendingCount++;
-      if (order.status === 'delivered' || order.status === 'completed') completedCount++;
+      const status = normalizeStatus(order.status);
+      const paymentStatus = normalizeStatus(order.payment_status || order.paymentStatus);
+      const deliveryStatus = normalizeStatus(order.delivery_status || order.deliveryStatus);
+
+      if (status === 'pending') pendingCount++;
+      if (status === 'processing') processingCount++;
+      if (status === 'packed') packedCount++;
+      if (status === 'shipped' || status === 'pickup_requested' || status === 'out_for_delivery') shippedCount++;
+      if (status === 'delivered') deliveredCount++;
+      if (status === 'cancelled') cancelledCount++;
+      if (status === 'returned') returnCount++;
+      if (status === 'refunded') refundedCount++;
+      if (paymentStatus === 'cod_pending' || paymentStatus === 'pending') codPendingCount++;
+      if (deliveryStatus === 'delayed' || deliveryStatus === 'failed') delayedDeliveryCount++;
     }
 
     const stats = {
       total_orders: allOrders.length,
       total_revenue: totalRevenue,
       pending_count: pendingCount,
-      completed_count: completedCount
+      processing_count: processingCount,
+      packed_count: packedCount,
+      shipped_count: shippedCount,
+      delivered_count: deliveredCount,
+      cancelled_count: cancelledCount,
+      return_count: returnCount,
+      refunded_count: refundedCount,
+      cod_pending_count: codPendingCount,
+      delayed_delivery_count: delayedDeliveryCount
     };
 
     // 3. Apply Filters in JS
     let filteredOrders = allOrders;
 
     if (status && status !== 'all') {
-      filteredOrders = filteredOrders.filter(o => o.status === status);
+      filteredOrders = filteredOrders.filter(o => normalizeStatus(o.status) === normalizeStatus(status));
     }
 
     if (search) {
       const term = search.toLowerCase();
       filteredOrders = filteredOrders.filter(o => 
         (o.order_id && o.order_id.toString().toLowerCase().includes(term)) ||
-        (o.buyer_id && o.buyer_id.toString().toLowerCase().includes(term))
+        (o.buyer_id && o.buyer_id.toString().toLowerCase().includes(term)) ||
+        (o.buyer_name && o.buyer_name.toString().toLowerCase().includes(term)) ||
+        (o.tracking_number && o.tracking_number.toString().toLowerCase().includes(term)) ||
+        (o.invoice_id && o.invoice_id.toString().toLowerCase().includes(term))
       );
     }
 
@@ -95,7 +129,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    if (!['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'].includes(status)) {
+    if (!ORDER_STATUS_VALUES.includes(normalizeStatus(status))) {
       return res.status(400).json({ status: 'error', message: 'Invalid status' });
     }
 

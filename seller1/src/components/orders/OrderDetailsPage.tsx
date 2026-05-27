@@ -16,10 +16,30 @@ import {
   XCircle as FiXCircle,
 } from 'lucide-react';
 
+import {
+  ActivityTimelineCard,
+  InvoicePanel,
+  LogisticsInfoCard,
+  OperationalStatusBadge,
+  OrderTimeline,
+  PaymentSummaryCard,
+  ShippingStatusCard,
+} from '@/components/operations/OperationalWidgets';
 import { orderService } from '../../services/orderService';
 import { useAuth } from '../../contexts/AuthContext';
 
-type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'processing'
+  | 'packed'
+  | 'pickup_requested'
+  | 'shipped'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled'
+  | 'returned'
+  | 'refunded';
 
 type OrderAddress = {
   fullName: string;
@@ -37,11 +57,24 @@ type RawOrderItem = {
   product_id?: string | number;
   productId?: string | number;
   title?: string;
+  product_name?: string;
+  productName?: string;
+  sku?: string;
+  sku_code?: string;
+  skuCode?: string;
   thumbnail?: string;
   quantity?: number | string;
   price?: number | string;
+  subtotal?: number | string;
+  subtotal_price?: number | string;
   total_price?: number | string;
   totalPrice?: number | string;
+  discount_amount?: number | string;
+  discountAmount?: number | string;
+  tax_amount?: number | string;
+  taxAmount?: number | string;
+  variation?: string;
+  variant?: string;
   currency?: string;
   itemType?: string;
   item_type?: string;
@@ -54,8 +87,22 @@ type RawOrder = {
   buyerId?: string | number;
   buyer_name?: string;
   buyerName?: string;
+  buyer_email?: string;
+  buyerEmail?: string;
+  buyer_phone?: string;
+  buyerPhone?: string;
   total_amount?: number | string;
   totalAmount?: number | string;
+  subtotal_amount?: number | string;
+  subtotalAmount?: number | string;
+  tax_amount?: number | string;
+  taxAmount?: number | string;
+  shipping_fee?: number | string;
+  shippingFee?: number | string;
+  platform_fee?: number | string;
+  platformFee?: number | string;
+  cod_charges?: number | string;
+  codCharges?: number | string;
   status?: string;
   payment_method?: string;
   paymentMethod?: string;
@@ -63,10 +110,18 @@ type RawOrder = {
   paymentStatus?: string;
   delivery_status?: string;
   deliveryStatus?: string;
+  settlement_status?: string;
+  settlementStatus?: string;
   created_at?: string;
   createdAt?: string;
   updated_at?: string;
   updatedAt?: string;
+  invoice_id?: string | number;
+  invoiceId?: string | number;
+  tracking_id?: string | number;
+  trackingId?: string | number;
+  expected_delivery_at?: string;
+  expectedDeliveryAt?: string;
   shipping_address_id?: string | number | null;
   shippingAddressId?: string | number | null;
   shipping_provider?: string;
@@ -75,6 +130,39 @@ type RawOrder = {
   trackingNumber?: string;
   shipped_at?: string;
   shippedAt?: string;
+  order_placed_at?: string;
+  orderPlacedAt?: string;
+  seller_confirmed_at?: string;
+  sellerConfirmedAt?: string;
+  packed_at?: string;
+  packedAt?: string;
+  pickup_requested_at?: string;
+  pickupRequestedAt?: string;
+  out_for_delivery_at?: string;
+  outForDeliveryAt?: string;
+  delivered_at?: string;
+  deliveredAt?: string;
+  return_requested_at?: string;
+  returnRequestedAt?: string;
+  refund_processed_at?: string;
+  refundProcessedAt?: string;
+  return_status?: string;
+  returnStatus?: string;
+  refund_status?: string;
+  refundStatus?: string;
+  package_weight?: string | number;
+  packageWeight?: string | number;
+  package_dimensions?: string;
+  packageDimensions?: string;
+  fragile?: boolean | string;
+  packaging_type?: string;
+  packagingType?: string;
+  warehouse_location?: string;
+  warehouseLocation?: string;
+  pickup_ready?: boolean | string;
+  pickupReady?: boolean | string;
+  billing_address?: Partial<OrderAddress> & Record<string, unknown>;
+  billingAddress?: Partial<OrderAddress> & Record<string, unknown>;
   seller_notes?: string;
   sellerNotes?: string;
   notes?: string;
@@ -89,46 +177,99 @@ type OrderItem = {
   quantity: number;
   price: number;
   totalPrice: number;
+  subtotal: number;
+  discountAmount: number;
+  taxAmount: number;
+  variation: string;
   thumbnail?: string;
   currency: string;
   itemType: string;
+  sku: string;
 };
 
 type Order = {
   id: string;
+  invoiceId: string;
+  trackingId: string;
   buyerId: string;
   buyerName: string;
+  buyerEmail: string;
+  buyerPhone: string;
   status: OrderStatus;
   paymentMethod: string;
   paymentStatus: string;
   deliveryStatus: string;
+  settlementStatus: string;
   totalAmount: number;
+  subtotalAmount: number;
+  taxAmount: number;
+  shippingFee: number;
+  platformFee: number;
+  codCharges: number;
+  settlementAmount: number;
   createdAt: string;
   updatedAt: string;
+  expectedDeliveryAt: string;
   shippingAddressId: string;
   shippingProvider: string;
   trackingNumber: string;
   shippedAt: string;
+  orderPlacedAt: string;
+  sellerConfirmedAt: string;
+  packedAt: string;
+  pickupRequestedAt: string;
+  outForDeliveryAt: string;
+  deliveredAt: string;
+  returnRequestedAt: string;
+  refundProcessedAt: string;
+  returnStatus: string;
+  refundStatus: string;
+  packageWeight: string;
+  packageDimensions: string;
+  fragile: string;
+  packagingType: string;
+  warehouseLocation: string;
+  pickupReady: string;
   sellerNotes: string;
   address: OrderAddress | null;
+  billingAddress: OrderAddress | null;
   items: OrderItem[];
 };
 
-const STATUS_OPTIONS: OrderStatus[] = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
-const ORDER_FLOW: OrderStatus[] = ['pending', 'confirmed', 'shipped', 'delivered'];
+const STATUS_OPTIONS: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
+const ORDER_FLOW: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered'];
 
 const STATUS_META: Record<OrderStatus, { label: string; className: string; icon: React.ReactNode }> = {
   pending: { label: 'Pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200', icon: <FiClock className="h-4 w-4" /> },
   confirmed: { label: 'Confirmed', className: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200', icon: <FiCheckCircle className="h-4 w-4" /> },
+  processing: { label: 'Processing', className: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200', icon: <FiRefreshCw className="h-4 w-4" /> },
+  packed: { label: 'Packed', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200', icon: <FiPackage className="h-4 w-4" /> },
+  pickup_requested: { label: 'Pickup requested', className: 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200', icon: <FiTruck className="h-4 w-4" /> },
   shipped: { label: 'Shipped', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200', icon: <FiTruck className="h-4 w-4" /> },
+  out_for_delivery: { label: 'Out for delivery', className: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200', icon: <FiTruck className="h-4 w-4" /> },
   delivered: { label: 'Delivered', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200', icon: <FiCheckCircle className="h-4 w-4" /> },
   cancelled: { label: 'Cancelled', className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200', icon: <FiXCircle className="h-4 w-4" /> },
+  returned: { label: 'Returned', className: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200', icon: <FiXCircle className="h-4 w-4" /> },
+  refunded: { label: 'Refunded', className: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200', icon: <FiXCircle className="h-4 w-4" /> },
 };
 
 const PAYMENT_META: Record<string, { label: string; className: string }> = {
   paid: { label: 'Paid', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
   pending: { label: 'Payment pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
+  cod_pending: { label: 'COD pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
   refunded: { label: 'Refunded', className: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200' },
+  partially_refunded: { label: 'Partially refunded', className: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' },
+  failed: { label: 'Payment failed', className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
+};
+
+const DELIVERY_META: Record<string, { label: string; className: string }> = {
+  waiting_pickup: { label: 'Waiting pickup', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
+  picked_up: { label: 'Picked up', className: 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200' },
+  in_transit: { label: 'In transit', className: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200' },
+  near_destination: { label: 'Near destination', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200' },
+  delivered: { label: 'Delivered', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
+  delayed: { label: 'Delayed', className: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200' },
+  failed: { label: 'Failed', className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
 };
 
 function asString(value: unknown, fallback = '—'): string {
@@ -143,6 +284,10 @@ function asNumber(value: unknown, fallback = 0): number {
 function normalizeStatus(value: string | undefined): OrderStatus {
   const normalized = asString(value, 'pending').toLowerCase();
   return STATUS_OPTIONS.includes(normalized as OrderStatus) ? (normalized as OrderStatus) : 'pending';
+}
+
+function normalizeMaybeStatus(value: string | undefined): string {
+  return asString(value, 'pending').toLowerCase().replace(/\s+/g, '_');
 }
 
 function formatDateTime(value: string): string {
@@ -185,7 +330,18 @@ function paymentLabel(value: string): string {
   if (normalized === 'net_banking') return 'Net Banking';
   if (normalized === 'wallet') return 'Wallet';
   if (normalized === 'cod') return 'Cash on Delivery';
+  if (normalized === 'cod_pending') return 'Cash on Delivery';
   return value.replace(/_/g, ' ') || '—';
+}
+
+function addDays(value: string, days: number): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  date.setDate(date.getDate() + days);
+  return date.toISOString();
 }
 
 function normalizeAddress(address: RawOrder['address']): OrderAddress | null {
@@ -202,36 +358,84 @@ function normalizeAddress(address: RawOrder['address']): OrderAddress | null {
   };
 }
 
+function normalizeNullableAddress(address: RawOrder['billingAddress']): OrderAddress | null {
+  return normalizeAddress(address as RawOrder['address']);
+}
+
 function normalizeOrder(order: RawOrder): Order {
   const rawItems = Array.isArray(order.items) ? order.items : [];
+  const createdAt = asString(order.created_at ?? order.createdAt, '');
+  const shippingAddress = normalizeAddress(order.address);
+  const billingAddress = normalizeNullableAddress(order.billing_address ?? order.billingAddress) ?? shippingAddress;
+  const subtotalAmount = asNumber(order.subtotal_amount ?? order.subtotalAmount, 0);
+  const taxAmount = asNumber(order.tax_amount ?? order.taxAmount, 0);
+  const shippingFee = asNumber(order.shipping_fee ?? order.shippingFee, 0);
+  const platformFee = asNumber(order.platform_fee ?? order.platformFee, 0);
+  const codCharges = asNumber(order.cod_charges ?? order.codCharges, 0);
+  const totalAmount = asNumber(order.total_amount ?? order.totalAmount, subtotalAmount + taxAmount + shippingFee + codCharges);
+  const settlementAmount = Math.max(0, totalAmount - platformFee - codCharges);
 
   return {
     id: asString(order.order_id ?? order.orderId, ''),
+    invoiceId: asString(order.invoice_id ?? order.invoiceId, `INV-${asString(order.order_id ?? order.orderId, '').slice(-8).toUpperCase()}`),
+    trackingId: asString(order.tracking_id ?? order.trackingId ?? order.tracking_number ?? order.trackingNumber, '—'),
     buyerId: asString(order.buyer_id ?? order.buyerId),
     buyerName: asString(order.buyer_name ?? order.buyerName, 'Anonymous buyer'),
+    buyerEmail: asString(order.buyer_email ?? order.buyerEmail, '—'),
+    buyerPhone: asString(order.buyer_phone ?? order.buyerPhone, '—'),
     status: normalizeStatus(order.status),
     paymentMethod: asString(order.payment_method ?? order.paymentMethod, 'cod'),
-    paymentStatus: asString(order.payment_status ?? order.paymentStatus, 'pending'),
-    deliveryStatus: asString(order.delivery_status ?? order.deliveryStatus, 'pending'),
-    totalAmount: asNumber(order.total_amount ?? order.totalAmount),
-    createdAt: asString(order.created_at ?? order.createdAt, ''),
+    paymentStatus: normalizeMaybeStatus(order.payment_status ?? order.paymentStatus),
+    deliveryStatus: normalizeMaybeStatus(order.delivery_status ?? order.deliveryStatus),
+    settlementStatus: normalizeMaybeStatus(order.settlement_status ?? order.settlementStatus),
+    totalAmount,
+    subtotalAmount,
+    taxAmount,
+    shippingFee,
+    platformFee,
+    codCharges,
+    settlementAmount,
+    createdAt,
     updatedAt: asString(order.updated_at ?? order.updatedAt, ''),
+    expectedDeliveryAt: asString(order.expected_delivery_at ?? order.expectedDeliveryAt, createdAt ? addDays(createdAt, 5) : ''),
     shippingAddressId: asString(order.shipping_address_id ?? order.shippingAddressId),
     shippingProvider: asString(order.shipping_provider ?? order.shippingProvider, '—'),
     trackingNumber: asString(order.tracking_number ?? order.trackingNumber, '—'),
     shippedAt: asString(order.shipped_at ?? order.shippedAt, ''),
+    orderPlacedAt: asString(order.order_placed_at ?? order.orderPlacedAt, createdAt),
+    sellerConfirmedAt: asString(order.seller_confirmed_at ?? order.sellerConfirmedAt, ''),
+    packedAt: asString(order.packed_at ?? order.packedAt, ''),
+    pickupRequestedAt: asString(order.pickup_requested_at ?? order.pickupRequestedAt, ''),
+    outForDeliveryAt: asString(order.out_for_delivery_at ?? order.outForDeliveryAt, ''),
+    deliveredAt: asString(order.delivered_at ?? order.deliveredAt, ''),
+    returnRequestedAt: asString(order.return_requested_at ?? order.returnRequestedAt, ''),
+    refundProcessedAt: asString(order.refund_processed_at ?? order.refundProcessedAt, ''),
+    returnStatus: normalizeMaybeStatus(order.return_status ?? order.returnStatus),
+    refundStatus: normalizeMaybeStatus(order.refund_status ?? order.refundStatus),
+    packageWeight: asString(order.package_weight ?? order.packageWeight, '—'),
+    packageDimensions: asString(order.package_dimensions ?? order.packageDimensions, '—'),
+    fragile: asString(order.fragile ?? 'false', 'false'),
+    packagingType: asString(order.packaging_type ?? order.packagingType, '—'),
+    warehouseLocation: asString(order.warehouse_location ?? order.warehouseLocation, '—'),
+    pickupReady: asString(order.pickup_ready ?? order.pickupReady ?? 'false', 'false'),
     sellerNotes: asString(order.seller_notes ?? order.sellerNotes ?? order.notes, ''),
-    address: normalizeAddress(order.address),
+    address: shippingAddress,
+    billingAddress,
     items: rawItems.map((item) => ({
       id: asString(item.order_item_id ?? item.orderItemId ?? item.product_id ?? item.productId),
       productId: asString(item.product_id ?? item.productId),
-      title: asString(item.title, 'Untitled item'),
+      title: asString(item.title ?? item.product_name ?? item.productName, 'Untitled item'),
       quantity: asNumber(item.quantity, 1),
       price: asNumber(item.price),
       totalPrice: asNumber(item.total_price ?? item.totalPrice),
+      subtotal: asNumber(item.subtotal ?? item.subtotal_price ?? item.total_price ?? item.totalPrice),
+      discountAmount: asNumber(item.discount_amount ?? item.discountAmount),
+      taxAmount: asNumber(item.tax_amount ?? item.taxAmount),
+      variation: asString(item.variation ?? item.variant, '—'),
       thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
       currency: asString(item.currency, 'USD'),
       itemType: asString(item.itemType ?? item.item_type, 'product'),
+      sku: asString(item.sku ?? item.sku_code ?? item.skuCode, asString(item.product_id ?? item.productId)),
     })),
   };
 }
@@ -246,42 +450,7 @@ function DetailItem({ label, value }: { label: string; value: string }): JSX.Ele
 }
 
 function Timeline({ status }: { status: OrderStatus }): JSX.Element {
-  if (status === 'cancelled') {
-    return (
-      <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
-        <FiXCircle className="h-4 w-4" />
-        Order cancelled
-      </div>
-    );
-  }
-
-  const currentIndex = ORDER_FLOW.indexOf(status);
-
-  return (
-    <div className="grid grid-cols-4 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-      {ORDER_FLOW.map((step, index) => {
-        const done = index <= currentIndex;
-        const active = index === currentIndex;
-        const meta = STATUS_META[step];
-
-        return (
-          <div key={step} className="flex flex-col items-center gap-2 text-center">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-full border text-white transition ${
-                done ? (active ? 'border-slate-950 bg-slate-950' : 'border-emerald-500 bg-emerald-500') : 'border-slate-200 bg-white text-slate-400'
-              }`}
-            >
-              {done && !active ? <FiCheckCircle className="h-4 w-4" /> : meta.icon}
-            </div>
-            <div>
-              <p className={`text-xs font-semibold ${done ? 'text-slate-900' : 'text-slate-400'}`}>{meta.label}</p>
-              <p className="text-[11px] text-slate-500">{index === 0 ? 'Placed' : index === 1 ? 'Processing' : index === 2 ? 'Moving' : 'Done'}</p>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  return <OrderTimeline status={status} />;
 }
 
 function ItemRow({ item }: { item: OrderItem }): JSX.Element {
@@ -366,7 +535,70 @@ export default function OrderDetailsPage(): JSX.Element {
 
   const statusMeta = useMemo(() => (order ? STATUS_META[order.status] : null), [order]);
   const paymentMeta = useMemo(() => (order ? PAYMENT_META[order.paymentStatus.toLowerCase()] ?? PAYMENT_META.pending : null), [order]);
+  const deliveryMeta = useMemo(() => (order ? DELIVERY_META[order.deliveryStatus.toLowerCase()] ?? DELIVERY_META.waiting_pickup : null), [order]);
+  const settlementMeta = useMemo(() => {
+    if (!order) return null;
+
+    const normalized = order.settlementStatus.toLowerCase();
+    if (normalized === 'completed') return { label: 'Settlement completed', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' };
+    if (normalized === 'processing') return { label: 'Settlement processing', className: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200' };
+    if (normalized === 'pending') return { label: 'Settlement pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' };
+    return { label: order.settlementStatus.replace(/_/g, ' '), className: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200' };
+  }, [order]);
   const shippingAddress = order?.address;
+  const billingAddress = order?.billingAddress ?? order?.address;
+  const currency = order?.items[0]?.currency ?? 'USD';
+  const subtotal = order?.subtotalAmount ?? order?.items.reduce((sum, item) => sum + item.totalPrice, 0) ?? 0;
+  const tax = order?.taxAmount ?? 0;
+  const shipping = order?.shippingFee ?? 0;
+  const platformFee = order?.platformFee ?? 0;
+  const codCharges = order?.codCharges ?? 0;
+  const total = order?.totalAmount ?? subtotal + shipping + tax;
+  const settlementAmount = order?.settlementAmount ?? Math.max(0, total - platformFee - codCharges);
+  const expectedDeliveryLabel = order?.expectedDeliveryAt ? formatDateTime(order.expectedDeliveryAt) : '—';
+  const quickActions = order
+    ? [
+        { label: 'Print invoice', tone: 'blue' as const, onClick: () => toast.info('Invoice PDF pipeline is ready to connect.') },
+        { label: 'Print shipping label', tone: 'violet' as const, onClick: () => toast.info('Shipping label PDF pipeline is ready to connect.') },
+        { label: 'Download PDF', tone: 'neutral' as const, onClick: () => toast.info('Combined order document export is ready to connect.') },
+        { label: 'Mark packed', tone: 'emerald' as const, onClick: () => void handleStatusChange('packed') },
+        { label: 'Mark shipped', tone: 'emerald' as const, onClick: () => void handleStatusChange('shipped') },
+        { label: 'Cancel order', tone: 'rose' as const, onClick: () => void handleStatusChange('cancelled') },
+        { label: 'Refund order', tone: 'amber' as const, onClick: () => void handleStatusChange('refunded') },
+        {
+          label: 'Contact buyer',
+          tone: 'blue' as const,
+          onClick: () => {
+            if (order.buyerPhone && order.buyerPhone !== '—') {
+              window.open(`tel:${order.buyerPhone}`, '_self');
+              return;
+            }
+
+            toast.info('Buyer contact information is not available in this order payload.');
+          },
+        },
+      ]
+    : [];
+  const orderActivity = order
+    ? [
+        { label: 'Order placed', value: order.orderPlacedAt ? formatDateTime(order.orderPlacedAt) : formatDateTime(order.createdAt), tone: 'blue' as const },
+        { label: 'Seller confirmed', value: order.sellerConfirmedAt ? formatDateTime(order.sellerConfirmedAt) : '—', tone: 'emerald' as const },
+        { label: 'Packed', value: order.packedAt ? formatDateTime(order.packedAt) : '—', tone: 'violet' as const },
+        { label: 'Pickup requested', value: order.pickupRequestedAt ? formatDateTime(order.pickupRequestedAt) : '—', tone: 'blue' as const },
+        { label: 'Shipped', value: order.shippedAt ? formatDateTime(order.shippedAt) : '—', tone: 'blue' as const },
+        { label: 'Delivered', value: order.deliveredAt ? formatDateTime(order.deliveredAt) : '—', tone: 'emerald' as const },
+        { label: 'Return requested', value: order.returnRequestedAt ? formatDateTime(order.returnRequestedAt) : '—', tone: 'amber' as const },
+        { label: 'Refund processed', value: order.refundProcessedAt ? formatDateTime(order.refundProcessedAt) : '—', tone: 'rose' as const },
+      ]
+    : [];
+  const documentActions = order
+    ? [
+        { label: 'Invoice', description: `Invoice ${order.invoiceId}`, tone: 'blue' as const, onClick: () => toast.info('Invoice generation is scaffolded for the backend PDF service.') },
+        { label: 'Shipping label', description: `Tracking ${order.trackingId}`, tone: 'violet' as const, onClick: () => toast.info('Shipping label generation is scaffolded for the backend PDF service.') },
+        { label: 'Packaging slip', description: 'Warehouse picking sheet and box label', tone: 'emerald' as const, onClick: () => toast.info('Packaging slip generation is scaffolded for the backend PDF service.') },
+        { label: 'Combined PDF export', description: 'Single operational export bundle', tone: 'neutral' as const, onClick: () => toast.info('Combined PDF export is scaffolded for the backend PDF service.') },
+      ]
+    : [];
 
   if (loading) {
     return <div className="flex h-64 items-center justify-center text-indigo-600 animate-pulse">Loading order details...</div>;
@@ -380,14 +612,8 @@ export default function OrderDetailsPage(): JSX.Element {
     return <div className="m-6 rounded-2xl border border-slate-200 bg-white p-6 text-center text-slate-500 shadow-sm">Order not found.</div>;
   }
 
-  const currency = order.items[0]?.currency ?? 'USD';
-  const subtotal = order.items.reduce((sum, item) => sum + item.totalPrice, 0);
-  const shipping = 0;
-  const tax = 0;
-  const total = order.totalAmount || subtotal + shipping + tax;
-
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
       <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
         <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -412,7 +638,34 @@ export default function OrderDetailsPage(): JSX.Element {
             <div className="flex flex-wrap items-center gap-2">
               <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusMeta?.className ?? ''}`}>{statusMeta?.label ?? 'Pending'}</span>
               {paymentMeta && <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${paymentMeta.className}`}>{paymentMeta.label}</span>}
+              {deliveryMeta && <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${deliveryMeta.className}`}>{deliveryMeta.label}</span>}
+              {settlementMeta && <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${settlementMeta.className}`}>{settlementMeta.label}</span>}
               <span className="inline-flex rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-slate-600 backdrop-blur">Updated {formatDateTime(order.updatedAt || order.createdAt)}</span>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {quickActions.map((action) => (
+                <button
+                  key={action.label}
+                  type="button"
+                  onClick={action.onClick}
+                  disabled={statusSaving && action.label !== 'Print invoice' && action.label !== 'Print shipping label' && action.label !== 'Download PDF'}
+                  className={`rounded-full px-3 py-2 text-xs font-semibold transition ${
+                    action.tone === 'rose'
+                      ? 'bg-rose-500 text-white hover:bg-rose-600'
+                      : action.tone === 'amber'
+                      ? 'bg-amber-500 text-white hover:bg-amber-600'
+                      : action.tone === 'emerald'
+                      ? 'bg-emerald-500 text-white hover:bg-emerald-600'
+                      : action.tone === 'violet'
+                      ? 'bg-violet-500 text-white hover:bg-violet-600'
+                      : action.tone === 'blue'
+                      ? 'bg-blue-500 text-white hover:bg-blue-600'
+                      : 'bg-slate-950 text-white hover:bg-slate-800'
+                  } disabled:cursor-not-allowed disabled:opacity-60`}
+                >
+                  {action.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -429,14 +682,20 @@ export default function OrderDetailsPage(): JSX.Element {
             <select
               className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
               value={order.status}
-              disabled={order.status === 'delivered' || order.status === 'cancelled' || statusSaving}
+              disabled={order.status === 'delivered' || order.status === 'cancelled' || order.status === 'returned' || order.status === 'refunded' || statusSaving}
               onChange={(event) => void handleStatusChange(event.target.value as OrderStatus)}
             >
               <option value="pending">Pending</option>
               <option value="confirmed">Confirmed</option>
+              <option value="processing">Processing</option>
+              <option value="packed">Packed</option>
+              <option value="pickup_requested">Pickup Requested</option>
               <option value="shipped">Shipped</option>
+              <option value="out_for_delivery">Out for Delivery</option>
               <option value="delivered">Delivered</option>
               <option value="cancelled">Cancelled</option>
+              <option value="returned">Returned</option>
+              <option value="refunded">Refunded</option>
             </select>
           </div>
         </div>
@@ -457,7 +716,7 @@ export default function OrderDetailsPage(): JSX.Element {
             </div>
             <div className="p-6">
               <Timeline status={order.status} />
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Created</p>
                   <p className="mt-3 text-sm font-semibold text-slate-950">{formatDateTime(order.createdAt)}</p>
@@ -467,8 +726,12 @@ export default function OrderDetailsPage(): JSX.Element {
                   <p className="mt-3 text-sm font-semibold text-slate-950">{order.shippedAt ? formatDateTime(order.shippedAt) : 'Not shipped yet'}</p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Delivery status</p>
-                  <p className="mt-3 text-sm font-semibold capitalize text-slate-950">{order.deliveryStatus}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Expected delivery</p>
+                  <p className="mt-3 text-sm font-semibold text-slate-950">{expectedDeliveryLabel}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Courier</p>
+                  <p className="mt-3 text-sm font-semibold text-slate-950">{order.shippingProvider}</p>
                 </div>
               </div>
             </div>
@@ -493,6 +756,114 @@ export default function OrderDetailsPage(): JSX.Element {
             ) : (
               <div className="p-8 text-center text-sm text-slate-500">No item details were returned for this order.</div>
             )}
+          </section>
+
+          <section className="grid gap-6 lg:grid-cols-2">
+            <LogisticsInfoCard
+              title="Packaging & logistics"
+              subtitle="Logistics"
+              items={[
+                { label: 'Package weight', value: order.packageWeight },
+                { label: 'Package dimensions', value: order.packageDimensions },
+                { label: 'Packaging type', value: order.packagingType },
+                { label: 'Warehouse location', value: order.warehouseLocation },
+                { label: 'Fragile', value: order.fragile },
+                { label: 'Pickup ready', value: order.pickupReady },
+              ]}
+              footer="Courier, warehouse, and pickup automation can be wired here without changing the page layout."
+            />
+
+            <ShippingStatusCard
+              title="Shipping & tracking"
+              subtitle="Courier"
+              status={{ label: deliveryMeta?.label ?? 'Waiting pickup', tone: 'blue' }}
+              items={[
+                { label: 'Tracking ID', value: order.trackingId },
+                { label: 'Tracking number', value: order.trackingNumber },
+                { label: 'Courier partner', value: order.shippingProvider },
+                { label: 'Delivery status', value: order.deliveryStatus.replace(/_/g, ' ') },
+                { label: 'Shipped at', value: order.shippedAt ? formatDateTime(order.shippedAt) : 'Not shipped yet' },
+                { label: 'Expected delivery', value: expectedDeliveryLabel },
+              ]}
+            />
+          </section>
+
+          <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+                <FiCreditCard className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Payment</p>
+                <h2 className="text-lg font-semibold text-slate-950">Invoice, payment, and settlement</h2>
+              </div>
+            </div>
+            <div className="p-6">
+              <PaymentSummaryCard
+                title="Settlement summary"
+                subtitle="Payment"
+                totalLabel={settlementMeta?.label ?? 'Settlement pending'}
+                totalValue={formatCurrency(settlementAmount, currency)}
+                settlementLabel="Breakdown from seller perspective"
+                rows={[
+                  { label: 'Subtotal', value: formatCurrency(subtotal, currency) },
+                  { label: 'Tax', value: formatCurrency(tax, currency) },
+                  { label: 'Shipping fee', value: formatCurrency(shipping, currency) },
+                  { label: 'Platform fee', value: formatCurrency(platformFee, currency) },
+                  { label: 'COD charges', value: formatCurrency(codCharges, currency) },
+                  { label: 'Order total', value: formatCurrency(total, currency) },
+                ]}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-sm">
+                <FiFileText className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Invoice & documents</p>
+                <h2 className="text-lg font-semibold text-slate-950">Printable marketplace documents</h2>
+              </div>
+            </div>
+            <div className="mt-5">
+              <InvoicePanel
+                title="Document pipeline"
+                subtitle="Printing"
+                documents={documentActions}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-700 shadow-sm">
+                <FiXCircle className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Returns</p>
+                <h2 className="text-lg font-semibold text-slate-950">Return and refund workflow</h2>
+              </div>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Return status</p>
+                <p className="mt-3 text-sm font-semibold text-slate-950">{order.returnStatus.replace(/_/g, ' ')}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Refund status</p>
+                <p className="mt-3 text-sm font-semibold text-slate-950">{order.refundStatus.replace(/_/g, ' ')}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Return requested</p>
+                <p className="mt-3 text-sm font-semibold text-slate-950">{order.returnRequestedAt ? formatDateTime(order.returnRequestedAt) : '—'}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Refund processed</p>
+                <p className="mt-3 text-sm font-semibold text-slate-950">{order.refundProcessedAt ? formatDateTime(order.refundProcessedAt) : '—'}</p>
+              </div>
+            </div>
           </section>
 
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -530,7 +901,8 @@ export default function OrderDetailsPage(): JSX.Element {
             <div className="mt-5 space-y-4">
               <DetailItem label="Buyer name" value={order.buyerName} />
               <DetailItem label="Buyer ID" value={order.buyerId || '—'} />
-              <DetailItem label="Shipping address ID" value={order.shippingAddressId || '—'} />
+              <DetailItem label="Buyer email" value={order.buyerEmail} />
+              <DetailItem label="Buyer phone" value={order.buyerPhone} />
             </div>
           </section>
 
@@ -541,32 +913,33 @@ export default function OrderDetailsPage(): JSX.Element {
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Payment</p>
-                <h2 className="text-lg font-semibold text-slate-950">Settlement summary</h2>
+                <h2 className="text-lg font-semibold text-slate-950">Payment and settlement</h2>
               </div>
             </div>
 
             <div className="mt-5 space-y-4">
               <DetailItem label="Payment method" value={paymentLabel(order.paymentMethod)} />
-              <DetailItem label="Payment status" value={asString(order.paymentStatus, 'pending')} />
-              <DetailItem label="Delivery status" value={asString(order.deliveryStatus, 'pending')} />
+              <DetailItem label="Payment status" value={order.paymentStatus.replace(/_/g, ' ')} />
+              <DetailItem label="Settlement status" value={settlementMeta?.label ?? order.settlementStatus.replace(/_/g, ' ')} />
+              <DetailItem label="Settlement amount" value={formatCurrency(settlementAmount, currency)} />
             </div>
           </section>
 
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-50 text-violet-700">
-                <FiTruck className="h-5 w-5" />
+                <FiMapPin className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Shipping</p>
-                <h2 className="text-lg font-semibold text-slate-950">Carrier and tracking</h2>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Address</p>
+                <h2 className="text-lg font-semibold text-slate-950">Shipping and billing</h2>
               </div>
             </div>
 
             <div className="mt-5 space-y-4">
-              <DetailItem label="Carrier" value={order.shippingProvider} />
-              <DetailItem label="Tracking number" value={order.trackingNumber} />
-              <DetailItem label="Last updated" value={formatDateTime(order.updatedAt || order.createdAt)} />
+              <DetailItem label="Shipping address ID" value={order.shippingAddressId || '—'} />
+              <DetailItem label="Shipping address" value={shippingAddress ? [shippingAddress.line1, shippingAddress.city, shippingAddress.state].filter(Boolean).join(', ') : '—'} />
+              <DetailItem label="Billing address" value={billingAddress ? [billingAddress.line1, billingAddress.city, billingAddress.state].filter(Boolean).join(', ') : '—'} />
             </div>
           </section>
 
@@ -597,6 +970,10 @@ export default function OrderDetailsPage(): JSX.Element {
                 </div>
               )}
             </div>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <ActivityTimelineCard title="Operational activity" subtitle="Timeline" entries={orderActivity} />
           </section>
         </aside>
       </div>

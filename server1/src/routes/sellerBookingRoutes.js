@@ -4,6 +4,9 @@ import { requireAuth } from '../modules/identity/index.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 
 const router = express.Router();
+const BOOKING_STATUS_VALUES = ['pending', 'confirmed', 'executor_assigned', 'in_progress', 'paused', 'completed', 'cancelled', 'failed'];
+
+const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
 
 const normalizeIdentifiers = (values = []) => {
   const identifiers = values
@@ -64,27 +67,43 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     // 2. Perform stats calculation in JS (bulletproof)
     let pendingCount = 0;
+    let confirmedCount = 0;
+    let executorAssignedCount = 0;
+    let activeCount = 0;
+    let pausedCount = 0;
     let completedCount = 0;
     let cancelledCount = 0;
+    let failedCount = 0;
 
     for (let booking of allBookings) {
-      if (booking.status === 'pending') pendingCount++;
-      if (booking.status === 'completed') completedCount++;
-      if (booking.status === 'cancelled') cancelledCount++;
+      const status = normalizeStatus(booking.status);
+      if (status === 'pending') pendingCount++;
+      if (status === 'confirmed') confirmedCount++;
+      if (status === 'executor_assigned') executorAssignedCount++;
+      if (status === 'in_progress') activeCount++;
+      if (status === 'paused') pausedCount++;
+      if (status === 'completed') completedCount++;
+      if (status === 'cancelled') cancelledCount++;
+      if (status === 'failed') failedCount++;
     }
 
     const stats = {
       total_bookings: allBookings.length,
       pending_count: pendingCount,
+      confirmed_count: confirmedCount,
+      executor_assigned_count: executorAssignedCount,
+      active_count: activeCount,
+      paused_count: pausedCount,
       completed_count: completedCount,
-      cancelled_count: cancelledCount
+      cancelled_count: cancelledCount,
+      failed_count: failedCount
     };
 
     // 3. Apply Filters in JS
     let filteredBookings = allBookings;
 
     if (status && status !== 'all') {
-      filteredBookings = filteredBookings.filter(b => b.status === status);
+      filteredBookings = filteredBookings.filter(b => normalizeStatus(b.status) === normalizeStatus(status));
     }
 
     if (search) {
@@ -92,7 +111,9 @@ router.get('/', requireAuth, async (req, res, next) => {
       filteredBookings = filteredBookings.filter(b => 
         (b.booking_id && b.booking_id.toString().toLowerCase().includes(term)) ||
         (b.buyer_id && b.buyer_id.toString().toLowerCase().includes(term)) ||
-        (b.service_id && b.service_id.toString().toLowerCase().includes(term))
+        (b.service_id && b.service_id.toString().toLowerCase().includes(term)) ||
+        (b.provider_id && b.provider_id.toString().toLowerCase().includes(term)) ||
+        (b.time_slot && b.time_slot.toString().toLowerCase().includes(term))
       );
     }
 
@@ -134,7 +155,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    if (!['pending', 'confirmed', 'completed', 'cancelled'].includes(status)) {
+    if (!BOOKING_STATUS_VALUES.includes(normalizeStatus(status))) {
       return res.status(400).json({ status: 'error', message: 'Invalid status' });
     }
 
