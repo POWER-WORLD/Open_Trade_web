@@ -143,7 +143,7 @@ export function ProductCard({
   return (
     <CardWrapper className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl">
       {/* ── Product image ── */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden">
+      <div className="relative aspect-4/3 w-full overflow-hidden">
         {href ? (
           <Link href={href} aria-label={`View ${title}`} className="block h-full">
             <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={image} alt={title} width={800} height={600} unoptimized />
@@ -151,7 +151,7 @@ export function ProductCard({
         ) : (
           <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={image} alt={title} width={800} height={600} unoptimized />
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to- from-black/40 via-transparent to-transparent" />
 
         {/* top-left badges */}
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1.5">
