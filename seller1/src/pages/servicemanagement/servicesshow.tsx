@@ -91,6 +91,8 @@ const ServiceCard: React.FC<ServiceCardProps> = ({ service, onEdit, onDelete, on
   });
 
   const priceSnapshot = findFirstValue(service, [
+    'pricing.salePrice',
+    'pricing.listPrice',
     'price',
     'basePrice',
     'baseConsultationFee',

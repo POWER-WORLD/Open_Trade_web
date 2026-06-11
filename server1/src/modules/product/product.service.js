@@ -227,7 +227,25 @@ export class ProductService {
 
     const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
 
-    const products = await Product.find(query).sort({ createdAt: -1 });
+        const products = await Product.aggregate([
+      { $match: query },
+      { $sort: { createdAt: -1 } },
+      {
+        $lookup: {
+          from: 'price_inventory_management',
+          localField: 'product_id',
+          foreignField: 'productId',
+          as: 'priceInventory'
+        }
+      },
+      {
+        $addFields: {
+          pricing: { $arrayElemAt: ['$priceInventory.pricing', 0] },
+          inventory: { $arrayElemAt: ['$priceInventory.inventory', 0] }
+        }
+      },
+      { $project: { priceInventory: 0 } }
+    ]);
 
     return {
       products: products.map((item) => mapProductForResponse(item)),

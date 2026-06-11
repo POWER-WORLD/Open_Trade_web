@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Service } from './services.model.js';
+import { PricePoliciesManagement } from '../pricePoliciesManagement/pricePoliciesManagement.model.js';
 import { createServiceId } from '../../shared/utils/idGenerator.js';
 
 const buildIdentifierFilter = (serviceId) => {
@@ -142,7 +143,26 @@ export class ServicesService {
 
     const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
 
-    const services = await Service.find(query).sort({ createdAt: -1 });
+    const services = await Service.aggregate([
+      { $match: query },
+      { $sort: { createdAt: -1 } },
+      {
+        $lookup: {
+          from: 'price_policies_management',
+          localField: 'service_id',
+          foreignField: 'serviceId',
+          as: 'pricePolicies'
+        }
+      },
+      {
+        $addFields: {
+          pricing: { $arrayElemAt: ['$pricePolicies.pricing', 0] },
+          policies: { $arrayElemAt: ['$pricePolicies.policies', 0] },
+          packages: { $arrayElemAt: ['$pricePolicies.packages', 0] }
+        }
+      },
+      { $project: { pricePolicies: 0 } }
+    ]);
 
     const missingServiceIds = services.filter((item) => !normalizeText(item.service_id));
     if (missingServiceIds.length > 0) {
@@ -150,7 +170,26 @@ export class ServicesService {
         missingServiceIds.map((item) => migrateLegacyServiceDocument({ serviceDocument: item, shopId }))
       );
 
-      const refreshedServices = await Service.find(query).sort({ createdAt: -1 });
+      const refreshedServices = await Service.aggregate([
+        { $match: query },
+        { $sort: { createdAt: -1 } },
+        {
+          $lookup: {
+            from: 'price_policies_management',
+            localField: 'service_id',
+            foreignField: 'serviceId',
+            as: 'pricePolicies'
+          }
+        },
+        {
+          $addFields: {
+            pricing: { $arrayElemAt: ['$pricePolicies.pricing', 0] },
+            policies: { $arrayElemAt: ['$pricePolicies.policies', 0] },
+            packages: { $arrayElemAt: ['$pricePolicies.packages', 0] }
+          }
+        },
+        { $project: { pricePolicies: 0 } }
+      ]);
       return {
         services: refreshedServices,
         total: refreshedServices.length
@@ -198,7 +237,15 @@ export class ServicesService {
       await resolvedService.save();
     }
 
-    return { service: resolvedService };
+        const pricePolicy = await PricePoliciesManagement.findOne({ serviceId: resolvedService.service_id });
+    const serviceObj = typeof resolvedService.toObject === 'function' ? resolvedService.toObject() : resolvedService;
+    
+    if (pricePolicy) {
+      serviceObj.pricing = pricePolicy.pricing;
+      serviceObj.policies = pricePolicy.policies;
+      serviceObj.packages = pricePolicy.packages;
+    }
+    return { service: serviceObj };
   }
 
   async updateService({ sellerId, shopId, serviceId, payload }) {
