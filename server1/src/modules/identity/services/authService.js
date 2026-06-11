@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { AppError } from '../../../shared/base/AppError.js';
+import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
 
 const normalizeToArray = (...values) => {
   const normalized = values.flatMap((value) => {
@@ -100,6 +101,8 @@ export class AuthService {
       businessEmail: email,
       businessPhone: normalizedPhone
     });
+
+    dispatchSyncEvent('ShopUpdated', shopId);
 
     const emailOtp = await this.otpService.issueOtp({
       identifier: email,
@@ -203,6 +206,11 @@ export class AuthService {
 
       const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
       const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId);
+      
+      if (shop) {
+        dispatchSyncEvent('ShopUpdated', shop.shop_id);
+      }
+
       const token = this.tokenService.signAccessToken({
         user_id: updatedUser.user_id,
         seller_id: updatedUser.seller_id || shop.seller_id || resolvedSellerId,
@@ -258,6 +266,11 @@ export class AuthService {
 
     const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
     const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId);
+    
+    if (shop) {
+      dispatchSyncEvent('ShopUpdated', shop.shop_id);
+    }
+
     const token = this.tokenService.signAccessToken({
       user_id: updatedUser.user_id,
       seller_id: updatedUser.seller_id || shop.seller_id || resolvedSellerId,

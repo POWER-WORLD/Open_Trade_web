@@ -11,16 +11,30 @@ import {
   getProvidersController,
   getServicesController,
   getShopsController,
+  getServiceByIdController,
+  getProviderByIdController,
+  syncEventController,
+  triggerRebuildController,
+  getAdminMarketplaceItemsController
 } from './marketplace.controller';
 
 export const marketplaceRouter = Router();
 
+// --- Buyer Catalog Endpoints ---
 marketplaceRouter.get('/shops', getShopsController);
 marketplaceRouter.get('/products', getProductsController);
 marketplaceRouter.get('/products/:id', getProductByIdController);
 marketplaceRouter.get('/services', getServicesController);
+marketplaceRouter.get('/services/:id', getServiceByIdController);
 marketplaceRouter.get('/providers', getProvidersController);
+marketplaceRouter.get('/providers/:id', getProviderByIdController);
 
+// --- Real-time Sync & Rebuild (Internal/Admin) ---
+marketplaceRouter.post('/marketplace/sync/event', syncEventController);
+marketplaceRouter.post('/marketplace/sync/rebuild', triggerRebuildController);
+marketplaceRouter.get('/marketplace/admin/items', getAdminMarketplaceItemsController);
+
+// --- Buyer Transaction Aliases ---
 marketplaceRouter.get('/profile', requireAuth, getProfileAliasController);
 marketplaceRouter.post('/cart', requireAuth, addCartAliasController);
 marketplaceRouter.post('/wishlist', requireAuth, addWishlistAliasController);

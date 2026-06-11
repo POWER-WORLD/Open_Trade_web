@@ -10,8 +10,8 @@ function normalizeRawProduct(raw: Record<string, any>): ProductData {
 
   const pricing = {
     currency: String(raw.pricing?.currency || raw.currency || "USD"),
-    price: Number(raw.pricing?.listPrice ?? raw.pricing?.price ?? raw.price ?? raw.listPrice ?? 0),
-    discountPrice: Number(raw.pricing?.salePrice ?? raw.pricing?.discountPrice ?? raw.discountPrice ?? raw.salePrice ?? 0),
+    price: Number(raw.pricing?.listPrice || raw.pricing?.price || raw.price || raw.listPrice || 0),
+    discountPrice: Number(raw.pricing?.salePrice || raw.pricing?.discountPrice || raw.discountPrice || raw.salePrice || 0),
     discountPercent: Number(raw.pricing?.discountPercent ?? raw.discountPercent ?? 0),
   };
 

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Product } from './product.model.js';
 import { createProductId } from '../../shared/utils/idGenerator.js';
+import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
 
@@ -139,6 +140,8 @@ export class ProductService {
         throw error;
       }
     }
+
+    dispatchSyncEvent('ProductCreated', product.product_id);
 
     return {
       message: 'Product added successfully',
@@ -325,6 +328,8 @@ export class ProductService {
 
     await resolvedProduct.save();
 
+    dispatchSyncEvent('ProductUpdated', resolvedProduct.product_id);
+
     return {
       message: 'Product updated successfully',
       product: mapProductForResponse(resolvedProduct)
@@ -358,6 +363,8 @@ export class ProductService {
     if (!product) {
       throw new AppError(404, 'Product not found');
     }
+
+    dispatchSyncEvent('ProductDeleted', productId);
 
     return {
       message: 'Product deleted successfully'
@@ -426,6 +433,8 @@ export class ProductService {
 
     product.status = status;
     await product.save();
+
+    dispatchSyncEvent('ProductUpdated', productId);
 
     return {
       message: 'Product status updated successfully',

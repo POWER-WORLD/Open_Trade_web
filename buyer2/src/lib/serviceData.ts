@@ -11,7 +11,7 @@ function normalizeRawService(raw: Record<string, any>): ServiceData {
   const pricing = {
     type: String((raw.pricing && raw.pricing.type) || raw.type || (raw.price ? (raw.type || "fixed") : "fixed")),
     currency: String((raw.pricing && raw.pricing.currency) || raw.currency || "USD"),
-    basePrice: Number((raw.pricing && (raw.pricing.salePrice ?? raw.pricing.listPrice ?? raw.pricing.basePrice)) ?? raw.price ?? raw.basePrice ?? 0),
+    basePrice: Number((raw.pricing && (raw.pricing.salePrice || raw.pricing.listPrice || raw.pricing.basePrice)) || raw.price || raw.basePrice || 0),
     hourlyRate: Number((raw.pricing && raw.pricing.hourlyRate) ?? raw.hourlyRate ?? 0),
     inspectionFee: Number((raw.pricing && raw.pricing.inspectionFee) ?? raw.inspectionFee ?? 0),
     discountPercent: Number((raw.pricing && raw.pricing.discountPercent) ?? raw.discountPercent ?? 0),

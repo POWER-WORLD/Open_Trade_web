@@ -1,6 +1,7 @@
 import { AppError } from '../../shared/base/AppError.js';
 import { Product } from '../product/product.model.js';
 import { PriceInventoryManagement } from './priceInventoryManagement.model.js';
+import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
 const toNumber = (value, fallback = 0) => {
   const next = Number(value);
@@ -156,6 +157,8 @@ export class PriceInventoryManagementService {
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     ).lean();
+
+    dispatchSyncEvent('ProductUpdated', normalizedProductId);
 
     return {
       message: 'Price and inventory updated successfully',

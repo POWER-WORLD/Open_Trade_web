@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Service } from '../services/services.model.js';
 import { PricePoliciesManagement } from './pricePoliciesManagement.model.js';
+import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
 const toNumber = (value, fallback = 0) => {
   const next = Number(value);
@@ -196,6 +197,8 @@ export class PricePoliciesManagementService {
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     ).lean();
+
+    dispatchSyncEvent('ServiceUpdated', resolvedServiceId);
 
     return {
       message: 'Price and policies updated successfully',

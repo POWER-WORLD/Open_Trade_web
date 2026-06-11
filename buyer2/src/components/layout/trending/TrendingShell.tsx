@@ -85,7 +85,7 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
 
   if (category === "products") {
     const product = item as ProductData;
-    const hasDiscount = product.pricing.discountPrice < product.pricing.price;
+    const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
     const productHref = handlers.getProductHref ? handlers.getProductHref(product) : getProductDetailHref(product.id);
     const productShop = handlers.getProductShopData?.(product);
 

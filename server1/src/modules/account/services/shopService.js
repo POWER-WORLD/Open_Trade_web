@@ -1,4 +1,5 @@
 import { AppError } from '../../../shared/base/AppError.js';
+import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
 
 export class ShopService {
   constructor({ accountRepository, mappers }) {
@@ -53,6 +54,8 @@ export class ShopService {
       throw new AppError(404, 'Shop not found');
     }
 
+    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id);
+
     return {
       message: 'Shop/Space information updated successfully',
       shop: this.mappers.mapShopInfo(updatedShop)
@@ -66,6 +69,8 @@ export class ShopService {
     if (!updatedShop) {
       throw new AppError(404, 'Shop not found');
     }
+
+    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id);
 
     return {
       message: `Shop status updated to ${normalizedStatus}`,

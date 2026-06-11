@@ -61,8 +61,8 @@ export function NewProducts({ productsData, filters }: NewProductsProps) {
     });
 
     return filtered.sort((a, b) => {
-      const hasDiscountA = a.pricing.discountPrice < a.pricing.price;
-      const hasDiscountB = b.pricing.discountPrice < b.pricing.price;
+      const hasDiscountA = a.pricing.discountPrice > 0 && a.pricing.discountPrice < a.pricing.price;
+      const hasDiscountB = b.pricing.discountPrice > 0 && b.pricing.discountPrice < b.pricing.price;
       const priceA = hasDiscountA ? a.pricing.discountPrice : a.pricing.price;
       const priceB = hasDiscountB ? b.pricing.discountPrice : b.pricing.price;
 
@@ -94,7 +94,7 @@ export function NewProducts({ productsData, filters }: NewProductsProps) {
       ) : (
         <div className={DENSE_CARD_GRID_CLASS}>
           {newProducts.map((product) => {
-            const hasDiscount = product.pricing.discountPrice < product.pricing.price;
+            const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
             const shippingText = product.shipping.freeShipping
               ? `Free shipping · ${product.shipping.estimatedDays} days`
               : `$4.99 shipping · ${product.shipping.estimatedDays} days`;

@@ -81,7 +81,7 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
             </div>
           }
           renderCard={(product, idx) => {
-            const hasDiscount = product.pricing.discountPrice < product.pricing.price;
+            const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
             const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
             const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
 

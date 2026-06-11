@@ -3,6 +3,7 @@ import { AppError } from '../../shared/base/AppError.js';
 import { Service } from './services.model.js';
 import { PricePoliciesManagement } from '../pricePoliciesManagement/pricePoliciesManagement.model.js';
 import { createServiceId } from '../../shared/utils/idGenerator.js';
+import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
 const buildIdentifierFilter = (serviceId) => {
   if (mongoose.Types.ObjectId.isValid(serviceId)) {
@@ -103,6 +104,8 @@ export class ServicesService {
         throw error;
       }
     }
+
+    dispatchSyncEvent('ServiceCreated', service.service_id);
 
     return {
       message: 'Service added successfully',
@@ -291,6 +294,8 @@ export class ServicesService {
 
     await resolvedService.save();
 
+    dispatchSyncEvent('ServiceUpdated', resolvedService.service_id);
+
     return {
       message: 'Service updated successfully',
       service: resolvedService
@@ -326,6 +331,8 @@ export class ServicesService {
     if (!resolvedService) {
       throw new AppError(404, 'Service not found');
     }
+
+    dispatchSyncEvent('ServiceDeleted', serviceId);
 
     return {
       message: 'Service deleted successfully'
@@ -367,6 +374,8 @@ export class ServicesService {
       resolvedService.service_id = createServiceId();
     }
     await resolvedService.save();
+
+    dispatchSyncEvent('ServiceUpdated', serviceId);
 
     return {
       message: 'Service status updated successfully',

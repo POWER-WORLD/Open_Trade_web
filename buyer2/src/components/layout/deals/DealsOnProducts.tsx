@@ -87,7 +87,7 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
       ) : (
         <div className={DENSE_CARD_GRID_CLASS}>
           {dealProducts.map((product) => {
-            const hasDiscount = product.pricing.discountPrice < product.pricing.price;
+            const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
             const discountPercent = product.pricing.discountPercent ?? 0;
             const discountedPrice = hasDiscount
               ? product.pricing.discountPrice

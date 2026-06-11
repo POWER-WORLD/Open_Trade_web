@@ -9,6 +9,7 @@ import {
   createOrderSchema,
 } from '../buyer/buyer.schema';
 import { marketplaceService } from './marketplace.service';
+import { logger } from '../../config/logger';
 
 function requireBuyerId(req: Request): string {
   const buyerId = req.auth?.buyerId;
@@ -83,6 +84,30 @@ export async function getServicesController(
   }
 }
 
+export async function getServiceByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const serviceId = typeof req.params.id === 'string' ? req.params.id : '';
+
+    if (!serviceId) {
+      throw new AppError(400, 'Service id is required.');
+    }
+
+    const service = await marketplaceService.getServiceById(serviceId);
+
+    if (!service) {
+      throw new AppError(404, 'Service not found.');
+    }
+
+    sendSuccess(res, 200, 'Service fetched successfully.', { service });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getProvidersController(
   _req: Request,
   res: Response,
@@ -96,6 +121,110 @@ export async function getProvidersController(
   }
 }
 
+export async function getProviderByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const providerId = typeof req.params.id === 'string' ? req.params.id : '';
+
+    if (!providerId) {
+      throw new AppError(400, 'Provider id is required.');
+    }
+
+    const provider = await marketplaceService.getProviderById(providerId);
+
+    if (!provider) {
+      throw new AppError(404, 'Provider not found.');
+    }
+
+    sendSuccess(res, 200, 'Provider fetched successfully.', { provider });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// --- Real-time Sync Controller ---
+export async function syncEventController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { eventType, entityId } = req.body;
+    if (!eventType || !entityId) {
+      throw new AppError(400, 'eventType and entityId are required.');
+    }
+
+    logger.info(`Received sync event ${eventType} for entity ${entityId}`);
+
+    switch (eventType) {
+      case 'ProductCreated':
+      case 'ProductUpdated':
+      case 'ProductDeleted':
+        await marketplaceService.syncProduct(entityId);
+        break;
+      case 'ServiceCreated':
+      case 'ServiceUpdated':
+      case 'ServiceDeleted':
+        await marketplaceService.syncService(entityId);
+        break;
+      case 'ShopUpdated':
+      case 'ProviderUpdated':
+        await marketplaceService.syncShopOrProvider(entityId);
+        break;
+      default:
+        logger.warn(`Unknown sync event type: ${eventType}`);
+        throw new AppError(400, `Unknown sync event type: ${eventType}`);
+    }
+
+    sendSuccess(res, 200, 'Sync event processed successfully.', {});
+  } catch (error) {
+    next(error);
+  }
+}
+
+// --- Rebuild Controller ---
+export async function triggerRebuildController(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    logger.info('Triggering full marketplace read model rebuild...');
+    const counts = await marketplaceService.rebuildAllMarketplace();
+    sendSuccess(res, 200, 'Marketplace rebuild completed successfully.', counts);
+  } catch (error) {
+    next(error);
+  }
+}
+
+// --- Admin Monitoring Controller ---
+export async function getAdminMarketplaceItemsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const entityType = typeof req.query.entityType === 'string' ? req.query.entityType : 'product';
+    const isValid = req.query.isValid !== undefined ? req.query.isValid === 'true' : undefined;
+    const syncStatus = typeof req.query.syncStatus === 'string' ? req.query.syncStatus : undefined;
+
+    const queryFilters: { entityType?: string; isValid?: boolean; syncStatus?: string } = {};
+    if (entityType !== undefined) queryFilters.entityType = entityType;
+    if (isValid !== undefined) queryFilters.isValid = isValid;
+    if (syncStatus !== undefined) queryFilters.syncStatus = syncStatus;
+
+    const items = await marketplaceService.getAdminMarketplaceItems(queryFilters);
+
+    sendSuccess(res, 200, 'Admin marketplace items fetched.', { items, total: items.length });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// --- Existing Aliases ---
 export async function getProfileAliasController(
   req: Request,
   res: Response,

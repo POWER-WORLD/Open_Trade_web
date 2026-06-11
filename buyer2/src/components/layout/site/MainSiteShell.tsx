@@ -264,7 +264,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             getRating={(product) => product.rating}
             getPrice={(product) => (product.pricing.discountPrice > 0 ? product.pricing.discountPrice : product.pricing.price)}
             renderCard={(product, idx) => {
-              const hasDiscount = product.pricing.discountPrice < product.pricing.price;
+              const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
               const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
               const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
               const productShop = shopById.get(product.shopId);
