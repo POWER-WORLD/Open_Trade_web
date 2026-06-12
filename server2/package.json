@@ -5,7 +5,7 @@
   "main": "src/server.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "ts-node --transpile-only src/server.ts",
+    "start": "npx prisma db push && node dist/server.js",
     "dev": "ts-node-dev --prefer-ts-exts --respawn --transpile-only src/server.ts",
     "dev:nodemon": "nodemon",
     "typecheck": "tsc --noEmit",

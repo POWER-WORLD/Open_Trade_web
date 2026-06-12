@@ -11,5 +11,5 @@ RUN npx prisma generate
 COPY src ./src
 RUN npm run build
 
-EXPOSE 3001
+EXPOSE 5002
 CMD ["npm", "start"]

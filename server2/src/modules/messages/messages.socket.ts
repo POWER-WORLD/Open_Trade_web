@@ -324,12 +324,16 @@ export function initializeMessagesSocket(httpServer: HttpServer): Server {
     return ioInstance;
   }
 
+  const socketCorsConfig = env.corsOrigins.includes('*')
+    ? { origin: '*' }
+    : {
+        origin: env.corsOrigins,
+        credentials: true,
+      };
+
   ioInstance = new Server(httpServer, {
     path: env.socketPath,
-    cors: {
-      origin: env.corsOrigins.includes('*') ? '*' : env.corsOrigins,
-      credentials: true,
-    },
+    cors: socketCorsConfig,
   });
 
   ioInstance.use((socket, next) => {
