@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { PageHeader } from '@/components/common/PageHeader';
 import {
   getPriceInventoryRows,
   upsertPriceInventoryByProductId
@@ -241,22 +242,25 @@ const InventoryManagementPage: React.FC = () => {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
+      <PageHeader
+        title="Price and Inventory Management"
+        subtitle="Manage product pricing and stock only from this page."
+        variant="gradient"
+        breadcrumbs={[
+          { label: 'Home', href: '/seller' },
+          { label: 'Inventory' }
+        ]}
+        actions={
+          <Button type="button" variant="outline" onClick={() => loadRows()}>
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Refresh
+          </Button>
+        }
+      />
+
       <Card>
         <CardContent className="p-4 md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Price and Inventory Management</h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Manage product pricing and stock only from this page.
-              </p>
-            </div>
-            <Button type="button" variant="outline" onClick={() => loadRows()}>
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Refresh
-            </Button>
-          </div>
-
-          <form onSubmit={onSearchSubmit} className="mt-4 grid grid-cols-1 md:grid-cols-[1fr_220px_auto] gap-3">
+          <form onSubmit={onSearchSubmit} className="grid grid-cols-1 md:grid-cols-[1fr_220px_auto] gap-3">
             <div className="relative">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input

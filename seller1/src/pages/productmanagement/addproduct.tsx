@@ -6,41 +6,8 @@ import dynamic from 'next/dynamic';
 import { useAuth } from '@/contexts/AuthContext';
 import { subcategoriesOptions } from '@/pages/sellerloginragistration/Sellertypes';
 import { createProductFromDynamicPayload, mapDynamicPayloadToProduct, updateProduct } from '@/services/productService';
-import AddFashionProductPage from '@/components/productmanagement/addproductpages/AddFashionProductPage';
-import AddElectronicsProductPage from '@/components/productmanagement/addproductpages/AddElectronicsProductPage';
-import AddHomeDecorProductPage from '@/components/productmanagement/addproductpages/AddHomeDecorProductPage';
-import AddBeautyProductPage from '@/components/productmanagement/addproductpages/AddBeautyProductPage';
-import AddHandmadeProductPage from '@/components/productmanagement/addproductpages/AddHandmadeProductPage';
-import AddSportsProductPage from '@/components/productmanagement/addproductpages/AddSportsProductPage';
-import AddMultiCategoryProductPage from '@/components/productmanagement/addproductpages/AddMultiCategoryProductPage';
-import AddSpecialtyStoreProductPage from '@/components/productmanagement/addproductpages/AddSpecialtyStoreProductPage';
-import AddBrandStoreProductPage from '@/components/productmanagement/addproductpages/AddBrandStoreProductPage';
-import AddFranchiseStoreProductPage from '@/components/productmanagement/addproductpages/AddFranchiseStoreProductPage';
-import AddSupermarketProductPage from '@/components/productmanagement/addproductpages/AddSupermarketProductPage';
-import AddConsumerGoodsManufacturingProductPage from '@/components/productmanagement/addproductpages/AddConsumerGoodsManufacturingProductPage';
-import AddIndustrialManufacturingProductPage from '@/components/productmanagement/addproductpages/AddIndustrialManufacturingProductPage';
-import AddCustomManufacturingProductPage from '@/components/productmanagement/addproductpages/AddCustomManufacturingProductPage';
-import AddWhiteLabelProductPage from '@/components/productmanagement/addproductpages/AddWhiteLabelProductPage';
-import AddPrivateBrandProductionProductPage from '@/components/productmanagement/addproductpages/AddPrivateBrandProductionProductPage';
-import AddBulkDistributorProductPage from '@/components/productmanagement/addproductpages/AddBulkDistributorProductPage';
-import AddB2BSupplierProductPage from '@/components/productmanagement/addproductpages/AddB2BSupplierProductPage';
-import AddRegionalDistributorProductPage from '@/components/productmanagement/addproductpages/AddRegionalDistributorProductPage';
-import AddNationalDistributorProductPage from '@/components/productmanagement/addproductpages/AddNationalDistributorProductPage';
-import AddInternationalImporterProductPage from '@/components/productmanagement/addproductpages/AddInternationalImporterProductPage';
-import AddInternationalExporterProductPage from '@/components/productmanagement/addproductpages/AddInternationalExporterProductPage';
-import AddGlobalTraderProductPage from '@/components/productmanagement/addproductpages/AddGlobalTraderProductPage';
-import AddOwnBrandProductPage from '@/components/productmanagement/addproductpages/AddOwnBrandProductPage';
-import AddRebrandedProductsPage from '@/components/productmanagement/addproductpages/AddRebrandedProductsPage';
-import AddD2CBrandProductPage from '@/components/productmanagement/addproductpages/AddD2CBrandProductPage';
-import AddDomesticDropshipperProductPage from '@/components/productmanagement/addproductpages/AddDomesticDropshipperProductPage';
-import AddInternationalDropshipperProductPage from '@/components/productmanagement/addproductpages/AddInternationalDropshipperProductPage';
-import AddMultiSupplierDropshippingProductPage from '@/components/productmanagement/addproductpages/AddMultiSupplierDropshippingProductPage';
-import AddSoftwareProductPage from '@/components/productmanagement/addproductpages/AddSoftwareProductPage';
-import AddDigitalContentProductPage from '@/components/productmanagement/addproductpages/AddDigitalContentProductPage';
-import AddCoursesProductPage from '@/components/productmanagement/addproductpages/AddCoursesProductPage';
-import AddTemplatesProductPage from '@/components/productmanagement/addproductpages/AddTemplatesProductPage';
-import AddEbooksProductPage from '@/components/productmanagement/addproductpages/AddEbooksProductPage';
-import AddBooksProductPage from '@/components/productmanagement/addproductpages/AddBooksProductPage';
+import { getProductFormConfig } from '@/config/modules/subcategoryFields';
+import DynamicCategoryForm from '@/components/forms/DynamicCategoryForm';
 
 declare global {
   interface Window {
@@ -64,42 +31,42 @@ const normalizeSubcategory = (value: any): string => {
   return toSnakeCase(value.replace(/^seller_subcategory:/i, '').replace(/^subcategory:/i, ''));
 };
 
-const SUBCATEGORY_PAGE_MAP: Record<string, any> = {
-  fashion: AddFashionProductPage,
-  electronics: AddElectronicsProductPage,
-  home_decor: AddHomeDecorProductPage,
-  handmade: AddHandmadeProductPage,
-  beauty: AddBeautyProductPage,
-  sports: AddSportsProductPage,
-  books: AddBooksProductPage,
-  multi_category: AddMultiCategoryProductPage,
-  specialty_store: AddSpecialtyStoreProductPage,
-  brand_store: AddBrandStoreProductPage,
-  franchise_store: AddFranchiseStoreProductPage,
-  supermarket: AddSupermarketProductPage,
-  consumer_goods: AddConsumerGoodsManufacturingProductPage,
-  industrial: AddIndustrialManufacturingProductPage,
-  custom_manufacturing: AddCustomManufacturingProductPage,
-  white_label: AddWhiteLabelProductPage,
-  private_brand_production: AddPrivateBrandProductionProductPage,
-  bulk_distributor: AddBulkDistributorProductPage,
-  b2b_supplier: AddB2BSupplierProductPage,
-  regional_distributor: AddRegionalDistributorProductPage,
-  national_distributor: AddNationalDistributorProductPage,
-  international_importer: AddInternationalImporterProductPage,
-  international_exporter: AddInternationalExporterProductPage,
-  global_trader: AddGlobalTraderProductPage,
-  own_brand: AddOwnBrandProductPage,
-  rebranded_products: AddRebrandedProductsPage,
-  d2c_brand: AddD2CBrandProductPage,
-  domestic_dropshipper: AddDomesticDropshipperProductPage,
-  international_dropshipper: AddInternationalDropshipperProductPage,
-  multi_supplier: AddMultiSupplierDropshippingProductPage,
-  software: AddSoftwareProductPage,
-  digital_content: AddDigitalContentProductPage,
-  courses: AddCoursesProductPage,
-  templates: AddTemplatesProductPage,
-  ebooks: AddEbooksProductPage
+const SUBCATEGORY_PAGE_MAP: Record<string, boolean> = {
+  fashion: true,
+  electronics: true,
+  home_decor: true,
+  handmade: true,
+  beauty: true,
+  sports: true,
+  books: true,
+  multi_category: true,
+  specialty_store: true,
+  brand_store: true,
+  franchise_store: true,
+  supermarket: true,
+  consumer_goods: true,
+  industrial: true,
+  custom_manufacturing: true,
+  white_label: true,
+  private_brand_production: true,
+  bulk_distributor: true,
+  b2b_supplier: true,
+  regional_distributor: true,
+  national_distributor: true,
+  international_importer: true,
+  international_exporter: true,
+  global_trader: true,
+  own_brand: true,
+  rebranded_products: true,
+  d2c_brand: true,
+  domestic_dropshipper: true,
+  international_dropshipper: true,
+  multi_supplier: true,
+  software: true,
+  digital_content: true,
+  courses: true,
+  templates: true,
+  ebooks: true
 };
 
 const PRODUCT_PARENT_SUBCATEGORY_MAP: Record<string, any[]> = {
@@ -462,8 +429,7 @@ const AddProductPage: FC = () => {
     );
   }
 
-  const activeEntry = subcategoryEntries.find((entry) => entry.subcategory === activeSubcategory);
-  const ActivePage = activeEntry?.component;
+  const activeConfig = useMemo(() => getProductFormConfig(activeSubcategory), [activeSubcategory]);
 
   if (!sellerSubcategories.length) {
     return (
@@ -496,8 +462,13 @@ const AddProductPage: FC = () => {
           </div>
         )}
 
-        {ActivePage ? (
-          <ActivePage editPayload={editPayload} isEditMode={isEditMode} />
+        {activeSubcategory ? (
+          <DynamicCategoryForm
+            sellerType={currentUser?.sellerType || currentUser?.category || ''}
+            sellerSubType={activeSubcategory}
+            editPayload={editPayload}
+            config={activeConfig}
+          />
         ) : (
           <UnavailableSubcategoryPage subcategory={activeSubcategory} />
         )}
@@ -531,8 +502,13 @@ const AddProductPage: FC = () => {
       </aside>
 
       <section ref={formSectionRef as any} className="space-y-6">
-        {ActivePage ? (
-          <ActivePage editPayload={editPayload} isEditMode={isEditMode} />
+        {activeSubcategory ? (
+          <DynamicCategoryForm
+            sellerType={currentUser?.sellerType || currentUser?.category || ''}
+            sellerSubType={activeSubcategory}
+            editPayload={editPayload}
+            config={activeConfig}
+          />
         ) : (
           <UnavailableSubcategoryPage subcategory={activeSubcategory} />
         )}

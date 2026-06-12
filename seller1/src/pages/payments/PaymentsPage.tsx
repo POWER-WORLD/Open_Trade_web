@@ -1,10 +1,6 @@
 import React from 'react';
+import UnderConstructionPage from '@/pages/common/UnderConstructionPage';
 
-const PaymentsPage: React.FC = () => (
-  <div className="p-8 text-center">
-    <h1 className="text-2xl font-bold text-gray-900 mb-4">Payments</h1>
-    <p className="text-gray-500">This page is under construction.</p>
-  </div>
-);
+const PaymentsPage: React.FC = () => <UnderConstructionPage title="Payments" />;
 
 export default PaymentsPage;

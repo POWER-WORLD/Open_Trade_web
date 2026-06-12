@@ -24,6 +24,9 @@ import {
 
 import { useAuth } from '@/contexts/AuthContext';
 import { orderService } from '@/services/orderService';
+import PageHeader from '@/components/common/PageHeader';
+import MetricCard from '@/components/common/MetricCard';
+import { formatDateTime, formatCurrency } from '@/utils/formatters';
 
 type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'packed' | 'pickup_requested' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'returned' | 'refunded';
 type OrderFilterStatus = OrderStatus | 'all';
@@ -328,26 +331,7 @@ function resolveFulfillment(order: Order): string {
   return 'merchant';
 }
 
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-}
 
-function formatCurrency(amount: number, currency = 'USD'): string {
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
 
 function normalizeOrder(order: RawOrder): Order {
   const rawItems = Array.isArray(order.items) ? order.items : [];
@@ -735,32 +719,26 @@ export default function OrdersPage(): JSX.Element {
     return <div className="m-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Error: {error}</div>;
   }
 
+  const refreshButton = (
+    <button
+      type="button"
+      onClick={() => void fetchOrders()}
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
+    >
+      <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+      Refresh
+    </button>
+  );
+
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-      <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-        <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-              <Calendar className="h-3.5 w-3.5" />
-              Sales operations overview
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Orders Dashboard</h1>
-            <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-              Monitor order flow, update fulfillment state, and keep every transaction in sync with a modern seller workflow.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void fetchOrders()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
-          >
-            <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-            Refresh
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Orders Dashboard"
+        subtitle="Monitor order flow, update fulfillment state, and keep every transaction in sync with a modern seller workflow."
+        badgeText="Sales operations overview"
+        badgeIcon={<Calendar className="h-3.5 w-3.5" />}
+        actions={refreshButton}
+      />
 
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-6">
@@ -1029,77 +1007,14 @@ export default function OrdersPage(): JSX.Element {
         )}
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 border-t border-slate-100 pt-6">
-          {/* Orders Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <LayoutGrid className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Orders</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats.totalOrders}</div>
-          </div>
-
-          {/* Pending Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <Clock className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Pending</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats.pendingOrders}</div>
-          </div>
-
-          {/* Processing Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <CheckCircle className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Processing</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats.processingOrders}</div>
-          </div>
-
-          {/* Packed Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <CheckCircle className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Packed</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats.packedOrders}</div>
-          </div>
-
-          {/* Shipped Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <Truck className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Shipped</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats.shippedOrders}</div>
-          </div>
-
-          {/* Delivered Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <CheckCircle className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Delivered</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats.deliveredOrders}</div>
-          </div>
-
-          {/* Revenue Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <XCircle className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Revenue</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate whitespace-nowrap">{formatCurrency(stats.totalRevenue)}</div>
-          </div>
-
-          {/* Returns Card */}
-          <div className="rounded-2xl border border-white/10 bg-white/60 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2 text-slate-500">
-              <XCircle className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-medium truncate">Returns</span>
-            </div>
-            <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats.returnRequests}</div>
-          </div>
+          <MetricCard label="Orders" value={stats.totalOrders} icon={LayoutGrid} />
+          <MetricCard label="Pending" value={stats.pendingOrders} icon={Clock} />
+          <MetricCard label="Processing" value={stats.processingOrders} icon={CheckCircle} />
+          <MetricCard label="Packed" value={stats.packedOrders} icon={CheckCircle} />
+          <MetricCard label="Shipped" value={stats.shippedOrders} icon={Truck} />
+          <MetricCard label="Delivered" value={stats.deliveredOrders} icon={CheckCircle} />
+          <MetricCard label="Revenue" value={formatCurrency(stats.totalRevenue)} icon={XCircle} />
+          <MetricCard label="Returns" value={stats.returnRequests} icon={XCircle} />
         </div>
 
 

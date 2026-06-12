@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
 import { CreditCard, Landmark, Plus, RefreshCw, ShieldCheck, Trash2, Wallet } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
 
 const createEmptyBankAccount = () => ({
   accountHolderName: '',
@@ -210,56 +211,53 @@ export const BankDetailsPage: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Secure payout settings
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Bank Details</h1>
-              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-                Keep your payout accounts, UPI, and PayPal details organized in a cleaner workspace designed for quick edits and safe review.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={async () => {
-                  setLoading(true);
-                  try {
-                    const response = await apiRequest('/api/profile/payment-details', {
-                      method: 'GET',
-                      token
-                    });
-                    const data = response.paymentDetails || response.paymentMethodDetails || {};
-                    const incomingAccounts = Array.isArray(data.bankAccounts) ? data.bankAccounts.slice(0, 2) : [];
-                    setFormData({
-                      bankAccounts: incomingAccounts.length > 0 ? incomingAccounts : [createEmptyBankAccount()],
-                      upiIdHolderName: data.upi?.idHolderName || '',
-                      upiId: data.upi?.upiId || '',
-                      upiQrCodeImage: data.upi?.qrCodeImage || '',
-                      paypalAccountHolderName: data.paypal?.accountHolderName || '',
-                      paypalId: data.paypal?.paypalId || ''
-                    });
-                    toast({ title: 'Refreshed', description: 'Bank details refreshed successfully.' });
-                  } catch (error: any) {
-                    toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                disabled={loading || saving}
-                className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          title="Bank Details"
+          subtitle="Keep your payout accounts, UPI, and PayPal details organized in a cleaner workspace designed for quick edits and safe review."
+          variant="simple"
+          badgeText="Secure payout settings"
+          badgeIcon={<ShieldCheck className="h-3.5 w-3.5" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Settings', href: '/seller/settings/Profileinfo' },
+            { label: 'Bank Details' }
+          ]}
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={async () => {
+                setLoading(true);
+                try {
+                  const response = await apiRequest('/api/profile/payment-details', {
+                    method: 'GET',
+                    token
+                  });
+                  const data = response.paymentDetails || response.paymentMethodDetails || {};
+                  const incomingAccounts = Array.isArray(data.bankAccounts) ? data.bankAccounts.slice(0, 2) : [];
+                  setFormData({
+                    bankAccounts: incomingAccounts.length > 0 ? incomingAccounts : [createEmptyBankAccount()],
+                    upiIdHolderName: data.upi?.idHolderName || '',
+                    upiId: data.upi?.upiId || '',
+                    upiQrCodeImage: data.upi?.qrCodeImage || '',
+                    paypalAccountHolderName: data.paypal?.accountHolderName || '',
+                    paypalId: data.paypal?.paypalId || ''
+                  });
+                  toast({ title: 'Refreshed', description: 'Bank details refreshed successfully.' });
+                } catch (error: any) {
+                  toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              disabled={loading || saving}
+              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          }
+        />
 
         <form onSubmit={handleSave} className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-sm sm:p-8">
           <div className="grid gap-4 lg:grid-cols-2">

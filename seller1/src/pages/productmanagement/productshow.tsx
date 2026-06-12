@@ -28,22 +28,8 @@ import {
   ShoppingBag
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
-
-const StatCard: FC<{ icon: any; label: string; value: any; colorClass?: string }> = ({ icon: Icon, label, value, colorClass }) => (
-  <Card className="hover:shadow-md transition-shadow duration-200">
-    <CardContent className="p-4">
-      <div className="flex items-center gap-3">
-        <div className={`p-2 rounded-lg ${colorClass}`}>
-          <Icon className="w-5 h-5" />
-        </div>
-        <div>
-          <p className="text-xs text-gray-500 font-medium">{label}</p>
-          <p className="text-xl font-bold text-gray-900">{value}</p>
-        </div>
-      </div>
-    </CardContent>
-  </Card>
-);
+import { PageHeader } from '@/components/common/PageHeader';
+import { MetricCard } from '@/components/common/MetricCard';
 
 const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onManagePriceInventory, onManageSku }) => {
   const productIdentifier = product.product_id || product._id;
@@ -386,21 +372,20 @@ const ProductShowPage: FC = () => {
   const inactiveCount = products.filter((item: any) => item.status === 'inactive').length;
 
   return (
-    <div className="p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="bg-white rounded-xl shadow-sm border p-6 mb-6">
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <div className="p-3 bg-emerald-100 rounded-xl">
-                <ShoppingBag className="w-8 h-8 text-emerald-600" />
-              </div>
-              <div>
-                <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Products</h1>
-                <p className="mt-1 text-sm text-gray-600">Manage and add products based on your seller subcategory.</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
+    <div className="p-6 space-y-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <PageHeader
+          title="Products"
+          subtitle="Manage and add products based on your seller subcategory."
+          variant="gradient"
+          badgeText="Product Catalog"
+          badgeIcon={<ShoppingBag className="w-4 h-4 text-emerald-600" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Products' }
+          ]}
+          actions={
+            <div className="flex items-center gap-2">
               <ButtonAny 
                 variant="outline" 
                 size="sm" 
@@ -412,34 +397,37 @@ const ProductShowPage: FC = () => {
                 Refresh
               </ButtonAny>
               <Link to="/seller/products/add">
-                <ButtonAny className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+                <ButtonAny className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
                   <Plus className="w-4 h-4" />
                   Add Product
                 </ButtonAny>
               </Link>
             </div>
-          </div>
+          }
+        />
 
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <StatCard 
-              icon={Package} 
-              label="Total Products" 
-              value={products.length}
-              colorClass="bg-emerald-100 text-emerald-600"
-            />
-            <StatCard 
-              icon={CheckCircle} 
-              label="Active Products" 
-              value={activeCount}
-              colorClass="bg-green-100 text-green-600"
-            />
-            <StatCard 
-              icon={XCircle} 
-              label="Inactive Products" 
-              value={inactiveCount}
-              colorClass="bg-gray-100 text-gray-600"
-            />
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <MetricCard 
+            icon={Package} 
+            label="Total Products" 
+            value={products.length}
+            colorClass="bg-emerald-50 border-emerald-100 text-emerald-600"
+            variant="bordered"
+          />
+          <MetricCard 
+            icon={CheckCircle} 
+            label="Active Products" 
+            value={activeCount}
+            colorClass="bg-green-50 border-green-100 text-green-600"
+            variant="bordered"
+          />
+          <MetricCard 
+            icon={XCircle} 
+            label="Inactive Products" 
+            value={inactiveCount}
+            colorClass="bg-slate-50 border-slate-200 text-slate-600"
+            variant="bordered"
+          />
         </div>
 
         {loading ? (

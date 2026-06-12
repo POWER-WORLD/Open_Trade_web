@@ -63,21 +63,8 @@ interface ServiceCardProps {
   onUpdatePrice: (service: Service) => void;
 }
 
-const StatCard: React.FC<StatCardProps> = ({ icon: Icon, label, value, colorClass }) => (
-  <Card className="hover:shadow-md transition-shadow duration-200">
-    <CardContent className="p-4">
-      <div className="flex items-center gap-3">
-        <div className={`p-2 rounded-lg ${colorClass}`}>
-          <Icon className="w-5 h-5" />
-        </div>
-        <div>
-          <p className="text-xs text-gray-500 font-medium">{label}</p>
-          <p className="text-xl font-bold text-gray-900">{value}</p>
-        </div>
-      </div>
-    </CardContent>
-  </Card>
-);
+import { PageHeader } from '@/components/common/PageHeader';
+import { MetricCard } from '@/components/common/MetricCard';
 
 // Type assertions for UI components
 const ButtonAny: any = Button as any;
@@ -391,21 +378,20 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
   const inactiveCount = services.filter((item) => item.status === 'inactive').length;
 
   return (
-    <div className="p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="bg-white rounded-xl shadow-sm border p-6 mb-6">
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <div className="p-3 bg-blue-100 rounded-xl">
-                <Package className="w-8 h-8 text-blue-600" />
-              </div>
-              <div>
-                <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Services</h1>
-                <p className="mt-1 text-sm text-gray-600">Manage and add services based on your seller subcategory.</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
+    <div className="p-6 space-y-6">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <PageHeader
+          title="Services"
+          subtitle="Manage and add services based on your seller subcategory."
+          variant="gradient"
+          badgeText="Service Offerings"
+          badgeIcon={<Package className="w-4 h-4 text-blue-600" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Services' }
+          ]}
+          actions={
+            <div className="flex items-center gap-2">
               <ButtonAny
                 variant="outline"
                 size="sm"
@@ -417,35 +403,38 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
                 Refresh
               </ButtonAny>
               <ButtonAny
-                className="gap-2 bg-blue-600 hover:bg-blue-700"
+                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
                 onClick={() => navigate('/seller/services/add')}
               >
                 <Plus className="w-4 h-4" />
                 Add Service
               </ButtonAny>
             </div>
-          </div>
+          }
+        />
 
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <StatCard
-              icon={Package}
-              label="Total Services"
-              value={services.length}
-              colorClass="bg-blue-100 text-blue-600"
-            />
-            <StatCard
-              icon={CheckCircle}
-              label="Active Services"
-              value={activeCount}
-              colorClass="bg-green-100 text-green-600"
-            />
-            <StatCard
-              icon={XCircle}
-              label="Inactive Services"
-              value={inactiveCount}
-              colorClass="bg-gray-100 text-gray-600"
-            />
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <MetricCard
+            icon={Package}
+            label="Total Services"
+            value={services.length}
+            colorClass="bg-blue-50 border-blue-100 text-blue-600"
+            variant="bordered"
+          />
+          <MetricCard
+            icon={CheckCircle}
+            label="Active Services"
+            value={activeCount}
+            colorClass="bg-green-50 border-green-100 text-green-600"
+            variant="bordered"
+          />
+          <MetricCard
+            icon={XCircle}
+            label="Inactive Services"
+            value={inactiveCount}
+            colorClass="bg-slate-50 border-slate-200 text-slate-600"
+            variant="bordered"
+          />
         </div>
 
         {loading ? (

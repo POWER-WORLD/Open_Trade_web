@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import { apiRequest } from '@/services/apiClient';
 import { Building2, ChevronRight, RefreshCw, Check, Copy } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
 import {
   GROUP_KEYS,
   GROUP_LABELS,
@@ -273,20 +274,18 @@ const BusinessDetailsPage: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        {/* Header */}
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <Building2 className="h-3.5 w-3.5" />
-                Dynamic business profile
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-slate-900">Business Details</h1>
-              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-                Update business information by seller group with a cleaner layout, better spacing, and stronger focus on the data you need to complete.
-              </p>
-            </div>
+        <PageHeader
+          title="Business Details"
+          subtitle="Update business information by seller group with a cleaner layout, better spacing, and stronger focus on the data you need to complete."
+          variant="simple"
+          badgeText="Dynamic business profile"
+          badgeIcon={<Building2 className="h-3.5 w-3.5" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Settings', href: '/seller/settings/Profileinfo' },
+            { label: 'Business Details' }
+          ]}
+          actions={
             <Button
               type="button"
               variant="outline"
@@ -297,8 +296,8 @@ const BusinessDetailsPage: React.FC = () => {
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
-          </div>
-        </div>
+          }
+        />
 
         <div className="rounded-3xl border border-slate-200/80 bg-white/95 shadow-sm">
           <div className="space-y-8 p-5 sm:p-6">

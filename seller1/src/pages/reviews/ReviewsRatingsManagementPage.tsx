@@ -19,6 +19,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import RatingStars from '@/components/common/RatingStars';
+import { PageHeader } from '@/components/common/PageHeader';
+import { MetricCard } from '@/components/common/MetricCard';
 import { getProducts } from '@/services/productService';
 import { getServices } from '@/services/serviceService';
 import {
@@ -104,22 +106,7 @@ const RatingBreakdownRow = ({ label, value, total }: { label: string, value: num
   );
 };
 
-const StatCard = ({ icon: Icon, label, value, helper, accentClass }: { icon: any, label: string, value: string | number, helper?: string, accentClass: string }) => (
-  <Card className="shadow-none border-gray-200">
-    <CardContent className="p-4">
-      <div className="flex items-start gap-3">
-        <div className={`rounded-lg p-2 ${accentClass}`}>
-          <Icon className="w-5 h-5" />
-        </div>
-        <div>
-          <p className="text-xs text-gray-500 font-medium">{label}</p>
-          <p className="text-2xl font-bold text-gray-900 leading-tight mt-1">{value}</p>
-          {helper ? <p className="text-xs text-gray-500 mt-1">{helper}</p> : null}
-        </div>
-      </div>
-    </CardContent>
-  </Card>
-);
+
 
 interface ReviewsRatingsManagementPageProps {
   targetType: 'shop' | 'product' | 'service' | 'provider';
@@ -522,17 +509,17 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <MessageSquare className="h-3.5 w-3.5" />
-                Read-only and managed review workspace
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{pageTitle}</h1>
-              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">{targetCopy.listDescription}</p>
-            </div>
+        <PageHeader
+          title={pageTitle}
+          subtitle={targetCopy.listDescription}
+          variant="gradient"
+          badgeText="Read-only and managed review workspace"
+          badgeIcon={<MessageSquare className="h-3.5 w-3.5" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Reviews' }
+          ]}
+          actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -540,7 +527,7 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
                 onClick={() => refreshAll(buildFilters())}
                 className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white shadow-md hover:bg-blue-600"
               >
-                <RefreshCw className="w-4 h-4 mr-1" />
+                <RefreshCw className="w-4 h-4" />
                 Refresh
               </Button>
               <Button
@@ -548,12 +535,12 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
                 onClick={onStartCreate}
                 className="gap-2 rounded-xl border-blue-700 bg-slate-900 text-white shadow-md hover:bg-slate-800"
               >
-                <Plus className="w-4 h-4 mr-1" />
+                <Plus className="w-4 h-4" />
                 Add Review
               </Button>
             </div>
-          </div>
-        </div>
+          }
+        />
 
         <Card>
           <CardContent className="p-4 md:p-6 space-y-4">
@@ -630,26 +617,29 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
         </Card>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          <StatCard
+          <MetricCard
             icon={Star}
             label="Average Rating"
             value={statsLoading ? '...' : stats.averageRating.toFixed(2)}
             helper={`${stats.totalReviews || 0} total reviews`}
-            accentClass="bg-blue-100 text-blue-700"
+            colorClass="bg-blue-50 border-blue-100 text-blue-700"
+            variant="bordered"
           />
-          <StatCard
+          <MetricCard
             icon={CheckCircle}
             label="Responded"
             value={statsLoading ? '...' : stats.respondedCount || 0}
             helper={`${stats.responseRatePercent || 0}% response rate`}
-            accentClass="bg-green-100 text-green-700"
+            colorClass="bg-green-50 border-green-100 text-green-700"
+            variant="bordered"
           />
-          <StatCard
+          <MetricCard
             icon={Clock3}
             label="Pending Responses"
             value={statsLoading ? '...' : stats.pendingResponses || 0}
             helper="Awaiting action"
-            accentClass="bg-amber-100 text-amber-700"
+            colorClass="bg-amber-50 border-amber-100 text-amber-700"
+            variant="bordered"
           />
           <Card className="shadow-none border-gray-200">
             <CardContent className="p-4 space-y-2">

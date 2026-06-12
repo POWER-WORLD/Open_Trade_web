@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, MessageCircleReply, RefreshCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { PageHeader } from '@/components/common/PageHeader';
 import {
   getInquiries,
   markInquiryAsRead,
@@ -180,37 +181,41 @@ const InquiriesPage: React.FC = () => {
   };
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white shadow-sm h-[calc(100vh-8.5rem)] overflow-hidden flex flex-col">
-      <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">Customer Inquiries</h1>
-          <p className="text-sm text-gray-500">Track and resolve buyer questions quickly</p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
-          >
-            <option value="all">All statuses</option>
-            {INQUIRY_STATUS_OPTIONS.map((statusOption) => (
-              <option key={statusOption} value={statusOption}>
-                {statusOption.replace('_', ' ')}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={loadInquiries}
-            className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
-            title="Refresh"
-          >
-            <RefreshCcw size={16} />
-          </button>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <PageHeader
+        title="Customer Inquiries"
+        subtitle="Track and resolve buyer questions quickly."
+        variant="gradient"
+        breadcrumbs={[
+          { label: 'Home', href: '/seller' },
+          { label: 'Inquiries' }
+        ]}
+        actions={
+          <div className="flex items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-blue-500 focus:outline-none"
+            >
+              <option value="all">All statuses</option>
+              {INQUIRY_STATUS_OPTIONS.map((statusOption) => (
+                <option key={statusOption} value={statusOption}>
+                  {statusOption.replace('_', ' ')}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={loadInquiries}
+              className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
+              title="Refresh"
+            >
+              <RefreshCcw size={16} className={isLoading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        }
+      />
+      <div className="rounded-2xl border border-gray-200 bg-white shadow-sm h-[calc(100vh-14.5rem)] overflow-hidden flex flex-col">
 
       <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[320px_1fr]">
         <aside className="border-r border-gray-200 overflow-y-auto">
@@ -332,6 +337,7 @@ const InquiriesPage: React.FC = () => {
         </section>
       </div>
     </div>
+  </div>
   );
 };
 

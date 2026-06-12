@@ -81,15 +81,18 @@ function DataTable<T extends { id?: string | number } = Record<string, unknown>>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map((row, i) => (
-              <TableRow key={(row.id as string | number | undefined) ?? i}>
-                {columns.map((col) => (
-                  <TableCell key={`${row.id}-${col.key}`}>
-                    {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? '')}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
+            {data.map((row, i) => {
+              const rowId = row.id ?? i;
+              return (
+                <TableRow key={rowId}>
+                  {columns.map((col) => (
+                    <TableCell key={`${rowId}-${col.key}`}>
+                      {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? '')}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

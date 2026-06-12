@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Info
 } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
 
 interface SpaceShopFormData {
   spaceName: string;
@@ -613,51 +614,45 @@ const SpaceShopinfo: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        {/* Page header */}
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="pointer-events-none absolute -left-24 -bottom-24 h-56 w-56 rounded-full bg-blue-200/10 blur-3xl" />
-
-          <div className="relative flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <Info className="h-3.5 w-3.5" />
-                Public storefront details
-              </div>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl text-slate-900">Shop / Space Information</h1>
-              <p className="mt-2 max-w-2xl text-sm text-slate-700 sm:text-base">
-                Manage what buyers see: branding, gallery, address, and operating hours.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={async () => {
-                  if (!token) return;
-                  setLoading(true);
-                  try {
-                    const response = await apiRequest('/api/shop/me', {
-                      method: 'GET',
-                      token
-                    });
-                    mapShopToForm((response as { shop: any }).shop);
-                    toast({ title: 'Refreshed', description: 'Shop data refreshed successfully.' });
-                  } catch (error: any) {
-                    toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                disabled={loading}
-                className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          title="Shop / Space Information"
+          subtitle="Manage what buyers see: branding, gallery, address, and operating hours."
+          variant="simple"
+          badgeText="Public storefront details"
+          badgeIcon={<Info className="h-3.5 w-3.5" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Settings', href: '/seller/settings/Profileinfo' },
+            { label: 'Shop Info' }
+          ]}
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={async () => {
+                if (!token) return;
+                setLoading(true);
+                try {
+                  const response = await apiRequest('/api/shop/me', {
+                    method: 'GET',
+                    token
+                  });
+                  mapShopToForm((response as { shop: any }).shop);
+                  toast({ title: 'Refreshed', description: 'Shop data refreshed successfully.' });
+                } catch (error: any) {
+                  toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              disabled={loading}
+              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          }
+        />
 
         {/* Sections */}
         <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-sm">

@@ -25,6 +25,9 @@ import {
 
 import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
+import PageHeader from '@/components/common/PageHeader';
+import MetricCard from '@/components/common/MetricCard';
+import { formatDateTime } from '@/utils/formatters';
 
 type BookingStatus = 'pending' | 'confirmed' | 'executor_assigned' | 'in_progress' | 'paused' | 'completed' | 'cancelled' | 'failed';
 type BookingFilterStatus = BookingStatus | 'all';
@@ -252,18 +255,7 @@ function normalizeResponse(response: BookingApiResponse): { bookings: Booking[];
   };
 }
 
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-}
+
 
 function BookingStatusBadge({ status }: { status: BookingStatus }): JSX.Element {
   const meta = STATUS_META[status];
@@ -417,33 +409,22 @@ export const BookingsPage: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <Calendar className="h-3.5 w-3.5" />
-                Live booking operations
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Bookings Dashboard</h1>
-              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-                Manage service appointments, update schedules, and track completions in a responsive seller workflow.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void fetchBookings()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
-              >
-                <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-                Refresh
-              </button>
-
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          title="Bookings Dashboard"
+          subtitle="Manage service appointments, update schedules, and track completions in a responsive seller workflow."
+          badgeText="Live booking operations"
+          badgeIcon={<Calendar className="h-3.5 w-3.5" />}
+          actions={
+            <button
+              type="button"
+              onClick={() => void fetchBookings()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
+            >
+              <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+              Refresh
+            </button>
+          }
+        />
 
         <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           {/* Top Section: Header, Search, and Filters */}
@@ -539,53 +520,12 @@ export const BookingsPage: React.FC = () => {
 
           {/* Bottom Section: Stat Cards Grid */}
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6 border-t border-slate-100 pt-6">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 shadow-sm backdrop-blur">
-              <div className="flex items-center gap-2 text-slate-500">
-                <LayoutGrid className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-medium truncate">Total</span>
-              </div>
-              <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats?.totalBookings ?? 0}</div>
-            </div>
-
-            <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 shadow-sm backdrop-blur">
-              <div className="flex items-center gap-2 text-blue-600">
-                <Clock className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-medium truncate">Active</span>
-              </div>
-              <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats?.activeBookings ?? 0}</div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 shadow-sm backdrop-blur">
-              <div className="flex items-center gap-2 text-slate-500">
-                <CheckCircle className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-medium truncate">Upcoming</span>
-              </div>
-              <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats?.upcomingBookings ?? 0}</div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 shadow-sm backdrop-blur">
-              <div className="flex items-center gap-2 text-slate-500">
-                <XCircle className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-medium truncate">Completed</span>
-              </div>
-              <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats?.completedBookings ?? 0}</div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 shadow-sm backdrop-blur">
-              <div className="flex items-center gap-2 text-slate-500">
-                <XCircle className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-medium truncate">Cancelled</span>
-              </div>
-              <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats?.cancelledBookings ?? 0}</div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 shadow-sm backdrop-blur">
-              <div className="flex items-center gap-2 text-slate-500">
-                <Users className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-medium truncate">Active execs</span>
-              </div>
-              <div className="mt-2 text-xl font-bold text-slate-900 md:text-2xl truncate">{stats?.activeExecutors ?? 0}</div>
-            </div>
+            <MetricCard label="Total" value={stats?.totalBookings ?? 0} icon={LayoutGrid} />
+            <MetricCard label="Active" value={stats?.activeBookings ?? 0} icon={Clock} colorClass="border-blue-100 bg-blue-50/60 text-blue-600" />
+            <MetricCard label="Upcoming" value={stats?.upcomingBookings ?? 0} icon={CheckCircle} />
+            <MetricCard label="Completed" value={stats?.completedBookings ?? 0} icon={XCircle} />
+            <MetricCard label="Cancelled" value={stats?.cancelledBookings ?? 0} icon={XCircle} />
+            <MetricCard label="Active execs" value={stats?.activeExecutors ?? 0} icon={Users} />
           </div>
         </div>
 

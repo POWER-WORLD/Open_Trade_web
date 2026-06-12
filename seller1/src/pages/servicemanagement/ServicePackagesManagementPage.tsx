@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Search, RefreshCw, PencilLine, Save, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
@@ -178,23 +179,32 @@ const ServicePackagesManagementPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <Card>
-        <CardContent className="p-4 md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Service Packages Management</h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Create and update package plans mapped to each service.
-              </p>
-            </div>
-            <Button type="button" variant="outline" onClick={loadRows}>
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Refresh
-            </Button>
-          </div>
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <PageHeader
+        title="Service Packages Management"
+        subtitle="Create and update package plans mapped to each service."
+        variant="gradient"
+        breadcrumbs={[
+          { label: 'Home', href: '/seller' },
+          { label: 'Services', href: '/seller/services' },
+          { label: 'Packages' }
+        ]}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={loadRows}
+            className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        }
+      />
 
-          <form onSubmit={onSearchSubmit} className="mt-4 grid grid-cols-1 md:grid-cols-[1fr_220px_auto] gap-3">
+      <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-sm">
+        <CardContent className="p-4 md:p-6">
+          <form onSubmit={onSearchSubmit} className="grid grid-cols-1 md:grid-cols-[1fr_220px_auto] gap-3">
             <div className="relative">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input

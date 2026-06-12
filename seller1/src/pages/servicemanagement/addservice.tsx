@@ -6,41 +6,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { subcategoriesOptions } from '../sellerloginragistration/Sellertypes';
 import { createServiceFromDynamicPayload, mapDynamicPayloadToService, updateService } from '@/services/serviceService';
 
-import AddAccountingServicesPage from '@/components/servicemanagement/addservicepages/AddAccountingServicesPage';
-import AddAppDevelopmentServicesPage from '@/components/servicemanagement/addservicepages/AddAppDevelopmentServicesPage';
-import AddArchitectureServicesPage from '@/components/servicemanagement/addservicepages/AddArchitectureServicesPage';
-import AddAutomotiveServicesPage from '@/components/servicemanagement/addservicepages/AddAutomotiveServicesPage';
-import AddBPOServicesPage from '@/components/servicemanagement/addservicepages/AddBPOServicesPage';
-import AddBusinessConsultingServicesPage from '@/components/servicemanagement/addservicepages/AddBusinessConsultingServicesPage';
-import AddCloudServicesPage from '@/components/servicemanagement/addservicepages/AddCloudServicesPage';
-import AddCoachingServicesPage from '@/components/servicemanagement/addservicepages/AddCoachingServicesPage';
-import AddConsultingServicesPage from '@/components/servicemanagement/addservicepages/AddConsultingServicesPage';
-import AddContentWritingServicesPage from '@/components/servicemanagement/addservicepages/AddContentWritingServicesPage';
-import AddDesignAgencyServicesPage from '@/components/servicemanagement/addservicepages/AddDesignAgencyServicesPage';
-import AddDevelopmentAgencyServicesPage from '@/components/servicemanagement/addservicepages/AddDevelopmentAgencyServicesPage';
-import AddDigitalMarketingServicesPage from '@/components/servicemanagement/addservicepages/AddDigitalMarketingServicesPage';
-import AddEventManagementAgencyServicesPage from '@/components/servicemanagement/addservicepages/AddEventManagementAgencyServicesPage';
-import AddFinancialConsultingServicesPage from '@/components/servicemanagement/addservicepages/AddFinancialConsultingServicesPage';
-import AddGraphicDesignServicesPage from '@/components/servicemanagement/addservicepages/AddGraphicDesignServicesPage';
-import AddHealthcareServicesPage from '@/components/servicemanagement/addservicepages/AddHealthcareServicesPage';
-import AddHomeServicesPage from '@/components/servicemanagement/addservicepages/AddHomeServicesPage';
-import AddITInfrastructureServicesPage from '@/components/servicemanagement/addservicepages/AddITInfrastructureServicesPage';
-import AddITSupportServicesPage from '@/components/servicemanagement/addservicepages/AddITSupportServicesPage';
-import AddLegalServicesPage from '@/components/servicemanagement/addservicepages/AddLegalServicesPage';
-import AddLogisticsServicesPage from '@/components/servicemanagement/addservicepages/AddLogisticsServicesPage';
-import AddMarketingAgencyServicesPage from '@/components/servicemanagement/addservicepages/AddMarketingAgencyServicesPage';
-import AddPersonalServicesPage from '@/components/servicemanagement/addservicepages/AddPersonalServicesPage';
-import AddPrintShopServicesPage from '@/components/servicemanagement/addservicepages/AddPrintShopServicesPage';
-import AddRecruitmentAgencyServicesPage from '@/components/servicemanagement/addservicepages/AddRecruitmentAgencyServicesPage';
-import AddRepairMaintenanceServicesPage from '@/components/servicemanagement/addservicepages/AddRepairMaintenanceServicesPage';
-import AddRepairShopServicesPage from '@/components/servicemanagement/addservicepages/AddRepairShopServicesPage';
-import AddRestaurantServicesPage from '@/components/servicemanagement/addservicepages/AddRestaurantServicesPage';
-import AddSalonSpaServicesPage from '@/components/servicemanagement/addservicepages/AddSalonSpaServicesPage';
-import AddSEOSpecialistServicesPage from '@/components/servicemanagement/addservicepages/AddSEOSpecialistServicesPage';
-import AddStartupConsultingServicesPage from '@/components/servicemanagement/addservicepages/AddStartupConsultingServicesPage';
-import AddVideoEditingServicesPage from '@/components/servicemanagement/addservicepages/AddVideoEditingServicesPage';
-import AddVirtualAssistanceServicesPage from '@/components/servicemanagement/addservicepages/AddVirtualAssistanceServicesPage';
-import AddWebDevelopmentServicesPage from '@/components/servicemanagement/addservicepages/AddWebDevelopmentServicesPage';
+import { getServiceFormConfig } from '@/config/modules/subcategoryFields';
+import DynamicCategoryForm from '@/components/forms/DynamicCategoryForm';
 
 // Types
 interface SubcategoryOption {
@@ -54,7 +21,7 @@ interface SubcategoryMap {
 
 interface SubcategoryPageEntry {
 	subcategory: string;
-	component: React.FC<any> | undefined;
+	component: any;
 }
 
 interface EditPayload {
@@ -81,42 +48,42 @@ interface AddServicePageProps {
 }
 
 // Constants and utilities
-const SUBCATEGORY_PAGE_MAP: { [key: string]: React.FC<any> } = {
-	home_services: AddHomeServicesPage,
-	personal_services: AddPersonalServicesPage,
-	automotive: AddAutomotiveServicesPage,
-	repair_maintenance: AddRepairMaintenanceServicesPage,
-	salon_spa: AddSalonSpaServicesPage,
-	restaurant: AddRestaurantServicesPage,
-	repair_shop: AddRepairShopServicesPage,
-	print_shop: AddPrintShopServicesPage,
-	consulting: AddConsultingServicesPage,
-	coaching: AddCoachingServicesPage,
-	virtual_assistance: AddVirtualAssistanceServicesPage,
-	digital_marketing: AddDigitalMarketingServicesPage,
-	it_support: AddITSupportServicesPage,
-	legal: AddLegalServicesPage,
-	accounting: AddAccountingServicesPage,
-	healthcare: AddHealthcareServicesPage,
-	architecture: AddArchitectureServicesPage,
-	web_development: AddWebDevelopmentServicesPage,
-	app_development: AddAppDevelopmentServicesPage,
-	graphic_design: AddGraphicDesignServicesPage,
-	content_writing: AddContentWritingServicesPage,
-	video_editing: AddVideoEditingServicesPage,
-	seo_specialist: AddSEOSpecialistServicesPage,
-	marketing: AddMarketingAgencyServicesPage,
-	design: AddDesignAgencyServicesPage,
-	development: AddDevelopmentAgencyServicesPage,
-	recruitment: AddRecruitmentAgencyServicesPage,
-	event_management: AddEventManagementAgencyServicesPage,
-	business_consulting: AddBusinessConsultingServicesPage,
-	financial_consulting: AddFinancialConsultingServicesPage,
-	startup_consulting: AddStartupConsultingServicesPage,
-	it_infrastructure: AddITInfrastructureServicesPage,
-	cloud_services: AddCloudServicesPage,
-	logistics_services: AddLogisticsServicesPage,
-	bpo_services: AddBPOServicesPage
+const SUBCATEGORY_PAGE_MAP: { [key: string]: boolean } = {
+	home_services: true,
+	personal_services: true,
+	automotive: true,
+	repair_maintenance: true,
+	salon_spa: true,
+	restaurant: true,
+	repair_shop: true,
+	print_shop: true,
+	consulting: true,
+	coaching: true,
+	virtual_assistance: true,
+	digital_marketing: true,
+	it_support: true,
+	legal: true,
+	accounting: true,
+	healthcare: true,
+	architecture: true,
+	web_development: true,
+	app_development: true,
+	graphic_design: true,
+	content_writing: true,
+	video_editing: true,
+	seo_specialist: true,
+	marketing: true,
+	design: true,
+	development: true,
+	recruitment: true,
+	event_management: true,
+	business_consulting: true,
+	financial_consulting: true,
+	startup_consulting: true,
+	it_infrastructure: true,
+	cloud_services: true,
+	logistics_services: true,
+	bpo_services: true
 };
 
 const SUBCATEGORY_LABEL_MAP: { [key: string]: string } = Object.values(subcategoriesOptions as SubcategoryMap)
@@ -409,8 +376,7 @@ const AddServicePage: React.FC = () => {
 		return () => window.removeEventListener('resize', updateSidebarHeight);
 	}, [hasManySubcategories, activeSubcategory]);
 
-	const activeEntry = subcategoryEntries.find((entry: SubcategoryPageEntry) => entry.subcategory === activeSubcategory);
-	const ActiveServicePage = activeEntry?.component;
+	const activeConfig = useMemo(() => getServiceFormConfig(activeSubcategory), [activeSubcategory]);
 
 	if (!sellerSubcategories.length) {
 		return (
@@ -454,8 +420,14 @@ const AddServicePage: React.FC = () => {
 					</div>
 				)}
 
-				{ActiveServicePage ? (
-					<ActiveServicePage editPayload={editPayload} isEditMode={isEditMode} />
+				{activeSubcategory ? (
+					<DynamicCategoryForm
+						sellerType={currentUser?.sellerType || currentUser?.category || ''}
+						sellerSubType={activeSubcategory}
+						isService={true}
+						editPayload={editPayload}
+						config={activeConfig}
+					/>
 				) : (
 					<UnavailableSubcategoryPage subcategory={activeSubcategory} />
 				)}
@@ -489,8 +461,14 @@ const AddServicePage: React.FC = () => {
 			</aside>
 
 			<section ref={formSectionRef}>
-				{ActiveServicePage ? (
-					<ActiveServicePage editPayload={editPayload} isEditMode={isEditMode} />
+				{activeSubcategory ? (
+					<DynamicCategoryForm
+						sellerType={currentUser?.sellerType || currentUser?.category || ''}
+						sellerSubType={activeSubcategory}
+						isService={true}
+						editPayload={editPayload}
+						config={activeConfig}
+					/>
 				) : (
 					<UnavailableSubcategoryPage subcategory={activeSubcategory} />
 				)}

@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
 import { Fingerprint, LockKeyhole, ShieldCheck, LogOut, RefreshCw } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
 
 export const SecurityPage: React.FC = () => {
   const { token } = useAuth() as any;
@@ -135,19 +136,18 @@ export const SecurityPage: React.FC = () => {
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
         {/* Header */}
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Account security
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-slate-900">Security</h1>
-              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-                Manage your account security, sessions, and privacy settings from one place.
-              </p>
-            </div>
+        <PageHeader
+          title="Security"
+          subtitle="Manage your account security, sessions, and privacy settings from one place."
+          variant="simple"
+          badgeText="Account security"
+          badgeIcon={<ShieldCheck className="h-3.5 w-3.5" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Settings', href: '/seller/settings/Profileinfo' },
+            { label: 'Security' }
+          ]}
+          actions={
             <Button
               type="button"
               variant="outline"
@@ -173,8 +173,8 @@ export const SecurityPage: React.FC = () => {
               <RefreshCw className={`w-4 h-4 ${statusLoading ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-          </div>
-        </div>
+          }
+        />
 
         <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-sm sm:p-8">
           <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">

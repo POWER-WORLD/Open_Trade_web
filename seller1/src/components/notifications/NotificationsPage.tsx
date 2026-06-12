@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, CheckCheck, Loader2, RefreshCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { PageHeader } from '@/components/common/PageHeader';
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -100,43 +101,49 @@ export const NotificationsPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">Notifications</h1>
-          <p className="text-sm text-gray-500">Unread: {unreadCount}</p>
-        </div>
+      <PageHeader
+        title="Notifications"
+        subtitle={`Stay up to date with updates and system notifications. Unread: ${unreadCount}`}
+        variant="gradient"
+        badgeText="Updates & Alerts"
+        badgeIcon={<Bell className="h-3.5 w-3.5 text-blue-600" />}
+        breadcrumbs={[
+          { label: 'Home', href: '/seller' },
+          { label: 'Notifications' }
+        ]}
+        actions={
+          <div className="flex items-center gap-2 bg-white/40 p-1.5 rounded-xl border border-slate-200 backdrop-blur">
+            <select
+              value={isReadFilter}
+              onChange={(event) => setIsReadFilter(event.target.value as 'all' | 'read' | 'unread')}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm bg-white text-gray-700 outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="all">All</option>
+              <option value="unread">Unread</option>
+              <option value="read">Read</option>
+            </select>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={isReadFilter}
-            onChange={(event) => setIsReadFilter(event.target.value as 'all' | 'read' | 'unread')}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
-          >
-            <option value="all">All</option>
-            <option value="unread">Unread</option>
-            <option value="read">Read</option>
-          </select>
+            <button
+              type="button"
+              onClick={loadNotifications}
+              className="p-2 rounded-lg border border-gray-200 text-gray-600 bg-white hover:bg-gray-50"
+              title="Refresh"
+            >
+              <RefreshCcw size={16} />
+            </button>
 
-          <button
-            type="button"
-            onClick={loadNotifications}
-            className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
-            title="Refresh"
-          >
-            <RefreshCcw size={16} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleMarkAllRead}
-            disabled={isMarkingAll || unreadCount === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 text-white px-3 py-2 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isMarkingAll ? <Loader2 size={16} className="animate-spin" /> : <CheckCheck size={16} />}
-            Mark all read
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              disabled={isMarkingAll || unreadCount === 0}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 text-white px-3 py-2 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isMarkingAll ? <Loader2 size={16} className="animate-spin" /> : <CheckCheck size={16} />}
+              Mark all read
+            </button>
+          </div>
+        }
+      />
 
       <div className="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
         {isLoading ? (

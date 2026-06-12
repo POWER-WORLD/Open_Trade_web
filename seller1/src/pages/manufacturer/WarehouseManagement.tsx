@@ -1,11 +1,6 @@
-﻿import React from 'react';
+import React from 'react';
+import UnderConstructionPage from '@/pages/common/UnderConstructionPage';
 
-const WarehouseManagement: React.FC = () => (
-  <div className="p-8 text-center">
-    <h1 className="text-2xl font-bold text-gray-900 mb-4">Warehouse Management</h1>
-    <p className="text-gray-500">This page is under construction.</p>
-  </div>
-);
+const WarehouseManagement: React.FC = () => <UnderConstructionPage title="Warehouse Management" />;
 
 export default WarehouseManagement;
-

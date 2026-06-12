@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet';
@@ -25,6 +25,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
 import { getInquiries } from '@/services/communicationService';
 import { orderService } from '@/services/orderService';
+import { PageHeader } from '@/components/common/PageHeader';
+import { MetricCard } from '@/components/common/MetricCard';
 
 type CustomerSegment = 'vip' | 'repeat' | 'active' | 'new' | 'at_risk';
 type CustomerSourceFilter = 'all' | 'buyers' | 'booking_clients' | 'mixed' | 'needs_follow_up';
@@ -555,22 +557,7 @@ function buildCustomerDirectory(state: LoadState): CustomerRecord[] {
   return customers.sort((left, right) => safeTime(right.lastActivityAt) - safeTime(left.lastActivityAt));
 }
 
-function StatCard({ icon: Icon, label, value, helper }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string | number; helper?: string }): JSX.Element {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-start gap-3">
-        <div className="rounded-xl bg-blue-500 p-2 text-white shadow-md shadow-blue-500/20">
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
-          {helper ? <p className="mt-1 text-xs text-slate-500">{helper}</p> : null}
-        </div>
-      </div>
-    </div>
-  );
-}
+
 
 function segmentText(segment: CustomerSegment): string {
   return SEGMENT_LABELS[segment];
@@ -752,23 +739,18 @@ const CustomersPage: React.FC = () => {
       </Helmet>
 
       <main className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        <header className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-
-          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <UsersRound className="h-3.5 w-3.5" />
-                Customer command center
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Manage buyers, booking clients, and follow-ups from one view.</h1>
-              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-                This page combines orders, bookings, and inquiries into a single customer directory so you can spot repeat buyers,
-                high-value clients, and customers who need a response quickly.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
+        <PageHeader
+          title="Customer Command Center"
+          subtitle="This page combines orders, bookings, and inquiries into a single customer directory so you can spot repeat buyers, high-value clients, and customers who need a response quickly."
+          variant="gradient"
+          badgeText="Customer command center"
+          badgeIcon={<UsersRound className="h-3.5 w-3.5" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Customers' }
+          ]}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => void loadCustomers()}
@@ -786,8 +768,8 @@ const CustomersPage: React.FC = () => {
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
-          </div>
-        </header>
+          }
+        />
 
         {partialNotice ? (
           <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -797,12 +779,12 @@ const CustomersPage: React.FC = () => {
         ) : null}
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-          <StatCard icon={UsersRound} label="Total customers" value={summary.uniqueCustomers} helper="Distinct buyer and booking identities" />
-          <StatCard icon={Star} label="Repeat / VIP" value={summary.repeatCustomers} helper="High-value and returning customers" />
-          <StatCard icon={CalendarClock} label="Booking clients" value={summary.bookingClients} helper="Customers with service bookings" />
-          <StatCard icon={MessageSquare} label="Open inquiries" value={summary.openInquiries} helper="Unresolved customer questions" />
-          <StatCard icon={Wallet} label="Order revenue" value={formatCurrency(summary.totalSpend)} helper="Combined spend from seller orders" />
-          <StatCard icon={TrendingUp} label="Active in 30 days" value={summary.activeCustomers} helper="Recent activity across all sources" />
+          <MetricCard icon={UsersRound} label="Total customers" value={summary.uniqueCustomers} helper="Distinct buyer and booking identities" variant="bordered" className="bg-white border-slate-200 text-blue-600" />
+          <MetricCard icon={Star} label="Repeat / VIP" value={summary.repeatCustomers} helper="High-value and returning customers" variant="bordered" className="bg-white border-slate-200 text-yellow-600" />
+          <MetricCard icon={CalendarClock} label="Booking clients" value={summary.bookingClients} helper="Customers with service bookings" variant="bordered" className="bg-white border-slate-200 text-purple-600" />
+          <MetricCard icon={MessageSquare} label="Open inquiries" value={summary.openInquiries} helper="Unresolved customer questions" variant="bordered" className="bg-white border-slate-200 text-rose-600" />
+          <MetricCard icon={Wallet} label="Order revenue" value={formatCurrency(summary.totalSpend)} helper="Combined spend from seller orders" variant="bordered" className="bg-white border-slate-200 text-green-600" />
+          <MetricCard icon={TrendingUp} label="Active in 30 days" value={summary.activeCustomers} helper="Recent activity across all sources" variant="bordered" className="bg-white border-slate-200 text-emerald-600" />
         </div>
 
         <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Customer controls">

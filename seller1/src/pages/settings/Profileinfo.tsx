@@ -10,6 +10,7 @@ import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Plus, Trash2, MapPin, X, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
 
 const MAX_PERSONAL_SOCIAL_MEDIA_LINKS = 5;
 const MAX_BIO_LENGTH = 500;
@@ -598,33 +599,30 @@ const Profileinfo: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Personal account profile
-              </div>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-slate-900">Profile Information</h1>
-              <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-                Manage your identity, contact details, address, and optional public links from a cleaner, more responsive workspace.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleRefreshData}
-                disabled={loading}
-                className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          title="Profile Information"
+          subtitle="Manage your identity, contact details, address, and optional public links from a cleaner, more responsive workspace."
+          variant="simple"
+          badgeText="Personal account profile"
+          badgeIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+          breadcrumbs={[
+            { label: 'Home', href: '/seller' },
+            { label: 'Settings', href: '/seller/settings/Profileinfo' },
+            { label: 'Profile' }
+          ]}
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleRefreshData}
+              disabled={loading}
+              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          }
+        />
         {/* Personal Information */}
         <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
           <div>

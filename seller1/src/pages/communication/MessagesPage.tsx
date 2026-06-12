@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { PageHeader } from '@/components/common/PageHeader';
 import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
 import {
   deleteConversation,
@@ -1040,7 +1041,19 @@ const MessagesPage: React.FC = () => {
   const canSendMessage = Boolean(draftMessage.trim() || attachedMedia?.url);
 
   return (
-    <div className="h-[calc(100vh-8.5rem)] min-h-[32rem] overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-blue-50 shadow-[0_24px_60px_-30px_rgba(15,23,42,0.55)] md:flex">
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <PageHeader
+        title="Live Messages"
+        subtitle="Communicate with customers and partners in real-time."
+        variant="gradient"
+        badgeText={isSocketConnected ? 'Real-time connected' : 'Offline mode (HTTP fallback)'}
+        badgeIcon={isSocketConnected ? <Wifi size={14} className="text-emerald-500" /> : <WifiOff size={14} className="text-amber-500" />}
+        breadcrumbs={[
+          { label: 'Home', href: '/seller' },
+          { label: 'Messages' }
+        ]}
+      />
+      <div className="h-[calc(100vh-14.5rem)] min-h-[32rem] overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-blue-50 shadow-[0_24px_60px_-30px_rgba(15,23,42,0.55)] md:flex">
       <aside className={`${isMobileChatOpen ? 'hidden' : 'flex'} w-full flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur md:flex md:w-[22rem]`}>
         <div className="border-b border-slate-200/80 px-4 py-4">
           <div className="flex items-center justify-between gap-2">
@@ -1329,6 +1342,7 @@ const MessagesPage: React.FC = () => {
           </div>
         </footer>
       </section>
+      </div>
     </div>
   );
 };
