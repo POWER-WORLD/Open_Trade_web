@@ -64,6 +64,15 @@ app.use(
 app.use(express.json({ limit: '3mb' }));
 app.use(morgan('dev'));
 
+// routes to check health
+app.get('/', (req, res) => {
+  res.status(200).json({ message: 'Server is running' });
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ message: 'Server is healthy' });
+});
+
 app.use('/api', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
