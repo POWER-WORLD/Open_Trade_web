@@ -29,7 +29,7 @@ Frontend registration flow
 - Role selection happens through `deliver3/src/components/application/RoleSelectionCard.tsx` and the role options in `deliver3/src/features/applications/roles.ts`.
 - Delivery registration uses `deliver3/src/components/application/DeliveryAgentApplicationForm.tsx`.
 - Service executor registration uses `deliver3/src/components/application/ServiceExecutorApplicationForm.tsx`.
-- Draft form data is saved in `localStorage` under `opentrade-application-drafts`.
+- Draft form data is saved in `localStorage` under `openatrade-application-drafts`.
 - Uploaded files are converted into a manifest in `deliver3/src/services/applications.ts` before submission.
 
 Frontend request payloads

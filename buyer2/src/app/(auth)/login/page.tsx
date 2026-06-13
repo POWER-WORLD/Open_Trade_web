@@ -131,7 +131,7 @@ function LoginPageContent() {
           disabled={isLoading}
           className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isLoading ? "Signing in..." : "Sign in to OpenTrade"}
+          {isLoading ? "Signing in..." : "Sign in to openatrade"}
         </button>
       </form>
 

@@ -1,0 +1,270 @@
+├── docs/
+│   ├── CARD_INFORMATION_AUDIT.md (4.6 KB)
+│   ├── MESSAGING_SYSTEM_MASTER_PROMPT.txt (13.4 KB)
+│   ├── REVIEW_FLOW.md (5.1 KB)
+│   └── site-structure.md (3.5 KB)
+├── public/
+│   ├── ico/
+│   │   └── favicon.ico (25.3 KB)
+│   ├── images/
+│   │   └── image_not_available.png (18.4 KB)
+│   └── svg/
+│       ├── file.svg (0.4 KB)
+│       ├── globe.svg (1.0 KB)
+│       ├── next.svg (1.3 KB)
+│       ├── vercel.svg (0.1 KB)
+│       └── window.svg (0.4 KB)
+├── scripts/
+│   └── next-server.mjs (1.7 KB)
+├── src/
+│   ├── app/
+│   │   ├── (auth)/
+│   │   │   ├── login/
+│   │   │   │   └── page.tsx (6.6 KB)
+│   │   │   ├── signup/
+│   │   │   │   └── page.tsx (8.2 KB)
+│   │   │   └── layout.tsx (3.0 KB)
+│   │   ├── (main)/
+│   │   │   ├── (shop)/
+│   │   │   │   ├── addresses/
+│   │   │   │   │   └── page.tsx (4.3 KB)
+│   │   │   │   ├── bookings/
+│   │   │   │   │   └── page.tsx (3.0 KB)
+│   │   │   │   ├── cart/
+│   │   │   │   │   └── page.tsx (15.9 KB)
+│   │   │   │   ├── checkout/
+│   │   │   │   │   └── page.tsx (34.6 KB)
+│   │   │   │   ├── deals/
+│   │   │   │   │   └── page.tsx (0.4 KB)
+│   │   │   │   ├── featured/
+│   │   │   │   │   └── page.tsx (0.6 KB)
+│   │   │   │   ├── inquiries/
+│   │   │   │   │   └── page.tsx (18.7 KB)
+│   │   │   │   ├── messages/
+│   │   │   │   │   └── page.tsx (50.0 KB)
+│   │   │   │   ├── new/
+│   │   │   │   │   └── page.tsx (0.4 KB)
+│   │   │   │   ├── notifications/
+│   │   │   │   │   └── page.tsx (7.4 KB)
+│   │   │   │   ├── orders/
+│   │   │   │   │   └── page.tsx (53.4 KB)
+│   │   │   │   ├── product/
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       └── page.tsx (0.9 KB)
+│   │   │   │   ├── products/
+│   │   │   │   │   └── page.tsx (0.3 KB)
+│   │   │   │   ├── profile/
+│   │   │   │   │   └── page.tsx (10.1 KB)
+│   │   │   │   ├── provider/
+│   │   │   │   │   └── [slug]/
+│   │   │   │   │       └── page.tsx (0.8 KB)
+│   │   │   │   ├── providers/
+│   │   │   │   │   └── page.tsx (0.3 KB)
+│   │   │   │   ├── reviews/
+│   │   │   │   │   └── page.tsx (6.2 KB)
+│   │   │   │   ├── service/
+│   │   │   │   │   └── [id]/
+│   │   │   │   │       ├── book/
+│   │   │   │   │       │   └── page.tsx (4.3 KB)
+│   │   │   │   │       └── page.tsx (0.9 KB)
+│   │   │   │   ├── services/
+│   │   │   │   │   └── page.tsx (0.3 KB)
+│   │   │   │   ├── settings/
+│   │   │   │   │   └── page.tsx (15.3 KB)
+│   │   │   │   ├── shop/
+│   │   │   │   │   └── [slug]/
+│   │   │   │   │       ├── [productId]/
+│   │   │   │   │       │   └── page.tsx (1.2 KB)
+│   │   │   │   │       ├── loading.tsx (0.7 KB)
+│   │   │   │   │       └── page.tsx (0.8 KB)
+│   │   │   │   ├── shops/
+│   │   │   │   │   └── page.tsx (0.3 KB)
+│   │   │   │   └── wishlist/
+│   │   │   │       └── page.tsx (3.2 KB)
+│   │   │   ├── dashboard/
+│   │   │   │   └── page.tsx (2.2 KB)
+│   │   │   ├── layout.tsx (0.6 KB)
+│   │   │   ├── loading.tsx (0.5 KB)
+│   │   │   └── page.tsx (0.0 KB)
+│   │   └── layout.tsx (3.6 KB)
+│   ├── components/
+│   │   ├── account/
+│   │   │   ├── AccountPageShell.tsx (2.9 KB)
+│   │   │   ├── AddressManager.tsx (8.3 KB)
+│   │   │   ├── cardForBoth.tsx (4.9 KB)
+│   │   │   ├── CartManager.tsx (3.3 KB)
+│   │   │   └── WatchlistManager.tsx (1.9 KB)
+│   │   ├── auth/
+│   │   │   └── RequireAuth.tsx (1.1 KB)
+│   │   ├── layout/
+│   │   │   ├── dashboard/
+│   │   │   │   └── DashboardLayout.tsx (0.4 KB)
+│   │   │   ├── deals/
+│   │   │   │   ├── dealsFilterTypes.ts (0.4 KB)
+│   │   │   │   ├── DealsOnProducts.tsx (4.7 KB)
+│   │   │   │   ├── DealsOnServices.tsx (4.9 KB)
+│   │   │   │   └── DealsShell.tsx (8.2 KB)
+│   │   │   ├── featured/
+│   │   │   │   ├── FeaturedProducts.tsx (2.3 KB)
+│   │   │   │   ├── FeaturedProviders.tsx (2.5 KB)
+│   │   │   │   ├── FeaturedSection.tsx (5.1 KB)
+│   │   │   │   ├── featuredSelection.ts (2.2 KB)
+│   │   │   │   ├── FeaturedServices.tsx (2.1 KB)
+│   │   │   │   ├── FeaturedShell.tsx (1.9 KB)
+│   │   │   │   └── FeaturedShop.tsx (1.8 KB)
+│   │   │   ├── footer/
+│   │   │   │   ├── Footer.tsx (0.8 KB)
+│   │   │   │   ├── FooterBottom.tsx (3.3 KB)
+│   │   │   │   └── FooterLinks.tsx (6.3 KB)
+│   │   │   ├── hero/
+│   │   │   │   └── HeroBannerShell.tsx (0.4 KB)
+│   │   │   ├── main/
+│   │   │   │   ├── MainAreaShell.tsx (0.4 KB)
+│   │   │   │   ├── MainSectionCards.tsx (0.8 KB)
+│   │   │   │   ├── MainSectionFooter.tsx (2.3 KB)
+│   │   │   │   ├── MainSectionHeader.tsx (4.6 KB)
+│   │   │   │   └── MainSectionShell.tsx (7.5 KB)
+│   │   │   ├── navbar/
+│   │   │   │   ├── NavbarAsSidebar.tsx (6.3 KB)
+│   │   │   │   ├── navbarCategoryData.ts (10.3 KB)
+│   │   │   │   ├── NavbarRowFour.tsx (5.3 KB)
+│   │   │   │   ├── NavbarRowThree.tsx (4.5 KB)
+│   │   │   │   ├── NavbarRowTwo.tsx (13.6 KB)
+│   │   │   │   └── NavbarShell.tsx (6.1 KB)
+│   │   │   ├── new/
+│   │   │   │   ├── newFilterTypes.ts (0.4 KB)
+│   │   │   │   ├── NewProducts.tsx (4.7 KB)
+│   │   │   │   ├── NewServices.tsx (4.2 KB)
+│   │   │   │   └── NewThingsShell.tsx (7.3 KB)
+│   │   │   ├── product/
+│   │   │   │   └── IndividualProductShell.tsx (15.5 KB)
+│   │   │   ├── provider/
+│   │   │   │   └── IndividualProviderShell.tsx (6.5 KB)
+│   │   │   ├── service/
+│   │   │   │   └── IndividualServiceShell.tsx (17.0 KB)
+│   │   │   ├── shop/
+│   │   │   │   └── IndividualShopShell.tsx (5.8 KB)
+│   │   │   ├── sidebar/
+│   │   │   │   ├── IndividualServiceProviderSidebar.tsx (7.9 KB)
+│   │   │   │   ├── IndividualShopSidebar.tsx (7.2 KB)
+│   │   │   │   ├── SidebarHeader.tsx (1.0 KB)
+│   │   │   │   ├── SidebarItem.tsx (0.5 KB)
+│   │   │   │   ├── SidebarSection.tsx (1.3 KB)
+│   │   │   │   ├── SidebarShell.tsx (2.5 KB)
+│   │   │   │   └── SidebarToggle.tsx (0.5 KB)
+│   │   │   ├── site/
+│   │   │   │   └── MainSiteShell.tsx (27.2 KB)
+│   │   │   └── trending/
+│   │   │       └── TrendingShell.tsx (19.5 KB)
+│   │   ├── product/
+│   │   │   ├── ProductActions.tsx (3.1 KB)
+│   │   │   ├── ProductGallery.tsx (2.7 KB)
+│   │   │   ├── ProductInfo.tsx (2.7 KB)
+│   │   │   ├── ProductReviews.tsx (3.2 KB)
+│   │   │   ├── ProductSellerInfo.tsx (2.3 KB)
+│   │   │   └── ProductTabs.tsx (2.2 KB)
+│   │   ├── service/
+│   │   │   ├── ServiceActions.tsx (3.6 KB)
+│   │   │   ├── ServiceAvailability.tsx (2.2 KB)
+│   │   │   ├── ServiceBookingModal.tsx (17.4 KB)
+│   │   │   ├── ServiceDetailsTabs.tsx (2.7 KB)
+│   │   │   ├── ServiceInfo.tsx (3.3 KB)
+│   │   │   ├── ServiceMedia.tsx (3.9 KB)
+│   │   │   ├── ServicePackages.tsx (2.4 KB)
+│   │   │   ├── ServiceProviderInfo.tsx (2.9 KB)
+│   │   │   └── ServiceReviews.tsx (3.2 KB)
+│   │   ├── shared/
+│   │   │   ├── Breadcrumbs.tsx (0.7 KB)
+│   │   │   ├── FilterBar.tsx (9.0 KB)
+│   │   │   └── Pagination.tsx (2.0 KB)
+│   │   └── ui/
+│   │       ├── CardWrapper.tsx (0.3 KB)
+│   │       ├── RatingBreakdown.tsx (0.8 KB)
+│   │       ├── RatingStars.tsx (0.7 KB)
+│   │       ├── ResponseAlert.tsx (4.5 KB)
+│   │       ├── StarRatingDisplay.tsx (2.2 KB)
+│   │       └── StarRatingInput.tsx (1.4 KB)
+│   ├── constants/
+│   │   ├── cardLayout.ts (0.6 KB)
+│   │   └── images.ts (0.3 KB)
+│   ├── contexts/
+│   │   └── AuthContext.tsx (2.5 KB)
+│   ├── data/
+│   ├── features/
+│   │   ├── auth/
+│   │   ├── cart/
+│   │   ├── home/
+│   │   │   ├── components/
+│   │   │   │   ├── DefaultHeroBanner.tsx (3.0 KB)
+│   │   │   │   └── IndividualShopProviderBanner.tsx (19.8 KB)
+│   │   │   └── constants/
+│   │   │       └── detailFieldMap.ts (0.6 KB)
+│   │   ├── orders/
+│   │   ├── products/
+│   │   │   └── components/
+│   │   │       ├── ProductCard.tsx (9.3 KB)
+│   │   │       └── ProductSidebar.tsx (9.9 KB)
+│   │   ├── providers/
+│   │   │   └── components/
+│   │   │       ├── ServiceProvidersCard.tsx (8.3 KB)
+│   │   │       └── ServiceProvidersSidebar.tsx (15.3 KB)
+│   │   ├── reviews/
+│   │   │   ├── api/
+│   │   │   │   └── reviewApi.ts (3.4 KB)
+│   │   │   └── components/
+│   │   │       ├── EntityReviewsSection.tsx (8.2 KB)
+│   │   │       ├── ReviewCard.tsx (6.1 KB)
+│   │   │       ├── ReviewForm.tsx (3.3 KB)
+│   │   │       └── ReviewsList.tsx (4.2 KB)
+│   │   ├── services/
+│   │   │   └── components/
+│   │   │       ├── ServicesCard.tsx (8.9 KB)
+│   │   │       └── ServicesSidebar.tsx (14.1 KB)
+│   │   ├── shop/
+│   │   │   └── components/
+│   │   │       ├── ShopCard.tsx (8.0 KB)
+│   │   │       └── ShopSidebar.tsx (7.0 KB)
+│   │   └── user/
+│   ├── hooks/
+│   │   ├── useMainSection.ts (8.5 KB)
+│   │   ├── useProductDetail.ts (7.8 KB)
+│   │   └── useServiceDetail.ts (11.7 KB)
+│   ├── lib/
+│   │   ├── marketplaceApi.ts (1.7 KB)
+│   │   ├── productData.ts (3.3 KB)
+│   │   ├── providerData.ts (0.5 KB)
+│   │   ├── serviceData.ts (3.8 KB)
+│   │   └── shopData.ts (0.4 KB)
+│   ├── pages/
+│   ├── services/
+│   │   ├── api.js (7.2 KB)
+│   │   ├── apiClient.js (3.2 KB)
+│   │   ├── auth.js (3.2 KB)
+│   │   ├── cloudinaryUpload.ts (4.1 KB)
+│   │   ├── communicationService.js (2.3 KB)
+│   │   └── socketClient.js (2.3 KB)
+│   ├── store/
+│   │   └── marketplaceCategoryContext.tsx (6.0 KB)
+│   ├── styles/
+│   │   ├── globals.css (1.0 KB)
+│   │   └── reviews.css (11.7 KB)
+│   ├── types/
+│   │   ├── account.ts (1.2 KB)
+│   │   ├── global.d.ts (0.1 KB)
+│   │   ├── product.ts (1.0 KB)
+│   │   ├── provider.ts (2.0 KB)
+│   │   ├── service.ts (1.0 KB)
+│   │   └── shop.ts (1.8 KB)
+│   └── utils/
+│       ├── detailRoutes.ts (0.4 KB)
+│       ├── imageSource.ts (2.9 KB)
+│       └── navbarCategoryFilter.ts (6.8 KB)
+├── eslint.config.mjs (0.5 KB)
+├── next-env.d.ts (0.3 KB)
+├── next.config.ts (0.6 KB)
+├── package-lock.json (227.0 KB)
+├── package.json (0.7 KB)
+├── postcss.config.mjs (0.1 KB)
+├── README.md (1.4 KB)
+├── tsconfig.json (0.7 KB)
+└── tsconfig.tsbuildinfo (139.8 KB)

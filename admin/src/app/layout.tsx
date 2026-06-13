@@ -3,8 +3,8 @@ import './globals.css';
 import AppShell from '@/components/AppShell';
 
 export const metadata: Metadata = {
-  title: 'King Admin | OpenTrade',
-  description: 'Super Control Center for OpenTrade',
+  title: 'King Admin | openatrade',
+  description: 'Super Control Center for openatrade',
 };
 
 export default function RootLayout({

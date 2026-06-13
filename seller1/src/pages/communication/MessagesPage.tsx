@@ -799,7 +799,7 @@ const MessagesPage: React.FC = () => {
       const resourceType = file.type.startsWith('image/') ? 'image' : 'raw';
       const uploaded = await uploadFileDirectToCloudinary({
         file,
-        folder: 'opentrade/messages',
+        folder: 'openatrade/messages',
         resourceType,
         onProgress: setUploadProgress
       }) as CloudinaryResponse;

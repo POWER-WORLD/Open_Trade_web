@@ -66,7 +66,7 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
           <Input
             value={photoUrl}
             onChange={(event) => setPhotoUrl(event.target.value)}
-            placeholder="https://cdn.opentrade/proof.jpg"
+            placeholder="https://cdn.openatrade/proof.jpg"
             className="mt-2"
           />
         </div>

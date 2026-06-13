@@ -1,5 +1,5 @@
-export const SESSION_COOKIE = "opentrade_session";
-export const ROLE_COOKIE = "opentrade_role";
+export const SESSION_COOKIE = "openatrade_session";
+export const ROLE_COOKIE = "openatrade_role";
 
 export interface SessionCookies {
   token: string;

@@ -6,10 +6,14 @@ import { ResponseAlertViewport } from "@/components/ui/ResponseAlert";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import "@/styles/globals.css";
 import "@/styles/reviews.css";
+import { IMAGES } from "@/constants/images";
 
 export const metadata: Metadata = {
-  title: "OpenTrade Buyer",
-  description: "OpenTrade buyer storefront frontend",
+  title: "openatrade Buyer",
+  description: "openatrade buyer storefront frontend",
+  icons: {
+    icon: IMAGES.FAVICON_ICO,
+  },
 };
 
 export const viewport: Viewport = {
@@ -73,7 +77,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         </Script>
         <Script id="global-image-fallback" strategy="beforeInteractive">
           {`(() => {
-            const FALLBACK_SRC = "/images/image_not_available.png";
+            const FALLBACK_SRC = "${IMAGES.IMAGE_NOT_AVAILABLE}";
             const FALLBACK_FLAG = "data-fallback-applied";
 
             const applyFallback = (img) => {

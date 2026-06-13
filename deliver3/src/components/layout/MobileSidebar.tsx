@@ -41,7 +41,7 @@ export default function MobileSidebar({ open, onClose, role, roleLabel, navItems
       <div className="relative h-full w-80 max-w-[80%] bg-[color:var(--color-ops-900)] p-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-slate-400">OpenTrade</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-slate-400">openatrade</p>
             <h2 className="text-lg font-semibold text-slate-100">Ops Console</h2>
           </div>
           <button

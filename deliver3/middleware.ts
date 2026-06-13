@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-const ROLE_COOKIE = "opentrade_role";
-const SESSION_COOKIE = "opentrade_session";
+const ROLE_COOKIE = "openatrade_role";
+const SESSION_COOKIE = "openatrade_session";
 
 function dashboardForRole(role: string | undefined) {
   if (role === "delivery-agent") {

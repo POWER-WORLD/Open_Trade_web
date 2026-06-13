@@ -1,5 +1,5 @@
 /**
- * OPENTRADE ADMIN DELIVERY AGENT MANAGEMENT SYSTEM
+ * openatrade ADMIN DELIVERY AGENT MANAGEMENT SYSTEM
  * Complete Implementation Guide & Architecture Documentation
  * 
  * Last Updated: 2026-05-13

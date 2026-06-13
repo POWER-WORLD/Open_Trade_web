@@ -81,7 +81,7 @@ function getDeliveryOrderById(orderId: string): DeliveryOrderDetail | undefined 
     ...summary,
     sellerId: "SELLER-001",
     shopId: "SHOP-001",
-    sellerName: "OpenTrade Seller",
+    sellerName: "openatrade Seller",
     sellerPhone: "+91-9000000000",
     items: [
       {

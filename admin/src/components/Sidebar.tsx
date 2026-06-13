@@ -77,7 +77,7 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIs
             <Store className="w-3.5 h-3.5 text-white" />
           </div>
           <span className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400 tracking-tight">
-            OpenTrade
+            openatrade
           </span>
         </div>
         {setIsOpen && (

@@ -37,7 +37,7 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick }) => {
                 <span className="text-white font-bold text-lg">O</span>
               </div>
               <span className="text-xl font-bold text-gray-900 hidden sm:block">
-                Opentrade
+                openatrade
               </span>
             </Link>
           </div>

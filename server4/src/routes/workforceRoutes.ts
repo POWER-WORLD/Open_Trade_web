@@ -931,7 +931,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
 
   const workerCount = await (prisma as any)[prismaModel].count();
   const employeeId = nextId(rolePrefix, workerCount);
-  const tempPassword = String(body.password || body.tempPassword || 'OpenTrade@123');
+  const tempPassword = String(body.password || body.tempPassword || 'openatrade@123');
   const hashedPassword = hashPassword(tempPassword);
 
   if (prismaModel === 'deliveryAgent') {

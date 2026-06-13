@@ -351,7 +351,7 @@ All success responses use this envelope:
           "serviceGuarantee": "Quality assurance with service revisit if needed."
         },
         "social": {
-          "website": "https://opentrade.com/provider/shp_..."
+          "website": "https://openatrade.com/provider/shp_..."
         },
         "badges": ["verified"],
         "sellerId": "SEL_..."

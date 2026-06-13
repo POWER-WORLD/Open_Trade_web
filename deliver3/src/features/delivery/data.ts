@@ -29,7 +29,7 @@ export const deliveryTasks: OpsTask[] = [
     status: "en_route",
     priority: "medium",
     dueAt: "2026-05-12T13:15:00Z",
-    customerName: "OpenTrade Retail",
+    customerName: "openatrade Retail",
     role: "delivery-agent",
     location: {
       label: "Westline Warehouse",

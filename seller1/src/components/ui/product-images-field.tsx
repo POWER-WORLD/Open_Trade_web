@@ -24,7 +24,7 @@ export const ProductImagesField: FC<{
   maxBytes = MAX_IMAGE_BYTES,
   className
 }) => {
-  const fallbackFolder = /service/i.test(label) ? 'opentrade/services' : 'opentrade/products';
+  const fallbackFolder = /service/i.test(label) ? 'openatrade/services' : 'openatrade/products';
 
   return (
     <FileUploadField

@@ -1,7 +1,7 @@
 ***************************************************************************
-Opentrade Platform – System Overview
+openatrade Platform – System Overview
 ***************************************************************************
-Opentrade is a multi-role marketplace ecosystem designed to support both goods (products) and services, inspired by real-world platforms like Amazon, UrbanClap, and Alibaba.
+openatrade is a multi-role marketplace ecosystem designed to support both goods (products) and services, inspired by real-world platforms like Amazon, UrbanClap, and Alibaba.
 
 The platform is divided into four independent but interconnected systems, each with its own frontend and backend:
 

@@ -1,5 +1,5 @@
 /**
- * OPENTRADE ADMIN DELIVERY AGENT MANAGEMENT SYSTEM
+ * openatrade ADMIN DELIVERY AGENT MANAGEMENT SYSTEM
  * Implementation Summary & File Manifest
  * 
  * Date Completed: 2026-05-13

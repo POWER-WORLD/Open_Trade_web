@@ -3,9 +3,9 @@ import { pgPool } from '../config/postgres.js';
 const schemaSql = `
 -- Modular Monolith physical model
 -- Target extraction:
---   identity schema  -> opentrade_auth_db
---   account schema   -> opentrade_account_db
---   catalog schema   -> opentrade_catalog_db
+--   identity schema  -> openatrade_auth_db
+--   account schema   -> openatrade_account_db
+--   catalog schema   -> openatrade_catalog_db
 
 CREATE SCHEMA IF NOT EXISTS identity;
 CREATE SCHEMA IF NOT EXISTS account;
@@ -71,7 +71,7 @@ END;
 $$;
 
 -- ============================================================
--- 1) Identity Module (opentrade_auth_db)
+-- 1) Identity Module (openatrade_auth_db)
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS identity.users (
@@ -171,7 +171,7 @@ CREATE INDEX IF NOT EXISTS idx_seller_users_phone ON seller_users(phone);
 CREATE INDEX IF NOT EXISTS idx_seller_users_seller_id ON seller_users(seller_id);
 
 -- ============================================================
--- 2) Account Module (opentrade_account_db)
+-- 2) Account Module (openatrade_account_db)
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS account.seller_profiles (
@@ -258,7 +258,7 @@ CREATE INDEX IF NOT EXISTS idx_account_business_documents_status ON account.busi
 CREATE INDEX IF NOT EXISTS idx_account_profile_social_links_profile_id ON account.profile_social_links(profile_id);
 
 -- ============================================================
--- 3) Catalog Module (opentrade_catalog_db)
+-- 3) Catalog Module (openatrade_catalog_db)
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS catalog.service_categories (

@@ -10,7 +10,7 @@ export default function AuthLayout({ children }: Readonly<{ children: ReactNode 
       <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-7 lg:flex-row lg:items-stretch lg:gap-10">
         <section className="hidden lg:flex lg:w-[48%] lg:flex-col lg:justify-between lg:rounded-3xl lg:border lg:border-slate-200/70 lg:bg-white/75 lg:p-8 lg:shadow-xl lg:backdrop-blur">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">OpenTrade Buyer</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">openatrade Buyer</p>
             <h1 className="mt-3 text-4xl font-bold leading-tight text-slate-900">Welcome back to your marketplace.</h1>
             <p className="mt-4 max-w-md text-sm text-slate-600">
               Discover trusted shops, premium products, and top-rated service providers in one buyer-first experience.
@@ -36,7 +36,7 @@ export default function AuthLayout({ children }: Readonly<{ children: ReactNode 
         <section className="w-full lg:flex-1">
           <div className="mb-4 flex items-center justify-between">
             <Link href="/" className="text-2xl font-extrabold text-primary transition hover:text-primary-dark">
-              opentrade
+              openatrade
             </Link>
             <Link
               href="/"

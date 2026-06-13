@@ -6,13 +6,13 @@ MONGO_SELLER_DATABASE_URL=mongodb+srv://username_2:Jl0THgbgKwc6E6fT@cluster0.lwf
 
 
 
-OpenTrade Complete Endpoints, Databases, and Collections Guide
+openatrade Complete Endpoints, Databases, and Collections Guide
 Version 1.0
 Date 2026-04-11
 Source of truth server1 backend codebase
 
 Purpose
-This document provides a complete and practical reference for another website or consumer system to fetch OpenTrade seller-side data correctly.
+This document provides a complete and practical reference for another website or consumer system to fetch openatrade seller-side data correctly.
 It covers all available backend endpoints, authentication behavior, PostgreSQL tables, MongoDB collections, entity relationships, and recommended data access patterns.
 
 Important implementation note

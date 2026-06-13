@@ -21,7 +21,7 @@ type CloudinaryConfig = {
 };
 
 const DEFAULT_CLOUDINARY_CLOUD_NAME = 'dkq2c6upe';
-const DEFAULT_CLOUDINARY_UPLOAD_PRESET = 'opentrade_upload';
+const DEFAULT_CLOUDINARY_UPLOAD_PRESET = 'openatrade_upload';
 
 function resolveCloudinaryConfig(): CloudinaryConfig {
   const cloudName =

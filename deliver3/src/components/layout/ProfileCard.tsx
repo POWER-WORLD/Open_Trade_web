@@ -17,7 +17,7 @@ export default function ProfileCard({ role }: { role: OpsRole }) {
       <div className="mt-4 space-y-2 text-xs text-slate-400">
         <div className="flex items-center gap-2">
           <Mail className="h-3.5 w-3.5" />
-          <span>{profile ? `${profile.employeeId.toLowerCase()}@opentrade` : "ops@opentrade"}</span>
+          <span>{profile ? `${profile.employeeId.toLowerCase()}@openatrade` : "ops@openatrade"}</span>
         </div>
         <div className="flex items-center gap-2">
           <Phone className="h-3.5 w-3.5" />

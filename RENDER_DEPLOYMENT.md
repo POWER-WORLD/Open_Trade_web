@@ -23,7 +23,7 @@ Render provides a fully managed PostgreSQL database that connects natively to th
 
 1. Go to your **Render Dashboard** and click **New** > **PostgreSQL**.
 2. Fill in the details:
-   - **Name**: `opentrade-db`
+   - **Name**: `openatrade-db`
    - **Database Name**: `neondb` (or any name you prefer)
    - **User**: `neondb_owner` (or any user you prefer)
    - **Region**: Select the same region where you plan to host your frontend/backend (for lower latency).
@@ -39,7 +39,7 @@ We will deploy the backend as a Render **Web Service**.
 1. In your Render Dashboard, click **New** > **Web Service**.
 2. Connect your GitHub repository containing the codebase.
 3. In the Web Service configuration, set the following:
-   - **Name**: `opentrade-backend`
+   - **Name**: `openatrade-backend`
    - **Root Directory**: `server2`
    - **Runtime**: `Node`
    - **Build Command**: `npm install && npx prisma generate && npm run build`
@@ -54,10 +54,10 @@ We will deploy the backend as a Render **Web Service**.
 | `MONGO_DATABASE_NAME` | `messages` | Database name for MongoDB. |
 | `JWT_SECRET` | *(Enter a secure random 32-character string)* | Secret for signing JWT authentication tokens. |
 | `JWT_REFRESH_SECRET` | *(Enter another secure random 32-character string)* | Secret for signing JWT refresh tokens. |
-| `CORS_ORIGIN` | *(Your Frontend URL, e.g. `https://opentrade-frontend.onrender.com`)* | Specifies which domain is allowed to connect. |
+| `CORS_ORIGIN` | *(Your Frontend URL, e.g. `https://openatrade-frontend.onrender.com`)* | Specifies which domain is allowed to connect. |
 
 5. Click **Create Web Service**. Render will build the service, automatically sync your Prisma schema to your PostgreSQL database, and start the app on port `5002` (or the dynamic port Render allocates).
-6. Copy the generated Web Service URL (e.g. `https://opentrade-backend.onrender.com`).
+6. Copy the generated Web Service URL (e.g. `https://openatrade-backend.onrender.com`).
 
 ---
 
@@ -68,7 +68,7 @@ We will deploy the frontend as another Render **Web Service** (or Static Site if
 1. In your Render Dashboard, click **New** > **Web Service**.
 2. Connect the same GitHub repository.
 3. In the Web Service configuration, set the following:
-   - **Name**: `opentrade-frontend`
+   - **Name**: `openatrade-frontend`
    - **Root Directory**: `buyer2`
    - **Runtime**: `Node`
    - **Build Command**: `npm run build`
@@ -78,8 +78,8 @@ We will deploy the frontend as another Render **Web Service** (or Static Site if
 | Variable | Value | Description |
 | :--- | :--- | :--- |
 | `PORT` | `3000` | Port for the Next.js server to run on. |
-| `NEXT_PUBLIC_API_BASE_URL` | `https://opentrade-backend.onrender.com/api` | The backend API URL (use your backend URL from Step 2). |
-| `NEXT_PUBLIC_API_ORIGIN` | `https://opentrade-backend.onrender.com` | The backend origin (no `/api` suffix) for socket connection. |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://openatrade-backend.onrender.com/api` | The backend API URL (use your backend URL from Step 2). |
+| `NEXT_PUBLIC_API_ORIGIN` | `https://openatrade-backend.onrender.com` | The backend origin (no `/api` suffix) for socket connection. |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | *(Your Cloudinary Cloud Name)* | Cloudinary cloud name for media uploads. |
 | `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | *(Your Cloudinary Upload Preset)* | Upload preset for uploading photos/videos. |
 

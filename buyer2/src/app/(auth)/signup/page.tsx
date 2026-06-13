@@ -60,7 +60,7 @@ export default function SignupPage() {
     <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
       <div className="rounded-2xl bg-dark-secondary p-4 text-white sm:p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">New Buyer Account</p>
-        <h1 className="mt-2 text-2xl font-bold">Create Your OpenTrade Profile</h1>
+        <h1 className="mt-2 text-2xl font-bold">Create Your openatrade Profile</h1>
         <p className="mt-1 text-sm text-slate-200">Set up your buyer account to track orders, save shops, and unlock personalized deals.</p>
       </div>
 
@@ -175,7 +175,7 @@ export default function SignupPage() {
             className="mt-0.5 h-4 w-4 rounded accent-primary"
           />
           <span>
-            I agree to OpenTrade terms and privacy policy, and I want updates about new deals and marketplace offers.
+            I agree to openatrade terms and privacy policy, and I want updates about new deals and marketplace offers.
           </span>
         </label>
 
