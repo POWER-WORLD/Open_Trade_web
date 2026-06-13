@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { createClient } from 'redis';
 import { env } from '../../config/env.js';
+import { isOriginAllowed } from '../../shared/utils/corsHelper.js';
 import { TokenService } from '../identity/services/tokenService.js';
 import { CommunicationService } from './communication.service.js';
 
@@ -147,7 +148,7 @@ export const initializeCommunicationSocket = async (httpServer) => {
     path: env.socketPath,
     cors: {
       origin: (origin, callback) => {
-        if (!origin || env.allowedOrigins.includes(origin)) {
+        if (!origin || isOriginAllowed(origin, env.allowedOrigins)) {
           return callback(null, true);
         }
 

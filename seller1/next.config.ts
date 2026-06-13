@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   },
   // Update this line below:
   skipProxyUrlNormalize: true, 
+  turbopack: {
+    resolveAlias: {
+      'react-hot-toast': './src/lib/react-hot-toast-compat.ts',
+    },
+  },
   webpack: (config) => {
     config.resolve ??= {};
     config.resolve.alias = {
