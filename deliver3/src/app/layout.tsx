@@ -16,7 +16,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "openatrade Ops",
+  title: "openatrade Agent",
   description: "Operational execution platform for delivery and service teams."
 };
 

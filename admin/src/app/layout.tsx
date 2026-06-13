@@ -3,7 +3,7 @@ import './globals.css';
 import AppShell from '@/components/AppShell';
 
 export const metadata: Metadata = {
-  title: 'King Admin | openatrade',
+  title: 'openatrade Admin',
   description: 'Super Control Center for openatrade',
 };
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import '../index.css';
 
 export const metadata = {
-  title: 'Seller Portal',
+  title: 'openatrade Seller',
   description: 'Seller management frontend',
 };
 
