@@ -5,6 +5,9 @@ import '../index.css';
 export const metadata = {
   title: 'openatrade Seller',
   description: 'Seller management frontend',
+  icons: {
+    icon: '/favicon.ico',
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

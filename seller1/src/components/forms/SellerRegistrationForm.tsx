@@ -66,9 +66,47 @@ const getBackendMessage = (error: BackendError | unknown): string => {
   return err?.message || 'Registration failed';
 };
 
+const FAMOUS_EMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'yahoo.com',
+  'ymail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'aol.com',
+  'zoho.com',
+  'zoho.in',
+  'proton.me',
+  'protonmail.com',
+  'protonmail.ch',
+  'yandex.com',
+  'yandex.ru',
+  'mail.com',
+  'gmx.com',
+  'gmx.net',
+  'rediffmail.com',
+  'fastmail.com',
+  'hushmail.com'
+]);
+
 const registrationSchema = z.object({
   fullName: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Invalid email address'),
+  email: z
+    .string()
+    .email('Invalid email address')
+    .refine(
+      (val) => {
+        const domain = val.split('@')[1]?.toLowerCase().trim();
+        return FAMOUS_EMAIL_DOMAINS.has(domain);
+      },
+      {
+        message: 'Only famous email providers (e.g. Gmail, Yahoo, Outlook) are allowed. Temporary domains are not permitted.'
+      }
+    ),
   phone: z
     .string()
     .trim()
@@ -116,6 +154,11 @@ export const SellerRegistrationForm: React.FC = () => {
       subcategories: []
     }
   });
+
+  React.useEffect(() => {
+    register('categories');
+    register('subcategories');
+  }, [register]);
 
   const password = watch('password', '');
   const spaceType = watch('spaceType') as 'goods' | 'services' | 'hybrid_seller' | undefined;
@@ -252,9 +295,7 @@ export const SellerRegistrationForm: React.FC = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <input type="hidden" {...register('categories')} />
-      <input type="hidden" {...register('subcategories')} />
+    <form onSubmit={handleSubmit(onSubmit, (err) => console.log('Registration Validation Errors:', err))} className="space-y-6">
 
       <div className="flex items-center justify-between mb-8">
         {[1, 2, 3, 4, 5].map((s) => (

@@ -10,7 +10,7 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, currentUser } = useAuth();
 
   if (loading) {
     return (
@@ -22,6 +22,20 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   if (!isAuthenticated) {
     return <Navigate to="/seller/login" replace />;
+  }
+
+  const isVerified = currentUser?.email_verified || currentUser?.phone_verified;
+  if (!isVerified) {
+    return (
+      <Navigate
+        to="/seller/verify"
+        state={{
+          email: currentUser?.email,
+          phone: currentUser?.phone
+        }}
+        replace
+      />
+    );
   }
 
   return <>{children}</>;

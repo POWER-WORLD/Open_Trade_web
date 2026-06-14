@@ -201,6 +201,8 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     subscription_tier: seller.subscription_tier || 'basic',
     feature_toggles: seller.feature_toggles || [],
     verification_status: seller.verification_status || 'approved',
+    email_verified: seller.email_verified ?? seller.emailVerified ?? false,
+    phone_verified: seller.phone_verified ?? seller.phoneVerified ?? false,
     business_info: {
       ...(seller.business_info || {}),
       business_name: seller.business_info?.business_name || (seller.spaceName as string) || (seller.space_name as string) || '',
@@ -218,6 +220,8 @@ interface ProfileResponse {
     dateOfBirth?: string;
     emailAddress?: string;
     phoneNumber?: string;
+    emailVerified?: boolean;
+    phoneVerified?: boolean;
     [key: string]: unknown;
   };
 }
@@ -255,6 +259,8 @@ const mapProfileShopToSeller = (
     date_of_birth: profile.dateOfBirth,
     email: profile.emailAddress,
     phone: profile.phoneNumber,
+    email_verified: profile.emailVerified ?? false,
+    phone_verified: profile.phoneVerified ?? false,
     spaceName: shop.spaceName,
     space_type: shop.spaceType as SpaceType,
     categories: normalizedCategories,
@@ -447,17 +453,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const verifyOTP = async (data: Record<string, string>): Promise<Record<string, unknown>> => {
-    const payload = data.emailOtp && data.phoneOtp
-      ? {
-          email: data.email,
-          phone: data.phone,
-          emailOtp: data.emailOtp,
-          phoneOtp: data.phoneOtp
-        }
-      : {
-          otp: data.otp,
-          ...(data.email ? { email: data.email } : { phone: data.phone })
-        };
+    const payload: Record<string, string> = {};
+    if (data.email) payload.email = data.email;
+    if (data.phone) payload.phone = data.phone;
+    if (data.otp) payload.otp = data.otp;
+    if (data.emailOtp) payload.emailOtp = data.emailOtp;
+    if (data.phoneOtp) payload.phoneOtp = data.phoneOtp;
 
     const response = await apiRequest('/api/auth/verify-otp', {
       method: 'POST',

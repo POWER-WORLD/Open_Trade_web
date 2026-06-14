@@ -33,12 +33,12 @@ export const OTPVerification: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   // cast auth context to any to avoid typing issues during incremental migration
-  const { verifyOTP } = useAuth() as any;
+  const { verifyOTP, currentUser } = useAuth() as any;
   const { toast } = useToast();
 
   const state = location.state as LocationState | null;
-  const email = state?.email;
-  const phone = state?.phone;
+  const email = state?.email || currentUser?.email;
+  const phone = state?.phone || currentUser?.phone;
   const verifyBoth = !!email && !!phone;
 
   useEffect(() => {
@@ -51,22 +51,43 @@ export const OTPVerification: React.FC = () => {
   }, [countdown]);
 
   const handleVerify = async () => {
-    if (verifyBoth && (emailOtp.length !== 6 || phoneOtp.length !== 6)) {
-      toast({
-        title: "Invalid OTP",
-        description: "Please enter both 6-digit codes",
-        variant: "destructive"
-      });
-      return;
-    }
+    const hasEmailOtp = emailOtp.trim().length === 6;
+    const hasPhoneOtp = phoneOtp.trim().length === 6;
 
-    if (!verifyBoth && otp.length !== 6) {
-      toast({
-        title: "Invalid OTP",
-        description: "Please enter a 6-digit code",
-        variant: "destructive"
-      });
-      return;
+    if (verifyBoth) {
+      if (!hasEmailOtp && !hasPhoneOtp) {
+        toast({
+          title: "Verification Required",
+          description: "Please enter at least one 6-digit verification code (Email OTP or Phone OTP)",
+          variant: "destructive"
+        });
+        return;
+      }
+      if (emailOtp.trim().length > 0 && emailOtp.trim().length !== 6) {
+        toast({
+          title: "Invalid Email OTP",
+          description: "Email OTP must be a 6-digit code",
+          variant: "destructive"
+        });
+        return;
+      }
+      if (phoneOtp.trim().length > 0 && phoneOtp.trim().length !== 6) {
+        toast({
+          title: "Invalid Phone OTP",
+          description: "Phone OTP must be a 6-digit code",
+          variant: "destructive"
+        });
+        return;
+      }
+    } else {
+      if (otp.length !== 6) {
+        toast({
+          title: "Invalid OTP",
+          description: "Please enter a 6-digit code",
+          variant: "destructive"
+        });
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -74,7 +95,12 @@ export const OTPVerification: React.FC = () => {
       const verifyData: VerifyOTPData = {
         email,
         phone,
-        ...(verifyBoth ? { emailOtp, phoneOtp } : { otp })
+        ...(verifyBoth
+          ? {
+              ...(hasEmailOtp ? { emailOtp } : {}),
+              ...(hasPhoneOtp ? { phoneOtp } : {})
+            }
+          : { otp })
       };
 
       await verifyOTP(verifyData);

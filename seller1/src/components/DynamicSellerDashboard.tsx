@@ -89,10 +89,37 @@ export const DynamicSellerDashboard: React.FC = () => {
                 <CheckCircle className="w-5 h-5 text-green-600" />
                 <span className="text-gray-700">Account Created</span>
               </div>
+              
               <div className="flex items-center gap-3">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-                <span className="text-gray-700">Email Verified</span>
+                {currentUser?.email_verified ? (
+                  <>
+                    <CheckCircle className="w-5 h-5 text-green-600" />
+                    <span className="text-gray-700">Email Verified</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="w-5 h-5 text-yellow-600" />
+                    <span className="text-slate-500">Email Verification (Pending)</span>
+                  </>
+                )}
               </div>
+
+              {currentUser?.phone && (
+                <div className="flex items-center gap-3">
+                  {currentUser?.phone_verified ? (
+                    <>
+                      <CheckCircle className="w-5 h-5 text-green-600" />
+                      <span className="text-gray-700">Mobile Verified</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-5 h-5 text-yellow-600" />
+                      <span className="text-slate-500">Mobile Verification (Pending)</span>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="flex items-center gap-3">
                 <Clock className="w-5 h-5 text-yellow-600" />
                 <span className="text-gray-700">Document Review (In Progress)</span>

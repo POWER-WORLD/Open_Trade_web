@@ -99,9 +99,47 @@ const passwordSchema = z
   .regex(/[0-9]/, 'Password must contain number')
   .regex(/[^A-Za-z0-9]/, 'Password must contain special character');
 
+const FAMOUS_EMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'yahoo.com',
+  'ymail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'aol.com',
+  'zoho.com',
+  'zoho.in',
+  'proton.me',
+  'protonmail.com',
+  'protonmail.ch',
+  'yandex.com',
+  'yandex.ru',
+  'mail.com',
+  'gmx.com',
+  'gmx.net',
+  'rediffmail.com',
+  'fastmail.com',
+  'hushmail.com'
+]);
+
 export const registerSchema = z.object({
   fullName: z.string().min(2),
-  email: z.string().email(),
+  email: z
+    .string()
+    .email()
+    .refine(
+      (val) => {
+        const domain = val.split('@')[1]?.toLowerCase().trim();
+        return FAMOUS_EMAIL_DOMAINS.has(domain);
+      },
+      {
+        message: 'Only famous email providers (e.g. gmail.com, yahoo.com, outlook.com) are allowed. Temporary domains are not permitted.'
+      }
+    ),
   phone: z.preprocess(
     (value) => {
       if (typeof value !== 'string') return value;
@@ -173,14 +211,15 @@ export const verifyRegistrationOtpSchema = z
     phoneOtp: z.string().length(6).optional()
   })
   .superRefine((data, ctx) => {
-    const isSingleFlow = !!data.otp && (!!data.email || !!data.phone);
-    const isDualFlow = !!data.email && !!data.phone && !!data.emailOtp && !!data.phoneOtp;
+    const hasEmailOtp = !!data.emailOtp && !!data.email;
+    const hasPhoneOtp = !!data.phoneOtp && !!data.phone;
+    const hasSingleOtp = !!data.otp && (!!data.email || !!data.phone);
 
-    if (!isSingleFlow && !isDualFlow) {
+    if (!hasEmailOtp && !hasPhoneOtp && !hasSingleOtp) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message:
-          'Provide either (email or phone with otp) OR (email, phone, emailOtp, phoneOtp) for registration verification'
+          'At least one valid verification code (email or phone OTP) must be provided'
       });
     }
   });

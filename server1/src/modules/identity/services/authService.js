@@ -21,6 +21,7 @@ export class AuthService {
     identityRepository,
     otpService,
     tokenService,
+    emailService,
     idGenerator,
     mappers,
     sellerCategorySet,
@@ -29,6 +30,7 @@ export class AuthService {
     this.identityRepository = identityRepository;
     this.otpService = otpService;
     this.tokenService = tokenService;
+    this.emailService = emailService;
     this.idGenerator = idGenerator;
     this.mappers = mappers;
     this.sellerCategorySet = sellerCategorySet;
@@ -104,18 +106,30 @@ export class AuthService {
 
     dispatchSyncEvent('ShopUpdated', shopId);
 
-    const emailOtp = await this.otpService.issueOtp({
+    const emailOtpResult = await this.otpService.issueOtp({
       identifier: email,
       purpose: 'registration_email',
       metadata: { userId }
     });
 
-    const phoneOtp = normalizedPhone
+    // Send the email OTP via Nodemailer
+    await this.emailService.sendVerificationEmail(email, emailOtpResult.code);
+
+    const phoneOtpResult = normalizedPhone
       ? await this.otpService.issueOtp({
           identifier: normalizedPhone,
           purpose: 'registration_phone',
           metadata: { userId }
         })
+      : null;
+
+    // Filter out the raw 'code' property from the returned OTP info to keep the API secure
+    const { code: emailCode, ...emailOtp } = emailOtpResult;
+    const phoneOtp = phoneOtpResult
+      ? (() => {
+          const { code: phoneCode, ...rest } = phoneOtpResult;
+          return rest;
+        })()
       : null;
 
     return {
@@ -172,90 +186,53 @@ export class AuthService {
   async verifyRegistrationOtp(payload) {
     const { email, phone, otp, emailOtp, phoneOtp } = payload;
 
-    if (email && phone && emailOtp && phoneOtp) {
-      const userByEmail = await this.identityRepository.findUserByEmail(email);
-      const userByPhone = await this.identityRepository.findUserByPhone(phone);
-
-      if (!userByEmail || !userByPhone || userByEmail.user_id !== userByPhone.user_id) {
-        throw new AppError(404, 'User not found for provided email/phone');
-      }
-
-      const emailCheck = await this.otpService.verifyOtpCode({
-        identifier: email,
-        purpose: 'registration_email',
-        otp: emailOtp
-      });
-      if (!emailCheck.valid) {
-        throw new AppError(400, `Email OTP ${emailCheck.reason}`);
-      }
-
-      const phoneCheck = await this.otpService.verifyOtpCode({
-        identifier: phone,
-        purpose: 'registration_phone',
-        otp: phoneOtp
-      });
-      if (!phoneCheck.valid) {
-        throw new AppError(400, `Phone OTP ${phoneCheck.reason}`);
-      }
-
-      const updatedUser = await this.identityRepository.setUserVerificationFlags({
-        userId: userByEmail.user_id,
-        emailVerified: true,
-        phoneVerified: true
-      });
-
-      const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
-      const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId);
-      
-      if (shop) {
-        dispatchSyncEvent('ShopUpdated', shop.shop_id);
-      }
-
-      const token = this.tokenService.signAccessToken({
-        user_id: updatedUser.user_id,
-        seller_id: updatedUser.seller_id || shop.seller_id || resolvedSellerId,
-        shop_id: shop.shop_id
-      });
-      const sessionExpiresAt = this.tokenService.getAccessTokenExpiresAt(token);
-
-      return {
-        message: 'Email and phone OTP verified successfully',
-        token,
-        sessionExpiresAt,
-        seller: this.mappers.mapSellerPayload({ user: updatedUser, shop })
-      };
-    }
-
     let user = null;
-    let emailVerified = null;
-    let phoneVerified = null;
-
     if (email) {
-      const check = await this.otpService.verifyOtpCode({ identifier: email, purpose: 'registration_email', otp });
-      if (!check.valid) {
-        throw new AppError(400, check.reason);
-      }
-      const found = await this.identityRepository.findUserByEmail(email);
-      if (found) {
-        user = found;
-        emailVerified = true;
-      }
-    }
-
-    if (phone) {
-      const check = await this.otpService.verifyOtpCode({ identifier: phone, purpose: 'registration_phone', otp });
-      if (!check.valid) {
-        throw new AppError(400, check.reason);
-      }
-      const found = await this.identityRepository.findUserByPhone(phone);
-      if (found) {
-        user = found;
-        phoneVerified = true;
-      }
+      user = await this.identityRepository.findUserByEmail(email);
+    } else if (phone) {
+      user = await this.identityRepository.findUserByPhone(phone);
     }
 
     if (!user) {
       throw new AppError(404, 'User not found for provided email/phone');
+    }
+
+    let emailVerified = null;
+    let phoneVerified = null;
+    let verificationAttempted = false;
+
+    // Verify Email OTP if provided
+    const targetEmailOtp = emailOtp || (email && otp ? otp : null);
+    if (targetEmailOtp) {
+      verificationAttempted = true;
+      const check = await this.otpService.verifyOtpCode({
+        identifier: user.email,
+        purpose: 'registration_email',
+        otp: targetEmailOtp
+      });
+      if (!check.valid) {
+        throw new AppError(400, `Email OTP ${check.reason}`);
+      }
+      emailVerified = true;
+    }
+
+    // Verify Phone OTP if provided
+    const targetPhoneOtp = phoneOtp || (phone && otp && !email ? otp : null);
+    if (targetPhoneOtp && user.phone) {
+      verificationAttempted = true;
+      const check = await this.otpService.verifyOtpCode({
+        identifier: user.phone,
+        purpose: 'registration_phone',
+        otp: targetPhoneOtp
+      });
+      if (!check.valid) {
+        throw new AppError(400, `Phone OTP ${check.reason}`);
+      }
+      phoneVerified = true;
+    }
+
+    if (!verificationAttempted) {
+      throw new AppError(400, 'At least one verification code (email or phone OTP) must be provided');
     }
 
     const updatedUser = await this.identityRepository.setUserVerificationFlags({
@@ -263,6 +240,10 @@ export class AuthService {
       emailVerified,
       phoneVerified
     });
+
+    if (!updatedUser || (!updatedUser.email_verified && !updatedUser.phone_verified)) {
+      throw new AppError(403, 'At least one contact method (email or phone) must be verified');
+    }
 
     const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
     const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId);
@@ -299,7 +280,11 @@ export class AuthService {
         purpose: purpose === 'profile_email_change' ? 'profile_email_change' : 'registration_email'
       });
 
-      return { message: 'OTP resent to email', otp: issued };
+      // Send resent email OTP via Nodemailer
+      await this.emailService.sendVerificationEmail(email, issued.code);
+
+      const { code, ...rest } = issued;
+      return { message: 'OTP resent to email', otp: rest };
     }
 
     const issued = await this.otpService.issueOtp({
@@ -307,7 +292,8 @@ export class AuthService {
       purpose: purpose === 'profile_phone_change' ? 'profile_phone_change' : 'registration_phone'
     });
 
-    return { message: 'OTP resent to phone', otp: issued };
+    const { code, ...rest } = issued;
+    return { message: 'OTP resent to phone', otp: rest };
   }
 
   async requestContactChangeOtp(payload) {
@@ -335,7 +321,13 @@ export class AuthService {
     const purpose = type === 'email' ? 'profile_email_change' : 'profile_phone_change';
     const otp = await this.otpService.issueOtp({ identifier: newValue, purpose, metadata: { userId } });
 
-    return { message: `${type} OTP sent`, otp };
+    // Send change-contact email OTP via Nodemailer
+    if (type === 'email') {
+      await this.emailService.sendVerificationEmail(newValue, otp.code);
+    }
+
+    const { code, ...rest } = otp;
+    return { message: `${type} OTP sent`, otp: rest };
   }
 
   async verifyContactChangeOtp(payload) {
@@ -403,9 +395,13 @@ export class AuthService {
       metadata: { userId: user.user_id }
     });
 
+    // Send forgot password email via Nodemailer
+    await this.emailService.sendVerificationEmail(email, otp.code);
+
+    const { code, ...rest } = otp;
     return {
       message: 'OTP sent to email',
-      otp
+      otp: rest
     };
   }
 

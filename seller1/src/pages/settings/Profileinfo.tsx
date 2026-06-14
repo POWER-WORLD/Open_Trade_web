@@ -96,6 +96,21 @@ interface ProfileFormData {
   personalSocialMediaLinks: SocialMediaLink[];
 }
 
+const VerificationBadge = ({ verified }: { verified?: boolean }) => {
+  if (verified) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700 ring-1 ring-inset ring-green-600/20">
+        <CheckCircle2 className="w-3 h-3" /> Verified
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/20">
+      <AlertCircle className="w-3 h-3" /> Unverified
+    </span>
+  );
+};
+
 const Profileinfo: React.FC = () => {
   const { token, setCurrentUserData } = useAuth();
   const { toast } = useToast();
@@ -127,25 +142,33 @@ const Profileinfo: React.FC = () => {
   const [profilePhotoPreview, setProfilePhotoPreview] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
-  // Email OTP verification
+  // Email OTP verification state
   const [originalEmail, setOriginalEmail] = useState('');
   const [emailVerified, setEmailVerified] = useState(true);
-  const [emailOtpModalOpen, setEmailOtpModalOpen] = useState(false);
-  const [emailOtpValue, setEmailOtpValue] = useState('');
-  const [emailOtpError, setEmailOtpError] = useState('');
-  const [emailOtpSubmitting, setEmailOtpSubmitting] = useState(false);
-  const [emailOtpCountdown, setEmailOtpCountdown] = useState(0);
-  const [emailOtpCanResend, setEmailOtpCanResend] = useState(false);
 
-  // Phone OTP verification
+  // Phone OTP verification state
   const [originalPhone, setOriginalPhone] = useState('');
   const [phoneVerified, setPhoneVerified] = useState(true);
-  const [phoneOtpModalOpen, setPhoneOtpModalOpen] = useState(false);
-  const [phoneOtpValue, setPhoneOtpValue] = useState('');
-  const [phoneOtpError, setPhoneOtpError] = useState('');
-  const [phoneOtpSubmitting, setPhoneOtpSubmitting] = useState(false);
-  const [phoneOtpCountdown, setPhoneOtpCountdown] = useState(0);
-  const [phoneOtpCanResend, setPhoneOtpCanResend] = useState(false);
+
+  // Email Update Modal State
+  const [emailUpdateModalOpen, setEmailUpdateModalOpen] = useState(false);
+  const [newEmailVal, setNewEmailVal] = useState('');
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailUpdateOtp, setEmailUpdateOtp] = useState('');
+  const [emailUpdateOtpError, setEmailUpdateOtpError] = useState('');
+  const [emailUpdateSubmitting, setEmailUpdateSubmitting] = useState(false);
+  const [emailUpdateCountdown, setEmailUpdateCountdown] = useState(0);
+  const [emailUpdateCanResend, setEmailUpdateCanResend] = useState(false);
+
+  // Phone Update Modal State
+  const [phoneUpdateModalOpen, setPhoneUpdateModalOpen] = useState(false);
+  const [newPhoneVal, setNewPhoneVal] = useState('');
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneUpdateOtp, setPhoneUpdateOtp] = useState('');
+  const [phoneUpdateOtpError, setPhoneUpdateOtpError] = useState('');
+  const [phoneUpdateSubmitting, setPhoneUpdateSubmitting] = useState(false);
+  const [phoneUpdateCountdown, setPhoneUpdateCountdown] = useState(0);
+  const [phoneUpdateCanResend, setPhoneUpdateCanResend] = useState(false);
 
   const setField = (field: keyof ProfileFormData) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const value = (event.target as HTMLInputElement).type === 'checkbox' ? (event.target as HTMLInputElement).checked : event.target.value;
@@ -155,29 +178,29 @@ const Profileinfo: React.FC = () => {
     }
   };
 
-  // Email OTP countdown effect
+  // Email update countdown timer effect
   useEffect(() => {
-    if (emailOtpCountdown <= 0) {
-      setEmailOtpCanResend(true);
+    if (emailUpdateCountdown <= 0) {
+      setEmailUpdateCanResend(true);
       return;
     }
     const timer = setInterval(() => {
-      setEmailOtpCountdown((prev) => prev - 1);
+      setEmailUpdateCountdown((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [emailOtpCountdown]);
+  }, [emailUpdateCountdown]);
 
-  // Phone OTP countdown effect
+  // Phone update countdown timer effect
   useEffect(() => {
-    if (phoneOtpCountdown <= 0) {
-      setPhoneOtpCanResend(true);
+    if (phoneUpdateCountdown <= 0) {
+      setPhoneUpdateCanResend(true);
       return;
     }
     const timer = setInterval(() => {
-      setPhoneOtpCountdown((prev) => prev - 1);
+      setPhoneUpdateCountdown((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [phoneOtpCountdown]);
+  }, [phoneUpdateCountdown]);
 
   // Warn user about unsaved changes
   useEffect(() => {
@@ -299,8 +322,6 @@ const Profileinfo: React.FC = () => {
     // Validation
     const errors: Record<string, string> = {};
     if (!formData.fullName.trim()) errors.fullName = 'Full name is required';
-    if (formData.emailAddress && !isValidEmail(formData.emailAddress)) errors.emailAddress = 'Invalid email address';
-    if (formData.phoneNumber && !isValidPhone(formData.phoneNumber)) errors.phoneNumber = 'Invalid phone number';
     
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors);
@@ -311,29 +332,11 @@ const Profileinfo: React.FC = () => {
     try {
       setSavingSections((prev) => ({ ...prev, personal: true }));
       
-      // Check if email changed and needs verification
-      if (formData.emailAddress !== originalEmail && !emailVerified) {
-        setEmailOtpModalOpen(true);
-        setEmailOtpCountdown(60);
-        setEmailOtpCanResend(false);
-        return;
-      }
-
-      // Check if phone changed and needs verification
-      if (formData.phoneNumber !== originalPhone && !phoneVerified) {
-        setPhoneOtpModalOpen(true);
-        setPhoneOtpCountdown(60);
-        setPhoneOtpCanResend(false);
-        return;
-      }
-
       await apiRequest('/api/profile/me', {
         method: 'PUT',
         token,
         body: {
           fullName: formData.fullName,
-          emailAddress: formData.emailAddress,
-          phoneNumber: formData.phoneNumber,
           dateOfBirth: formData.dateOfBirth,
           gender: formData.gender,
           nationality: formData.nationality,
@@ -416,89 +419,147 @@ const Profileinfo: React.FC = () => {
     }
   };
 
-  const handleVerifyEmailOtp = async () => {
-    if (!token || emailOtpValue.length !== 6) {
-      setEmailOtpError('Please enter a valid 6-digit OTP');
+  // Email Update Handlers
+  const handleRequestEmailOtp = async (emailToVerify?: string | React.MouseEvent) => {
+    const targetEmail = typeof emailToVerify === 'string' ? emailToVerify : newEmailVal.trim();
+    if (!targetEmail || !isValidEmail(targetEmail)) {
+      setEmailUpdateOtpError('Please enter a valid email address');
       return;
     }
+
     try {
-      setEmailOtpSubmitting(true);
-      await apiRequest('/api/auth/verify-otp', {
+      setEmailUpdateSubmitting(true);
+      setEmailUpdateOtpError('');
+      await apiRequest('/api/auth/request-contact-change-otp', {
         method: 'POST',
         token,
-        body: { email: formData.emailAddress, otp: emailOtpValue }
+        body: { type: 'email', newValue: targetEmail }
       });
+      setEmailOtpSent(true);
+      setEmailUpdateCountdown(60);
+      setEmailUpdateCanResend(false);
+      setEmailUpdateOtp('');
+      toast({ title: 'OTP Sent', description: `A verification code has been sent to ${targetEmail}` });
+    } catch (error) {
+      setEmailUpdateOtpError(error instanceof Error ? error.message : 'Failed to send OTP');
+    } finally {
+      setEmailUpdateSubmitting(false);
+    }
+  };
+
+  const startVerifyCurrentEmail = () => {
+    if (!originalEmail) return;
+    setNewEmailVal(originalEmail);
+    setEmailOtpSent(false);
+    setEmailUpdateOtp('');
+    setEmailUpdateOtpError('');
+    setEmailUpdateModalOpen(true);
+    handleRequestEmailOtp(originalEmail);
+  };
+
+  const handleVerifyEmailUpdate = async () => {
+    if (emailUpdateOtp.length !== 6) {
+      setEmailUpdateOtpError('Please enter a 6-digit OTP');
+      return;
+    }
+
+    try {
+      setEmailUpdateSubmitting(true);
+      setEmailUpdateOtpError('');
+      const response = await apiRequest('/api/auth/verify-contact-change-otp', {
+        method: 'POST',
+        token,
+        body: { type: 'email', newValue: newEmailVal.trim(), otp: emailUpdateOtp }
+      }) as { seller?: any };
+
+      if (response?.seller) {
+        setCurrentUserData(response.seller);
+      }
+
+      setOriginalEmail(newEmailVal.trim());
+      setFormData((prev) => ({ ...prev, emailAddress: newEmailVal.trim() }));
       setEmailVerified(true);
-      setEmailOtpModalOpen(false);
-      setEmailOtpValue('');
-      toast({ title: 'Verified', description: 'Email verified successfully' });
-      // Now save the personal data
-      await handleSavePersonal();
+      setEmailUpdateModalOpen(false);
+      setNewEmailVal('');
+      setEmailOtpSent(false);
+      setEmailUpdateOtp('');
+      toast({ title: 'Email Updated', description: 'Your email address has been updated successfully' });
     } catch (error) {
-      setEmailOtpError((error as Error).message);
+      setEmailUpdateOtpError(error instanceof Error ? error.message : 'Verification failed');
     } finally {
-      setEmailOtpSubmitting(false);
+      setEmailUpdateSubmitting(false);
     }
   };
 
-  const handleVerifyPhoneOtp = async () => {
-    if (!token || phoneOtpValue.length !== 6) {
-      setPhoneOtpError('Please enter a valid 6-digit OTP');
+  // Phone Update Handlers
+  const handleRequestPhoneOtp = async (phoneToVerify?: string | React.MouseEvent) => {
+    const targetPhone = typeof phoneToVerify === 'string' ? phoneToVerify : newPhoneVal.trim();
+    if (!targetPhone || !isValidPhone(targetPhone)) {
+      setPhoneUpdateOtpError('Please enter a valid phone number (at least 10 digits)');
       return;
     }
+
     try {
-      setPhoneOtpSubmitting(true);
-      await apiRequest('/api/auth/verify-otp', {
+      setPhoneUpdateSubmitting(true);
+      setPhoneUpdateOtpError('');
+      await apiRequest('/api/auth/request-contact-change-otp', {
         method: 'POST',
         token,
-        body: { phone: formData.phoneNumber, otp: phoneOtpValue }
+        body: { type: 'phone', newValue: targetPhone }
       });
-      setPhoneVerified(true);
-      setPhoneOtpModalOpen(false);
-      setPhoneOtpValue('');
-      toast({ title: 'Verified', description: 'Phone verified successfully' });
-      // Now save the personal data
-      await handleSavePersonal();
+      setPhoneOtpSent(true);
+      setPhoneUpdateCountdown(60);
+      setPhoneUpdateCanResend(false);
+      setPhoneUpdateOtp('');
+      toast({ title: 'OTP Sent', description: `A verification code has been sent to ${targetPhone}` });
     } catch (error) {
-      setPhoneOtpError((error as Error).message);
+      setPhoneUpdateOtpError(error instanceof Error ? error.message : 'Failed to send OTP');
     } finally {
-      setPhoneOtpSubmitting(false);
+      setPhoneUpdateSubmitting(false);
     }
   };
 
-  const handleResendEmailOtp = async () => {
-    if (!token) return;
-    try {
-      await apiRequest('/api/auth/send-otp', {
-        method: 'POST',
-        token,
-        body: { email: formData.emailAddress }
-      });
-      setEmailOtpCountdown(60);
-      setEmailOtpCanResend(false);
-      setEmailOtpValue('');
-      setEmailOtpError('');
-      toast({ title: 'OTP sent', description: 'Check your email for the OTP' });
-    } catch (error) {
-      toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
-    }
+  const startVerifyCurrentPhone = () => {
+    if (!originalPhone) return;
+    setNewPhoneVal(originalPhone);
+    setPhoneOtpSent(false);
+    setPhoneUpdateOtp('');
+    setPhoneUpdateOtpError('');
+    setPhoneUpdateModalOpen(true);
+    handleRequestPhoneOtp(originalPhone);
   };
 
-  const handleResendPhoneOtp = async () => {
-    if (!token) return;
+  const handleVerifyPhoneUpdate = async () => {
+    if (phoneUpdateOtp.length !== 6) {
+      setPhoneUpdateOtpError('Please enter a 6-digit OTP');
+      return;
+    }
+
     try {
-      await apiRequest('/api/auth/send-otp', {
+      setPhoneUpdateSubmitting(true);
+      setPhoneUpdateOtpError('');
+      const response = await apiRequest('/api/auth/verify-contact-change-otp', {
         method: 'POST',
         token,
-        body: { phone: formData.phoneNumber }
-      });
-      setPhoneOtpCountdown(60);
-      setPhoneOtpCanResend(false);
-      setPhoneOtpValue('');
-      setPhoneOtpError('');
-      toast({ title: 'OTP sent', description: 'Check your phone for the OTP' });
+        body: { type: 'phone', newValue: newPhoneVal.trim(), otp: phoneUpdateOtp }
+      }) as { seller?: any };
+
+      if (response?.seller) {
+        setCurrentUserData(response.seller);
+      }
+
+      setOriginalPhone(newPhoneVal.trim());
+      setFormData((prev) => ({ ...prev, phoneNumber: newPhoneVal.trim() }));
+      setPhoneVerified(true);
+      setPhoneUpdateModalOpen(false);
+      setNewPhoneVal('');
+      setPhoneOtpSent(false);
+      setPhoneUpdateOtp('');
+      toast({ title: 'Phone Updated', description: 'Your phone number has been updated successfully' });
     } catch (error) {
-      toast({ title: 'Error', description: (error as Error).message, variant: 'destructive' });
+      setPhoneUpdateOtpError(error instanceof Error ? error.message : 'Verification failed');
+    } finally {
+      setPhoneUpdateSubmitting(false);
     }
   };
 
@@ -635,14 +696,6 @@ const Profileinfo: React.FC = () => {
               <FormInput label="Full Name" value={formData.fullName} onChange={setField('fullName')} disabled={savingSections.personal} />
               {validationErrors.fullName && <p className="text-red-600 text-xs mt-1 flex gap-1 items-center"><AlertCircle className="w-3 h-3" /> {validationErrors.fullName}</p>}
             </div>
-            <div>
-              <FormInput label="Email Address" type="email" value={formData.emailAddress} onChange={setField('emailAddress')} disabled={savingSections.personal} />
-              {validationErrors.emailAddress && <p className="text-red-600 text-xs mt-1 flex gap-1 items-center"><AlertCircle className="w-3 h-3" /> {validationErrors.emailAddress}</p>}
-            </div>
-            <div>
-              <FormInput label="Phone Number" type="tel" value={formData.phoneNumber} onChange={setField('phoneNumber')} disabled={savingSections.personal} />
-              {validationErrors.phoneNumber && <p className="text-red-600 text-xs mt-1 flex gap-1 items-center"><AlertCircle className="w-3 h-3" /> {validationErrors.phoneNumber}</p>}
-            </div>
             <FormInput label="Alternate Contact" type="tel" value={formData.alternateContactNumber} onChange={setField('alternateContactNumber')} disabled={savingSections.personal} />
             <FormInput label="Date of Birth" type="date" value={formData.dateOfBirth} onChange={setField('dateOfBirth')} disabled={savingSections.personal} />
             <FormSelect
@@ -715,6 +768,96 @@ const Profileinfo: React.FC = () => {
                 Reset Changes
               </Button>
             )}
+          </div>
+        </div>
+
+        {/* Contact Details Section */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-6 space-y-4 shadow-sm">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Contact Details</h2>
+            <p className="mt-1 text-sm text-slate-500">Manage your primary email and mobile number used for notifications, security, and logging in.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Email Contact Card */}
+            <div className="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-5 transition-all hover:shadow-sm">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Email Address</span>
+                  <VerificationBadge verified={emailVerified} />
+                </div>
+                <div className="text-base font-medium text-slate-800 break-all">
+                  {originalEmail || 'Not configured'}
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-end gap-2">
+                {!emailVerified && originalEmail && (
+                  <Button
+                    type="button"
+                    onClick={startVerifyCurrentEmail}
+                    className="rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
+                    size="sm"
+                  >
+                    Verify Email
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setNewEmailVal(originalEmail);
+                    setEmailOtpSent(false);
+                    setEmailUpdateOtp('');
+                    setEmailUpdateOtpError('');
+                    setEmailUpdateModalOpen(true);
+                  }}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  Update Email
+                </Button>
+              </div>
+            </div>
+
+            {/* Phone Contact Card */}
+            <div className="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-5 transition-all hover:shadow-sm">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Phone Number</span>
+                  <VerificationBadge verified={phoneVerified} />
+                </div>
+                <div className="text-base font-medium text-slate-800">
+                  {originalPhone || 'Not configured'}
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-end gap-2">
+                {!phoneVerified && originalPhone && (
+                  <Button
+                    type="button"
+                    onClick={startVerifyCurrentPhone}
+                    className="rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
+                    size="sm"
+                  >
+                    Verify Phone
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setNewPhoneVal(originalPhone);
+                    setPhoneOtpSent(false);
+                    setPhoneUpdateOtp('');
+                    setPhoneUpdateOtpError('');
+                    setPhoneUpdateModalOpen(true);
+                  }}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  Update Phone
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -857,65 +1000,231 @@ const Profileinfo: React.FC = () => {
         </div>
 
         {/* Email OTP Verification Modal */}
-        {emailOtpModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)]">
+        {emailUpdateModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)] transition-all">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">Verify Email</h3>
-                <button onClick={() => setEmailOtpModalOpen(false)} className="text-slate-400 transition-colors hover:text-slate-600">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  {emailOtpSent ? 'Verify OTP' : 'Update Email Address'}
+                </h3>
+                <button
+                  onClick={() => setEmailUpdateModalOpen(false)}
+                  disabled={emailUpdateSubmitting}
+                  className="text-slate-400 transition-colors hover:text-slate-600 disabled:opacity-50"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <p className="mb-4 text-sm text-slate-600">Enter the 6-digit OTP sent to {formData.emailAddress}</p>
-              <div className="mb-4">
-                <OTPInput value={emailOtpValue} onChange={setEmailOtpValue} length={6} />
-              </div>
-              {emailOtpError && (
-                <div className="flex gap-2 text-red-600 text-sm mb-4 items-center">
-                  <AlertCircle className="w-4 h-4" />
-                  {emailOtpError}
+
+              {!emailOtpSent ? (
+                <div className="space-y-4">
+                  <p className="text-sm text-slate-500">
+                    Enter your new email address. We will send a 6-digit OTP code to verify this address before saving it.
+                  </p>
+                  <div>
+                    <FormInput
+                      label="New Email Address"
+                      type="email"
+                      placeholder="e.g., name@example.com"
+                      value={newEmailVal}
+                      onChange={(e) => setNewEmailVal(e.target.value)}
+                      disabled={emailUpdateSubmitting}
+                    />
+                    {emailUpdateOtpError && (
+                      <p className="text-red-600 text-xs mt-1.5 flex gap-1 items-center">
+                        <AlertCircle className="w-3.5 h-3.5" /> {emailUpdateOtpError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex justify-end gap-3 pt-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => setEmailUpdateModalOpen(false)}
+                      disabled={emailUpdateSubmitting}
+                      className="rounded-xl"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleRequestEmailOtp}
+                      disabled={emailUpdateSubmitting || !newEmailVal.trim()}
+                      className="rounded-xl bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      {emailUpdateSubmitting ? 'Sending OTP...' : 'Send OTP'}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-xl bg-blue-50/50 border border-blue-100 p-3 text-sm text-blue-700 flex flex-col gap-1">
+                    <span className="font-medium">OTP Code Sent</span>
+                    <span className="text-xs text-blue-600/90 break-all">Sent to: {newEmailVal.trim()}</span>
+                  </div>
+                  
+                  <p className="text-sm text-slate-500">
+                    Please enter the 6-digit OTP verification code.
+                  </p>
+
+                  <div className="flex justify-center py-2">
+                    <OTPInput
+                      value={emailUpdateOtp}
+                      onChange={setEmailUpdateOtp}
+                      length={6}
+                    />
+                  </div>
+
+                  {emailUpdateOtpError && (
+                    <p className="text-red-600 text-xs flex gap-1 items-center justify-center">
+                      <AlertCircle className="w-3.5 h-3.5" /> {emailUpdateOtpError}
+                    </p>
+                  )}
+
+                  <div className="space-y-3 pt-2">
+                    <Button
+                      onClick={handleVerifyEmailUpdate}
+                      disabled={emailUpdateSubmitting || emailUpdateOtp.length !== 6}
+                      className="w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      {emailUpdateSubmitting ? 'Verifying...' : 'Verify & Update Email'}
+                    </Button>
+
+                    <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+                      <button
+                        type="button"
+                        onClick={() => setEmailOtpSent(false)}
+                        disabled={emailUpdateSubmitting}
+                        className="text-blue-600 hover:underline hover:text-blue-700 disabled:opacity-50"
+                      >
+                        Change Email Address
+                      </button>
+                      
+                      <button
+                        type="button"
+                        onClick={handleRequestEmailOtp}
+                        disabled={!emailUpdateCanResend || emailUpdateSubmitting}
+                        className="text-slate-600 font-medium hover:text-slate-900 hover:underline disabled:text-slate-400 disabled:no-underline"
+                      >
+                        {emailUpdateCanResend ? 'Resend OTP' : `Resend in ${emailUpdateCountdown}s`}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
-              <div className="space-y-3">
-                <Button onClick={handleVerifyEmailOtp} disabled={emailOtpSubmitting || emailOtpValue.length !== 6} className="w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800">
-                  {emailOtpSubmitting ? 'Verifying...' : 'Verify'}
-                </Button>
-                <Button onClick={handleResendEmailOtp} disabled={!emailOtpCanResend} variant="outline" className="w-full rounded-xl">
-                  {emailOtpCanResend ? 'Resend OTP' : `Resend in ${emailOtpCountdown}s`}
-                </Button>
-              </div>
             </div>
           </div>
         )}
 
         {/* Phone OTP Verification Modal */}
-        {phoneOtpModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)]">
+        {phoneUpdateModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)] transition-all">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">Verify Phone</h3>
-                <button onClick={() => setPhoneOtpModalOpen(false)} className="text-slate-400 transition-colors hover:text-slate-600">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  {phoneOtpSent ? 'Verify OTP' : 'Update Phone Number'}
+                </h3>
+                <button
+                  onClick={() => setPhoneUpdateModalOpen(false)}
+                  disabled={phoneUpdateSubmitting}
+                  className="text-slate-400 transition-colors hover:text-slate-600 disabled:opacity-50"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <p className="mb-4 text-sm text-slate-600">Enter the 6-digit OTP sent to {formData.phoneNumber}</p>
-              <div className="mb-4">
-                <OTPInput value={phoneOtpValue} onChange={setPhoneOtpValue} length={6} />
-              </div>
-              {phoneOtpError && (
-                <div className="flex gap-2 text-red-600 text-sm mb-4 items-center">
-                  <AlertCircle className="w-4 h-4" />
-                  {phoneOtpError}
+
+              {!phoneOtpSent ? (
+                <div className="space-y-4">
+                  <p className="text-sm text-slate-500">
+                    Enter your new phone number. We will send a 6-digit OTP code to verify this number before saving it.
+                  </p>
+                  <div>
+                    <FormInput
+                      label="New Phone Number"
+                      type="tel"
+                      placeholder="e.g., +1234567890"
+                      value={newPhoneVal}
+                      onChange={(e) => setNewPhoneVal(e.target.value)}
+                      disabled={phoneUpdateSubmitting}
+                    />
+                    {phoneUpdateOtpError && (
+                      <p className="text-red-600 text-xs mt-1.5 flex gap-1 items-center">
+                        <AlertCircle className="w-3.5 h-3.5" /> {phoneUpdateOtpError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex justify-end gap-3 pt-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => setPhoneUpdateModalOpen(false)}
+                      disabled={phoneUpdateSubmitting}
+                      className="rounded-xl"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleRequestPhoneOtp}
+                      disabled={phoneUpdateSubmitting || !newPhoneVal.trim()}
+                      className="rounded-xl bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      {phoneUpdateSubmitting ? 'Sending OTP...' : 'Send OTP'}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-xl bg-blue-50/50 border border-blue-100 p-3 text-sm text-blue-700 flex flex-col gap-1">
+                    <span className="font-medium">OTP Code Sent</span>
+                    <span className="text-xs text-blue-600/90 break-all">Sent to: {newPhoneVal.trim()}</span>
+                  </div>
+                  
+                  <p className="text-sm text-slate-500">
+                    Please enter the 6-digit OTP verification code.
+                  </p>
+
+                  <div className="flex justify-center py-2">
+                    <OTPInput
+                      value={phoneUpdateOtp}
+                      onChange={setPhoneUpdateOtp}
+                      length={6}
+                    />
+                  </div>
+
+                  {phoneUpdateOtpError && (
+                    <p className="text-red-600 text-xs flex gap-1 items-center justify-center">
+                      <AlertCircle className="w-3.5 h-3.5" /> {phoneUpdateOtpError}
+                    </p>
+                  )}
+
+                  <div className="space-y-3 pt-2">
+                    <Button
+                      onClick={handleVerifyPhoneUpdate}
+                      disabled={phoneUpdateSubmitting || phoneUpdateOtp.length !== 6}
+                      className="w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800"
+                    >
+                      {phoneUpdateSubmitting ? 'Verifying...' : 'Verify & Update Phone'}
+                    </Button>
+
+                    <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+                      <button
+                        type="button"
+                        onClick={() => setPhoneOtpSent(false)}
+                        disabled={phoneUpdateSubmitting}
+                        className="text-blue-600 hover:underline hover:text-blue-700 disabled:opacity-50"
+                      >
+                        Change Phone Number
+                      </button>
+                      
+                      <button
+                        type="button"
+                        onClick={handleRequestPhoneOtp}
+                        disabled={!phoneUpdateCanResend || phoneUpdateSubmitting}
+                        className="text-slate-600 font-medium hover:text-slate-900 hover:underline disabled:text-slate-400 disabled:no-underline"
+                      >
+                        {phoneUpdateCanResend ? 'Resend OTP' : `Resend in ${phoneUpdateCountdown}s`}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
-              <div className="space-y-3">
-                <Button onClick={handleVerifyPhoneOtp} disabled={phoneOtpSubmitting || phoneOtpValue.length !== 6} className="w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800">
-                  {phoneOtpSubmitting ? 'Verifying...' : 'Verify'}
-                </Button>
-                <Button onClick={handleResendPhoneOtp} disabled={!phoneOtpCanResend} variant="outline" className="w-full rounded-xl">
-                  {phoneOtpCanResend ? 'Resend OTP' : `Resend in ${phoneOtpCountdown}s`}
-                </Button>
-              </div>
             </div>
           </div>
         )}
