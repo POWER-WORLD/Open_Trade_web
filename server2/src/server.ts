@@ -1,3 +1,6 @@
+import dns from 'node:dns';
+dns.setDefaultResultOrder('ipv4first');
+
 import type { Server } from 'node:http';
 import { createServer } from 'node:http';
 

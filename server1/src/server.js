@@ -1,3 +1,6 @@
+import dns from 'node:dns';
+dns.setDefaultResultOrder('ipv4first');
+
 import app from './app.js';
 import http from 'http';
 import { env, validateEnv } from './config/env.js';

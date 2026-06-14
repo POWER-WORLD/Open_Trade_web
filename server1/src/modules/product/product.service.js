@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Product } from './product.model.js';
+import { PriceInventoryManagement } from '../priceInventoryManagement/priceInventoryManagement.model.js';
 import { createProductId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
@@ -140,6 +141,33 @@ export class ProductService {
         throw error;
       }
     }
+
+    // Automatically create a default price and inventory row so that the product is valid in the marketplace
+    await PriceInventoryManagement.create({
+      shopId,
+      productId: product.product_id,
+      pricing: {
+        currency: 'INR',
+        listPrice: 99,
+        salePrice: 99,
+        costPrice: 50,
+        taxRate: 0,
+        discountType: 'none',
+        discountValue: 0
+      },
+      inventory: {
+        availableStock: 100,
+        reservedStock: 0,
+        incomingStock: 0,
+        reorderLevel: 5,
+        safetyStock: 2,
+        allowBackorder: false,
+        minOrderQty: 1,
+        maxOrderQty: 0
+      },
+      status: 'active',
+      updatedBy: sellerId || ''
+    });
 
     dispatchSyncEvent('ProductCreated', product.product_id);
 

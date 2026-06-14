@@ -18,7 +18,7 @@ type ApiEnvelope<TData> = {
 export async function fetchMarketplaceCollection<TItem>(path: string): Promise<TItem[]> {
   try {
     const response = await fetch(`${MARKETPLACE_API_BASE_URL}${path}`, {
-      next: { revalidate: 60 },
+      cache: "no-store",
     });
 
     const payload = (await response.json()) as ApiEnvelope<{
@@ -39,7 +39,7 @@ export async function fetchMarketplaceCollection<TItem>(path: string): Promise<T
 export async function fetchMarketplaceSingle<TItem>(path: string, key: string): Promise<TItem | undefined> {
   try {
     const response = await fetch(`${MARKETPLACE_API_BASE_URL}${path}`, {
-      next: { revalidate: 60 },
+      cache: "no-store",
     });
 
     const payload = (await response.json()) as ApiEnvelope<Record<string, TItem>>;

@@ -105,6 +105,32 @@ export class ServicesService {
       }
     }
 
+    // Automatically create a default price policy so that the service is valid in the marketplace
+    await PricePoliciesManagement.create({
+      shopId,
+      serviceId: service.service_id,
+      pricing: {
+        currency: 'INR',
+        listPrice: 99,
+        salePrice: 99,
+        taxRate: 0,
+        advancePaymentPercent: 0,
+        billingCycle: 'one_time'
+      },
+      policies: {
+        cancellationWindowHours: 0,
+        cancellationFeeType: 'none',
+        cancellationFeeValue: 0,
+        rescheduleAllowed: true,
+        rescheduleWindowHours: 0,
+        refundPolicyText: '',
+        termsAndConditions: ''
+      },
+      packages: [],
+      status: 'active',
+      updatedBy: ''
+    });
+
     dispatchSyncEvent('ServiceCreated', service.service_id);
 
     return {
