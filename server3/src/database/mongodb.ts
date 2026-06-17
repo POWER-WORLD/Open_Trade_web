@@ -15,6 +15,7 @@ export async function connectMongoDB() {
     }
 
     await mongoose.connect(env.mongodbUri, {
+      dbName: env.mongodbDbName,
       maxPoolSize: 10,
       minPoolSize: 2,
     });

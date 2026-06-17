@@ -98,6 +98,8 @@ export const updateBuyerProfileSchema = z.object({
     .string()
     .trim()
     .regex(PHONE_REGEX, 'Phone must be in a valid international format.'),
+  email_otp: z.string().trim().optional(),
+  phone_otp: z.string().trim().optional(),
 });
 
 export const changeBuyerPasswordSchema = z

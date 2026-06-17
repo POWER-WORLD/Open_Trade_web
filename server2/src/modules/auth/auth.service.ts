@@ -7,6 +7,8 @@ import { generateUniqueBuyerIdentifiers } from '../../utils/idGenerator';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/token';
 import type { LoginInput, RefreshTokenInput, SignupInput } from './auth.schema';
 import { authRepository } from './auth.repository';
+import { otpService } from '../../services/otp.service';
+import { prisma } from '../../config/db';
 
 type PublicBuyerUser = {
   user_id: string;
@@ -36,6 +38,11 @@ function toPublicUser(user: BuyerUser): PublicBuyerUser {
 
 export const authService = {
   async signup(payload: SignupInput): Promise<PublicBuyerUser> {
+    const verified = otpService.verifyOtp(`signup:email:${payload.email}`, payload.email_otp);
+    if (!verified.success) {
+      throw new AppError(400, 'Invalid or expired email verification code.');
+    }
+
     const existingUser = await authRepository.findByEmailOrPhone(payload.email, payload.phone);
 
     if (existingUser) {
@@ -59,7 +66,16 @@ export const authService = {
       passwordHash,
     });
 
-    return toPublicUser(user);
+    const verifiedUser = await prisma.buyerUser.update({
+      where: {
+        userId: user.userId,
+      },
+      data: {
+        emailVerified: true,
+      },
+    });
+
+    return toPublicUser(verifiedUser);
   },
 
   async login(payload: LoginInput): Promise<{

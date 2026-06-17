@@ -24,6 +24,7 @@ import {
   updateBuyerCartItemQuantityController,
   getBuyerBookingsController,
   createBuyerBookingController,
+  sendUpdateProfileOtpController,
 } from './buyer.controller';
 
 export const buyerRouter = Router();
@@ -31,6 +32,7 @@ export const buyerRouter = Router();
 buyerRouter.use(requireAuth);
 
 buyerRouter.get('/profile', getBuyerProfileController);
+buyerRouter.post('/profile/send-update-otp', sendUpdateProfileOtpController);
 buyerRouter.put('/profile', updateBuyerProfileController);
 buyerRouter.post('/profile/change-password', changeBuyerPasswordController);
 

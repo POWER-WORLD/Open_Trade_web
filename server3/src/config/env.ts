@@ -11,8 +11,9 @@ const corsOrigins = rawCors
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: Number(process.env.PORT ?? 5003),
-  databaseUrl: process.env.DATABASE_URL ?? '',
-  mongodbUri: process.env.MONGODB_URI ?? '',
+  databaseUrl: process.env.DELIVERY_NEON_DATABASE_URL || process.env.DATABASE_URL || '',
+  mongodbUri: process.env.DELIVERY_MONGO_DATABASE_URL || process.env.MONGODB_URI || '',
+  mongodbDbName: process.env.MONGODB_DB_NAME || 'opentrade_workforce_db',
   jwtSecret: process.env.JWT_SECRET ?? '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '12h',
   corsOrigins,

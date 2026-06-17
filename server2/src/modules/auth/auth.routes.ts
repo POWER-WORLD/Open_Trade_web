@@ -5,6 +5,7 @@ import {
   loginController,
   refreshTokenController,
   signupController,
+  sendSignupOtpController,
 } from './auth.controller';
 
 const loginRateLimiter = rateLimit({
@@ -24,6 +25,7 @@ const loginRateLimiter = rateLimit({
 
 export const authRouter = Router();
 
+authRouter.post('/signup/send-otp', sendSignupOtpController);
 authRouter.post('/signup', signupController);
 authRouter.post('/login', loginRateLimiter, loginController);
 authRouter.post('/refresh-token', refreshTokenController);

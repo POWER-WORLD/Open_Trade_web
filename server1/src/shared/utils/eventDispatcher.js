@@ -1,32 +1,69 @@
+import { env } from '../../config/env.js';
+import { pgPool } from '../../config/postgres.js';
+import { Product } from '../../modules/product/product.model.js';
+import { PriceInventoryManagement } from '../../modules/priceInventoryManagement/priceInventoryManagement.model.js';
+import { SellerShop } from '../../modules/account/entities/SellerShopEntity.js';
+import { Service } from '../../modules/services/services.model.js';
+import { PricePoliciesManagement } from '../../modules/pricePoliciesManagement/pricePoliciesManagement.model.js';
+
 /**
  * Dispatches a marketplace sync event asynchronously to the buyer backend (server2).
- * This is non-blocking (fire-and-forget) to ensure seller database transactions
- * are never delayed or aborted due to sync network issues.
+ * Fetches the required raw documents from the seller database and sends them in the payload.
  * 
  * @param {string} eventType - The type of sync event (e.g. ProductCreated, ProductUpdated)
  * @param {string} entityId - The ID of the modified entity
  */
 export function dispatchSyncEvent(eventType, entityId) {
-  const base = process.env.MARKETPLACE_API_BASE_URL || 'http://localhost:5002/api';
-  const url = `${base.replace(/\/+$/, '')}/marketplace/sync/event`;
+  const base = env.buyerBackendApiUrl || 'http://localhost:5002/api/internal';
+  const apiBase = base.replace(/\/internal\/?$/, '');
+  const url = `${apiBase.replace(/\/+$/, '')}/marketplace/sync/event`;
 
   // Start the sync request asynchronously in a fire-and-forget manner
-  Promise.resolve().then(() => {
-    fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ eventType, entityId }),
-    })
-      .then(async (res) => {
+  Promise.resolve().then(async () => {
+    try {
+      let payload = null;
+
+      if (eventType === 'ProductCreated' || eventType === 'ProductUpdated') {
+        const productDoc = await Product.findOne({ product_id: entityId }).lean().exec();
+        if (productDoc) {
+          const inventoryDoc = await PriceInventoryManagement.findOne({ productId: entityId }).lean().exec();
+          const shopDoc = await SellerShop.findOne({ shopId: productDoc.shopId }).lean().exec();
+          payload = { productDoc, inventoryDoc, shopDoc };
+        }
+      } else if (eventType === 'ServiceCreated' || eventType === 'ServiceUpdated') {
+        const serviceDoc = await Service.findOne({ service_id: entityId }).lean().exec();
+        if (serviceDoc) {
+          const policyDoc = await PricePoliciesManagement.findOne({ serviceId: entityId }).lean().exec();
+          const providerDoc = await SellerShop.findOne({ shopId: serviceDoc.shopId }).lean().exec();
+          payload = { serviceDoc, policyDoc, providerDoc };
+        }
+      } else if (eventType === 'ShopUpdated' || eventType === 'ProviderUpdated') {
+        const shopDoc = await SellerShop.findOne({ shopId: entityId }).lean().exec();
+        if (shopDoc) {
+          const userResult = await pgPool.query(
+            'SELECT user_id, seller_id, full_name, email, phone, status, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
+            [shopDoc.sellerId]
+          );
+          const sellerUser = userResult.rows[0] || null;
+          payload = { shopDoc, sellerUser };
+        }
+      }
+
+      await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-internal-service-key': env.internalServiceKey
+        },
+        body: JSON.stringify({ eventType, entityId, payload }),
+      }).then(async (res) => {
         if (!res.ok) {
           const text = await res.text();
           console.warn(`[Sync Dispatch] Received non-2xx response from ${url}: ${res.status} - ${text}`);
         }
-      })
-      .catch((err) => {
-        console.error(`[Sync Dispatch] Network error calling sync endpoint ${url}:`, err.message);
       });
+    } catch (err) {
+      console.error(`[Sync Dispatch] Error during sync dispatch to ${url}:`, err.message);
+    }
   });
 }

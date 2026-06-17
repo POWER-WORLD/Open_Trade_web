@@ -259,45 +259,10 @@ export type ServiceProviderData = {
   sellerId: string;
 };
 
-let sellerPgPool: Pool | null = null;
-let sellerMongoConnectionPromise: Promise<Connection> | null = null;
-
-function ensureSellerPgPool(): Pool {
-  if (sellerPgPool) {
-    return sellerPgPool;
-  }
-  if (!env.sellerPostgresDatabaseUrl) {
-    throw new AppError(503, 'Seller PostgreSQL is not configured.');
-  }
-  sellerPgPool = new Pool({
-    connectionString: env.sellerPostgresDatabaseUrl,
-    ssl: { rejectUnauthorized: false },
-    max: 8,
-    idleTimeoutMillis: 30_000,
-  });
-  return sellerPgPool;
-}
-
-async function ensureSellerMongoConnection(): Promise<Connection> {
-  if (sellerMongoConnectionPromise) {
-    return sellerMongoConnectionPromise;
-  }
-  if (!env.sellerMongoDatabaseUrl) {
-    throw new AppError(503, 'Seller MongoDB is not configured.');
-  }
-  const connection = mongoose.createConnection(env.sellerMongoDatabaseUrl, {
-    dbName: env.sellerMongoDatabaseName,
-    autoIndex: false,
-  });
-  sellerMongoConnectionPromise = connection.asPromise();
-  return sellerMongoConnectionPromise;
-}
-
 // --- Dynamic Review / Rating Aggregation Helper ---
 async function getReviewsSummary(entityType: string, entityId: string): Promise<{ averageRating: number; totalReviews: number }> {
   try {
-    const sellerConnection = await ensureSellerMongoConnection();
-    const db = sellerConnection.db;
+    const db = mongoose.connection.db;
     if (!db) {
       return { averageRating: 0, totalReviews: 0 };
     }
@@ -387,14 +352,10 @@ export const marketplaceService = {
   },
 
   // --- Real-time Sync Event Receivers ---
-  async syncProduct(productId: string): Promise<void> {
+  async syncProduct(productId: string, payload?: { productDoc: any; inventoryDoc: any; shopDoc: any }): Promise<void> {
     const now = new Date();
     try {
-      const sellerConnection = await ensureSellerMongoConnection();
-      const db = sellerConnection.db;
-      if (!db) throw new Error('Seller MongoDB is not available.');
-
-      const productDoc = await db.collection('products').findOne({ product_id: productId });
+      const productDoc = payload?.productDoc;
       if (!productDoc) {
         await MarketplaceProductModel.deleteOne({ id: productId });
         await MarketplaceSyncLogModel.create({
@@ -419,8 +380,8 @@ export const marketplaceService = {
         return;
       }
 
-      const inventoryDoc = await db.collection('price_inventory_management').findOne({ productId });
-      const shopDoc = await db.collection('sellershops').findOne({ shopId: productDoc.shopId });
+      const inventoryDoc = payload?.inventoryDoc;
+      const shopDoc = payload?.shopDoc;
 
       const reviewsSummary = await getReviewsSummary('product', productId);
 
@@ -466,14 +427,10 @@ export const marketplaceService = {
     }
   },
 
-  async syncService(serviceId: string): Promise<void> {
+  async syncService(serviceId: string, payload?: { serviceDoc: any; policyDoc: any; providerDoc: any }): Promise<void> {
     const now = new Date();
     try {
-      const sellerConnection = await ensureSellerMongoConnection();
-      const db = sellerConnection.db;
-      if (!db) throw new Error('Seller MongoDB is not available.');
-
-      const serviceDoc = await db.collection('services').findOne({ service_id: serviceId });
+      const serviceDoc = payload?.serviceDoc;
       if (!serviceDoc) {
         await MarketplaceServiceModel.deleteOne({ id: serviceId });
         await MarketplaceSyncLogModel.create({
@@ -498,8 +455,8 @@ export const marketplaceService = {
         return;
       }
 
-      const policyDoc = await db.collection('price_policies_management').findOne({ serviceId });
-      const providerDoc = await db.collection('sellershops').findOne({ shopId: serviceDoc.shopId });
+      const policyDoc = payload?.policyDoc;
+      const providerDoc = payload?.providerDoc;
 
       const reviewsSummary = await getReviewsSummary('service', serviceId);
 
@@ -545,14 +502,10 @@ export const marketplaceService = {
     }
   },
 
-  async syncShopOrProvider(shopId: string): Promise<void> {
+  async syncShopOrProvider(shopId: string, payload?: { shopDoc: any; sellerUser: any; productsCount?: number; servicesCount?: number }): Promise<void> {
     const now = new Date();
     try {
-      const sellerConnection = await ensureSellerMongoConnection();
-      const db = sellerConnection.db;
-      if (!db) throw new Error('Seller MongoDB is not available.');
-
-      const shopDoc = await db.collection('sellershops').findOne({ shopId });
+      const shopDoc = payload?.shopDoc;
       if (!shopDoc) {
         await MarketplaceShopModel.deleteOne({ id: shopId });
         await MarketplaceProviderModel.deleteOne({ id: shopId });
@@ -579,16 +532,17 @@ export const marketplaceService = {
         return;
       }
 
-      const pool = ensureSellerPgPool();
-      const userResult = await pool.query('SELECT * FROM public.seller_users WHERE seller_id = $1 LIMIT 1', [shopDoc.sellerId]);
-      const sellerUser = userResult.rows[0] || null;
+      const sellerUser = payload?.sellerUser;
 
       const normalizedSpaceType = shopDoc.spaceType ? String(shopDoc.spaceType).toLowerCase() : '';
       const isGoods = normalizedSpaceType === 'goods' || normalizedSpaceType === 'hybrid' || normalizedSpaceType === 'hybrid_seller';
       const isServices = normalizedSpaceType === 'service' || normalizedSpaceType === 'services' || normalizedSpaceType === 'hybrid' || normalizedSpaceType === 'hybrid_seller';
 
       if (isGoods) {
-        const productsCount = await db.collection('products').countDocuments({ shopId, status: 'active' });
+        const productsCount = payload?.productsCount !== undefined
+          ? payload.productsCount
+          : await MarketplaceProductModel.countDocuments({ shopId, isValid: true });
+
         const reviewsSummary = await getReviewsSummary('shop', shopId);
         const { dto, isValid, errors } = mapShopToMarketplace(shopDoc, sellerUser, productsCount, reviewsSummary);
 
@@ -622,7 +576,10 @@ export const marketplaceService = {
       }
 
       if (isServices) {
-        const servicesCount = await db.collection('services').countDocuments({ shopId, status: 'active' });
+        const servicesCount = payload?.servicesCount !== undefined
+          ? payload.servicesCount
+          : await MarketplaceServiceModel.countDocuments({ providerId: shopId, isValid: true });
+
         const reviewsSummary = await getReviewsSummary('provider', shopId);
         const { dto, isValid, errors } = mapProviderToMarketplace(shopDoc, sellerUser, servicesCount, reviewsSummary);
 
@@ -673,33 +630,71 @@ export const marketplaceService = {
   async rebuildAllMarketplace(): Promise<{ shops: number; providers: number; products: number; services: number }> {
     const now = new Date();
     try {
-      const sellerConnection = await ensureSellerMongoConnection();
-      const db = sellerConnection.db;
-      if (!db) throw new Error('Seller MongoDB is not available.');
-
       logger.info('Starting full marketplace read model rebuild...');
 
+      const exportUrl = `${env.sellerBackendApiUrl.replace(/\/+$/, '')}/marketplace/export`;
+      const expectedKey = process.env.INTERNAL_SERVICE_KEY || 'opentrade-internal-service-key-2026';
+
+      const response = await fetch(exportUrl, {
+        method: 'GET',
+        headers: {
+          'x-internal-service-key': expectedKey
+        }
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to export catalog from seller backend: ${response.status} ${errorText}`);
+      }
+
+      const resBody = await response.json() as any;
+      if (resBody.status !== 'success' || !resBody.data) {
+        throw new Error(`Export response format is invalid: ${JSON.stringify(resBody)}`);
+      }
+
+      const { shops, products, inventories, services, policies, users } = resBody.data;
+
       // 1. Rebuild Shops & Providers
-      const rawShops = await db.collection('sellershops').find({}).toArray();
-      for (const shop of rawShops) {
+      for (const shop of shops) {
         if (shop.shopId) {
-          await this.syncShopOrProvider(shop.shopId);
+          const sellerUser = users.find((u: any) => u.seller_id === shop.sellerId) || null;
+          const productsCount = products.filter((p: any) => p.shopId === shop.shopId && p.status === 'active').length;
+          const servicesCount = services.filter((s: any) => s.shopId === shop.shopId && s.status === 'active').length;
+
+          await this.syncShopOrProvider(shop.shopId, {
+            shopDoc: shop,
+            sellerUser,
+            productsCount,
+            servicesCount
+          });
         }
       }
 
       // 2. Rebuild Products
-      const rawProducts = await db.collection('products').find({}).toArray();
-      for (const prod of rawProducts) {
+      for (const prod of products) {
         if (prod.product_id) {
-          await this.syncProduct(prod.product_id);
+          const inventoryDoc = inventories.find((i: any) => i.productId === prod.product_id) || null;
+          const shopDoc = shops.find((s: any) => s.shopId === prod.shopId) || null;
+
+          await this.syncProduct(prod.product_id, {
+            productDoc: prod,
+            inventoryDoc,
+            shopDoc
+          });
         }
       }
 
       // 3. Rebuild Services
-      const rawServices = await db.collection('services').find({}).toArray();
-      for (const serv of rawServices) {
+      for (const serv of services) {
         if (serv.service_id) {
-          await this.syncService(serv.service_id);
+          const policyDoc = policies.find((p: any) => p.serviceId === serv.service_id) || null;
+          const providerDoc = shops.find((s: any) => s.shopId === serv.shopId) || null;
+
+          await this.syncService(serv.service_id, {
+            serviceDoc: serv,
+            policyDoc,
+            providerDoc
+          });
         }
       }
 

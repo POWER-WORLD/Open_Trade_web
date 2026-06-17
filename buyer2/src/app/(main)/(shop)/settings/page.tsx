@@ -43,6 +43,48 @@ export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Email update modal states
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [newEmailInput, setNewEmailInput] = useState("");
+  const [emailOtpInput, setEmailOtpInput] = useState("");
+  const [emailStep, setEmailStep] = useState<1 | 2>(1);
+  const [isSendingEmailOtp, setIsSendingEmailOtp] = useState(false);
+  const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
+  const [emailModalError, setEmailModalError] = useState("");
+  const [emailModalSuccess, setEmailModalSuccess] = useState("");
+  const [emailTimer, setEmailTimer] = useState(60);
+
+  // Phone update modal states
+  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
+  const [newPhoneInput, setNewPhoneInput] = useState("");
+  const [isUpdatingPhone, setIsUpdatingPhone] = useState(false);
+  const [phoneModalError, setPhoneModalError] = useState("");
+  const [phoneModalSuccess, setPhoneModalSuccess] = useState("");
+
+  // Phone verification steps
+  const [phoneStep, setPhoneStep] = useState<1 | 2>(1);
+  const [phoneOtpInput, setPhoneOtpInput] = useState("");
+  const [phoneTimer, setPhoneTimer] = useState(60);
+  const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
+
+  // Countdown timer for resend
+  useEffect(() => {
+    if (!isEmailModalOpen || emailStep === 1 || emailTimer <= 0) return;
+    const interval = setInterval(() => {
+      setEmailTimer((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isEmailModalOpen, emailStep, emailTimer]);
+
+  // Countdown timer for phone resend
+  useEffect(() => {
+    if (!isPhoneModalOpen || phoneStep === 1 || phoneTimer <= 0) return;
+    const interval = setInterval(() => {
+      setPhoneTimer((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isPhoneModalOpen, phoneStep, phoneTimer]);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -85,6 +127,248 @@ export default function SettingsPage() {
       isMounted = false;
     };
   }, []);
+
+  const handleOpenEmailUpdate = () => {
+    if (!profile) return;
+    setNewEmailInput("");
+    setEmailOtpInput("");
+    setEmailStep(1);
+    setEmailModalError("");
+    setEmailModalSuccess("");
+    setIsEmailModalOpen(true);
+  };
+
+  const handleOpenPhoneUpdate = () => {
+    if (!profile) return;
+    setNewPhoneInput(profile.phone);
+    setPhoneOtpInput("");
+    setPhoneStep(1);
+    setPhoneModalError("");
+    setPhoneModalSuccess("");
+    setIsPhoneModalOpen(true);
+  };
+
+  const handleStartEmailVerification = async () => {
+    if (!profile) return;
+    setNewEmailInput(profile.email);
+    setEmailOtpInput("");
+    setEmailStep(2);
+    setEmailModalError("");
+    setEmailModalSuccess("");
+    setIsEmailModalOpen(true);
+
+    setIsSendingEmailOtp(true);
+    try {
+      await buyerApi.sendUpdateProfileOtp({ email: profile.email });
+      setEmailTimer(60);
+      setEmailModalSuccess("Verification code sent to your email.");
+    } catch (err: any) {
+      setEmailModalError(err?.message || "Failed to send verification code.");
+      setEmailStep(1);
+    } finally {
+      setIsSendingEmailOtp(false);
+    }
+  };
+
+  const handleStartPhoneVerification = () => {
+    setError("Mobile verification service is currently unavailable. Please try again later.");
+  };
+
+  const handleSendEmailOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    setEmailModalError("");
+    setEmailModalSuccess("");
+
+    if (!EMAIL_REGEX.test(newEmailInput.trim())) {
+      setEmailModalError("Please provide a valid email address.");
+      return;
+    }
+
+    if (newEmailInput.trim().toLowerCase() === profile?.email.toLowerCase()) {
+      setEmailModalError("New email must be different from current email.");
+      return;
+    }
+
+    setIsSendingEmailOtp(true);
+    try {
+      await buyerApi.sendUpdateProfileOtp({ email: newEmailInput.trim().toLowerCase() });
+      setEmailStep(2);
+      setEmailTimer(60);
+      setEmailModalSuccess("Verification code sent to your new email address.");
+    } catch (err: any) {
+      setEmailModalError(err?.message || "Failed to send verification code. Please try again.");
+    } finally {
+      setIsSendingEmailOtp(false);
+    }
+  };
+
+  const handleResendEmailOtp = async () => {
+    if (emailTimer > 0 || isSendingEmailOtp) return;
+    setEmailModalError("");
+    setEmailModalSuccess("");
+    setIsSendingEmailOtp(true);
+    try {
+      await buyerApi.sendUpdateProfileOtp({ email: newEmailInput.trim().toLowerCase() });
+      setEmailTimer(60);
+      setEmailModalSuccess("A new verification code has been sent.");
+    } catch (err: any) {
+      setEmailModalError(err?.message || "Failed to resend code.");
+    } finally {
+      setIsSendingEmailOtp(false);
+    }
+  };
+
+  const handleResendPhoneOtp = async () => {
+    if (phoneTimer > 0 || isSendingPhoneOtp) return;
+    setPhoneModalError("");
+    setPhoneModalSuccess("");
+    setIsSendingPhoneOtp(true);
+    try {
+      await buyerApi.sendUpdateProfileOtp({ phone: newPhoneInput.trim() });
+      setPhoneTimer(60);
+      setPhoneModalSuccess("A new verification code has been sent.");
+    } catch (err: any) {
+      setPhoneModalError(err?.message || "Failed to resend code.");
+    } finally {
+      setIsSendingPhoneOtp(false);
+    }
+  };
+
+  const handleVerifyAndUpdateEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    setEmailModalError("");
+    setEmailModalSuccess("");
+
+    if (emailOtpInput.length !== 6 || !/^\d+$/.test(emailOtpInput)) {
+      setEmailModalError("Please enter a valid 6-digit verification code.");
+      return;
+    }
+
+    setIsUpdatingEmail(true);
+    try {
+      const updateResponse = await buyerApi.updateProfile({
+        full_name: formState.full_name.trim(),
+        email: newEmailInput.trim().toLowerCase(),
+        phone: formState.phone.trim(),
+        email_otp: emailOtpInput,
+      });
+
+      const updatedProfile = (updateResponse?.data?.profile ?? null) as BuyerProfile | null;
+      if (updatedProfile) {
+        setProfile(updatedProfile);
+        setFormState((prev) => ({
+          ...prev,
+          email: updatedProfile.email,
+        }));
+
+        const existingUser = getUser();
+        if (existingUser) {
+          setUser({
+            ...existingUser,
+            email: updatedProfile.email,
+          });
+        }
+      }
+
+      setEmailModalSuccess("Email address updated successfully!");
+      setTimeout(() => {
+        setIsEmailModalOpen(false);
+      }, 1000);
+    } catch (err: any) {
+      setEmailModalError(err?.message || "Verification failed. Please check your code.");
+    } finally {
+      setIsUpdatingEmail(false);
+    }
+  };
+
+  const handleUpdatePhone = async (e: FormEvent) => {
+    e.preventDefault();
+    setPhoneModalError("");
+    setPhoneModalSuccess("");
+
+    if (phoneStep === 1) {
+      if (!PHONE_REGEX.test(newPhoneInput.trim())) {
+        setPhoneModalError("Phone must be in a valid international format, for example +15551234567.");
+        return;
+      }
+
+      setIsUpdatingPhone(true);
+      try {
+        const updateResponse = await buyerApi.updateProfile({
+          full_name: formState.full_name.trim(),
+          email: formState.email.trim().toLowerCase(),
+          phone: newPhoneInput.trim(),
+        });
+
+        const updatedProfile = (updateResponse?.data?.profile ?? null) as BuyerProfile | null;
+        if (updatedProfile) {
+          setProfile(updatedProfile);
+          setFormState((prev) => ({
+            ...prev,
+            phone: updatedProfile.phone,
+          }));
+
+          const existingUser = getUser();
+          if (existingUser) {
+            setUser({
+              ...existingUser,
+              phone: updatedProfile.phone,
+            });
+          }
+        }
+
+        setPhoneModalSuccess("Phone number updated successfully!");
+        setTimeout(() => {
+          setIsPhoneModalOpen(false);
+        }, 1000);
+      } catch (err: any) {
+        setPhoneModalError(err?.message || "Failed to update phone number.");
+      } finally {
+        setIsUpdatingPhone(false);
+      }
+    } else {
+      if (phoneOtpInput.length !== 6 || !/^\d+$/.test(phoneOtpInput)) {
+        setPhoneModalError("Please enter a valid 6-digit verification code.");
+        return;
+      }
+
+      setIsUpdatingPhone(true);
+      try {
+        const updateResponse = await buyerApi.updateProfile({
+          full_name: formState.full_name.trim(),
+          email: formState.email.trim().toLowerCase(),
+          phone: newPhoneInput.trim(),
+          phone_otp: phoneOtpInput,
+        });
+
+        const updatedProfile = (updateResponse?.data?.profile ?? null) as BuyerProfile | null;
+        if (updatedProfile) {
+          setProfile(updatedProfile);
+          setFormState((prev) => ({
+            ...prev,
+            phone: updatedProfile.phone,
+          }));
+
+          const existingUser = getUser();
+          if (existingUser) {
+            setUser({
+              ...existingUser,
+              phone: updatedProfile.phone,
+            });
+          }
+        }
+
+        setPhoneModalSuccess("Phone number verified successfully!");
+        setTimeout(() => {
+          setIsPhoneModalOpen(false);
+        }, 1000);
+      } catch (err: any) {
+        setPhoneModalError(err?.message || "Verification failed. Please check your code.");
+      } finally {
+        setIsUpdatingPhone(false);
+      }
+    }
+  };
 
   const wantsPasswordChange = useMemo(
     () =>
@@ -194,7 +478,8 @@ export default function SettingsPage() {
           </article>
         ) : (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" onSubmit={handleSubmit}>
+            <div className="space-y-4">
+              <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" onSubmit={handleSubmit}>
               <div className="mb-5 border-b border-slate-200 pb-4">
                 <h2 className="text-xl font-bold text-slate-900">Profile Information</h2>
                 <p className="mt-1 text-sm text-slate-600">Keep your account details accurate for orders and communication.</p>
@@ -221,6 +506,7 @@ export default function SettingsPage() {
                     error={formErrors.email}
                     autoComplete="email"
                     placeholder="you@example.com"
+                    disabled={true}
                   />
 
                   <InputField
@@ -232,8 +518,12 @@ export default function SettingsPage() {
                     error={formErrors.phone}
                     autoComplete="tel"
                     placeholder="+15551234567"
+                    disabled={true}
                   />
                 </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Email and phone updates require secure verification. Use the dedicated settings below.
+                </p>
               </div>
 
               <div className="mt-7 border-t border-slate-200 pt-5">
@@ -296,7 +586,92 @@ export default function SettingsPage() {
               </div>
             </form>
 
-            <aside className="space-y-4">
+            {/* Dedicated Contact & Verification Status Section */}
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="mb-5 border-b border-slate-200 pb-4">
+                <h2 className="text-xl font-bold text-slate-900">Contact & Security Verification</h2>
+                <p className="mt-1 text-sm text-slate-600">Securely verify and update your contact information.</p>
+              </div>
+              
+              <div className="space-y-4">
+                {/* Email Verification Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Email Address</p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <p className="text-sm font-semibold text-slate-900">{profile?.email}</p>
+                      {profile?.email_verified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
+                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 self-start sm:self-center">
+                    {!profile?.email_verified && (
+                      <button
+                        type="button"
+                        onClick={handleStartEmailVerification}
+                        className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded-xl hover:bg-emerald-100 transition"
+                      >
+                        Verify Email
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleOpenEmailUpdate}
+                      className="px-3 py-1.5 text-xs font-semibold text-primary border border-primary/30 rounded-xl hover:bg-primary/10 transition"
+                    >
+                      Update Email
+                    </button>
+                  </div>
+                </div>
+
+                {/* Phone Verification Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mobile Number</p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <p className="text-sm font-semibold text-slate-900">{profile?.phone}</p>
+                      {profile?.phone_verified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
+                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 self-start sm:self-center">
+                    {!profile?.phone_verified && (
+                      <button
+                        type="button"
+                        onClick={handleStartPhoneVerification}
+                        className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded-xl hover:bg-emerald-100 transition"
+                      >
+                        Verify Mobile
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleOpenPhoneUpdate}
+                      className="px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition"
+                    >
+                      Update Mobile
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <aside className="space-y-4">
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Account Summary</h3>
                 {profile ? (
@@ -323,6 +698,238 @@ export default function SettingsPage() {
           </div>
         )}
       </AccountPageShell>
+
+      {/* Email Update Modal */}
+      {isEmailModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300">
+          <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8 transform scale-100 transition-all duration-300">
+            <button
+              type="button"
+              onClick={() => setIsEmailModalOpen(false)}
+              disabled={isUpdatingEmail || isSendingEmailOtp}
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
+            >
+              <i className="fa-solid fa-xmark text-sm" />
+            </button>
+
+            <div className="text-center mb-6">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-dark">
+                <i className="fa-regular fa-envelope text-2xl" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-900">Update Email Address</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                {emailStep === 1
+                  ? "Enter your new email address to receive a verification code."
+                  : `We sent a 6-digit verification code to ${newEmailInput}`}
+              </p>
+            </div>
+
+            {emailStep === 1 ? (
+              <form onSubmit={handleSendEmailOtp} className="space-y-4">
+                <InputField
+                  id="new_email"
+                  label="New Email Address"
+                  type="email"
+                  value={newEmailInput}
+                  onChange={(e) => setNewEmailInput(e.target.value)}
+                  placeholder="you@example.com"
+                  error={emailModalError}
+                  disabled={isSendingEmailOtp}
+                />
+                <ResponseAlert message={emailModalSuccess} variant="success" />
+                <button
+                  type="submit"
+                  disabled={isSendingEmailOtp || !newEmailInput.trim()}
+                  className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isSendingEmailOtp ? (
+                    <>
+                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      Sending Code...
+                    </>
+                  ) : (
+                    "Send Verification Code"
+                  )}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyAndUpdateEmail} className="space-y-4">
+                <div>
+                  <label htmlFor="email-otp-input" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                    Verification Code
+                  </label>
+                  <input
+                    id="email-otp-input"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    value={emailOtpInput}
+                    onChange={(e) => setEmailOtpInput(e.target.value.replace(/\D/g, ""))}
+                    placeholder="123456"
+                    required
+                    disabled={isUpdatingEmail}
+                    className="w-full text-center tracking-[0.5em] text-2xl font-bold rounded-2xl border border-slate-300 bg-slate-50 py-3 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
+                  />
+                </div>
+                <ResponseAlert message={emailModalError} variant="error" />
+                <ResponseAlert message={emailModalSuccess} variant="success" />
+
+                <button
+                  type="submit"
+                  disabled={isUpdatingEmail || emailOtpInput.length !== 6}
+                  className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isUpdatingEmail ? (
+                    <>
+                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      Verifying & Saving...
+                    </>
+                  ) : (
+                    "Verify & Update Email"
+                  )}
+                </button>
+
+                <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
+                  <p className="text-slate-600">
+                    Didn't receive the code?{" "}
+                    {emailTimer > 0 ? (
+                      <span className="font-semibold text-slate-500">Resend in {emailTimer}s</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleResendEmailOtp}
+                        disabled={isSendingEmailOtp}
+                        className="font-bold text-primary hover:text-primary-dark hover:underline disabled:opacity-50"
+                      >
+                        Resend Code
+                      </button>
+                    )}
+                  </p>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Phone Update Modal */}
+      {isPhoneModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300">
+          <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8 transform scale-100 transition-all duration-300">
+            <button
+              type="button"
+              onClick={() => setIsPhoneModalOpen(false)}
+              disabled={isUpdatingPhone || isSendingPhoneOtp}
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
+            >
+              <i className="fa-solid fa-xmark text-sm" />
+            </button>
+
+            <div className="text-center mb-6">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+                <i className="fa-solid fa-phone text-2xl" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-900">
+                {phoneStep === 1 ? "Update Mobile Number" : "Verify Mobile Number"}
+              </h3>
+              <p className="mt-2 text-sm text-slate-600">
+                {phoneStep === 1
+                  ? "Enter your new mobile number below. No OTP verification is required."
+                  : `We sent a 6-digit verification code to your email for phone: ${newPhoneInput}`}
+              </p>
+            </div>
+
+            {phoneStep === 1 ? (
+              <form onSubmit={handleUpdatePhone} className="space-y-4">
+                <InputField
+                  id="new_phone"
+                  label="New Mobile Number"
+                  type="tel"
+                  value={newPhoneInput}
+                  onChange={(e) => setNewPhoneInput(e.target.value)}
+                  placeholder="+15551234567"
+                  error={phoneModalError}
+                  disabled={isUpdatingPhone}
+                />
+                <ResponseAlert message={phoneModalSuccess} variant="success" />
+
+                <button
+                  type="submit"
+                  disabled={isUpdatingPhone || !newPhoneInput.trim()}
+                  className="w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                  style={{ backgroundColor: "#0f172a" }}
+                >
+                  {isUpdatingPhone ? (
+                    <>
+                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Phone Number"
+                  )}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleUpdatePhone} className="space-y-4">
+                <div>
+                  <label htmlFor="phone-otp-input" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                    Verification Code
+                  </label>
+                  <input
+                    id="phone-otp-input"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    value={phoneOtpInput}
+                    onChange={(e) => setPhoneOtpInput(e.target.value.replace(/\D/g, ""))}
+                    placeholder="123456"
+                    required
+                    disabled={isUpdatingPhone}
+                    className="w-full text-center tracking-[0.5em] text-2xl font-bold rounded-2xl border border-slate-300 bg-slate-50 py-3 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
+                  />
+                </div>
+                <ResponseAlert message={phoneModalError} variant="error" />
+                <ResponseAlert message={phoneModalSuccess} variant="success" />
+
+                <button
+                  type="submit"
+                  disabled={isUpdatingPhone || phoneOtpInput.length !== 6}
+                  className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isUpdatingPhone ? (
+                    <>
+                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      Verifying...
+                    </>
+                  ) : (
+                    "Verify & Update Phone"
+                  )}
+                </button>
+
+                <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
+                  <p className="text-slate-600">
+                    Didn't receive the code?{" "}
+                    {phoneTimer > 0 ? (
+                      <span className="font-semibold text-slate-500">Resend in {phoneTimer}s</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleResendPhoneOtp}
+                        disabled={isSendingPhoneOtp}
+                        className="font-bold text-primary hover:text-primary-dark hover:underline disabled:opacity-50"
+                      >
+                        Resend Code
+                      </button>
+                    )}
+                  </p>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </RequireAuth>
   );
 }
@@ -336,6 +943,7 @@ type InputFieldProps = {
   type?: string;
   autoComplete?: string;
   placeholder?: string;
+  disabled?: boolean;
 };
 
 function InputField({
@@ -347,6 +955,7 @@ function InputField({
   type = "text",
   autoComplete,
   placeholder,
+  disabled = false,
 }: InputFieldProps) {
   return (
     <div>
@@ -361,10 +970,15 @@ function InputField({
         onChange={onChange}
         autoComplete={autoComplete}
         placeholder={placeholder}
-        className={`w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:ring-2 ${
+        disabled={disabled}
+        className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition focus:ring-2 ${
+          disabled
+            ? "bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed"
+            : "bg-white text-slate-900 border-slate-300 focus:border-slate-500 focus:ring-slate-200"
+        } ${
           error
             ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200"
-            : "border-slate-300 focus:border-slate-500 focus:ring-slate-200"
+            : ""
         }`}
       />
       {error ? <p className="mt-1 text-xs font-medium text-rose-600">{error}</p> : null}

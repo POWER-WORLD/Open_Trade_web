@@ -4,10 +4,10 @@ const { Pool } = require('pg');
 
 dotenv.config();
 
-const DATABASE_URL = process.env.DATABASE_URL;
+const DATABASE_URL = process.env.DELIVERY_NEON_DATABASE_URL || process.env.DATABASE_URL;
 
 if (!DATABASE_URL) {
-  console.error('DATABASE_URL is required in server3/.env');
+  console.error('DELIVERY_NEON_DATABASE_URL or DATABASE_URL is required in server3/.env');
   process.exit(1);
 }
 

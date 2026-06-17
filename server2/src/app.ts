@@ -15,6 +15,7 @@ import {
   notificationsRouter,
 } from './modules/messages/messages.index';
 import { reviewRouter } from './modules/review/review.routes';
+import { internalRouter } from './modules/internal/internal.routes';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -64,6 +65,7 @@ app.get('/', (_req, res) => {
   });
 });
 
+app.use('/api/internal', internalRouter);
 app.use('/api', marketplaceRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/buyer', buyerRouter);

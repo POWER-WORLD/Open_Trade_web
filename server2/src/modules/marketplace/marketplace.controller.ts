@@ -152,7 +152,7 @@ export async function syncEventController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { eventType, entityId } = req.body;
+    const { eventType, entityId, payload } = req.body;
     if (!eventType || !entityId) {
       throw new AppError(400, 'eventType and entityId are required.');
     }
@@ -163,16 +163,16 @@ export async function syncEventController(
       case 'ProductCreated':
       case 'ProductUpdated':
       case 'ProductDeleted':
-        await marketplaceService.syncProduct(entityId);
+        await marketplaceService.syncProduct(entityId, payload);
         break;
       case 'ServiceCreated':
       case 'ServiceUpdated':
       case 'ServiceDeleted':
-        await marketplaceService.syncService(entityId);
+        await marketplaceService.syncService(entityId, payload);
         break;
       case 'ShopUpdated':
       case 'ProviderUpdated':
-        await marketplaceService.syncShopOrProvider(entityId);
+        await marketplaceService.syncShopOrProvider(entityId, payload);
         break;
       default:
         logger.warn(`Unknown sync event type: ${eventType}`);

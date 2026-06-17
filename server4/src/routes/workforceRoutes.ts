@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
 
 import prisma from '../database/prisma';
+import { getWorkforceDb } from '../database/mongodb';
 import { adminAuth } from '../middleware/auth';
 import { hashPassword } from '../utils/password';
 
@@ -27,11 +27,7 @@ const DELIVERY_LOCATIONS = 'delivery_locations';
 const SERVICE_LOCATIONS = 'service_locations';
 
 function getDb() {
-  const db = mongoose.connection.db;
-  if (!db) {
-    throw new Error('MongoDB connection is not available.');
-  }
-  return db;
+  return getWorkforceDb();
 }
 
 function clean(value: unknown) {

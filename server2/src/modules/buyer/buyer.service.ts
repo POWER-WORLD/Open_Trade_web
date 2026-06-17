@@ -4,6 +4,7 @@ import { prisma } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { comparePassword, hashPassword } from '../../utils/hash';
 import { authRepository } from '../auth/auth.repository';
+import { otpService } from '../../services/otp.service';
 import type {
   AddAddressInput,
   AddCartItemInput,
@@ -161,6 +162,31 @@ export const buyerService = {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
+    const emailChanged = payload.email.toLowerCase() !== existingUser.email.toLowerCase();
+    const phoneChanged = payload.phone !== existingUser.phone;
+
+    let markEmailVerified = false;
+    let markPhoneVerified = false;
+
+    if (emailChanged || payload.email_otp) {
+      if (!payload.email_otp) {
+        throw new AppError(400, 'Email verification code is required to update or verify your email.');
+      }
+      const verified = otpService.verifyOtp(`update-profile:email:${buyerId}`, payload.email_otp);
+      if (!verified.success || verified.meta?.newEmail !== payload.email.toLowerCase()) {
+        throw new AppError(400, 'Invalid or expired email verification code.');
+      }
+      markEmailVerified = true;
+    }
+
+    if (payload.phone_otp) {
+      const verified = otpService.verifyOtp(`update-profile:phone:${buyerId}`, payload.phone_otp);
+      if (!verified.success || verified.meta?.newPhone !== payload.phone) {
+        throw new AppError(400, 'Invalid or expired phone verification code.');
+      }
+      markPhoneVerified = true;
+    }
+
     const duplicateUser = await authRepository.findByEmailOrPhoneExcludingUserId(
       payload.email,
       payload.phone,
@@ -173,10 +199,17 @@ export const buyerService = {
       throw new AppError(409, `A user with this ${duplicateField} already exists.`);
     }
 
-    const updatedUser = await authRepository.updateBuyerProfileByBuyerId(buyerId, {
-      fullName: payload.full_name,
-      email: payload.email,
-      phone: payload.phone,
+    const updatedUser = await prisma.buyerUser.update({
+      where: {
+        buyerId,
+      },
+      data: {
+        fullName: payload.full_name,
+        email: payload.email.toLowerCase(),
+        phone: payload.phone,
+        ...(markEmailVerified ? { emailVerified: true } : {}),
+        ...(markPhoneVerified ? { phoneVerified: true } : (phoneChanged ? { phoneVerified: false } : {})),
+      },
     });
 
     await prisma.userAddress.updateMany({

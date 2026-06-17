@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { authApi } from "@/services/api";
+import { OtpModal } from "@/components/auth/OtpModal";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -18,6 +19,10 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+
+  // OTP Modal states
+  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -37,23 +42,49 @@ export default function SignupPage() {
     setIsLoading(true);
 
     try {
-      await authApi.signup({
-        full_name: fullName,
+      // Send OTP first before creating account
+      await authApi.sendSignupOtp({
         email,
         phone,
-        password,
       });
-
-      setSuccess("Account created successfully. Redirecting to login...");
-      setTimeout(() => {
-        router.push("/login?registered=1");
-      }, 700);
+      setIsOtpModalOpen(true);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Signup failed. Please try again.";
       setError(message);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleVerifyOtp = async (otpCode: string) => {
+    setIsVerifyingOtp(true);
+    try {
+      await authApi.signup({
+        full_name: fullName,
+        email,
+        phone,
+        password,
+        email_otp: otpCode,
+      });
+      
+      setIsOtpModalOpen(false);
+      setSuccess("Account created successfully. Redirecting to login...");
+      setTimeout(() => {
+        router.push("/login?registered=1");
+      }, 700);
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : "OTP verification failed.";
+      throw new Error(message);
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    await authApi.sendSignupOtp({
+      email,
+      phone,
+    });
   };
 
   return (
@@ -199,6 +230,16 @@ export default function SignupPage() {
           </Link>
         </p>
       </div>
+
+      <OtpModal
+        isOpen={isOtpModalOpen}
+        onClose={() => setIsOtpModalOpen(false)}
+        email={email}
+        onVerify={handleVerifyOtp}
+        onResend={handleResendOtp}
+        isVerifying={isVerifyingOtp}
+        mode="signup"
+      />
     </section>
   );
 }

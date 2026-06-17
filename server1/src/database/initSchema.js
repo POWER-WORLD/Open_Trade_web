@@ -162,9 +162,64 @@ CREATE TABLE IF NOT EXISTS seller_users (
   password_hash TEXT NOT NULL,
   email_verified BOOLEAN NOT NULL DEFAULT FALSE,
   phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  profile_photo_url TEXT,
+  date_of_birth DATE,
+  gender VARCHAR(40),
+  nationality VARCHAR(80),
+  alternate_contact_number VARCHAR(30),
+  short_bio TEXT,
+  social_media_links JSONB NOT NULL DEFAULT '[]'::jsonb,
+  personal_address JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_seller_users_social_media_links_array CHECK (jsonb_typeof(social_media_links) = 'array'),
+  CONSTRAINT chk_seller_users_personal_address_object CHECK (jsonb_typeof(personal_address) = 'object')
 );
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_id') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_id VARCHAR(32);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='profile_photo_url') THEN
+    ALTER TABLE seller_users ADD COLUMN profile_photo_url TEXT;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='date_of_birth') THEN
+    ALTER TABLE seller_users ADD COLUMN date_of_birth DATE;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='gender') THEN
+    ALTER TABLE seller_users ADD COLUMN gender VARCHAR(40);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='nationality') THEN
+    ALTER TABLE seller_users ADD COLUMN nationality VARCHAR(80);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='alternate_contact_number') THEN
+    ALTER TABLE seller_users ADD COLUMN alternate_contact_number VARCHAR(30);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='short_bio') THEN
+    ALTER TABLE seller_users ADD COLUMN short_bio TEXT;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='social_media_links') THEN
+    ALTER TABLE seller_users ADD COLUMN social_media_links JSONB NOT NULL DEFAULT '[]'::jsonb;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='personal_address') THEN
+    ALTER TABLE seller_users ADD COLUMN personal_address JSONB NOT NULL DEFAULT '{}'::jsonb;
+  END IF;
+
+  ALTER TABLE seller_users DROP CONSTRAINT IF EXISTS chk_seller_users_social_media_links_array;
+  ALTER TABLE seller_users ADD CONSTRAINT chk_seller_users_social_media_links_array CHECK (jsonb_typeof(social_media_links) = 'array');
+
+  ALTER TABLE seller_users DROP CONSTRAINT IF EXISTS chk_seller_users_personal_address_object;
+  ALTER TABLE seller_users ADD CONSTRAINT chk_seller_users_personal_address_object CHECK (jsonb_typeof(personal_address) = 'object');
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_seller_users_email ON seller_users(email);
 CREATE INDEX IF NOT EXISTS idx_seller_users_phone ON seller_users(phone);
@@ -1110,6 +1165,45 @@ WHERE profile_photo_url IS NOT NULL
 -- LEFT JOIN catalog.pricing_plans pp ON pp.service_id = s.id
 -- LEFT JOIN catalog.packages p ON p.user_id = u.id
 -- LEFT JOIN catalog.package_services ps ON ps.package_id = p.id
+
+-- Financial module tables
+CREATE TABLE IF NOT EXISTS seller_payout_requests (
+  payout_id VARCHAR(40) PRIMARY KEY,
+  seller_id VARCHAR(32) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending, approved, paid, rejected
+  payout_method VARCHAR(20) NOT NULL,            -- bank_transfer, upi, paypal
+  payout_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  admin_notes TEXT,
+  reference_number VARCHAR(100),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS seller_transactions (
+  transaction_id VARCHAR(40) PRIMARY KEY,
+  seller_id VARCHAR(32) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL, -- positive for credits, negative for debits
+  type VARCHAR(30) NOT NULL,      -- order_earnings, booking_earnings, payout, refund
+  reference_id VARCHAR(50),       -- order_id, booking_id, payout_id
+  status VARCHAR(20) NOT NULL DEFAULT 'completed', -- completed, pending, failed
+  description TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_transactions' AND column_name='seller_id') THEN
+    ALTER TABLE seller_transactions ADD COLUMN seller_id VARCHAR(32);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_transactions' AND column_name='type') THEN
+    ALTER TABLE seller_transactions ADD COLUMN type VARCHAR(30);
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_seller_payout_requests_seller_id ON seller_payout_requests(seller_id);
+CREATE INDEX IF NOT EXISTS idx_seller_transactions_seller_id ON seller_transactions(seller_id);
 `;
 
 export const initializeSchema = async () => {

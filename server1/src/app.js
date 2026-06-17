@@ -12,6 +12,8 @@ import sellerCompatRoutes from './routes/sellerCompatRoutes.js';
 import businessDetailsRoutes from './routes/businessDetailsRoutes.js';
 import sellerOrderRoutes from './routes/sellerOrderRoutes.js';
 import sellerBookingRoutes from './routes/sellerBookingRoutes.js';
+import financialRoutes from './routes/financialRoutes.js';
+import sellerInternalRoutes from './routes/sellerInternalRoutes.js';
 import productRoutes from './modules/product/product.routes.js';
 import servicesRoutes from './modules/services/services.routes.js';
 import priceInventoryManagementRoutes from './modules/priceInventoryManagement/priceInventoryManagement.index.js';
@@ -90,6 +92,8 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/inquiries', inquiriesRoutes);
 app.use('/api/seller/orders', sellerOrderRoutes);
 app.use('/api/seller/bookings', sellerBookingRoutes);
+app.use('/api/financial', financialRoutes);
+app.use('/api/internal', sellerInternalRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

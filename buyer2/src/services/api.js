@@ -123,6 +123,12 @@ function buildApiError(response, payload) {
 }
 
 export const authApi = {
+  sendSignupOtp: (input) =>
+    apiRequest('/auth/signup/send-otp', {
+      method: 'POST',
+      body: input,
+    }),
+
   signup: (input) =>
     apiRequest('/auth/signup', {
       method: 'POST',
@@ -149,6 +155,13 @@ export const buyerApi = {
   getProfile: () =>
     apiRequest('/buyer/profile', {
       requiresAuth: true,
+    }),
+
+  sendUpdateProfileOtp: (input) =>
+    apiRequest('/buyer/profile/send-update-otp', {
+      method: 'POST',
+      requiresAuth: true,
+      body: input,
     }),
 
   updateProfile: (input) =>

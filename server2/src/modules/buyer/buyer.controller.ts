@@ -1,8 +1,12 @@
 import type { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
 
 import { sendSuccess } from '../../utils/response';
 import { AppError } from '../../utils/appError';
 import { buyerService } from './buyer.service';
+import { otpService } from '../../services/otp.service';
+import { sendEmail } from '../../services/email.service';
+import { authRepository } from '../auth/auth.repository';
 import {
   addAddressSchema,
   addCartItemSchema,
@@ -25,6 +29,105 @@ function requireBuyerId(req: Request): string {
   }
 
   return buyerId;
+}
+
+const sendUpdateProfileOtpSchema = z
+  .object({
+    email: z.string().trim().email().optional(),
+    phone: z.string().trim().regex(/^\+?[1-9]\d{9,14}$/, 'Invalid phone format.').optional(),
+  })
+  .refine((value) => value.email || value.phone, {
+    message: 'Provide email or phone to send OTP.',
+  });
+
+export async function sendUpdateProfileOtpController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const buyerId = requireBuyerId(req);
+    const { email, phone } = sendUpdateProfileOtpSchema.parse(req.body);
+
+    const user = await authRepository.findByBuyerId(buyerId);
+    if (!user) {
+      throw new AppError(404, 'Buyer profile not found.');
+    }
+
+    if (email) {
+      const isCurrentEmail = email.toLowerCase() === user.email.toLowerCase();
+      if (isCurrentEmail && user.emailVerified) {
+        throw new AppError(400, 'Current email is already verified.');
+      }
+      if (!isCurrentEmail) {
+        const duplicateUser = await authRepository.findByEmail(email);
+        if (duplicateUser) {
+          throw new AppError(409, 'A user with this email already exists.');
+        }
+      }
+
+      const emailOtp = otpService.generateOtp();
+      otpService.setOtp(`update-profile:email:${buyerId}`, emailOtp, { newEmail: email.toLowerCase() });
+
+      await sendEmail({
+        to: email,
+        subject: isCurrentEmail ? 'Verify your email - openatrade' : 'Verify your new email address - openatrade',
+        text: `Your email verification code is: ${emailOtp}. This code will expire in 5 minutes.`,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
+            <h2 style="color: #111;">${isCurrentEmail ? 'Verify Your Email' : 'Verify Your New Email'}</h2>
+            <p>Hello,</p>
+            <p>Please use the following verification code to confirm your email address:</p>
+            <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
+              <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${emailOtp}</span>
+            </div>
+            <p style="font-size: 12px; color: #666;">This code will expire in 5 minutes. If you did not request this, please ignore this email.</p>
+          </div>
+        `,
+      });
+
+      sendSuccess(res, 200, 'Verification code sent to email.', null);
+      return;
+    }
+
+    if (phone) {
+      const isCurrentPhone = phone === user.phone;
+      if (isCurrentPhone && user.phoneVerified) {
+        throw new AppError(400, 'Current phone number is already verified.');
+      }
+      if (!isCurrentPhone) {
+        const duplicateUser = await authRepository.findByPhone(phone);
+        if (duplicateUser) {
+          throw new AppError(409, 'A user with this phone number already exists.');
+        }
+      }
+
+      const phoneOtp = otpService.generateOtp();
+      otpService.setOtp(`update-profile:phone:${buyerId}`, phoneOtp, { newPhone: phone });
+
+      await sendEmail({
+        to: user.email,
+        subject: isCurrentPhone ? 'Verify your phone number - openatrade' : 'Verify your new phone number - openatrade',
+        text: `Your phone verification code is: ${phoneOtp}. This code will expire in 5 minutes.`,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
+            <h2 style="color: #111;">${isCurrentPhone ? 'Verify Your Phone' : 'Verify Your New Phone'}</h2>
+            <p>Hello,</p>
+            <p>Please use the following verification code to confirm your phone number <strong>${phone}</strong>:</p>
+            <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
+              <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${phoneOtp}</span>
+            </div>
+            <p style="font-size: 12px; color: #666;">This code will expire in 5 minutes. If you did not request this, please ignore this email.</p>
+          </div>
+        `,
+      });
+
+      sendSuccess(res, 200, 'Verification code sent to your email.', null);
+      return;
+    }
+  } catch (error) {
+    next(error);
+  }
 }
 
 export async function getBuyerProfileController(

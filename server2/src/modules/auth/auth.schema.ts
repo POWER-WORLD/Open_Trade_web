@@ -14,6 +14,7 @@ export const signupSchema = z.object({
     PASSWORD_REGEX,
     'Password must be 8-128 chars and include upper, lower, number, and special character.',
   ),
+  email_otp: z.string().min(6).max(6),
 });
 
 export const loginSchema = z

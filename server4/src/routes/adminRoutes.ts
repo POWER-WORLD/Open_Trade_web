@@ -1,9 +1,8 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
 import { adminAuth } from '../middleware/auth';
 import prisma from '../database/prisma';
 import sellerPrisma from '../database/sellerPrisma';
-import Review from '../models/Review';
+import { getSellerDb } from '../database/mongodb';
 
 const router = Router();
 
@@ -148,18 +147,8 @@ function sortByCreatedAtDesc<T extends { createdAt?: Date | string | null }>(ite
   });
 }
 
-function getMongoDb() {
-  const db = mongoose.connection.db;
-
-  if (!db) {
-    throw new Error('MongoDB connection is not available.');
-  }
-
-  return db;
-}
-
-async function fetchCollectionDocuments(collectionName: string) {
-  return getMongoDb().collection(collectionName).find({}).toArray();
+async function fetchSellerCollectionDocuments(collectionName: string) {
+  return getSellerDb().collection(collectionName).find({}).toArray();
 }
 
 router.use(adminAuth);
@@ -208,7 +197,7 @@ router.get('/users', async (req, res) => {
         orderBy: { createdAt: 'desc' },
         take: 200,
       }),
-      fetchCollectionDocuments('sellershops'),
+      fetchSellerCollectionDocuments('sellershops'),
     ]);
 
     const sellerShopsBySellerId = new Map<string, any>();
@@ -259,7 +248,7 @@ router.get('/sellers', async (req, res) => {
         orderBy: { createdAt: 'desc' },
         take: 200,
       }),
-      fetchCollectionDocuments('sellershops'),
+      fetchSellerCollectionDocuments('sellershops'),
     ]);
 
     const sellerShopsBySellerId = new Map<string, any>();
@@ -289,13 +278,13 @@ router.get('/sellers', async (req, res) => {
 router.get('/shops', async (req, res) => {
   try {
     const [shopDocs, sellerUsers, productDocs, serviceDocs] = await Promise.all([
-      fetchCollectionDocuments('sellershops'),
+      fetchSellerCollectionDocuments('sellershops'),
       sellerPrisma.sellerUser.findMany({
         orderBy: { createdAt: 'desc' },
         take: 200,
       }),
-      fetchCollectionDocuments('products'),
-      fetchCollectionDocuments('services'),
+      fetchSellerCollectionDocuments('products'),
+      fetchSellerCollectionDocuments('services'),
     ]);
 
     const sellerUsersBySellerId = new Map<string, any>();
@@ -435,13 +424,13 @@ router.get('/shops', async (req, res) => {
 router.get('/providers', async (req, res) => {
   try {
     const [shopDocs, sellerUsers, serviceDocs, productDocs, bookingCounts] = await Promise.all([
-      fetchCollectionDocuments('sellershops'),
+      fetchSellerCollectionDocuments('sellershops'),
       sellerPrisma.sellerUser.findMany({
         orderBy: { createdAt: 'desc' },
         take: 200,
       }),
-      fetchCollectionDocuments('services'),
-      fetchCollectionDocuments('products'),
+      fetchSellerCollectionDocuments('services'),
+      fetchSellerCollectionDocuments('products'),
       prisma.booking.groupBy({
         by: ['providerId'],
         _count: { providerId: true },
@@ -593,7 +582,7 @@ router.get('/providers', async (req, res) => {
 // Products
 router.get('/products', async (req, res) => {
   try {
-    const products = await fetchCollectionDocuments('products');
+    const products = await fetchSellerCollectionDocuments('products');
     res.json(sortByCreatedAtDesc(products as Array<{ createdAt?: Date | string | null }>));
   } catch (error) {
     res.status(500).json({ error: 'Internal Server Error' });
@@ -603,7 +592,7 @@ router.get('/products', async (req, res) => {
 // Services
 router.get('/services', async (req, res) => {
   try {
-    const services = await fetchCollectionDocuments('services');
+    const services = await fetchSellerCollectionDocuments('services');
     res.json(sortByCreatedAtDesc(services as Array<{ createdAt?: Date | string | null }>));
   } catch (error) {
     res.status(500).json({ error: 'Internal Server Error' });

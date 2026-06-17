@@ -8,31 +8,7 @@ import { marketplaceService } from '../marketplace/marketplace.service';
 import type { EntityType } from './review.schema';
 
 /* ------------------------------------------------------------------ */
-/*  MongoDB connection (reuses seller MongoDB)                        */
-/* ------------------------------------------------------------------ */
-
-let sellerMongoConnectionPromise: Promise<Connection> | null = null;
-
-async function getSellerMongoConnection(): Promise<Connection> {
-  if (sellerMongoConnectionPromise) {
-    return sellerMongoConnectionPromise;
-  }
-
-  if (!env.sellerMongoDatabaseUrl) {
-    throw new AppError(503, 'Seller MongoDB is not configured.');
-  }
-
-  const connection = mongoose.createConnection(env.sellerMongoDatabaseUrl, {
-    dbName: env.sellerMongoDatabaseName,
-    autoIndex: false,
-  });
-
-  sellerMongoConnectionPromise = connection.asPromise();
-  return sellerMongoConnectionPromise;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Review Model (registered on seller MongoDB connection)            */
+/*  Review Schemas & Models                                           */
 /* ------------------------------------------------------------------ */
 
 const reviewResponseSchema = new mongoose.Schema(
@@ -125,7 +101,7 @@ const reviewReportSchema = new mongoose.Schema(
 reviewReportSchema.index({ reviewId: 1, buyerId: 1 }, { unique: true });
 
 /* ------------------------------------------------------------------ */
-/*  Model cache for the seller connection                             */
+/*  Model cache for the local connection                              */
 /* ------------------------------------------------------------------ */
 
 let ReviewModel: mongoose.Model<any> | null = null;
@@ -134,22 +110,19 @@ let ReviewReportModel: mongoose.Model<any> | null = null;
 
 async function getReviewModel() {
   if (ReviewModel) return ReviewModel;
-  const conn = await getSellerMongoConnection();
-  ReviewModel = conn.model('ReviewsRatings', reviewSchema);
+  ReviewModel = mongoose.models.ReviewsRatings || mongoose.model('ReviewsRatings', reviewSchema);
   return ReviewModel;
 }
 
 async function getReviewVoteModel() {
   if (ReviewVoteModel) return ReviewVoteModel;
-  const conn = await getSellerMongoConnection();
-  ReviewVoteModel = conn.model('ReviewVote', reviewVoteSchema);
+  ReviewVoteModel = mongoose.models.ReviewVote || mongoose.model('ReviewVote', reviewVoteSchema);
   return ReviewVoteModel;
 }
 
 async function getReviewReportModel() {
   if (ReviewReportModel) return ReviewReportModel;
-  const conn = await getSellerMongoConnection();
-  ReviewReportModel = conn.model('ReviewReport', reviewReportSchema);
+  ReviewReportModel = mongoose.models.ReviewReport || mongoose.model('ReviewReport', reviewReportSchema);
   return ReviewReportModel;
 }
 

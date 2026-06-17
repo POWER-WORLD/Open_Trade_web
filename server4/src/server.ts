@@ -1,11 +1,9 @@
+import './config/initEnv';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
-import { connectMongoDB } from './database/mongodb';
+import { connectMongoDB, connectWorkforceMongoDB, connectSellerMongoDB } from './database/mongodb';
 import adminRoutes from './routes/adminRoutes';
 import workforceRoutes from './routes/workforceRoutes';
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5004;
@@ -22,8 +20,8 @@ app.get('/health', (req, res) => {
 
 const startServer = async () => {
   await connectMongoDB();
-  // Prisma connects automatically on first query or can be explicitly connected:
-  // await prisma.$connect();
+  await connectWorkforceMongoDB();
+  await connectSellerMongoDB();
   
   app.listen(PORT, () => {
     console.log(`🚀 Admin Server started on port ${PORT}`);
@@ -31,3 +29,4 @@ const startServer = async () => {
 };
 
 startServer();
+
