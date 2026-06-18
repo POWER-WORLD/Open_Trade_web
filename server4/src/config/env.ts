@@ -83,6 +83,8 @@ const envSchema = z.object({
   DELIVERY_NEON_DATABASE_URL: z.string().min(1, 'DELIVERY_NEON_DATABASE_URL is required'),
   SELLER_NEON_DATABASE_URL: z.string().min(1, 'SELLER_NEON_DATABASE_URL is required'),
 
+  ALLOWED_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3004'),
+
   ADMIN_SECRET_KEY: z.string().min(1, 'ADMIN_SECRET_KEY is required'),
 });
 

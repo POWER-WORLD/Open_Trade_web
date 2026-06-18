@@ -1,6 +1,5 @@
 const MARKETPLACE_API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ||
-  process.env.VITE_API_BASE_URL ||
   ""
 ).replace(/\/+$/, "");
 

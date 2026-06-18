@@ -29,12 +29,7 @@ import { errorHandler, notFoundHandler } from './shared/middleware/errorHandler.
 
 const app = express();
 
-const localDevOrigins = [
-  'http://localhost:5000',
-  'http://127.0.0.1:5000'
-];
-
-const allowedOrigins = Array.from(new Set([...(env.allowedOrigins || []), ...localDevOrigins]));
+const allowedOrigins = [...(env.allowedOrigins || [])];
 
 app.use(helmet());
 app.use(

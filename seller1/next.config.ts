@@ -8,8 +8,6 @@ const nextConfig: NextConfig = {
   typescript: {
     tsconfigPath: './tsconfig.json',
   },
-  // Update this line below:
-  skipProxyUrlNormalize: true, 
   turbopack: {
     resolveAlias: {
       'react-hot-toast': './src/lib/react-hot-toast-compat.ts',

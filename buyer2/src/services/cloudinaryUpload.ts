@@ -26,13 +26,11 @@ const DEFAULT_CLOUDINARY_UPLOAD_PRESET = 'openatrade_upload';
 function resolveCloudinaryConfig(): CloudinaryConfig {
   const cloudName =
     process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ||
-    process.env.NEXT_PUBLIC_VITE_CLOUDINARY_CLOUD_NAME ||
     DEFAULT_CLOUDINARY_CLOUD_NAME;
 
   const uploadPreset =
     process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET ||
     process.env.NEXT_PUBLIC_CLOUDINARY_UNSIGNED_PRESET ||
-    process.env.NEXT_PUBLIC_VITE_CLOUDINARY_UNSIGNED_PRESET ||
     DEFAULT_CLOUDINARY_UPLOAD_PRESET;
 
   return {
