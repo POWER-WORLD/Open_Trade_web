@@ -1,14 +1,15 @@
 import mongoose from 'mongoose';
+import { databaseConfig } from '../config/database.config';
 
 // Primary connection: Admin cluster (opentrade_admin_db)
 export const connectMongoDB = async () => {
   try {
-    const uri = process.env.ADMIN_MONGO_DATABASE_URL || process.env.MONGODB_URI;
+    const uri = databaseConfig.mongo.primary.url;
     if (!uri) {
-      throw new Error('ADMIN_MONGO_DATABASE_URL or MONGODB_URI environment variable is not set');
+      throw new Error('ADMIN_MONGO_DATABASE_URL is not configured in databaseConfig');
     }
 
-    const dbName = process.env.ADMIN_MONGO_DATABASE_NAME || 'opentrade_admin_db';
+    const dbName = databaseConfig.mongo.primary.databaseName;
 
     await mongoose.connect(uri, {
       dbName,
@@ -27,13 +28,13 @@ let workforceConnection: mongoose.Connection | null = null;
 
 export const connectWorkforceMongoDB = async () => {
   try {
-    const uri = process.env.WORKFORCE_MONGO_DATABASE_URL || process.env.DELIVERY_MONGO_DATABASE_URL;
+    const uri = databaseConfig.mongo.workforce.url;
     if (!uri) {
       console.warn('⚠️  WORKFORCE_MONGO_DATABASE_URL is not configured. Workforce management features will be unavailable.');
       return;
     }
 
-    const dbName = process.env.WORKFORCE_MONGO_DATABASE_NAME || 'opentrade_workforce_db';
+    const dbName = databaseConfig.mongo.workforce.databaseName;
 
     workforceConnection = mongoose.createConnection(uri, {
       dbName,
@@ -63,13 +64,13 @@ let sellerConnection: mongoose.Connection | null = null;
 
 export const connectSellerMongoDB = async () => {
   try {
-    const uri = process.env.SELLER_MONGO_DATABASE_URL;
+    const uri = databaseConfig.mongo.seller.url;
     if (!uri) {
       console.warn('⚠️  SELLER_MONGO_DATABASE_URL is not configured. Seller data features will be unavailable.');
       return;
     }
 
-    const dbName = process.env.SELLER_MONGO_DATABASE_NAME || 'opentrade_seller_db';
+    const dbName = databaseConfig.mongo.seller.databaseName;
 
     sellerConnection = mongoose.createConnection(uri, {
       dbName,

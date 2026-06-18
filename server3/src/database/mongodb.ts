@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { env } from '../config/env';
+import { databaseConfig } from '../config/database.config';
 
 let isConnected = false;
 
@@ -10,12 +10,12 @@ export async function connectMongoDB() {
   }
 
   try {
-    if (!env.mongodbUri) {
+    if (!databaseConfig.mongo.url) {
       throw new Error('MONGODB_URI is required but not set');
     }
 
-    await mongoose.connect(env.mongodbUri, {
-      dbName: env.mongodbDbName,
+    await mongoose.connect(databaseConfig.mongo.url, {
+      dbName: databaseConfig.mongo.databaseName,
       maxPoolSize: 10,
       minPoolSize: 2,
     });

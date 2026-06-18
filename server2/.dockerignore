@@ -3,4 +3,9 @@ npm-debug.log
 dist
 .git
 .gitignore
+.vscode
 .env
+.env.*
+docs
+README.md
+test-api.js

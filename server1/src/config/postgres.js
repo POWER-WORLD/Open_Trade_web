@@ -1,8 +1,8 @@
 import { Pool } from 'pg';
-import { env } from './env.js';
+import { databaseConfig } from './database.config.js';
 
 export const pgPool = new Pool({
-  connectionString: env.postgresUrl,
+  connectionString: databaseConfig.postgres.url,
   ssl: {
     rejectUnauthorized: false
   }

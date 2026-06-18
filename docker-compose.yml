@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  seller-server:
+    build:
+      context: ./server1
+      dockerfile: Dockerfile
+    container_name: opentrade-seller-server
+    ports:
+      - "5001:5001"
+    env_file:
+      - ./server1/.env
+    restart: always
+
+  buyer-server:
+    build:
+      context: ./server2
+      dockerfile: Dockerfile
+    container_name: opentrade-buyer-server
+    ports:
+      - "5002:5002"
+    env_file:
+      - ./server2/.env
+    restart: always
+
+  delivery-server:
+    build:
+      context: ./server3
+      dockerfile: Dockerfile
+    container_name: opentrade-delivery-server
+    ports:
+      - "5003:5003"
+    env_file:
+      - ./server3/.env
+    restart: always
+
+  admin-server:
+    build:
+      context: ./server4
+      dockerfile: Dockerfile
+    container_name: opentrade-admin-server
+    ports:
+      - "5004:5004"
+    env_file:
+      - ./server4/.env
+    restart: always

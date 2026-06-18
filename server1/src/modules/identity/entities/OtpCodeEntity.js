@@ -32,7 +32,8 @@ const otpCodeSchema = new mongoose.Schema(
     }
   },
   {
-    timestamps: true
+    timestamps: true,
+    collection: 'otp_codes'
   }
 );
 

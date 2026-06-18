@@ -1,4 +1,4 @@
-import './config/initEnv';
+import { env } from './config/env';
 import express from 'express';
 import cors from 'cors';
 import { connectMongoDB, connectWorkforceMongoDB, connectSellerMongoDB } from './database/mongodb';
@@ -6,7 +6,7 @@ import adminRoutes from './routes/adminRoutes';
 import workforceRoutes from './routes/workforceRoutes';
 
 const app = express();
-const PORT = process.env.PORT || 5004;
+const PORT = env.PORT;
 
 app.use(cors());
 app.use(express.json());

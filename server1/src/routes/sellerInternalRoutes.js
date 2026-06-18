@@ -6,12 +6,14 @@ import { Service } from '../modules/services/services.model.js';
 import { PriceInventoryManagement } from '../modules/priceInventoryManagement/priceInventoryManagement.model.js';
 import { PricePoliciesManagement } from '../modules/pricePoliciesManagement/pricePoliciesManagement.model.js';
 
+import { authConfig } from '../config/auth.config.js';
+
 const router = express.Router();
 
 // Middleware to check internal service key
 function requireInternalKey(req, res, next) {
   const incomingKey = req.headers['x-internal-service-key'];
-  const expectedKey = process.env.INTERNAL_SERVICE_KEY || 'opentrade-internal-service-key-2026';
+  const expectedKey = authConfig.internalServiceKeys.seller;
 
   if (!incomingKey || incomingKey !== expectedKey) {
     return res.status(401).json({ status: 'error', message: 'Unauthorized: Invalid internal service key.' });

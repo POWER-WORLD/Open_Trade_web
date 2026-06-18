@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { env } from '../../config/env';
+import { authConfig } from '../../config/auth.config';
 import { AppError } from '../../utils/appError';
 import {
   getInternalOrdersController,
@@ -14,7 +14,7 @@ export const internalRouter = Router();
 // Middleware to check internal service key
 function requireInternalKey(req: Request, res: Response, next: NextFunction) {
   const incomingKey = req.headers['x-internal-service-key'];
-  const expectedKey = process.env.INTERNAL_SERVICE_KEY || 'opentrade-internal-service-key-2026';
+  const expectedKey = authConfig.internalServiceKeys.buyer;
 
   if (!incomingKey || incomingKey !== expectedKey) {
     return next(new AppError(401, 'Unauthorized: Invalid internal service key.'));

@@ -1,9 +1,8 @@
 import { Pool } from 'pg';
-
-import { env } from '../config/env';
+import { databaseConfig } from '../config/database.config';
 
 export const pool = new Pool({
-  connectionString: env.databaseUrl,
+  connectionString: databaseConfig.postgres.url,
 });
 
 export async function query<T>(text: string, params?: unknown[]): Promise<T[]> {

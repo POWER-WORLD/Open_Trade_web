@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
-import { env } from '../../../config/env.js';
+import { authConfig } from '../../../config/auth.config.js';
 
 export class TokenService {
   signAccessToken(payload) {
-    return jwt.sign(payload, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+    return jwt.sign(payload, authConfig.jwt.secret, { expiresIn: authConfig.jwt.expiresIn });
   }
 
   getAccessTokenExpiresAt(token) {
@@ -21,6 +21,6 @@ export class TokenService {
   }
 
   verifyAccessToken(token) {
-    return jwt.verify(token, env.jwtSecret);
+    return jwt.verify(token, authConfig.jwt.secret);
   }
 }

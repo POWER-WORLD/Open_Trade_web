@@ -1,6 +1,7 @@
 import express from 'express';
 import { pgPool } from '../config/postgres.js';
-import { env } from '../config/env.js';
+import { urlsConfig } from '../config/urls.config.js';
+import { authConfig } from '../config/auth.config.js';
 import { requireAuth } from '../modules/identity/index.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 
@@ -49,11 +50,11 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
     const queryParams = new URLSearchParams({
       sellerIdentifiers: sellerIdentifiers.join(',')
     });
-    const url = `${env.buyerBackendApiUrl.replace(/\/+$/, '')}/financials?${queryParams.toString()}`;
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/financials?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
-        'x-internal-service-key': env.internalServiceKey
+        'x-internal-service-key': authConfig.internalServiceKeys.seller
       }
     });
 
@@ -145,11 +146,11 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
       const queryParams = new URLSearchParams({
         sellerIdentifiers: sellerIdentifiers.join(',')
       });
-      const url = `${env.buyerBackendApiUrl.replace(/\/+$/, '')}/financials?${queryParams.toString()}`;
+      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/financials?${queryParams.toString()}`;
 
       const response = await fetch(url, {
         headers: {
-          'x-internal-service-key': env.internalServiceKey
+          'x-internal-service-key': authConfig.internalServiceKeys.seller
         }
       });
 

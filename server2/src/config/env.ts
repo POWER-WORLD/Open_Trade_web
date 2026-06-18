@@ -1,51 +1,99 @@
 import 'dotenv/config';
+import { z } from 'zod';
 
+// Map database URL for Prisma compatibility before validating
 if (process.env.BUYER_NEON_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.BUYER_NEON_DATABASE_URL;
 }
-if (process.env.BUYER_MONGO_DATABASE_URL) {
-  process.env.MONGO_DATABASE_URL = process.env.BUYER_MONGO_DATABASE_URL;
-}
-
-import { z } from 'zod';
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Application
+  APP_NAME: z.string().default('OpenTrade Buyer'),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(5002),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  MONGO_DATABASE_URL: z.string().trim().min(1).optional(),
-  MONGO_DATABASE_NAME: z.string().trim().min(1).default('opentrade_buyer_db'),
-  SELLER_BACKEND_API_URL: z.string().trim().min(1).optional(),
+  BASE_URL: z.string().url().default('http://localhost:5002'),
+
+  // MongoDB
+  BUYER_MONGO_DATABASE_URL: z.string().min(1, 'BUYER_MONGO_DATABASE_URL is required'),
+  BUYER_MONGO_DATABASE_NAME: z.string().default('opentrade_buyer_db'),
+  BUYER_MONGO_CLUSTER_NAME: z.string().optional(),
+
+  // PostgreSQL
+  BUYER_NEON_DATABASE_URL: z.string().min(1, 'BUYER_NEON_DATABASE_URL is required'),
+  BUYER_POSTGRES_DATABASE_NAME: z.string().default('neondb'),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'), // set via map above
+
+  // Authentication
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
-  JWT_EXPIRES_IN: z.string().default('1d'),
   JWT_REFRESH_SECRET: z.string().min(16).optional(),
+  JWT_EXPIRES_IN: z.string().default('1d'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
-  BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(8).max(15).default(12),
-  CORS_ORIGIN: z.string().default('*'),
-  SOCKET_PATH: z.string().trim().min(1).default('/socket.io'),
+
+  // Cookies
+  COOKIE_SECRET: z.string().optional(),
+
+  // Email
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().optional(),
   SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
-  SMTP_FROM: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+
+  // Redis
+  REDIS_URL: z.string().optional(),
+
+  // Storage
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+
+  // Payments
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+
+  // Frontend URLs
+  SELLER_FRONTEND_URL: z.string().url().default('http://localhost:3001'),
+  BUYER_FRONTEND_URL: z.string().url().default('http://localhost:3002'),
+  DELIVERY_FRONTEND_URL: z.string().url().default('http://localhost:3003'),
+  ADMIN_FRONTEND_URL: z.string().url().default('http://localhost:3004'),
+
+  // Backend URLs
+  SELLER_BACKEND_URL: z.string().url().default('http://localhost:5001'),
+  BUYER_BACKEND_URL: z.string().url().default('http://localhost:5002'),
+  DELIVERY_BACKEND_URL: z.string().url().default('http://localhost:5003'),
+  ADMIN_BACKEND_URL: z.string().url().default('http://localhost:5004'),
+
+  // Internal APIs
+  SELLER_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
+  BUYER_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
+  DELIVERY_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
+  ADMIN_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
+
+  // System Specific
+  BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(8).max(15).default(12),
+  CORS_ORIGIN: z.string().default('*'),
+  SOCKET_PATH: z.string().trim().min(1).default('/socket.io'),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  const issues = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
-  throw new Error(`Invalid environment configuration: ${issues}`);
+  console.error('❌ Environment validation failed in Buyer backend:');
+  parsed.error.issues.forEach((issue) => {
+    console.error(`   - ${issue.path.join('.')}: ${issue.message}`);
+  });
+  throw new Error('Invalid environment variables. Buyer backend cannot start.');
 }
 
-const rawEnv = parsed.data;
+export const rawEnv = parsed.data;
 
 export const env = {
   nodeEnv: rawEnv.NODE_ENV,
   port: rawEnv.PORT,
   databaseUrl: rawEnv.DATABASE_URL,
-  mongoDatabaseUrl: rawEnv.MONGO_DATABASE_URL ?? null,
-  mongoDatabaseName: rawEnv.MONGO_DATABASE_NAME,
-  sellerBackendApiUrl: rawEnv.SELLER_BACKEND_API_URL ?? 'http://localhost:5001/api/internal',
+  mongoDatabaseUrl: rawEnv.BUYER_MONGO_DATABASE_URL || null,
+  mongoDatabaseName: rawEnv.BUYER_MONGO_DATABASE_NAME,
+  sellerBackendApiUrl: rawEnv.SELLER_BACKEND_URL,
   jwtSecret: rawEnv.JWT_SECRET,
   jwtExpiresIn: rawEnv.JWT_EXPIRES_IN,
   jwtRefreshSecret: rawEnv.JWT_REFRESH_SECRET ?? rawEnv.JWT_SECRET,
@@ -61,8 +109,8 @@ export const env = {
   smtpHost: rawEnv.SMTP_HOST ?? null,
   smtpPort: rawEnv.SMTP_PORT ?? null,
   smtpUser: rawEnv.SMTP_USER ?? null,
-  smtpPass: rawEnv.SMTP_PASS ?? null,
-  smtpFrom: rawEnv.SMTP_FROM ?? null,
+  smtpPass: rawEnv.SMTP_PASSWORD ?? null,
+  smtpFrom: rawEnv.EMAIL_FROM ?? null,
 };
 
 export type Env = typeof env;

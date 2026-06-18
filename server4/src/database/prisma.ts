@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
+import { databaseConfig } from '../config/database.config';
 
-const workforceDatabaseUrl = (process.env.DELIVERY_NEON_DATABASE_URL || process.env.WORKFORCE_DATABASE_URL)?.trim();
+const workforceDatabaseUrl = databaseConfig.postgres.delivery.url?.trim();
 
 const prisma = new PrismaClient(
 	workforceDatabaseUrl

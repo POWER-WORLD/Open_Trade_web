@@ -1,5 +1,6 @@
 import express from 'express';
-import { env } from '../config/env.js';
+import { urlsConfig } from '../config/urls.config.js';
+import { authConfig } from '../config/auth.config.js';
 import { requireAuth } from '../modules/identity/index.js';
 
 const router = express.Router();
@@ -21,11 +22,11 @@ router.get('/', requireAuth, async (req, res, next) => {
       limit: limit.toString()
     });
 
-    const url = `${env.buyerBackendApiUrl.replace(/\/+$/, '')}/orders?${queryParams.toString()}`;
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/orders?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
-        'x-internal-service-key': env.internalServiceKey
+        'x-internal-service-key': authConfig.internalServiceKeys.seller
       }
     });
 
@@ -60,13 +61,13 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Invalid status' });
     }
 
-    const url = `${env.buyerBackendApiUrl.replace(/\/+$/, '')}/orders/${id}/status`;
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/orders/${id}/status`;
 
     const response = await fetch(url, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'x-internal-service-key': env.internalServiceKey
+        'x-internal-service-key': authConfig.internalServiceKeys.seller
       },
       body: JSON.stringify({ status })
     });

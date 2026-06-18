@@ -1,62 +1,10 @@
 import { pgPool } from '../config/postgres.js';
 
 const schemaSql = `
--- Modular Monolith physical model
--- Target extraction:
---   identity schema  -> openatrade_auth_db
---   account schema   -> openatrade_account_db
---   catalog schema   -> openatrade_catalog_db
-
-CREATE SCHEMA IF NOT EXISTS identity;
-CREATE SCHEMA IF NOT EXISTS account;
-CREATE SCHEMA IF NOT EXISTS catalog;
-
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'status_enum') THEN
     CREATE TYPE status_enum AS ENUM ('active', 'inactive', 'suspended', 'archived', 'draft');
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'space_type_enum') THEN
-    CREATE TYPE space_type_enum AS ENUM ('goods', 'services', 'hybrid_seller');
-  END IF;
-
-  IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'space_type_enum') THEN
-    BEGIN
-      ALTER TYPE space_type_enum ADD VALUE IF NOT EXISTS 'goods';
-    EXCEPTION WHEN duplicate_object THEN
-      NULL;
-    END;
-
-    BEGIN
-      ALTER TYPE space_type_enum ADD VALUE IF NOT EXISTS 'services';
-    EXCEPTION WHEN duplicate_object THEN
-      NULL;
-    END;
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'location_type_enum') THEN
-    CREATE TYPE location_type_enum AS ENUM ('online_only', 'physical_store', 'both', 'in_shop', 'at_customer', 'remote');
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'token_type_enum') THEN
-    CREATE TYPE token_type_enum AS ENUM ('access', 'refresh', 'email_verification', 'phone_verification');
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'verification_channel_enum') THEN
-    CREATE TYPE verification_channel_enum AS ENUM ('email', 'phone');
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'verification_purpose_enum') THEN
-    CREATE TYPE verification_purpose_enum AS ENUM ('registration', 'login', 'profile_update', 'password_reset');
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'discount_type_enum') THEN
-    CREATE TYPE discount_type_enum AS ENUM ('none', 'percentage', 'flat');
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'document_type_enum') THEN
-    CREATE TYPE document_type_enum AS ENUM ('business_license', 'tax_registration', 'identity_proof', 'address_proof', 'other');
   END IF;
 END $$;
 
@@ -69,85 +17,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
--- ============================================================
--- 1) Identity Module (openatrade_auth_db)
--- ============================================================
-
-CREATE TABLE IF NOT EXISTS identity.users (
-  id BIGSERIAL PRIMARY KEY,
-  email VARCHAR(180) UNIQUE NOT NULL,
-  phone VARCHAR(30) UNIQUE,
-  password_hash TEXT NOT NULL,
-  status status_enum NOT NULL DEFAULT 'active',
-  email_verified_at TIMESTAMPTZ,
-  phone_verified_at TIMESTAMPTZ,
-  last_login_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS identity.roles (
-  id BIGSERIAL PRIMARY KEY,
-  name VARCHAR(80) UNIQUE NOT NULL,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS identity.user_roles (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  role_id BIGINT NOT NULL REFERENCES identity.roles(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT uq_identity_user_roles_user_role UNIQUE (user_id, role_id)
-);
-
-CREATE TABLE IF NOT EXISTS identity.auth_tokens (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  token_hash TEXT NOT NULL,
-  token_type token_type_enum NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  revoked_at TIMESTAMPTZ,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS identity.password_resets (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  reset_token_hash TEXT NOT NULL UNIQUE,
-  expires_at TIMESTAMPTZ NOT NULL,
-  used_at TIMESTAMPTZ,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS identity.verification_codes (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  channel verification_channel_enum NOT NULL,
-  purpose verification_purpose_enum NOT NULL,
-  code_hash TEXT NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  consumed_at TIMESTAMPTZ,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_identity_user_roles_user_id ON identity.user_roles(user_id);
-CREATE INDEX IF NOT EXISTS idx_identity_user_roles_role_id ON identity.user_roles(role_id);
-CREATE INDEX IF NOT EXISTS idx_identity_auth_tokens_user_id ON identity.auth_tokens(user_id);
-CREATE INDEX IF NOT EXISTS idx_identity_auth_tokens_status ON identity.auth_tokens(status);
-CREATE INDEX IF NOT EXISTS idx_identity_password_resets_user_id ON identity.password_resets(user_id);
-CREATE INDEX IF NOT EXISTS idx_identity_password_resets_status ON identity.password_resets(status);
-CREATE INDEX IF NOT EXISTS idx_identity_verification_codes_user_id ON identity.verification_codes(user_id);
-CREATE INDEX IF NOT EXISTS idx_identity_verification_codes_status ON identity.verification_codes(status);
 
 -- ============================================================
 -- SELLER USERS TABLE (Public Schema)
@@ -225,170 +94,8 @@ CREATE INDEX IF NOT EXISTS idx_seller_users_email ON seller_users(email);
 CREATE INDEX IF NOT EXISTS idx_seller_users_phone ON seller_users(phone);
 CREATE INDEX IF NOT EXISTS idx_seller_users_seller_id ON seller_users(seller_id);
 
--- ============================================================
--- 2) Account Module (openatrade_account_db)
--- ============================================================
-
-CREATE TABLE IF NOT EXISTS account.seller_profiles (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL UNIQUE REFERENCES identity.users(id) ON DELETE CASCADE,
-  full_name VARCHAR(120) NOT NULL,
-  profile_photo_url TEXT,
-  date_of_birth DATE,
-  gender VARCHAR(40),
-  nationality VARCHAR(80),
-  alternate_contact_number VARCHAR(30),
-  short_bio TEXT,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS account.profile_social_links (
-  id BIGSERIAL PRIMARY KEY,
-  profile_id BIGINT NOT NULL REFERENCES account.seller_profiles(id) ON DELETE CASCADE,
-  platform VARCHAR(60) NOT NULL,
-  profile_url TEXT NOT NULL,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS account.business_details (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL UNIQUE REFERENCES identity.users(id) ON DELETE CASCADE,
-  legal_full_name VARCHAR(180),
-  business_legal_name VARCHAR(180),
-  tax_registration_number VARCHAR(80),
-  business_registration_number VARCHAR(80),
-  country_code VARCHAR(2),
-  residential_address_line VARCHAR(255),
-  business_address_line VARCHAR(255),
-  registered_office_address_line VARCHAR(255),
-  dynamic_metadata JSONB DEFAULT '{}'::jsonb,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT chk_account_business_details_dynamic_metadata_object
-    CHECK (jsonb_typeof(dynamic_metadata) = 'object')
-);
-
-CREATE TABLE IF NOT EXISTS account.bank_accounts (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  account_holder_name VARCHAR(140) NOT NULL,
-  bank_name VARCHAR(140) NOT NULL,
-  account_number VARCHAR(64) NOT NULL,
-  ifsc_code VARCHAR(20),
-  branch_name VARCHAR(140),
-  account_type VARCHAR(40),
-  is_primary BOOLEAN NOT NULL DEFAULT FALSE,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS account.business_documents (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  document_type document_type_enum NOT NULL,
-  document_number VARCHAR(120),
-  document_url TEXT NOT NULL,
-  issued_at DATE,
-  expires_at DATE,
-  status status_enum NOT NULL DEFAULT 'draft',
-  verified_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_account_seller_profiles_user_id ON account.seller_profiles(user_id);
-CREATE INDEX IF NOT EXISTS idx_account_seller_profiles_status ON account.seller_profiles(status);
-CREATE INDEX IF NOT EXISTS idx_account_business_details_user_id ON account.business_details(user_id);
-CREATE INDEX IF NOT EXISTS idx_account_business_details_status ON account.business_details(status);
-CREATE INDEX IF NOT EXISTS idx_account_bank_accounts_user_id ON account.bank_accounts(user_id);
-CREATE INDEX IF NOT EXISTS idx_account_bank_accounts_status ON account.bank_accounts(status);
-CREATE INDEX IF NOT EXISTS idx_account_business_documents_user_id ON account.business_documents(user_id);
-CREATE INDEX IF NOT EXISTS idx_account_business_documents_status ON account.business_documents(status);
-CREATE INDEX IF NOT EXISTS idx_account_profile_social_links_profile_id ON account.profile_social_links(profile_id);
-
--- ============================================================
--- 3) Catalog Module (openatrade_catalog_db)
--- ============================================================
-
-CREATE TABLE IF NOT EXISTS catalog.service_categories (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  parent_category_id BIGINT REFERENCES catalog.service_categories(id) ON DELETE SET NULL,
-  name VARCHAR(140) NOT NULL,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT uq_catalog_service_categories_user_name UNIQUE (user_id, name)
-);
-
-CREATE TABLE IF NOT EXISTS catalog.services (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  category_id BIGINT REFERENCES catalog.service_categories(id) ON DELETE SET NULL,
-  name VARCHAR(180) NOT NULL,
-  description TEXT,
-  base_price NUMERIC(12, 2) NOT NULL DEFAULT 0,
-  duration_minutes INT NOT NULL,
-  location_type location_type_enum NOT NULL DEFAULT 'in_shop',
-  status status_enum NOT NULL DEFAULT 'active',
-  dynamic_metadata JSONB DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT chk_catalog_services_dynamic_metadata_object
-    CHECK (jsonb_typeof(dynamic_metadata) = 'object')
-);
-
-CREATE TABLE IF NOT EXISTS catalog.pricing_plans (
-  id BIGSERIAL PRIMARY KEY,
-  service_id BIGINT NOT NULL REFERENCES catalog.services(id) ON DELETE CASCADE,
-  plan_name VARCHAR(120) NOT NULL,
-  base_price NUMERIC(12, 2) NOT NULL DEFAULT 0,
-  discount_type discount_type_enum NOT NULL DEFAULT 'none',
-  discount_value NUMERIC(12, 2) NOT NULL DEFAULT 0,
-  tax_rate NUMERIC(6, 2) NOT NULL DEFAULT 0,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT uq_catalog_pricing_plans_service_plan_name UNIQUE (service_id, plan_name)
-);
-
-CREATE TABLE IF NOT EXISTS catalog.packages (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  name VARCHAR(180) NOT NULL,
-  description TEXT,
-  validity_days INT,
-  status status_enum NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS catalog.package_services (
-  id BIGSERIAL PRIMARY KEY,
-  package_id BIGINT NOT NULL REFERENCES catalog.packages(id) ON DELETE CASCADE,
-  service_id BIGINT NOT NULL REFERENCES catalog.services(id) ON DELETE CASCADE,
-  quantity INT NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT uq_catalog_package_services_package_service UNIQUE (package_id, service_id)
-);
-
-CREATE INDEX IF NOT EXISTS idx_catalog_service_categories_user_id ON catalog.service_categories(user_id);
-CREATE INDEX IF NOT EXISTS idx_catalog_service_categories_status ON catalog.service_categories(status);
-CREATE INDEX IF NOT EXISTS idx_catalog_services_user_id ON catalog.services(user_id);
-CREATE INDEX IF NOT EXISTS idx_catalog_services_category_id ON catalog.services(category_id);
-CREATE INDEX IF NOT EXISTS idx_catalog_services_status ON catalog.services(status);
-CREATE INDEX IF NOT EXISTS idx_catalog_pricing_plans_service_id ON catalog.pricing_plans(service_id);
-CREATE INDEX IF NOT EXISTS idx_catalog_pricing_plans_status ON catalog.pricing_plans(status);
-CREATE INDEX IF NOT EXISTS idx_catalog_packages_user_id ON catalog.packages(user_id);
-CREATE INDEX IF NOT EXISTS idx_catalog_packages_status ON catalog.packages(status);
-CREATE INDEX IF NOT EXISTS idx_catalog_package_services_service_id ON catalog.package_services(service_id);
+-- Performance Optimization GIN Indexing for JSONB Columns
+CREATE INDEX IF NOT EXISTS idx_seller_users_personal_address_gin ON seller_users USING GIN (personal_address);
 
 -- ============================================================
 -- Trigger wiring for updated_at maintenance
@@ -396,108 +103,14 @@ CREATE INDEX IF NOT EXISTS idx_catalog_package_services_service_id ON catalog.pa
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_identity_users_updated_at') THEN
-    CREATE TRIGGER trg_identity_users_updated_at
-      BEFORE UPDATE ON identity.users
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_identity_roles_updated_at') THEN
-    CREATE TRIGGER trg_identity_roles_updated_at
-      BEFORE UPDATE ON identity.roles
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_identity_user_roles_updated_at') THEN
-    CREATE TRIGGER trg_identity_user_roles_updated_at
-      BEFORE UPDATE ON identity.user_roles
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_identity_auth_tokens_updated_at') THEN
-    CREATE TRIGGER trg_identity_auth_tokens_updated_at
-      BEFORE UPDATE ON identity.auth_tokens
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_identity_password_resets_updated_at') THEN
-    CREATE TRIGGER trg_identity_password_resets_updated_at
-      BEFORE UPDATE ON identity.password_resets
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_identity_verification_codes_updated_at') THEN
-    CREATE TRIGGER trg_identity_verification_codes_updated_at
-      BEFORE UPDATE ON identity.verification_codes
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_seller_users_updated_at') THEN
     CREATE TRIGGER trg_seller_users_updated_at
       BEFORE UPDATE ON seller_users
       FOR EACH ROW EXECUTE FUNCTION set_updated_at();
   END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_account_seller_profiles_updated_at') THEN
-    CREATE TRIGGER trg_account_seller_profiles_updated_at
-      BEFORE UPDATE ON account.seller_profiles
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_account_profile_social_links_updated_at') THEN
-    CREATE TRIGGER trg_account_profile_social_links_updated_at
-      BEFORE UPDATE ON account.profile_social_links
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_account_business_details_updated_at') THEN
-    CREATE TRIGGER trg_account_business_details_updated_at
-      BEFORE UPDATE ON account.business_details
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_account_bank_accounts_updated_at') THEN
-    CREATE TRIGGER trg_account_bank_accounts_updated_at
-      BEFORE UPDATE ON account.bank_accounts
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_account_business_documents_updated_at') THEN
-    CREATE TRIGGER trg_account_business_documents_updated_at
-      BEFORE UPDATE ON account.business_documents
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_catalog_service_categories_updated_at') THEN
-    CREATE TRIGGER trg_catalog_service_categories_updated_at
-      BEFORE UPDATE ON catalog.service_categories
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_catalog_services_updated_at') THEN
-    CREATE TRIGGER trg_catalog_services_updated_at
-      BEFORE UPDATE ON catalog.services
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_catalog_pricing_plans_updated_at') THEN
-    CREATE TRIGGER trg_catalog_pricing_plans_updated_at
-      BEFORE UPDATE ON catalog.pricing_plans
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_catalog_packages_updated_at') THEN
-    CREATE TRIGGER trg_catalog_packages_updated_at
-      BEFORE UPDATE ON catalog.packages
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_catalog_package_services_updated_at') THEN
-    CREATE TRIGGER trg_catalog_package_services_updated_at
-      BEFORE UPDATE ON catalog.package_services
-      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-  END IF;
 END $$;
+
+
 
 CREATE TABLE IF NOT EXISTS seller_business_details (
   seller_id VARCHAR(32) PRIMARY KEY,
@@ -621,6 +234,9 @@ BEGIN
     ADD CONSTRAINT chk_seller_business_details_business_detail_object
     CHECK (jsonb_typeof(business_detail) = 'object');
 END $$;
+
+-- Performance Optimization GIN Indexing for JSONB Columns
+CREATE INDEX IF NOT EXISTS idx_seller_business_details_gin ON seller_business_details USING GIN (business_detail);
 
 CREATE TABLE IF NOT EXISTS seller_payment_methods (
   seller_id VARCHAR(32) PRIMARY KEY,

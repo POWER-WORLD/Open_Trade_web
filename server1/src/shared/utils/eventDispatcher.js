@@ -1,4 +1,5 @@
-import { env } from '../../config/env.js';
+import { urlsConfig } from '../../config/urls.config.js';
+import { authConfig } from '../../config/auth.config.js';
 import { pgPool } from '../../config/postgres.js';
 import { Product } from '../../modules/product/product.model.js';
 import { PriceInventoryManagement } from '../../modules/priceInventoryManagement/priceInventoryManagement.model.js';
@@ -14,9 +15,9 @@ import { PricePoliciesManagement } from '../../modules/pricePoliciesManagement/p
  * @param {string} entityId - The ID of the modified entity
  */
 export function dispatchSyncEvent(eventType, entityId) {
-  const base = env.buyerBackendApiUrl || 'http://localhost:5002/api/internal';
+  const base = urlsConfig.backend.buyer;
   const apiBase = base.replace(/\/internal\/?$/, '');
-  const url = `${apiBase.replace(/\/+$/, '')}/marketplace/sync/event`;
+  const url = `${apiBase.replace(/\/+$/, '')}/api/marketplace/sync/event`;
 
   // Start the sync request asynchronously in a fire-and-forget manner
   Promise.resolve().then(async () => {
@@ -53,7 +54,7 @@ export function dispatchSyncEvent(eventType, entityId) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-service-key': env.internalServiceKey
+          'x-internal-service-key': authConfig.internalServiceKeys.seller
         },
         body: JSON.stringify({ eventType, entityId, payload }),
       }).then(async (res) => {

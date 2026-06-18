@@ -1,22 +1,19 @@
 import nodemailer from 'nodemailer';
-import { env } from '../../../config/env.js';
+import { emailConfig } from '../../../config/email.config.js';
 
 export class EmailService {
   constructor() {
     this.transporter = nodemailer.createTransport({
-      host: env.smtpHost || 'smtp.gmail.com',
-      port: Number(env.smtpPort || 587),
-      secure: env.smtpSecure === 'true', // true for 465, false for other ports
-      auth: {
-        user: env.smtpUser || '',
-        pass: env.smtpPass || ''
-      }
+      host: emailConfig.smtp.host,
+      port: emailConfig.smtp.port,
+      secure: emailConfig.smtp.secure,
+      auth: emailConfig.smtp.auth
     });
   }
 
   async sendVerificationEmail(to, otp) {
     const mailOptions = {
-      from: env.smtpFrom || (env.smtpUser ? `"Open Trade Support" <${env.smtpUser}>` : '"Open Trade Support" <noreply@opentrade.com>'),
+      from: emailConfig.smtp.from,
       to,
       subject: 'Verify Your Email Address - Open Trade',
       text: `Your verification OTP code is: ${otp}. It will expire in 10 minutes.`,
@@ -34,8 +31,8 @@ export class EmailService {
       `
     };
 
-    if (!env.smtpUser || !env.smtpPass) {
-      console.warn('SMTP credentials not fully configured (SMTP_USER and SMTP_PASS are required). Logging verification email details instead:');
+    if (!emailConfig.smtp.auth.user || !emailConfig.smtp.auth.pass) {
+      console.warn('SMTP credentials not fully configured (SMTP_USER and SMTP_PASSWORD are required). Logging verification email details instead:');
       console.warn(`[EMAIL SENT] To: ${to} | OTP: ${otp}`);
       return;
     }

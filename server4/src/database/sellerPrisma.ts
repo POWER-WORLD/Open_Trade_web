@@ -1,9 +1,10 @@
 import { PrismaClient } from '@prisma/client';
+import { databaseConfig } from '../config/database.config';
 
-const sellerDatabaseUrl = process.env.SELLER_NEON_DATABASE_URL || process.env.SELLER_DATABASE_URL || process.env.POSTGRE_SELLER_DATABASE_URL;
+const sellerDatabaseUrl = databaseConfig.postgres.seller.url;
 
 if (!sellerDatabaseUrl) {
-  throw new Error('SELLER_NEON_DATABASE_URL or SELLER_DATABASE_URL environment variable is not set');
+  throw new Error('SELLER_NEON_DATABASE_URL is not set in databaseConfig');
 }
 
 const sellerPrisma = new PrismaClient({

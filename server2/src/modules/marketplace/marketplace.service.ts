@@ -2,6 +2,8 @@ import mongoose, { type Connection } from 'mongoose';
 import { Pool } from 'pg';
 
 import { env } from '../../config/env';
+import { urlsConfig } from '../../config/urls.config';
+import { authConfig } from '../../config/auth.config';
 import { AppError } from '../../utils/appError';
 import { logger } from '../../config/logger';
 import {
@@ -632,8 +634,8 @@ export const marketplaceService = {
     try {
       logger.info('Starting full marketplace read model rebuild...');
 
-      const exportUrl = `${env.sellerBackendApiUrl.replace(/\/+$/, '')}/marketplace/export`;
-      const expectedKey = process.env.INTERNAL_SERVICE_KEY || 'opentrade-internal-service-key-2026';
+      const exportUrl = `${urlsConfig.backend.seller.replace(/\/+$/, '')}/api/internal/marketplace/export`;
+      const expectedKey = authConfig.internalServiceKeys.buyer;
 
       const response = await fetch(exportUrl, {
         method: 'GET',

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
+import { databaseConfig } from '../../config/database.config.js';
 
-const communicationDbName = process.env.MESSAGES_MONGODB_DB_NAME || 'messages';
+const communicationDbName = databaseConfig.mongo.communicationDbName;
 const communicationDb = mongoose.connection.useDb(communicationDbName, { useCache: true });
 
 const participantProfileSchema = new mongoose.Schema(

@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import mongoose from 'mongoose';
 
+import { databaseConfig } from './database.config';
 import { env } from './env';
 import { logger } from './logger';
 
@@ -20,7 +21,7 @@ export async function connectDatabase(): Promise<DatabaseConnectionStatus> {
   await prisma.$connect();
   postgresConnected = true;
 
-  if (!env.mongoDatabaseUrl) {
+  if (!databaseConfig.mongo.url) {
     logger.warn('MONGO_DATABASE_URL is not configured. Messaging APIs will be unavailable.');
     return {
       mongoConnected,
@@ -28,8 +29,8 @@ export async function connectDatabase(): Promise<DatabaseConnectionStatus> {
     };
   }
 
-  await mongoose.connect(env.mongoDatabaseUrl, {
-    dbName: env.mongoDatabaseName,
+  await mongoose.connect(databaseConfig.mongo.url, {
+    dbName: databaseConfig.mongo.databaseName,
     autoIndex: true,
   });
 
