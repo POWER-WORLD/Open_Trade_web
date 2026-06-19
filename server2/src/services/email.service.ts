@@ -22,7 +22,9 @@ async function getTransporter(): Promise<nodemailer.Transporter> {
         user: smtpUser,
         pass: smtpPass,
       },
-    });
+      // Force IPv4 only to prevent ENETUNREACH IPv6 errors on Render
+      family: 4,
+    } as any);
   } else {
     logger.info('No custom SMTP configured. Initializing Ethereal Mail Transporter...');
     try {
@@ -36,7 +38,8 @@ async function getTransporter(): Promise<nodemailer.Transporter> {
           user: testAccount.user,
           pass: testAccount.pass,
         },
-      });
+        family: 4,
+      } as any);
     } catch (err) {
       logger.error(err, 'Failed to create Ethereal test account, fallback to json transport');
       transporter = nodemailer.createTransport({
