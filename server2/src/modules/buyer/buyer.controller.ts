@@ -7,6 +7,7 @@ import { buyerService } from './buyer.service';
 import { otpService } from '../../services/otp.service';
 import { sendEmail } from '../../services/email.service';
 import { authRepository } from '../auth/auth.repository';
+import { logger } from '../../config/logger';
 import {
   addAddressSchema,
   addCartItemSchema,
@@ -69,24 +70,30 @@ export async function sendUpdateProfileOtpController(
       const emailOtp = otpService.generateOtp();
       await otpService.setOtp(`update-profile:email:${buyerId}`, emailOtp, { newEmail: email.toLowerCase() });
 
-      await sendEmail({
-        to: email,
-        subject: isCurrentEmail ? 'Verify your email - openatrade' : 'Verify your new email address - openatrade',
-        text: `Your email verification code is: ${emailOtp}. This code will expire in 5 minutes.`,
-        html: `
-          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
-            <h2 style="color: #111;">${isCurrentEmail ? 'Verify Your Email' : 'Verify Your New Email'}</h2>
-            <p>Hello,</p>
-            <p>Please use the following verification code to confirm your email address:</p>
-            <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
-              <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${emailOtp}</span>
-            </div>
-            <p style="font-size: 12px; color: #666;">This code will expire in 5 minutes. If you did not request this, please ignore this email.</p>
-          </div>
-        `,
-      });
+      logger.info(`[OTP] Generated update-profile:email verification code ${emailOtp} for buyer ${buyerId} (${email})`);
 
-      sendSuccess(res, 200, 'Verification code sent to email.', null);
+      try {
+        await sendEmail({
+          to: email,
+          subject: isCurrentEmail ? 'Verify your email - openatrade' : 'Verify your new email address - openatrade',
+          text: `Your email verification code is: ${emailOtp}. This code will expire in 5 minutes.`,
+          html: `
+            <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
+              <h2 style="color: #111;">${isCurrentEmail ? 'Verify Your Email' : 'Verify Your New Email'}</h2>
+              <p>Hello,</p>
+              <p>Please use the following verification code to confirm your email address:</p>
+              <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
+                <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${emailOtp}</span>
+              </div>
+              <p style="font-size: 12px; color: #666;">This code will expire in 5 minutes. If you did not request this, please ignore this email.</p>
+            </div>
+          `,
+        });
+        sendSuccess(res, 200, 'Verification code sent to email.', null);
+      } catch (emailError) {
+        logger.error(emailError, `Error sending email to ${email}. Logging code to console instead.`);
+        sendSuccess(res, 200, 'Verification code generated. (Note: Email delivery failed. Check server console logs for the verification code).', null);
+      }
       return;
     }
 
@@ -105,24 +112,30 @@ export async function sendUpdateProfileOtpController(
       const phoneOtp = otpService.generateOtp();
       await otpService.setOtp(`update-profile:phone:${buyerId}`, phoneOtp, { newPhone: phone });
 
-      await sendEmail({
-        to: user.email,
-        subject: isCurrentPhone ? 'Verify your phone number - openatrade' : 'Verify your new phone number - openatrade',
-        text: `Your phone verification code is: ${phoneOtp}. This code will expire in 5 minutes.`,
-        html: `
-          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
-            <h2 style="color: #111;">${isCurrentPhone ? 'Verify Your Phone' : 'Verify Your New Phone'}</h2>
-            <p>Hello,</p>
-            <p>Please use the following verification code to confirm your phone number <strong>${phone}</strong>:</p>
-            <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
-              <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${phoneOtp}</span>
-            </div>
-            <p style="font-size: 12px; color: #666;">This code will expire in 5 minutes. If you did not request this, please ignore this email.</p>
-          </div>
-        `,
-      });
+      logger.info(`[OTP] Generated update-profile:phone verification code ${phoneOtp} for buyer ${buyerId} (will send code to ${user.email} for verification of phone ${phone})`);
 
-      sendSuccess(res, 200, 'Verification code sent to your email.', null);
+      try {
+        await sendEmail({
+          to: user.email,
+          subject: isCurrentPhone ? 'Verify your phone number - openatrade' : 'Verify your new phone number - openatrade',
+          text: `Your phone verification code is: ${phoneOtp}. This code will expire in 5 minutes.`,
+          html: `
+            <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
+              <h2 style="color: #111;">${isCurrentPhone ? 'Verify Your Phone' : 'Verify Your New Phone'}</h2>
+              <p>Hello,</p>
+              <p>Please use the following verification code to confirm your phone number <strong>${phone}</strong>:</p>
+              <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
+                <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${phoneOtp}</span>
+              </div>
+              <p style="font-size: 12px; color: #666;">This code will expire in 5 minutes. If you did not request this, please ignore this email.</p>
+            </div>
+          `,
+        });
+        sendSuccess(res, 200, 'Verification code sent to your email.', null);
+      } catch (emailError) {
+        logger.error(emailError, `Error sending phone verification email to ${user.email}. Logging code to console instead.`);
+        sendSuccess(res, 200, 'Verification code generated. (Note: Email delivery failed. Check server console logs for the verification code).', null);
+      }
       return;
     }
   } catch (error) {
