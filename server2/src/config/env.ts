@@ -1,11 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-// Map database URL for Prisma compatibility before validating
-if (process.env.BUYER_NEON_DATABASE_URL) {
-  process.env.DATABASE_URL = process.env.BUYER_NEON_DATABASE_URL;
-}
-
 const envSchema = z.object({
   // Application
   APP_NAME: z.string().default('OpenTrade Buyer'),
@@ -21,7 +16,7 @@ const envSchema = z.object({
   // PostgreSQL
   BUYER_NEON_DATABASE_URL: z.string().min(1, 'BUYER_NEON_DATABASE_URL is required'),
   BUYER_POSTGRES_DATABASE_NAME: z.string().default('neondb'),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'), // set via map above
+  
 
   // Authentication
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
@@ -90,7 +85,7 @@ export const rawEnv = parsed.data;
 export const env = {
   nodeEnv: rawEnv.NODE_ENV,
   port: rawEnv.PORT,
-  databaseUrl: rawEnv.DATABASE_URL,
+  databaseUrl: rawEnv.BUYER_NEON_DATABASE_URL,  
   mongoDatabaseUrl: rawEnv.BUYER_MONGO_DATABASE_URL || null,
   mongoDatabaseName: rawEnv.BUYER_MONGO_DATABASE_NAME,
   sellerBackendApiUrl: rawEnv.SELLER_BACKEND_URL,
