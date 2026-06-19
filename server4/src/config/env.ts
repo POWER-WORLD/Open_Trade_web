@@ -4,11 +4,11 @@ import { z } from 'zod';
 dotenv.config();
 
 // Default mapping for Prisma's database datasource url
-if (process.env.BUYER_NEON_DATABASE_URL) {
-  process.env.DATABASE_URL = process.env.BUYER_NEON_DATABASE_URL;
-} else if (process.env.DELIVERY_NEON_DATABASE_URL) {
-  process.env.DATABASE_URL = process.env.DELIVERY_NEON_DATABASE_URL;
-}
+// if (process.env.BUYER_NEON_DATABASE_URL) {
+//   process.env.DATABASE_URL = process.env.BUYER_NEON_DATABASE_URL;
+// } else if (process.env.DELIVERY_NEON_DATABASE_URL) {
+//   process.env.DATABASE_URL = process.env.DELIVERY_NEON_DATABASE_URL;
+// }
 
 const envSchema = z.object({
   // Application
@@ -25,7 +25,7 @@ const envSchema = z.object({
   // PostgreSQL
   ADMIN_NEON_DATABASE_URL: z.string().optional(),
   ADMIN_POSTGRES_DATABASE_NAME: z.string().default('opentrade_admin_db'),
-  DATABASE_URL: z.string().optional(), // set dynamically via map above
+  // DATABASE_URL: z.string().optional(), // set dynamically via map above
 
   // Authentication
   JWT_SECRET: z.string().optional(),
