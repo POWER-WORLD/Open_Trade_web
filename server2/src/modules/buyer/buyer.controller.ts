@@ -67,7 +67,7 @@ export async function sendUpdateProfileOtpController(
       }
 
       const emailOtp = otpService.generateOtp();
-      otpService.setOtp(`update-profile:email:${buyerId}`, emailOtp, { newEmail: email.toLowerCase() });
+      await otpService.setOtp(`update-profile:email:${buyerId}`, emailOtp, { newEmail: email.toLowerCase() });
 
       await sendEmail({
         to: email,
@@ -103,7 +103,7 @@ export async function sendUpdateProfileOtpController(
       }
 
       const phoneOtp = otpService.generateOtp();
-      otpService.setOtp(`update-profile:phone:${buyerId}`, phoneOtp, { newPhone: phone });
+      await otpService.setOtp(`update-profile:phone:${buyerId}`, phoneOtp, { newPhone: phone });
 
       await sendEmail({
         to: user.email,

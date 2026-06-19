@@ -17,15 +17,37 @@ import {
 import { reviewRouter } from './modules/review/review.routes';
 import { internalRouter } from './modules/internal/internal.routes';
 
+import { isOriginAllowed } from './utils/corsHelper';
+
 const app = express();
 app.set('trust proxy', 1);
 
-const corsConfig: CorsOptions = env.corsOrigins.includes('*')
-  ? {}
-  : {
-      origin: env.corsOrigins,
-      credentials: true,
-    };
+const allowedOrigins = [...env.corsOrigins];
+
+const corsConfig: CorsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || isOriginAllowed(origin, allowedOrigins)) {
+      return callback(null, true);
+    }
+
+    try {
+      const parsedOrigin = new URL(origin);
+      const isLocalhost = parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1';
+      if (isLocalhost) {
+        return callback(null, true);
+      }
+    } catch {
+      // ignore malformed origin and continue to CORS rejection
+    }
+
+    if (env.nodeEnv !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error('CORS not allowed'));
+  },
+  credentials: true,
+};
 
 app.disable('x-powered-by');
 app.use(helmet());

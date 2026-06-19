@@ -38,7 +38,7 @@ function toPublicUser(user: BuyerUser): PublicBuyerUser {
 
 export const authService = {
   async signup(payload: SignupInput): Promise<PublicBuyerUser> {
-    const verified = otpService.verifyOtp(`signup:email:${payload.email}`, payload.email_otp);
+    const verified = await otpService.verifyOtp(`signup:email:${payload.email}`, payload.email_otp);
     if (!verified.success) {
       throw new AppError(400, 'Invalid or expired email verification code.');
     }

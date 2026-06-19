@@ -176,3 +176,14 @@ model ServiceOperator {
 
   @@map("service_operators")
 }
+
+model Otp {
+  id        Int      @id @default(autoincrement()) @map("id")
+  key       String   @unique @db.VarChar(255)
+  otp       String   @db.VarChar(10)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  meta      Json?
+
+  @@map("otps")
+}
+

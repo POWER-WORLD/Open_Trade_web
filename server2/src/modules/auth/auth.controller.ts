@@ -26,7 +26,7 @@ export async function sendSignupOtpController(req: Request, res: Response, next:
     }
 
     const emailOtp = otpService.generateOtp();
-    otpService.setOtp(`signup:email:${email}`, emailOtp);
+    await otpService.setOtp(`signup:email:${email}`, emailOtp);
 
     // Send email using nodemailer
     await sendEmail({
