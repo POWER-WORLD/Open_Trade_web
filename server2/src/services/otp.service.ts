@@ -5,6 +5,7 @@ import { compareOtp } from '../utils/compareOtp';
 import { otpConfig } from '../config/otp.config';
 import { AppError } from '../utils/appError';
 import { logger } from '../config/logger';
+import { prisma } from '../config/db';
 
 export const otpService = {
   /**
@@ -40,7 +41,6 @@ export const otpService = {
       }
 
       // Check Max Resend Limit (3 resends allowed, meaning 4 total OTPs in active window)
-      // Since MongoDB TTL might delete expired ones, we only check within the active expiration window.
       const isWindowActive = Date.now() - latestRecord.createdAt.getTime() < otpConfig.expiresMinutes * 60 * 1000;
       if (isWindowActive && latestRecord.resend_count >= otpConfig.maxResendCount) {
         logger.warn(`OTP request rejected: Max resends (${otpConfig.maxResendCount}) exceeded for ${normalizedEmail}`);
@@ -143,7 +143,7 @@ export const otpService = {
 
   /**
    * Checks if there is a recently verified (is_used: true) OTP record
-   * within its expiration window. This verifies the user has completed the OTP check.
+   * within its expiration window.
    */
   async isEmailVerified(
     email: string,
@@ -160,8 +160,7 @@ export const otpService = {
   },
 
   /**
-   * Consumes/Deletes the verified OTP documents for a given email and purpose
-   * after the actual operation (signup, password reset) is successfully completed.
+   * Consumes/Deletes the verified OTP documents for a given email and purpose.
    */
   async consumeVerifiedOtp(
     email: string,
@@ -174,9 +173,60 @@ export const otpService = {
     });
     logger.info(`[OTP] Consumed and cleared verified OTPs for ${normalizedEmail} (Purpose: ${purpose})`);
   },
+
+  // --- Legacy Methods for Profile/Phone Updates (PostgreSQL-backed) ---
+
+  generateOtp(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  },
+
+  async setOtp(key: string, otp: string, meta?: any): Promise<void> {
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes expiration
+    await prisma.otp.upsert({
+      where: { key },
+      update: {
+        otp,
+        expiresAt,
+        meta: meta ?? undefined,
+      },
+      create: {
+        key,
+        otp,
+        expiresAt,
+        meta: meta ?? undefined,
+      },
+    });
+    logger.debug(`Stored legacy OTP in Postgres for key [${key}] (expires in 5m)`);
+  },
+
+  async verifyLegacyOtp(key: string, userOtp: string): Promise<{ success: boolean; meta?: any }> {
+    const record = await prisma.otp.findUnique({
+      where: { key },
+    });
+
+    if (!record) {
+      logger.warn(`Legacy Verification failed: No OTP found for key [${key}]`);
+      return { success: false };
+    }
+
+    if (Date.now() > record.expiresAt.getTime()) {
+      await prisma.otp.delete({ where: { key } }).catch(() => {});
+      logger.warn(`Legacy Verification failed: OTP for key [${key}] has expired`);
+      return { success: false };
+    }
+
+    if (record.otp !== userOtp) {
+      logger.warn(`Legacy Verification failed: Incorrect OTP for key [${key}]`);
+      return { success: false };
+    }
+
+    // Success! Delete OTP so it cannot be reused
+    await prisma.otp.delete({ where: { key } }).catch(() => {});
+    return { success: true, meta: record.meta ?? undefined };
+  },
 };
 
-// Backward compatibility generation function export if needed
+// Backward compatibility generation function export
 export function generateOtpCode(): string {
   return generateOtp();
 }

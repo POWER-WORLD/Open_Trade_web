@@ -172,7 +172,7 @@ export const buyerService = {
       if (!payload.email_otp) {
         throw new AppError(400, 'Email verification code is required to update or verify your email.');
       }
-      const verified = await otpService.verifyOtp(`update-profile:email:${buyerId}`, payload.email_otp);
+      const verified = await otpService.verifyLegacyOtp(`update-profile:email:${buyerId}`, payload.email_otp);
       if (!verified.success || verified.meta?.newEmail !== payload.email.toLowerCase()) {
         throw new AppError(400, 'Invalid or expired email verification code.');
       }
@@ -180,7 +180,7 @@ export const buyerService = {
     }
 
     if (payload.phone_otp) {
-      const verified = await otpService.verifyOtp(`update-profile:phone:${buyerId}`, payload.phone_otp);
+      const verified = await otpService.verifyLegacyOtp(`update-profile:phone:${buyerId}`, payload.phone_otp);
       if (!verified.success || verified.meta?.newPhone !== payload.phone) {
         throw new AppError(400, 'Invalid or expired phone verification code.');
       }

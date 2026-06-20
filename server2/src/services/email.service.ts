@@ -130,7 +130,12 @@ export class EmailService {
     while (attempt < maxRetries) {
       try {
         attempt++;
-        const info = await this.provider.send({ to, subject, html, text });
+        const info = await this.provider.send({
+          to,
+          subject,
+          text,
+          ...(html !== undefined ? { html } : {}),
+        });
         
         const previewUrl = nodemailer.getTestMessageUrl(info);
         if (previewUrl) {
