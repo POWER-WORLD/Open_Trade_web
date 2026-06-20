@@ -10,7 +10,7 @@ import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { initializeMessagesSocket } from './modules/messages/messages.index';
-import { emailService } from './services/email.service';
+import { emailService } from './services/email/email.service';
 
 let server: Server | null = null;
 

@@ -6,6 +6,7 @@ import {
   refreshTokenController,
   signupController,
   sendSignupOtpController,
+  verifySignupOtpController,
   sendOtpController,
   verifyOtpController,
   resendOtpController,
@@ -48,6 +49,7 @@ export const authRouter = Router();
 
 // Legacy signup OTP routes (kept for backward compatibility)
 authRouter.post('/signup/send-otp', otpRateLimiter, sendSignupOtpController);
+authRouter.post('/signup/verify-otp', otpRateLimiter, verifySignupOtpController);
 authRouter.post('/signup', signupController);
 
 // Production OTP and Password Reset Routes

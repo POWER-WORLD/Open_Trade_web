@@ -28,9 +28,9 @@ const envSchema = z.object({
   COOKIE_SECRET: z.string().optional(),
 
   // Email
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().optional(),
-  SMTP_USER: z.string().optional(),
+  SMTP_HOST: z.string().min(1, 'SMTP_HOST is required'),
+  SMTP_PORT: z.coerce.number().int().positive('SMTP_PORT must be a positive integer'),
+  SMTP_USER: z.string().min(1, 'SMTP_USER is required'),
   SMTP_PASS: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().optional(),
@@ -76,6 +76,21 @@ const envSchema = z.object({
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(8).max(15).default(12),
   CORS_ORIGIN: z.string().default('*'),
   SOCKET_PATH: z.string().trim().min(1).default('/socket.io'),
+}).superRefine((data, ctx) => {
+  if (!data.SMTP_PASS && !data.SMTP_PASSWORD) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Either SMTP_PASS or SMTP_PASSWORD is required',
+      path: ['SMTP_PASS'],
+    });
+  }
+  if (!data.SMTP_FROM && !data.EMAIL_FROM) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Either SMTP_FROM or EMAIL_FROM is required',
+      path: ['SMTP_FROM'],
+    });
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -109,11 +124,11 @@ export const env = {
           .map((origin) => origin.trim())
           .filter((origin) => origin.length > 0),
   socketPath: rawEnv.SOCKET_PATH,
-  smtpHost: rawEnv.SMTP_HOST ?? null,
-  smtpPort: rawEnv.SMTP_PORT ?? null,
-  smtpUser: rawEnv.SMTP_USER ?? null,
-  smtpPass: rawEnv.SMTP_PASS ?? rawEnv.SMTP_PASSWORD ?? null,
-  smtpFrom: rawEnv.SMTP_FROM ?? rawEnv.EMAIL_FROM ?? null,
+  smtpHost: rawEnv.SMTP_HOST,
+  smtpPort: rawEnv.SMTP_PORT,
+  smtpUser: rawEnv.SMTP_USER,
+  smtpPass: (rawEnv.SMTP_PASS || rawEnv.SMTP_PASSWORD)!,
+  smtpFrom: (rawEnv.SMTP_FROM || rawEnv.EMAIL_FROM)!,
   otpExpiresMinutes: rawEnv.OTP_EXPIRES_MINUTES,
   otpMaxAttempts: rawEnv.OTP_MAX_ATTEMPTS,
   otpResendCooldownSeconds: rawEnv.OTP_RESEND_COOLDOWN_SECONDS,

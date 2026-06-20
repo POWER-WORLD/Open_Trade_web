@@ -7,7 +7,7 @@ import { loginSchema, refreshTokenSchema, signupSchema } from './auth.schema';
 import { authRepository } from './auth.repository';
 import { AppError } from '../../utils/appError';
 import { logger } from '../../config/logger';
-import { verificationService } from '../../services/verification.service';
+import { otpService } from '../../services/email/otp.service';
 import { hashPassword } from '../../utils/hash';
 import {
   sendOtpSchema,
@@ -22,9 +22,21 @@ const sendSignupOtpSchema = z.object({
   phone: z.string().trim().min(5),
 });
 
+const verifySignupOtpSchema = z.object({
+  email: z.string().trim().email().transform((e) => e.toLowerCase()),
+  otp: z.string().trim().length(6).regex(/^\d+$/, 'OTP must be 6 digits'),
+});
+
+// Purpose mapper from API-exposed schema to modern MongoDB collection schema purposes
+const purposeMap: Record<'signup' | 'login' | 'password_reset' | 'email_change', 'signup' | 'login' | 'forgot_password' | 'email_verification'> = {
+  'signup': 'signup',
+  'login': 'login',
+  'password_reset': 'forgot_password',
+  'email_change': 'email_verification',
+};
+
 /**
  * Legacy signup OTP controller (used by original signup form).
- * Redirects logic to the new verificationService.
  */
 export async function sendSignupOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -37,8 +49,21 @@ export async function sendSignupOtpController(req: Request, res: Response, next:
       throw new AppError(409, `A user with this ${duplicateField} already exists.`);
     }
 
-    await verificationService.sendVerificationOtp(email, 'signup');
+    await otpService.sendOTP(email, 'signup');
     sendSuccess(res, 200, 'Verification code sent to your email.', null);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Controller to verify signup OTP.
+ */
+export async function verifySignupOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { email, otp } = verifySignupOtpSchema.parse(req.body);
+    await otpService.verifyOTP(email, 'signup', otp);
+    sendSuccess(res, 200, 'OTP verified successfully.', null);
   } catch (error) {
     next(error);
   }
@@ -67,7 +92,8 @@ export async function sendOtpController(req: Request, res: Response, next: NextF
       return;
     }
 
-    await verificationService.sendVerificationOtp(email, purpose, existingUser?.userId);
+    const mappedPurpose = purposeMap[purpose];
+    await otpService.sendOTP(email, mappedPurpose);
     sendSuccess(res, 200, 'Verification code sent to your email.', null);
   } catch (error) {
     next(error);
@@ -80,8 +106,8 @@ export async function sendOtpController(req: Request, res: Response, next: NextF
 export async function verifyOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { email, otp, purpose } = verifyOtpSchema.parse(req.body);
-
-    const verified = await verificationService.verifyOtpCode(email, purpose, otp);
+    const mappedPurpose = purposeMap[purpose];
+    const verified = await otpService.verifyOTP(email, mappedPurpose, otp);
 
     if (verified) {
       sendSuccess(res, 200, 'OTP verified successfully.', null);
@@ -115,7 +141,8 @@ export async function resendOtpController(req: Request, res: Response, next: Nex
       return;
     }
 
-    await verificationService.sendVerificationOtp(email, purpose, existingUser?.userId);
+    const mappedPurpose = purposeMap[purpose];
+    await otpService.sendOTP(email, mappedPurpose);
     sendSuccess(res, 200, 'Verification code resent to your email.', null);
   } catch (error) {
     next(error);
@@ -137,7 +164,7 @@ export async function forgotPasswordController(req: Request, res: Response, next
       return;
     }
 
-    await verificationService.sendVerificationOtp(email, 'password_reset', existingUser.userId);
+    await otpService.sendOTP(email, 'forgot_password');
     sendSuccess(res, 200, 'If your email is registered, we have sent a reset code.', null);
   } catch (error) {
     next(error);
@@ -156,8 +183,8 @@ export async function resetPasswordController(req: Request, res: Response, next:
       throw new AppError(404, 'User not found.');
     }
 
-    // Verify and consume the OTP code
-    const isValid = await verificationService.verifyOtpCode(email, 'password_reset', otp);
+    // Verify the OTP code
+    const isValid = await otpService.verifyOTP(email, 'forgot_password', otp);
     if (!isValid) {
       throw new AppError(400, 'Invalid or expired verification code.');
     }
@@ -166,7 +193,7 @@ export async function resetPasswordController(req: Request, res: Response, next:
     await authRepository.updateBuyerPassword(existingUser.userId, passwordHash);
 
     // Consume/clean up all active reset codes for this user
-    await verificationService.consumeVerifiedOtp(email, 'password_reset');
+    await otpService.consumeVerifiedOtp(email, 'forgot_password');
 
     sendSuccess(res, 200, 'Password reset successful. You can now login with your new password.', null);
   } catch (error) {

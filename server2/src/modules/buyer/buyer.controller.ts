@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { sendSuccess } from '../../utils/response';
 import { AppError } from '../../utils/appError';
 import { buyerService } from './buyer.service';
-import { otpService } from '../../services/otp.service';
-import { sendEmail } from '../../services/email.service';
+import { otpService } from '../../services/email/otp.service';
+import { emailService } from '../../services/email/email.service';
 import { authRepository } from '../auth/auth.repository';
 import { logger } from '../../config/logger';
 import {
@@ -73,7 +73,7 @@ export async function sendUpdateProfileOtpController(
       logger.info(`[OTP] Generated update-profile:email verification code ${emailOtp} for buyer ${buyerId} (${email})`);
 
       try {
-        await sendEmail({
+        await emailService.sendEmail({
           to: email,
           subject: isCurrentEmail ? 'Verify your email - openedtrade' : 'Verify your new email address - openedtrade',
           text: `Your email verification code is: ${emailOtp}. This code will expire in 5 minutes.`,
@@ -115,7 +115,7 @@ export async function sendUpdateProfileOtpController(
       logger.info(`[OTP] Generated update-profile:phone verification code ${phoneOtp} for buyer ${buyerId} (will send code to ${user.email} for verification of phone ${phone})`);
 
       try {
-        await sendEmail({
+        await emailService.sendEmail({
           to: user.email,
           subject: isCurrentPhone ? 'Verify your phone number - openedtrade' : 'Verify your new phone number - openedtrade',
           text: `Your phone verification code is: ${phoneOtp}. This code will expire in 5 minutes.`,

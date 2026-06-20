@@ -7,7 +7,7 @@ import { generateUniqueBuyerIdentifiers } from '../../utils/idGenerator';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/token';
 import type { LoginInput, RefreshTokenInput, SignupInput } from './auth.schema';
 import { authRepository } from './auth.repository';
-import { verificationService } from '../../services/verification.service';
+import { otpService } from '../../services/email/otp.service';
 import { prisma } from '../../config/db';
 
 type PublicBuyerUser = {
@@ -38,7 +38,14 @@ function toPublicUser(user: BuyerUser): PublicBuyerUser {
 
 export const authService = {
   async signup(payload: SignupInput): Promise<PublicBuyerUser> {
-    await verificationService.verifyOtpCode(payload.email, 'signup', payload.email_otp);
+    if (payload.email_otp) {
+      await otpService.verifyOTP(payload.email, 'signup', payload.email_otp);
+    } else {
+      const isVerified = await otpService.isEmailVerified(payload.email, 'signup');
+      if (!isVerified) {
+        throw new AppError(400, 'Email verification required.');
+      }
+    }
 
     const existingUser = await authRepository.findByEmailOrPhone(payload.email, payload.phone);
 
@@ -71,6 +78,9 @@ export const authService = {
         emailVerified: true,
       },
     });
+
+    // Clean up verified OTP to prevent replay attacks
+    await otpService.consumeVerifiedOtp(payload.email, 'signup');
 
     return toPublicUser(verifiedUser);
   },

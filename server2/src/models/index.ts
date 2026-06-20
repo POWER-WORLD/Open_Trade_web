@@ -26,3 +26,6 @@ export type { BuyerSecurityLog, BuyerSecurityLogDocument } from './buyerSecurity
 
 export { EmailVerificationOtpModel } from './emailVerificationOtp.model';
 export type { EmailVerificationOtp, EmailVerificationOtpDocument } from './emailVerificationOtp.model';
+
+export { OtpVerificationModel } from './otpVerification.model';
+export type { OtpVerification, OtpVerificationDocument } from './otpVerification.model';

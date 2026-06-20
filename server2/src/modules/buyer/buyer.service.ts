@@ -4,7 +4,7 @@ import { prisma } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { comparePassword, hashPassword } from '../../utils/hash';
 import { authRepository } from '../auth/auth.repository';
-import { otpService } from '../../services/otp.service';
+import { otpService } from '../../services/email/otp.service';
 import type {
   AddAddressInput,
   AddCartItemInput,
