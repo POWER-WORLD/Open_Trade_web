@@ -4,17 +4,28 @@ import { z } from 'zod';
 import { sendSuccess } from '../../utils/response';
 import { authService } from './auth.service';
 import { loginSchema, refreshTokenSchema, signupSchema } from './auth.schema';
-import { otpService } from '../../services/otp.service';
-import { sendEmail } from '../../services/email.service';
 import { authRepository } from './auth.repository';
 import { AppError } from '../../utils/appError';
 import { logger } from '../../config/logger';
+import { verificationService } from '../../services/verification.service';
+import { hashPassword } from '../../utils/hash';
+import {
+  sendOtpSchema,
+  verifyOtpSchema,
+  resendOtpSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from '../../validators/otp.validator';
 
 const sendSignupOtpSchema = z.object({
   email: z.string().trim().email(),
   phone: z.string().trim().min(5),
 });
 
+/**
+ * Legacy signup OTP controller (used by original signup form).
+ * Redirects logic to the new verificationService.
+ */
 export async function sendSignupOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { email, phone } = sendSignupOtpSchema.parse(req.body);
@@ -26,35 +37,138 @@ export async function sendSignupOtpController(req: Request, res: Response, next:
       throw new AppError(409, `A user with this ${duplicateField} already exists.`);
     }
 
-    const emailOtp = otpService.generateOtp();
-    await otpService.setOtp(`signup:email:${email}`, emailOtp);
+    await verificationService.sendVerificationOtp(email, 'signup');
+    sendSuccess(res, 200, 'Verification code sent to your email.', null);
+  } catch (error) {
+    next(error);
+  }
+}
 
-    // Log the generated OTP for console/Render log debugging
-    logger.info(`[OTP] Generated verification code ${emailOtp} for signup of ${email}`);
+/**
+ * Generic controller to send OTP for various purposes (signup, login, email_change, password_reset).
+ */
+export async function sendOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { email, purpose } = sendOtpSchema.parse(req.body);
 
-    // Send email using nodemailer
-    try {
-      await sendEmail({
-        to: email,
-        subject: 'Verify your email - openatrade',
-        text: `Your email verification code is: ${emailOtp}. This code expires in 5 minutes.`,
-        html: `
-          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
-            <h2 style="color: #111;">Verify Your openatrade Account</h2>
-            <p>Hello,</p>
-            <p>Please use the following verification code to complete your signup process:</p>
-            <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
-              <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${emailOtp}</span>
-            </div>
-            <p style="font-size: 12px; color: #666;">This code will expire in 5 minutes. If you did not request this, please ignore this email.</p>
-          </div>
-        `,
-      });
+    const existingUser = await authRepository.findByEmail(email);
+
+    // Anti-Enumeration check for signup
+    if (purpose === 'signup' && existingUser) {
+      logger.info(`[Anti-Enumeration] sendOtp: User ${email} already exists for signup. Returning generic success.`);
       sendSuccess(res, 200, 'Verification code sent to your email.', null);
-    } catch (emailError) {
-      logger.error(emailError, `Error sending email to ${email}. Logging code to console instead.`);
-      sendSuccess(res, 200, 'Verification code generated. (Note: Email delivery failed. If you are testing this hosted site, please check the Render server console logs for the verification code).', null);
+      return;
     }
+
+    // Anti-Enumeration check for password reset
+    if (purpose === 'password_reset' && !existingUser) {
+      logger.info(`[Anti-Enumeration] sendOtp: User ${email} does not exist for password_reset. Returning generic success.`);
+      sendSuccess(res, 200, 'Verification code sent to your email.', null);
+      return;
+    }
+
+    await verificationService.sendVerificationOtp(email, purpose, existingUser?.userId);
+    sendSuccess(res, 200, 'Verification code sent to your email.', null);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Generic controller to verify OTP.
+ */
+export async function verifyOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { email, otp, purpose } = verifyOtpSchema.parse(req.body);
+
+    const verified = await verificationService.verifyOtpCode(email, purpose, otp);
+
+    if (verified) {
+      sendSuccess(res, 200, 'OTP verified successfully.', null);
+    } else {
+      throw new AppError(400, 'Invalid or expired verification code.');
+    }
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Generic controller to resend OTP.
+ */
+export async function resendOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { email, purpose } = resendOtpSchema.parse(req.body);
+
+    const existingUser = await authRepository.findByEmail(email);
+
+    // Anti-Enumeration
+    if (purpose === 'signup' && existingUser) {
+      logger.info(`[Anti-Enumeration] resendOtp: User ${email} already exists for signup. Returning generic success.`);
+      sendSuccess(res, 200, 'Verification code resent to your email.', null);
+      return;
+    }
+
+    if (purpose === 'password_reset' && !existingUser) {
+      logger.info(`[Anti-Enumeration] resendOtp: User ${email} does not exist for password_reset. Returning generic success.`);
+      sendSuccess(res, 200, 'Verification code resent to your email.', null);
+      return;
+    }
+
+    await verificationService.sendVerificationOtp(email, purpose, existingUser?.userId);
+    sendSuccess(res, 200, 'Verification code resent to your email.', null);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Controller for initiating forgot password flow.
+ */
+export async function forgotPasswordController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { email } = forgotPasswordSchema.parse(req.body);
+
+    const existingUser = await authRepository.findByEmail(email);
+
+    if (!existingUser) {
+      logger.info(`[Anti-Enumeration] forgotPassword: User ${email} does not exist. Returning generic success.`);
+      sendSuccess(res, 200, 'If your email is registered, we have sent a reset code.', null);
+      return;
+    }
+
+    await verificationService.sendVerificationOtp(email, 'password_reset', existingUser.userId);
+    sendSuccess(res, 200, 'If your email is registered, we have sent a reset code.', null);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Controller for resetting password using verified OTP.
+ */
+export async function resetPasswordController(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { email, otp, password } = resetPasswordSchema.parse(req.body);
+
+    const existingUser = await authRepository.findByEmail(email);
+    if (!existingUser) {
+      throw new AppError(404, 'User not found.');
+    }
+
+    // Verify and consume the OTP code
+    const isValid = await verificationService.verifyOtpCode(email, 'password_reset', otp);
+    if (!isValid) {
+      throw new AppError(400, 'Invalid or expired verification code.');
+    }
+
+    const passwordHash = await hashPassword(password);
+    await authRepository.updateBuyerPassword(existingUser.userId, passwordHash);
+
+    // Consume/clean up all active reset codes for this user
+    await verificationService.consumeVerifiedOtp(email, 'password_reset');
+
+    sendSuccess(res, 200, 'Password reset successful. You can now login with your new password.', null);
   } catch (error) {
     next(error);
   }

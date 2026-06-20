@@ -10,17 +10,19 @@ import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { initializeMessagesSocket } from './modules/messages/messages.index';
+import { emailService } from './services/email.service';
 
 let server: Server | null = null;
 
-function printStartupSummary(dbStatus: DatabaseConnectionStatus, apiWorking: boolean): void {
+function printStartupSummary(dbStatus: DatabaseConnectionStatus, emailStatus: boolean, apiWorking: boolean): void {
   const allDatabasesConnected = dbStatus.mongoConnected && dbStatus.postgresConnected;
-  const overallState = allDatabasesConnected && apiWorking ? 'OK' : 'DEGRADED';
+  const overallState = allDatabasesConnected && apiWorking && emailStatus ? 'OK' : 'DEGRADED';
 
   const summaryLines = [
-    `server is runnig : http://localhost:${env.port},`,
+    `server is running : http://localhost:${env.port},`,
     `MONGO_DB connected: ${dbStatus.mongoConnected ? 'Yes' : 'No'},`,
     `POSTGRE_DB connected: ${dbStatus.postgresConnected ? 'Yes' : 'No'},`,
+    `SMTP connected: ${emailStatus ? 'Yes' : 'No'},`,
     `APIs working: ${apiWorking ? 'Yes' : 'No'},`,
     `Overall backend state: ${overallState}`,
   ];
@@ -49,13 +51,14 @@ async function isApiHealthy(): Promise<boolean> {
 
 async function bootstrap(): Promise<void> {
   const dbStatus = await connectDatabase();
+  const emailConnected = await emailService.verifyConnection();
 
   const httpServer = createServer(app);
   initializeMessagesSocket(httpServer);
 
   server = httpServer.listen(env.port, () => {
     void isApiHealthy().then((apiWorking) => {
-      printStartupSummary(dbStatus, apiWorking);
+      printStartupSummary(dbStatus, emailConnected, apiWorking);
     });
   });
 }

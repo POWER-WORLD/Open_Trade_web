@@ -174,7 +174,7 @@ function NavbarLogo({
       <div className="flex items-center gap-3 sm:gap-4">
         <div id="logo" className="flex items-center cursor-pointer">
           <Link href="/" className="text-xl font-bold text-primary transition-colors hover:text-primary-dark sm:text-2xl lg:text-[1.6rem]">
-            openatrade
+            openedtrade
           </Link>
         </div>
         <Link href={addressHref} className="flex max-w-[170px] items-center gap-2 rounded border border-transparent px-2 py-1 text-left transition-all hover:border-white" aria-label="Delivery address">

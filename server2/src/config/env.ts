@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const envSchema = z.object({
   // Application
-  APP_NAME: z.string().default('OpenTrade Buyer'),
+  APP_NAME: z.string().default('openedtrade Buyer'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(5002),
   BASE_URL: z.string().url().default('http://localhost:5002'),
@@ -31,8 +31,16 @@ const envSchema = z.object({
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().optional(),
   SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+
+  // OTP Configuration
+  OTP_EXPIRES_MINUTES: z.coerce.number().int().positive().default(10),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),
+  OTP_MAX_RESEND_COUNT: z.coerce.number().int().positive().default(3),
 
   // Redis
   REDIS_URL: z.string().optional(),
@@ -59,10 +67,10 @@ const envSchema = z.object({
   ADMIN_BACKEND_URL: z.string().url().default('http://localhost:5004'),
 
   // Internal APIs
-  SELLER_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
-  BUYER_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
-  DELIVERY_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
-  ADMIN_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
+  SELLER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
+  BUYER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
+  DELIVERY_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
+  ADMIN_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
 
   // System Specific
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(8).max(15).default(12),
@@ -104,8 +112,12 @@ export const env = {
   smtpHost: rawEnv.SMTP_HOST ?? null,
   smtpPort: rawEnv.SMTP_PORT ?? null,
   smtpUser: rawEnv.SMTP_USER ?? null,
-  smtpPass: rawEnv.SMTP_PASSWORD ?? null,
-  smtpFrom: rawEnv.EMAIL_FROM ?? null,
+  smtpPass: rawEnv.SMTP_PASS ?? rawEnv.SMTP_PASSWORD ?? null,
+  smtpFrom: rawEnv.SMTP_FROM ?? rawEnv.EMAIL_FROM ?? null,
+  otpExpiresMinutes: rawEnv.OTP_EXPIRES_MINUTES,
+  otpMaxAttempts: rawEnv.OTP_MAX_ATTEMPTS,
+  otpResendCooldownSeconds: rawEnv.OTP_RESEND_COOLDOWN_SECONDS,
+  otpMaxResendCount: rawEnv.OTP_MAX_RESEND_COUNT,
 };
 
 export type Env = typeof env;

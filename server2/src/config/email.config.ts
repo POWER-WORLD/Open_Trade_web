@@ -1,15 +1,15 @@
-import { rawEnv } from './env';
+import { env } from './env';
 
 export const emailConfig = {
   smtp: {
-    host: rawEnv.SMTP_HOST || 'smtp.gmail.com',
-    port: rawEnv.SMTP_PORT || 587,
-    secure: rawEnv.SMTP_PORT === 465,
+    host: env.smtpHost || 'smtp.gmail.com',
+    port: env.smtpPort || 587,
+    secure: env.smtpPort === 465,
     auth: {
-      user: rawEnv.SMTP_USER || '',
-      pass: rawEnv.SMTP_PASSWORD || '',
+      user: env.smtpUser || '',
+      pass: env.smtpPass || '',
     },
-    from: rawEnv.EMAIL_FROM || (rawEnv.SMTP_USER ? `"Open Trade Support" <${rawEnv.SMTP_USER}>` : '"Open Trade Support" <noreply@opentrade.com>'),
+    from: env.smtpFrom || (env.smtpUser ? `"Open Trade Support" <${env.smtpUser}>` : '"Open Trade Support" <noreply@openedtrade.com>'),
   },
 };
 

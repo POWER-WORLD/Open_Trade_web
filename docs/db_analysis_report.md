@@ -1,6 +1,6 @@
 # Global Database Architecture & User Data Volume Analysis Report
 
-This report analyzes how user data (specifically for a single **Seller User**) is distributed, structured, and stored across the relational database (**Neon PostgreSQL**) and the document database (**MongoDB Atlas**) in the OpenTrade platform. It evaluates the data storage volumes, structural design correctness, and reviews the architecture against industry-standard best practices.
+This report analyzes how user data (specifically for a single **Seller User**) is distributed, structured, and stored across the relational database (**Neon PostgreSQL**) and the document database (**MongoDB Atlas**) in the openedtrade platform. It evaluates the data storage volumes, structural design correctness, and reviews the architecture against industry-standard best practices.
 
 ---
 

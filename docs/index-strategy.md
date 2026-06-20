@@ -1,6 +1,6 @@
 # Database Index Strategy
 
-This document defines the indexing strategy for the Opentrade database servers (PostgreSQL and MongoDB) to ensure optimal query performance.
+This document defines the indexing strategy for the openedtrade database servers (PostgreSQL and MongoDB) to ensure optimal query performance.
 
 ---
 
@@ -90,7 +90,7 @@ CREATE INDEX IF NOT EXISTS idx_service_operators_status ON service_operators (st
 
 The following JavaScript commands should be executed to initialize indexes across the MongoDB clusters:
 
-### Cluster 1: `opentrade-seller-cluster` (Database: `opentrade_seller_db`)
+### Cluster 1: `openedtrade-seller-cluster` (Database: `opentrade_seller_db`)
 
 ```javascript
 // Shops Indexes
@@ -126,7 +126,7 @@ db.seller_sessions.createIndex({ "expire_at": 1 }, { expireAfterSeconds: 0 });
 db.seller_notifications.createIndex({ "created_at": 1 }, { expireAfterSeconds: 7776000 }); // 90 days TTL
 ```
 
-### Cluster 2: `opentrade-buyer-cluster` (Database: `opentrade_buyer_db`)
+### Cluster 2: `openedtrade-buyer-cluster` (Database: `opentrade_buyer_db`)
 
 ```javascript
 // Profiles and Carts Indexes
@@ -151,7 +151,7 @@ db.buyer_sessions.createIndex({ "expire_at": 1 }, { expireAfterSeconds: 0 });
 db.notifications.createIndex({ "created_at": 1 }, { expireAfterSeconds: 7776000 }); // 90 days TTL
 ```
 
-### Cluster 3: `opentrade-workforce-cluster` (Database: `opentrade_workforce_db`)
+### Cluster 3: `openedtrade-workforce-cluster` (Database: `opentrade_workforce_db`)
 
 ```javascript
 // Assignments Indexes
@@ -168,7 +168,7 @@ db.active_deliveries.createIndex({ "coordinates": "2dsphere" });
 db.active_deliveries.createIndex({ "agent_id": 1 });
 ```
 
-### Cluster 4: `opentrade-admin-cluster` (Database: `opentrade_admin_db`)
+### Cluster 4: `openedtrade-admin-cluster` (Database: `opentrade_admin_db`)
 
 ```javascript
 // System and Security Log Indexes

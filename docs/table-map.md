@@ -1,6 +1,6 @@
 # PostgreSQL Table Map
 
-This document lists all PostgreSQL tables across the Opentrade database servers. It defines the schemas, columns, types, constraints, and operational descriptions for each table.
+This document lists all PostgreSQL tables across the openedtrade database servers. It defines the schemas, columns, types, constraints, and operational descriptions for each table.
 
 ---
 

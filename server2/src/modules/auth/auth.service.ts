@@ -7,7 +7,7 @@ import { generateUniqueBuyerIdentifiers } from '../../utils/idGenerator';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/token';
 import type { LoginInput, RefreshTokenInput, SignupInput } from './auth.schema';
 import { authRepository } from './auth.repository';
-import { otpService } from '../../services/otp.service';
+import { verificationService } from '../../services/verification.service';
 import { prisma } from '../../config/db';
 
 type PublicBuyerUser = {
@@ -38,10 +38,7 @@ function toPublicUser(user: BuyerUser): PublicBuyerUser {
 
 export const authService = {
   async signup(payload: SignupInput): Promise<PublicBuyerUser> {
-    const verified = await otpService.verifyOtp(`signup:email:${payload.email}`, payload.email_otp);
-    if (!verified.success) {
-      throw new AppError(400, 'Invalid or expired email verification code.');
-    }
+    await verificationService.verifyOtpCode(payload.email, 'signup', payload.email_otp);
 
     const existingUser = await authRepository.findByEmailOrPhone(payload.email, payload.phone);
 

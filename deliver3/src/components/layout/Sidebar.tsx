@@ -35,7 +35,7 @@ export default function Sidebar({ role, roleLabel, navItems, summary, onClose }:
     <aside className="hidden w-72 flex-shrink-0 border-r border-[color:var(--color-border)] bg-[color:var(--color-ops-900)]/80 px-5 py-6 lg:flex lg:flex-col">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.32em] text-slate-400">openatrade</p>
+          <p className="text-xs uppercase tracking-[0.32em] text-slate-400">openedtrade</p>
           <h2 className="text-lg font-semibold text-slate-100">Ops Console</h2>
         </div>
         <Sparkles className="h-5 w-5 text-[color:var(--color-brand)]" />

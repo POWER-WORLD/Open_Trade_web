@@ -1,12 +1,12 @@
 # Global Database Architecture Blueprint & Data Governance
 
-This document describes the production-grade data architecture of the **Opentrade** platform. The architecture is designed to handle millions of users, products, orders, bookings, and chats while maintaining security, data integrity, and domain decoupling.
+This document describes the production-grade data architecture of the **openedtrade** platform. The architecture is designed to handle millions of users, products, orders, bookings, and chats while maintaining security, data integrity, and domain decoupling.
 
 ---
 
 ## 1. High-Level Data Flow & Architecture
 
-The Opentrade platform follows a strict **Database-per-Service (Domain Ownership)** pattern. Each business domain operates its own set of databases (relational for transactional integrity and document-oriented for flexible/high-volume catalog data). Direct cross-database joins or queries are strictly prohibited.
+The openedtrade platform follows a strict **Database-per-Service (Domain Ownership)** pattern. Each business domain operates its own set of databases (relational for transactional integrity and document-oriented for flexible/high-volume catalog data). Direct cross-database joins or queries are strictly prohibited.
 
 ```
                                       USERS
@@ -49,10 +49,10 @@ To enable horizontal scaling and isolate workloads, the ecosystem is split into 
 
 | Cluster Name | Database Name | Primary Backend | Data Domain |
 |:---|:---|:---|:---|
-| `opentrade-seller-cluster` | `opentrade_seller_db` | `server1` (Seller Backend) | Product/Service Catalogs, Inventory, Seller Profiles |
-| `opentrade-buyer-cluster` | `opentrade_buyer_db` | `server2` (Buyer Backend) | Carts, Chats (Messages/Conversations), Buyer Profiles |
-| `opentrade-workforce-cluster` | `opentrade_workforce_db` | `server3` (Workforce Backend) | Assignments, Active tracking, Work Sessions, Settlements |
-| `opentrade-admin-cluster` | `opentrade_admin_db` | `server4` (Admin Server) | Central Audit logs, Security logs, System configurations |
+| `openedtrade-seller-cluster` | `opentrade_seller_db` | `server1` (Seller Backend) | Product/Service Catalogs, Inventory, Seller Profiles |
+| `openedtrade-buyer-cluster` | `opentrade_buyer_db` | `server2` (Buyer Backend) | Carts, Chats (Messages/Conversations), Buyer Profiles |
+| `openedtrade-workforce-cluster` | `opentrade_workforce_db` | `server3` (Workforce Backend) | Assignments, Active tracking, Work Sessions, Settlements |
+| `openedtrade-admin-cluster` | `opentrade_admin_db` | `server4` (Admin Server) | Central Audit logs, Security logs, System configurations |
 
 ### PostgreSQL Databases
 

@@ -75,7 +75,7 @@ export async function sendUpdateProfileOtpController(
       try {
         await sendEmail({
           to: email,
-          subject: isCurrentEmail ? 'Verify your email - openatrade' : 'Verify your new email address - openatrade',
+          subject: isCurrentEmail ? 'Verify your email - openedtrade' : 'Verify your new email address - openedtrade',
           text: `Your email verification code is: ${emailOtp}. This code will expire in 5 minutes.`,
           html: `
             <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
@@ -117,7 +117,7 @@ export async function sendUpdateProfileOtpController(
       try {
         await sendEmail({
           to: user.email,
-          subject: isCurrentPhone ? 'Verify your phone number - openatrade' : 'Verify your new phone number - openatrade',
+          subject: isCurrentPhone ? 'Verify your phone number - openedtrade' : 'Verify your new phone number - openedtrade',
           text: `Your phone verification code is: ${phoneOtp}. This code will expire in 5 minutes.`,
           html: `
             <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">

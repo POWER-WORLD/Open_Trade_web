@@ -37,7 +37,7 @@ export const notifications: Array<{
     role: "service-executor",
     category: "Quality check",
     title: "Complete checklist before closing BKG-50976",
-    location: "openatrade HQ",
+    location: "openedtrade HQ",
     time: "2026-05-12T09:30:00Z"
   }
 ];

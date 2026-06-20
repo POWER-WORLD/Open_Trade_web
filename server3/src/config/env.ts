@@ -5,7 +5,7 @@ dotenv.config();
 
 const envSchema = z.object({
   // Application
-  APP_NAME: z.string().default('OpenTrade Delivery'),
+  APP_NAME: z.string().default('openedtrade Delivery'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(5003),
   BASE_URL: z.string().url().default('http://localhost:5003'),
@@ -60,10 +60,10 @@ const envSchema = z.object({
   ADMIN_BACKEND_URL: z.string().url().default('http://localhost:5004'),
 
   // Internal APIs
-  SELLER_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
-  BUYER_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
-  DELIVERY_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
-  ADMIN_INTERNAL_API_KEY: z.string().default('opentrade-internal-service-key-2026'),
+  SELLER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
+  BUYER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
+  DELIVERY_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
+  ADMIN_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
 
   // System Specific
   CORS_ORIGINS: z.string().default('http://localhost:3003,http://127.0.0.1:3003'),

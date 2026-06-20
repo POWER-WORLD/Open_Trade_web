@@ -1,6 +1,6 @@
 # Dedicated MongoDB Clusters Layout & Schema Specification
 
-This document details the MongoDB deployment structure, cluster separation, database names, and precise schema designs for all collections in the Opentrade ecosystem.
+This document details the MongoDB deployment structure, cluster separation, database names, and precise schema designs for all collections in the openedtrade ecosystem.
 
 ---
 
@@ -14,16 +14,16 @@ All MongoDB instances are organized into dedicated, logically isolated clusters.
 ├────────────────────────┬────────────────────────┬───────────────────────────────┤
 │ Cluster Name           │ Database Name          │ Owning Backend Service        │
 ├────────────────────────┼────────────────────────┼───────────────────────────────┤
-│ opentrade-seller       │ opentrade_seller_db    │ server1 (Seller Backend)      │
-│ opentrade-buyer        │ opentrade_buyer_db     │ server2 (Buyer Backend)       │
-│ opentrade-workforce    │ opentrade_workforce_db │ server3 (Delivery Backend)    │
-│ opentrade-admin        │ opentrade_admin_db     │ server4 (Admin Backend)       │
+│ openedtrade-seller       │ opentrade_seller_db    │ server1 (Seller Backend)      │
+│ openedtrade-buyer        │ opentrade_buyer_db     │ server2 (Buyer Backend)       │
+│ openedtrade-workforce    │ opentrade_workforce_db │ server3 (Delivery Backend)    │
+│ openedtrade-admin        │ opentrade_admin_db     │ server4 (Admin Backend)       │
 └────────────────────────┴────────────────────────┴───────────────────────────────┘
 ```
 
 ---
 
-## 2. Cluster 1: opentrade-seller-cluster (Database: `opentrade_seller_db`)
+## 2. Cluster 1: openedtrade-seller-cluster (Database: `opentrade_seller_db`)
 This cluster stores catalog, shop, product, service, and inventory configurations managed by Sellers.
 
 ### `shops`
@@ -113,7 +113,7 @@ This cluster stores catalog, shop, product, service, and inventory configuration
 
 ---
 
-## 3. Cluster 2: opentrade-buyer-cluster (Database: `opentrade_buyer_db`)
+## 3. Cluster 2: openedtrade-buyer-cluster (Database: `opentrade_buyer_db`)
 This cluster stores buyer profiles, addresses, carts, reviews, and real-time chat details managed by Buyers.
 
 ### `buyer_profiles`
@@ -174,7 +174,7 @@ This cluster stores buyer profiles, addresses, carts, reviews, and real-time cha
 
 ---
 
-## 4. Cluster 3: opentrade-workforce-cluster (Database: `opentrade_workforce_db`)
+## 4. Cluster 3: openedtrade-workforce-cluster (Database: `opentrade_workforce_db`)
 This cluster manages courier assignments, operator sessions, tracking telemetry, and service worker payouts.
 
 ### `delivery_assignments`
@@ -202,7 +202,7 @@ This cluster manages courier assignments, operator sessions, tracking telemetry,
 
 ---
 
-## 5. Cluster 4: opentrade-admin-cluster (Database: `opentrade_admin_db`)
+## 5. Cluster 4: openedtrade-admin-cluster (Database: `opentrade_admin_db`)
 Central operations logging, security configuration, and feature flag states.
 
 ### `feature_flags`

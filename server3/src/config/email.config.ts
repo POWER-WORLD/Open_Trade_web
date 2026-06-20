@@ -9,7 +9,7 @@ export const emailConfig = {
       user: rawEnv.SMTP_USER || '',
       pass: rawEnv.SMTP_PASSWORD || '',
     },
-    from: rawEnv.EMAIL_FROM || (rawEnv.SMTP_USER ? `"Open Trade Support" <${rawEnv.SMTP_USER}>` : '"Open Trade Support" <noreply@opentrade.com>'),
+    from: rawEnv.EMAIL_FROM || (rawEnv.SMTP_USER ? `"Open Trade Support" <${rawEnv.SMTP_USER}>` : '"Open Trade Support" <noreply@openedtrade.com>'),
   },
 };
 

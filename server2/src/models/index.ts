@@ -23,3 +23,6 @@ export type { BuyerSession, BuyerSessionDocument } from './buyerSession.model';
 
 export { BuyerSecurityLogModel } from './buyerSecurityLog.model';
 export type { BuyerSecurityLog, BuyerSecurityLogDocument } from './buyerSecurityLog.model';
+
+export { EmailVerificationOtpModel } from './emailVerificationOtp.model';
+export type { EmailVerificationOtp, EmailVerificationOtpDocument } from './emailVerificationOtp.model';

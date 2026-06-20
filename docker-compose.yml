@@ -5,7 +5,7 @@ services:
     build:
       context: ./server1
       dockerfile: Dockerfile
-    container_name: opentrade-seller-server
+    container_name: openedtrade-seller-server
     ports:
       - "5001:5001"
     env_file:
@@ -16,7 +16,7 @@ services:
     build:
       context: ./server2
       dockerfile: Dockerfile
-    container_name: opentrade-buyer-server
+    container_name: openedtrade-buyer-server
     ports:
       - "5002:5002"
     env_file:
@@ -27,7 +27,7 @@ services:
     build:
       context: ./server3
       dockerfile: Dockerfile
-    container_name: opentrade-delivery-server
+    container_name: openedtrade-delivery-server
     ports:
       - "5003:5003"
     env_file:
@@ -38,7 +38,7 @@ services:
     build:
       context: ./server4
       dockerfile: Dockerfile
-    container_name: opentrade-admin-server
+    container_name: openedtrade-admin-server
     ports:
       - "5004:5004"
     env_file:

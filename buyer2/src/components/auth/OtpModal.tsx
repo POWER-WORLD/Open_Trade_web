@@ -2,6 +2,8 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { OtpInput } from "./OtpInput";
+import { CountdownTimer } from "./CountdownTimer";
 
 type OtpModalProps = {
   isOpen: boolean;
@@ -35,14 +37,6 @@ export function OtpModal({
     setSuccess("");
     setTimer(60);
   }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || timer <= 0) return;
-    const interval = setInterval(() => {
-      setTimer((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isOpen, timer]);
 
   if (!isOpen) return null;
 
@@ -108,22 +102,11 @@ export function OtpModal({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="otp-input" className="sr-only">
-              Verification Code
-            </label>
-            <input
-              id="otp-input"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
+          <div className="py-2">
+            <OtpInput
               value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-              placeholder="123456"
-              required
+              onChange={setOtp}
               disabled={isVerifying}
-              className="w-full text-center tracking-[0.5em] text-2xl font-bold rounded-2xl border border-slate-300 bg-slate-50 py-3.5 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
             />
           </div>
 
@@ -150,9 +133,10 @@ export function OtpModal({
           <p className="text-slate-600">
             Didn't receive the code?{" "}
             {timer > 0 ? (
-              <span className="font-semibold text-slate-500">
-                Resend in {timer}s
-              </span>
+              <CountdownTimer
+                initialSeconds={timer}
+                onExpiry={() => setTimer(0)}
+              />
             ) : (
               <button
                 onClick={handleResend}

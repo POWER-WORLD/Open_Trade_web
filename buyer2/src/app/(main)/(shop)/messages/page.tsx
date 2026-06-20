@@ -876,7 +876,7 @@ export default function MessagesPage() {
 
     const uploaded = await uploadFileDirectToCloudinary({
       file,
-      folder: 'openatrade/messages',
+      folder: 'openedtrade/messages',
       resourceType,
       onProgress: setUploadProgress,
     });

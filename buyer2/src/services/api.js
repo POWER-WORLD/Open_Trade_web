@@ -148,6 +148,36 @@ export const authApi = {
       },
       skipAuthRefresh: true,
     }),
+
+  sendOtp: (input) =>
+    apiRequest('/auth/send-otp', {
+      method: 'POST',
+      body: input,
+    }),
+
+  verifyOtp: (input) =>
+    apiRequest('/auth/verify-otp', {
+      method: 'POST',
+      body: input,
+    }),
+
+  resendOtp: (input) =>
+    apiRequest('/auth/resend-otp', {
+      method: 'POST',
+      body: input,
+    }),
+
+  forgotPassword: (input) =>
+    apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: input,
+    }),
+
+  resetPassword: (input) =>
+    apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: input,
+    }),
 };
 
 export const buyerApi = {

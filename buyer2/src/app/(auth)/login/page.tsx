@@ -103,7 +103,7 @@ function LoginPageContent() {
             <label htmlFor="password" className="block text-sm font-semibold text-slate-700">
               Password
             </label>
-            <Link href="#" className="text-xs font-medium text-primary hover:text-primary-dark">
+            <Link href="/forgot-password" className="text-xs font-medium text-primary hover:text-primary-dark">
               Forgot password?
             </Link>
           </div>
@@ -131,7 +131,7 @@ function LoginPageContent() {
           disabled={isLoading}
           className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isLoading ? "Signing in..." : "Sign in to openatrade"}
+          {isLoading ? "Signing in..." : "Sign in to openedtrade"}
         </button>
       </form>
 

@@ -9,8 +9,8 @@ import "@/styles/reviews.css";
 import { IMAGES } from "@/constants/images";
 
 export const metadata: Metadata = {
-  title: "openatrade Buyer",
-  description: "openatrade buyer storefront frontend",
+  title: "openedtrade Buyer",
+  description: "openedtrade buyer storefront frontend",
   icons: {
     icon: IMAGES.FAVICON_ICO,
   },

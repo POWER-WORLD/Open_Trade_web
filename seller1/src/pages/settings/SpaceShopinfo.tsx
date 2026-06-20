@@ -670,7 +670,7 @@ const SpaceShopinfo: React.FC = () => {
                 label="Shop Logo"
                 accept="image/*"
                 maxBytes={MAX_SHOP_IMAGE_BYTES}
-                uploadFolder="openatrade/shops"
+                uploadFolder="openedtrade/shops"
                 onChange={(uploadedUrl) => {
                   const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
                   setFormData((prev) => ({ ...prev, shopLogo: (nextImage as string) || null }));
@@ -690,7 +690,7 @@ const SpaceShopinfo: React.FC = () => {
                 label="Cover Banner"
                 accept="image/*"
                 maxBytes={MAX_SHOP_IMAGE_BYTES}
-                uploadFolder="openatrade/shops"
+                uploadFolder="openedtrade/shops"
                 onChange={(uploadedUrl) => {
                   const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
                   setFormData((prev) => ({ ...prev, coverBannerImage: (nextImage as string) || null }));
@@ -728,7 +728,7 @@ const SpaceShopinfo: React.FC = () => {
             multiple
             accept="image/*"
             maxBytes={MAX_SHOP_IMAGE_BYTES}
-            uploadFolder="openatrade/shops/gallery"
+            uploadFolder="openedtrade/shops/gallery"
             value={formData.shopImages}
             onChange={handleShopImagesChange}
             onError={handleShopImagesError}

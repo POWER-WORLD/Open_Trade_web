@@ -12,7 +12,7 @@ This document lists all MongoDB collections, their domain owners, read/write acc
 
 ---
 
-## 2. Cluster: opentrade-seller-cluster (Database: `opentrade_seller_db`)
+## 2. Cluster: openedtrade-seller-cluster (Database: `opentrade_seller_db`)
 Managed and accessed by `server1` (Seller Backend).
 
 | Collection Name | Owner | Write | Read | Key Relationships | Governance / Archival |
@@ -46,7 +46,7 @@ Managed and accessed by `server1` (Seller Backend).
 
 ---
 
-## 3. Cluster: opentrade-buyer-cluster (Database: `opentrade_buyer_db`)
+## 3. Cluster: openedtrade-buyer-cluster (Database: `opentrade_buyer_db`)
 Managed and accessed by `server2` (Buyer Backend).
 
 | Collection Name | Owner | Write | Read | Key Relationships | Governance / Archival |
@@ -69,7 +69,7 @@ Managed and accessed by `server2` (Buyer Backend).
 
 ---
 
-## 4. Cluster: opentrade-workforce-cluster (Database: `opentrade_workforce_db`)
+## 4. Cluster: openedtrade-workforce-cluster (Database: `opentrade_workforce_db`)
 Managed and accessed by `server3` (Workforce/Delivery Backend).
 
 | Collection Name | Owner | Write | Read | Key Relationships | Governance / Archival |
@@ -91,7 +91,7 @@ Managed and accessed by `server3` (Workforce/Delivery Backend).
 
 ---
 
-## 5. Cluster: opentrade-admin-cluster (Database: `opentrade_admin_db`)
+## 5. Cluster: openedtrade-admin-cluster (Database: `opentrade_admin_db`)
 Managed and accessed by `server4` (Admin Server).
 
 | Collection Name | Owner | Write | Read | Key Relationships | Governance / Archival |
@@ -106,7 +106,7 @@ Managed and accessed by `server4` (Admin Server).
 
 ---
 
-## 6. Archival Collections (opentrade-archival-cluster)
+## 6. Archival Collections (openedtrade-archival-cluster)
 * **`archived_orders`:** Operational data from `orders` and `order_items` older than 1 year.
 * **`archived_bookings`:** Operational data from `bookings` and `booking_items` older than 1 year.
 * **`archived_notifications`:** Historical alerts exceeding 90 days.

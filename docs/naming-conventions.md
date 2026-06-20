@@ -1,6 +1,6 @@
 # Database Naming Conventions & Governance Rules
 
-This document establishes the enterprise naming standards for all database objects in the Opentrade ecosystem, ensuring consistency across clusters, tables, collections, columns, constraints, and operational fields.
+This document establishes the enterprise naming standards for all database objects in the openedtrade ecosystem, ensuring consistency across clusters, tables, collections, columns, constraints, and operational fields.
 
 ---
 
@@ -15,8 +15,8 @@ This document establishes the enterprise naming standards for all database objec
 ## 2. Infrastructure Names
 
 ### MongoDB Clusters & Databases
-* **Cluster Names:** `opentrade-<domain>-cluster` (kebab-case)
-  * Example: `opentrade-seller-cluster`
+* **Cluster Names:** `openedtrade-<domain>-cluster` (kebab-case)
+  * Example: `openedtrade-seller-cluster`
 * **Database Names:** `opentrade_<domain>_db` (snake_case)
   * Example: `opentrade_seller_db`
 
