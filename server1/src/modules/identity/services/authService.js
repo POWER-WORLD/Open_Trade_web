@@ -113,7 +113,7 @@ export class AuthService {
     });
 
     // Send the email OTP via Nodemailer
-    await this.emailService.sendVerificationEmail(email, emailOtpResult.code);
+    await this.emailService.sendVerificationEmail(email, emailOtpResult.code, 'registration_email');
 
     const phoneOtpResult = normalizedPhone
       ? await this.otpService.issueOtp({
@@ -281,7 +281,7 @@ export class AuthService {
       });
 
       // Send resent email OTP via Nodemailer
-      await this.emailService.sendVerificationEmail(email, issued.code);
+      await this.emailService.sendVerificationEmail(email, issued.code, purpose === 'profile_email_change' ? 'profile_email_change' : 'registration_email');
 
       const { code, ...rest } = issued;
       return { message: 'OTP resent to email', otp: rest };
@@ -323,7 +323,7 @@ export class AuthService {
 
     // Send change-contact email OTP via Nodemailer
     if (type === 'email') {
-      await this.emailService.sendVerificationEmail(newValue, otp.code);
+      await this.emailService.sendVerificationEmail(newValue, otp.code, 'profile_email_change');
     }
 
     const { code, ...rest } = otp;
@@ -396,7 +396,7 @@ export class AuthService {
     });
 
     // Send forgot password email via Nodemailer
-    await this.emailService.sendVerificationEmail(email, otp.code);
+    await this.emailService.sendVerificationEmail(email, otp.code, 'forgot_password_email');
 
     const { code, ...rest } = otp;
     return {

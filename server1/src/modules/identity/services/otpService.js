@@ -17,9 +17,6 @@ export class OtpService {
     await this.otpCodeModel.create({ identifier, purpose, otp, metadata, expiresAt });
 
     const response = { expiresInMinutes: OTP_EXPIRY_MINUTES, code: otp };
-    if (env.nodeEnv !== 'production') {
-      response.otpPreview = otp;
-    }
 
     return response;
   }

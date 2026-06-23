@@ -11,16 +11,30 @@ export class EmailService {
     });
   }
 
-  async sendVerificationEmail(to, otp) {
+  async sendVerificationEmail(to, otp, purpose = 'registration_email') {
+    let subject = 'Verify Your Email Address - Open Trade';
+    let title = 'Verify Your Email Address';
+    let bodyText = 'Thank you for registering on Open Trade. Please use the following 6-digit One-Time Password (OTP) to complete your verification:';
+
+    if (purpose === 'profile_email_change') {
+      subject = 'Verify Your New Email Address - Open Trade';
+      title = 'Verify Your New Email Address';
+      bodyText = 'You requested to update your email address on Open Trade. Please use the following 6-digit One-Time Password (OTP) to verify and confirm this change:';
+    } else if (purpose === 'forgot_password_email') {
+      subject = 'Reset Your Password - Open Trade';
+      title = 'Reset Your Password';
+      bodyText = 'We received a request to reset your password on Open Trade. Please use the following 6-digit One-Time Password (OTP) to complete the reset process:';
+    }
+
     const mailOptions = {
       from: emailConfig.smtp.from,
       to,
-      subject: 'Verify Your Email Address - Open Trade',
-      text: `Your verification OTP code is: ${otp}. It will expire in 10 minutes.`,
+      subject,
+      text: `${bodyText} ${otp}. It will expire in 10 minutes.`,
       html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
-          <h2 style="color: #2563eb; text-align: center;">Verify Your Email Address</h2>
-          <p>Thank you for registering on Open Trade. Please use the following 6-digit One-Time Password (OTP) to complete your verification:</p>
+          <h2 style="color: #2563eb; text-align: center;">${title}</h2>
+          <p>${bodyText}</p>
           <div style="font-size: 32px; font-weight: bold; text-align: center; letter-spacing: 4px; color: #1e3a8a; margin: 30px 0; background-color: #f3f4f6; padding: 15px; border-radius: 6px;">
             ${otp}
           </div>
