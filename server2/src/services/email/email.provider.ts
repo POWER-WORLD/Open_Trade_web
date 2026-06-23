@@ -11,7 +11,7 @@ try {
   logger.warn({ err: dnsErr }, 'Could not set default result order to ipv4first');
 }
 
-export class BrevoSmtpProvider implements EmailProvider {
+export class NodemailerProvider implements EmailProvider {
   private transporter: nodemailer.Transporter | null = null;
 
   constructor() {
@@ -22,7 +22,7 @@ export class BrevoSmtpProvider implements EmailProvider {
     const config = emailConfig.smtp;
 
     if (config.host && config.port && config.auth.user && config.auth.pass) {
-      logger.info(`Initializing Brevo SMTP Transporter with host: ${config.host}:${config.port}`);
+      logger.info(`Initializing Nodemailer SMTP Transporter with host: ${config.host}:${config.port}`);
       
       this.transporter = nodemailer.createTransport({
         host: config.host,
@@ -38,25 +38,25 @@ export class BrevoSmtpProvider implements EmailProvider {
         socketTimeout: 10000,     // 10s socket inactivity timeout
       } as unknown as nodemailer.TransportOptions);
     } else {
-      logger.warn('Brevo SMTP configuration is missing or incomplete.');
+      logger.warn('Nodemailer SMTP configuration is missing or incomplete.');
     }
   }
 
   public async verifyConnection(): Promise<boolean> {
     if (!this.transporter) {
-      logger.warn('Brevo SMTP verification: Transporter not initialized.');
+      logger.warn('Nodemailer SMTP verification: Transporter not initialized.');
       return false;
     }
     
     try {
       await this.transporter.verify();
-      logger.info('Brevo SMTP connection status check: SUCCESS');
+      logger.info('Nodemailer SMTP connection status check: SUCCESS');
       return true;
     } catch (err) {
       // expected SMTP failures use logger.warn instead of logger.error.
       // Do not log raw error stack trace to avoid clutter and leak of secrets.
       const errorMsg = err instanceof Error ? err.message : String(err);
-      logger.warn(`Brevo SMTP connection status check: FAILED. Reason: ${errorMsg}`);
+      logger.warn(`Nodemailer SMTP connection status check: FAILED. Reason: ${errorMsg}`);
       return false;
     }
   }
@@ -79,6 +79,6 @@ export class BrevoSmtpProvider implements EmailProvider {
 
 // Registry factory function supporting future provider migrations (SES, Mailgun, Resend, etc.)
 export function getEmailProvider(): EmailProvider {
-  // Can be configured from environment in the future, defaults to Brevo
-  return new BrevoSmtpProvider();
+  // Can be configured from environment in the future, defaults to Nodemailer
+  return new NodemailerProvider();
 }
