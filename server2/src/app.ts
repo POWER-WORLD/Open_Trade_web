@@ -5,6 +5,7 @@ import pinoHttp from 'pino-http';
 
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { connectDatabase } from './config/db';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 import { authRouter } from './modules/auth/auth.routes';
 import { buyerRouter } from './modules/buyer/buyer.routes';
@@ -70,6 +71,21 @@ app.use(
     },
   }),
 );
+
+// Lazy database connection for serverless/Vercel environments
+let dbConnected = false;
+app.use(async (_req, _res, next) => {
+  if (!dbConnected) {
+    try {
+      await connectDatabase();
+      dbConnected = true;
+    } catch (error) {
+      logger.error({ err: error }, 'Failed to initialize database connection in middleware');
+      return next(error);
+    }
+  }
+  next();
+});
 
 app.get('/health', (_req, res) => {
   res.status(200).json({

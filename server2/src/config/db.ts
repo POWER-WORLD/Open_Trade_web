@@ -18,8 +18,13 @@ export async function connectDatabase(): Promise<DatabaseConnectionStatus> {
   let postgresConnected = false;
   let mongoConnected = false;
 
-  await prisma.$connect();
-  postgresConnected = true;
+  try {
+    await prisma.$connect();
+    postgresConnected = true;
+  } catch (error) {
+    logger.error(error, 'Prisma connection failed');
+    throw error;
+  }
 
   if (!databaseConfig.mongo.url) {
     logger.warn('MONGO_DATABASE_URL is not configured. Messaging APIs will be unavailable.');
@@ -29,12 +34,20 @@ export async function connectDatabase(): Promise<DatabaseConnectionStatus> {
     };
   }
 
-  await mongoose.connect(databaseConfig.mongo.url, {
-    dbName: databaseConfig.mongo.databaseName,
-    autoIndex: true,
-  });
-
-  mongoConnected = mongoose.connection.readyState === mongoose.ConnectionStates.connected;
+  if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
+    mongoConnected = true;
+  } else {
+    try {
+      await mongoose.connect(databaseConfig.mongo.url, {
+        dbName: databaseConfig.mongo.databaseName,
+        autoIndex: true,
+      });
+      mongoConnected = (mongoose.connection.readyState as any) === mongoose.ConnectionStates.connected;
+    } catch (error) {
+      logger.error(error, 'Mongoose connection failed');
+      throw error;
+    }
+  }
 
   return {
     mongoConnected,
