@@ -4,6 +4,9 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env.js';
 import { isOriginAllowed } from './shared/utils/corsHelper.js';
+import { testPostgresConnection } from './config/postgres.js';
+import { connectMongo } from './config/mongo.js';
+import { initializeSchema } from './database/initSchema.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
@@ -60,6 +63,33 @@ app.use(
 );
 app.use(express.json({ limit: '3mb' }));
 app.use(morgan('dev'));
+
+// Database connection and schema initialization middleware for Vercel/serverless environments
+let dbConnected = false;
+let schemaInitialized = false;
+
+export const setDbConnectedState = (connected, schemaInit) => {
+  dbConnected = connected;
+  schemaInitialized = schemaInit;
+};
+
+app.use(async (req, res, next) => {
+  if (!dbConnected) {
+    try {
+      await connectMongo();
+      await testPostgresConnection();
+      if (!schemaInitialized) {
+        await initializeSchema();
+        schemaInitialized = true;
+      }
+      dbConnected = true;
+    } catch (error) {
+      console.error('Failed to initialize database connections in middleware:', error);
+      return next(error);
+    }
+  }
+  next();
+});
 
 // routes to check health
 app.get('/', (req, res) => {

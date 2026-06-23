@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 dns.setDefaultResultOrder('ipv4first');
 
-import app from './app.js';
+import app, { setDbConnectedState } from './app.js';
 import http from 'http';
 import { env } from './config/env.js';
 import { testPostgresConnection } from './config/postgres.js';
@@ -13,6 +13,7 @@ const bootstrap = async () => {
   await testPostgresConnection();
   await connectMongo();
   await initializeSchema();
+  setDbConnectedState(true, true);
 
   const httpServer = http.createServer(app);
   await initializeCommunicationSocket(httpServer);
