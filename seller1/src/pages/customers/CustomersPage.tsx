@@ -728,10 +728,6 @@ const CustomersPage: React.FC = () => {
     };
   }, [customers]);
 
-  if (error) {
-    return <div className="m-6 rounded-2xl border border-rose-200 bg-rose-50 px-6 py-5 text-rose-700">Error: {error}</div>;
-  }
-
   return (
     <>
       <Helmet>
@@ -883,9 +879,24 @@ const CustomersPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ) : null}
-
-            {filteredCustomers.length === 0 && !loading ? (
+            ) : error ? (
+              <div className="flex min-h-[420px] flex-col items-center justify-center px-6 py-20 text-center">
+                <div className="mb-4 rounded-full bg-rose-50 p-5 text-3xl text-rose-500 shadow-inner">
+                  ⚠️
+                </div>
+                <h3 className="text-xl font-semibold text-slate-900">Failed to load customers</h3>
+                <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
+                  {error}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void loadCustomers()}
+                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                >
+                  <RefreshCw className="h-4 w-4" /> Try Again
+                </button>
+              </div>
+            ) : filteredCustomers.length === 0 && !loading ? (
               <div className="flex min-h-[420px] flex-col items-center justify-center px-6 py-20 text-center">
                 <div className="mb-4 rounded-full bg-slate-50 p-5 text-violet-200 shadow-inner">
                   <UsersRound size={52} />

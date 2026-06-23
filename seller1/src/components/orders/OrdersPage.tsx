@@ -715,10 +715,6 @@ export default function OrdersPage(): JSX.Element {
     setBulkAction('');
   }, [bulkAction, fetchOrders, selectedOrderIds, token]);
 
-  if (error) {
-    return <div className="m-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Error: {error}</div>;
-  }
-
   const refreshButton = (
     <button
       type="button"
@@ -1061,6 +1057,21 @@ export default function OrdersPage(): JSX.Element {
         {loading ? (
           <div className="flex min-h-[320px] items-center justify-center">
             <div className="h-12 w-12 animate-spin rounded-full border-4 border-slate-300 border-t-slate-950" />
+          </div>
+        ) : error ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+            <div className="rounded-full bg-rose-50 p-5 text-3xl text-rose-500 ring-8 ring-rose-50/50">⚠️</div>
+            <h2 className="text-xl font-semibold text-slate-900">Failed to load orders</h2>
+            <p className="max-w-md text-sm text-slate-500">
+              {error}. Please try again later or check your network connection.
+            </p>
+            <button
+              type="button"
+              onClick={() => void fetchOrders()}
+              className="mt-2 rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Try Again
+            </button>
           </div>
         ) : visibleOrders.length === 0 ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-12 text-center">

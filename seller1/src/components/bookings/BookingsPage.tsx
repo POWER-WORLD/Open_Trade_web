@@ -398,10 +398,6 @@ export const BookingsPage: React.FC = () => {
     });
   }, [bookings, filters.executor, filters.paymentStatus, filters.search, filters.status]);
 
-  if (error) {
-    return <div className="m-6 rounded-xl border border-red-200 bg-red-50 p-6 text-red-500">Error: {error}</div>;
-  }
-
   return (
     <>
       <Helmet>
@@ -540,7 +536,22 @@ export const BookingsPage: React.FC = () => {
           ) : null}
 
           <div className="flex-1 overflow-x-auto">
-            {visibleBookings.length === 0 && !loading ? (
+            {error ? (
+              <div className="flex h-full flex-col items-center justify-center p-16 text-center">
+                <div className="mb-5 rounded-full bg-rose-50 p-5 text-rose-500 shadow-inner text-3xl">
+                  ⚠️
+                </div>
+                <h3 className="text-xl font-bold text-slate-800">Failed to load bookings</h3>
+                <p className="mt-2 max-w-sm text-slate-500">{error}</p>
+                <button
+                  type="button"
+                  onClick={() => void fetchBookings()}
+                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                >
+                  <RefreshCw className="h-4 w-4" /> Try Again
+                </button>
+              </div>
+            ) : visibleBookings.length === 0 && !loading ? (
               <div className="flex h-full flex-col items-center justify-center p-16 text-center">
                 <div className="mb-5 rounded-full bg-slate-50 p-6 text-violet-200 shadow-inner">
                   <Calendar size={56} />
