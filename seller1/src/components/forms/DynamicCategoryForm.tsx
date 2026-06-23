@@ -11,6 +11,7 @@ import { ProductImagesField } from '@/components/ui/product-images-field';
 import { useProductImages } from '@/hooks/useProductImages';
 import { CategoryFormConfig } from '@/config/modules/subcategoryFields';
 import { PageHeader } from '@/components/common/PageHeader';
+import { cn } from '@/lib/utils';
 
 const ButtonAny: any = Button as any;
 const RichTextEditorAny: any = RichTextEditor as any;
@@ -198,6 +199,30 @@ export const DynamicCategoryForm: React.FC<DynamicCategoryFormProps> = ({
                     onChange={(event: any) => setValue(field.name, event.target.value, { shouldDirty: true, shouldValidate: true })}
                     error={errors[field.name]?.message as string}
                   />
+                );
+              }
+
+              if (field.type === 'textarea') {
+                return (
+                  <div key={field.name} className="w-full md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      {field.label}
+                    </label>
+                    <textarea
+                      rows={4}
+                      className={cn(
+                        "w-full border rounded-lg transition-all duration-200 py-2.5 text-sm px-4 focus:outline-none focus:ring-2 focus:border-transparent text-gray-900 placeholder:text-gray-400 focus:ring-blue-500",
+                        errors[field.name] ? "border-red-500 focus:ring-red-500" : "border-gray-300 focus:ring-blue-500"
+                      )}
+                      placeholder={field.placeholder || ''}
+                      {...register(field.name)}
+                    />
+                    {errors[field.name] && (
+                      <p className="mt-1.5 text-xs text-red-600">
+                        {errors[field.name]?.message as string}
+                      </p>
+                    )}
+                  </div>
                 );
               }
 
