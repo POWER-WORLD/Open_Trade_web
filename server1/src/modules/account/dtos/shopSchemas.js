@@ -100,7 +100,8 @@ export const updateShopSchema = z.object({
       fullAddress: z.string().optional(),
       latitude: z.number().optional(),
       longitude: z.number().optional(),
-      altitude: z.number().optional()
+      altitude: z.number().optional(),
+      serviceAreas: z.array(z.string()).optional()
     })
     .optional(),
   operatingHours: z

@@ -1,6 +1,539 @@
-import React from 'react';
-import UnderConstructionPage from '@/pages/common/UnderConstructionPage';
+import React, { useEffect, useState, useMemo } from 'react';
+import { toast } from 'react-hot-toast';
+import { Tag, Plus, Pencil, Trash2, Power, X, Calendar, DollarSign, Percent } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import PageHeader from '@/components/common/PageHeader';
+import DataTable from '@/components/common/DataTable';
+import FilterBar from '@/components/common/FilterBar';
+import { formatCurrency } from '@/utils/formatters';
+import {
+  getCoupons,
+  createCoupon,
+  updateCoupon,
+  deleteCoupon,
+  changeCouponStatus
+} from '@/services/promotionsService';
 
-const PromotionsCouponsPage: React.FC = () => <UnderConstructionPage title="Promotions Coupons" />;
+const DEFAULT_FORM_STATE = {
+  code: '',
+  description: '',
+  discountType: 'percentage' as 'percentage' | 'flat',
+  discountValue: 0,
+  minOrderAmount: 0,
+  maxDiscountAmount: '',
+  usageLimit: '',
+  validFrom: '',
+  validUntil: '',
+  status: 'active' as 'active' | 'inactive'
+};
+
+const PromotionsCouponsPage: React.FC = () => {
+  const { token } = useAuth() as any;
+  const [loading, setLoading] = useState(false);
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingCoupon, setEditingCoupon] = useState<any | null>(null);
+  const [formState, setFormState] = useState(DEFAULT_FORM_STATE);
+  const [submitting, setSubmitting] = useState(false);
+
+  const fetchCoupons = async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const filters: Record<string, string> = {};
+      if (statusFilter !== 'all') {
+        filters.status = statusFilter;
+      }
+      if (search.trim()) {
+        filters.search = search;
+      }
+      const response = await getCoupons({ token, searchParams: filters });
+      setCoupons(Array.isArray(response?.coupons) ? response.coupons : []);
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to load coupons');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCoupons();
+  }, [token, statusFilter]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchCoupons();
+  };
+
+  const handleOpenCreateModal = () => {
+    setEditingCoupon(null);
+    setFormState(DEFAULT_FORM_STATE);
+    setModalOpen(true);
+  };
+
+  const handleOpenEditModal = (coupon: any) => {
+    setEditingCoupon(coupon);
+    setFormState({
+      code: coupon.code,
+      description: coupon.description || '',
+      discountType: coupon.discountType,
+      discountValue: coupon.discountValue,
+      minOrderAmount: Number(coupon.minOrderAmount?.$numberDecimal || coupon.minOrderAmount || 0),
+      maxDiscountAmount: coupon.maxDiscountAmount ? String(coupon.maxDiscountAmount?.$numberDecimal || coupon.maxDiscountAmount) : '',
+      usageLimit: coupon.usageLimit ? String(coupon.usageLimit) : '',
+      validFrom: coupon.validFrom ? new Date(coupon.validFrom).toISOString().split('T')[0] : '',
+      validUntil: coupon.validUntil ? new Date(coupon.validUntil).toISOString().split('T')[0] : '',
+      status: coupon.status === 'expired' ? 'active' : coupon.status // Map expired to active for form editing
+    });
+    setModalOpen(true);
+  };
+
+  const handleToggleStatus = async (coupon: any) => {
+    if (!token) return;
+    const nextStatus = coupon.status === 'active' ? 'inactive' : 'active';
+    try {
+      await changeCouponStatus({ token, couponId: coupon.coupon_id, status: nextStatus });
+      toast.success(`Coupon set to ${nextStatus}`);
+      fetchCoupons();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to update status');
+    }
+  };
+
+  const handleDeleteCoupon = async (coupon: any) => {
+    if (!token) return;
+    if (!window.confirm(`Are you sure you want to delete coupon '${coupon.code}'?`)) return;
+
+    try {
+      await deleteCoupon({ token, couponId: coupon.coupon_id });
+      toast.success('Coupon deleted');
+      fetchCoupons();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to delete coupon');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+
+    if (!formState.code.trim()) {
+      toast.error('Coupon code is required');
+      return;
+    }
+    if (formState.discountValue <= 0) {
+      toast.error('Discount value must be greater than 0');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        code: formState.code.toUpperCase().trim(),
+        description: formState.description.trim(),
+        discountType: formState.discountType,
+        discountValue: Number(formState.discountValue),
+        minOrderAmount: Number(formState.minOrderAmount || 0),
+        maxDiscountAmount: formState.maxDiscountAmount ? Number(formState.maxDiscountAmount) : null,
+        usageLimit: formState.usageLimit ? Number(formState.usageLimit) : null,
+        validFrom: formState.validFrom ? new Date(formState.validFrom).toISOString() : null,
+        validUntil: formState.validUntil ? new Date(formState.validUntil).toISOString() : null,
+        status: formState.status
+      };
+
+      if (editingCoupon) {
+        await updateCoupon({
+          token,
+          couponId: editingCoupon.coupon_id,
+          payload
+        });
+        toast.success('Coupon updated successfully');
+      } else {
+        await createCoupon({
+          token,
+          payload
+        });
+        toast.success('Coupon created successfully');
+      }
+
+      setModalOpen(false);
+      fetchCoupons();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to save coupon');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const columns = [
+    {
+      key: 'code',
+      label: 'Promo Code',
+      render: (row: any) => (
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider font-mono">
+            <Tag className="w-3.5 h-3.5" />
+            {row.code}
+          </span>
+          {row.description && <p className="text-xs text-slate-500 mt-1 max-w-[240px] truncate" title={row.description}>{row.description}</p>}
+        </div>
+      )
+    },
+    {
+      key: 'discount',
+      label: 'Discount',
+      render: (row: any) => {
+        const val = row.discountValue;
+        return row.discountType === 'percentage' ? (
+          <span className="font-semibold text-slate-900 flex items-center gap-0.5">
+            {val}% <Percent className="w-3.5 h-3.5 text-slate-400" /> Off
+          </span>
+        ) : (
+          <span className="font-semibold text-slate-900">
+            {formatCurrency(val)} Off
+          </span>
+        );
+      }
+    },
+    {
+      key: 'limits',
+      label: 'Usage & Limits',
+      render: (row: any) => {
+        const minOrder = Number(row.minOrderAmount?.$numberDecimal || row.minOrderAmount || 0);
+        const maxDiscount = row.maxDiscountAmount ? Number(row.maxDiscountAmount?.$numberDecimal || row.maxDiscountAmount) : null;
+        return (
+          <div className="text-xs text-slate-600 space-y-1">
+            <p>Min. Spend: <span className="font-semibold text-slate-900">{minOrder > 0 ? formatCurrency(minOrder) : 'None'}</span></p>
+            {maxDiscount && <p>Max. Discount: <span className="font-semibold text-slate-900">{formatCurrency(maxDiscount)}</span></p>}
+            <p>Usage: <span className="font-semibold text-slate-900">{row.usedCount || 0} / {row.usageLimit || '∞'}</span></p>
+          </div>
+        );
+      }
+    },
+    {
+      key: 'validity',
+      label: 'Validity Period',
+      render: (row: any) => {
+        const from = row.validFrom ? new Date(row.validFrom).toLocaleDateString() : 'Start Now';
+        const until = row.validUntil ? new Date(row.validUntil).toLocaleDateString() : 'Never Expires';
+        return (
+          <div className="text-xs text-slate-600 flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <div>
+              <p className="font-medium text-slate-900">{from} – {until}</p>
+            </div>
+          </div>
+        );
+      }
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (row: any) => {
+        let color = 'bg-slate-100 text-slate-800 border-slate-200';
+        if (row.status === 'active') color = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (row.status === 'inactive') color = 'bg-amber-50 text-amber-700 border-amber-200';
+        if (row.status === 'expired') color = 'bg-rose-50 text-rose-700 border-rose-200';
+
+        return (
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${color} capitalize`}>
+            {row.status}
+          </span>
+        );
+      }
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      render: (row: any) => (
+        <div className="flex items-center justify-end gap-2">
+          <button
+            title="Toggle Status"
+            onClick={() => handleToggleStatus(row)}
+            className={`p-1.5 rounded-lg border transition hover:bg-slate-50 cursor-pointer ${
+              row.status === 'active' ? 'text-emerald-600 border-emerald-100' : 'text-slate-400 border-slate-200'
+            }`}
+          >
+            <Power className="w-4 h-4" />
+          </button>
+          <button
+            title="Edit Coupon"
+            onClick={() => handleOpenEditModal(row)}
+            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+          <button
+            title="Delete Coupon"
+            onClick={() => handleDeleteCoupon(row)}
+            className="p-1.5 rounded-lg border border-rose-100 text-rose-600 hover:bg-rose-50 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      )
+    }
+  ];
+
+  // Map rows for DataTable (add id key)
+  const mappedCoupons = useMemo(() => {
+    return coupons.map((c) => ({
+      ...c,
+      id: c.coupon_id
+    }));
+  }, [coupons]);
+
+  const filterOptions = [
+    { value: 'all', label: 'All Status' },
+    { value: 'active', label: 'Active Only' },
+    { value: 'inactive', label: 'Inactive Only' },
+    { value: 'expired', label: 'Expired Only' }
+  ];
+
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8 animate-in fade-in duration-500">
+      <PageHeader
+        title="Promotions Coupons"
+        subtitle="Manage customer coupon codes, configure usage limits, and setup fixed or percentage-based cart discounts."
+        badgeText="Marketing Campaign Center"
+        badgeIcon={<Tag className="h-3.5 w-3.5" />}
+        actions={
+          <Button onClick={handleOpenCreateModal} className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 flex items-center gap-1.5 rounded-xl py-2 px-4">
+            <Plus className="w-4 h-4" />
+            Create Coupon
+          </Button>
+        }
+      />
+
+      <Card>
+        <CardContent className="p-6 space-y-6">
+          <FilterBar
+            searchValue={search}
+            onSearchChange={setSearch}
+            onSearchSubmit={handleSearchSubmit}
+            searchPlaceholder="Search coupons by code or description..."
+            filters={[
+              {
+                key: 'status',
+                value: statusFilter,
+                onChange: setStatusFilter,
+                options: filterOptions,
+                placeholder: 'Filter by Status'
+              }
+            ]}
+          />
+
+          {loading ? (
+            <div className="py-16 flex items-center justify-center">
+              <LoadingSpinner size="lg" />
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={mappedCoupons}
+              pagination={{
+                page: 1,
+                limit: 10,
+                total: mappedCoupons.length
+              }}
+              onPageChange={() => {}}
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Creation / Edit Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-200 relative">
+            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
+            
+            <div className="flex items-center justify-between p-6 border-b border-slate-100">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {editingCoupon ? 'Edit Coupon Settings' : 'Create New Coupon'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">Configure code rules and spend conditions.</p>
+              </div>
+              <button
+                onClick={() => setModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 transition p-1.5 rounded-xl hover:bg-slate-50 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Code */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Coupon Code *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. WELCOME10"
+                    value={formState.code}
+                    onChange={(e) => setFormState({ ...formState, code: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white uppercase font-mono tracking-wider"
+                  />
+                </div>
+
+                {/* Status */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Default Status</label>
+                  <select
+                    value={formState.status}
+                    onChange={(e) => setFormState({ ...formState, status: e.target.value as any })}
+                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  >
+                    <option value="active">Active (Available for checkouts)</option>
+                    <option value="inactive">Inactive (Disabled)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Coupon Description</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Get 10% off your first B2B purchase"
+                  value={formState.description}
+                  onChange={(e) => setFormState({ ...formState, description: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+                {/* Discount Type */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Discount Type</label>
+                  <select
+                    value={formState.discountType}
+                    onChange={(e) => setFormState({ ...formState, discountType: e.target.value as any })}
+                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  >
+                    <option value="percentage">Percentage (%)</option>
+                    <option value="flat">Flat Amount (INR)</option>
+                  </select>
+                </div>
+
+                {/* Discount Value */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Discount Value *</label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      required
+                      min="0"
+                      step="any"
+                      placeholder="e.g. 15"
+                      value={formState.discountValue || ''}
+                      onChange={(e) => setFormState({ ...formState, discountValue: Number(e.target.value) })}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-8 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">
+                      {formState.discountType === 'percentage' ? '%' : '₹'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 pt-4">
+                {/* Min Order */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Min Order Value</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="None"
+                    value={formState.minOrderAmount || ''}
+                    onChange={(e) => setFormState({ ...formState, minOrderAmount: Number(e.target.value) })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  />
+                </div>
+
+                {/* Max Discount (for percentage coupons) */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Max Discount Cap</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Unlimited"
+                    value={formState.maxDiscountAmount}
+                    onChange={(e) => setFormState({ ...formState, maxDiscountAmount: e.target.value })}
+                    disabled={formState.discountType === 'flat'}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white disabled:opacity-50"
+                  />
+                </div>
+
+                {/* Usage Limit */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Usage Limit (Total)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Unlimited"
+                    value={formState.usageLimit}
+                    onChange={(e) => setFormState({ ...formState, usageLimit: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+                {/* Valid From */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Start Date</label>
+                  <input
+                    type="date"
+                    value={formState.validFrom}
+                    onChange={(e) => setFormState({ ...formState, validFrom: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  />
+                </div>
+
+                {/* Valid Until */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">End Date</label>
+                  <input
+                    type="date"
+                    value={formState.validUntil}
+                    onChange={(e) => setFormState({ ...formState, validUntil: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Actions Footer */}
+              <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setModalOpen(false)}
+                  className="cursor-pointer rounded-xl py-2.5 px-4"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={submitting}
+                  className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 rounded-xl py-2.5 px-6 font-semibold flex items-center justify-center min-w-[120px]"
+                >
+                  {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Save Coupon'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export default PromotionsCouponsPage;

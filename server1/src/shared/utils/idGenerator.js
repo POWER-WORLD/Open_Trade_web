@@ -11,3 +11,7 @@ export const createProductId = () => `PRD-${Date.now().toString().slice(-6)}-${r
 export const createServiceId = () => `SRV-${Date.now().toString().slice(-6)}-${randomSegment()}`;
 
 export const createReviewId = () => `REV-${Date.now().toString().slice(-6)}-${randomSegment()}`;
+
+export const createCouponId = () => `CPN-${Date.now().toString().slice(-6)}-${randomSegment()}`;
+
+export const createOfferId = () => `OFR-${Date.now().toString().slice(-6)}-${randomSegment()}`;

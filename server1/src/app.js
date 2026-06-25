@@ -23,6 +23,7 @@ import priceInventoryManagementRoutes from './modules/priceInventoryManagement/p
 import skuManagementRoutes from './modules/skuManagement/skuManagement.index.js';
 import pricePoliciesManagementRoutes from './modules/pricePoliciesManagement/pricePoliciesManagement.index.js';
 import reviewsRatingsRoutes from './modules/reviewsRatings/reviewsRatings.index.js';
+import promotionsRoutes from './modules/promotions/promotions.index.js';
 import {
   inquiriesRoutes,
   messagesRoutes,
@@ -112,6 +113,7 @@ app.use('/api/price-inventory-management', priceInventoryManagementRoutes);
 app.use('/api/sku-management', skuManagementRoutes);
 app.use('/api/price-policies-management', pricePoliciesManagementRoutes);
 app.use('/api/reviews-ratings', reviewsRatingsRoutes);
+app.use('/api/promotions', promotionsRoutes);
 app.use('/api/messages', messagesRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/inquiries', inquiriesRoutes);

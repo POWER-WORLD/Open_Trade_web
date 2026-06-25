@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import { useAuth } from '@/contexts/AuthContext';
 import { subcategoriesOptions } from '@/pages/sellerloginragistration/Sellertypes';
 import { createProductFromDynamicPayload, mapDynamicPayloadToProduct, updateProduct } from '@/services/productService';
-import { getProductFormConfig } from '@/config/modules/subcategoryFields';
+import { getProductFormConfig } from '@/config/modules/productsmanagement/subcategoryFields';
 import DynamicCategoryForm from '@/components/forms/DynamicCategoryForm';
 
 declare global {

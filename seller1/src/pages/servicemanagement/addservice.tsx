@@ -6,8 +6,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { subcategoriesOptions } from '../sellerloginragistration/Sellertypes';
 import { createServiceFromDynamicPayload, mapDynamicPayloadToService, updateService } from '@/services/serviceService';
 
-import { getServiceFormConfig } from '@/config/modules/subcategoryFields';
-import DynamicCategoryForm from '@/components/forms/DynamicCategoryForm';
+import { getServiceFormConfig } from '@/config/modules/servicesmanagement/subcategoryFields';
+import DynamicServiceCategoryForm from '@/components/forms/DynamicServiceCategoryForm';
 
 // Types
 interface SubcategoryOption {
@@ -421,10 +421,9 @@ const AddServicePage: React.FC = () => {
 				)}
 
 				{activeSubcategory ? (
-					<DynamicCategoryForm
+					<DynamicServiceCategoryForm
 						sellerType={currentUser?.sellerType || currentUser?.category || ''}
 						sellerSubType={activeSubcategory}
-						isService={true}
 						editPayload={editPayload}
 						config={activeConfig}
 					/>
@@ -462,10 +461,9 @@ const AddServicePage: React.FC = () => {
 
 			<section ref={formSectionRef}>
 				{activeSubcategory ? (
-					<DynamicCategoryForm
+					<DynamicServiceCategoryForm
 						sellerType={currentUser?.sellerType || currentUser?.category || ''}
 						sellerSubType={activeSubcategory}
-						isService={true}
 						editPayload={editPayload}
 						config={activeConfig}
 					/>
