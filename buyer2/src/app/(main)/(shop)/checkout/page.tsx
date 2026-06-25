@@ -311,11 +311,6 @@ export default function CheckoutPage() {
       <AccountPageShell title="Checkout" subtitle="Review your order and complete your purchase securely.">
         <ResponseAlert message={error} variant="error" className="mb-4" />
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          </div>
-        ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
             {/* ── Left Column ─────────────────── */}
             <div className="space-y-5 lg:col-span-3">
@@ -329,7 +324,17 @@ export default function CheckoutPage() {
                   </h2>
                 </div>
                 <div className="p-5">
-                  {addresses.length === 0 ? (
+                  {isLoading ? (
+                    <div className="space-y-3">
+                      {[1].map((i) => (
+                        <div key={i} className="rounded-xl border border-slate-200 p-4 animate-pulse space-y-2">
+                          <div className="h-4 w-1/4 rounded bg-slate-200" />
+                          <div className="h-3 w-1/6 rounded bg-slate-200" />
+                          <div className="h-4 w-3/4 rounded bg-slate-200" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : addresses.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
                       <i className="fa-solid fa-location-dot mb-3 text-2xl text-slate-300" />
                       <p className="text-sm text-slate-500">No addresses found.</p>
@@ -406,6 +411,7 @@ export default function CheckoutPage() {
                         name="payment"
                         className="accent-primary"
                         checked={paymentMethod === opt.id}
+                        disabled={isLoading || isSubmitting}
                         onChange={() => { setPaymentMethod(opt.id); setError(""); }}
                       />
                       <i className={`${opt.icon} w-5 text-center text-base ${paymentMethod === opt.id ? "text-primary" : "text-slate-500"}`} />
@@ -431,7 +437,8 @@ export default function CheckoutPage() {
                             placeholder="John Doe"
                             value={cardName}
                             onChange={(e) => setCardName(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            disabled={isLoading || isSubmitting}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                           />
                         </div>
                         <div>
@@ -442,7 +449,8 @@ export default function CheckoutPage() {
                             value={cardNumber}
                             onChange={(e) => setCardNumber(formatCard(e.target.value))}
                             maxLength={19}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            disabled={isLoading || isSubmitting}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
@@ -454,7 +462,8 @@ export default function CheckoutPage() {
                               value={cardExpiry}
                               onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
                               maxLength={5}
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                              disabled={isLoading || isSubmitting}
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                             />
                           </div>
                           <div>
@@ -465,7 +474,8 @@ export default function CheckoutPage() {
                               value={cardCvv}
                               onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))}
                               maxLength={4}
-                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                              disabled={isLoading || isSubmitting}
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                             />
                           </div>
                         </div>
@@ -486,7 +496,8 @@ export default function CheckoutPage() {
                             placeholder="yourname@upi"
                             value={upiId}
                             onChange={(e) => setUpiId(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            disabled={isLoading || isSubmitting}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                           />
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -505,7 +516,8 @@ export default function CheckoutPage() {
                         <select
                           value={selectedBank}
                           onChange={(e) => setSelectedBank(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          disabled={isLoading || isSubmitting}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                         >
                           <option value="">-- Choose your bank --</option>
                           {BANKS.map((b) => (
@@ -535,6 +547,7 @@ export default function CheckoutPage() {
                                 name="wallet"
                                 className="accent-primary"
                                 checked={selectedWallet === w}
+                                disabled={isLoading || isSubmitting}
                                 onChange={() => setSelectedWallet(w)}
                               />
                               {w}
@@ -578,29 +591,44 @@ export default function CheckoutPage() {
                   </div>
 
                   <div className="p-5">
-                    {/* Items */}
-                    <div className="max-h-60 space-y-3 overflow-y-auto pr-1">
-                      {displayItems.map((item, idx) => (
-                        <div key={`${item.item_id}-${idx}`} className="flex items-center gap-3">
-                          {item.thumbnail ? (
-                            <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                              <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="48px" unoptimized />
-                            </div>
-                          ) : (
-                            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
-                              <i className={`${isBookingMode ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="line-clamp-2 text-xs font-semibold text-slate-800">{item.title}</p>
-                            <p className="text-xs text-slate-500">{isBookingMode ? "1 booking" : `Qty: ${item.quantity}`}</p>
-                          </div>
-                          <p className="flex-shrink-0 text-xs font-bold text-slate-900">
-                            {item.currency} {(item.unit_price * item.quantity).toFixed(2)}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                     {/* Items */}
+                     {isLoading ? (
+                       <div className="space-y-3 pr-1 animate-pulse mb-4">
+                         {[1].map((i) => (
+                           <div key={i} className="flex items-center gap-3">
+                             <div className="h-12 w-12 rounded-lg bg-slate-200 flex-shrink-0" />
+                             <div className="space-y-1.5 flex-1">
+                               <div className="h-3.5 w-2/3 rounded bg-slate-200" />
+                               <div className="h-3 w-1/4 rounded bg-slate-200" />
+                             </div>
+                             <div className="h-3.5 w-12 rounded bg-slate-200" />
+                           </div>
+                         ))}
+                       </div>
+                     ) : (
+                       <div className="max-h-60 space-y-3 overflow-y-auto pr-1">
+                         {displayItems.map((item, idx) => (
+                           <div key={`${item.item_id}-${idx}`} className="flex items-center gap-3">
+                             {item.thumbnail ? (
+                               <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                                 <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="48px" unoptimized />
+                               </div>
+                             ) : (
+                               <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
+                                 <i className={`${isBookingMode ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
+                               </div>
+                             )}
+                             <div className="min-w-0 flex-1">
+                               <p className="line-clamp-2 text-xs font-semibold text-slate-800">{item.title}</p>
+                               <p className="text-xs text-slate-500">{isBookingMode ? "1 booking" : `Qty: ${item.quantity}`}</p>
+                             </div>
+                             <p className="flex-shrink-0 text-xs font-bold text-slate-900">
+                               {item.currency} {(item.unit_price * item.quantity).toFixed(2)}
+                             </p>
+                           </div>
+                         ))}
+                       </div>
+                     )}
 
                     {/* Booking details card */}
                     {isBookingMode && (bBookingDate || bTimeSlot) && (
@@ -639,36 +667,49 @@ export default function CheckoutPage() {
                       </div>
                     )}
 
-                    {/* Totals */}
-                    <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
-                      <div className="flex justify-between text-xs text-slate-600">
-                        <span>Subtotal</span>
-                        <span>{orderCurrency} {orderTotal.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-slate-600">
-                        <span>{isBookingMode ? "Service Fee" : "Shipping"}</span>
-                        <span className="text-emerald-600 font-semibold">Free</span>
-                      </div>
-                      {codFee > 0 && (
-                        <div className="flex justify-between text-xs text-amber-700">
-                          <span>COD Fee</span>
-                          <span>+ {orderCurrency} {codFee.toFixed(2)}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
-                        <span>Total</span>
-                        <span>{orderCurrency} {finalTotal.toFixed(2)}</span>
-                      </div>
-                    </div>
+                     {/* Totals */}
+                     <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+                       <div className="flex justify-between text-xs text-slate-600">
+                         <span>Subtotal</span>
+                         {isLoading ? (
+                           <span className="h-3 w-16 rounded bg-slate-200 animate-pulse" />
+                         ) : (
+                           <span>{orderCurrency} {orderTotal.toFixed(2)}</span>
+                         )}
+                       </div>
+                       <div className="flex justify-between text-xs text-slate-600">
+                         <span>{isBookingMode ? "Service Fee" : "Shipping"}</span>
+                         <span className="text-emerald-600 font-semibold">Free</span>
+                       </div>
+                       {codFee > 0 && (
+                         <div className="flex justify-between text-xs text-amber-700">
+                           <span>COD Fee</span>
+                           <span>+ {orderCurrency} {codFee.toFixed(2)}</span>
+                         </div>
+                       )}
+                       <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+                         <span>Total</span>
+                         {isLoading ? (
+                           <span className="h-4.5 w-20 rounded bg-slate-200 animate-pulse" />
+                         ) : (
+                           <span>{orderCurrency} {finalTotal.toFixed(2)}</span>
+                         )}
+                       </div>
+                     </div>
 
                     {/* Place Order / Confirm Booking Button */}
                     <button
                       type="button"
                       onClick={handlePlaceOrder}
-                      disabled={isSubmitting || addresses.length === 0 || (!isBuyNow && !isBookingMode && cartItems.length === 0)}
+                      disabled={isLoading || isSubmitting || addresses.length === 0 || (!isBuyNow && !isBookingMode && cartItems.length === 0)}
                       className="mt-5 w-full rounded-xl bg-primary py-3.5 text-sm font-bold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {isSubmitting ? (
+                      {isLoading ? (
+                        <span className="flex items-center justify-center gap-2">
+                          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                          Loading Checkout…
+                        </span>
+                      ) : isSubmitting ? (
                         <span className="flex items-center justify-center gap-2">
                           <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                           Processing…
@@ -700,7 +741,6 @@ export default function CheckoutPage() {
               </div>
             </div>
           </div>
-        )}
       </AccountPageShell>
     </RequireAuth>
   );

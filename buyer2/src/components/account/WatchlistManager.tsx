@@ -5,11 +5,40 @@ import type { BuyerWatchlistItem } from "@/types/account";
 type WatchlistManagerProps = {
   items: BuyerWatchlistItem[];
   isBusy?: boolean;
+  isLoading?: boolean;
   onMoveToCart: (itemId: string) => Promise<void>;
   onRemove: (itemId: string) => Promise<void>;
 };
 
-export function WatchlistManager({ items, isBusy = false, onMoveToCart, onRemove }: WatchlistManagerProps) {
+export function WatchlistManager({
+  items,
+  isBusy = false,
+  isLoading = false,
+  onMoveToCart,
+  onRemove,
+}: WatchlistManagerProps) {
+  if (isLoading) {
+    return (
+      <div className="space-y-2.5">
+        {[1, 2, 3].map((i) => (
+          <article key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-2 flex-1 max-w-sm">
+                <div className="h-4 w-3/4 rounded bg-slate-200 animate-pulse" />
+                <div className="h-3 w-1/4 rounded bg-slate-200 animate-pulse" />
+              </div>
+
+              <div className="flex gap-2">
+                <div className="h-8 w-24 rounded bg-slate-200 animate-pulse" />
+                <div className="h-8 w-16 rounded bg-slate-200 animate-pulse" />
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    );
+  }
+
   if (items.length === 0) {
     return <p className="text-sm text-slate-600">Your watchlist is empty.</p>;
   }

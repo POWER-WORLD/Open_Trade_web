@@ -253,7 +253,8 @@ export default function InquiriesPage() {
                 value={sellerId}
                 onChange={(event) => setSellerId(event.target.value)}
                 placeholder="Seller or provider identity"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary"
+                disabled={isLoading || isSubmitting}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
               />
 
               <div className="grid grid-cols-2 gap-2">
@@ -264,7 +265,8 @@ export default function InquiriesPage() {
                       event.target.value as 'product' | 'service' | 'shop' | 'provider' | 'generic',
                     )
                   }
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary"
+                  disabled={isLoading || isSubmitting}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
                 >
                   <option value="generic">Generic</option>
                   <option value="product">Product</option>
@@ -276,7 +278,8 @@ export default function InquiriesPage() {
                   value={targetId}
                   onChange={(event) => setTargetId(event.target.value)}
                   placeholder="Target ID"
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary"
+                  disabled={isLoading || isSubmitting}
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -285,7 +288,8 @@ export default function InquiriesPage() {
                 onChange={(event) => setSubject(event.target.value)}
                 placeholder="Subject"
                 maxLength={220}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary"
+                disabled={isLoading || isSubmitting}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
               />
 
               <textarea
@@ -294,7 +298,8 @@ export default function InquiriesPage() {
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Describe your inquiry"
                 maxLength={4000}
-                className="w-full resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary"
+                disabled={isLoading || isSubmitting}
+                className="w-full resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
               />
 
               <select
@@ -302,7 +307,8 @@ export default function InquiriesPage() {
                 onChange={(event) =>
                   setPriority(event.target.value as 'low' | 'medium' | 'high' | 'urgent')
                 }
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary"
+                disabled={isLoading || isSubmitting}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
               >
                 <option value="low">Low priority</option>
                 <option value="medium">Medium priority</option>
@@ -313,7 +319,7 @@ export default function InquiriesPage() {
               <button
                 type="button"
                 onClick={() => void createInquiry()}
-                disabled={isSubmitting}
+                disabled={isLoading || isSubmitting}
                 className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? 'Submitting...' : 'Create inquiry'}
@@ -330,7 +336,8 @@ export default function InquiriesPage() {
                     event.target.value as 'all' | 'open' | 'in_progress' | 'resolved' | 'closed',
                   )
                 }
-                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                disabled={isLoading}
+                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
               >
                 <option value="all">All statuses</option>
                 <option value="open">Open</option>
@@ -343,12 +350,23 @@ export default function InquiriesPage() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                disabled={isLoading}
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
               />
             </div>
 
             {isLoading ? (
-              <p className="text-sm text-slate-500">Loading inquiries...</p>
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="w-full rounded-xl border border-slate-200 p-2.5 bg-white animate-pulse space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-4 w-3/4 rounded bg-slate-200" />
+                    </div>
+                    <div className="h-3 w-1/2 rounded bg-slate-200" />
+                    <div className="h-3 w-1/4 rounded bg-slate-200" />
+                  </div>
+                ))}
+              </div>
             ) : inquiries.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-500">
                 No inquiries yet.

@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient';
+import { notifyBuyerRevalidation } from './revalidationNotifier';
 
 const toNumber = (value: unknown, fallback = 0) => {
   const next = Number(value);
@@ -71,11 +72,13 @@ export const mapDynamicPayloadToService = (payload: Record<string, any> = {}) =>
 };
 
 export const createService = async ({ token, payload }) => {
-  return apiRequest('/api/services', {
+  const result = await apiRequest('/api/services', {
     method: 'POST',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('services');
+  return result;
 };
 
 export const createServiceFromDynamicPayload = async ({ token, payload }) => {
@@ -108,24 +111,30 @@ export const getSingleService = async ({ token, serviceId }) => {
 };
 
 export const updateService = async ({ token, serviceId, payload }) => {
-  return apiRequest(`/api/services/${serviceId}`, {
+  const result = await apiRequest(`/api/services/${serviceId}`, {
     method: 'PUT',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('services');
+  return result;
 };
 
 export const deleteService = async ({ token, serviceId }) => {
-  return apiRequest(`/api/services/${serviceId}`, {
+  const result = await apiRequest(`/api/services/${serviceId}`, {
     method: 'DELETE',
     token
   });
+  notifyBuyerRevalidation('services');
+  return result;
 };
 
 export const changeServiceStatus = async ({ token, serviceId, status }) => {
-  return apiRequest(`/api/services/${serviceId}/status`, {
+  const result = await apiRequest(`/api/services/${serviceId}/status`, {
     method: 'PATCH',
     token,
     body: { status }
   });
+  notifyBuyerRevalidation('services');
+  return result;
 };

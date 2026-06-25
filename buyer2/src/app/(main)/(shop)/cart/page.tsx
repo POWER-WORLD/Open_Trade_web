@@ -176,11 +176,7 @@ export default function CartPage() {
         <ResponseAlert message={error} variant="error" className="mb-4" />
         <ResponseAlert message={success} variant="success" className="mb-4" />
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-16">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          </div>
-        ) : cartItems.length === 0 ? (
+        {(!isLoading && cartItems.length === 0) ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
               <i className="fa-solid fa-cart-shopping text-2xl text-slate-400" />
@@ -200,14 +196,27 @@ export default function CartPage() {
                 <div className="flex items-center gap-2">
                   <i className="fa-solid fa-box text-primary" />
                   <h2 className="text-sm font-bold text-slate-900">Products</h2>
-                  <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{productItems.length}</span>
+                  <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{isLoading ? "-" : productItems.length}</span>
                 </div>
-                {productItems.length > 0 && (
+                {productItems.length > 0 && !isLoading && (
                   <span className="text-xs font-semibold text-slate-600">Total: {currency} {productTotal.toFixed(2)}</span>
                 )}
               </div>
               <div className="p-5">
-                {productItems.length === 0 ? (
+                {isLoading ? (
+                  <div className="space-y-3 mb-4">
+                    {[1, 2].map((i) => (
+                      <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 animate-pulse">
+                        <div className="h-16 w-16 rounded-lg bg-slate-200 flex-shrink-0" />
+                        <div className="space-y-2 flex-1 max-w-xs">
+                          <div className="h-4 w-3/4 rounded bg-slate-200" />
+                          <div className="h-3 w-1/4 rounded bg-slate-200" />
+                        </div>
+                        <div className="h-8 w-16 rounded bg-slate-200" />
+                      </div>
+                    ))}
+                  </div>
+                ) : productItems.length === 0 ? (
                   <p className="text-center text-sm text-slate-500 py-4">No products in cart.</p>
                 ) : (
                   <>
@@ -242,11 +251,22 @@ export default function CartPage() {
               <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3.5">
                 <i className="fa-solid fa-calendar-check text-primary" />
                 <h2 className="text-sm font-bold text-slate-900">Saved Services</h2>
-                <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{serviceItems.length}</span>
+                <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{isLoading ? "-" : serviceItems.length}</span>
                 <span className="ml-auto text-xs text-slate-500">Each service has its own checkout</span>
               </div>
               <div className="p-5">
-                {serviceItems.length === 0 ? (
+                {isLoading ? (
+                  <div className="rounded-xl border border-violet-200 bg-violet-50/30 p-4 animate-pulse space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="h-16 w-16 rounded-lg bg-slate-200 flex-shrink-0" />
+                      <div className="space-y-2 flex-1 max-w-xs">
+                        <div className="h-4 w-3/4 rounded bg-slate-200" />
+                        <div className="h-3 w-1/4 rounded bg-slate-200" />
+                      </div>
+                      <div className="h-8 w-16 rounded bg-slate-200" />
+                    </div>
+                  </div>
+                ) : serviceItems.length === 0 ? (
                   <p className="text-center text-sm text-slate-500 py-4">No services saved. Browse services to add.</p>
                 ) : (
                   <div className="space-y-4">

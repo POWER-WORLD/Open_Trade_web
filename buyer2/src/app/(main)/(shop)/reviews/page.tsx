@@ -131,9 +131,20 @@ export default function MyReviewsPage() {
 
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           {loading ? (
-            <div className="rv-list-loading">
-              <div className="rv-spinner" />
-              <p className="text-sm text-slate-600">Loading your reviews...</p>
+            <div className="space-y-4 animate-pulse">
+              {[1, 2].map((i) => (
+                <div key={i} className="rounded-xl border border-slate-200 p-4 bg-slate-50 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full bg-slate-200 flex-shrink-0" />
+                    <div className="space-y-1.5 flex-1 max-w-xs">
+                      <div className="h-4 w-1/3 rounded bg-slate-200" />
+                      <div className="h-3.5 w-1/4 rounded bg-slate-200" />
+                    </div>
+                  </div>
+                  <div className="h-4 w-3/4 rounded bg-slate-200" />
+                  <div className="h-4 w-1/2 rounded bg-slate-200" />
+                </div>
+              ))}
             </div>
           ) : reviews.length === 0 ? (
             <div className="rv-list-empty">

@@ -1132,7 +1132,18 @@ export default function MessagesPage() {
 
               <div className="max-h-[70vh] overflow-y-auto">
                 {isLoadingConversations ? (
-                  <p className="p-4 text-sm text-slate-500">Loading conversations...</p>
+                  <div className="space-y-1">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="w-full border-b border-slate-100 px-4 py-3 bg-white animate-pulse flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="h-4 w-1/2 rounded bg-slate-200" />
+                          <div className="h-3.5 w-3/4 rounded bg-slate-200" />
+                          <div className="h-3 w-1/4 rounded bg-slate-200" />
+                        </div>
+                        <div className="h-3 w-10 rounded bg-slate-200 flex-shrink-0" />
+                      </div>
+                    ))}
+                  </div>
                 ) : filteredConversations.length === 0 ? (
                   <p className="p-4 text-sm text-slate-500">No conversations found.</p>
                 ) : (
@@ -1276,7 +1287,19 @@ export default function MessagesPage() {
                     ) : null}
 
                     {isLoadingMessages && messages.length === 0 ? (
-                      <p className="text-sm text-slate-500">Loading messages...</p>
+                      <div className="space-y-3 pr-1 animate-pulse">
+                        {[1, 2, 3].map((i) => (
+                          <div
+                            key={i}
+                            className={`max-w-[70%] rounded-2xl px-3 py-2 space-y-1.5 ${
+                              i % 2 === 0 ? 'ml-auto rounded-br-md bg-slate-100 border border-slate-200' : 'rounded-bl-md bg-slate-100 border border-slate-200'
+                            }`}
+                          >
+                            <div className="h-4 w-48 rounded bg-slate-200" />
+                            <div className="h-3 w-12 rounded bg-slate-200" />
+                          </div>
+                        ))}
+                      </div>
                     ) : messages.length === 0 ? (
                       <p className="text-sm text-slate-500">No messages yet. Say hello to start.</p>
                     ) : (

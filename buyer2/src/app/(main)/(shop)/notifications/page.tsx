@@ -155,7 +155,20 @@ export default function NotificationsPage() {
           </div>
 
           {isLoading ? (
-            <p className="text-sm text-slate-500">Loading notifications...</p>
+            <div className="space-y-2.5">
+              {[1, 2, 3].map((i) => (
+                <article key={i} className="rounded-2xl border border-slate-200 p-3.5 bg-white animate-pulse space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2 flex-1 max-w-lg">
+                      <div className="h-4 w-1/3 rounded bg-slate-200" />
+                      <div className="h-3 w-1/6 rounded bg-slate-200" />
+                      <div className="h-4 w-3/4 rounded bg-slate-200" />
+                      <div className="h-3 w-1/4 rounded bg-slate-200" />
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
           ) : items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
               No notifications found for this filter.

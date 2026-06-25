@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient';
+import { notifyBuyerRevalidation } from './revalidationNotifier';
 
 const CATALOG_BLOCKED_ATTRIBUTE_KEYS = new Set([
   'price',
@@ -104,11 +105,13 @@ export const mapDynamicPayloadToProduct = (payload: Record<string, any> = {}) =>
 };
 
 export const createProduct = async ({ token, payload }: { token: string; payload: any }) => {
-  return apiRequest('/api/products', {
+  const result = await apiRequest('/api/products', {
     method: 'POST',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('products');
+  return result;
 };
 
 export const createProductFromDynamicPayload = async ({ token, payload }: { token: string; payload: any }) => {
@@ -137,24 +140,30 @@ export const getProducts = async ({ token, searchParams = {} }: { token: string;
 };
 
 export const updateProduct = async ({ token, productId, payload }: { token: string; productId: string; payload: any }) => {
-  return apiRequest(`/api/products/${productId}`, {
+  const result = await apiRequest(`/api/products/${productId}`, {
     method: 'PUT',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('products');
+  return result;
 };
 
 export const deleteProduct = async ({ token, productId }: { token: string; productId: string }) => {
-  return apiRequest(`/api/products/${productId}`, {
+  const result = await apiRequest(`/api/products/${productId}`, {
     method: 'DELETE',
     token
   });
+  notifyBuyerRevalidation('products');
+  return result;
 };
 
 export const changeProductStatus = async ({ token, productId, status }: { token: string; productId: string; status: string }) => {
-  return apiRequest(`/api/products/${productId}/status`, {
+  const result = await apiRequest(`/api/products/${productId}/status`, {
     method: 'PATCH',
     token,
     body: { status }
   });
+  notifyBuyerRevalidation('products');
+  return result;
 };

@@ -12,6 +12,11 @@ type ServiceRoutePageProps = {
 
 export default async function ServiceRoutePage({ params }: ServiceRoutePageProps) {
   const { id } = await params;
+
+  // Fetch the target service and its related data in parallel.
+  // Services and providers are essential for the service detail view.
+  // Products and shops are only needed for the TrendingShell,
+  // so we load them in parallel but they're not blocking.
   const [service, services, shops, products, providers] = await Promise.all([
     getServiceById(id),
     getAllServices(),
@@ -24,5 +29,15 @@ export default async function ServiceRoutePage({ params }: ServiceRoutePageProps
     notFound();
   }
 
-  return <MainSiteShell selectedService={service} servicesData={services} shopsData={shops} productsData={products} providersData={providers}>{null}</MainSiteShell>;
+  return (
+    <MainSiteShell
+      selectedService={service}
+      servicesData={services}
+      shopsData={shops}
+      productsData={products}
+      providersData={providers}
+    >
+      {null}
+    </MainSiteShell>
+  );
 }

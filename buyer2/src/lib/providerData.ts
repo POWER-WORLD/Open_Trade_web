@@ -1,11 +1,32 @@
 import type { ServiceProviderData } from "@/types/provider";
-import { fetchMarketplaceCollection } from "@/lib/marketplaceApi";
+import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
+
+// ---------------------------------------------------------------------------
+// Public data-fetching functions
+// ---------------------------------------------------------------------------
+
+const PROVIDER_TAGS = ["marketplace", "providers"];
 
 export async function getAllProviders(): Promise<ServiceProviderData[]> {
-  return fetchMarketplaceCollection<ServiceProviderData>("/providers");
+  return fetchMarketplaceCollection<ServiceProviderData>("/providers", "providers", {
+    tags: PROVIDER_TAGS,
+  });
 }
 
 export async function getProviderBySlug(slug: string): Promise<ServiceProviderData | undefined> {
+  // Try direct single-item fetch first
+  const direct = await fetchMarketplaceSingle<ServiceProviderData>(
+    `/providers/${encodeURIComponent(slug)}`,
+    "provider",
+  );
+
+  if (direct) {
+    return direct;
+  }
+
+  // Fallback: search in full collection
   const providers = await getAllProviders();
-  return providers.find((provider) => provider.slug === slug);
+  return providers.find(
+    (provider) => provider.slug === slug || provider.id === slug,
+  );
 }

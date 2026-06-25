@@ -1,11 +1,30 @@
 import type { ShopData } from "@/types/shop";
-import { fetchMarketplaceCollection } from "@/lib/marketplaceApi";
+import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
+
+// ---------------------------------------------------------------------------
+// Public data-fetching functions
+// ---------------------------------------------------------------------------
+
+const SHOP_TAGS = ["marketplace", "shops"];
 
 export async function getAllShops(): Promise<ShopData[]> {
-  return fetchMarketplaceCollection<ShopData>("/shops");
+  return fetchMarketplaceCollection<ShopData>("/shops", "shops", {
+    tags: SHOP_TAGS,
+  });
 }
 
 export async function getShopBySlug(slug: string): Promise<ShopData | undefined> {
+  // Try direct single-item fetch first
+  const direct = await fetchMarketplaceSingle<ShopData>(
+    `/shops/${encodeURIComponent(slug)}`,
+    "shop",
+  );
+
+  if (direct) {
+    return direct;
+  }
+
+  // Fallback: search in full collection
   const shops = await getAllShops();
-  return shops.find((shop) => shop.slug === slug);
+  return shops.find((shop) => shop.slug === slug || shop.id === slug);
 }

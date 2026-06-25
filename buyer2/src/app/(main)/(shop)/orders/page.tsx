@@ -1019,8 +1019,27 @@ export default function OrdersPage() {
             </div>
 
             {isLoading ? (
-              <div className="flex items-center justify-center py-16">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              <div className="space-y-4">
+                {[1, 2].map((i) => (
+                  <article key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm animate-pulse">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5 bg-slate-50 border-slate-200">
+                      <div className="space-y-1.5">
+                        <div className="h-4 w-32 rounded bg-slate-200" />
+                        <div className="h-3 w-20 rounded bg-slate-200" />
+                      </div>
+                      <div className="h-6 w-24 rounded bg-slate-200" />
+                    </div>
+                    <div className="p-5 space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-12 w-12 rounded-lg bg-slate-200" />
+                        <div className="space-y-1.5 flex-1">
+                          <div className="h-4 w-1/3 rounded bg-slate-200" />
+                          <div className="h-3 w-1/6 rounded bg-slate-200" />
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
               </div>
             ) : filteredOrders.length > 0 ? (
               <div className="space-y-4">
@@ -1062,8 +1081,24 @@ export default function OrdersPage() {
         {activeTab === "bookings" && (
           <div className="space-y-4">
             {isLoading ? (
-              <div className="flex items-center justify-center py-16">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              <div className="space-y-4">
+                {[1, 2].map((i) => (
+                  <article key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm animate-pulse">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5 bg-slate-50 border-slate-200">
+                      <div className="space-y-1.5">
+                        <div className="h-4 w-32 rounded bg-slate-200" />
+                      </div>
+                      <div className="h-6 w-24 rounded bg-slate-200" />
+                    </div>
+                    <div className="p-5 space-y-4">
+                      <div className="grid gap-2.5 sm:grid-cols-3">
+                        {[1, 2, 3].map((j) => (
+                          <div key={j} className="h-14 rounded-xl border border-slate-200 bg-slate-50" />
+                        ))}
+                      </div>
+                    </div>
+                  </article>
+                ))}
               </div>
             ) : bookings.length > 0 ? (
               bookings.map((booking) => (

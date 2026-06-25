@@ -84,18 +84,13 @@ export default function WishlistPage() {
         <ResponseAlert message={success} variant="success" className="mb-4" />
 
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          {isLoading ? (
-            <p className="text-sm text-slate-600">Loading your watchlist...</p>
-          ) : wishlist && wishlist.items.length > 0 ? (
-            <WatchlistManager
-              items={wishlist.items}
-              isBusy={isSaving}
-              onMoveToCart={moveToCart}
-              onRemove={removeItem}
-            />
-          ) : (
-            <p className="text-sm text-slate-600">Your watchlist is empty.</p>
-          )}
+          <WatchlistManager
+            items={wishlist?.items ?? []}
+            isBusy={isSaving}
+            isLoading={isLoading}
+            onMoveToCart={moveToCart}
+            onRemove={removeItem}
+          />
         </article>
       </AccountPageShell>
     </RequireAuth>

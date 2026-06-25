@@ -1,60 +1,256 @@
+/**
+ * Marketplace API Client
+ *
+ * Provides a resilient data-fetching layer for the buyer storefront.
+ * Uses an internal adapter (normalizer) to decouple the UI from
+ * backend response-envelope variations.
+ *
+ * Supported response shapes:
+ *   1. { success: true, data: { items: [...] } }   — canonical envelope
+ *   2. { [resourceKey]: [...] }                     — keyed collection (e.g. { products: [...] })
+ *   3. Raw array [...]                              — direct array response
+ *   4. { success: true, data: [...] }               — data-as-array envelope
+ */
+
 const MARKETPLACE_API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  ""
+  process.env.NEXT_PUBLIC_API_BASE_URL || ""
 ).replace(/\/+$/, "");
 
-if (!MARKETPLACE_API_BASE_URL) {
-  throw new Error("Marketplace API base URL is not configured.");
+if (!MARKETPLACE_API_BASE_URL && typeof window === "undefined") {
+  console.error(
+    "[MarketplaceAPI] NEXT_PUBLIC_API_BASE_URL is not configured. All marketplace fetches will fail.",
+  );
 }
 
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
 type ApiEnvelope<TData> = {
-  success: boolean;
-  message: string;
-  data: TData | null;
-  error: unknown;
+  success?: boolean;
+  message?: string;
+  data?: TData | null;
+  error?: unknown;
+  [key: string]: unknown;
 };
 
-export async function fetchMarketplaceCollection<TItem>(path: string): Promise<TItem[]> {
-  try {
-    const response = await fetch(`${MARKETPLACE_API_BASE_URL}${path}`, {
-      cache: "no-store",
-    });
+type FetchCollectionOptions = {
+  /** Cache tags for Next.js on-demand revalidation (ISR). */
+  tags?: string[];
+};
 
-    const payload = (await response.json()) as ApiEnvelope<{
-      items?: TItem[];
-    }>;
+// ---------------------------------------------------------------------------
+// Internal helpers
+// ---------------------------------------------------------------------------
 
-    if (!response.ok || !payload.success) {
-      throw new Error(payload.message || `Marketplace request failed (${response.status})`);
+/**
+ * Extracts an array of items from a polymorphic API response.
+ *
+ * The function tries extraction strategies in priority order so the
+ * caller never has to care about the backend's envelope shape.
+ */
+function extractCollection<TItem>(
+  payload: unknown,
+  resourceKey: string,
+): TItem[] {
+  if (!payload || typeof payload !== "object") {
+    return [];
+  }
+
+  const record = payload as Record<string, unknown>;
+
+  // Strategy 1 — Canonical envelope: { success, data: { items: [...] } }
+  if (record.data && typeof record.data === "object" && !Array.isArray(record.data)) {
+    const dataObj = record.data as Record<string, unknown>;
+
+    if (Array.isArray(dataObj.items)) {
+      return dataObj.items as TItem[];
     }
 
-    return Array.isArray(payload.data?.items) ? payload.data.items : [];
+    // Also check for keyed data inside the data object: { data: { products: [...] } }
+    if (Array.isArray(dataObj[resourceKey])) {
+      return dataObj[resourceKey] as TItem[];
+    }
+  }
+
+  // Strategy 2 — Data-as-array envelope: { success, data: [...] }
+  if (Array.isArray(record.data)) {
+    return record.data as TItem[];
+  }
+
+  // Strategy 3 — Keyed collection at root: { products: [...] }
+  if (Array.isArray(record[resourceKey])) {
+    return record[resourceKey] as TItem[];
+  }
+
+  // Strategy 4 — Raw array response
+  if (Array.isArray(payload)) {
+    return payload as TItem[];
+  }
+
+  return [];
+}
+
+/**
+ * Extracts a single item from a polymorphic API response.
+ *
+ * Tries:
+ *   1. { success, data: { [key]: item } }
+ *   2. { success, data: item }        (data is the item itself)
+ *   3. { [key]: item }                (root keyed)
+ */
+function extractSingle<TItem>(
+  payload: unknown,
+  key: string,
+): TItem | undefined {
+  if (!payload || typeof payload !== "object") {
+    return undefined;
+  }
+
+  const record = payload as Record<string, unknown>;
+
+  // Strategy 1 — Envelope with keyed data: { data: { product: {...} } }
+  if (record.data && typeof record.data === "object" && !Array.isArray(record.data)) {
+    const dataObj = record.data as Record<string, unknown>;
+
+    if (dataObj[key] && typeof dataObj[key] === "object") {
+      return dataObj[key] as TItem;
+    }
+
+    // If data itself looks like the item (has an id-ish field), return it
+    if ("_id" in dataObj || "id" in dataObj || "slug" in dataObj) {
+      return dataObj as TItem;
+    }
+  }
+
+  // Strategy 2 — Root keyed: { product: {...} }
+  if (record[key] && typeof record[key] === "object") {
+    return record[key] as TItem;
+  }
+
+  return undefined;
+}
+
+/**
+ * Checks whether the response indicates a failure.
+ */
+function isErrorResponse(response: Response, payload: unknown): boolean {
+  if (!response.ok) {
+    return true;
+  }
+
+  if (payload && typeof payload === "object" && "success" in (payload as Record<string, unknown>)) {
+    return (payload as Record<string, unknown>).success === false;
+  }
+
+  return false;
+}
+
+function getErrorMessage(payload: unknown, fallback: string): string {
+  if (payload && typeof payload === "object") {
+    const record = payload as Record<string, unknown>;
+    if (typeof record.message === "string") {
+      return record.message;
+    }
+  }
+
+  return fallback;
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetches a collection of items from a marketplace endpoint.
+ *
+ * @param path         - API path, e.g. "/products"
+ * @param resourceKey  - Key used to extract items from the response,
+ *                       e.g. "products", "services"
+ * @param options      - Optional fetch configuration (cache tags, etc.)
+ */
+export async function fetchMarketplaceCollection<TItem>(
+  path: string,
+  resourceKey: string = "items",
+  options: FetchCollectionOptions = {},
+): Promise<TItem[]> {
+  const url = `${MARKETPLACE_API_BASE_URL}${path}`;
+
+  try {
+    const fetchOptions: RequestInit & { next?: { tags?: string[] } } = {
+      cache: "no-store" as RequestCache,
+    };
+
+    // Attach revalidation tags when provided (Next.js App Router feature)
+    if (options.tags?.length) {
+      fetchOptions.next = { tags: options.tags };
+      // When using tags for revalidation, allow caching
+      delete fetchOptions.cache;
+    }
+
+    const response = await fetch(url, fetchOptions);
+    const payload = await response.json();
+
+    if (isErrorResponse(response, payload)) {
+      const msg = getErrorMessage(payload, `Marketplace request failed (${response.status})`);
+      console.error(`[MarketplaceAPI] Collection fetch failed: ${msg}`, { url, status: response.status });
+      return [];
+    }
+
+    const items = extractCollection<TItem>(payload, resourceKey);
+
+    if (items.length === 0) {
+      console.warn(
+        `[MarketplaceAPI] Collection fetch returned 0 items. This may indicate a response-format issue.`,
+        { url, resourceKey, payloadKeys: Object.keys(payload || {}) },
+      );
+    }
+
+    return items;
   } catch (error) {
-    console.error("Failed to fetch marketplace collection", { path, error });
+    console.error("[MarketplaceAPI] Collection fetch threw an exception", {
+      url,
+      resourceKey,
+      error: error instanceof Error ? error.message : error,
+    });
     return [];
   }
 }
 
-export async function fetchMarketplaceSingle<TItem>(path: string, key: string): Promise<TItem | undefined> {
+/**
+ * Fetches a single item from a marketplace endpoint.
+ *
+ * @param path - API path, e.g. "/products/abc123"
+ * @param key  - Key used to extract the item, e.g. "product"
+ */
+export async function fetchMarketplaceSingle<TItem>(
+  path: string,
+  key: string,
+): Promise<TItem | undefined> {
+  const url = `${MARKETPLACE_API_BASE_URL}${path}`;
+
   try {
-    const response = await fetch(`${MARKETPLACE_API_BASE_URL}${path}`, {
-      cache: "no-store",
-    });
+    const response = await fetch(url, { cache: "no-store" });
 
-    const payload = (await response.json()) as ApiEnvelope<Record<string, TItem>>;
-
-    if (!response.ok || !payload.success) {
-      if (response.status === 404) {
-        return undefined;
-      }
-
-      throw new Error(payload.message || `Marketplace request failed (${response.status})`);
+    if (response.status === 404) {
+      return undefined;
     }
 
-    const item = payload.data?.[key];
-    return item;
+    const payload = await response.json();
+
+    if (isErrorResponse(response, payload)) {
+      const msg = getErrorMessage(payload, `Marketplace request failed (${response.status})`);
+      console.error(`[MarketplaceAPI] Single fetch failed: ${msg}`, { url, status: response.status });
+      return undefined;
+    }
+
+    return extractSingle<TItem>(payload, key);
   } catch (error) {
-    console.error("Failed to fetch marketplace item", { path, key, error });
+    console.error("[MarketplaceAPI] Single fetch threw an exception", {
+      url,
+      key,
+      error: error instanceof Error ? error.message : error,
+    });
     return undefined;
   }
 }

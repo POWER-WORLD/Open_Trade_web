@@ -472,12 +472,7 @@ export default function SettingsPage() {
       >
         <ResponseAlert message={error} variant="error" className="mb-4" />
 
-        {isLoading ? (
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm sm:p-6">
-            Loading your account settings...
-          </article>
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="space-y-4">
               <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" onSubmit={handleSubmit}>
               <div className="mb-5 border-b border-slate-200 pb-4">
@@ -494,31 +489,32 @@ export default function SettingsPage() {
                   error={formErrors.full_name}
                   autoComplete="name"
                   placeholder="Jane Doe"
+                  disabled={isLoading || isSaving}
                 />
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <InputField
-                    id="email"
-                    label="Email Address"
-                    type="email"
-                    value={formState.email}
-                    onChange={handleInputChange("email")}
-                    error={formErrors.email}
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    disabled={true}
+                     id="email"
+                     label="Email Address"
+                     type="email"
+                     value={formState.email}
+                     onChange={handleInputChange("email")}
+                     error={formErrors.email}
+                     autoComplete="email"
+                     placeholder="you@example.com"
+                     disabled={true}
                   />
 
                   <InputField
-                    id="phone"
-                    label="Phone Number"
-                    type="tel"
-                    value={formState.phone}
-                    onChange={handleInputChange("phone")}
-                    error={formErrors.phone}
-                    autoComplete="tel"
-                    placeholder="+15551234567"
-                    disabled={true}
+                     id="phone"
+                     label="Phone Number"
+                     type="tel"
+                     value={formState.phone}
+                     onChange={handleInputChange("phone")}
+                     error={formErrors.phone}
+                     autoComplete="tel"
+                     placeholder="+15551234567"
+                     disabled={true}
                   />
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
@@ -540,6 +536,7 @@ export default function SettingsPage() {
                     error={formErrors.current_password}
                     autoComplete="current-password"
                     placeholder="Current password"
+                    disabled={isLoading || isSaving}
                   />
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -552,6 +549,7 @@ export default function SettingsPage() {
                       error={formErrors.new_password}
                       autoComplete="new-password"
                       placeholder="New secure password"
+                      disabled={isLoading || isSaving}
                     />
 
                     <InputField
@@ -563,6 +561,7 @@ export default function SettingsPage() {
                       error={formErrors.confirm_password}
                       autoComplete="new-password"
                       placeholder="Repeat new password"
+                      disabled={isLoading || isSaving}
                     />
                   </div>
                 </div>
@@ -577,7 +576,7 @@ export default function SettingsPage() {
               <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5">
                 <button
                   type="submit"
-                  disabled={isSaving}
+                  disabled={isLoading || isSaving}
                   className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <i className="fa-solid fa-floppy-disk" aria-hidden="true" />
@@ -599,20 +598,26 @@ export default function SettingsPage() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Email Address</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <p className="text-sm font-semibold text-slate-900">{profile?.email}</p>
-                      {profile?.email_verified ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
-                        </span>
+                      {isLoading ? (
+                        <div className="h-4 w-40 rounded bg-slate-200 animate-pulse mt-1" />
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
-                        </span>
+                        <>
+                          <p className="text-sm font-semibold text-slate-900">{profile?.email}</p>
+                          {profile?.email_verified ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                              <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
+                              <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 self-start sm:self-center">
-                    {!profile?.email_verified && (
+                    {!profile?.email_verified && !isLoading && (
                       <button
                         type="button"
                         onClick={handleStartEmailVerification}
@@ -624,7 +629,8 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={handleOpenEmailUpdate}
-                      className="px-3 py-1.5 text-xs font-semibold text-primary border border-primary/30 rounded-xl hover:bg-primary/10 transition"
+                      disabled={isLoading}
+                      className="px-3 py-1.5 text-xs font-semibold text-primary border border-primary/30 rounded-xl hover:bg-primary/10 transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Update Email
                     </button>
@@ -636,20 +642,26 @@ export default function SettingsPage() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mobile Number</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <p className="text-sm font-semibold text-slate-900">{profile?.phone}</p>
-                      {profile?.phone_verified ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
-                        </span>
+                      {isLoading ? (
+                        <div className="h-4 w-32 rounded bg-slate-200 animate-pulse mt-1" />
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
-                        </span>
+                        <>
+                          <p className="text-sm font-semibold text-slate-900">{profile?.phone}</p>
+                          {profile?.phone_verified ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                              <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
+                              <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 self-start sm:self-center">
-                    {!profile?.phone_verified && (
+                    {!profile?.phone_verified && !isLoading && (
                       <button
                         type="button"
                         onClick={handleStartPhoneVerification}
@@ -661,7 +673,8 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={handleOpenPhoneUpdate}
-                      className="px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition"
+                      disabled={isLoading}
+                      className="px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Update Mobile
                     </button>
@@ -674,12 +687,12 @@ export default function SettingsPage() {
           <aside className="space-y-4">
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Account Summary</h3>
-                {profile ? (
+                {profile || isLoading ? (
                   <dl className="mt-3 space-y-2 text-sm">
-                    <SummaryRow label="User ID" value={profile.user_id} />
-                    <SummaryRow label="Buyer ID" value={profile.buyer_id} />
-                    <SummaryRow label="Email verified" value={profile.email_verified ? "Yes" : "No"} />
-                    <SummaryRow label="Phone verified" value={profile.phone_verified ? "Yes" : "No"} />
+                    <SummaryRow label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
+                    <SummaryRow label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
+                    <SummaryRow label="Email verified" value={profile?.email_verified ? "Yes" : "No"} isLoading={isLoading} />
+                    <SummaryRow label="Phone verified" value={profile?.phone_verified ? "Yes" : "No"} isLoading={isLoading} />
                   </dl>
                 ) : (
                   <p className="mt-3 text-sm text-slate-600">Profile summary unavailable.</p>
@@ -695,8 +708,7 @@ export default function SettingsPage() {
                 </ul>
               </article>
             </aside>
-          </div>
-        )}
+        </div>
       </AccountPageShell>
 
       {/* Email Update Modal */}
@@ -989,13 +1001,18 @@ function InputField({
 type SummaryRowProps = {
   label: string;
   value: string;
+  isLoading?: boolean;
 };
 
-function SummaryRow({ label, value }: SummaryRowProps) {
+function SummaryRow({ label, value, isLoading = false }: SummaryRowProps) {
   return (
     <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-right font-semibold text-slate-900">{value}</dd>
+      {isLoading ? (
+        <dd className="h-4 w-24 rounded bg-slate-200 animate-pulse" />
+      ) : (
+        <dd className="text-right font-semibold text-slate-900">{value}</dd>
+      )}
     </div>
   );
 }

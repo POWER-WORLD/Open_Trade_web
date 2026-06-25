@@ -127,20 +127,15 @@ export default function AddressesPage() {
         <ResponseAlert message={error} variant="error" className="mb-4" />
         <ResponseAlert message={success} variant="success" className="mb-4" />
 
-        {isLoading ? (
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm sm:p-6">
-            Loading addresses...
-          </article>
-        ) : (
-          <AddressManager
-            addresses={addresses?.items ?? []}
-            isBusy={isSaving}
-            onAddAddress={addAddress}
-            onUpdateAddress={updateAddress}
-            onDeleteAddress={deleteAddress}
-            onSetDefaultAddress={setDefaultAddress}
-          />
-        )}
+        <AddressManager
+          addresses={addresses?.items ?? []}
+          isBusy={isSaving}
+          isLoading={isLoading}
+          onAddAddress={addAddress}
+          onUpdateAddress={updateAddress}
+          onDeleteAddress={deleteAddress}
+          onSetDefaultAddress={setDefaultAddress}
+        />
       </AccountPageShell>
     </RequireAuth>
   );

@@ -98,28 +98,41 @@ export default function ProfilePage() {
         />
         <ResponseAlert message={error} variant="error" className="mb-4" />
 
-        {isLoading ? (
+        {(!profile && !isLoading) ? (
           <article className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm sm:p-6">
-            Loading your profile...
+            Profile information is unavailable.
           </article>
-        ) : profile ? (
+        ) : (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white">
-                    {getInitials(profile.full_name)}
-                  </div>
-                  <div>
+                  {isLoading ? (
+                    <div className="h-16 w-16 rounded-full bg-slate-200 animate-pulse" />
+                  ) : (
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white">
+                      {getInitials(profile?.full_name ?? "")}
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Buyer Profile</p>
-                    <h2 className="mt-1 text-2xl font-bold text-slate-900">{profile.full_name}</h2>
-                    <p className="mt-1 text-sm text-slate-600">{profile.email}</p>
+                    {isLoading ? (
+                      <div className="space-y-2 mt-2">
+                        <div className="h-6 w-48 rounded bg-slate-200 animate-pulse" />
+                        <div className="h-4 w-36 rounded bg-slate-200 animate-pulse" />
+                      </div>
+                    ) : (
+                      <>
+                        <h2 className="mt-1 text-2xl font-bold text-slate-900">{profile?.full_name}</h2>
+                        <p className="mt-1 text-sm text-slate-600">{profile?.email}</p>
+                      </>
+                    )}
                   </div>
                 </div>
 
                 <Link
                   href="/settings"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                  className={`inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 ${isLoading ? "pointer-events-none opacity-50" : ""}`}
                 >
                   <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
                   Edit in settings
@@ -127,15 +140,15 @@ export default function ProfilePage() {
               </div>
 
               <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-                <ProfileField label="Full Name" value={profile.full_name} />
-                <ProfileField label="Email" value={profile.email} />
-                <ProfileField label="Phone" value={profile.phone} />
-                <ProfileField label="User ID" value={profile.user_id} />
-                <ProfileField label="Buyer ID" value={profile.buyer_id} />
-                <ProfileField label="Email Verified" value={profile.email_verified ? "Yes" : "No"} />
-                <ProfileField label="Phone Verified" value={profile.phone_verified ? "Yes" : "No"} />
-                <ProfileField label="Created On" value={formatDate(profile.created_at)} />
-                <ProfileField label="Last Updated" value={formatDate(profile.updated_at)} />
+                <ProfileField label="Full Name" value={profile?.full_name ?? ""} isLoading={isLoading} />
+                <ProfileField label="Email" value={profile?.email ?? ""} isLoading={isLoading} />
+                <ProfileField label="Phone" value={profile?.phone ?? ""} isLoading={isLoading} />
+                <ProfileField label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
+                <ProfileField label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
+                <ProfileField label="Email Verified" value={profile?.email_verified ? "Yes" : "No"} isLoading={isLoading} />
+                <ProfileField label="Phone Verified" value={profile?.phone_verified ? "Yes" : "No"} isLoading={isLoading} />
+                <ProfileField label="Created On" value={profile ? formatDate(profile.created_at) : ""} isLoading={isLoading} />
+                <ProfileField label="Last Updated" value={profile ? formatDate(profile.updated_at) : ""} isLoading={isLoading} />
               </dl>
             </article>
 
@@ -143,16 +156,25 @@ export default function ProfilePage() {
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Basic Stats</h3>
                 <div className="mt-4 grid gap-3">
-                  <StatCard label="Account Age" value={`${getAccountAge(profile.created_at)} days`} />
-                  <StatCard label="Profile Completion" value={`${getCompletionScore(profile)}%`} />
-                  <StatCard label="Total Orders" value={String(activity.total_orders)} />
+                  <StatCard label="Account Age" value={profile ? `${getAccountAge(profile.created_at)} days` : ""} isLoading={isLoading} />
+                  <StatCard label="Profile Completion" value={profile ? `${getCompletionScore(profile)}%` : ""} isLoading={isLoading} />
+                  <StatCard label="Total Orders" value={String(activity.total_orders)} isLoading={isLoading} />
                 </div>
               </article>
 
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Activity</h3>
 
-                {activityAvailable ? (
+                {isLoading ? (
+                  <ul className="mt-3 space-y-2 text-sm text-slate-700">
+                    {[1, 2, 3].map((i) => (
+                      <li key={i} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 animate-pulse">
+                        <div className="h-4 w-20 rounded bg-slate-200" />
+                        <div className="h-4 w-6 rounded bg-slate-200" />
+                      </li>
+                    ))}
+                  </ul>
+                ) : activityAvailable ? (
                   <ul className="mt-3 space-y-2 text-sm text-slate-700">
                     <li className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                       <span>Cart Items</span>
@@ -173,10 +195,6 @@ export default function ProfilePage() {
               </article>
             </aside>
           </div>
-        ) : (
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm sm:p-6">
-            Profile information is unavailable.
-          </article>
         )}
       </AccountPageShell>
     </RequireAuth>
@@ -186,13 +204,18 @@ export default function ProfilePage() {
 type ProfileFieldProps = {
   label: string;
   value: string;
+  isLoading?: boolean;
 };
 
-function ProfileField({ label, value }: ProfileFieldProps) {
+function ProfileField({ label, value, isLoading = false }: ProfileFieldProps) {
   return (
     <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
       <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="mt-1 text-sm font-semibold text-slate-900">{value}</dd>
+      {isLoading ? (
+        <dd className="mt-2 h-4 w-3/4 rounded bg-slate-200 animate-pulse" />
+      ) : (
+        <dd className="mt-1 text-sm font-semibold text-slate-900">{value}</dd>
+      )}
     </article>
   );
 }
@@ -200,13 +223,18 @@ function ProfileField({ label, value }: ProfileFieldProps) {
 type StatCardProps = {
   label: string;
   value: string;
+  isLoading?: boolean;
 };
 
-function StatCard({ label, value }: StatCardProps) {
+function StatCard({ label, value, isLoading = false }: StatCardProps) {
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
       <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-lg font-bold text-slate-900">{value}</p>
+      {isLoading ? (
+        <p className="mt-2 h-5 w-1/3 rounded bg-slate-200 animate-pulse" />
+      ) : (
+        <p className="mt-1 text-lg font-bold text-slate-900">{value}</p>
+      )}
     </div>
   );
 }

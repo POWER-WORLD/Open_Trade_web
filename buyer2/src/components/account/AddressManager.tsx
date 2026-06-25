@@ -17,10 +17,11 @@ type AddressFormInput = {
 type AddressManagerProps = {
   addresses: BuyerAddress[];
   isBusy?: boolean;
-  onAddAddress: (input: AddressFormInput) => Promise<void>;
-  onUpdateAddress: (addressId: string, input: AddressFormInput) => Promise<void>;
-  onDeleteAddress: (addressId: string) => Promise<void>;
-  onSetDefaultAddress: (addressId: string) => Promise<void>;
+  isLoading?: boolean;
+  onAddAddress?: (input: AddressFormInput) => Promise<void>;
+  onUpdateAddress?: (addressId: string, input: AddressFormInput) => Promise<void>;
+  onDeleteAddress?: (addressId: string) => Promise<void>;
+  onSetDefaultAddress?: (addressId: string) => Promise<void>;
 };
 
 const EMPTY_FORM: AddressFormInput = {
@@ -36,6 +37,7 @@ const EMPTY_FORM: AddressFormInput = {
 export function AddressManager({
   addresses,
   isBusy = false,
+  isLoading = false,
   onAddAddress,
   onUpdateAddress,
   onDeleteAddress,
@@ -58,9 +60,13 @@ export function AddressManager({
 
   const handleSubmit = async () => {
     if (editingAddressId) {
-      await onUpdateAddress(editingAddressId, form);
+      if (onUpdateAddress) {
+        await onUpdateAddress(editingAddressId, form);
+      }
     } else {
-      await onAddAddress(form);
+      if (onAddAddress) {
+        await onAddAddress(form);
+      }
     }
 
     setForm(EMPTY_FORM);
@@ -93,7 +99,25 @@ export function AddressManager({
           <p className="text-sm text-slate-600">Select a default address for faster checkout.</p>
         </div>
 
-        {sortedAddresses.length === 0 ? (
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2].map((i) => (
+              <article key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-2 flex-1 max-w-md">
+                    <div className="h-4 w-1/3 rounded bg-slate-200 animate-pulse" />
+                    <div className="h-3 w-1/4 rounded bg-slate-200 animate-pulse" />
+                    <div className="h-4 w-3/4 rounded bg-slate-200 animate-pulse" />
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="h-8 w-16 rounded bg-slate-200 animate-pulse" />
+                    <div className="h-8 w-12 rounded bg-slate-200 animate-pulse" />
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : sortedAddresses.length === 0 ? (
           <p className="text-sm text-slate-600">No addresses yet. Add your first address.</p>
         ) : (
           <div className="space-y-3">
@@ -120,7 +144,7 @@ export function AddressManager({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => void onSetDefaultAddress(address.id)}
+                        onClick={() => onSetDefaultAddress && void onSetDefaultAddress(address.id)}
                         className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Set Default
@@ -137,7 +161,7 @@ export function AddressManager({
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => void onDeleteAddress(address.id)}
+                      onClick={() => onDeleteAddress && void onDeleteAddress(address.id)}
                       className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-400 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Delete
@@ -156,14 +180,14 @@ export function AddressManager({
         </h3>
 
         <div className="mt-4 space-y-3">
-          <InputField label="Full Name" value={form.full_name} onChange={(value) => handleChange("full_name", value)} />
-          <InputField label="Address Line" value={form.address_line} onChange={(value) => handleChange("address_line", value)} />
+          <InputField label="Full Name" value={form.full_name} onChange={(value) => handleChange("full_name", value)} disabled={isLoading || isBusy} />
+          <InputField label="Address Line" value={form.address_line} onChange={(value) => handleChange("address_line", value)} disabled={isLoading || isBusy} />
 
           <div className="grid grid-cols-2 gap-2">
-            <InputField label="City" value={form.city} onChange={(value) => handleChange("city", value)} />
-            <InputField label="State" value={form.state} onChange={(value) => handleChange("state", value)} />
-            <InputField label="Pincode" value={form.pincode} onChange={(value) => handleChange("pincode", value)} />
-            <InputField label="Country" value={form.country} onChange={(value) => handleChange("country", value)} />
+            <InputField label="City" value={form.city} onChange={(value) => handleChange("city", value)} disabled={isLoading || isBusy} />
+            <InputField label="State" value={form.state} onChange={(value) => handleChange("state", value)} disabled={isLoading || isBusy} />
+            <InputField label="Pincode" value={form.pincode} onChange={(value) => handleChange("pincode", value)} disabled={isLoading || isBusy} />
+            <InputField label="Country" value={form.country} onChange={(value) => handleChange("country", value)} disabled={isLoading || isBusy} />
           </div>
 
           <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -171,6 +195,7 @@ export function AddressManager({
               type="checkbox"
               checked={Boolean(form.is_default)}
               onChange={(event) => handleChange("is_default", event.target.checked)}
+              disabled={isLoading || isBusy}
             />
             Set as default address
           </label>
@@ -178,7 +203,7 @@ export function AddressManager({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isLoading || isBusy}
               onClick={() => void handleSubmit()}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -187,7 +212,7 @@ export function AddressManager({
             {editingAddressId ? (
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isLoading || isBusy}
                 onClick={cancelEdit}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -205,9 +230,10 @@ type InputFieldProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
 };
 
-function InputField({ label, value, onChange }: InputFieldProps) {
+function InputField({ label, value, onChange, disabled = false }: InputFieldProps) {
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-medium text-slate-700">{label}</span>
@@ -215,7 +241,8 @@ function InputField({ label, value, onChange }: InputFieldProps) {
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25"
+        disabled={disabled}
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
       />
     </label>
   );
