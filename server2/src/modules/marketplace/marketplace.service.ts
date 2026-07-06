@@ -635,7 +635,7 @@ export const marketplaceService = {
       logger.info('Starting full marketplace read model rebuild...');
 
       const exportUrl = `${urlsConfig.backend.seller.replace(/\/+$/, '')}/api/internal/marketplace/export`;
-      const expectedKey = authConfig.internalServiceKeys.buyer;
+      const expectedKey = authConfig.internalServiceKeys.seller;
 
       const response = await fetch(exportUrl, {
         method: 'GET',

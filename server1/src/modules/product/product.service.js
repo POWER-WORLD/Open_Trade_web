@@ -143,20 +143,23 @@ export class ProductService {
     }
 
     // Automatically create a default price and inventory row so that the product is valid in the marketplace
+    const initialPrice = Number(payload.price || payload.pricing?.listPrice || payload.attributes?.price || 99) || 99;
+    const initialStock = Number(payload.stock || payload.inventory?.availableStock || payload.attributes?.stock || 100) || 100;
+
     await PriceInventoryManagement.create({
       shopId,
       productId: product.product_id,
       pricing: {
-        currency: 'INR',
-        listPrice: 99,
-        salePrice: 99,
-        costPrice: 50,
+        currency: payload.currency || payload.pricing?.currency || 'INR',
+        listPrice: initialPrice,
+        salePrice: initialPrice,
+        costPrice: Math.round(initialPrice * 0.5),
         taxRate: 0,
         discountType: 'none',
         discountValue: 0
       },
       inventory: {
-        availableStock: 100,
+        availableStock: initialStock,
         reservedStock: 0,
         incomingStock: 0,
         reorderLevel: 5,

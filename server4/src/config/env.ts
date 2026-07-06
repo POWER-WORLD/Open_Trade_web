@@ -73,15 +73,15 @@ const envSchema = z.object({
   DELIVERY_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
   ADMIN_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
 
-  // System Specific & Secondary Databases
+  // Secondary/Foreign Databases (Optional - communication preferred via APIs)
   WORKFORCE_MONGO_DATABASE_URL: z.string().optional(),
   WORKFORCE_MONGO_DATABASE_NAME: z.string().default('opentrade_workforce_db'),
   SELLER_MONGO_DATABASE_URL: z.string().optional(),
   SELLER_MONGO_DATABASE_NAME: z.string().default('opentrade_seller_db'),
 
-  BUYER_NEON_DATABASE_URL: z.string().min(1, 'BUYER_NEON_DATABASE_URL is required'),
-  DELIVERY_NEON_DATABASE_URL: z.string().min(1, 'DELIVERY_NEON_DATABASE_URL is required'),
-  SELLER_NEON_DATABASE_URL: z.string().min(1, 'SELLER_NEON_DATABASE_URL is required'),
+  BUYER_NEON_DATABASE_URL: z.string().optional(),
+  DELIVERY_NEON_DATABASE_URL: z.string().optional(),
+  SELLER_NEON_DATABASE_URL: z.string().optional(),
 
   ALLOWED_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3004'),
 

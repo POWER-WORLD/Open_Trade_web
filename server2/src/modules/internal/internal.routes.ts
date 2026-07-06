@@ -7,6 +7,8 @@ import {
   getInternalBookingsController,
   patchInternalBookingStatusController,
   getInternalFinancialsController,
+  getInternalBuyersController,
+  getInternalStatsController,
 } from './internal.controller';
 
 export const internalRouter = Router();
@@ -25,6 +27,12 @@ function requireInternalKey(req: Request, res: Response, next: NextFunction) {
 
 internalRouter.use(requireInternalKey);
 
+// Buyers internal endpoint
+internalRouter.get('/buyers', getInternalBuyersController);
+
+// Buyer & Order stats internal endpoint
+internalRouter.get('/stats', getInternalStatsController);
+
 // Orders internal endpoints
 internalRouter.get('/orders', getInternalOrdersController);
 internalRouter.patch('/orders/:orderId/status', patchInternalOrderStatusController);
@@ -35,3 +43,4 @@ internalRouter.patch('/bookings/:bookingId/status', patchInternalBookingStatusCo
 
 // Financials/Ledger internal endpoints
 internalRouter.get('/financials', getInternalFinancialsController);
+

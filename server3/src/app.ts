@@ -10,6 +10,7 @@ import { authRouter } from './modules/auth/auth.routes';
 import { applicationRouter } from './modules/applications/application.routes';
 import { deliveryRouter } from './modules/delivery/delivery.routes';
 import { serviceExecutorRouter } from './modules/serviceExecutor/serviceExecutor.routes';
+import { workforceInternalRouter } from './routes/workforceInternalRoutes';
 
 const app = express();
 
@@ -43,6 +44,8 @@ app.use('/api/auth', authRouter);
 app.use('/api/applications', applicationRouter);
 app.use('/api/delivery', deliveryRouter);
 app.use('/api/executor', serviceExecutorRouter);
+app.use('/api/internal/workforce', workforceInternalRouter);
+
 
 app.use(notFoundHandler);
 app.use(errorHandler);

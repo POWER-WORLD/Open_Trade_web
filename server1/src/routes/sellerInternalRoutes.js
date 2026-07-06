@@ -62,4 +62,73 @@ router.get('/marketplace/export', async (req, res, next) => {
   }
 });
 
+// GET /api/internal/sellers
+router.get('/sellers', async (req, res, next) => {
+  try {
+    const usersResult = await pgPool.query(
+      `SELECT user_id AS "userId", seller_id AS "sellerId", full_name AS "fullName", email, phone, status, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users ORDER BY created_at DESC LIMIT 200`
+    );
+    const shops = await SellerShop.find({}).lean().exec();
+    res.json({
+      status: 'success',
+      data: {
+        sellers: usersResult.rows,
+        shops
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/internal/shops
+router.get('/shops', async (req, res, next) => {
+  try {
+    const shops = await SellerShop.find({}).lean().exec();
+    const products = await Product.find({}).lean().exec();
+    const services = await Service.find({}).lean().exec();
+    const usersResult = await pgPool.query(
+      `SELECT user_id AS "userId", seller_id AS "sellerId", full_name AS "fullName", email, phone, status, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users`
+    );
+    res.json({
+      status: 'success',
+      data: {
+        shops,
+        products,
+        services,
+        sellers: usersResult.rows
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/internal/products
+router.get('/products', async (req, res, next) => {
+  try {
+    const products = await Product.find({}).lean().exec();
+    res.json({
+      status: 'success',
+      data: products
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/internal/services
+router.get('/services', async (req, res, next) => {
+  try {
+    const services = await Service.find({}).lean().exec();
+    res.json({
+      status: 'success',
+      data: services
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;
+

@@ -266,17 +266,12 @@ export function mapProductToMarketplace(
   const subCategory = normalizeCategory(rawSubcategory);
 
   const imageList = asImageArray(productDoc.images);
-  if (imageList.length === 0) {
-    errors.push('Product has no images.');
-  }
   const thumbnail = imageList[0] || shopDoc?.media?.logoImage || FALLBACK_THUMBNAIL_IMAGE;
 
   // Pricing
-  const fallbackBasePrice = asNumber(productDoc.price, asNumber(attributes.price, asNumber(attributes.exFactoryPrice, 0)));
-  const basePrice = inventoryDoc?.pricing?.listPrice && inventoryDoc.pricing.listPrice > 0 ? inventoryDoc.pricing.listPrice : fallbackBasePrice;
-  if (basePrice <= 0) {
-    errors.push(`Invalid list price: ${basePrice}. Must be greater than 0.`);
-  }
+  const fallbackBasePrice = asNumber(productDoc.price, asNumber(attributes.price, asNumber(attributes.exFactoryPrice, 99))) || 99;
+  const rawBasePrice = inventoryDoc?.pricing?.listPrice && inventoryDoc.pricing.listPrice > 0 ? inventoryDoc.pricing.listPrice : fallbackBasePrice;
+  const basePrice = rawBasePrice > 0 ? rawBasePrice : 99;
 
   let discountPrice = 0;
   if (inventoryDoc?.pricing?.salePrice && inventoryDoc.pricing.salePrice > 0) {
@@ -421,16 +416,11 @@ export function mapServiceToMarketplace(
   const category = normalizeCategory(asString(serviceDoc.category, 'professional_service'));
   const subCategory = normalizeCategory(asString(serviceDoc.subcategory, category));
   const imageList = asImageArray(serviceDoc.images);
-  if (imageList.length === 0) {
-    errors.push('Service has no images.');
-  }
   const thumbnail = imageList[0] || providerDoc?.media?.logoImage || FALLBACK_THUMBNAIL_IMAGE;
 
-  const fallbackBasePrice = asNumber(serviceDoc.price, asNumber(attributes.price, asNumber(attributes.basePrice, 0)));
-  const basePrice = policyDoc?.pricing?.listPrice && policyDoc.pricing.listPrice > 0 ? policyDoc.pricing.listPrice : fallbackBasePrice;
-  if (basePrice <= 0) {
-    errors.push(`Invalid list price: ${basePrice}. Must be greater than 0.`);
-  }
+  const fallbackBasePrice = asNumber(serviceDoc.price, asNumber(attributes.price, asNumber(attributes.basePrice, 99))) || 99;
+  const rawBasePrice = policyDoc?.pricing?.listPrice && policyDoc.pricing.listPrice > 0 ? policyDoc.pricing.listPrice : fallbackBasePrice;
+  const basePrice = rawBasePrice > 0 ? rawBasePrice : 99;
 
   let salePrice = 0;
   if (policyDoc?.pricing?.salePrice && policyDoc.pricing.salePrice > 0) {

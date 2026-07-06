@@ -40,3 +40,8 @@ next-env.d.ts
 .agents/
 api-tests/
 graphify-out/
+
+# other files
+other_information.txt
+website_information.txt
+login_information.txt

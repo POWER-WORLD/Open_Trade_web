@@ -1,7 +1,7 @@
 admin not required login credentials.
 
 seller login:
-email - namanall@gmail.com
+email - pk0403564@gmail.com
 password - Naman@123
 
 buyer login:

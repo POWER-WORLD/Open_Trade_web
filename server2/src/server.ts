@@ -10,6 +10,7 @@ import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { initializeMessagesSocket } from './modules/messages/messages.index';
+import { marketplaceService } from './modules/marketplace/marketplace.service';
 import { emailService } from './services/email/email.service';
 
 let server: Server | null = null;
@@ -59,6 +60,11 @@ async function bootstrap(): Promise<void> {
   server = httpServer.listen(env.port, () => {
     void isApiHealthy().then((apiWorking) => {
       printStartupSummary(dbStatus, emailConnected, apiWorking);
+    });
+
+    // Trigger non-blocking initial catalog sync from seller backend
+    marketplaceService.rebuildAllMarketplace().catch((err) => {
+      logger.warn({ err: err.message }, 'Initial marketplace catalog sync encountered an issue (seller backend may be starting up)');
     });
   });
 }

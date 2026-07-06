@@ -22,13 +22,13 @@ export const databaseConfig = {
       databaseName: rawEnv.ADMIN_POSTGRES_DATABASE_NAME,
     },
     buyer: {
-      url: rawEnv.BUYER_NEON_DATABASE_URL,
+      url: rawEnv.BUYER_NEON_DATABASE_URL || null,
     },
     delivery: {
-      url: rawEnv.DELIVERY_NEON_DATABASE_URL,
+      url: rawEnv.DELIVERY_NEON_DATABASE_URL || null,
     },
     seller: {
-      url: rawEnv.SELLER_NEON_DATABASE_URL,
+      url: rawEnv.SELLER_NEON_DATABASE_URL || null,
     },
   },
 };

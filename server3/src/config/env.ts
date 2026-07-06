@@ -95,6 +95,7 @@ export const env = {
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean),
+  internalApiKey: rawEnv.DELIVERY_INTERNAL_API_KEY,
 };
 
 export type Env = typeof env;

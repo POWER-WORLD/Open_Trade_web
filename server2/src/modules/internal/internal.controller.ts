@@ -371,3 +371,46 @@ export async function getInternalFinancialsController(
     next(error);
   }
 }
+
+export async function getInternalBuyersController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const buyers = await prisma.buyerUser.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    sendSuccess(res, 200, 'Internal buyers fetched.', { buyers, count: buyers.length });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getInternalStatsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const [totalBuyers, totalOrders, totalBookings, ordersRevenue] = await Promise.all([
+      prisma.buyerUser.count(),
+      prisma.order.count(),
+      prisma.booking.count(),
+      prisma.order.aggregate({
+        _sum: { totalAmount: true },
+        where: { paymentStatus: 'paid' },
+      }),
+    ]);
+    sendSuccess(res, 200, 'Internal stats fetched.', {
+      totalBuyers,
+      totalOrders,
+      totalBookings,
+      totalRevenue: Number(ordersRevenue._sum.totalAmount || 0),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+

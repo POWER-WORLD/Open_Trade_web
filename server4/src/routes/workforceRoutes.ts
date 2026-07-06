@@ -1200,10 +1200,10 @@ router.get('/delivery/agents', async (req, res) => {
     const status = clean(req.query.status);
     const region = clean(req.query.region);
     const profiles = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
-    const workers = profiles.map((profile) => deliveryWorker(profile, profile));
-    const filtered = workers.filter((worker) => {
+    const workers = profiles.map((profile: any) => deliveryWorker(profile, profile));
+    const filtered = workers.filter((worker: any) => {
       if (status && worker.status !== status) return false;
-      if (region && !worker.assignedRegions.some((value) => value.toLowerCase() === region.toLowerCase())) return false;
+      if (region && !worker.assignedRegions.some((value: any) => value.toLowerCase() === region.toLowerCase())) return false;
       if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     });
@@ -1317,10 +1317,10 @@ router.get('/service/executors', async (req, res) => {
     const status = clean(req.query.status);
     const category = clean(req.query.category);
     const profiles = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
-    const workers = profiles.map((profile) => serviceWorker(profile, profile));
-    const filtered = workers.filter((worker) => {
+    const workers = profiles.map((profile: any) => serviceWorker(profile, profile));
+    const filtered = workers.filter((worker: any) => {
       if (status && worker.status !== status) return false;
-      if (category && !worker.serviceCategories.some((value) => value.toLowerCase() === category.toLowerCase())) return false;
+      if (category && !worker.serviceCategories.some((value: any) => value.toLowerCase() === category.toLowerCase())) return false;
       if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     });
@@ -1766,10 +1766,10 @@ router.get('/delivery/analytics', async (_req, res) => {
     res.json(toSuccess('Delivery analytics fetched.', {
       stats: {
         totalWorkers: workers.length,
-        activeWorkers: workers.filter((worker) => ['active', 'online', 'busy'].includes(String(worker.status || '').toLowerCase())).length,
-        suspendedWorkers: workers.filter((worker) => ['suspended', 'blocked'].includes(String(worker.status || '').toLowerCase())).length,
-        activeAssignments: assignments.filter((assignment) => ['assigned', 'accepted', 'picked_up', 'in_transit'].includes(String(assignment.status || '').toLowerCase())).length,
-        completedAssignments: assignments.filter((assignment) => ['delivered', 'completed'].includes(String(assignment.status || '').toLowerCase())).length,
+        activeWorkers: workers.filter((worker: any) => ['active', 'online', 'busy'].includes(String(worker.status || '').toLowerCase())).length,
+        suspendedWorkers: workers.filter((worker: any) => ['suspended', 'blocked'].includes(String(worker.status || '').toLowerCase())).length,
+        activeAssignments: assignments.filter((assignment: any) => ['assigned', 'accepted', 'picked_up', 'in_transit'].includes(String(assignment.status || '').toLowerCase())).length,
+        completedAssignments: assignments.filter((assignment: any) => ['delivered', 'completed'].includes(String(assignment.status || '').toLowerCase())).length,
       },
     }));
   } catch (error) {
@@ -1784,10 +1784,10 @@ router.get('/service/analytics', async (_req, res) => {
     res.json(toSuccess('Service analytics fetched.', {
       stats: {
         totalWorkers: workers.length,
-        activeWorkers: workers.filter((worker) => ['active', 'online', 'busy'].includes(String(worker.status || '').toLowerCase())).length,
-        suspendedWorkers: workers.filter((worker) => ['suspended', 'blocked'].includes(String(worker.status || '').toLowerCase())).length,
-        activeAssignments: assignments.filter((assignment) => ['assigned', 'accepted', 'in_progress', 'paused'].includes(String(assignment.status || '').toLowerCase())).length,
-        completedAssignments: assignments.filter((assignment) => ['completed'].includes(String(assignment.status || '').toLowerCase())).length,
+        activeWorkers: workers.filter((worker: any) => ['active', 'online', 'busy'].includes(String(worker.status || '').toLowerCase())).length,
+        suspendedWorkers: workers.filter((worker: any) => ['suspended', 'blocked'].includes(String(worker.status || '').toLowerCase())).length,
+        activeAssignments: assignments.filter((assignment: any) => ['assigned', 'accepted', 'in_progress', 'paused'].includes(String(assignment.status || '').toLowerCase())).length,
+        completedAssignments: assignments.filter((assignment: any) => ['completed'].includes(String(assignment.status || '').toLowerCase())).length,
       },
     }));
   } catch (error) {
@@ -1798,13 +1798,13 @@ router.get('/service/analytics', async (_req, res) => {
 router.get('/delivery/cod/status', async (_req, res) => {
   try {
     const assignments = await getDb().collection(DELIVERY_ASSIGNMENTS).find({ isCOD: true }).toArray();
-    const totalDue = assignments.reduce((sum, assignment) => sum + Number(assignment.codAmount || 0), 0);
-    const settledAssignments = assignments.filter((assignment) => String(assignment.codSettlementStatus || 'pending') === 'settled');
-    const totalCollected = settledAssignments.reduce((sum, assignment) => sum + Number(assignment.codAmount || 0), 0);
+    const totalDue = assignments.reduce((sum: number, assignment: any) => sum + Number(assignment.codAmount || 0), 0);
+    const settledAssignments = assignments.filter((assignment: any) => String(assignment.codSettlementStatus || 'pending') === 'settled');
+    const totalCollected = settledAssignments.reduce((sum: number, assignment: any) => sum + Number(assignment.codAmount || 0), 0);
     const pending = Math.max(0, totalDue - totalCollected);
-    const pendingCount = assignments.filter((assignment) => String(assignment.codSettlementStatus || 'pending') !== 'settled').length;
+    const pendingCount = assignments.filter((assignment: any) => String(assignment.codSettlementStatus || 'pending') !== 'settled').length;
     const settledCount = settledAssignments.length;
-    const flaggedCount = assignments.filter((assignment) => ['flagged', 'disputed'].includes(String(assignment.codSettlementStatus || '').toLowerCase())).length;
+    const flaggedCount = assignments.filter((assignment: any) => ['flagged', 'disputed'].includes(String(assignment.codSettlementStatus || '').toLowerCase())).length;
     const averageTicket = assignments.length > 0 ? totalDue / assignments.length : 0;
     const settlementRate = assignments.length > 0 ? (settledCount / assignments.length) * 100 : 0;
 
@@ -1890,10 +1890,10 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
 
     const settlementBatchId = nextId('DLV-COD-BATCH', await getDb().collection(DELIVERY_COD_SETTLEMENTS).countDocuments({}));
     const now = new Date().toISOString();
-    const totalAmount = assignments.reduce((sum, assignment) => sum + Number(assignment.codAmount || 0), 0);
+    const totalAmount = assignments.reduce((sum: number, assignment: any) => sum + Number(assignment.codAmount || 0), 0);
 
     await assignmentCollection.updateMany(
-      { assignmentId: { $in: assignments.map((assignment) => String(assignment.assignmentId)) } },
+      { assignmentId: { $in: assignments.map((assignment: any) => String(assignment.assignmentId)) } },
       {
         $set: {
           codSettlementStatus: status,
@@ -1908,7 +1908,7 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
 
     const settlementDocument = {
       settlementBatchId,
-      assignmentIds: assignments.map((assignment) => String(assignment.assignmentId)),
+      assignmentIds: assignments.map((assignment: any) => String(assignment.assignmentId)),
       employeeId: employeeId || null,
       status,
       totalAmount,
