@@ -10,6 +10,7 @@ import { initializeSchema } from './database/initSchema.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
+import portfolioRoutes from './routes/portfolioRoutes.js';
 import shopRoutes from './routes/shopRoutes.js';
 import sellerCompatRoutes from './routes/sellerCompatRoutes.js';
 import businessDetailsRoutes from './routes/businessDetailsRoutes.js';
@@ -104,6 +105,7 @@ app.get('/health', (req, res) => {
 app.use('/api', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/shop', shopRoutes);
 app.use('/api/business-details', businessDetailsRoutes);
 app.use('/api/seller', sellerCompatRoutes);
