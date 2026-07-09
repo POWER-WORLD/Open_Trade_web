@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
@@ -432,6 +433,7 @@ export default function OrdersPage(): JSX.Element {
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
   const [stats, setStats] = useState<Stats>({
     totalOrders: 0,
@@ -457,6 +459,11 @@ export default function OrdersPage(): JSX.Element {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [error, setError] = useState('');
 
+  const handleFilterChange = useCallback((key: keyof FiltersState, value: any): void => {
+    setFilters((currentFilters) => ({ ...currentFilters, [key]: value }));
+    setCurrentPage(1);
+  }, []);
+
   const fetchOrders = useCallback(async (): Promise<void> => {
     if (!token) return;
 
@@ -466,8 +473,8 @@ export default function OrdersPage(): JSX.Element {
     try {
       const response = (await orderService.getOrders({
         token,
-        page: pagination.page,
-        limit: pagination.limit,
+        page: currentPage,
+        limit: PAGE_SIZE,
         status: filters.status,
         search: filters.search,
         paymentStatus: filters.paymentStatus,
@@ -498,6 +505,7 @@ export default function OrdersPage(): JSX.Element {
       setLoading(false);
     }
   }, [
+    currentPage,
     filters.channel,
     filters.dateFrom,
     filters.dateRange,
@@ -514,8 +522,6 @@ export default function OrdersPage(): JSX.Element {
     filters.returnStatus,
     filters.search,
     filters.status,
-    pagination.limit,
-    pagination.page,
     token
   ]);
 
@@ -526,112 +532,12 @@ export default function OrdersPage(): JSX.Element {
   const handleSearchSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>): void => {
       event.preventDefault();
-      setFilters((currentFilters) => ({ ...currentFilters, search: searchInput.trim() }));
-      setPagination((currentPagination) => ({ ...currentPagination, page: 1 }));
+      handleFilterChange('search', searchInput.trim());
     },
-    [searchInput]
+    [handleFilterChange, searchInput]
   );
 
-  const visibleOrders = useMemo(() => {
-    const normalizedSearch = filters.search.trim().toLowerCase();
-    const minValue = Number(filters.minValue);
-    const maxValue = Number(filters.maxValue);
-    const now = new Date();
-    let rangeFrom: Date | null = null;
-    let rangeTo: Date | null = null;
-
-    if (filters.dateRange === '7d') {
-      rangeTo = now;
-      rangeFrom = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    } else if (filters.dateRange === '30d') {
-      rangeTo = now;
-      rangeFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    } else if (filters.dateRange === '90d') {
-      rangeTo = now;
-      rangeFrom = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-    } else if (filters.dateRange === 'custom') {
-      rangeFrom = filters.dateFrom ? new Date(filters.dateFrom) : null;
-      rangeTo = filters.dateTo ? new Date(filters.dateTo) : null;
-    }
-
-    return orders.filter((order) => {
-      const matchesStatus = filters.status === 'all' || order.status === filters.status;
-      const matchesPaymentStatus = filters.paymentStatus === 'all' || order.paymentStatus.toLowerCase() === filters.paymentStatus;
-      const paymentType = order.paymentMethod.toLowerCase().includes('cod') ? 'cod' : 'prepaid';
-      const matchesPaymentType = filters.paymentType === 'all' || paymentType === filters.paymentType;
-      const matchesDeliveryStatus = filters.deliveryStatus === 'all' || order.deliveryStatus.toLowerCase() === filters.deliveryStatus;
-      const orderPriority = resolvePriority(order);
-      const orderChannel = resolveChannel(order);
-      const orderFulfillment = resolveFulfillment(order);
-      const orderReturnStatus = resolveReturnStatus(order);
-      const orderRegion = resolveRegion(order);
-      const orderPartner = order.shippingProvider.toLowerCase();
-      const orderCreated = new Date(order.createdAt);
-      const matchesPriority = filters.priority === 'all' || orderPriority === filters.priority;
-      const matchesChannel = filters.channel === 'all' || orderChannel === filters.channel;
-      const matchesFulfillment = filters.fulfillment === 'all' || orderFulfillment === filters.fulfillment;
-      const matchesReturnStatus = filters.returnStatus === 'all' || orderReturnStatus === filters.returnStatus;
-      const matchesRegion = !filters.region || orderRegion.toLowerCase().includes(filters.region.toLowerCase());
-      const matchesPartner = !filters.deliveryPartner || orderPartner.includes(filters.deliveryPartner.toLowerCase());
-      const matchesMinValue = !Number.isFinite(minValue) || order.totalAmount >= minValue;
-      const matchesMaxValue = !Number.isFinite(maxValue) || order.totalAmount <= maxValue;
-      const matchesDateRange =
-        !rangeFrom && !rangeTo
-          ? true
-          : !Number.isNaN(orderCreated.getTime()) &&
-          (!rangeFrom || orderCreated >= rangeFrom) &&
-          (!rangeTo || orderCreated <= rangeTo);
-      const matchesSearch =
-        !normalizedSearch ||
-        order.id.toLowerCase().includes(normalizedSearch) ||
-        order.invoiceId.toLowerCase().includes(normalizedSearch) ||
-        order.trackingNumber.toLowerCase().includes(normalizedSearch) ||
-        order.buyerId.toLowerCase().includes(normalizedSearch) ||
-        order.buyerName.toLowerCase().includes(normalizedSearch) ||
-        order.buyerPhone.toLowerCase().includes(normalizedSearch) ||
-        order.items.some(
-          (item) =>
-            item.title.toLowerCase().includes(normalizedSearch) ||
-            item.productId.toLowerCase().includes(normalizedSearch) ||
-            item.sku.toLowerCase().includes(normalizedSearch)
-        );
-
-      return (
-        matchesStatus &&
-        matchesPaymentStatus &&
-        matchesPaymentType &&
-        matchesDeliveryStatus &&
-        matchesPriority &&
-        matchesChannel &&
-        matchesFulfillment &&
-        matchesReturnStatus &&
-        matchesRegion &&
-        matchesPartner &&
-        matchesMinValue &&
-        matchesMaxValue &&
-        matchesDateRange &&
-        matchesSearch
-      );
-    });
-  }, [
-    filters.channel,
-    filters.dateFrom,
-    filters.dateRange,
-    filters.dateTo,
-    filters.deliveryPartner,
-    filters.deliveryStatus,
-    filters.fulfillment,
-    filters.maxValue,
-    filters.minValue,
-    filters.paymentStatus,
-    filters.paymentType,
-    filters.priority,
-    filters.region,
-    filters.returnStatus,
-    filters.search,
-    filters.status,
-    orders
-  ]);
+  const visibleOrders = orders;
 
   const updateOrderStatus = useCallback(
     async (orderId: string, nextStatus: OrderStatus): Promise<void> => {
@@ -726,6 +632,10 @@ export default function OrdersPage(): JSX.Element {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <Helmet>
+        <title>Orders Management | OpenedTrade Seller Dashboard</title>
+        <meta name="description" content="View, search, filter, and manage your products' purchase orders. Perform bulk actions, track shipments, and review payment settlements." />
+      </Helmet>
       <PageHeader
         title="Orders Dashboard"
         subtitle="Monitor order flow, update fulfillment state, and keep every transaction in sync with a modern seller workflow."
@@ -770,10 +680,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by status"
                 value={filters.status}
-                onChange={(event) => {
-                  setFilters((currentFilters) => ({ ...currentFilters, status: event.target.value as OrderFilterStatus }));
-                  setPagination((currentPagination) => ({ ...currentPagination, page: 1 }));
-                }}
+                onChange={(event) => handleFilterChange('status', event.target.value as OrderFilterStatus)}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-violet-500 lg:min-w-[160px]"
               >
                 <option value="all">All Statuses</option>
@@ -798,7 +705,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by payment status"
                 value={filters.paymentStatus}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, paymentStatus: event.target.value as FiltersState['paymentStatus'] }))}
+                onChange={(event) => handleFilterChange('paymentStatus', event.target.value as FiltersState['paymentStatus'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-violet-500 lg:min-w-[160px]"
               >
                 <option value="all">All Payments</option>
@@ -817,7 +724,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by delivery status"
                 value={filters.deliveryStatus}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, deliveryStatus: event.target.value as FiltersState['deliveryStatus'] }))}
+                onChange={(event) => handleFilterChange('deliveryStatus', event.target.value as FiltersState['deliveryStatus'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-violet-500 lg:min-w-[160px]"
               >
                 <option value="all">All Deliveries</option>
@@ -848,7 +755,7 @@ export default function OrdersPage(): JSX.Element {
                 onClick={() => {
                   setFilters(DEFAULT_FILTERS);
                   setSearchInput('');
-                  setPagination((currentPagination) => ({ ...currentPagination, page: 1 }));
+                  setCurrentPage(1);
                 }}
                 className="inline-flex flex-1 lg:flex-none items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 whitespace-nowrap"
               >
@@ -865,7 +772,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by channel"
                 value={filters.channel}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, channel: event.target.value as FiltersState['channel'] }))}
+                onChange={(event) => handleFilterChange('channel', event.target.value as FiltersState['channel'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100"
               >
                 <option value="all">All channels</option>
@@ -879,7 +786,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by fulfillment"
                 value={filters.fulfillment}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, fulfillment: event.target.value as FiltersState['fulfillment'] }))}
+                onChange={(event) => handleFilterChange('fulfillment', event.target.value as FiltersState['fulfillment'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100"
               >
                 <option value="all">All fulfillment</option>
@@ -893,7 +800,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by priority"
                 value={filters.priority}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, priority: event.target.value as FiltersState['priority'] }))}
+                onChange={(event) => handleFilterChange('priority', event.target.value as FiltersState['priority'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100"
               >
                 <option value="all">All priorities</option>
@@ -907,7 +814,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by return status"
                 value={filters.returnStatus}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, returnStatus: event.target.value as FiltersState['returnStatus'] }))}
+                onChange={(event) => handleFilterChange('returnStatus', event.target.value as FiltersState['returnStatus'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100"
               >
                 <option value="all">All return states</option>
@@ -923,7 +830,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by payment type"
                 value={filters.paymentType}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, paymentType: event.target.value as FiltersState['paymentType'] }))}
+                onChange={(event) => handleFilterChange('paymentType', event.target.value as FiltersState['paymentType'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100"
               >
                 <option value="all">All payment types</option>
@@ -935,7 +842,7 @@ export default function OrdersPage(): JSX.Element {
               <input
                 type="text"
                 value={filters.deliveryPartner}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, deliveryPartner: event.target.value }))}
+                onChange={(event) => handleFilterChange('deliveryPartner', event.target.value)}
                 placeholder="Delivery partner"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-slate-400"
               />
@@ -944,7 +851,7 @@ export default function OrdersPage(): JSX.Element {
               <input
                 type="text"
                 value={filters.region}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, region: event.target.value }))}
+                onChange={(event) => handleFilterChange('region', event.target.value)}
                 placeholder="Region or city"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-slate-400"
               />
@@ -954,7 +861,7 @@ export default function OrdersPage(): JSX.Element {
               <select
                 title="Filter by date range"
                 value={filters.dateRange}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, dateRange: event.target.value as FiltersState['dateRange'] }))}
+                onChange={(event) => handleFilterChange('dateRange', event.target.value as FiltersState['dateRange'])}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100"
               >
                 <option value="all">All dates</option>
@@ -969,13 +876,13 @@ export default function OrdersPage(): JSX.Element {
                 <input
                   type="date"
                   value={filters.dateFrom}
-                  onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, dateFrom: event.target.value }))}
+                  onChange={(event) => handleFilterChange('dateFrom', event.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none transition focus:border-slate-400"
                 />
                 <input
                   type="date"
                   value={filters.dateTo}
-                  onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, dateTo: event.target.value }))}
+                  onChange={(event) => handleFilterChange('dateTo', event.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none transition focus:border-slate-400"
                 />
               </div>
@@ -984,14 +891,14 @@ export default function OrdersPage(): JSX.Element {
               <input
                 type="number"
                 value={filters.minValue}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, minValue: event.target.value }))}
+                onChange={(event) => handleFilterChange('minValue', event.target.value)}
                 placeholder="Min value"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none transition focus:border-slate-400"
               />
               <input
                 type="number"
                 value={filters.maxValue}
-                onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, maxValue: event.target.value }))}
+                onChange={(event) => handleFilterChange('maxValue', event.target.value)}
                 placeholder="Max value"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none transition focus:border-slate-400"
               />
@@ -1220,22 +1127,22 @@ export default function OrdersPage(): JSX.Element {
 
       <div className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <p className="text-sm text-slate-500">
-          Page <span className="font-semibold text-slate-900">{pagination.page}</span> of{' '}
+          Page <span className="font-semibold text-slate-900">{currentPage}</span> of{' '}
           <span className="font-semibold text-slate-900">{pagination.totalPages}</span> • {pagination.total} orders total
         </p>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={pagination.page <= 1 || loading}
-            onClick={() => setPagination((currentPagination) => ({ ...currentPagination, page: Math.max(1, currentPagination.page - 1) }))}
+            disabled={currentPage <= 1 || loading}
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Previous
           </button>
           <button
             type="button"
-            disabled={pagination.page >= pagination.totalPages || loading}
-            onClick={() => setPagination((currentPagination) => ({ ...currentPagination, page: currentPagination.page + 1 }))}
+            disabled={currentPage >= pagination.totalPages || loading}
+            onClick={() => setCurrentPage((p) => p + 1)}
             className="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Next

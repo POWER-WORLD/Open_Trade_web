@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft as FiArrowLeft,
@@ -603,6 +604,10 @@ export default function OrderDetailsPage(): JSX.Element {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <Helmet>
+        <title>{order ? `Order Details #${order.id.slice(-8).toUpperCase()}` : 'Order Details'} | OpenedTrade Seller Operations</title>
+        <meta name="description" content="View comprehensive order details including customer details, logistics parameters, shipping address, invoice documents, return workflow, and settlement summary." />
+      </Helmet>
       <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
         <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">

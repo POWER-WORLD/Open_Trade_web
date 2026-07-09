@@ -101,6 +101,141 @@ export async function getInternalOrdersController(
       );
     }
 
+    // Server-side support for advanced filters to resolve client double-filtering bug
+    const normalizeTextVal = (v: any) => String(v || '').trim().toLowerCase();
+
+    const {
+      paymentStatus,
+      paymentType,
+      deliveryStatus,
+      fulfillment,
+      channel,
+      priority,
+      returnStatus,
+      deliveryPartner,
+      region,
+      dateRange,
+      dateFrom,
+      dateTo,
+      minValue,
+      maxValue,
+    } = req.query;
+
+    if (paymentStatus && paymentStatus !== 'all') {
+      filteredOrders = filteredOrders.filter(
+        (o) => normalizeTextVal(o.paymentStatus) === normalizeTextVal(paymentStatus),
+      );
+    }
+
+    if (paymentType && paymentType !== 'all') {
+      filteredOrders = filteredOrders.filter((o) => {
+        const type = normalizeTextVal(o.paymentMethod).includes('cod') ? 'cod' : 'prepaid';
+        return type === normalizeTextVal(paymentType);
+      });
+    }
+
+    if (deliveryStatus && deliveryStatus !== 'all') {
+      filteredOrders = filteredOrders.filter(
+        (o) => normalizeTextVal(o.deliveryStatus) === normalizeTextVal(deliveryStatus),
+      );
+    }
+
+    if (fulfillment && fulfillment !== 'all') {
+      filteredOrders = filteredOrders.filter((o: any) => {
+        const type = o.shippingProvider ? 'platform' : 'merchant';
+        return type === normalizeTextVal(fulfillment);
+      });
+    }
+
+    if (channel && channel !== 'all') {
+      filteredOrders = filteredOrders.filter((o: any) => {
+        const method = normalizeTextVal(o.paymentMethod);
+        const chan = method.includes('wholesale') ? 'wholesale' : method.includes('marketplace') ? 'marketplace' : 'direct';
+        return chan === normalizeTextVal(channel);
+      });
+    }
+
+    if (priority && priority !== 'all') {
+      filteredOrders = filteredOrders.filter((o: any) => {
+        const oStatus = normalizeTextVal(o.status);
+        const oDeliveryStatus = normalizeTextVal(o.deliveryStatus);
+        let prio = 'standard';
+        if (['delayed', 'failed'].includes(oDeliveryStatus) || ['cancelled', 'returned', 'refunded'].includes(oStatus)) {
+          prio = 'critical';
+        } else if (['out_for_delivery', 'shipped', 'pickup_requested'].includes(oStatus) || oDeliveryStatus === 'near_destination') {
+          prio = 'express';
+        }
+        return prio === normalizeTextVal(priority);
+      });
+    }
+
+    if (returnStatus && returnStatus !== 'all') {
+      filteredOrders = filteredOrders.filter((o: any) => {
+        const normalizedRet = normalizeTextVal(o.returnStatus).replace(/\s+/g, '_');
+        const retStatus = (!normalizedRet || normalizedRet === 'none' || normalizedRet === 'na' || normalizedRet === 'not_applicable') ? 'none' : normalizedRet;
+        return retStatus === normalizeTextVal(returnStatus);
+      });
+    }
+
+    if (deliveryPartner) {
+      const partner = String(deliveryPartner).toLowerCase();
+      filteredOrders = filteredOrders.filter(
+        (o: any) => o.shippingProvider && String(o.shippingProvider).toLowerCase().includes(partner),
+      );
+    }
+
+    if (region) {
+      const reg = String(region).toLowerCase();
+      filteredOrders = filteredOrders.filter((o) => {
+        if (!o.address || typeof o.address !== 'object') return false;
+        const addr = o.address as Record<string, unknown>;
+        const regionStr = String(addr.region ?? addr.state ?? addr.city ?? addr.country ?? '').toLowerCase();
+        return regionStr.includes(reg);
+      });
+    }
+
+    if (dateRange && dateRange !== 'all') {
+      const now = new Date();
+      let rangeFrom: Date | null = null;
+      let rangeTo: Date | null = null;
+
+      if (dateRange === '7d') {
+        rangeTo = now;
+        rangeFrom = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (dateRange === '30d') {
+        rangeTo = now;
+        rangeFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      } else if (dateRange === '90d') {
+        rangeTo = now;
+        rangeFrom = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      } else if (dateRange === 'custom') {
+        rangeFrom = dateFrom ? new Date(String(dateFrom)) : null;
+        rangeTo = dateTo ? new Date(String(dateTo)) : null;
+      }
+
+      if (rangeFrom || rangeTo) {
+        filteredOrders = filteredOrders.filter((o) => {
+          const created = new Date(o.createdAt);
+          if (Number.isNaN(created.getTime())) return false;
+          return (!rangeFrom || created >= rangeFrom) && (!rangeTo || created <= rangeTo);
+        });
+      }
+    }
+
+    if (minValue) {
+      const minVal = Number(minValue);
+      if (Number.isFinite(minVal)) {
+        filteredOrders = filteredOrders.filter((o) => Number(o.totalAmount) >= minVal);
+      }
+    }
+
+    if (maxValue) {
+      const maxVal = Number(maxValue);
+      if (Number.isFinite(maxVal)) {
+        filteredOrders = filteredOrders.filter((o) => Number(o.totalAmount) <= maxVal);
+      }
+    }
+
     const pageNum = parseInt(String(page), 10) || 1;
     const limitNum = parseInt(String(limit), 10) || 10;
     const offset = (pageNum - 1) * limitNum;
@@ -116,6 +251,43 @@ export async function getInternalOrdersController(
         totalPages: Math.ceil(filteredOrders.length / limitNum) || 1,
       },
       stats,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getInternalOrderByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const orderId = String(req.params.orderId);
+
+    const order = await prisma.order.findUnique({
+      where: { orderId },
+      include: {
+        items: true,
+      },
+    });
+
+    if (!order) {
+      throw new AppError(404, 'Order not found.');
+    }
+
+    const orderData = {
+      ...order,
+      totalAmount: Number(order.totalAmount),
+      items: order.items.map((i) => ({
+        ...i,
+        price: Number(i.price),
+        totalPrice: Number(i.totalPrice),
+      })),
+    };
+
+    sendSuccess(res, 200, 'Internal order fetched.', {
+      order: orderData,
     });
   } catch (error) {
     next(error);
@@ -282,6 +454,33 @@ export async function patchInternalBookingStatusController(
       booking: {
         ...updated,
         price: Number(updated.price),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getInternalBookingByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const bookingId = String(req.params.bookingId);
+
+    const booking = await prisma.booking.findUnique({
+      where: { bookingId },
+    });
+
+    if (!booking) {
+      throw new AppError(404, 'Booking not found.');
+    }
+
+    sendSuccess(res, 200, 'Internal booking fetched.', {
+      booking: {
+        ...booking,
+        price: Number(booking.price),
       },
     });
   } catch (error) {

@@ -23,11 +23,7 @@ export const bookingService = {
   },
 
   getBookingById: async ({ token, bookingId }) => {
-    const response = await apiRequest("/api/seller/bookings", { method: "GET", token });
-    const bookings = response?.data?.bookings || [];
-    const booking = bookings.find(b => String(b.booking_id) === String(bookingId));
-    if (!booking) throw new Error("Booking not found");
-    return { data: { booking } };
+    return apiRequest(`/api/seller/bookings/${bookingId}`, { method: "GET", token });
   },
 
   updateBookingStatus: async ({ token, bookingId, status }) => {

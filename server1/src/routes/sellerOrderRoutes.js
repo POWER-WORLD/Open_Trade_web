@@ -12,14 +12,14 @@ const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
-    const { status, search, page = 1, limit = 10 } = req.query;
+    const queryParams = new URLSearchParams();
+    queryParams.set('sellerId', sellerId);
 
-    const queryParams = new URLSearchParams({
-      sellerId,
-      status: status || 'all',
-      search: search || '',
-      page: page.toString(),
-      limit: limit.toString()
+    // Forward all parameters from the client query string
+    Object.entries(req.query).forEach(([key, val]) => {
+      if (val !== undefined && val !== null) {
+        queryParams.set(key, String(val));
+      }
     });
 
     const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders?${queryParams.toString()}`;
@@ -45,6 +45,48 @@ router.get('/', requireAuth, async (req, res, next) => {
       data: resData.data
     });
 
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/seller/orders/:id
+router.get('/:id', requireAuth, async (req, res, next) => {
+  try {
+    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const { id } = req.params;
+
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders/${id}`;
+
+    const response = await fetch(url, {
+      headers: {
+        'x-internal-service-key': authConfig.internalServiceKeys.seller
+      }
+    });
+
+    if (response.status === 404) {
+      return res.status(404).json({ status: 'error', message: 'Order not found' });
+    }
+
+    if (!response.ok) {
+      const errText = await response.text();
+      return res.status(response.status).json({
+        status: 'error',
+        message: `Failed to fetch order from buyer backend: ${errText}`
+      });
+    }
+
+    const resData = await response.json();
+
+    // Security validation: verify order belongs to this seller
+    if (resData.data?.order?.sellerId !== sellerId) {
+      return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
+    }
+
+    res.json({
+      status: 'success',
+      data: resData.data
+    });
   } catch (error) {
     next(error);
   }

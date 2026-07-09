@@ -3,8 +3,10 @@ import { authConfig } from '../../config/auth.config';
 import { AppError } from '../../utils/appError';
 import {
   getInternalOrdersController,
+  getInternalOrderByIdController,
   patchInternalOrderStatusController,
   getInternalBookingsController,
+  getInternalBookingByIdController,
   patchInternalBookingStatusController,
   getInternalFinancialsController,
   getInternalBuyersController,
@@ -35,10 +37,12 @@ internalRouter.get('/stats', getInternalStatsController);
 
 // Orders internal endpoints
 internalRouter.get('/orders', getInternalOrdersController);
+internalRouter.get('/orders/:orderId', getInternalOrderByIdController);
 internalRouter.patch('/orders/:orderId/status', patchInternalOrderStatusController);
 
 // Bookings internal endpoints
 internalRouter.get('/bookings', getInternalBookingsController);
+internalRouter.get('/bookings/:bookingId', getInternalBookingByIdController);
 internalRouter.patch('/bookings/:bookingId/status', patchInternalBookingStatusController);
 
 // Financials/Ledger internal endpoints

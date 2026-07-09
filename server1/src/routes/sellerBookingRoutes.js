@@ -53,14 +53,14 @@ router.get('/', requireAuth, async (req, res, next) => {
       return res.status(401).json({ status: 'error', message: 'Unauthorized: seller identity missing' });
     }
 
-    const { status, search, page = 1, limit = 10 } = req.query;
+    const queryParams = new URLSearchParams();
+    queryParams.set('sellerIdentifiers', sellerIdentifiers.join(','));
 
-    const queryParams = new URLSearchParams({
-      sellerIdentifiers: sellerIdentifiers.join(','),
-      status: status || 'all',
-      search: search || '',
-      page: page.toString(),
-      limit: limit.toString()
+    // Forward all parameters from the client query string
+    Object.entries(req.query).forEach(([key, val]) => {
+      if (val !== undefined && val !== null) {
+        queryParams.set(key, String(val));
+      }
     });
 
     const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/bookings?${queryParams.toString()}`;
@@ -86,6 +86,53 @@ router.get('/', requireAuth, async (req, res, next) => {
       data: resData.data
     });
 
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/seller/bookings/:id
+router.get('/:id', requireAuth, async (req, res, next) => {
+  try {
+    const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
+
+    if (sellerIdentifiers.length === 0) {
+      return res.status(401).json({ status: 'error', message: 'Unauthorized: seller identity missing' });
+    }
+
+    const { id } = req.params;
+
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/bookings/${id}`;
+
+    const response = await fetch(url, {
+      headers: {
+        'x-internal-service-key': authConfig.internalServiceKeys.seller
+      }
+    });
+
+    if (response.status === 404) {
+      return res.status(404).json({ status: 'error', message: 'Booking not found' });
+    }
+
+    if (!response.ok) {
+      const errText = await response.text();
+      return res.status(response.status).json({
+        status: 'error',
+        message: `Failed to fetch booking from buyer backend: ${errText}`
+      });
+    }
+
+    const resData = await response.json();
+
+    // Security validation: verify booking belongs to this seller
+    if (!sellerIdentifiers.includes(resData.data?.booking?.providerId)) {
+      return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this booking' });
+    }
+
+    res.json({
+      status: 'success',
+      data: resData.data
+    });
   } catch (error) {
     next(error);
   }

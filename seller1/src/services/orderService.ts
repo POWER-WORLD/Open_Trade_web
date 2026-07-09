@@ -55,11 +55,7 @@ export const orderService = {
   },
 
   getOrderById: async ({ token, orderId }) => {
-    const response = await apiRequest("/api/seller/orders", { method: "GET", token });
-    const orders = response?.data?.orders || [];
-    const order = orders.find(o => String(o.order_id) === String(orderId));
-    if (!order) throw new Error("Order not found");
-    return { data: { order } };
+    return apiRequest(`/api/seller/orders/${orderId}`, { method: "GET", token });
   },
 
   updateOrderStatus: async ({ token, orderId, status }) => {
