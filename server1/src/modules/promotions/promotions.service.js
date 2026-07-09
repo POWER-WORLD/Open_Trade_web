@@ -2,6 +2,7 @@ import { Coupon } from '../../models/mongo/coupon.model.js';
 import { Offer } from '../../models/mongo/offer.model.js';
 import { AppError } from '../../shared/base/AppError.js';
 import { createCouponId, createOfferId } from '../../shared/utils/idGenerator.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 export class PromotionsService {
   // ==========================================
@@ -59,9 +60,10 @@ export class PromotionsService {
     }
 
     if (filters.search) {
+      const escaped = escapeRegex(filters.search);
       query.$or = [
-        { code: { $regex: filters.search, $options: 'i' } },
-        { description: { $regex: filters.search, $options: 'i' } }
+        { code: { $regex: escaped, $options: 'i' } },
+        { description: { $regex: escaped, $options: 'i' } }
       ];
     }
 
@@ -203,9 +205,10 @@ export class PromotionsService {
     }
 
     if (filters.search) {
+      const escaped = escapeRegex(filters.search);
       query.$or = [
-        { title: { $regex: filters.search, $options: 'i' } },
-        { description: { $regex: filters.search, $options: 'i' } }
+        { title: { $regex: escaped, $options: 'i' } },
+        { description: { $regex: escaped, $options: 'i' } }
       ];
     }
 

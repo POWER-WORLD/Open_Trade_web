@@ -2,6 +2,7 @@ import { ShippingSetting } from '../../models/mongo/shippingSetting.model.js';
 import { DeliveryPartner } from '../../models/mongo/deliveryPartner.model.js';
 import { Shipment } from '../../models/mongo/shipment.model.js';
 import { ReturnRequest } from '../../models/mongo/returnRequest.model.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 export class ShippingService {
   // ==========================================
@@ -88,10 +89,11 @@ export class ShippingService {
       query.status = status;
     }
     if (search) {
+      const escaped = escapeRegex(search);
       query.$or = [
-        { tracking_number: { $regex: search, $options: 'i' } },
-        { order_id: { $regex: search, $options: 'i' } },
-        { shipment_id: { $regex: search, $options: 'i' } }
+        { tracking_number: { $regex: escaped, $options: 'i' } },
+        { order_id: { $regex: escaped, $options: 'i' } },
+        { shipment_id: { $regex: escaped, $options: 'i' } }
       ];
     }
 

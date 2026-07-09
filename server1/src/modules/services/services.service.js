@@ -4,6 +4,7 @@ import { Service } from './services.model.js';
 import { PricePoliciesManagement } from '../pricePoliciesManagement/pricePoliciesManagement.model.js';
 import { createServiceId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 const buildIdentifierFilter = (serviceId) => {
   if (mongoose.Types.ObjectId.isValid(serviceId)) {
@@ -161,11 +162,12 @@ export class ServicesService {
     if (filters?.subcategory) andFilters.push({ subcategory: filters.subcategory });
 
     if (filters?.search) {
+      const escaped = escapeRegex(filters.search);
       andFilters.push({
         $or: [
-          { service_id: { $regex: filters.search, $options: 'i' } },
-          { serviceName: { $regex: filters.search, $options: 'i' } },
-          { description: { $regex: filters.search, $options: 'i' } }
+          { service_id: { $regex: escaped, $options: 'i' } },
+          { serviceName: { $regex: escaped, $options: 'i' } },
+          { description: { $regex: escaped, $options: 'i' } }
         ]
       });
     }

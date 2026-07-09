@@ -3,6 +3,7 @@ import { AppError } from '../../shared/base/AppError.js';
 import { Service } from '../services/services.model.js';
 import { PricePoliciesManagement } from './pricePoliciesManagement.model.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 const toNumber = (value, fallback = 0) => {
   const next = Number(value);
@@ -115,10 +116,11 @@ export class PricePoliciesManagementService {
 
     const serviceQuery = { shopId };
     if (search) {
+      const escaped = escapeRegex(search);
       serviceQuery.$or = [
-        { service_id: { $regex: search, $options: 'i' } },
-        { serviceName: { $regex: search, $options: 'i' } },
-        { category: { $regex: search, $options: 'i' } }
+        { service_id: { $regex: escaped, $options: 'i' } },
+        { serviceName: { $regex: escaped, $options: 'i' } },
+        { category: { $regex: escaped, $options: 'i' } }
       ];
     }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useAuth } from '@/contexts/AuthContext';
 import { dashboardService } from '@/services/dashboardService';
@@ -22,7 +22,8 @@ const DashboardStatsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<any>(null);
 
-  const fetchStats = async (showToast = false) => {
+  const fetchStats = useCallback(async (showToast = false) => {
+    if (!token) return;
     try {
       setLoading(true);
       const res = await dashboardService.getDashboardStats({ token });
@@ -40,13 +41,11 @@ const DashboardStatsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
-    if (token) {
-      fetchStats();
-    }
-  }, [token]);
+    fetchStats();
+  }, [fetchStats]);
 
   // 1. Render Rating Stars
   const renderStars = (rating: number) => {
@@ -83,26 +82,32 @@ const DashboardStatsPage: React.FC = () => {
   const shopName = stats?.shopName || currentUser?.spaceName || 'My Shop';
 
   // Calculate star ratings percentages
-  const reviewSummary = stats?.reviews || {};
-  const totalReviews = reviewSummary.totalReviews || 0;
-  const ratingDistribution = reviewSummary.ratingDistribution || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-  
-  const ratingDetails = [5, 4, 3, 2, 1].map((starsNum) => {
-    const count = ratingDistribution[String(starsNum)] || 0;
-    const percentage = totalReviews ? Math.round((count / totalReviews) * 100) : 0;
-    return { starsNum, count, percentage };
-  });
+  const { reviewSummary, totalReviews, ratingDetails } = useMemo(() => {
+    const summary = stats?.reviews || {};
+    const total = summary.totalReviews || 0;
+    const distribution = summary.ratingDistribution || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    const details = [5, 4, 3, 2, 1].map((starsNum) => {
+      const count = distribution[String(starsNum)] || 0;
+      const percentage = total ? Math.round((count / total) * 100) : 0;
+      return { starsNum, count, percentage };
+    });
+    return { reviewSummary: summary, totalReviews: total, ratingDetails: details };
+  }, [stats?.reviews]);
 
   // Calculate gross debit values
-  const grossEarnings = stats?.financials?.totalEarnings || 0;
-  const netBalance = stats?.financials?.availableBalance || 0;
-  const pendingHold = stats?.financials?.pendingClearance || 0;
-  const totalDebits = Math.max(0, grossEarnings - netBalance - pendingHold);
+  const { grossEarnings, netBalance, pendingHold, totalDebits } = useMemo(() => {
+    const gross = stats?.financials?.totalEarnings || 0;
+    const net = stats?.financials?.availableBalance || 0;
+    const pending = stats?.financials?.pendingClearance || 0;
+    const debits = Math.max(0, gross - net - pending);
+    return { grossEarnings: gross, netBalance: net, pendingHold: pending, totalDebits: debits };
+  }, [stats?.financials]);
 
   return (
     <>
       <Helmet>
         <title>Quick Stats & Metrics - Seller Dashboard</title>
+        <meta name="description" content="View detailed KPI summaries, transaction reports, wallet statements, and customer ratings for your openedtrade seller shop." />
       </Helmet>
 
       <div className="space-y-6 pb-12 animate-in fade-in duration-500">
@@ -229,7 +234,7 @@ const DashboardStatsPage: React.FC = () => {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
                   {/* Average score column */}
-                  <div className="text-center space-y-2 border-slate-100 md:border-r pr-6 py-4">
+                  <div className="text-center space-y-2 border-slate-100 border-b md:border-b-0 md:border-r pb-6 md:pb-0 md:pr-6 py-4">
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Average Trust Score</span>
                     <h2 className="text-6xl font-black text-slate-800 leading-none">
                       {reviewSummary.averageRating ? reviewSummary.averageRating.toFixed(1) : '0.0'}

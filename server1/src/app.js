@@ -72,22 +72,33 @@ app.use(morgan('dev'));
 // Database connection and schema initialization middleware for Vercel/serverless environments
 let dbConnected = false;
 let schemaInitialized = false;
+let dbConnectPromise = null;
 
 export const setDbConnectedState = (connected, schemaInit) => {
   dbConnected = connected;
   schemaInitialized = schemaInit;
 };
 
+const initializeDatabases = async () => {
+  await connectMongo();
+  await testPostgresConnection();
+  if (!schemaInitialized) {
+    await initializeSchema();
+    schemaInitialized = true;
+  }
+  dbConnected = true;
+};
+
 app.use(async (req, res, next) => {
   if (!dbConnected) {
+    if (!dbConnectPromise) {
+      dbConnectPromise = initializeDatabases().catch((error) => {
+        dbConnectPromise = null; // Reset promise to allow retries on subsequent requests
+        throw error;
+      });
+    }
     try {
-      await connectMongo();
-      await testPostgresConnection();
-      if (!schemaInitialized) {
-        await initializeSchema();
-        schemaInitialized = true;
-      }
-      dbConnected = true;
+      await dbConnectPromise;
     } catch (error) {
       console.error('Failed to initialize database connections in middleware:', error);
       return next(error);

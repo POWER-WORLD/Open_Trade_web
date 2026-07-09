@@ -4,6 +4,7 @@ import { Product } from './product.model.js';
 import { PriceInventoryManagement } from '../priceInventoryManagement/priceInventoryManagement.model.js';
 import { createProductId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
 
@@ -250,11 +251,12 @@ export class ProductService {
     }
 
     if (filters?.search) {
+      const escaped = escapeRegex(filters.search);
       andFilters.push({
         $or: [
-          { product_id: { $regex: filters.search, $options: 'i' } },
-          { productName: { $regex: filters.search, $options: 'i' } },
-          { description: { $regex: filters.search, $options: 'i' } }
+          { product_id: { $regex: escaped, $options: 'i' } },
+          { productName: { $regex: escaped, $options: 'i' } },
+          { description: { $regex: escaped, $options: 'i' } }
         ]
       });
     }

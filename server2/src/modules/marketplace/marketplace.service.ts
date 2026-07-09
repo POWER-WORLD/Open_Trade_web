@@ -268,23 +268,31 @@ async function getReviewsSummary(entityType: string, entityId: string): Promise<
     if (!db) {
       return { averageRating: 0, totalReviews: 0 };
     }
-    const reviews = await db.collection('reviews_&_ratings').find({
-      targetType: entityType,
-      targetId: entityId,
-      status: 'published'
-    }).project({ rating: 1 }).toArray();
+    const aggregationResult = await db.collection('reviews_&_ratings').aggregate([
+      {
+        $match: {
+          targetType: entityType,
+          targetId: entityId,
+          status: 'published'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          averageRating: { $avg: { $toDouble: '$rating' } },
+          totalReviews: { $sum: 1 }
+        }
+      }
+    ]).toArray();
 
-    if (reviews.length === 0) {
+    if (!aggregationResult || aggregationResult.length === 0) {
       return { averageRating: 0, totalReviews: 0 };
     }
 
-    let sum = 0;
-    for (const r of reviews) {
-      sum += Number(r.rating) || 0;
-    }
+    const { averageRating, totalReviews } = aggregationResult[0] as any;
     return {
-      averageRating: Number((sum / reviews.length).toFixed(2)),
-      totalReviews: reviews.length
+      averageRating: Number((averageRating || 0).toFixed(2)),
+      totalReviews: totalReviews || 0
     };
   } catch (error: any) {
     logger.error(error, `Failed to aggregate reviews for ${entityType} ${entityId}`);

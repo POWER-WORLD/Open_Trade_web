@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { createReviewId } from '../../shared/utils/idGenerator.js';
 import { ReviewsRatings } from './reviewsRatings.model.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 const ALLOWED_TARGET_TYPES = ['shop', 'product', 'service', 'provider'];
 const ALLOWED_STATUSES = ['published', 'hidden', 'flagged'];
@@ -121,7 +122,7 @@ export class ReviewsRatingsService {
     const status = normalizeText(filters.status).toLowerCase();
     const targetId = normalizeText(filters.targetId);
     const search = normalizeText(filters.search);
-    const rating = toSafeInteger(filters.rating, 0);
+    const rating = toSafeNumber(filters.rating, 0);
     const hasResponse = toBoolean(filters.hasResponse);
 
     const page = Math.max(1, toSafeInteger(filters.page, 1));
@@ -160,15 +161,16 @@ export class ReviewsRatingsService {
     }
 
     if (search) {
+      const escaped = escapeRegex(search);
       andFilters.push({
         $or: [
-          { review_id: { $regex: search, $options: 'i' } },
-          { targetId: { $regex: search, $options: 'i' } },
-          { targetName: { $regex: search, $options: 'i' } },
-          { reviewerName: { $regex: search, $options: 'i' } },
-          { title: { $regex: search, $options: 'i' } },
-          { comment: { $regex: search, $options: 'i' } },
-          { 'response.text': { $regex: search, $options: 'i' } }
+          { review_id: { $regex: escaped, $options: 'i' } },
+          { targetId: { $regex: escaped, $options: 'i' } },
+          { targetName: { $regex: escaped, $options: 'i' } },
+          { reviewerName: { $regex: escaped, $options: 'i' } },
+          { title: { $regex: escaped, $options: 'i' } },
+          { comment: { $regex: escaped, $options: 'i' } },
+          { 'response.text': { $regex: escaped, $options: 'i' } }
         ]
       });
     }

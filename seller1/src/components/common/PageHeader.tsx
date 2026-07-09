@@ -30,19 +30,24 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   const renderBreadcrumbs = () => {
     if (!breadcrumbs || breadcrumbs.length === 0) return null;
     return (
-      <nav className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500 mb-2">
-        {breadcrumbs.map((crumb, idx) => (
-          <React.Fragment key={idx}>
-            {idx > 0 && <span className="text-slate-400">/</span>}
-            {crumb.href ? (
-              <Link to={crumb.href} className="hover:text-blue-600 transition-colors">
-                {crumb.label}
-              </Link>
-            ) : (
-              <span className="text-slate-700">{crumb.label}</span>
-            )}
-          </React.Fragment>
-        ))}
+      <nav aria-label="Breadcrumb" className="mb-2">
+        <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500">
+          {breadcrumbs.map((crumb, idx) => {
+            const isLast = idx === breadcrumbs.length - 1;
+            return (
+              <li key={idx} className="flex items-center gap-1.5" aria-current={isLast ? 'page' : undefined}>
+                {idx > 0 && <span className="text-slate-400" aria-hidden="true">/</span>}
+                {crumb.href ? (
+                  <Link to={crumb.href} className="hover:text-blue-600 transition-colors">
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span className="text-slate-700">{crumb.label}</span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       </nav>
     );
   };

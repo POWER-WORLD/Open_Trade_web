@@ -2,6 +2,7 @@ import { AppError } from '../../shared/base/AppError.js';
 import { Product } from '../product/product.model.js';
 import { PriceInventoryManagement } from './priceInventoryManagement.model.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 const toNumber = (value, fallback = 0) => {
   const next = Number(value);
@@ -90,9 +91,10 @@ export class PriceInventoryManagementService {
 
     const productQuery = { shopId };
     if (search) {
+      const escaped = escapeRegex(search);
       productQuery.$or = [
-        { product_id: { $regex: search, $options: 'i' } },
-        { productName: { $regex: search, $options: 'i' } }
+        { product_id: { $regex: escaped, $options: 'i' } },
+        { productName: { $regex: escaped, $options: 'i' } }
       ];
     }
 

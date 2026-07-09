@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { BuyerMessage, Conversation, CustomerInquiry, Notification } from './communication.model.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 const ALLOWED_MESSAGE_TYPES = new Set(['text', 'image', 'file', 'system']);
 const ALLOWED_INQUIRY_STATUSES = new Set(['open', 'in_progress', 'resolved', 'closed']);
@@ -941,9 +942,10 @@ export class CommunicationService {
 
     const search = normalizeText(filters.search);
     if (search) {
+      const escaped = escapeRegex(search);
       query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { body: { $regex: search, $options: 'i' } }
+        { title: { $regex: escaped, $options: 'i' } },
+        { body: { $regex: escaped, $options: 'i' } }
       ];
     }
 
@@ -1051,10 +1053,11 @@ export class CommunicationService {
 
     const search = normalizeText(filters.search);
     if (search) {
+      const escaped = escapeRegex(search);
       query.$or = [
-        { subject: { $regex: search, $options: 'i' } },
-        { message: { $regex: search, $options: 'i' } },
-        { customerId: { $regex: search, $options: 'i' } }
+        { subject: { $regex: escaped, $options: 'i' } },
+        { message: { $regex: escaped, $options: 'i' } },
+        { customerId: { $regex: escaped, $options: 'i' } }
       ];
     }
 

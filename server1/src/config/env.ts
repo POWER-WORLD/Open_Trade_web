@@ -82,6 +82,10 @@ if (!parsed.success) {
 
 export const rawEnv = parsed.data;
 
+if (rawEnv.JWT_SECRET === 'replace_with_long_random_secret') {
+  console.warn('⚠️ WARNING: Insecure placeholder value is being used for JWT_SECRET. Please configure a unique secret key.');
+}
+
 export const env = {
   port: rawEnv.PORT,
   nodeEnv: rawEnv.NODE_ENV,

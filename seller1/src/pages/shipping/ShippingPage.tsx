@@ -65,8 +65,10 @@ const ShippingPage: React.FC = () => {
     fetchSettings();
   }, [token]);
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveSettings = async (e?: React.FormEvent | React.MouseEvent) => {
+    if (e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
     if (!token) return;
     setSaving(true);
     try {

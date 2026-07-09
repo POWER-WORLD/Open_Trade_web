@@ -67,6 +67,8 @@ const DashboardOverviewPage: React.FC = () => {
   const rawChartData = stats?.financials?.chartData || [];
   
   const chartData = useMemo(() => {
+    if (!Array.isArray(rawChartData)) return [];
+
     if (dateRange === 'today') {
       const todayStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       const foundToday = rawChartData.find((d: any) => d.date === todayStr);
@@ -78,10 +80,24 @@ const DashboardOverviewPage: React.FC = () => {
         { date: '20:00', earnings: foundToday ? foundToday.earnings : 0, count: foundToday ? 1 : 0 },
       ];
     }
-    if (dateRange === '7days') {
-      return rawChartData.slice(-7);
+
+    const daysCount = dateRange === '7days' ? 7 : 30;
+    const result = [];
+    const now = new Date();
+
+    for (let i = daysCount - 1; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(now.getDate() - i);
+      const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      
+      const found = rawChartData.find((item: any) => item && item.date === dateStr);
+      result.push({
+        date: dateStr,
+        earnings: found ? (Number(found.earnings) || 0) : 0,
+        count: found ? (Number(found.count) || 0) : 0
+      });
     }
-    return rawChartData;
+    return result;
   }, [rawChartData, dateRange]);
 
   const statsSummary = useMemo(() => {
@@ -117,7 +133,7 @@ const DashboardOverviewPage: React.FC = () => {
         <title>Dashboard Overview - Seller Dashboard</title>
       </Helmet>
 
-      <div className="space-y-6 pb-12 animate-in fade-in duration-500">
+      <main className="space-y-6 pb-12 animate-in fade-in duration-500">
         
         {/* Unified Header */}
         <PageHeader
@@ -132,6 +148,7 @@ const DashboardOverviewPage: React.FC = () => {
           actions={
             <div className="flex items-center gap-2">
               <Button 
+                id="dashboard-refresh-btn"
                 variant="outline" 
                 size="icon" 
                 onClick={() => fetchStats(true)} 
@@ -140,9 +157,10 @@ const DashboardOverviewPage: React.FC = () => {
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </Button>
-              <div className="inline-flex rounded-xl bg-slate-200/60 p-1 border border-slate-300/40">
+              <nav aria-label="Dashboard Date Filter" className="inline-flex rounded-xl bg-slate-200/60 p-1 border border-slate-300/40">
                 {(['today', '7days', '30days'] as const).map((range) => (
                   <button
+                    id={`dashboard-range-btn-${range}`}
                     key={range}
                     onClick={() => setDateRange(range)}
                     className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
@@ -154,13 +172,13 @@ const DashboardOverviewPage: React.FC = () => {
                     {range === 'today' ? 'Today' : range === '7days' ? '7D' : '30D'}
                   </button>
                 ))}
-              </div>
+              </nav>
             </div>
           }
         />
 
         {/* Overview Visual Graph and catalog status */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <section aria-label="Performance and Catalog Insights" className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           
           {/* Performance chart card */}
           <Card className="lg:col-span-2 shadow-sm border-slate-200 bg-white rounded-3xl overflow-hidden relative">
@@ -173,6 +191,7 @@ const DashboardOverviewPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
                 <button
+                  id="dashboard-chart-revenue-btn"
                   onClick={() => setChartType('revenue')}
                   className={`px-3 py-1 rounded text-[11px] font-bold transition-all ${
                     chartType === 'revenue' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-550 hover:text-slate-700'
@@ -181,6 +200,7 @@ const DashboardOverviewPage: React.FC = () => {
                   Earnings
                 </button>
                 <button
+                  id="dashboard-chart-volume-btn"
                   onClick={() => setChartType('volume')}
                   className={`px-3 py-1 rounded text-[11px] font-bold transition-all ${
                     chartType === 'volume' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-550 hover:text-slate-700'
@@ -205,7 +225,7 @@ const DashboardOverviewPage: React.FC = () => {
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     {chartType === 'revenue' ? (
-                      <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                       <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                         <defs>
                           <linearGradient id="colorEarnings" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.2}/>
@@ -243,7 +263,7 @@ const DashboardOverviewPage: React.FC = () => {
           <Card className="shadow-sm border-slate-200 bg-white rounded-3xl overflow-hidden relative">
             <CardHeader className="pb-4 border-b border-slate-100 bg-slate-50/20 px-6 py-5">
               <CardTitle className="text-lg font-bold text-slate-850">Catalog Snapshot</CardTitle>
-              <span className="text-xs text-slate-550">Distribution of listed items</span>
+              <span className="text-xs text-slate-555">Distribution of listed items</span>
             </CardHeader>
             
             <CardContent className="p-6 space-y-6">
@@ -276,7 +296,7 @@ const DashboardOverviewPage: React.FC = () => {
                         />
                       </div>
                       
-                      <div className="flex justify-between text-xs font-bold text-slate-550">
+                      <div className="flex justify-between text-xs font-bold text-slate-555">
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-emerald-500 rounded-full" /> {stats?.products?.active || 0} Active</span>
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-slate-300 rounded-full" /> {stats?.products?.inactive || 0} Inactive</span>
                       </div>
@@ -312,7 +332,7 @@ const DashboardOverviewPage: React.FC = () => {
                         />
                       </div>
                       
-                      <div className="flex justify-between text-xs font-bold text-slate-550">
+                      <div className="flex justify-between text-xs font-bold text-slate-555">
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-teal-500 rounded-full" /> {stats?.services?.active || 0} Active</span>
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-slate-300 rounded-full" /> {stats?.services?.inactive || 0} Inactive</span>
                       </div>
@@ -335,10 +355,10 @@ const DashboardOverviewPage: React.FC = () => {
               )}
             </CardContent>
           </Card>
-        </div>
+        </section>
 
         {/* Recent lists */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section aria-label="Recent Customer Orders and Financial Activity" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           
           {/* Recent Orders or Bookings */}
           <Card className="shadow-sm border-slate-200 bg-white rounded-3xl overflow-hidden relative">
@@ -484,8 +504,8 @@ const DashboardOverviewPage: React.FC = () => {
               )}
             </CardContent>
           </Card>
-        </div>
-      </div>
+        </section>
+      </main>
     </>
   );
 };

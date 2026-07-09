@@ -1,6 +1,7 @@
 import { AppError } from '../../shared/base/AppError.js';
 import { Product } from '../product/product.model.js';
 import { SkuManagement } from './skuManagement.model.js';
+import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
 const normalizeText = (value) => String(value || '').trim();
 
@@ -41,9 +42,10 @@ export class SkuManagementService {
 
     const productQuery = { shopId };
     if (search) {
+      const escaped = escapeRegex(search);
       productQuery.$or = [
-        { product_id: { $regex: search, $options: 'i' } },
-        { productName: { $regex: search, $options: 'i' } }
+        { product_id: { $regex: escaped, $options: 'i' } },
+        { productName: { $regex: escaped, $options: 'i' } }
       ];
     }
 

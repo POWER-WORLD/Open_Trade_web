@@ -344,6 +344,7 @@ function addDays(value: string, days: number): string {
   return date.toISOString();
 }
 
+// Fixed relative paths to correct absolute import paths
 function normalizeAddress(address: RawOrder['address']): OrderAddress | null {
   if (!address || typeof address !== 'object') return null;
 
@@ -675,7 +676,7 @@ export default function OrderDetailsPage(): JSX.Element {
                 </div>
               </div>
               <select
-                className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 value={order.status}
                 disabled={order.status === 'delivered' || order.status === 'cancelled' || order.status === 'returned' || order.status === 'refunded' || statusSaving}
                 onChange={(event) => void handleStatusChange(event.target.value as OrderStatus)}

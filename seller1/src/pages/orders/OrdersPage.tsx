@@ -331,8 +331,6 @@ function resolveFulfillment(order: Order): string {
   return 'merchant';
 }
 
-
-
 function normalizeOrder(order: RawOrder): Order {
   const rawItems = Array.isArray(order.items) ? order.items : [];
 
@@ -860,7 +858,6 @@ export default function OrdersPage(): JSX.Element {
           </div>
         </div>
 
-
         {showAdvancedFilters && (
           <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative flex items-center">
@@ -953,7 +950,7 @@ export default function OrdersPage(): JSX.Element {
               />
             </div>
             <div className="relative flex items-center">
-              <CalendarCheck className="absolute left-3 z-10 h-4 w-4 text-slate-400" />
+              <CalendarCheck className="absolute left-3 z-10 h-4 w-4 text-slate-400 pointer-events-none" />
               <select
                 title="Filter by date range"
                 value={filters.dateRange}
@@ -1012,7 +1009,6 @@ export default function OrdersPage(): JSX.Element {
           <MetricCard label="Revenue" value={formatCurrency(stats.totalRevenue)} icon={XCircle} />
           <MetricCard label="Returns" value={stats.returnRequests} icon={XCircle} />
         </div>
-
 
       </div>
 
@@ -1188,32 +1184,31 @@ export default function OrdersPage(): JSX.Element {
                         </div>
                       </td>
                       <td className="px-4 py-4 align-top">
-  <div className="flex flex-col items-end gap-2.5">
-    {/* Status Select Element */}
-    <select
-      value={order.status}
-      disabled={mutatingOrderId === order.id}
-      onChange={(event) => void updateOrderStatus(order.id, event.target.value as OrderStatus)}
-      className="w-full max-w-[160px] rounded-xl border border-slate-200 bg-white px-3 py-[9px] text-sm text-slate-700 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-    >
-      {STATUS_OPTIONS.map((status) => (
-        <option key={status} value={status}>
-          {STATUS_META[status].label}
-        </option>
-      ))}
-    </select>
+                        <div className="flex flex-col items-end gap-2.5">
+                          {/* Status Select Element */}
+                          <select
+                            value={order.status}
+                            disabled={mutatingOrderId === order.id}
+                            onChange={(event) => void updateOrderStatus(order.id, event.target.value as OrderStatus)}
+                            className="w-full max-w-[160px] rounded-xl border border-slate-200 bg-white px-3 py-[9px] text-sm text-slate-700 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                          >
+                            {STATUS_OPTIONS.map((status) => (
+                              <option key={status} value={status}>
+                                {STATUS_META[status].label}
+                              </option>
+                            ))}
+                          </select>
 
-    {/* View Details Link Action Button */}
-    <Link
-      to={`/seller/orders/${order.id}`}
-      className="inline-flex w-full max-w-[160px] items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap"
-    >
-      <Eye className="h-4 w-4 shrink-0" />
-      <span>View details</span>
-    </Link>
-  </div>
-</td>
-
+                          {/* View Details Link Action Button */}
+                          <Link
+                            to={`/seller/orders/${order.id}`}
+                            className="inline-flex w-full max-w-[160px] items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap"
+                          >
+                            <Eye className="h-4 w-4 shrink-0" />
+                            <span>View details</span>
+                          </Link>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}

@@ -123,7 +123,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
 
     // Query 2.5: Time-series earnings (last 30 days daily)
     const chartPromise = pgPool.query(
-      `SELECT DATE_TRUNC('day', created_at) as date, SUM(amount) as amount
+      `SELECT DATE_TRUNC('day', created_at) as date, SUM(amount) as amount, COUNT(*) as txn_count
        FROM seller_transactions
        WHERE seller_id = $1 AND amount > 0 AND status = 'completed'
          AND created_at >= NOW() - INTERVAL '30 days'
@@ -132,7 +132,8 @@ router.get('/stats', requireAuth, async (req, res, next) => {
       [sellerId]
     ).then((res) => res.rows.map(row => ({
       date: new Date(row.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      earnings: parseFloat(row.amount || 0)
+      earnings: parseFloat(row.amount || 0),
+      count: parseInt(row.txn_count || 0, 10)
     })));
     queries.push(chartPromise);
 
