@@ -1,0 +1,242 @@
+import express from 'express';
+import { pgPool } from '../config/postgres.js';
+import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
+import { Product } from '../modules/product/product.model.js';
+import { Service } from '../modules/services/services.model.js';
+import { ReviewsSummary } from '../models/mongo/reviewsSummary.model.js';
+import { requireAuth } from '../modules/identity/index.js';
+import { urlsConfig } from '../config/urls.config.js';
+import { authConfig } from '../config/auth.config.js';
+
+const router = express.Router();
+
+const normalizeIdentifiers = (values = []) => {
+  const identifiers = values
+    .map((value) => (value == null ? '' : String(value).trim()))
+    .filter(Boolean);
+  return Array.from(new Set(identifiers));
+};
+
+const resolveSellerIdentifiers = async (auth = {}) => {
+  const baseIdentifiers = normalizeIdentifiers([auth.seller_id, auth.user_id, auth.shop_id]);
+
+  if (baseIdentifiers.length === 0) {
+    return [];
+  }
+
+  const shops = await SellerShop.find(
+    {
+      $or: [
+        { sellerId: { $in: baseIdentifiers } },
+        { shopId: { $in: baseIdentifiers } }
+      ]
+    },
+    { sellerId: 1, shopId: 1 }
+  )
+    .lean()
+    .exec();
+
+  const expandedIdentifiers = [
+    ...baseIdentifiers,
+    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId])
+  ];
+
+  return normalizeIdentifiers(expandedIdentifiers);
+};
+
+// GET /api/seller/dashboard/stats
+router.get('/stats', requireAuth, async (req, res, next) => {
+  try {
+    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
+
+    // 1. Fetch shop profile info to identify commercial type (goods/services/hybrid)
+    const shop = await SellerShop.findOne({
+      $or: [
+        { sellerId },
+        { shopId: req.auth.shop_id }
+      ]
+    }).lean().exec();
+
+    const shopId = shop ? shop.shopId : null;
+    const spaceType = shop ? shop.spaceType : 'goods';
+
+    // 2. Prepare parallel queries
+    const queries = [];
+
+    // Query 2.1: Products metrics (if applicable)
+    let productsPromise = Promise.resolve({ total: 0, active: 0, inactive: 0 });
+    if (shopId && (spaceType === 'goods' || spaceType === 'hybrid_seller')) {
+      productsPromise = Promise.all([
+        Product.countDocuments({ shopId }),
+        Product.countDocuments({ shopId, status: 'active' })
+      ]).then(([total, active]) => ({
+        total,
+        active,
+        inactive: total - active
+      }));
+    }
+    queries.push(productsPromise);
+
+    // Query 2.2: Services metrics (if applicable)
+    let servicesPromise = Promise.resolve({ total: 0, active: 0, inactive: 0 });
+    if (shopId && (spaceType === 'services' || spaceType === 'hybrid_seller')) {
+      servicesPromise = Promise.all([
+        Service.countDocuments({ shopId }),
+        Service.countDocuments({ shopId, status: 'active' })
+      ]).then(([total, active]) => ({
+        total,
+        active,
+        inactive: total - active
+      }));
+    }
+    queries.push(servicesPromise);
+
+    // Query 2.3: Reviews summary
+    let reviewsPromise = Promise.resolve({ averageRating: 0, totalReviews: 0, ratingDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
+    if (shopId) {
+      reviewsPromise = ReviewsSummary.findOne({ targetType: 'shop', shop_id: shopId })
+        .lean()
+        .exec()
+        .then((summary) => ({
+          averageRating: summary ? (summary.averageRating || 0) : 0,
+          totalReviews: summary ? (summary.totalReviews || 0) : 0,
+          ratingDistribution: summary ? (summary.ratingDistribution || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }) : { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+        }));
+    }
+    queries.push(reviewsPromise);
+
+    // Query 2.4: Postgres balance & earnings
+    const dbEarningsPromise = pgPool.query(
+      `SELECT SUM(amount) as total_earnings FROM seller_transactions
+       WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
+      [sellerId]
+    ).then((res) => parseFloat(res.rows[0]?.total_earnings || 0));
+    queries.push(dbEarningsPromise);
+
+    const dbDebitsPromise = pgPool.query(
+      `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
+       WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
+      [sellerId]
+    ).then((res) => parseFloat(res.rows[0]?.total_debits || 0));
+    queries.push(dbDebitsPromise);
+
+    // Query 2.5: Time-series earnings (last 30 days daily)
+    const chartPromise = pgPool.query(
+      `SELECT DATE_TRUNC('day', created_at) as date, SUM(amount) as amount
+       FROM seller_transactions
+       WHERE seller_id = $1 AND amount > 0 AND status = 'completed'
+         AND created_at >= NOW() - INTERVAL '30 days'
+       GROUP BY DATE_TRUNC('day', created_at)
+       ORDER BY date ASC`,
+      [sellerId]
+    ).then((res) => res.rows.map(row => ({
+      date: new Date(row.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      earnings: parseFloat(row.amount || 0)
+    })));
+    queries.push(chartPromise);
+
+    // Query 2.6: Recent financial ledger transactions
+    const recentTxnsPromise = pgPool.query(
+      `SELECT * FROM seller_transactions
+       WHERE seller_id = $1
+       ORDER BY created_at DESC LIMIT 5`,
+      [sellerId]
+    ).then((res) => res.rows);
+    queries.push(recentTxnsPromise);
+
+    // Query 2.7: Escrow/Pending clearance stats from buyer backend
+    let pendingClearancePromise = Promise.resolve(0);
+    if (sellerIdentifiers.length > 0) {
+      const queryParams = new URLSearchParams({
+        sellerIdentifiers: sellerIdentifiers.join(',')
+      });
+      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/financials?${queryParams.toString()}`;
+      pendingClearancePromise = fetch(url, {
+        headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
+      })
+        .then((res) => res.ok ? res.json() : null)
+        .then((json) => json ? (parseFloat(json.data.pendingOrders || 0) + parseFloat(json.data.pendingBookings || 0)) : 0)
+        .catch(() => 0);
+    }
+    queries.push(pendingClearancePromise);
+
+    // Query 2.8: Order stats & recent orders from buyer backend (if goods seller)
+    let ordersDataPromise = Promise.resolve({ stats: null, orders: [] });
+    if (spaceType === 'goods' || spaceType === 'hybrid_seller') {
+      const queryParams = new URLSearchParams({
+        sellerId,
+        page: '1',
+        limit: '5'
+      });
+      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders?${queryParams.toString()}`;
+      ordersDataPromise = fetch(url, {
+        headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
+      })
+        .then((res) => res.ok ? res.json() : null)
+        .then((json) => json ? { stats: json.data.stats, orders: json.data.orders } : { stats: null, orders: [] })
+        .catch(() => ({ stats: null, orders: [] }));
+    }
+    queries.push(ordersDataPromise);
+
+    // Query 2.9: Booking stats & recent bookings from buyer backend (if services seller)
+    let bookingsDataPromise = Promise.resolve({ stats: null, bookings: [] });
+    if (sellerIdentifiers.length > 0 && (spaceType === 'services' || spaceType === 'hybrid_seller')) {
+      const queryParams = new URLSearchParams({
+        sellerIdentifiers: sellerIdentifiers.join(','),
+        page: '1',
+        limit: '5'
+      });
+      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/bookings?${queryParams.toString()}`;
+      bookingsDataPromise = fetch(url, {
+        headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
+      })
+        .then((res) => res.ok ? res.json() : null)
+        .then((json) => json ? { stats: json.data.stats, bookings: json.data.bookings } : { stats: null, bookings: [] })
+        .catch(() => ({ stats: null, bookings: [] }));
+    }
+    queries.push(bookingsDataPromise);
+
+    // 3. Resolve all promises concurrently
+    const [
+      productsStats,
+      servicesStats,
+      reviewsStats,
+      totalEarnings,
+      totalDebits,
+      chartData,
+      recentTransactions,
+      pendingClearance,
+      ordersData,
+      bookingsData
+    ] = await Promise.all(queries);
+
+    const availableBalance = Math.max(0, totalEarnings - totalDebits);
+
+    // 4. Send combined dashboard payload
+    res.json({
+      status: 'success',
+      data: {
+        spaceType,
+        shopName: shop ? shop.spaceName : 'My Shop',
+        products: productsStats,
+        services: servicesStats,
+        reviews: reviewsStats,
+        financials: {
+          totalEarnings,
+          availableBalance,
+          pendingClearance,
+          chartData,
+          recentTransactions
+        },
+        orders: ordersData,
+        bookings: bookingsData
+      }
+    });
+
+  } catch (error) {
+    next(error);
+  }
+});
+
+export default router;

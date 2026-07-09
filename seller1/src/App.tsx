@@ -8,7 +8,7 @@ import SellerRegistrationPage from './pages/sellerloginragistration/SellerRegist
 import SellerLoginPage from './pages/sellerloginragistration/SellerLoginPage';
 import OTPVerificationPage from './pages/sellerloginragistration/OTPVerificationPage';
 import SellerLayout from './components/layout/SellerLayout';
-import DashboardContent from './pages/dashboard/DashboardContent';
+import DashboardOverviewPage from './pages/dashboard/DashboardOverviewPage';
 import { Toaster } from 'react-hot-toast';
 
 // Feature Pages
@@ -104,8 +104,8 @@ function App() {
           <Route path="/seller/verify" element={<OTPVerificationPage />} />
           
           {/* Protected Dashboard Routes */}
-          <Route path="/seller" element={<ProtectedRoute><SellerLayout><DashboardContent /></SellerLayout></ProtectedRoute>} />
-          <Route path="/seller/dashboard" element={<ProtectedRoute><SellerLayout><DashboardContent /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller" element={<ProtectedRoute><SellerLayout><DashboardOverviewPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/dashboard" element={<ProtectedRoute><SellerLayout><DashboardOverviewPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/stats" element={<ProtectedRoute><SellerLayout><DashboardStatsPage /></SellerLayout></ProtectedRoute>} />
           
           {/* Products */}

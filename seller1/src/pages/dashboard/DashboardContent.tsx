@@ -1,10 +1,7 @@
 import React from 'react';
-import dynamic from 'next/dynamic';
 
-const DashboardContent = dynamic(() => import('@/components/dashboard/DashboardContent').then((mod) => mod.DashboardContent), {
-  ssr: false
-});
+const DeprecatedDashboardContent: React.FC = () => {
+  return <div>This component is deprecated. Use DashboardOverviewPage.tsx instead.</div>;
+};
 
-const DashboardContentPage: React.FC = () => <DashboardContent />;
-
-export default DashboardContentPage;
+export default DeprecatedDashboardContent;
