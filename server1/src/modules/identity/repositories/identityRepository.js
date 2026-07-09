@@ -124,7 +124,7 @@ export class IdentityRepository {
           businessPhone: businessPhone || null
         }
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
     return toLegacyShopRow(createdShop);

@@ -155,7 +155,7 @@ export class PriceInventoryManagementService {
           updatedBy: sellerId || ''
         }
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     ).lean();
 
     dispatchSyncEvent('ProductUpdated', normalizedProductId);

@@ -428,7 +428,7 @@ export class AccountRepository {
     const updatedShop = await SellerShop.findOneAndUpdate(
       { sellerId: resolvedSellerId },
       { $set: setPayload },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     return toLegacyShopRow(updatedShop);
@@ -449,7 +449,7 @@ export class AccountRepository {
           updatedAt: new Date()
         }
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     return toLegacyShopRow(updatedShop);

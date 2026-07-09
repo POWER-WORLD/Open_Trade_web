@@ -22,7 +22,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       limit: limit.toString()
     });
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/orders?${queryParams.toString()}`;
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
@@ -61,7 +61,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Invalid status' });
     }
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/orders/${id}/status`;
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders/${id}/status`;
 
     const response = await fetch(url, {
       method: 'PATCH',

@@ -17,3 +17,8 @@ export { SellerNotification } from './sellerNotification.model.js';
 export { SellerActivityLog } from './sellerActivityLog.model.js';
 export { SellerSession } from './sellerSession.model.js';
 export { SellerSecurityLog } from './sellerSecurityLog.model.js';
+export { ShippingSetting } from './shippingSetting.model.js';
+export { DeliveryPartner } from './deliveryPartner.model.js';
+export { Shipment } from './shipment.model.js';
+export { ReturnRequest } from './returnRequest.model.js';
+

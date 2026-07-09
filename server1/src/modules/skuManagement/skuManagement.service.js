@@ -126,7 +126,7 @@ export class SkuManagementService {
             updatedBy: normalizeText(sellerId)
           }
         },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
       ).lean();
 
       return {

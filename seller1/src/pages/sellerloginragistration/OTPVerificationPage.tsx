@@ -1,6 +1,6 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
-import { Helmet } from 'react-helmet';
+import { Helmet } from 'react-helmet-async';
 const OTPVerification = dynamic(() => import('@/components/OTPVerification').then((mod) => mod.OTPVerification), { ssr: false });
 import { ShieldCheck } from 'lucide-react';
 

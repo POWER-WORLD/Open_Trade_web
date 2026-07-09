@@ -987,7 +987,7 @@ export class CommunicationService {
         }
       },
       {
-        new: true
+        returnDocument: 'after'
       }
     ).lean();
 

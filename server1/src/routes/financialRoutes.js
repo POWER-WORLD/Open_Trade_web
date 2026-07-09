@@ -50,7 +50,7 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
     const queryParams = new URLSearchParams({
       sellerIdentifiers: sellerIdentifiers.join(',')
     });
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/financials?${queryParams.toString()}`;
+    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/financials?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
@@ -146,7 +146,7 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
       const queryParams = new URLSearchParams({
         sellerIdentifiers: sellerIdentifiers.join(',')
       });
-      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/financials?${queryParams.toString()}`;
+      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/financials?${queryParams.toString()}`;
 
       const response = await fetch(url, {
         headers: {

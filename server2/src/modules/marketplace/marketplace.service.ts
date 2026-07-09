@@ -400,7 +400,7 @@ export const marketplaceService = {
             lastSyncedAt: now
           }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
 
       const logPayload: any = {
@@ -475,7 +475,7 @@ export const marketplaceService = {
             lastSyncedAt: now
           }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
 
       const logPayload: any = {
@@ -559,7 +559,7 @@ export const marketplaceService = {
               lastSyncedAt: now
             }
           },
-          { upsert: true, new: true }
+          { upsert: true, returnDocument: 'after' }
         );
 
         const logPayload: any = {
@@ -596,7 +596,7 @@ export const marketplaceService = {
               lastSyncedAt: now
             }
           },
-          { upsert: true, new: true }
+          { upsert: true, returnDocument: 'after' }
         );
 
         const logPayload: any = {

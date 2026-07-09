@@ -1339,7 +1339,7 @@ export const messagesService = {
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
       },
     );
 

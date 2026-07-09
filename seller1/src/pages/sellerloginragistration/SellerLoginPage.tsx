@@ -1,6 +1,6 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
-import { Helmet } from 'react-helmet';
+import { Helmet } from 'react-helmet-async';
 const SellerLoginForm = dynamic(() => import('@/components/forms/SellerLoginForm').then((mod) => mod.SellerLoginForm), { ssr: false });
 import { LogIn } from 'lucide-react';
 
