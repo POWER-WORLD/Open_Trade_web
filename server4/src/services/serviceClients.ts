@@ -13,13 +13,13 @@ async function fetchFromService(url: string, apiKey: string, options: RequestIni
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.warn(`[InterService API] Call to ${url} failed with status ${response.status}: ${errorText}`);
+
       return null;
     }
 
     return await response.json();
   } catch (error) {
-    console.error(`[InterService API] Exception calling ${url}:`, error);
+
     return null;
   }
 }

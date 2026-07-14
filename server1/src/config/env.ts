@@ -73,18 +73,14 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Environment validation failed in Seller backend:');
-  parsed.error.issues.forEach((issue) => {
-    console.error(`   - ${issue.path.join('.')}: ${issue.message}`);
-  });
+
   throw new Error('Invalid environment variables. Seller backend cannot start.');
 }
 
 export const rawEnv = parsed.data;
 
-if (rawEnv.JWT_SECRET === 'replace_with_long_random_secret') {
-  console.warn('⚠️ WARNING: Insecure placeholder value is being used for JWT_SECRET. Please configure a unique secret key.');
-}
+
+
 
 export const env = {
   port: rawEnv.PORT,

@@ -60,7 +60,7 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error(`[Sync Transactions] Failed to fetch financials from buyer backend: ${response.status} - ${errText}`);
+
       return;
     }
 
@@ -103,7 +103,7 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
       }
     }
   } catch (error) {
-    console.error('[Sync Transactions] Error running sync pipeline:', error.message);
+
   }
 }
 
@@ -158,10 +158,10 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
         const resData = await response.json();
         pendingClearance = parseFloat(resData.data.pendingOrders || 0) + parseFloat(resData.data.pendingBookings || 0);
       } else {
-        console.warn(`[Financial API] Non-2xx response fetching pending clearance: ${response.status}`);
+
       }
     } catch (err) {
-      console.error('[Financial API] Network error fetching pending clearance:', err.message);
+
     }
 
     // Get time-series earnings for chart (grouped by day for the last 30 days)

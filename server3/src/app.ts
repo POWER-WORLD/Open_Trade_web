@@ -1,10 +1,10 @@
 import cors, { type CorsOptions } from 'cors';
 import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
-import pinoHttp from 'pino-http';
+
 
 import { env } from './config/env';
-import { logger } from './config/logger';
+
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
 import { authRouter } from './modules/auth/auth.routes';
 import { applicationRouter } from './modules/applications/application.routes';
@@ -25,11 +25,7 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors(corsConfig));
 app.use(express.json({ limit: '10kb' }));
-app.use(
-  pinoHttp({
-    logger,
-  }),
-);
+
 
 app.get('/health', (_req: Request, res: Response) => {
   res.status(200).json({

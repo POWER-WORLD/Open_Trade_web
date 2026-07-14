@@ -102,7 +102,8 @@ router.get('/stats', async (req, res) => {
       activeProviders: workforceStats.activeServiceOperators || 0,
     });
   } catch (error) {
-    console.error(error);
+
+
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });

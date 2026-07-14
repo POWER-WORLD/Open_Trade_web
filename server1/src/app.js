@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import morgan from 'morgan';
+
 import { env } from './config/env.js';
 import { isOriginAllowed } from './shared/utils/corsHelper.js';
 import { testPostgresConnection } from './config/postgres.js';
@@ -67,7 +67,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: '3mb' }));
-app.use(morgan('dev'));
+
 
 // Database connection and schema initialization middleware for Vercel/serverless environments
 let dbConnected = false;
@@ -100,7 +100,7 @@ app.use(async (req, res, next) => {
     try {
       await dbConnectPromise;
     } catch (error) {
-      console.error('Failed to initialize database connections in middleware:', error);
+
       return next(error);
     }
   }

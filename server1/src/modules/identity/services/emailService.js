@@ -46,16 +46,15 @@ export class EmailService {
     };
 
     if (!emailConfig.smtp.auth.user || !emailConfig.smtp.auth.pass) {
-      console.warn('SMTP credentials not fully configured (SMTP_USER and SMTP_PASSWORD are required). Logging verification email details instead:');
-      console.warn(`[EMAIL SENT] To: ${to} | OTP: ${otp}`);
+
       return;
     }
 
     try {
       await this.transporter.sendMail(mailOptions);
-      console.log(`Verification email sent successfully to ${to}`);
+
     } catch (error) {
-      console.error('Error sending verification email via Nodemailer:', error);
+
       throw error;
     }
   }

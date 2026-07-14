@@ -169,7 +169,8 @@ export const initializeCommunicationSocket = async (httpServer) => {
 
     await Promise.all([pubClient.connect(), subClient.connect()]);
     ioInstance.adapter(createAdapter(pubClient, subClient));
-    console.log('Socket.IO Redis adapter enabled');
+
+
   }
 
   ioInstance.use((socket, next) => {

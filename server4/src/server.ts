@@ -4,6 +4,7 @@ import express from 'express';
 import cors, { type CorsOptions } from 'cors';
 import helmet from 'helmet';
 import { connectMongoDB, connectWorkforceMongoDB, connectSellerMongoDB } from './database/mongodb';
+import prisma from './database/prisma';
 import adminRoutes from './routes/adminRoutes';
 import workforceRoutes from './routes/workforceRoutes';
 
@@ -57,14 +58,26 @@ app.get('/health', (_req, res) => {
 });
 
 const startServer = async () => {
-  await connectMongoDB();
-  await connectWorkforceMongoDB();
-  await connectSellerMongoDB();
-  
+  let mongoConnected = false;
+  let postgresConnected = false;
+
+  try {
+    await connectMongoDB();
+    await connectWorkforceMongoDB();
+    await connectSellerMongoDB();
+    mongoConnected = true;
+  } catch {}
+
+  try {
+    await prisma.$connect();
+    postgresConnected = true;
+  } catch {}
+
   app.listen(PORT, () => {
-    console.log(`🚀 Admin Server started on port ${PORT}`);
+    console.log(`Server4 running on port: ${PORT}`);
+    console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
+    console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
   });
 };
 
 startServer();
-

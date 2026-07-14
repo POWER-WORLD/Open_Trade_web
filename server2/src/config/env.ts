@@ -96,10 +96,8 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Environment validation failed in Buyer backend:');
-  parsed.error.issues.forEach((issue) => {
-    console.error(`   - ${issue.path.join('.')}: ${issue.message}`);
-  });
+
+
   throw new Error('Invalid environment variables. Buyer backend cannot start.');
 }
 

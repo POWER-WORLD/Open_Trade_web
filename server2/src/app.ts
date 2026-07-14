@@ -1,10 +1,10 @@
 import cors, { type CorsOptions } from 'cors';
 import express from 'express';
 import helmet from 'helmet';
-import pinoHttp from 'pino-http';
+
 
 import { env } from './config/env';
-import { logger } from './config/logger';
+
 import { connectDatabase } from './config/db';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 import { authRouter } from './modules/auth/auth.routes';
@@ -54,23 +54,7 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors(corsConfig));
 app.use(express.json({ limit: '10kb' }));
-app.use(
-  pinoHttp({
-    logger,
-    autoLogging: {
-      ignore: (req) => req.headers['x-startup-check'] === '1',
-    },
-    customLogLevel: (_req, res, error) => {
-      if (error || res.statusCode >= 500) {
-        return 'error';
-      }
-      if (res.statusCode >= 400) {
-        return 'warn';
-      }
-      return 'info';
-    },
-  }),
-);
+
 
 // Lazy database connection for serverless/Vercel environments
 let dbConnected = false;
@@ -80,7 +64,7 @@ app.use(async (_req, _res, next) => {
       await connectDatabase();
       dbConnected = true;
     } catch (error) {
-      logger.error({ err: error }, 'Failed to initialize database connection in middleware');
+
       return next(error);
     }
   }

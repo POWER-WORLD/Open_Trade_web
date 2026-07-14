@@ -3,7 +3,6 @@ import { createServer } from 'node:http';
 
 import { app } from './app';
 import { env } from './config/env';
-import { logger } from './config/logger';
 import { pool } from './db/pool';
 import { connectMongoDB } from './database/mongodb';
 import mongoose from 'mongoose';
@@ -11,18 +10,27 @@ import mongoose from 'mongoose';
 let server: Server | null = null;
 
 async function bootstrap(): Promise<void> {
-  // Ensure Postgres and MongoDB are reachable before starting
-  await connectMongoDB();
-  await pool.query('SELECT 1');
+  let mongoConnected = false;
+  let postgresConnected = false;
+
+  try {
+    await connectMongoDB();
+    mongoConnected = true;
+  } catch {}
+
+  try {
+    await pool.query('SELECT 1');
+    postgresConnected = true;
+  } catch {}
 
   server = createServer(app).listen(env.port, () => {
-    logger.info(`server3 listening on http://localhost:${env.port}`);
+    console.log(`Server3 running on port: ${env.port}`);
+    console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
+    console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
   });
 }
 
 async function shutdown(signal: string): Promise<void> {
-  logger.info(`${signal} received. Shutting down.`);
-
   if (server) {
     await new Promise<void>((resolve) => {
       server?.close(() => resolve());
@@ -32,11 +40,7 @@ async function shutdown(signal: string): Promise<void> {
   await pool.end();
   try {
     await mongoose.disconnect();
-    logger.info('MongoDB disconnected');
-  } catch (err) {
-    logger.warn({ err }, 'Failed to disconnect MongoDB');
-  }
-  logger.info('Shutdown complete.');
+  } catch {}
 }
 
 process.on('SIGINT', () => {
@@ -47,7 +51,6 @@ process.on('SIGTERM', () => {
   void shutdown('SIGTERM').finally(() => process.exit(0));
 });
 
-void bootstrap().catch((error) => {
-  logger.error({ err: error }, 'Failed to start server3');
+void bootstrap().catch(() => {
   process.exit(1);
 });

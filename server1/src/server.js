@@ -10,30 +10,42 @@ import { initializeSchema } from './database/initSchema.js';
 import { initializeCommunicationSocket } from './modules/communication/communication.socket.js';
 
 const bootstrap = async () => {
-  await testPostgresConnection();
-  await connectMongo();
-  await initializeSchema();
-  setDbConnectedState(true, true);
+  let mongoConnected = false;
+  let postgresConnected = false;
+
+  try {
+    await testPostgresConnection();
+    postgresConnected = true;
+  } catch {}
+
+  try {
+    await connectMongo();
+    mongoConnected = true;
+  } catch {}
+
+  try {
+    await initializeSchema();
+  } catch {}
+
+  setDbConnectedState(mongoConnected && postgresConnected, true);
 
   const httpServer = http.createServer(app);
   await initializeCommunicationSocket(httpServer);
 
   httpServer.listen(env.port, () => {
-    console.log(`Seller backend running on http://localhost:${env.port}`);
+    console.log(`Server1 running on port: ${env.port}`);
+    console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
+    console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
   });
 };
 
-bootstrap().catch((error) => {
-  console.error('Failed to start server:', error);
+bootstrap().catch(() => {
   process.exit(1);
 });
 
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
-});
+process.on('unhandledRejection', () => {});
 
-process.on('uncaughtException', (error) => {
-  console.error('Uncaught Exception thrown:', error);
+process.on('uncaughtException', () => {
   process.exit(1);
 });
 

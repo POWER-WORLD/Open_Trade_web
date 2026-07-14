@@ -60,11 +60,11 @@ export function dispatchSyncEvent(eventType, entityId) {
       }).then(async (res) => {
         if (!res.ok) {
           const text = await res.text();
-          console.warn(`[Sync Dispatch] Received non-2xx response from ${url}: ${res.status} - ${text}`);
+
         }
       });
     } catch (err) {
-      console.error(`[Sync Dispatch] Error during sync dispatch to ${url}:`, err.message);
+
     }
   });
 }
