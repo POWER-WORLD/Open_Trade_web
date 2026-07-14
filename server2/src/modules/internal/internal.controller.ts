@@ -613,3 +613,60 @@ export async function getInternalStatsController(
   }
 }
 
+export async function getInternalCmsPagesController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const pages = await prisma.cmsPage.findMany({
+      orderBy: { key: 'asc' },
+    });
+    sendSuccess(res, 200, 'Internal CMS pages fetched.', { pages, count: pages.length });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getInternalCmsPageController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { key } = req.params;
+    const page = await prisma.cmsPage.findUnique({
+      where: { key },
+    });
+    if (!page) {
+      throw new AppError(404, 'CMS page not found.');
+    }
+    sendSuccess(res, 200, 'Internal CMS page fetched.', { page });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function putInternalCmsPageController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { key } = req.params;
+    const { title, content } = req.body;
+    if (!title || !content) {
+      throw new AppError(400, 'title and content are required.');
+    }
+    const page = await prisma.cmsPage.upsert({
+      where: { key },
+      update: { title, content, updatedAt: new Date() },
+      create: { key, title, content },
+    });
+    sendSuccess(res, 200, 'CMS page upserted successfully.', { page });
+  } catch (error) {
+    next(error);
+  }
+}
+
+

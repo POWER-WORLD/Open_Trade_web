@@ -14,14 +14,20 @@ interface DynamicSidebarProps {
   currentRoute: string;
   isOpen: boolean;
   onClose: () => void;
+  isExpanded: boolean;
+  onToggleExpand: () => void;
 }
 
-const DynamicSidebar: React.FC<DynamicSidebarProps> = ({ sellerProfile, currentRoute, isOpen, onClose }) => {
+const DynamicSidebar: React.FC<DynamicSidebarProps> = ({ 
+  sellerProfile, 
+  currentRoute, 
+  isOpen, 
+  onClose,
+  isExpanded,
+  onToggleExpand
+}) => {
   const { logout } = useAuth();
-  const [isExpanded, setIsExpanded] = useState(true);
   const sections = useSidebarModules(sellerProfile);
-
-  const toggleExpand = () => setIsExpanded(!isExpanded);
 
   return (
     <>
@@ -74,7 +80,7 @@ const DynamicSidebar: React.FC<DynamicSidebarProps> = ({ sellerProfile, currentR
 
           {/* Desktop Collapse Toggle */}
           <button
-            onClick={toggleExpand}
+            onClick={onToggleExpand}
             className="hidden lg:flex absolute -right-3 top-20 bg-white border border-gray-200 rounded-full p-1 shadow-md text-gray-500 hover:text-blue-600 transition-colors"
           >
             {isExpanded ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}

@@ -12,6 +12,7 @@ type SellerLayoutProps = {
 
 export default function SellerLayout({ children }: SellerLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   const { currentUser } = useAuth();
   const location = useLocation();
 
@@ -25,9 +26,11 @@ export default function SellerLayout({ children }: SellerLayoutProps) {
           currentRoute={location.pathname}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
+          isExpanded={isSidebarExpanded}
+          onToggleExpand={() => setIsSidebarExpanded(!isSidebarExpanded)}
         />
 
-        <main className="lg:ml-64 pt-16 min-h-screen bg-gray-50 transition-all duration-300">
+        <main className={`pt-16 min-h-screen bg-gray-50 transition-all duration-300 ${isSidebarExpanded ? 'lg:ml-64' : 'lg:ml-20'}`}>
           <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</div>
         </main>
       </div>

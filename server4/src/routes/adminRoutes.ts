@@ -281,5 +281,42 @@ router.post('/create-operator', async (req, res) => {
   }
 });
 
+// CMS Pages Management
+router.get('/cms/pages', async (req, res) => {
+  try {
+    const pages = await buyerApiClient.getCmsPages();
+    res.json(pages);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+router.get('/cms/pages/:key', async (req, res) => {
+  try {
+    const { key } = req.params;
+    const page = await buyerApiClient.getCmsPage(key);
+    if (!page) {
+      return res.status(404).json({ error: 'CMS page not found.' });
+    }
+    res.json(page);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+router.put('/cms/pages/:key', async (req, res) => {
+  try {
+    const { key } = req.params;
+    const { title, content } = req.body;
+    const result = await buyerApiClient.updateCmsPage(key, { title, content });
+    res.json(result || { error: 'Failed to update CMS page.' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
 export default router;
 

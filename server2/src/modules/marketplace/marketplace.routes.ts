@@ -15,12 +15,16 @@ import {
   getProviderByIdController,
   syncEventController,
   triggerRebuildController,
-  getAdminMarketplaceItemsController
+  getAdminMarketplaceItemsController,
+  getCmsPagesController,
+  getCmsPageController
 } from './marketplace.controller';
 
 export const marketplaceRouter = Router();
 
 // --- Buyer Catalog Endpoints ---
+marketplaceRouter.get('/cms/pages', getCmsPagesController);
+marketplaceRouter.get('/cms/pages/:key', getCmsPageController);
 marketplaceRouter.get('/shops', getShopsController);
 marketplaceRouter.get('/products', getProductsController);
 marketplaceRouter.get('/products/:id', getProductByIdController);

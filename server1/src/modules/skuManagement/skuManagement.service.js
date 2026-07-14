@@ -2,6 +2,7 @@ import { AppError } from '../../shared/base/AppError.js';
 import { Product } from '../product/product.model.js';
 import { SkuManagement } from './skuManagement.model.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
 const normalizeText = (value) => String(value || '').trim();
 
@@ -131,6 +132,8 @@ export class SkuManagementService {
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
       ).lean();
 
+      dispatchSyncEvent('ProductUpdated', normalizedProductId);
+
       return {
         message: 'SKU updated successfully',
         row: buildRow(product, updatedRecord)
@@ -144,3 +147,4 @@ export class SkuManagementService {
     }
   }
 }
+

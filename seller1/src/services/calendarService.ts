@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient';
+import { notifyBuyerRevalidation } from './revalidationNotifier';
 
 export interface OperatingHours {
   openingTime?: string;
@@ -55,9 +56,12 @@ export const updateShopSettings = async ({
   token: string;
   payload: Partial<Omit<ShopSettings, 'shopId' | 'sellerId'>>;
 }): Promise<{ message: string; shop: ShopSettings }> => {
-  return apiRequest('/api/shop/me', {
+  const result = await apiRequest('/api/shop/me', {
     method: 'PUT',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('shops', 'providers');
+  return result;
 };
+

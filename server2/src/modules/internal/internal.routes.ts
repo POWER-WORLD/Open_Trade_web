@@ -11,6 +11,9 @@ import {
   getInternalFinancialsController,
   getInternalBuyersController,
   getInternalStatsController,
+  getInternalCmsPagesController,
+  getInternalCmsPageController,
+  putInternalCmsPageController,
 } from './internal.controller';
 
 export const internalRouter = Router();
@@ -47,4 +50,10 @@ internalRouter.patch('/bookings/:bookingId/status', patchInternalBookingStatusCo
 
 // Financials/Ledger internal endpoints
 internalRouter.get('/financials', getInternalFinancialsController);
+
+// CMS internal endpoints
+internalRouter.get('/cms/pages', getInternalCmsPagesController);
+internalRouter.get('/cms/pages/:key', getInternalCmsPageController);
+internalRouter.put('/cms/pages/:key', putInternalCmsPageController);
+
 

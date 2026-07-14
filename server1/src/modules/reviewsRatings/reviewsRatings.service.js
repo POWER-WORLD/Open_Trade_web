@@ -3,6 +3,7 @@ import { AppError } from '../../shared/base/AppError.js';
 import { createReviewId } from '../../shared/utils/idGenerator.js';
 import { ReviewsRatings } from './reviewsRatings.model.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
 const ALLOWED_TARGET_TYPES = ['shop', 'product', 'service', 'provider'];
 const ALLOWED_STATUSES = ['published', 'hidden', 'flagged'];
@@ -414,6 +415,7 @@ export class ReviewsRatingsService {
     }
 
     await review.save();
+    dispatchSyncEvent('ReviewResponseUpdated', review.review_id);
 
     return {
       message: 'Review updated successfully',
@@ -449,6 +451,7 @@ export class ReviewsRatingsService {
     review.status = normalizedStatus;
     if (!normalizeText(review.review_id)) review.review_id = createReviewId();
     await review.save();
+    dispatchSyncEvent('ReviewStatusUpdated', review.review_id);
 
     return {
       message: 'Review status updated successfully',
@@ -496,6 +499,7 @@ export class ReviewsRatingsService {
 
     if (!normalizeText(review.review_id)) review.review_id = createReviewId();
     await review.save();
+    dispatchSyncEvent('ReviewResponseUpdated', review.review_id);
 
     return {
       message: 'Review response updated successfully',
@@ -521,6 +525,8 @@ export class ReviewsRatingsService {
     if (!review) {
       throw new AppError(404, 'Review not found');
     }
+
+    dispatchSyncEvent('ReviewDeleted', review.review_id);
 
     return {
       message: 'Review deleted successfully'

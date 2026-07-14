@@ -47,6 +47,14 @@ const resolveSellerIdentifiers = async (auth = {}) => {
 // GET /api/seller/bookings
 router.get('/', requireAuth, async (req, res, next) => {
   try {
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (!buyerBackendUrl) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Buyer backend service URL is not configured.'
+      });
+    }
+
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     if (sellerIdentifiers.length === 0) {
@@ -63,7 +71,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       }
     });
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/bookings?${queryParams.toString()}`;
+    const url = `${buyerBackendUrl}/api/internal/bookings?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
@@ -94,6 +102,14 @@ router.get('/', requireAuth, async (req, res, next) => {
 // GET /api/seller/bookings/:id
 router.get('/:id', requireAuth, async (req, res, next) => {
   try {
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (!buyerBackendUrl) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Buyer backend service URL is not configured.'
+      });
+    }
+
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     if (sellerIdentifiers.length === 0) {
@@ -102,7 +118,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 
     const { id } = req.params;
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/bookings/${id}`;
+    const url = `${buyerBackendUrl}/api/internal/bookings/${id}`;
 
     const response = await fetch(url, {
       headers: {
@@ -141,6 +157,14 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 // PATCH /api/seller/bookings/:id/status
 router.patch('/:id/status', requireAuth, async (req, res, next) => {
   try {
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (!buyerBackendUrl) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Buyer backend service URL is not configured.'
+      });
+    }
+
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     if (sellerIdentifiers.length === 0) {
@@ -154,7 +178,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Invalid status' });
     }
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/bookings/${id}/status`;
+    const url = `${buyerBackendUrl}/api/internal/bookings/${id}/status`;
 
     const response = await fetch(url, {
       method: 'PATCH',

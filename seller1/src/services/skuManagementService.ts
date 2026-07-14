@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient';
+import { notifyBuyerRevalidation } from './revalidationNotifier';
 
 export const getSkuRows = async ({ token, searchParams = {} }) => {
   const params = new URLSearchParams();
@@ -19,9 +20,12 @@ export const getSkuRows = async ({ token, searchParams = {} }) => {
 };
 
 export const upsertSkuByProductId = async ({ token, productId, payload }) => {
-  return apiRequest(`/api/sku-management/rows/${productId}`, {
+  const result = await apiRequest(`/api/sku-management/rows/${productId}`, {
     method: 'PUT',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('products');
+  return result;
 };
+

@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient';
+import { notifyBuyerRevalidation } from './revalidationNotifier';
 
 export const getPriceInventoryRows = async ({ token, searchParams = {} }) => {
   const params = new URLSearchParams();
@@ -21,9 +22,12 @@ export const getPriceInventoryRows = async ({ token, searchParams = {} }) => {
 };
 
 export const upsertPriceInventoryByProductId = async ({ token, productId, payload }) => {
-  return apiRequest(`/api/price-inventory-management/rows/${productId}`, {
+  const result = await apiRequest(`/api/price-inventory-management/rows/${productId}`, {
     method: 'PUT',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('products');
+  return result;
 };
+

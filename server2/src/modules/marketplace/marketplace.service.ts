@@ -636,6 +636,64 @@ export const marketplaceService = {
     }
   },
 
+  async syncReview(reviewId: string, payload?: { reviewDoc: any }): Promise<void> {
+    const now = new Date();
+    try {
+      const reviewDoc = payload?.reviewDoc;
+      const ReviewModel = mongoose.models.ReviewsRatings || mongoose.model('ReviewsRatings');
+
+      if (!reviewDoc) {
+        await ReviewModel.deleteOne({ review_id: reviewId });
+        await MarketplaceSyncLogModel.create({
+          entityId: reviewId,
+          entityType: 'review',
+          action: 'delete',
+          status: 'success',
+          timestamp: now
+        });
+        return;
+      }
+
+      if (reviewDoc.status === 'deleted') {
+        await ReviewModel.deleteOne({ review_id: reviewId });
+        await MarketplaceSyncLogModel.create({
+          entityId: reviewId,
+          entityType: 'review',
+          action: 'delete',
+          status: 'success',
+          timestamp: now
+        });
+        return;
+      }
+
+      await ReviewModel.findOneAndUpdate(
+        { review_id: reviewId },
+        { $set: reviewDoc },
+        { upsert: true, returnDocument: 'after' }
+      );
+
+      await MarketplaceSyncLogModel.create({
+        entityId: reviewId,
+        entityType: 'review',
+        action: 'update',
+        status: 'success',
+        timestamp: now
+      });
+
+    } catch (error: any) {
+      logger.error(error, `Failed to sync review ${reviewId}`);
+      await MarketplaceSyncLogModel.create({
+        entityId: reviewId,
+        entityType: 'review',
+        action: 'update',
+        status: 'failed',
+        errorDetails: error.message || String(error),
+        timestamp: now
+      });
+      throw error;
+    }
+  },
+
   // --- Full Rebuild ---
   async rebuildAllMarketplace(): Promise<{ shops: number; providers: number; products: number; services: number }> {
     const now = new Date();
