@@ -15,15 +15,20 @@ let server: Server | null = null;
 
 async function bootstrap(): Promise<void> {
   let dbStatus: DatabaseConnectionStatus = { mongoConnected: false, postgresConnected: false };
+  let lastError: any = null;
 
   try {
     dbStatus = await connectDatabase();
-  } catch {}
+  } catch (err) {
+    lastError = err;
+  }
 
   // Still verify email silently (needed for service initialization)
   try {
     await emailService.verifyConnection();
-  } catch {}
+  } catch (err) {
+    if (!lastError) lastError = err;
+  }
 
   const httpServer = createServer(app);
   initializeMessagesSocket(httpServer);
@@ -32,6 +37,10 @@ async function bootstrap(): Promise<void> {
     console.log(`Server2 running on port: ${env.port}`);
     console.log(`MONGO_DB connected: ${dbStatus.mongoConnected ? 'Yes' : 'No'}`);
     console.log(`POSTGRE_DB connected: ${dbStatus.postgresConnected ? 'Yes' : 'No'}`);
+    console.log(`any error yes or no: ${lastError ? 'yes' : 'no'}`);
+    if (lastError) {
+      console.log(`error message: ${lastError.message || lastError}`);
+    }
   });
 }
 
@@ -64,6 +73,8 @@ process.on('SIGTERM', () => {
   });
 });
 
-void bootstrap().catch(() => {
+void bootstrap().catch((err) => {
+  console.log("any error yes or no: yes");
+  console.log(`error message: ${err?.message || err}`);
   process.exit(1);
 });

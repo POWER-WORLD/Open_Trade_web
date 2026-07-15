@@ -46,28 +46,78 @@ function loadEnvFile(filePath) {
   }
 }
 
-loadEnvFile(path.join(appRoot, '.env'));
-loadEnvFile(path.join(appRoot, '.env.local'));
+let hasError = false;
+let errorMessage = '';
+
+try {
+  loadEnvFile(path.join(appRoot, '.env'));
+  loadEnvFile(path.join(appRoot, '.env.local'));
+} catch (err) {
+  hasError = true;
+  errorMessage = err.message || String(err);
+}
 
 const command = process.argv[2] ?? 'dev';
 const forwardedArgs = process.argv.slice(3);
 const nextCli = path.join(appRoot, 'node_modules', 'next', 'dist', 'bin', 'next');
 
-const child = spawn(process.execPath, [nextCli, command, ...forwardedArgs], {
-  env: process.env,
-  stdio: 'inherit',
-});
+if (!hasError) {
+  try {
+    const child = spawn(process.execPath, [nextCli, command, ...forwardedArgs], {
+      env: process.env,
+      stdio: 'inherit',
+    });
 
-child.on('exit', (code, signal) => {
-  if (signal) {
-    process.kill(process.pid, signal);
-    return;
+    let checkCompleted = false;
+    let childExited = false;
+    let exitCode = 0;
+    let exitSignal = null;
+
+    const handleExit = () => {
+      if (exitSignal) {
+        process.kill(process.pid, exitSignal);
+        return;
+      }
+      process.exit(exitCode);
+    };
+
+    child.on('exit', (code, signal) => {
+      childExited = true;
+      exitCode = code ?? 0;
+      exitSignal = signal;
+      
+      if (checkCompleted) {
+        handleExit();
+      }
+    });
+
+    child.on('error', (error) => {
+      console.log("any error yes or no: yes");
+      console.log(`error message: ${error.message || error}`);
+      process.exit(1);
+    });
+
+    setTimeout(() => {
+      checkCompleted = true;
+      if (childExited && exitCode !== 0) {
+        console.log("any error yes or no: yes");
+        console.log(`error message: Next.js server exited immediately with code ${exitCode}`);
+        handleExit();
+      } else {
+        console.log("any error yes or no: no");
+        if (childExited) {
+          handleExit();
+        }
+      }
+    }, 1000);
+  } catch (err) {
+    hasError = true;
+    errorMessage = err.message || String(err);
   }
+}
 
-  process.exit(code ?? 0);
-});
-
-child.on('error', (error) => {
-  console.error(error);
+if (hasError) {
+  console.log("any error yes or no: yes");
+  console.log(`error message: ${errorMessage}`);
   process.exit(1);
-});
+}

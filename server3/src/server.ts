@@ -12,21 +12,30 @@ let server: Server | null = null;
 async function bootstrap(): Promise<void> {
   let mongoConnected = false;
   let postgresConnected = false;
+  let lastError: any = null;
 
   try {
     await connectMongoDB();
     mongoConnected = true;
-  } catch {}
+  } catch (err) {
+    lastError = err;
+  }
 
   try {
     await pool.query('SELECT 1');
     postgresConnected = true;
-  } catch {}
+  } catch (err) {
+    if (!lastError) lastError = err;
+  }
 
   server = createServer(app).listen(env.port, () => {
     console.log(`Server3 running on port: ${env.port}`);
     console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
     console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
+    console.log(`any error: ${lastError ? 'yes' : 'no'}`);
+    if (lastError) {
+      console.log(`error message: ${lastError.message || lastError}`);
+    }
   });
 }
 
@@ -51,6 +60,8 @@ process.on('SIGTERM', () => {
   void shutdown('SIGTERM').finally(() => process.exit(0));
 });
 
-void bootstrap().catch(() => {
+void bootstrap().catch((err) => {
+  console.log("any error yes or no: yes");
+  console.log(`error message: ${err?.message || err}`);
   process.exit(1);
 });

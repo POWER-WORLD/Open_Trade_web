@@ -60,24 +60,37 @@ app.get('/health', (_req, res) => {
 const startServer = async () => {
   let mongoConnected = false;
   let postgresConnected = false;
+  let lastError: any = null;
 
   try {
     await connectMongoDB();
     await connectWorkforceMongoDB();
     await connectSellerMongoDB();
     mongoConnected = true;
-  } catch {}
+  } catch (err) {
+    lastError = err;
+  }
 
   try {
     await prisma.$connect();
     postgresConnected = true;
-  } catch {}
+  } catch (err) {
+    if (!lastError) lastError = err;
+  }
 
   app.listen(PORT, () => {
     console.log(`Server4 running on port: ${PORT}`);
     console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
     console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
+    console.log(`any error: ${lastError ? 'yes' : 'no'}`);
+    if (lastError) {
+      console.log(`error message: ${lastError.message || lastError}`);
+    }
   });
 };
 
-startServer();
+startServer().catch((err) => {
+  console.log("any error yes or no: yes");
+  console.log(`error message: ${err?.message || err}`);
+  process.exit(1);
+});

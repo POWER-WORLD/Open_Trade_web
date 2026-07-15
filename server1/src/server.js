@@ -12,20 +12,27 @@ import { initializeCommunicationSocket } from './modules/communication/communica
 const bootstrap = async () => {
   let mongoConnected = false;
   let postgresConnected = false;
+  let lastError = null;
 
   try {
     await testPostgresConnection();
     postgresConnected = true;
-  } catch {}
+  } catch (err) {
+    lastError = err;
+  }
 
   try {
     await connectMongo();
     mongoConnected = true;
-  } catch {}
+  } catch (err) {
+    if (!lastError) lastError = err;
+  }
 
   try {
     await initializeSchema();
-  } catch {}
+  } catch (err) {
+    if (!lastError) lastError = err;
+  }
 
   setDbConnectedState(mongoConnected && postgresConnected, true);
 
@@ -36,10 +43,16 @@ const bootstrap = async () => {
     console.log(`Server1 running on port: ${env.port}`);
     console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
     console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
+    console.log(`any error: ${lastError ? 'yes' : 'no'}`);
+    if (lastError) {
+      console.log(`error message: ${lastError.message || lastError}`);
+    }
   });
 };
 
-bootstrap().catch(() => {
+bootstrap().catch((err) => {
+  console.log("any error yes or no: yes");
+  console.log(`error message: ${err?.message || err}`);
   process.exit(1);
 });
 
