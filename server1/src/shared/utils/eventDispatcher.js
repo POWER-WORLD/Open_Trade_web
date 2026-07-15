@@ -6,6 +6,7 @@ import { PriceInventoryManagement } from '../../modules/priceInventoryManagement
 import { SellerShop } from '../../modules/account/entities/SellerShopEntity.js';
 import { Service } from '../../modules/services/services.model.js';
 import { PricePoliciesManagement } from '../../modules/pricePoliciesManagement/pricePoliciesManagement.model.js';
+import { ReviewsRatings } from '../../modules/reviewsRatings/reviewsRatings.model.js';
 
 /**
  * Dispatches a marketplace sync event asynchronously to the buyer backend (server2).
@@ -15,7 +16,11 @@ import { PricePoliciesManagement } from '../../modules/pricePoliciesManagement/p
  * @param {string} entityId - The ID of the modified entity
  */
 export function dispatchSyncEvent(eventType, entityId) {
-  const base = urlsConfig.backend.buyer;
+  const base = urlsConfig.backend?.buyer || '';
+  if (!base) {
+    console.warn(`[Sync Dispatch] Skipping dispatch for event ${eventType} because buyer backend URL is not configured.`);
+    return;
+  }
   const apiBase = base.replace(/\/internal\/?$/, '');
   const url = `${apiBase.replace(/\/+$/, '')}/api/marketplace/sync/event`;
 
@@ -48,6 +53,9 @@ export function dispatchSyncEvent(eventType, entityId) {
           const sellerUser = userResult.rows[0] || null;
           payload = { shopDoc, sellerUser };
         }
+      } else if (eventType === 'ReviewResponseUpdated' || eventType === 'ReviewStatusUpdated' || eventType === 'ReviewDeleted') {
+        const reviewDoc = await ReviewsRatings.findOne({ review_id: entityId }).lean().exec();
+        payload = { reviewDoc };
       }
 
       await fetch(url, {
@@ -68,3 +76,4 @@ export function dispatchSyncEvent(eventType, entityId) {
     }
   });
 }
+

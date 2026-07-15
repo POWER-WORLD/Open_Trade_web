@@ -130,5 +130,36 @@ router.get('/services', async (req, res, next) => {
   }
 });
 
+// POST /api/internal/reviews/sync
+router.post('/reviews/sync', async (req, res, next) => {
+  try {
+    const { eventType, reviewId, payload } = req.body;
+    if (!eventType || !reviewId) {
+      return res.status(400).json({ status: 'error', message: 'eventType and reviewId are required' });
+    }
+
+    const { ReviewsRatings } = await import('../modules/reviewsRatings/reviewsRatings.model.js');
+
+    if (eventType === 'ReviewCreated' || eventType === 'ReviewUpdated') {
+      const reviewDoc = payload?.reviewDoc;
+      if (reviewDoc) {
+        // If there's an ObjectId field in metadata or similar, ensure it's not converted to string incorrectly
+        await ReviewsRatings.findOneAndUpdate(
+          { review_id: reviewId },
+          { $set: reviewDoc },
+          { upsert: true, new: true }
+        );
+      }
+    } else if (eventType === 'ReviewDeleted') {
+      await ReviewsRatings.deleteOne({ review_id: reviewId });
+    }
+
+    res.json({ status: 'success', message: 'Review sync processed successfully' });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;
+
 

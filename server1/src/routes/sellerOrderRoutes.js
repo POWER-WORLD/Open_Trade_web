@@ -11,6 +11,14 @@ const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
 // GET /api/seller/orders
 router.get('/', requireAuth, async (req, res, next) => {
   try {
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (!buyerBackendUrl) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Buyer backend service URL is not configured.'
+      });
+    }
+
     const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
     const queryParams = new URLSearchParams();
     queryParams.set('sellerId', sellerId);
@@ -22,7 +30,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       }
     });
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders?${queryParams.toString()}`;
+    const url = `${buyerBackendUrl}/api/internal/orders?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
@@ -53,10 +61,18 @@ router.get('/', requireAuth, async (req, res, next) => {
 // GET /api/seller/orders/:id
 router.get('/:id', requireAuth, async (req, res, next) => {
   try {
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (!buyerBackendUrl) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Buyer backend service URL is not configured.'
+      });
+    }
+
     const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
     const { id } = req.params;
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders/${id}`;
+    const url = `${buyerBackendUrl}/api/internal/orders/${id}`;
 
     const response = await fetch(url, {
       headers: {
@@ -95,6 +111,14 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 // PATCH /api/seller/orders/:id/status
 router.patch('/:id/status', requireAuth, async (req, res, next) => {
   try {
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (!buyerBackendUrl) {
+      return res.status(503).json({
+        status: 'error',
+        message: 'Buyer backend service URL is not configured.'
+      });
+    }
+
     const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
     const { id } = req.params;
     const { status } = req.body;
@@ -103,7 +127,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Invalid status' });
     }
 
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders/${id}/status`;
+    const url = `${buyerBackendUrl}/api/internal/orders/${id}/status`;
 
     const response = await fetch(url, {
       method: 'PATCH',

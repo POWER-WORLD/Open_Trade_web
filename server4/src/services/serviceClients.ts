@@ -76,6 +76,30 @@ export const buyerApiClient = {
     const data = await fetchFromService(`${baseUrl}/api/internal/bookings${query}`, env.BUYER_INTERNAL_API_KEY);
     return data?.data?.bookings || [];
   },
+
+  async getCmsPages() {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/cms/pages`, env.BUYER_INTERNAL_API_KEY);
+    return data?.data || { pages: [], count: 0 };
+  },
+
+  async getCmsPage(key: string) {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/cms/pages/${key}`, env.BUYER_INTERNAL_API_KEY);
+    return data?.data || null;
+  },
+
+  async updateCmsPage(key: string, payload: { title: string; content: string }) {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/cms/pages/${key}`, env.BUYER_INTERNAL_API_KEY, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    return data?.data || null;
+  },
 };
 
 export const workforceApiClient = {

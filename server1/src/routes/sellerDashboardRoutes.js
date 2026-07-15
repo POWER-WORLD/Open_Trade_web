@@ -146,13 +146,15 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     ).then((res) => res.rows);
     queries.push(recentTxnsPromise);
 
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+
     // Query 2.7: Escrow/Pending clearance stats from buyer backend
     let pendingClearancePromise = Promise.resolve(0);
-    if (sellerIdentifiers.length > 0) {
+    if (sellerIdentifiers.length > 0 && buyerBackendUrl) {
       const queryParams = new URLSearchParams({
         sellerIdentifiers: sellerIdentifiers.join(',')
       });
-      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/financials?${queryParams.toString()}`;
+      const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
       pendingClearancePromise = fetch(url, {
         headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
       })
@@ -164,13 +166,13 @@ router.get('/stats', requireAuth, async (req, res, next) => {
 
     // Query 2.8: Order stats & recent orders from buyer backend (if goods seller)
     let ordersDataPromise = Promise.resolve({ stats: null, orders: [] });
-    if (spaceType === 'goods' || spaceType === 'hybrid_seller') {
+    if (buyerBackendUrl && (spaceType === 'goods' || spaceType === 'hybrid_seller')) {
       const queryParams = new URLSearchParams({
         sellerId,
         page: '1',
         limit: '5'
       });
-      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/orders?${queryParams.toString()}`;
+      const url = `${buyerBackendUrl}/api/internal/orders?${queryParams.toString()}`;
       ordersDataPromise = fetch(url, {
         headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
       })
@@ -182,13 +184,13 @@ router.get('/stats', requireAuth, async (req, res, next) => {
 
     // Query 2.9: Booking stats & recent bookings from buyer backend (if services seller)
     let bookingsDataPromise = Promise.resolve({ stats: null, bookings: [] });
-    if (sellerIdentifiers.length > 0 && (spaceType === 'services' || spaceType === 'hybrid_seller')) {
+    if (buyerBackendUrl && sellerIdentifiers.length > 0 && (spaceType === 'services' || spaceType === 'hybrid_seller')) {
       const queryParams = new URLSearchParams({
         sellerIdentifiers: sellerIdentifiers.join(','),
         page: '1',
         limit: '5'
       });
-      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/bookings?${queryParams.toString()}`;
+      const url = `${buyerBackendUrl}/api/internal/bookings?${queryParams.toString()}`;
       bookingsDataPromise = fetch(url, {
         headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
       })

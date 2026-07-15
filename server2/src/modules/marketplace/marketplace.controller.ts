@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { AppError } from '../../utils/appError';
 import { sendSuccess } from '../../utils/response';
+import { prisma } from '../../config/db';
 import { buyerService } from '../buyer/buyer.service';
 import {
   addCartItemSchema,
@@ -174,6 +175,13 @@ export async function syncEventController(
       case 'ProviderUpdated':
         await marketplaceService.syncShopOrProvider(entityId, payload);
         break;
+      case 'ReviewCreated':
+      case 'ReviewUpdated':
+      case 'ReviewDeleted':
+      case 'ReviewResponseUpdated':
+      case 'ReviewStatusUpdated':
+        await marketplaceService.syncReview(entityId, payload);
+        break;
       default:
         logger.warn(`Unknown sync event type: ${eventType}`);
         throw new AppError(400, `Unknown sync event type: ${eventType}`);
@@ -275,6 +283,40 @@ export async function createOrderAliasController(
     const payload = createOrderSchema.parse(req.body);
     const order = await buyerService.createOrder(requireBuyerId(req), payload);
     sendSuccess(res, 201, 'Order created successfully.', { order });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getCmsPagesController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const pages = await prisma.cmsPage.findMany({
+      orderBy: { key: 'asc' },
+    });
+    sendSuccess(res, 200, 'CMS pages fetched successfully.', { items: pages });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getCmsPageController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const key = typeof req.params.key === 'string' ? req.params.key : '';
+    const page = await prisma.cmsPage.findUnique({
+      where: { key },
+    });
+    if (!page) {
+      throw new AppError(404, 'CMS page not found.');
+    }
+    sendSuccess(res, 200, 'CMS page fetched successfully.', { page });
   } catch (error) {
     next(error);
   }

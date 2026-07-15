@@ -187,3 +187,13 @@ model Otp {
   @@map("otps")
 }
 
+model CmsPage {
+  key       String   @id @map("key") @db.VarChar(50)
+  title     String   @db.VarChar(120)
+  content   String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("cms_pages")
+}
+
+

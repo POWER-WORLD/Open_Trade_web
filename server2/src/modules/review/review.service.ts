@@ -6,6 +6,7 @@ import { prisma } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { marketplaceService } from '../marketplace/marketplace.service';
 import type { EntityType } from './review.schema';
+import { dispatchReviewSyncEvent } from '../../utils/reviewSyncDispatcher';
 
 /* ------------------------------------------------------------------ */
 /*  Review Schemas & Models                                           */
@@ -297,7 +298,9 @@ export const reviewService = {
       metadata: {},
     });
 
-    return reviewDoc.toObject();
+    const result = reviewDoc.toObject();
+    dispatchReviewSyncEvent('ReviewCreated', result.review_id, { reviewDoc: result });
+    return result;
   },
 
   /* ---- Update Review ---- */
@@ -333,7 +336,9 @@ export const reviewService = {
     review.isEdited = true;
 
     await review.save();
-    return review.toObject();
+    const result = review.toObject();
+    dispatchReviewSyncEvent('ReviewUpdated', result.review_id, { reviewDoc: result });
+    return result;
   },
 
   /* ---- Delete Review (soft) ---- */
@@ -355,7 +360,9 @@ export const reviewService = {
 
     review.status = 'deleted';
     await review.save();
+    dispatchReviewSyncEvent('ReviewDeleted', reviewId, null);
   },
+
 
   /* ---- Get Buyer's Own Reviews ---- */
   async getBuyerReviews(

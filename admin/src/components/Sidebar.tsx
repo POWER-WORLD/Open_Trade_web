@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { 
   LayoutDashboard, Users, Store, ShoppingBag, Briefcase, 
   Package, Wrench, ShoppingCart, CalendarCheck, Truck, 
-  Settings, UserCog, Star, Activity, ChevronDown 
+  Settings, UserCog, Star, Activity, ChevronDown, FileText 
 } from 'lucide-react';
 
 interface NavItem {
@@ -59,6 +59,7 @@ const navItems: NavItem[] = [
   },
   { name: 'Reviews', href: '/reviews', icon: Star },
   { name: 'Analytics', href: '/analytics', icon: Activity },
+  { name: 'Pages / CMS', href: '/cms', icon: FileText },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 

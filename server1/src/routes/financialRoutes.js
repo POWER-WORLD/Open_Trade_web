@@ -47,10 +47,16 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
   if (!sellerIdentifiers || sellerIdentifiers.length === 0) return;
 
   try {
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (!buyerBackendUrl) {
+      console.warn('[Sync Transactions] Buyer backend service URL is not configured. Skipping transaction sync.');
+      return;
+    }
+
     const queryParams = new URLSearchParams({
       sellerIdentifiers: sellerIdentifiers.join(',')
     });
-    const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/financials?${queryParams.toString()}`;
+    const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
@@ -142,26 +148,29 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
 
     // Query pending clearance from internal API
     let pendingClearance = 0;
-    try {
-      const queryParams = new URLSearchParams({
-        sellerIdentifiers: sellerIdentifiers.join(',')
-      });
-      const url = `${urlsConfig.backend.buyer.replace(/\/+$/, '')}/api/internal/financials?${queryParams.toString()}`;
+    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
+    if (buyerBackendUrl) {
+      try {
+        const queryParams = new URLSearchParams({
+          sellerIdentifiers: sellerIdentifiers.join(',')
+        });
+        const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
 
-      const response = await fetch(url, {
-        headers: {
-          'x-internal-service-key': authConfig.internalServiceKeys.seller
+        const response = await fetch(url, {
+          headers: {
+            'x-internal-service-key': authConfig.internalServiceKeys.seller
+          }
+        });
+
+        if (response.ok) {
+          const resData = await response.json();
+          pendingClearance = parseFloat(resData.data.pendingOrders || 0) + parseFloat(resData.data.pendingBookings || 0);
+        } else {
+          console.warn(`[Financial API] Non-2xx response fetching pending clearance: ${response.status}`);
         }
-      });
-
-      if (response.ok) {
-        const resData = await response.json();
-        pendingClearance = parseFloat(resData.data.pendingOrders || 0) + parseFloat(resData.data.pendingBookings || 0);
-      } else {
-
+      } catch (err) {
+        console.error('[Financial API] Network error fetching pending clearance:', err.message);
       }
-    } catch (err) {
-
     }
 
     // Get time-series earnings for chart (grouped by day for the last 30 days)

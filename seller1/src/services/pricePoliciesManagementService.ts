@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient';
+import { notifyBuyerRevalidation } from './revalidationNotifier';
 
 export const getPricePoliciesRows = async ({ token, searchParams = {} }) => {
   const params = new URLSearchParams();
@@ -21,9 +22,12 @@ export const getPricePoliciesRows = async ({ token, searchParams = {} }) => {
 };
 
 export const upsertPricePoliciesByServiceId = async ({ token, serviceId, payload }) => {
-  return apiRequest(`/api/price-policies-management/rows/${serviceId}`, {
+  const result = await apiRequest(`/api/price-policies-management/rows/${serviceId}`, {
     method: 'PUT',
     token,
     body: payload
   });
+  notifyBuyerRevalidation('services');
+  return result;
 };
+
