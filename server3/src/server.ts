@@ -35,6 +35,7 @@ async function bootstrap(): Promise<void> {
     console.log(`any error: ${lastError ? 'yes' : 'no'}`);
     if (lastError) {
       console.log(`error message: ${lastError.message || lastError}`);
+      console.error('Full error details:', lastError);
     }
   });
 }
@@ -49,7 +50,7 @@ async function shutdown(signal: string): Promise<void> {
   await pool.end();
   try {
     await mongoose.disconnect();
-  } catch {}
+  } catch { }
 }
 
 process.on('SIGINT', () => {
@@ -61,7 +62,8 @@ process.on('SIGTERM', () => {
 });
 
 void bootstrap().catch((err) => {
-  console.log("any error yes or no: yes");
+  console.log("any error: yes");
   console.log(`error message: ${err?.message || err}`);
+  console.error('Full error details:', err);
   process.exit(1);
 });

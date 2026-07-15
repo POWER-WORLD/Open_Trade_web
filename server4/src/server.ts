@@ -24,24 +24,24 @@ const corsConfig: CorsOptions =
   allowedOrigins.length === 0 || allowedOrigins.includes('*')
     ? {}
     : {
-        origin: (origin, callback) => {
-          // Allow non-browser requests (server-to-server, curl, mobile)
-          if (!origin) return callback(null, true);
+      origin: (origin, callback) => {
+        // Allow non-browser requests (server-to-server, curl, mobile)
+        if (!origin) return callback(null, true);
 
-          if (allowedOrigins.includes(origin)) return callback(null, true);
+        if (allowedOrigins.includes(origin)) return callback(null, true);
 
-          // In non-production, allow any localhost origin
-          if (
-            env.NODE_ENV !== 'production' &&
-            /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
-          ) {
-            return callback(null, true);
-          }
+        // In non-production, allow any localhost origin
+        if (
+          env.NODE_ENV !== 'production' &&
+          /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+        ) {
+          return callback(null, true);
+        }
 
-          return callback(new Error('CORS not allowed'));
-        },
-        credentials: true,
-      };
+        return callback(new Error('CORS not allowed'));
+      },
+      credentials: true,
+    };
 
 app.use(cors(corsConfig));
 app.use(express.json());
@@ -85,12 +85,14 @@ const startServer = async () => {
     console.log(`any error: ${lastError ? 'yes' : 'no'}`);
     if (lastError) {
       console.log(`error message: ${lastError.message || lastError}`);
+      console.error('Full error details:', lastError);
     }
   });
 };
 
 startServer().catch((err) => {
-  console.log("any error yes or no: yes");
+  console.log("any error: yes");
   console.log(`error message: ${err?.message || err}`);
+  console.error('Full error details:', err);
   process.exit(1);
 });

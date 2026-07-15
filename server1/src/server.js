@@ -46,17 +46,19 @@ const bootstrap = async () => {
     console.log(`any error: ${lastError ? 'yes' : 'no'}`);
     if (lastError) {
       console.log(`error message: ${lastError.message || lastError}`);
+      console.error('Full error details:', lastError);
     }
   });
 };
 
 bootstrap().catch((err) => {
-  console.log("any error yes or no: yes");
+  console.log("any error: yes");
   console.log(`error message: ${err?.message || err}`);
+  console.error('Full error details:', err);
   process.exit(1);
 });
 
-process.on('unhandledRejection', () => {});
+process.on('unhandledRejection', () => { });
 
 process.on('uncaughtException', () => {
   process.exit(1);

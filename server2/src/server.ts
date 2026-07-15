@@ -37,9 +37,10 @@ async function bootstrap(): Promise<void> {
     console.log(`Server2 running on port: ${env.port}`);
     console.log(`MONGO_DB connected: ${dbStatus.mongoConnected ? 'Yes' : 'No'}`);
     console.log(`POSTGRE_DB connected: ${dbStatus.postgresConnected ? 'Yes' : 'No'}`);
-    console.log(`any error yes or no: ${lastError ? 'yes' : 'no'}`);
+    console.log(`any error: ${lastError ? 'yes' : 'no'}`);
     if (lastError) {
       console.log(`error message: ${lastError.message || lastError}`);
+      console.error('Full error details:', lastError);
     }
   });
 }
@@ -74,7 +75,8 @@ process.on('SIGTERM', () => {
 });
 
 void bootstrap().catch((err) => {
-  console.log("any error yes or no: yes");
+  console.log("any error: yes");
   console.log(`error message: ${err?.message || err}`);
+  console.error('Full error details:', err);
   process.exit(1);
 });
