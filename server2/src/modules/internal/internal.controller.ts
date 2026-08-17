@@ -634,7 +634,10 @@ export async function getInternalCmsPageController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { key } = req.params;
+    const key = req.params.key ? String(req.params.key) : '';
+    if (!key) {
+      throw new AppError(400, 'CMS page key is required.');
+    }
     const page = await prisma.cmsPage.findUnique({
       where: { key },
     });
@@ -653,7 +656,10 @@ export async function putInternalCmsPageController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { key } = req.params;
+    const key = req.params.key ? String(req.params.key) : '';
+    if (!key) {
+      throw new AppError(400, 'CMS page key is required.');
+    }
     const { title, content } = req.body;
     if (!title || !content) {
       throw new AppError(400, 'title and content are required.');

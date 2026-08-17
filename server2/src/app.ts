@@ -5,7 +5,7 @@ import helmet from 'helmet';
 
 import { env } from './config/env';
 
-import { connectDatabase } from './config/db';
+import { connectDatabase, isDatabaseConnected } from './config/db';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 import { authRouter } from './modules/auth/auth.routes';
 import { buyerRouter } from './modules/buyer/buyer.routes';
@@ -55,27 +55,11 @@ app.use(helmet());
 app.use(cors(corsConfig));
 app.use(express.json({ limit: '10kb' }));
 
-
-// Lazy database connection for serverless/Vercel environments
-let dbConnected = false;
-app.use(async (_req, _res, next) => {
-  if (!dbConnected) {
-    try {
-      await connectDatabase();
-      dbConnected = true;
-    } catch (error) {
-
-      return next(error);
-    }
-  }
-  next();
-});
-
 app.get('/health', (_req, res) => {
   res.status(200).json({
     success: true,
     message: 'server2 is running.',
-    data: { status: 'ok' },
+    data: { status: 'ok', dbConnected: isDatabaseConnected() },
     error: null,
   });
 });
@@ -85,6 +69,18 @@ app.get('/', (_req, res) => {
     success: true,
     message: 'Server is running.'
   });
+});
+
+// Lazy database connection for serverless/Vercel environments
+app.use(async (_req, _res, next) => {
+  if (!isDatabaseConnected()) {
+    try {
+      await connectDatabase();
+    } catch (error) {
+      // Connection attempt failed, allow flow to next middleware
+    }
+  }
+  next();
 });
 
 app.use('/api/internal', internalRouter);
