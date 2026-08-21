@@ -51,7 +51,7 @@ export default function LoginForm() {
         <Input
           value={employeeId}
           onChange={(event) => setEmployeeId(event.target.value)}
-          placeholder="DLV-2026-0001 or name@example.com"
+          placeholder="e.g. EMP-1001 or email@example.com"
           className="mt-2"
           required
         />

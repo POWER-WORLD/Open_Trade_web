@@ -692,8 +692,19 @@ function BookingCard({ booking }: { booking: Booking }) {
 export default function OrdersPage() {
   const searchParams = useSearchParams();
   const justPlaced = searchParams?.get("placed") === "1";
+  const tabParam = searchParams?.get("tab");
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>("orders");
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (tabParam === "bookings") return "bookings";
+    return "orders";
+  });
+
+  useEffect(() => {
+    if (tabParam === "bookings" || tabParam === "orders") {
+      setActiveTab(tabParam as ActiveTab);
+    }
+  }, [tabParam]);
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");

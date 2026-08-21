@@ -55,166 +55,208 @@ export function FooterLinks() {
   };
 
   return (
-    <div id="footer-main-links" className="bg-dark-secondary py-7 lg:py-6">
-      <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-5 px-4 sm:grid-cols-2 lg:grid-cols-5 lg:gap-4 lg:px-5 xl:px-6">
+    <div id="footer-main-links" className="bg-dark-secondary/90 backdrop-blur-md py-10 lg:py-8 relative z-10 border-b border-slate-800/60">
+      <div className="mx-auto grid max-w-[1920px] grid-cols-1 gap-8 px-4 sm:grid-cols-2 lg:grid-cols-5 lg:gap-6 lg:px-5 xl:px-6">
         <div>
-          <h4 className="mb-3 text-base font-semibold">Get to Know Us</h4>
-          <ul className="space-y-2 text-sm text-gray-300">
+          <h4 className="mb-3.5 text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <span className="h-3 w-1 rounded-full bg-primary" />
+            Get to Know Us
+          </h4>
+          <ul className="space-y-2.5 text-sm text-gray-300">
             <li>
-              <Link href="/info/about-us" className="hover:text-primary hover:underline transition-colors">
-                About Us
+              <Link href="/info/about-us" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>About Us</span>
               </Link>
             </li>
             <li>
-              <Link href="/info/careers" className="hover:text-primary hover:underline transition-colors">
-                Careers
+              <Link href="/info/careers" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Careers</span>
               </Link>
             </li>
             <li>
-              <Link href="/info/press-releases" className="hover:text-primary hover:underline transition-colors">
-                Press Releases
+              <Link href="/info/press-releases" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Press Releases</span>
               </Link>
             </li>
             <li>
-              <Link href="/info/company-blog" className="hover:text-primary hover:underline transition-colors">
-                Company Blog
+              <Link href="/info/company-blog" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Company Blog</span>
               </Link>
             </li>
             <li>
-              <Link href="/info/investor-relations" className="hover:text-primary hover:underline transition-colors">
-                Investor Relations
+              <Link href="/info/investor-relations" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Investor Relations</span>
               </Link>
             </li>
           </ul>
         </div>
 
         <div>
-          <h4 className="mb-3 text-base font-semibold">For Buyers</h4>
-          <ul className="space-y-2 text-sm text-gray-300">
+          <h4 className="mb-3.5 text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <span className="h-3 w-1 rounded-full bg-primary" />
+            For Buyers
+          </h4>
+          <ul className="space-y-2.5 text-sm text-gray-300">
             <li>
-              <Link href="/profile" className="hover:text-primary hover:underline transition-colors">
-                Your Account
+              <Link href="/profile" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Your Account</span>
               </Link>
             </li>
             <li>
-              <Link href="/orders" className="hover:text-primary hover:underline transition-colors">
-                Your Orders
+              <Link href="/orders" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Your Orders</span>
               </Link>
             </li>
             <li>
-              <Link href="/orders" className="hover:text-primary hover:underline transition-colors">
-                Track Orders
+              <Link href="/orders?tab=orders" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Track Orders</span>
               </Link>
             </li>
             <li>
-              <Link href="/orders" className="hover:text-primary hover:underline transition-colors">
-                Returns Center
+              <Link href="/info/return-&-refund-policy" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Returns Center</span>
               </Link>
             </li>
             <li>
-              <Link href="/orders" className="hover:text-primary hover:underline transition-colors">
-                Customer Service
+              <Link href="/info/customer-service" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Customer Service</span>
               </Link>
             </li>
             <li>
-              <Link href="/wishlist" className="hover:text-primary hover:underline transition-colors">
-                Wishlist
+              <Link href="/wishlist" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Wishlist</span>
               </Link>
             </li>
             <li>
-              <Link href="/settings" className="hover:text-primary hover:underline transition-colors">
-                Help &amp; FAQs
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h4 className="mb-3 text-base font-semibold">For Sellers</h4>
-          <ul className="space-y-2 text-sm text-gray-300">
-            <li>
-              <Link href="/info/sell-on-shophub" className="hover:text-primary hover:underline transition-colors">
-                Sell on ShopHub
-              </Link>
-            </li>
-            <li>
-              <Link href="/signup" className="hover:text-primary hover:underline transition-colors">
-                Seller Registration
-              </Link>
-            </li>
-            <li>
-              <Link href="/login" className="hover:text-primary hover:underline transition-colors">
-                Seller Dashboard Login
-              </Link>
-            </li>
-            <li>
-              <Link href="/info/seller-resources-&-training" className="hover:text-primary hover:underline transition-colors">
-                Seller Resources &amp; Training
-              </Link>
-            </li>
-            <li>
-              <Link href="/info/seller-support" className="hover:text-primary hover:underline transition-colors">
-                Seller Support
-              </Link>
-            </li>
-            <li>
-              <Link href="/info/commission-structure" className="hover:text-primary hover:underline transition-colors">
-                Commission Structure
-              </Link>
-            </li>
-            <li>
-              <Link href="/info/seller-policies" className="hover:text-primary hover:underline transition-colors">
-                Seller Policies
+              <Link href="/info/help-faqs" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Help &amp; FAQs</span>
               </Link>
             </li>
           </ul>
         </div>
 
         <div>
-          <h4 className="mb-3 text-base font-semibold">Payment &amp; Shipping</h4>
-          <ul className="space-y-2 text-sm text-gray-300">
+          <h4 className="mb-3.5 text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <span className="h-3 w-1 rounded-full bg-primary" />
+            For Sellers
+          </h4>
+          <ul className="space-y-2.5 text-sm text-gray-300">
             <li>
-              <Link href="/info/payment-methods" className="hover:text-primary hover:underline transition-colors">
-                Payment Methods
+              <Link href="/info/sell-on-shophub" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Sell on ShopHub</span>
               </Link>
             </li>
             <li>
-              <Link href="/info/shipping-rates-&-policies" className="hover:text-primary hover:underline transition-colors">
-                Shipping Rates &amp; Policies
+              <Link href="/signup" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Seller Registration</span>
               </Link>
             </li>
             <li>
-              <Link href="/info/return-&-refund-policy" className="hover:text-primary hover:underline transition-colors">
-                Return &amp; Refund Policy
+              <Link href="/login" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Seller Dashboard Login</span>
               </Link>
             </li>
             <li>
-              <Link href="/orders" className="hover:text-primary hover:underline transition-colors">
-                Track Shipment
+              <Link href="/info/seller-resources-&-training" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Seller Resources &amp; Training</span>
               </Link>
             </li>
             <li>
-              <Link href="/info/delivery-information" className="hover:text-primary hover:underline transition-colors">
-                Delivery Information
+              <Link href="/info/seller-support" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Seller Support</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/info/commission-structure" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Commission Structure</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/info/seller-policies" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Seller Policies</span>
               </Link>
             </li>
           </ul>
         </div>
 
         <div>
-          <h4 className="mb-3 text-base font-semibold">Connect With Us</h4>
+          <h4 className="mb-3.5 text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <span className="h-3 w-1 rounded-full bg-primary" />
+            Payment &amp; Shipping
+          </h4>
+          <ul className="space-y-2.5 text-sm text-gray-300">
+            <li>
+              <Link href="/info/payment-methods" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Payment Methods</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/info/shipping-rates-&-policies" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Shipping Rates &amp; Policies</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/info/return-&-refund-policy" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Return &amp; Refund Policy</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/orders?tab=orders" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Track Shipment</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/info/delivery-information" className="hover:text-primary transition-all duration-200 flex items-center gap-1.5 group">
+                <i className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-primary" />
+                <span>Delivery Information</span>
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="mb-3.5 text-sm font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <span className="h-3 w-1 rounded-full bg-primary" />
+            Connect With Us
+          </h4>
           <div className="mb-5 flex flex-wrap gap-2.5 sm:gap-3">
-            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-dark-tertiary transition-all hover:bg-primary hover:scale-105" aria-label="Facebook"><i className="fa-brands fa-facebook-f" /></a>
-            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-dark-tertiary transition-all hover:bg-primary hover:scale-105" aria-label="Instagram"><i className="fa-brands fa-instagram" /></a>
-            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-dark-tertiary transition-all hover:bg-primary hover:scale-105" aria-label="Twitter"><i className="fa-brands fa-twitter" /></a>
-            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-dark-tertiary transition-all hover:bg-primary hover:scale-105" aria-label="LinkedIn"><i className="fa-brands fa-linkedin-in" /></a>
-            <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-dark-tertiary transition-all hover:bg-primary hover:scale-105" aria-label="Youtube"><i className="fa-brands fa-youtube" /></a>
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-xl bg-dark-tertiary/90 text-gray-300 transition-all duration-250 hover:bg-primary hover:text-dark-bg hover:scale-110 shadow-sm" aria-label="Facebook"><i className="fa-brands fa-facebook-f" /></a>
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-xl bg-dark-tertiary/90 text-gray-300 transition-all duration-250 hover:bg-primary hover:text-dark-bg hover:scale-110 shadow-sm" aria-label="Instagram"><i className="fa-brands fa-instagram" /></a>
+            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-xl bg-dark-tertiary/90 text-gray-300 transition-all duration-250 hover:bg-primary hover:text-dark-bg hover:scale-110 shadow-sm" aria-label="Twitter"><i className="fa-brands fa-twitter" /></a>
+            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-xl bg-dark-tertiary/90 text-gray-300 transition-all duration-250 hover:bg-primary hover:text-dark-bg hover:scale-110 shadow-sm" aria-label="LinkedIn"><i className="fa-brands fa-linkedin-in" /></a>
+            <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 items-center justify-center rounded-xl bg-dark-tertiary/90 text-gray-300 transition-all duration-250 hover:bg-primary hover:text-dark-bg hover:scale-110 shadow-sm" aria-label="Youtube"><i className="fa-brands fa-youtube" /></a>
           </div>
 
-          <div className="mb-4">
-            <h5 className="text-sm font-semibold mb-2">Newsletter Signup</h5>
+          <div className="mb-5 rounded-2xl bg-dark-tertiary/40 p-3.5 border border-slate-700/50 backdrop-blur-sm">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2.5 flex items-center gap-1.5">
+              <i className="fa-regular fa-paper-plane text-primary text-xs" />
+              <span>Newsletter Signup</span>
+            </h5>
             {status === "success" ? (
-              <div className="text-sm text-emerald-400 font-medium py-2 flex items-center gap-1.5 animate-fadeIn">
+              <div className="text-sm text-emerald-400 font-medium py-1.5 flex items-center gap-2 animate-fadeIn">
                 <i className="fa-solid fa-circle-check text-base animate-bounce" />
                 <span>Subscribed successfully!</span>
               </div>
@@ -222,36 +264,36 @@ export function FooterLinks() {
               <form onSubmit={handleSubscribe} className="flex flex-col gap-2 sm:flex-row sm:gap-0">
                 <input
                   type="email"
-                  placeholder="Your email"
+                  placeholder="Your email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={status === "loading"}
-                  className="w-full flex-1 px-3 py-2 bg-dark-tertiary text-white rounded-md sm:rounded-l-md sm:rounded-r-none focus:outline-none text-sm border border-transparent focus:border-primary/50 transition-all disabled:opacity-50"
+                  className="w-full flex-1 px-3 py-2 bg-dark-tertiary text-white rounded-xl sm:rounded-l-xl sm:rounded-r-none focus:outline-none text-xs sm:text-sm border border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary/40 transition-all disabled:opacity-50"
                   aria-label="Newsletter email"
                   required
                 />
                 <button
                   type="submit"
                   disabled={status === "loading"}
-                  className="w-full sm:w-auto bg-primary hover:bg-primary-dark px-4 py-2 rounded-md sm:rounded-r-md sm:rounded-l-none transition-all flex items-center justify-center disabled:opacity-50 min-w-[48px] shrink-0 cursor-pointer"
+                  className="w-full sm:w-auto bg-primary hover:bg-primary-dark text-dark-bg font-bold px-4 py-2 rounded-xl sm:rounded-r-xl sm:rounded-l-none transition-all flex items-center justify-center disabled:opacity-50 min-w-[48px] shrink-0 cursor-pointer active:scale-95 shadow-md"
                   aria-label="Subscribe newsletter"
                 >
                   {status === "loading" ? (
                     <i className="fa-solid fa-spinner animate-spin text-sm" />
                   ) : (
-                    <i className="fa-solid fa-paper-plane text-sm" />
+                    <i className="fa-solid fa-paper-plane text-xs" />
                   )}
                 </button>
               </form>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-3">
-            <a href="https://play.google.com" target="_blank" rel="noopener noreferrer" className="hover:opacity-80 transition-all hover:scale-[1.02]" aria-label="Google Play badge">
-              <Image src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg" alt="Get it on Google Play" width={135} height={40} className="h-10 w-auto" unoptimized />
+          <div className="flex flex-wrap gap-2.5">
+            <a href="https://play.google.com" target="_blank" rel="noopener noreferrer" className="hover:opacity-90 transition-all hover:scale-[1.03]" aria-label="Google Play badge">
+              <Image src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg" alt="Get it on Google Play" width={135} height={40} className="h-9 w-auto" unoptimized />
             </a>
-            <a href="https://apps.apple.com" target="_blank" rel="noopener noreferrer" className="hover:opacity-80 transition-all hover:scale-[1.02]" aria-label="App Store badge">
-              <Image src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Download_on_the_App_Store_Badge.svg" alt="Download on the App Store" width={120} height={40} className="h-10 w-auto" unoptimized />
+            <a href="https://apps.apple.com" target="_blank" rel="noopener noreferrer" className="hover:opacity-90 transition-all hover:scale-[1.03]" aria-label="App Store badge">
+              <Image src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Download_on_the_App_Store_Badge.svg" alt="Download on the App Store" width={120} height={40} className="h-9 w-auto" unoptimized />
             </a>
           </div>
         </div>

@@ -41,24 +41,24 @@ export default function NotificationRail({ role }: { role: OpsRole }) {
         }));
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Notifications</p>
-          <h2 className="text-lg font-semibold text-slate-100">{title}</h2>
+          <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500">Notifications</p>
+          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
         </div>
         <Badge tone="info">{items.length} new</Badge>
       </div>
-      <Divider />
+      <Divider className="border-slate-200" />
       <div className="space-y-3">
         {items.map((item) => (
-          <div key={item.id} className="rounded-[var(--radius-md)] bg-[color:var(--color-ops-800)]/70 p-3">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <ShieldCheck className="h-4 w-4" />
+          <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition-all duration-200 hover:border-slate-300">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+              <ShieldCheck className="h-4 w-4 text-slate-900" />
               <span>{item.category}</span>
             </div>
-            <p className="mt-2 text-sm font-semibold text-slate-100">{item.title}</p>
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
+            <p className="mt-2 text-sm font-bold text-slate-900">{item.title}</p>
+            <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
               <div className="flex items-center gap-2">
                 <Clock className="h-3.5 w-3.5" />
                 <span>{item.location}</span>

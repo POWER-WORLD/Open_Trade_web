@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
-import { LogOut } from "lucide-react";
+import { X, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import type { NavItem } from "@/constants/navigation";
@@ -34,53 +33,55 @@ export default function MobileSidebar({ open, onClose, role, roleLabel, navItems
   return (
     <div className={cn("fixed inset-0 z-40 lg:hidden", open ? "block" : "hidden")}>
       <button
-        className="absolute inset-0 h-full w-full bg-black/60"
+        className="absolute inset-0 h-full w-full bg-slate-900/60 backdrop-blur-xs"
         onClick={onClose}
         aria-label="Close menu"
       />
-      <div className="relative h-full w-80 max-w-[80%] bg-[color:var(--color-ops-900)] p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-slate-400">openedtrade</p>
-            <h2 className="text-lg font-semibold text-slate-100">Ops Console</h2>
+      <div className="relative h-full w-80 max-w-[85%] bg-white p-6 shadow-2xl border-r border-slate-200 flex flex-col justify-between overflow-y-auto">
+        <div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.3em] font-extrabold text-slate-400">openedtrade</p>
+              <h2 className="text-lg font-extrabold text-slate-900">Ops Console</h2>
+            </div>
+            <button
+              className="flex h-9 w-9 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              onClick={onClose}
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[color:var(--color-border)]"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </button>
+
+          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">Active Role</p>
+            <p className="mt-1 text-sm font-bold text-slate-900">{roleLabel}</p>
+          </div>
+
+          <nav className="mt-6 flex flex-col gap-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-900 hover:text-white transition-all duration-200"
+                  onClick={onClose}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <StatusSummary items={summary} />
+          <ProfileCard role={role} />
         </div>
-
-        <div className="mt-5 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-ops-800)]/80 px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Role</p>
-          <p className="mt-2 text-sm font-semibold text-slate-100">{roleLabel}</p>
-        </div>
-
-        <nav className="mt-6 flex flex-col gap-2">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-slate-300 hover:bg-[color:var(--color-ops-800)]"
-                onClick={onClose}
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <StatusSummary items={summary} />
-        <ProfileCard role={role} />
 
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-800)]/85 px-4 py-3 text-sm font-semibold text-slate-100 transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-brand)]/15 hover:text-[color:var(--color-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-brand)]/70"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 transition hover:bg-slate-900 hover:text-white"
         >
           <LogOut className="h-4 w-4" />
           Log out

@@ -10,28 +10,28 @@ function formatTime(value: string | null) {
 
 export function WorkSessionTracker({ session }: { session: ServiceWorkSession }) {
   return (
-    <Card className="space-y-4">
-      <h3 className="text-sm font-semibold text-slate-100">Work session tracking</h3>
-      <div className="grid gap-3 text-xs text-slate-400 sm:grid-cols-2">
+    <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
+      <h3 className="text-sm font-bold text-slate-900">Work Session Tracking</h3>
+      <div className="grid gap-3 text-xs font-medium text-slate-600 sm:grid-cols-2">
         <div>
-          <p className="uppercase tracking-[0.2em]">Start time</p>
-          <p className="mt-1 text-slate-100">{formatTime(session.startTime)}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Start Time</p>
+          <p className="mt-1 text-slate-900 font-bold">{formatTime(session.startTime)}</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Pause time</p>
-          <p className="mt-1 text-slate-100">{formatTime(session.pauseTime)}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Pause Time</p>
+          <p className="mt-1 text-slate-900 font-bold">{formatTime(session.pauseTime)}</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Resume time</p>
-          <p className="mt-1 text-slate-100">{formatTime(session.resumeTime)}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Resume Time</p>
+          <p className="mt-1 text-slate-900 font-bold">{formatTime(session.resumeTime)}</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Completion time</p>
-          <p className="mt-1 text-slate-100">{formatTime(session.completionTime)}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Completion Time</p>
+          <p className="mt-1 text-slate-900 font-bold">{formatTime(session.completionTime)}</p>
         </div>
       </div>
-      <div className="rounded-2xl bg-[color:var(--color-ops-800)]/70 px-4 py-3 text-sm text-slate-200">
-        Total duration: {session.totalDurationMinutes} minutes
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-900">
+        Total Duration: {session.totalDurationMinutes} minutes
       </div>
     </Card>
   );

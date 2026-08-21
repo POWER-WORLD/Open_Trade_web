@@ -10,17 +10,17 @@ export default function ProfileCard({ role }: { role: OpsRole }) {
   const profile = useAuthStore((state) => state.profile);
 
   return (
-    <div className="mt-6 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-ops-800)]/70 px-4 py-4">
-      <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Assigned profile</p>
-      <p className="mt-2 text-sm font-semibold text-slate-100">{profile?.name ?? `${roleShortLabels[role]} Specialist`}</p>
-      <p className="text-xs text-slate-400">{profile?.employeeId ?? "Employee ID pending"}</p>
-      <div className="mt-4 space-y-2 text-xs text-slate-400">
+    <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">Assigned Profile</p>
+      <p className="mt-1.5 text-sm font-bold text-slate-900">{profile?.name ?? `${roleShortLabels[role]} Specialist`}</p>
+      <p className="text-xs text-slate-500 font-mono mt-0.5">{profile?.employeeId ?? "Employee ID pending"}</p>
+      <div className="mt-4 space-y-2 text-xs text-slate-600">
         <div className="flex items-center gap-2">
-          <Mail className="h-3.5 w-3.5" />
+          <Mail className="h-3.5 w-3.5 text-slate-500" />
           <span>{profile ? `${profile.employeeId.toLowerCase()}@openedtrade` : "ops@openedtrade"}</span>
         </div>
         <div className="flex items-center gap-2">
-          <Phone className="h-3.5 w-3.5" />
+          <Phone className="h-3.5 w-3.5 text-slate-500" />
           <span>Secure line enabled</span>
         </div>
       </div>

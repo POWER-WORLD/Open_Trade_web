@@ -6,8 +6,8 @@ import { AlertCircle, CheckCircle, Edit, Filter, RefreshCw, Search, Store, Trash
 type DirectoryScope = 'users' | 'buyers' | 'sellers';
 
 type DirectoryRecord = {
-  recordType: 'buyer' | 'seller';
-  accountType: 'buyer' | 'seller';
+  recordType: 'buyer' | 'seller' | 'delivery' | 'service';
+  accountType: 'buyer' | 'seller' | 'delivery_agent' | 'service_executor';
   userId: string;
   fullName: string;
   email: string;
@@ -205,7 +205,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                 {scope === 'users' ? (
                   <>
                     <th className="px-6 py-4">Account</th>
-                    <th className="px-6 py-4">Name</th>
+                    <th className="px-6 py-4">Account Type</th>
                     <th className="px-6 py-4">Identifier</th>
                     <th className="px-6 py-4">Contact</th>
                     <th className="px-6 py-4">Joined</th>
@@ -246,8 +246,16 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
               ) : visibleItems.length > 0 ? (
                 visibleItems.map((item) => {
                   const isSeller = item.recordType === 'seller';
+                  const isDelivery = item.recordType === 'delivery';
+                  const isService = item.recordType === 'service';
                   const initials = item.fullName?.charAt(0)?.toUpperCase() || 'U';
-                  const typeLabel = isSeller ? item.sellerTypeLabel || getSellerTypeLabel(item.spaceType) : 'Buyer';
+                  const typeLabel = isSeller 
+                    ? item.sellerTypeLabel || getSellerTypeLabel(item.spaceType) 
+                    : isDelivery 
+                    ? 'Delivery Agent' 
+                    : isService 
+                    ? 'Service Executor' 
+                    : 'Buyer';
                   const identifier = item.buyerId || item.sellerId || item.userId;
                   const categoriesText = summarizeCategories(item.categories);
 
@@ -257,7 +265,15 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                         <>
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 font-bold text-white shadow-md">
+                              <div className={`flex h-10 w-10 items-center justify-center rounded-full font-bold text-white shadow-md ${
+                                isSeller 
+                                  ? 'bg-gradient-to-br from-amber-500 to-orange-500' 
+                                  : isDelivery 
+                                  ? 'bg-gradient-to-br from-cyan-500 to-blue-500' 
+                                  : isService 
+                                  ? 'bg-gradient-to-br from-purple-500 to-pink-500' 
+                                  : 'bg-gradient-to-br from-indigo-500 to-purple-500'
+                              }`}>
                                 {initials}
                               </div>
                               <div>
@@ -266,7 +282,19 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 text-sm text-slate-300">{item.fullName}</td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                              isSeller 
+                                ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' 
+                                : isDelivery 
+                                ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300' 
+                                : isService 
+                                ? 'border-purple-500/30 bg-purple-500/10 text-purple-300' 
+                                : 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300'
+                            }`}>
+                              {typeLabel}
+                            </span>
+                          </td>
                           <td className="px-6 py-4 text-sm text-slate-300">{identifier}</td>
                           <td className="px-6 py-4 text-sm text-slate-400">
                             <div>{item.phone}</div>

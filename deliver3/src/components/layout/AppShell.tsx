@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { StatusSummaryItem  } from "@/components/layout/StatusSummary";
+import type { StatusSummaryItem } from "@/components/layout/StatusSummary";
 import type { NavItem } from "@/constants/navigation";
 import type { OpsRole } from "@/types/auth";
 import { useDeliveryStore } from "@/store/deliveryStore";
@@ -54,7 +54,7 @@ export default function AppShell({ role, navItems, children }: AppShellProps) {
         ];
 
   return (
-    <div className="min-h-screen bg-[color:var(--color-ops-950)]">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-slate-900 selection:text-white">
       <div className="flex min-h-screen">
         <Sidebar
           role={role}

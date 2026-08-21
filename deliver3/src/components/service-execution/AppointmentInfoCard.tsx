@@ -3,28 +3,28 @@ import type { ServiceBookingDetail } from "@/types/serviceExecution";
 
 export function AppointmentInfoCard({ booking }: { booking: ServiceBookingDetail }) {
   return (
-    <Card className="space-y-4">
-      <h3 className="text-sm font-semibold text-slate-100">Appointment & location</h3>
-      <div className="grid gap-3 text-xs text-slate-400 sm:grid-cols-2">
+    <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
+      <h3 className="text-sm font-bold text-slate-900">Appointment & Location</h3>
+      <div className="grid gap-3 text-xs font-medium text-slate-600 sm:grid-cols-2">
         <div>
-          <p className="uppercase tracking-[0.2em]">Window</p>
-          <p className="mt-1 text-slate-100">
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Window</p>
+          <p className="mt-1 text-slate-900 font-bold">
             {booking.appointmentWindow.start} - {booking.appointmentWindow.end}
           </p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Estimated duration</p>
-          <p className="mt-1 text-slate-100">{booking.estimatedDurationMinutes} minutes</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Estimated Duration</p>
+          <p className="mt-1 text-slate-900 font-bold">{booking.estimatedDurationMinutes} minutes</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Location</p>
-          <p className="mt-1 text-slate-100">{booking.serviceAddress.label}</p>
-          <p>{booking.serviceAddress.address}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Location</p>
+          <p className="mt-1 text-slate-900 font-bold">{booking.serviceAddress.label}</p>
+          <p className="text-slate-600">{booking.serviceAddress.address}</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Tracking</p>
-          <p className="mt-1 text-slate-100">{booking.liveTracking.routeStatus}</p>
-          <p>{booking.liveTracking.etaMinutes ?? "--"} mins ETA</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Tracking</p>
+          <p className="mt-1 text-slate-900 font-bold">{booking.liveTracking.routeStatus}</p>
+          <p className="text-slate-600">{booking.liveTracking.etaMinutes ?? "--"} mins ETA</p>
         </div>
       </div>
     </Card>

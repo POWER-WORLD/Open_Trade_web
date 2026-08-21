@@ -18,9 +18,9 @@ function formatValue(value: string | undefined | null) {
 
 function renderField(label: string, value: string | undefined | null) {
   return (
-    <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/45 p-4">
-      <p className="text-[11px] uppercase tracking-[0.26em] text-slate-500">{label}</p>
-      <p className="mt-2 text-sm font-medium text-slate-100">{formatValue(value)}</p>
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-slate-500">{label}</p>
+      <p className="mt-1.5 text-sm font-bold text-slate-900">{formatValue(value)}</p>
     </div>
   );
 }
@@ -29,36 +29,36 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
   const uploadedCount = documents.reduce((count, document) => count + document.files.length, 0);
 
   return (
-    <Card className="space-y-5 border border-[color:var(--color-border)] bg-[color:var(--color-ops-900)]/75 p-5">
+    <Card className="space-y-5 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.34em] text-slate-500">Final self-review</p>
-          <h3 className="mt-2 text-2xl font-semibold text-slate-100">{title}</h3>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{description}</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.34em] text-slate-500">Final Self-Review</p>
+          <h3 className="mt-2 text-2xl font-bold text-slate-900">{title}</h3>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">{description}</p>
         </div>
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/70 p-3 text-[color:var(--color-brand)]">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-slate-900">
           <ShieldCheck className="h-5 w-5" />
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Role</p>
-          <p className="mt-2 text-sm font-semibold text-slate-100">{role === "delivery-agent" ? "Delivery Agent" : "Service Executor"}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-slate-500">Role</p>
+          <p className="mt-2 text-sm font-bold text-slate-900">{role === "delivery-agent" ? "Delivery Agent" : "Service Executor"}</p>
         </div>
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Uploaded files</p>
-          <p className="mt-2 text-sm font-semibold text-slate-100">{uploadedCount} file{uploadedCount === 1 ? "" : "s"}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-slate-500">Uploaded Files</p>
+          <p className="mt-2 text-sm font-bold text-slate-900">{uploadedCount} file{uploadedCount === 1 ? "" : "s"}</p>
         </div>
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Submission state</p>
-          <p className="mt-2 text-sm font-semibold text-slate-100">Ready to send for admin review</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-slate-500">Submission State</p>
+          <p className="mt-2 text-sm font-bold text-slate-900">Ready to send for admin review</p>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="space-y-3">
-          <p className="text-xs uppercase tracking-[0.28em] text-slate-500">Personal details</p>
+          <p className="text-xs font-bold uppercase tracking-[0.28em] text-slate-500">Personal Details</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {renderField("Full name", draft.fullName)}
             {renderField("Phone", draft.phone)}
@@ -68,7 +68,7 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
         </section>
 
         <section className="space-y-3">
-          <p className="text-xs uppercase tracking-[0.28em] text-slate-500">Location and availability</p>
+          <p className="text-xs font-bold uppercase tracking-[0.28em] text-slate-500">Location and Availability</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {renderField("Address", draft.address)}
             {renderField("City", draft.city)}
@@ -81,7 +81,7 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
       </div>
 
       <section className="space-y-3">
-        <p className="text-xs uppercase tracking-[0.28em] text-slate-500">Role-specific details</p>
+        <p className="text-xs font-bold uppercase tracking-[0.28em] text-slate-500">Role-Specific Details</p>
         {role === "delivery-agent" ? (
           <div className="grid gap-3 md:grid-cols-2">
             {renderField("Vehicle type", (draft as DeliveryApplicationDraft).vehicleType)}
@@ -104,22 +104,22 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
       </section>
 
       <section className="space-y-3">
-        <div className="flex items-center gap-2 text-xs uppercase tracking-[0.28em] text-slate-500">
-          <FileText className="h-4 w-4 text-[color:var(--color-brand)]" />
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+          <FileText className="h-4 w-4 text-slate-900" />
           Documents
         </div>
         <div className="grid gap-3">
           {documents.map((document) => (
-            <div key={document.type} className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/45 p-4">
+            <div key={document.type} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-slate-100">{document.label}</p>
-                  <p className="mt-1 text-xs text-slate-400">{document.files.length} file{document.files.length === 1 ? "" : "s"} selected</p>
+                  <p className="text-sm font-bold text-slate-900">{document.label}</p>
+                  <p className="mt-1 text-xs font-medium text-slate-600">{document.files.length} file{document.files.length === 1 ? "" : "s"} selected</p>
                 </div>
                 <span
                   className={cn(
-                    "rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em]",
-                    document.files.length > 0 ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-300"
+                    "rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em]",
+                    document.files.length > 0 ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-700"
                   )}
                 >
                   {document.files.length > 0 ? "Ready" : "Missing"}
@@ -130,7 +130,7 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
                   {document.files.map((file) => (
                     <span
                       key={`${document.type}-${file.name}-${file.size}`}
-                      className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-ops-800)] px-3 py-1 text-xs text-slate-300"
+                      className="rounded-full border border-slate-900 bg-slate-900 px-3 py-1 text-xs font-bold text-white"
                     >
                       {file.name}
                     </span>
@@ -144,12 +144,12 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
         </div>
       </section>
 
-      <div className="rounded-3xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/50 p-5 text-sm text-slate-300">
-        <div className="flex items-center gap-2 text-slate-100">
-          <ShieldCheck className="h-4 w-4 text-[color:var(--color-brand)]" />
-          Review before submit
+      <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-800">
+        <div className="flex items-center gap-2 text-slate-900 font-bold">
+          <ShieldCheck className="h-4 w-4 text-slate-900" />
+          Review Before Submit
         </div>
-        <p className="mt-2 text-slate-400">
+        <p className="mt-2 text-slate-600 font-medium leading-relaxed">
           After you submit this form, the application will be stored as pending and sent to the admin review workflow for approval.
         </p>
       </div>

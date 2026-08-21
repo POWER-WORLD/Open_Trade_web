@@ -46,6 +46,17 @@ export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
+    fetch('/api/admin/stats')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && !data.error) {
+          setStats((prev) => ({
+            ...prev,
+            ...data,
+          }));
+        }
+      })
+      .catch(() => null);
   }, []);
 
   return (

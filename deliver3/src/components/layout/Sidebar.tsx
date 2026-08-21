@@ -32,21 +32,21 @@ export default function Sidebar({ role, roleLabel, navItems, summary, onClose }:
   }
 
   return (
-    <aside className="hidden w-72 flex-shrink-0 border-r border-[color:var(--color-border)] bg-[color:var(--color-ops-900)]/80 px-5 py-6 lg:flex lg:flex-col">
+    <aside className="hidden w-72 flex-shrink-0 border-r border-slate-200 bg-white px-5 py-6 lg:flex lg:flex-col shadow-sm">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.32em] text-slate-400">openedtrade</p>
-          <h2 className="text-lg font-semibold text-slate-100">Ops Console</h2>
+          <p className="text-[11px] uppercase tracking-[0.32em] font-extrabold text-slate-400">openedtrade</p>
+          <h2 className="text-lg font-extrabold text-slate-900">Ops Console</h2>
         </div>
-        <Sparkles className="h-5 w-5 text-[color:var(--color-brand)]" />
+        <Sparkles className="h-5 w-5 text-slate-900" />
       </div>
 
-      <div className="mt-6 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-ops-800)]/80 px-4 py-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Role</p>
-        <p className="mt-2 text-sm font-semibold text-slate-100">{roleLabel}</p>
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">Active Role</p>
+        <p className="mt-1 text-sm font-bold text-slate-900">{roleLabel}</p>
       </div>
 
-      <nav className="mt-6 flex flex-1 flex-col gap-2">
+      <nav className="mt-6 flex flex-1 flex-col gap-1.5">
         {navItems.map((item) => {
           const active = pathname.startsWith(item.href);
           const Icon = item.icon;
@@ -55,10 +55,10 @@ export default function Sidebar({ role, roleLabel, navItems, summary, onClose }:
               key={item.href}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition",
+                "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-all duration-200",
                 active
-                  ? "bg-[color:var(--color-brand)]/20 text-[color:var(--color-brand)]"
-                  : "text-slate-300 hover:bg-[color:var(--color-ops-800)]"
+                  ? "bg-slate-900 text-white shadow-md shadow-slate-900/10"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               )}
               onClick={onClose}
             >
@@ -75,7 +75,7 @@ export default function Sidebar({ role, roleLabel, navItems, summary, onClose }:
       <button
         type="button"
         onClick={handleLogout}
-        className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-800)]/85 px-4 py-3 text-sm font-semibold text-slate-100 transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-brand)]/15 hover:text-[color:var(--color-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-brand)]/70"
+        className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-800 transition-all hover:bg-slate-900 hover:text-white hover:border-slate-900"
       >
         <LogOut className="h-4 w-4" />
         Log out

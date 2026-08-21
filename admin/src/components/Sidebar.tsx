@@ -1,7 +1,7 @@
 "use client";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   LayoutDashboard, Users, Store, ShoppingBag, Briefcase, 
   Package, Wrench, ShoppingCart, CalendarCheck, Truck, 
@@ -14,6 +14,67 @@ interface NavItem {
   icon: any;
   children?: NavItem[];
   isSection?: boolean;
+}
+
+function CollapsibleNavSection({ 
+  item, 
+  pathname, 
+  setIsOpen 
+}: { 
+  item: NavItem; 
+  pathname: string; 
+  setIsOpen?: (val: boolean) => void 
+}) {
+  const hasActiveChild = item.children?.some(child => pathname.startsWith(child.href || '')) ?? false;
+  const [isExpanded, setIsExpanded] = useState<boolean>(hasActiveChild);
+
+  useEffect(() => {
+    if (hasActiveChild) {
+      setIsExpanded(true);
+    }
+  }, [hasActiveChild]);
+
+  return (
+    <div className="space-y-0.5">
+      <button
+        type="button"
+        onClick={() => setIsExpanded(prev => !prev)}
+        className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 text-slate-300 hover:text-white hover:bg-slate-800/40 text-left group"
+      >
+        <div className="flex items-center gap-2.5">
+          <item.icon className="w-4 h-4 text-slate-500 group-hover:text-slate-300 transition-colors" />
+          <span>{item.name}</span>
+        </div>
+        <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-slate-300' : ''}`} />
+      </button>
+
+      {isExpanded && (
+        <div className="pl-2 space-y-0.5 border-l border-slate-700/50 ml-3">
+          {item.children?.map((child) => {
+            const isActive = pathname === child.href;
+            return (
+              <Link 
+                key={child.name} 
+                href={child.href || '#'}
+                onClick={() => setIsOpen && setIsOpen(false)}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium transition-all duration-200 group relative overflow-hidden ${
+                  isActive 
+                    ? 'text-indigo-300 bg-indigo-500/10' 
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+                }`}
+              >
+                {isActive && (
+                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-indigo-500 rounded-r-full" />
+                )}
+                <child.icon className={`w-3.5 h-3.5 relative z-10 transition-transform duration-300 ${isActive ? 'text-indigo-400' : 'text-slate-600 group-hover:text-slate-400'}`} />
+                <span className="relative z-10">{child.name}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 const navItems: NavItem[] = [
@@ -86,7 +147,7 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIs
             onClick={() => setIsOpen(false)}
             className="p-1.5 -mr-1.5 text-slate-400 hover:text-white lg:hidden rounded-lg hover:bg-slate-800/50 transition-colors"
           >
-            <Activity className="w-4 h-4 hidden" /> {/* Dummy to keep imports intact, but actually using lucide X */}
+            <Activity className="w-4 h-4 hidden" />
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         )}
@@ -95,39 +156,13 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIs
         <nav className="space-y-1">
           {navItems.map((item) => {
             if (item.isSection && item.children) {
-              const hasActiveChild = item.children.some(child => pathname.startsWith(child.href || ''));
-              const [isExpanded, setIsExpanded] = setIsOpen ? [true, setIsOpen] : [true, () => {}];
-
               return (
-                <div key={item.name} className="space-y-0.5">
-                  <div className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group relative overflow-hidden text-slate-300 hover:text-white hover:bg-slate-800/40 cursor-default`}>
-                    <item.icon className="w-4 h-4 text-slate-500 group-hover:text-slate-300 transition-colors" />
-                    <span>{item.name}</span>
-                  </div>
-                  <div className="pl-2 space-y-0.5 border-l border-slate-700/50 ml-3">
-                    {item.children.map((child) => {
-                      const isActive = pathname === child.href;
-                      return (
-                        <Link 
-                          key={child.name} 
-                          href={child.href || '#'}
-                          onClick={() => setIsOpen && setIsOpen(false)}
-                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium transition-all duration-200 group relative overflow-hidden ${
-                            isActive 
-                              ? 'text-indigo-300 bg-indigo-500/10' 
-                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-                          }`}
-                        >
-                          {isActive && (
-                            <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-indigo-500 rounded-r-full" />
-                          )}
-                          <child.icon className={`w-3.5 h-3.5 relative z-10 transition-transform duration-300 ${isActive ? 'text-indigo-400' : 'text-slate-600 group-hover:text-slate-400'}`} />
-                          <span className="relative z-10">{child.name}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
+                <CollapsibleNavSection 
+                  key={item.name} 
+                  item={item} 
+                  pathname={pathname} 
+                  setIsOpen={setIsOpen} 
+                />
               );
             }
 

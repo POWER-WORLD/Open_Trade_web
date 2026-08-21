@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, FileSearch, Layers3, ShieldCheck, Sparkles, Truck } from "lucide-react";
+import { ArrowRight, FileSearch, Layers3, ShieldCheck, Sparkles, Truck, CheckCircle2, UserPlus, LogIn, Activity, Clock, BadgeCheck } from "lucide-react";
 
 import ApplicationStatusCard from "@/components/application/ApplicationStatusCard";
 import ApplicationSuccessScreen from "@/components/application/ApplicationSuccessScreen";
@@ -11,7 +11,6 @@ import RoleSelectionCard from "@/components/application/RoleSelectionCard";
 import ServiceExecutorApplicationForm from "@/components/application/ServiceExecutorApplicationForm";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Divider } from "@/components/ui/Divider";
 import { APP_NAME, BRAND_REGION } from "@/constants/brand";
 import { applicationRoleOptions } from "@/features/applications/roles";
 import { submitApplication, trackApplicationStatus } from "@/services/applications";
@@ -68,21 +67,21 @@ const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceEx
 };
 
 const operationalHighlights = [
-  { label: "Public onboarding", value: "Applications first", icon: Layers3 },
-  { label: "Operational access", value: "Approved employees only", icon: ShieldCheck },
-  { label: "Execution focus", value: "Delivery + service workflows", icon: Truck }
+  { label: "Public Onboarding", value: "Instant Registration", icon: Layers3 },
+  { label: "Access Security", value: "Admin Verified Only", icon: ShieldCheck },
+  { label: "Workforce Fleet", value: "Logistics & Services", icon: Truck }
 ];
 
 const onboardingSteps = [
-  { step: "01", title: "Register", description: "Select a role and complete the application." },
-  { step: "02", title: "Review", description: "Track status while admin verifies documents." },
-  { step: "03", title: "Activate", description: "Receive employee credentials after approval." }
+  { step: "01", title: "Apply Online", description: "Select your role (Delivery Agent or Service Executor) and complete profile." },
+  { step: "02", title: "Admin Review", description: "Identity and document verification by operations team." },
+  { step: "03", title: "Console Access", description: "Receive active employee ID & password for instant sign in." }
 ];
 
-const viewTabs: Array<{ id: ViewMode; label: string }> = [
-  { id: "login", label: "Login" },
-  { id: "register", label: "Register" },
-  { id: "track", label: "Track" }
+const viewTabs: Array<{ id: ViewMode; label: string; icon: any }> = [
+  { id: "login", label: "Sign In", icon: LogIn },
+  { id: "register", label: "Apply / Register", icon: UserPlus },
+  { id: "track", label: "Track Application", icon: Activity }
 ];
 
 export default function PublicEntryPage() {
@@ -95,20 +94,15 @@ export default function PublicEntryPage() {
   const [draft, setDraft] = useState<Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft>>(defaultDraft);
 
   async function handleSubmitApplication(role: ApplicationRole, form: DeliveryApplicationDraft | ServiceExecutorApplicationDraft, documents: ApplicationDocumentDraft[]) {
-    console.log('[handleSubmitApplication] Starting submission for role:', role);
-    console.log('[handleSubmitApplication] Documents to process:', documents.length);
-
     try {
       const uploads = await Promise.all(
         documents.flatMap((document) =>
           document.files.map(async (file) => {
-            console.log('[handleSubmitApplication] Uploading file:', file.name);
             const uploaded = await uploadFileToCloudinary({
               file,
               folder: `applications/${role}/${document.type}`,
               resourceType: "auto"
             });
-            console.log('[handleSubmitApplication] File uploaded:', file.name, 'URL:', uploaded.secureUrl);
 
             return {
               type: document.type,
@@ -125,18 +119,13 @@ export default function PublicEntryPage() {
         )
       );
 
-      console.log('[handleSubmitApplication] All files uploaded. Calling submitApplication with', uploads.length, 'uploads');
       const result = await submitApplication(role, form, uploads);
-      console.log('[handleSubmitApplication] Application submitted. Result:', result);
 
       setSubmission(result);
       setView("login");
       setStatusResult(null);
     } catch (err: any) {
-      console.error('[handleSubmitApplication] Submission error:', err);
-      // Show a readable message to the user and preserve current view so they can fix input
       const message = err?.message || 'Failed to submit application. Please check your inputs.';
-      // Use alert for now; UI toast can be added where available
       alert(`Submission failed: ${message}`);
     }
   }
@@ -154,140 +143,140 @@ export default function PublicEntryPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[color:var(--color-ops-950)]">
-      <div className="ops-grid ops-gradient min-h-screen px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
-        <div className="pointer-events-none fixed inset-0 opacity-60">
-          <div className="absolute left-[-8rem] top-[-10rem] h-72 w-72 rounded-full bg-[color:var(--color-brand)]/10 blur-3xl" />
-          <div className="absolute bottom-[-8rem] right-[-6rem] h-80 w-80 rounded-full bg-[color:var(--color-accent)]/10 blur-3xl" />
-        </div>
-        <section className="mx-auto flex w-full max-w-7xl flex-col gap-6 lg:gap-8">
-          <header className="overflow-hidden rounded-[2.25rem] border border-[color:var(--color-border)] bg-[color:var(--color-ops-900)]/85 shadow-[0_30px_80px_rgba(2,6,23,0.35)]">
-            <div className="grid gap-6 px-5 py-6 sm:px-6 sm:py-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-8 lg:px-8 lg:py-8 xl:px-10 xl:py-10">
-              <div className="space-y-5">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/70 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-slate-400">
-                  <Sparkles className="h-4 w-4 text-[color:var(--color-brand)]" />
-                  {BRAND_REGION}
+    <main className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-slate-900 selection:text-white">
+      <div className="relative min-h-screen px-4 py-8 sm:px-6 lg:px-10 xl:px-14">
+        <section className="relative z-10 mx-auto max-w-7xl space-y-8">
+          {/* Main Hero Banner */}
+          <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+            <div className="grid gap-8 px-6 py-8 sm:px-8 sm:py-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)] lg:gap-10 lg:px-12 lg:py-12">
+              <div className="space-y-6">
+                <div className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-4 py-2 text-xs font-bold uppercase tracking-[0.25em] text-slate-800 shadow-sm">
+                  <Sparkles className="h-4 w-4 text-slate-900" />
+                  {BRAND_REGION} • Workforce Portal
                 </div>
-                <div className="space-y-4">
-                  <h1 className="max-w-4xl text-3xl font-semibold leading-tight text-slate-100 sm:text-4xl lg:text-5xl xl:text-6xl">
-                    {APP_NAME} Delivery & Execution Platform
+
+                <div className="space-y-3">
+                  <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl xl:text-6xl leading-[1.1]">
+                    {APP_NAME} <span className="text-slate-900 underline decoration-slate-300 underline-offset-8">Ops Portal</span>
                   </h1>
-                  <p className="max-w-3xl text-sm leading-7 text-slate-400 sm:text-base">
-                    Apply, track your application, and sign in only after approval and activation. The flow is designed for
-                    both delivery and field service teams with a single responsive entry point.
+                  <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                    Next-generation execution platform for Delivery Agents & Service Executors. Register your profile, track approval status, or sign in to your console.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-3">
-                  <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/70 px-4 py-2 text-xs font-medium text-slate-300">
-                    Logistics-grade onboarding
-                  </span>
-                  <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/70 px-4 py-2 text-xs font-medium text-slate-300">
-                    Approval-gated access
-                  </span>
-                  <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/70 px-4 py-2 text-xs font-medium text-slate-300">
-                    Mobile-friendly application flow
-                  </span>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800">
+                    <BadgeCheck className="h-4 w-4 text-slate-900" />
+                    Verified Logistics Dispatch
+                  </div>
+                  <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800">
+                    <Clock className="h-4 w-4 text-slate-900" />
+                    Real-time Application Status
+                  </div>
+                  <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800">
+                    <ShieldCheck className="h-4 w-4 text-slate-900" />
+                    Encrypted Employee Login
+                  </div>
                 </div>
               </div>
 
+              {/* Highlights Widget */}
               <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
                 {operationalHighlights.map((highlight) => {
                   const Icon = highlight.icon;
                   return (
-                    <Card key={highlight.label} className="border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/60 p-4">
-                      <div className="flex items-center justify-between gap-4">
-                        <Icon className="h-5 w-5 text-[color:var(--color-brand)]" />
-                        <span className="rounded-full bg-[color:var(--color-brand)]/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[color:var(--color-brand)]">
-                          Live
+                    <Card key={highlight.label} className="border border-slate-200 bg-slate-50 p-4 rounded-2xl">
+                      <div className="flex items-center justify-between">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <span className="rounded-full bg-slate-900 text-white border border-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                          Active
                         </span>
                       </div>
-                      <p className="mt-3 text-xs uppercase tracking-[0.26em] text-slate-500">{highlight.label}</p>
-                      <p className="mt-2 text-sm font-semibold text-slate-100">{highlight.value}</p>
+                      <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">{highlight.label}</p>
+                      <p className="mt-1 text-sm font-bold text-slate-900">{highlight.value}</p>
                     </Card>
                   );
                 })}
               </div>
             </div>
 
-            <div className="grid border-t border-[color:var(--color-border)] lg:grid-cols-3">
+            {/* Stepper Footer */}
+            <div className="grid border-t border-slate-200 bg-slate-50 lg:grid-cols-3">
               {onboardingSteps.map((item, index) => (
                 <div
                   key={item.step}
                   className={cn(
-                    "border-[color:var(--color-border)] px-5 py-5 sm:px-6",
+                    "border-slate-200 px-6 py-5",
                     index < onboardingSteps.length - 1 ? "border-b lg:border-b-0 lg:border-r" : ""
                   )}
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.36em] text-[color:var(--color-brand)]">{item.step}</p>
-                  <h2 className="mt-3 text-sm font-semibold text-slate-100">{item.title}</h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-400">{item.description}</p>
+                  <p className="text-xs font-extrabold uppercase tracking-[0.3em] text-slate-900">{item.step}</p>
+                  <h3 className="mt-2 text-sm font-bold text-slate-900">{item.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.description}</p>
                 </div>
               ))}
             </div>
           </header>
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
-            <Card className="bg-[color:var(--color-ops-900)]/75 p-4 sm:p-6 lg:p-7">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-2">
-                  <p className="text-xs uppercase tracking-[0.28em] text-slate-500">Entry flow</p>
-                  <h2 className="text-xl font-semibold text-slate-100 sm:text-2xl">Login, register, or track from one place</h2>
-                  <p className="max-w-2xl text-sm leading-6 text-slate-400">
-                    The panel below adapts to your task without changing the rest of the page. On small screens, the layout stacks
-                    vertically so the primary action always stays in view.
+          {/* Navigation Controls & Portal Card */}
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)]">
+            <Card className="border border-slate-200 bg-white p-6 sm:p-8 rounded-3xl shadow-sm">
+              {/* Tab Navigation Header */}
+              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-6">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+                    Operations Gateway
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                    Switch between sign in, new worker registration, or live tracking.
                   </p>
                 </div>
 
-                <div className="flex w-full rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)] p-1 text-xs text-slate-400 sm:w-auto">
-                  {viewTabs.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={cn(
-                        "flex-1 rounded-xl px-4 py-2.5 font-medium transition sm:flex-none",
-                        view === item.id ? "bg-[color:var(--color-brand)] text-slate-950" : "hover:text-slate-100"
-                      )}
-                      onClick={() => setView(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+                <div className="flex w-full rounded-2xl border border-slate-200 bg-slate-100 p-1.5 sm:w-auto">
+                  {viewTabs.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={cn(
+                          "flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-bold transition-all duration-200 sm:flex-none",
+                          view === item.id
+                            ? "bg-slate-900 text-white shadow-md scale-[1.01]"
+                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                        )}
+                        onClick={() => setView(item.id)}
+                      >
+                        <Icon className="h-4 w-4" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <Divider className="my-5" />
-
-              <div className={view === "login" ? "block" : "hidden"}>
-                <div className="space-y-5">
+              {/* View 1: LOGIN */}
+              <div className={cn("mt-6", view === "login" ? "block" : "hidden")}>
+                <div className="max-w-2xl mx-auto">
                   <LoginCard
                     onSuccess={(session) => {
-                      setLoginResult(`Logged in as ${session.employeeId}`);
+                      setLoginResult(`Successfully authenticated as ${session.employeeId}`);
                     }}
                   />
-
-                  {loginResult ? (
-                    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-                      {loginResult}
-                    </div>
-                  ) : null}
-
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {operationalHighlights.map((highlight) => (
-                      <div key={highlight.label} className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-                        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{highlight.label}</p>
-                        <p className="mt-2 text-sm font-semibold text-slate-100">{highlight.value}</p>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </div>
 
-              <div className={view === "register" ? "block" : "hidden"}>
-                <div className="space-y-5">
-                  <div className="space-y-2">
-                    <p className="text-xs uppercase tracking-[0.28em] text-slate-500">New user registration</p>
-                    <h3 className="text-lg font-semibold text-slate-100 sm:text-xl">Choose the role you want to apply for</h3>
+              {/* View 2: REGISTER */}
+              <div className={cn("mt-6", view === "register" ? "block" : "hidden")}>
+                <div className="space-y-6">
+                  <div className="text-center max-w-xl mx-auto space-y-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-800">
+                      <UserPlus className="h-3.5 w-3.5" /> New Applicant Onboarding
+                    </span>
+                    <h3 className="text-2xl font-bold text-slate-900">Select Application Role</h3>
+                    <p className="text-xs text-slate-600">Choose your area of specialization to begin registration.</p>
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-2">
@@ -304,7 +293,7 @@ export default function PublicEntryPage() {
                     ))}
                   </div>
 
-                  <div className="">
+                  <div className="pt-4 border-t border-slate-200">
                     {selectedRole === "delivery-agent" ? (
                       <DeliveryAgentApplicationForm
                         onSubmit={(formDraft, documents) => handleSubmitApplication("delivery-agent", formDraft, documents)}
@@ -324,28 +313,32 @@ export default function PublicEntryPage() {
                 </div>
               </div>
 
-              <div className={view === "track" ? "block" : "hidden"}>
-                <div className="space-y-5">
-                  <Card className="space-y-4 bg-[color:var(--color-ops-900)]/70 p-5 sm:p-6">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              {/* View 3: TRACK */}
+              <div className={cn("mt-6", view === "track" ? "block" : "hidden")}>
+                <div className="space-y-6 max-w-3xl mx-auto">
+                  <Card className="space-y-5 border border-slate-200 bg-slate-50 p-6 sm:p-8 rounded-3xl">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Track application status</p>
-                        <h2 className="mt-2 text-lg font-semibold text-slate-100 sm:text-xl">Check by phone, email, or application number</h2>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-900">
+                          <Activity className="h-3.5 w-3.5" /> Real-time Tracking
+                        </span>
+                        <h3 className="mt-2 text-xl font-bold text-slate-900">Track Application Progress</h3>
+                        <p className="text-xs text-slate-600 mt-1">Enter your Application Number, registered Phone, or Email address.</p>
                       </div>
-                      <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/70 p-3 text-[color:var(--color-brand)]">
-                        <FileSearch className="h-5 w-5" />
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-900">
+                        <FileSearch className="h-6 w-6" />
                       </div>
                     </div>
 
                     <div className="flex flex-col gap-3 sm:flex-row">
                       <input
-                        className="w-full rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)] px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[color:var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-brand)]/15"
-                        placeholder="Application number or phone/email"
+                        className="w-full rounded-2xl border border-slate-300 bg-white px-5 py-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-all"
+                        placeholder="e.g. APP-2026-1001 or 9876543210 or name@example.com"
                         value={trackingValue}
                         onChange={(event) => setTrackingValue(event.target.value)}
                       />
-                      <Button type="button" onClick={() => void handleTrackApplication()} className="sm:min-w-[140px]">
-                        Track
+                      <Button type="button" onClick={() => void handleTrackApplication()} className="sm:min-w-[160px] py-4 rounded-2xl bg-slate-900 hover:bg-black font-bold text-white">
+                        Track Status
                         <ArrowRight className="h-4 w-4" />
                       </Button>
                     </div>
@@ -357,23 +350,6 @@ export default function PublicEntryPage() {
                 </div>
               </div>
             </Card>
-
-            <aside className="space-y-6">
-              <Card className="bg-[color:var(--color-ops-900)]/70 p-5 sm:p-6">
-                <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Operational scope</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">Role-specific dashboards are locked behind approved employee access.</p>
-              </Card>
-
-              <Card className="bg-[color:var(--color-ops-900)]/70 p-5 sm:p-6">
-                <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Workflow</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">Public application, admin review, account generation, activation, then login.</p>
-              </Card>
-
-              <Card className="bg-[color:var(--color-ops-900)]/70 p-5 sm:p-6">
-                <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Design language</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">Enterprise logistics and field service execution with responsive operation surfaces.</p>
-              </Card>
-            </aside>
           </div>
         </section>
       </div>

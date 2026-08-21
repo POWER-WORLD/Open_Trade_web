@@ -11,14 +11,14 @@ interface MetricCardProps {
 
 export function MetricCard({ label, value, helper, icon }: MetricCardProps) {
   return (
-    <Card className="flex items-center justify-between gap-4">
+    <Card className="flex items-center justify-between gap-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div>
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-400">{label}</p>
-        <p className="mt-2 text-2xl font-semibold text-slate-100">{value}</p>
-        {helper ? <p className="mt-1 text-xs text-slate-400">{helper}</p> : null}
+        <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-slate-500">{label}</p>
+        <p className="mt-2 text-3xl font-extrabold text-slate-900">{value}</p>
+        {helper ? <p className="mt-1 text-xs font-medium text-slate-600">{helper}</p> : null}
       </div>
       {icon ? (
-        <div className="rounded-2xl bg-[color:var(--color-brand)]/15 p-3 text-[color:var(--color-brand)]">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-slate-900">
           {icon}
         </div>
       ) : null}

@@ -54,50 +54,50 @@ export default function ApplicationSuccessScreen({ result }: ApplicationSuccessS
   const statusLabel = applicationStatusLabels[result.status] ?? result.status;
 
   return (
-    <Card className="space-y-5 border border-[color:var(--color-border)] bg-[color:var(--color-ops-900)]/75 p-5">
+    <Card className="space-y-5 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.34em] text-slate-500">Submission received</p>
-          <h3 className="mt-2 text-2xl font-semibold text-slate-100">{getSubmissionHeadline(result.status)}</h3>
+          <p className="text-[11px] font-bold uppercase tracking-[0.34em] text-slate-500">Submission Received</p>
+          <h3 className="mt-2 text-2xl font-bold text-slate-900">{getSubmissionHeadline(result.status)}</h3>
         </div>
         <VerificationBadge status={result.status} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <CheckCircle2 className="h-5 w-5 text-emerald-300" />
-          <p className="mt-3 text-sm font-semibold text-slate-100">Application number</p>
-          <p className="mt-1 text-xs text-slate-400">{result.applicationNumber}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <CheckCircle2 className="h-5 w-5 text-slate-900" />
+          <p className="mt-3 text-sm font-bold text-slate-900">Application Number</p>
+          <p className="mt-1 text-xs text-slate-600 font-mono">{result.applicationNumber}</p>
         </div>
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <Clock3 className="h-5 w-5 text-amber-300" />
-          <p className="mt-3 text-sm font-semibold text-slate-100">Review window</p>
-          <p className="mt-1 text-xs text-slate-400">{result.reviewEta}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <Clock3 className="h-5 w-5 text-slate-900" />
+          <p className="mt-3 text-sm font-bold text-slate-900">Review Window</p>
+          <p className="mt-1 text-xs text-slate-600">{result.reviewEta}</p>
         </div>
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <Mail className="h-5 w-5 text-sky-300" />
-          <p className="mt-3 text-sm font-semibold text-slate-100">Status</p>
-          <p className="mt-1 text-xs text-slate-400">{statusLabel}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <Mail className="h-5 w-5 text-slate-900" />
+          <p className="mt-3 text-sm font-bold text-slate-900">Status</p>
+          <p className="mt-1 text-xs text-slate-600">{statusLabel}</p>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Role</p>
-          <p className="mt-2 text-sm font-semibold text-slate-100">{roleLabel}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-slate-500">Role</p>
+          <p className="mt-2 text-sm font-bold text-slate-900">{roleLabel}</p>
         </div>
-        <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Submitted at</p>
-          <p className="mt-2 text-sm font-semibold text-slate-100">{new Date(result.submittedAt).toLocaleString()}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-slate-500">Submitted At</p>
+          <p className="mt-2 text-sm font-bold text-slate-900">{new Date(result.submittedAt).toLocaleString()}</p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-          <ShieldCheck className="h-4 w-4 text-[color:var(--color-brand)]" />
-          Next step
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+          <ShieldCheck className="h-4 w-4 text-slate-900" />
+          Next Step
         </div>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-slate-600 leading-relaxed font-medium">
           {getNextStep(result.status)}
         </p>
       </div>

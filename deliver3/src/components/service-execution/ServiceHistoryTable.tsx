@@ -13,36 +13,36 @@ interface ServiceHistoryTableProps {
 
 function ServiceHistoryCard({ booking }: { booking: ServiceBookingDetail }) {
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-400">{booking.bookingId}</p>
-          <h3 className="mt-2 text-base font-semibold text-slate-100">{booking.serviceName}</h3>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 font-mono">{booking.bookingId}</p>
+          <h3 className="mt-1 text-base font-bold text-slate-900">{booking.serviceName}</h3>
         </div>
         <ServiceStatusBadge status={booking.status} />
       </div>
-      <div className="grid gap-2 text-xs text-slate-400 sm:grid-cols-2">
+      <div className="grid gap-2 text-xs font-medium text-slate-600 sm:grid-cols-2">
         <div>
-          <p className="uppercase tracking-[0.2em]">Category</p>
-          <p className="mt-1 text-slate-100">{booking.category.name}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Category</p>
+          <p className="mt-0.5 text-slate-900 font-semibold">{booking.category.name}</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Updated</p>
-          <p className="mt-1 text-slate-100">{formatShortDate(booking.updatedAt)}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Updated</p>
+          <p className="mt-0.5 text-slate-900 font-semibold">{formatShortDate(booking.updatedAt)}</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Duration</p>
-          <p className="mt-1 text-slate-100">{booking.workSession.totalDurationMinutes} min</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Duration</p>
+          <p className="mt-0.5 text-slate-900 font-semibold">{booking.workSession.totalDurationMinutes} min</p>
         </div>
         <div>
-          <p className="uppercase tracking-[0.2em]">Rating</p>
-          <p className="mt-1 text-slate-100">{booking.rating?.toFixed(1) ?? "--"}</p>
+          <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Rating</p>
+          <p className="mt-0.5 text-slate-900 font-semibold">{booking.rating?.toFixed(1) ?? "--"}</p>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 text-xs text-slate-400">
+      <div className="flex items-center justify-between gap-3 text-xs font-bold text-slate-700 pt-2 border-t border-slate-200">
         <Badge tone="info">Priority {booking.priority}</Badge>
-        <Link href={ROUTES.executor.booking(booking.bookingId)} className="text-[color:var(--color-brand)]">
-          Open booking
+        <Link href={ROUTES.executor.booking(booking.bookingId)} className="text-slate-900 hover:underline">
+          Open Booking
         </Link>
       </div>
     </Card>
@@ -62,10 +62,10 @@ export function ServiceHistoryTable({ bookings }: ServiceHistoryTableProps) {
         ))}
       </div>
 
-      <Card className="hidden overflow-hidden p-0 lg:block">
+      <Card className="hidden overflow-hidden p-0 lg:block border border-slate-200 bg-white rounded-3xl shadow-sm">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-[color:var(--color-border)] text-left text-sm">
-            <thead className="bg-[color:var(--color-ops-800)]/60 text-xs uppercase tracking-[0.2em] text-slate-400">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead className="bg-slate-100 text-xs font-bold uppercase tracking-[0.2em] text-slate-700">
               <tr>
                 <th className="px-5 py-4">Service</th>
                 <th className="px-5 py-4">Category</th>
@@ -75,21 +75,21 @@ export function ServiceHistoryTable({ bookings }: ServiceHistoryTableProps) {
                 <th className="px-5 py-4">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[color:var(--color-border)]">
+            <tbody className="divide-y divide-slate-200 bg-white">
               {bookings.map((booking) => (
-                <tr key={booking.bookingId} className="bg-[color:var(--color-card)]/60">
+                <tr key={booking.bookingId} className="hover:bg-slate-50 transition-colors">
                   <td className="px-5 py-4">
-                    <div className="space-y-1">
-                      <Link href={ROUTES.executor.booking(booking.bookingId)} className="font-semibold text-slate-100 hover:text-[color:var(--color-brand)]">
+                    <div className="space-y-0.5">
+                      <Link href={ROUTES.executor.booking(booking.bookingId)} className="font-bold text-slate-900 hover:underline font-mono">
                         {booking.bookingId}
                       </Link>
-                      <p className="text-xs text-slate-400">{booking.serviceName}</p>
+                      <p className="text-xs font-medium text-slate-600">{booking.serviceName}</p>
                     </div>
                   </td>
-                  <td className="px-5 py-4 text-slate-300">{booking.category.name}</td>
-                  <td className="px-5 py-4 text-slate-300">{booking.workSession.totalDurationMinutes} min</td>
-                  <td className="px-5 py-4 text-slate-300">{booking.rating?.toFixed(1) ?? "--"}</td>
-                  <td className="px-5 py-4 text-slate-300">{formatShortDate(booking.updatedAt)}</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.category.name}</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.workSession.totalDurationMinutes} min</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.rating?.toFixed(1) ?? "--"}</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{formatShortDate(booking.updatedAt)}</td>
                   <td className="px-5 py-4">
                     <ServiceStatusBadge status={booking.status} />
                   </td>

@@ -28,38 +28,39 @@ export function DeliveryActionPanel({ order, onAction, busy, sticky }: DeliveryA
   const codValue = Number.isFinite(parsedCod) ? parsedCod : undefined;
 
   const panel = (
-    <Card className="space-y-4">
-      <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-        <AlertTriangle className="h-4 w-4 text-[color:var(--color-accent)]" />
-        Delivery actions
+    <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
+      <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+        <AlertTriangle className="h-4 w-4 text-slate-900" />
+        Delivery Actions
       </div>
 
       {showOtp ? (
         <div>
-          <label className="text-xs uppercase tracking-[0.2em] text-slate-400">OTP</label>
-          <Input value={otp} onChange={(event) => setOtp(event.target.value)} className="mt-2" />
+          <label className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-600">OTP</label>
+          <Input value={otp} onChange={(event) => setOtp(event.target.value)} className="mt-1.5" placeholder="Enter delivery OTP" />
         </div>
       ) : null}
 
       {showCod ? (
         <div>
-          <label className="text-xs uppercase tracking-[0.2em] text-slate-400">COD collected amount</label>
+          <label className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-600">COD Collected Amount (₹)</label>
           <Input
             value={codCollectedAmount}
             onChange={(event) => setCodCollectedAmount(event.target.value)}
-            className="mt-2"
+            className="mt-1.5"
+            placeholder="0.00"
           />
         </div>
       ) : null}
 
       <div>
-        <label className="text-xs uppercase tracking-[0.2em] text-slate-400">Notes</label>
-        <Input value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-2" />
+        <label className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-600">Notes</label>
+        <Input value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1.5" placeholder="Add delivery note..." />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 pt-2">
         {actions.length === 0 ? (
-          <p className="text-xs text-slate-400">No actions available for this status.</p>
+          <p className="text-xs font-medium text-slate-600">No actions available for this status.</p>
         ) : (
           actions.map((action) => (
             <Button
@@ -74,6 +75,7 @@ export function DeliveryActionPanel({ order, onAction, busy, sticky }: DeliveryA
                 })
               }
               disabled={busy}
+              className="rounded-xl px-4 py-2 text-xs font-bold"
             >
               {action.label}
             </Button>

@@ -64,18 +64,18 @@ export default function ApplicationStatusCard({ result }: ApplicationStatusCardP
   const statusLabel = result ? applicationStatusLabels[result.status] ?? result.status : null;
 
   return (
-    <Card className="space-y-4 border border-[color:var(--color-border)] bg-[color:var(--color-ops-900)]/72 p-5">
+    <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.34em] text-slate-500">Application status</p>
-          <h3 className="mt-2 text-xl font-semibold text-slate-100">
+          <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500">Application Status</p>
+          <h3 className="mt-2 text-xl font-bold text-slate-900">
             {result
               ? isVerified
                 ? "Verified account ready for login"
                 : getStatusHeading(result)
               : "Track by application number, phone, or email"}
           </h3>
-          {result ? <p className="mt-2 text-xs text-slate-400">Reference {result.applicationNumber}</p> : null}
+          {result ? <p className="mt-2 text-xs text-slate-500 font-mono">Reference: {result.applicationNumber}</p> : null}
         </div>
         {result ? <VerificationBadge status={result.status} /> : null}
       </div>
@@ -85,53 +85,51 @@ export default function ApplicationStatusCard({ result }: ApplicationStatusCardP
           <div
             className={
               isVerified
-                ? "rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100"
+                ? "rounded-2xl border border-slate-900 bg-slate-900 p-4 text-sm text-white font-medium"
                 : result.status === "rejected"
-                  ? "rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100"
-                  : result.status === "resubmission_required"
-                    ? "rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100"
-                    : "rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4 text-sm text-sky-100"
+                  ? "rounded-2xl border border-slate-300 bg-slate-100 p-4 text-sm text-slate-900 font-medium"
+                  : "rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800 font-medium"
             }
           >
-            <p className="font-semibold">{statusLabel}</p>
-            <p className="mt-1">{getStatusMessage(result, isVerified)}</p>
+            <p className="font-bold">{statusLabel}</p>
+            <p className="mt-1 leading-relaxed">{getStatusMessage(result, isVerified)}</p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-              <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Applicant</p>
-              <p className="mt-2 text-sm font-semibold text-slate-100">{result.fullName}</p>
-              <p className="mt-1 text-xs text-slate-400">{result.email}</p>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">Applicant</p>
+              <p className="mt-2 text-sm font-bold text-slate-900">{result.fullName}</p>
+              <p className="mt-1 text-xs text-slate-600">{result.email}</p>
             </div>
-            <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-              <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Role</p>
-              <p className="mt-2 text-sm font-semibold text-slate-100">{roleLabel}</p>
-              <p className="mt-1 text-xs text-slate-400">{result.phone}</p>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">Role</p>
+              <p className="mt-2 text-sm font-bold text-slate-900">{roleLabel}</p>
+              <p className="mt-1 text-xs text-slate-600">{result.phone}</p>
             </div>
-            <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-              <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Account</p>
-              <p className="mt-2 text-sm font-semibold text-slate-100">{result.employeeId ?? "Pending employee ID"}</p>
-              <p className="mt-1 text-xs text-slate-400">{result.activatedAt ? new Date(result.activatedAt).toLocaleString() : "Activation pending"}</p>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">Account</p>
+              <p className="mt-2 text-sm font-bold text-slate-900">{result.employeeId ?? "Pending employee ID"}</p>
+              <p className="mt-1 text-xs text-slate-600">{result.activatedAt ? new Date(result.activatedAt).toLocaleString() : "Activation pending"}</p>
             </div>
           </div>
 
           {isVerified || result.status === "rejected" || result.status === "resubmission_required" ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-                <p className="text-xs uppercase tracking-[0.24em] text-slate-500">
-                  {isVerified ? "Employee ID" : result.status === "rejected" ? "Rejection reason" : "Resubmission note"}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">
+                  {isVerified ? "Employee ID" : result.status === "rejected" ? "Rejection Reason" : "Resubmission Note"}
                 </p>
-                <p className="mt-2 text-sm font-semibold text-slate-100">
+                <p className="mt-2 text-sm font-bold text-slate-900">
                   {isVerified
                     ? result.employeeId
                     : result.rejectedReason ?? "Open the latest timeline note for details from admin review."}
                 </p>
               </div>
-              <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4">
-                <p className="text-xs uppercase tracking-[0.24em] text-slate-500">
-                  {isVerified ? "Temporary password" : "Guidance"}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">
+                  {isVerified ? "Temporary Password" : "Guidance"}
                 </p>
-                <p className="mt-2 text-sm font-semibold text-slate-100">
+                <p className="mt-2 text-sm font-bold text-slate-900">
                   {isVerified
                     ? result.temporaryPassword ?? "Unavailable"
                     : result.status === "rejected"
@@ -145,13 +143,13 @@ export default function ApplicationStatusCard({ result }: ApplicationStatusCardP
           {result.logs.length > 0 ? (
             <StatusTimeline logs={result.logs} />
           ) : (
-            <div className="rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-ops-950)]/40 p-4 text-sm text-slate-400">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
               Status history is not available yet. Please refresh in a moment.
             </div>
           )}
         </>
       ) : (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-slate-600">
           Use the tracking form to check pending, under review, approved, rejected, or resubmission-required states.
         </p>
       )}

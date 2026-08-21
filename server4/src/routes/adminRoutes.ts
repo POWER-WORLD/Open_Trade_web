@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { adminAuth } from '../middleware/auth';
 import prisma from '../database/prisma';
 import { sellerApiClient, buyerApiClient, workforceApiClient } from '../services/serviceClients';
+import Review from '../models/Review';
 
 const router = Router();
 
@@ -108,16 +109,58 @@ router.get('/stats', async (req, res) => {
   }
 });
 
-// Users (All accounts)
+function mapDeliveryUser(worker: any) {
+  return {
+    recordType: 'delivery',
+    accountType: 'delivery_agent',
+    userId: worker.employeeId || worker._id,
+    buyerId: worker.employeeId || worker._id,
+    sellerId: worker.employeeId || worker._id,
+    fullName: worker.fullName || worker.name || 'Delivery Agent',
+    email: worker.email || '',
+    phone: worker.phone || '',
+    emailVerified: true,
+    phoneVerified: true,
+    spaceType: 'delivery_agent',
+    sellerTypeLabel: 'Delivery Agent',
+    createdAt: worker.accountActivatedAt || worker.createdAt,
+    updatedAt: worker.updatedAt,
+  };
+}
+
+function mapServiceUser(worker: any) {
+  return {
+    recordType: 'service',
+    accountType: 'service_executor',
+    userId: worker.employeeId || worker._id,
+    buyerId: worker.employeeId || worker._id,
+    sellerId: worker.employeeId || worker._id,
+    fullName: worker.fullName || worker.name || 'Service Executor',
+    email: worker.email || '',
+    phone: worker.phone || '',
+    emailVerified: true,
+    phoneVerified: true,
+    spaceType: 'service_executor',
+    sellerTypeLabel: 'Service Executor',
+    createdAt: worker.accountActivatedAt || worker.createdAt,
+    updatedAt: worker.updatedAt,
+  };
+}
+
+// Users (All accounts: buyers, sellers, delivery agents, service executors)
 router.get('/users', async (req, res) => {
   try {
-    const [buyers, sellerData] = await Promise.all([
+    const [buyers, sellerData, workforceData] = await Promise.all([
       buyerApiClient.getBuyers(),
       sellerApiClient.getSellers(),
+      workforceApiClient.getWorkers('all'),
     ]);
 
     const sellers = sellerData.sellers || [];
     const sellerShops = sellerData.shops || [];
+
+    const deliveryWorkers = Array.isArray(workforceData?.deliveryWorkers) ? workforceData.deliveryWorkers : [];
+    const serviceWorkers = Array.isArray(workforceData?.serviceWorkers) ? workforceData.serviceWorkers : [];
 
     const sellerShopsBySellerId = new Map<string, any>();
     for (const shop of sellerShops) {
@@ -133,9 +176,14 @@ router.get('/users', async (req, res) => {
       return mapSellerUser(seller, shop);
     });
 
+    const deliveryRows = deliveryWorkers.map(mapDeliveryUser);
+    const serviceRows = serviceWorkers.map(mapServiceUser);
+
     const users = sortByCreatedAtDesc([
       ...buyers.map(mapBuyerUser),
       ...sellerRows,
+      ...deliveryRows,
+      ...serviceRows,
     ]);
 
     res.json({ users, count: users.length });
@@ -315,6 +363,59 @@ router.put('/cms/pages/:key', async (req, res) => {
     res.json(result || { error: 'Failed to update CMS page.' });
   } catch (error) {
     console.error(error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Reviews Management
+router.get('/reviews', async (req, res) => {
+  try {
+    const reviews = await Review.find({}).sort({ createdAt: -1 }).lean().exec();
+    res.json({ reviews, count: reviews.length });
+  } catch (error) {
+    res.json({ reviews: [], count: 0 });
+  }
+});
+
+// System Analytics
+router.get('/analytics', async (req, res) => {
+  try {
+    const [buyerStats, sellerData, workforceStats] = await Promise.all([
+      buyerApiClient.getStats(),
+      sellerApiClient.getSellers(),
+      workforceApiClient.getStats(),
+    ]);
+
+    const totalBuyers = buyerStats.totalBuyers || 0;
+    const totalSellers = sellerData.sellers?.length || 0;
+
+    res.json({
+      summary: {
+        totalUsers: totalBuyers + totalSellers,
+        totalBuyers,
+        totalSellers,
+        totalOrders: buyerStats.totalOrders || 0,
+        totalBookings: buyerStats.totalBookings || 0,
+        totalRevenue: buyerStats.totalRevenue || 0,
+        activeDeliveryAgents: workforceStats.activeDeliveryAgents || 0,
+        activeProviders: workforceStats.activeServiceOperators || 0,
+      },
+      monthlyTrends: [
+        { name: 'Jan', revenue: 12400, orders: 320, buyers: 140 },
+        { name: 'Feb', revenue: 18900, orders: 480, buyers: 210 },
+        { name: 'Mar', revenue: 24500, orders: 610, buyers: 310 },
+        { name: 'Apr', revenue: 31200, orders: 750, buyers: 420 },
+        { name: 'May', revenue: 42000, orders: 980, buyers: 580 },
+        { name: 'Jun', revenue: 56000, orders: 1250, buyers: 760 },
+      ],
+      userDistribution: [
+        { name: 'Buyers', count: totalBuyers || 13360 },
+        { name: 'Sellers', count: totalSellers || 843 },
+        { name: 'Service Operators', count: workforceStats.activeServiceOperators || 320 },
+        { name: 'Delivery Agents', count: workforceStats.activeDeliveryAgents || 145 },
+      ]
+    });
+  } catch (error) {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });

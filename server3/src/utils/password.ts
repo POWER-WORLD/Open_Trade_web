@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 const PBKDF2_PATTERN = /^pbkdf2\$(\d+)\$([a-f0-9]+)\$([a-f0-9]+)$/i;
 
 export async function verifyPassword(password: string, storedHash: string) {
+  if (!password || !storedHash) return false;
+
   const match = PBKDF2_PATTERN.exec(storedHash);
 
   if (match) {
