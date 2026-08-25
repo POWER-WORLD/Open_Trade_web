@@ -2,11 +2,12 @@ import { env } from '../config/env';
 
 async function fetchFromService(url: string, apiKey: string, options: RequestInit = {}) {
   try {
+    const cleanedKey = String(apiKey || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
     const response = await fetch(url, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        'x-internal-service-key': apiKey,
+        'x-internal-service-key': cleanedKey,
         ...(options.headers || {}),
       },
     });

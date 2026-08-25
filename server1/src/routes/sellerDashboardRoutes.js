@@ -10,6 +10,11 @@ import { authConfig } from '../config/auth.config.js';
 
 const router = express.Router();
 
+const getInternalKey = () => {
+  const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
+  return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
+};
+
 const normalizeIdentifiers = (values = []) => {
   const identifiers = values
     .map((value) => (value == null ? '' : String(value).trim()))
@@ -156,7 +161,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
       });
       const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
       pendingClearancePromise = fetch(url, {
-        headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
+        headers: { 'x-internal-service-key': getInternalKey() }
       })
         .then((res) => res.ok ? res.json() : null)
         .then((json) => json ? (parseFloat(json.data.pendingOrders || 0) + parseFloat(json.data.pendingBookings || 0)) : 0)
@@ -174,7 +179,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
       });
       const url = `${buyerBackendUrl}/api/internal/orders?${queryParams.toString()}`;
       ordersDataPromise = fetch(url, {
-        headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
+        headers: { 'x-internal-service-key': getInternalKey() }
       })
         .then((res) => res.ok ? res.json() : null)
         .then((json) => json ? { stats: json.data.stats, orders: json.data.orders } : { stats: null, orders: [] })
@@ -192,7 +197,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
       });
       const url = `${buyerBackendUrl}/api/internal/bookings?${queryParams.toString()}`;
       bookingsDataPromise = fetch(url, {
-        headers: { 'x-internal-service-key': authConfig.internalServiceKeys.seller }
+        headers: { 'x-internal-service-key': getInternalKey() }
       })
         .then((res) => res.ok ? res.json() : null)
         .then((json) => json ? { stats: json.data.stats, bookings: json.data.bookings } : { stats: null, bookings: [] })

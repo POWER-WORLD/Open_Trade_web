@@ -1,5 +1,10 @@
+import dns from 'node:dns';
 import dotenv from 'dotenv';
 import { z } from 'zod';
+
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch (e) {}
 
 dotenv.config();
 
@@ -60,6 +65,7 @@ const envSchema = z.object({
   ADMIN_BACKEND_URL: z.string().url().default('http://localhost:5004'),
 
   // Internal APIs
+  INTERNAL_SERVICE_KEY: z.string().optional(),
   SELLER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
   BUYER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
   DELIVERY_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),

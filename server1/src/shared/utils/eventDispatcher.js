@@ -58,11 +58,14 @@ export function dispatchSyncEvent(eventType, entityId) {
         payload = { reviewDoc };
       }
 
+      const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
+      const internalKey = String(rawKey || '').replace(/^["']|["']$/g, '').trim();
+
       await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-service-key': authConfig.internalServiceKeys.seller
+          'x-internal-service-key': internalKey
         },
         body: JSON.stringify({ eventType, entityId, payload }),
       }).then(async (res) => {

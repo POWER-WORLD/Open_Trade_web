@@ -1,5 +1,5 @@
 import dns from 'node:dns';
-// dns.setDefaultResultOrder('ipv4first'); // Commented out to prevent database connection timeouts on IPv6-capable networks (e.g. Neon PostgreSQL)
+dns.setDefaultResultOrder('ipv4first');
 
 import type { Server } from 'node:http';
 import { createServer } from 'node:http';

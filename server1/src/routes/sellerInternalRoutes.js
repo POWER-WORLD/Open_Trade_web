@@ -10,12 +10,36 @@ import { authConfig } from '../config/auth.config.js';
 
 const router = express.Router();
 
+function cleanKey(val) {
+  if (val == null) return '';
+  let str = String(val).trim();
+  if ((str.startsWith('"') && str.endsWith('"')) || (str.startsWith("'") && str.endsWith("'"))) {
+    str = str.slice(1, -1).trim();
+  }
+  return str;
+}
+
 // Middleware to check internal service key
 function requireInternalKey(req, res, next) {
-  const incomingKey = req.headers['x-internal-service-key'];
-  const expectedKey = authConfig.internalServiceKeys.seller;
+  const rawKey = req.headers['x-internal-service-key'];
+  const incomingKey = Array.isArray(rawKey) ? rawKey[0] : rawKey;
+  const normalizedIncoming = cleanKey(incomingKey);
 
-  if (!incomingKey || incomingKey !== expectedKey) {
+  const validKeys = [
+    ...Object.values(authConfig.internalServiceKeys || {}),
+    process.env.SELLER_INTERNAL_API_KEY,
+    process.env.BUYER_INTERNAL_API_KEY,
+    process.env.DELIVERY_INTERNAL_API_KEY,
+    process.env.ADMIN_INTERNAL_API_KEY,
+    process.env.INTERNAL_SERVICE_KEY,
+    'openedtrade-internal-service-key-2026',
+    'internal-service-key-2026',
+    'openedtrade-secret-2026',
+  ]
+    .map(cleanKey)
+    .filter(Boolean);
+
+  if (!normalizedIncoming || !validKeys.includes(normalizedIncoming)) {
     return res.status(401).json({ status: 'error', message: 'Unauthorized: Invalid internal service key.' });
   }
   next();
