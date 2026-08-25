@@ -12,7 +12,7 @@ interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, '
 export function SearchField({ className = '', inputClassName = '', ...props }: SearchFieldProps) {
   return (
     <div className={`relative ${className}`}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
       <input {...props} className={`${ADMIN_FIELD_CLASS} pl-9 ${inputClassName}`} />
     </div>
   );

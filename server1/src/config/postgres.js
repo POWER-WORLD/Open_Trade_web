@@ -1,5 +1,8 @@
-import { Pool } from 'pg';
+import { Pool, neonConfig } from '@neondatabase/serverless';
+import ws from 'ws';
 import { databaseConfig } from './database.config.js';
+
+neonConfig.webSocketConstructor = ws;
 
 export const pgPool = new Pool({
   connectionString: databaseConfig.postgres.url,

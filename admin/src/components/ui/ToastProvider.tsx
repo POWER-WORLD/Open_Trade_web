@@ -29,9 +29,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div aria-live="polite" className="fixed right-4 bottom-4 z-50 flex flex-col gap-2">
         {toasts.map(t => (
-          <div key={t.id} className={`px-4 py-2 rounded-lg shadow-md ${t.kind === 'success' ? 'bg-green-600' : t.kind === 'error' ? 'bg-red-600' : 'bg-slate-800' } text-white`}> 
-            <div className="font-medium">{t.title}</div>
-            {t.description && <div className="text-sm opacity-90">{t.description}</div>}
+          <div key={t.id} className="px-4 py-3 rounded-xl shadow-lg border border-zinc-200 bg-zinc-900 text-white font-sans transition-all"> 
+            <div className="font-semibold text-sm">{t.title}</div>
+            {t.description && <div className="text-xs text-zinc-300 mt-0.5">{t.description}</div>}
           </div>
         ))}
       </div>

@@ -45,52 +45,52 @@ export default function DeliveryApprovalModal({ open, onClose, onApprove, defaul
   };
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-2xl bg-slate-900 rounded-lg p-6 shadow-lg">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+      <div className="w-full max-w-2xl bg-white border border-zinc-200 rounded-2xl p-6 shadow-xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-100">Approve Delivery Agent</h3>
-          <button ref={closeButtonRef} onClick={onClose} aria-label="Close" className="text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">✕</button>
+          <h3 className="text-lg font-bold text-zinc-900">Approve Delivery Agent</h3>
+          <button ref={closeButtonRef} onClick={onClose} aria-label="Close" className="text-zinc-400 hover:text-zinc-900 p-1 rounded-lg hover:bg-zinc-100 transition-colors">✕</button>
         </div>
 
         <div className="mt-4 space-y-4">
           <div>
-            <label className="text-sm text-slate-300">Temporary Password</label>
-            <input autoComplete="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full mt-2 px-3 py-2 rounded bg-slate-800 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" />
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Temporary Password</label>
+            <input autoComplete="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900" />
             <div className="mt-2 flex items-center gap-3">
-              <div className={`h-2 flex-1 rounded ${strength >= 1 ? 'bg-red-500' : 'bg-slate-700'}`} style={{ width: `${(strength/4)*100}%` }} />
-              <div className="text-xs text-slate-400">Strength: {strength}/4</div>
+              <div className={`h-2 flex-1 rounded-full ${strength >= 1 ? 'bg-zinc-900' : 'bg-zinc-200'}`} style={{ width: `${(strength/4)*100}%` }} />
+              <div className="text-xs font-medium text-zinc-500">Strength: {strength}/4</div>
             </div>
           </div>
 
           <div>
-            <label className="text-sm text-slate-300">Confirm Password</label>
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full mt-2 px-3 py-2 rounded bg-slate-800 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" />
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Confirm Password</label>
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900" />
           </div>
 
           <div>
-            <label className="text-sm text-slate-300">Assign Regions</label>
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Assign Regions</label>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {allRegions.map(r => (
-                <label key={r} className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={regions.includes(r)} onChange={() => toggleRegion(r)} className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-indigo-600 cursor-pointer" />
-                  <span className="text-slate-300">{r}</span>
+                <label key={r} className="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 transition-colors">
+                  <input type="checkbox" checked={regions.includes(r)} onChange={() => toggleRegion(r)} className="w-4 h-4 rounded border-zinc-300 text-zinc-900 cursor-pointer focus:ring-zinc-900" />
+                  <span className="text-sm font-medium text-zinc-800">{r}</span>
                 </label>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="text-sm text-slate-300">Review Notes (optional)</label>
-            <textarea value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} className="w-full mt-2 px-3 py-2 rounded bg-slate-800 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" rows={3} />
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Review Notes (optional)</label>
+            <textarea value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900" rows={3} />
           </div>
         </div>
 
         <div className="mt-6 flex items-center justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 rounded bg-slate-700 text-slate-200">Cancel</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm font-medium rounded-xl bg-zinc-100 text-zinc-700 hover:bg-zinc-200 transition-colors">Cancel</button>
           <button disabled={submitting || !canSubmit()} onClick={async () => {
             setSubmitting(true);
             try { await onApprove({ password, assignedRegions: regions, reviewNotes }); onClose(); } finally { setSubmitting(false); }
-          }} className="px-4 py-2 rounded bg-indigo-600 text-white disabled:opacity-50">{submitting ? 'Approving...' : 'Approve'}</button>
+          }} className="px-4 py-2 text-sm font-medium rounded-xl bg-zinc-900 text-white hover:bg-black transition-colors disabled:opacity-50">{submitting ? 'Approving...' : 'Approve'}</button>
         </div>
       </div>
     </div>

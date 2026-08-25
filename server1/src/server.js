@@ -60,7 +60,8 @@ bootstrap().catch((err) => {
 
 process.on('unhandledRejection', () => { });
 
-process.on('uncaughtException', () => {
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
   process.exit(1);
 });
 

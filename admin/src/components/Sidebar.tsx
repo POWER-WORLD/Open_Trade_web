@@ -39,17 +39,17 @@ function CollapsibleNavSection({
       <button
         type="button"
         onClick={() => setIsExpanded(prev => !prev)}
-        className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 text-slate-300 hover:text-white hover:bg-slate-800/40 text-left group"
+        className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 text-left group"
       >
         <div className="flex items-center gap-2.5">
-          <item.icon className="w-4 h-4 text-slate-500 group-hover:text-slate-300 transition-colors" />
+          <item.icon className="w-4 h-4 text-zinc-500 group-hover:text-zinc-900 transition-colors" />
           <span>{item.name}</span>
         </div>
-        <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-slate-300' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-zinc-900' : ''}`} />
       </button>
 
       {isExpanded && (
-        <div className="pl-2 space-y-0.5 border-l border-slate-700/50 ml-3">
+        <div className="pl-2 space-y-0.5 border-l border-zinc-200 ml-3">
           {item.children?.map((child) => {
             const isActive = pathname === child.href;
             return (
@@ -59,14 +59,14 @@ function CollapsibleNavSection({
                 onClick={() => setIsOpen && setIsOpen(false)}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium transition-all duration-200 group relative overflow-hidden ${
                   isActive 
-                    ? 'text-indigo-300 bg-indigo-500/10' 
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+                    ? 'text-zinc-900 bg-zinc-100 font-semibold' 
+                    : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/60'
                 }`}
               >
                 {isActive && (
-                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-indigo-500 rounded-r-full" />
+                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 bg-zinc-900 rounded-r-full" />
                 )}
-                <child.icon className={`w-3.5 h-3.5 relative z-10 transition-transform duration-300 ${isActive ? 'text-indigo-400' : 'text-slate-600 group-hover:text-slate-400'}`} />
+                <child.icon className={`w-3.5 h-3.5 relative z-10 transition-transform duration-300 ${isActive ? 'text-zinc-900' : 'text-zinc-400 group-hover:text-zinc-700'}`} />
                 <span className="relative z-10">{child.name}</span>
               </Link>
             );
@@ -129,30 +129,30 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIs
 
   return (
     <aside className={`
-      fixed inset-y-0 left-0 z-50 w-[240px] bg-[#0b1120] border-r border-slate-800/50 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] shadow-2xl
+      fixed inset-y-0 left-0 z-50 w-[240px] bg-white border-r border-zinc-200 flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] shadow-xs
       lg:static lg:translate-x-0 lg:w-60
       ${isOpen ? 'translate-x-0' : '-translate-x-full'}
     `}>
-      <div className="h-14 min-h-[56px] flex items-center justify-between px-5 border-b border-slate-800/50">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 ring-1 ring-white/10">
+      <div className="h-14 min-h-[56px] flex items-center justify-between px-5 border-b border-zinc-200">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-zinc-900 flex items-center justify-center shadow-xs">
             <Store className="w-3.5 h-3.5 text-white" />
           </div>
-          <span className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400 tracking-tight">
+          <span className="text-lg font-bold text-zinc-900 tracking-tight">
             openedtrade
           </span>
         </div>
         {setIsOpen && (
           <button 
             onClick={() => setIsOpen(false)}
-            className="p-1.5 -mr-1.5 text-slate-400 hover:text-white lg:hidden rounded-lg hover:bg-slate-800/50 transition-colors"
+            className="p-1.5 -mr-1.5 text-zinc-500 hover:text-zinc-900 lg:hidden rounded-lg hover:bg-zinc-100 transition-colors"
           >
             <Activity className="w-4 h-4 hidden" />
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         )}
       </div>
-      <div className="flex-1 overflow-y-auto py-4 px-3 scrollbar-thin scrollbar-thumb-slate-700/50 scrollbar-track-transparent">
+      <div className="flex-1 overflow-y-auto py-4 px-3 scrollbar-thin scrollbar-thumb-zinc-200 scrollbar-track-transparent">
         <nav className="space-y-1">
           {navItems.map((item) => {
             if (item.isSection && item.children) {
@@ -172,33 +172,26 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean; setIs
                 onClick={() => setIsOpen && setIsOpen(false)}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 group relative overflow-hidden ${
                   isActive 
-                    ? 'text-white' 
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                    ? 'text-white bg-zinc-900 font-semibold shadow-xs' 
+                    : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
                 }`}
               >
-                {isActive && (
-                  <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/20 to-purple-500/20 opacity-100 rounded-lg" />
-                )}
-                {isActive && (
-                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-indigo-500 rounded-r-full" />
-                )}
-                <item.icon className={`w-4 h-4 relative z-10 transition-transform duration-300 ${isActive ? 'text-indigo-400 scale-110' : 'text-slate-500 group-hover:text-slate-300 group-hover:scale-110'}`} />
+                <item.icon className={`w-4 h-4 relative z-10 transition-transform duration-300 ${isActive ? 'text-white scale-105' : 'text-zinc-500 group-hover:text-zinc-900 group-hover:scale-105'}`} />
                 <span className="relative z-10">{item.name}</span>
               </Link>
             );
           })}
         </nav>
       </div>
-      <div className="p-4 border-t border-slate-800/50">
-        <div className="bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent p-3 rounded-xl border border-indigo-500/20 backdrop-blur-md relative overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+      <div className="p-4 border-t border-zinc-200">
+        <div className="bg-zinc-50 p-3 rounded-xl border border-zinc-200 relative overflow-hidden group">
           <div className="relative z-10 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700">
-              <UserCog className="w-4 h-4 text-indigo-400" />
+            <div className="w-8 h-8 rounded-full bg-zinc-900 flex items-center justify-center text-white border border-zinc-700 shadow-xs">
+              <UserCog className="w-4 h-4 text-white" />
             </div>
             <div>
-              <p className="text-xs text-slate-200 font-semibold">Super Admin</p>
-              <p className="text-[10px] text-slate-500 font-medium">Full System Access</p>
+              <p className="text-xs text-zinc-900 font-bold">Super Admin</p>
+              <p className="text-[10px] text-zinc-500 font-medium">Full System Access</p>
             </div>
           </div>
         </div>

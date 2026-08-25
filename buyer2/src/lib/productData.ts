@@ -43,6 +43,9 @@ function normalizeRawProduct(raw: Record<string, any>): ProductData {
     sku: String(raw.sku ?? raw.stock?.sku ?? ""),
   };
 
+    const rawSpecs = raw.specifications ?? raw.attributes ?? {};
+    const { category, subcategory, sellerType, sellerSubType, brand, ...restSpecs } = rawSpecs;
+
   return {
     id,
     shopId: String(raw.shopId || raw.storeId || raw.sellerId || ""),
@@ -50,7 +53,7 @@ function normalizeRawProduct(raw: Record<string, any>): ProductData {
     sellerUserId: raw.sellerUserId,
     name,
     slug: String(raw.slug || raw.id || id),
-    brand: String(raw.brand || raw.manufacturer || ""),
+    brand: String(raw.brand || brand || raw.manufacturer || ""),
     category: String(raw.category || raw.attributes?.category || raw.attributes?.sellerType || raw.department || "general"),
     subCategory: String(raw.subCategory || raw.subcategory || raw.attributes?.subcategory || raw.attributes?.sellerSubType || ""),
     description,
@@ -58,7 +61,7 @@ function normalizeRawProduct(raw: Record<string, any>): ProductData {
     pricing,
     stock,
     variants: raw.variants ?? [],
-    specifications: raw.specifications ?? raw.attributes ?? {},
+    specifications: restSpecs,
     rating: Number(raw.rating ?? 4.2),
     reviewsCount: Number(raw.reviewsCount ?? raw.reviews_count ?? 0),
     soldCount: Number(raw.soldCount ?? raw.sales ?? 0),
@@ -66,7 +69,7 @@ function normalizeRawProduct(raw: Record<string, any>): ProductData {
       freeShipping: Boolean(raw.freeShipping ?? false),
       estimatedDays: raw.estimatedShippingDays ?? "3-7",
     },
-    warranty: raw.warranty,
+    warranty: raw.warranty || (rawSpecs.warrantyMonths ? `${rawSpecs.warrantyMonths} Months ${rawSpecs.warrantyType || ''}`.trim() : undefined),
     tags: Array.isArray(raw.tags) ? raw.tags : [],
     status: String(raw.status ?? "active"),
     createdAt: String(raw.createdAt ?? raw.created_at ?? new Date().toISOString()),

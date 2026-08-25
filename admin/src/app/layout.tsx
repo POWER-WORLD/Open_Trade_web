@@ -5,6 +5,9 @@ import AppShell from '@/components/AppShell';
 export const metadata: Metadata = {
   title: 'openedtrade Admin',
   description: 'Super Control Center for openedtrade',
+  icons: {
+    icon: '/favicon.ico',
+  },
 };
 
 export default function RootLayout({
@@ -13,8 +16,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-[#0f172a] text-slate-100 font-sans antialiased">
+    <html lang="en">
+      <body className="bg-zinc-50 text-zinc-900 font-sans antialiased">
         <AppShell>
           {children}
         </AppShell>

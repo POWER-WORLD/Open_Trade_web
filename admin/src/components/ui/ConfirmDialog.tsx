@@ -19,13 +19,13 @@ export default function ConfirmDialog({ open, title = 'Confirm', description, on
 
   if (!open) return null;
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md bg-slate-900 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-slate-100">{title}</h3>
-        {description && <p className="text-slate-400 mt-2">{description}</p>}
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+      <div className="w-full max-w-md bg-white border border-zinc-200 rounded-2xl p-6 shadow-xl">
+        <h3 className="text-lg font-bold text-zinc-900">{title}</h3>
+        {description && <p className="text-zinc-500 text-sm mt-2">{description}</p>}
         <div className="mt-6 flex justify-end gap-3">
-          <button onClick={onCancel} className="px-4 py-2 rounded bg-slate-700 text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">Cancel</button>
-          <button ref={confirmRef} onClick={onConfirm} className="px-4 py-2 rounded bg-red-600 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400">Confirm</button>
+          <button onClick={onCancel} className="px-4 py-2 text-sm rounded-xl bg-zinc-100 text-zinc-700 hover:bg-zinc-200 font-medium transition-colors">Cancel</button>
+          <button ref={confirmRef} onClick={onConfirm} className="px-4 py-2 text-sm rounded-xl bg-zinc-900 text-white hover:bg-black font-medium transition-colors">Confirm</button>
         </div>
       </div>
     </div>

@@ -53,14 +53,14 @@ export function SortableTable<T>({ data, columns, rowKey, emptyState, onRowClick
   const body = (
     <table className="min-w-full text-sm">
       <thead>
-        <tr className="border-b border-slate-700/50">
+        <tr className="border-b border-zinc-200 bg-zinc-50/80">
           {columns.map((column) => (
-            <th key={column.key} scope="col" className={`px-4 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider ${column.className || ''}`}>
+            <th key={column.key} scope="col" className={`px-4 py-3 text-left text-xs font-bold text-zinc-700 uppercase tracking-wider ${column.className || ''}`}>
               {column.sortable ? (
                 <button
                   type="button"
                   onClick={() => toggleSort(column.key)}
-                  className="inline-flex items-center gap-1 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded px-1 py-0.5"
+                  className="inline-flex items-center gap-1 hover:text-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 rounded px-1 py-0.5"
                   aria-label={`Sort by ${column.label}`}
                   aria-pressed={sortKey === column.key}
                 >
@@ -72,15 +72,15 @@ export function SortableTable<T>({ data, columns, rowKey, emptyState, onRowClick
               )}
             </th>
           ))}
-          {actions && <th scope="col" className="px-1 py-3 text-right text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>}
+          {actions && <th scope="col" className="px-1 py-3 text-right text-xs font-bold text-zinc-700 uppercase tracking-wider">Action</th>}
         </tr>
       </thead>
-      <tbody>
+      <tbody className="divide-y divide-zinc-100">
         {sortedData.map((row) => {
           return (
             <tr
               key={rowKey(row)}
-              className={`border-b border-slate-700/30 transition-colors ${onRowClick ? 'hover:bg-slate-800/20 cursor-pointer' : 'hover:bg-slate-800/20'}`}
+              className={`border-b border-zinc-100 transition-colors ${onRowClick ? 'hover:bg-zinc-50/80 cursor-pointer' : 'hover:bg-zinc-50/50'}`}
               onClick={() => onRowClick?.(row)}
               tabIndex={onRowClick ? 0 : undefined}
               onKeyDown={(event) => {
@@ -92,11 +92,11 @@ export function SortableTable<T>({ data, columns, rowKey, emptyState, onRowClick
               aria-label={`Row ${rowKey(row)}`}
             >
               {columns.map((column) => (
-                <td key={column.key} className={`px-4 py-4 align-top ${column.className || ''}`}>
+                <td key={column.key} className={`px-4 py-3.5 align-middle ${column.className || ''}`}>
                   {column.render ? column.render(row) : null}
                 </td>
               ))}
-              {actions && <td className="px-1 py-4 align-top flex justify-end">{actions(row)}</td>}
+              {actions && <td className="px-1 py-3.5 align-middle flex justify-end">{actions(row)}</td>}
             </tr>
           );
         })}

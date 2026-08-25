@@ -17,15 +17,15 @@ export function MetricCard({ label, value, icon: Icon, tone = 'indigo', detail, 
   const toneStyles = ADMIN_TONE_STYLES[tone];
 
   return (
-    <div className={`${ADMIN_CARD_CLASS} group relative overflow-hidden p-4 sm:p-5 transition hover:-translate-y-0.5 hover:border-slate-500 ${className}`}>
+    <div className={`${ADMIN_CARD_CLASS} group relative overflow-hidden p-4 sm:p-5 transition hover:-translate-y-0.5 hover:border-zinc-300 ${className}`}>
       <div className={`absolute inset-0 bg-gradient-to-br ${toneStyles.gradient} opacity-0 transition-opacity duration-500 group-hover:opacity-100`} />
       <div className="relative z-10 flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-[10px] sm:text-xs uppercase tracking-[0.24em] font-semibold text-slate-500">{label}</p>
-          <p className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">{value}</p>
-          {detail ? <p className="text-xs sm:text-sm text-slate-400">{detail}</p> : null}
+          <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] font-semibold text-zinc-400">{label}</p>
+          <p className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900">{value}</p>
+          {detail ? <p className="text-xs sm:text-sm text-zinc-500">{detail}</p> : null}
         </div>
-        <Icon className={`h-10 w-10 shrink-0 ${toneStyles.icon}`} aria-hidden />
+        <Icon className={`h-9 w-9 shrink-0 ${toneStyles.icon}`} aria-hidden />
       </div>
     </div>
   );

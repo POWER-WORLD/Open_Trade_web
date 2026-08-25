@@ -17,7 +17,10 @@ const manrope = Manrope({
 
 export const metadata: Metadata = {
   title: "openedtrade Agent",
-  description: "Operational execution platform for delivery and service teams."
+  description: "Operational execution platform for delivery and service teams.",
+  icons: {
+    icon: "/favicon.ico",
+  },
 };
 
 export const viewport: Viewport = {

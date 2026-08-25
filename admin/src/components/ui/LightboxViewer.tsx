@@ -31,14 +31,14 @@ export default function LightboxViewer({ images, initialIndex = 0, open, onClose
   if (!open) return null;
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="max-w-4xl w-full max-h-[90vh] overflow-hidden rounded-lg bg-slate-900 shadow-lg">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="max-w-4xl w-full max-h-[90vh] overflow-hidden rounded-2xl bg-white border border-zinc-200 shadow-2xl">
         <div className="relative w-full h-full">
           <button
             ref={closeButtonRef}
             aria-label="Close"
             onClick={onClose}
-            className="absolute right-3 top-3 z-20 text-slate-200 bg-slate-800/40 hover:bg-slate-800/60 p-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="absolute right-3 top-3 z-20 text-zinc-700 bg-zinc-100 hover:bg-zinc-200 p-2 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-zinc-900"
           >
             ✕
           </button>
@@ -46,7 +46,7 @@ export default function LightboxViewer({ images, initialIndex = 0, open, onClose
             <img
               src={images[initialIndex]}
               alt={`Preview ${initialIndex + 1}`}
-              className="max-w-full max-h-[80vh] object-contain rounded"
+              className="max-w-full max-h-[80vh] object-contain rounded-xl"
             />
           </div>
         </div>

@@ -34,7 +34,7 @@ export function ProductTabs({ description, specifications, features }: ProductTa
         ))}
       </div>
 
-      {activeTab === "description" ? <p className="text-sm leading-7 text-slate-700">{description}</p> : null}
+      {activeTab === "description" ? <div className="prose prose-sm max-w-none text-sm leading-7 text-slate-700" dangerouslySetInnerHTML={{ __html: description }} /> : null}
 
       {activeTab === "specifications" ? (
         <dl className="grid gap-3 sm:grid-cols-2">

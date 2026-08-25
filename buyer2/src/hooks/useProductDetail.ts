@@ -32,6 +32,7 @@ const toMoney = (value: number, currency: string) =>
 
 const toSentenceCase = (value: string) =>
   value
+    .replace(/([A-Z])/g, " $1")
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -116,15 +117,25 @@ export function useProductDetail(product: ProductData, productsData: ProductData
   }, [currentPrice, originalPrice]);
 
   const shortDescription = useMemo(() => {
-    if (product.description.length <= 180) {
-      return product.description;
+    const stripHtml = (html: string) => {
+      if (typeof document !== "undefined") {
+        const tmp = document.createElement("DIV");
+        tmp.innerHTML = html;
+        return tmp.textContent || tmp.innerText || "";
+      }
+      return html.replace(/<[^>]*>?/gm, "");
+    };
+
+    const plainDesc = stripHtml(product.description);
+    if (plainDesc.length <= 180) {
+      return plainDesc;
     }
 
-    return `${product.description.slice(0, 177).trim()}...`;
+    return `${plainDesc.slice(0, 177).trim()}...`;
   }, [product.description]);
 
   const specifications = useMemo(() => {
-    const specEntries = Object.entries(product.specifications ?? {}).map(([label, value]) => ({ label, value }));
+    const specEntries = Object.entries(product.specifications ?? {}).map(([label, value]) => ({ label: toSentenceCase(label), value }));
     const baseEntries = [
       { label: "Brand", value: product.brand },
       { label: "Category", value: product.category },

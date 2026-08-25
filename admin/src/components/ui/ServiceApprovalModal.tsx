@@ -49,33 +49,33 @@ export default function ServiceApprovalModal({ open, onClose, onApprove, default
   const sampleCategories = ['Plumbing', 'Electrical', 'AC Repair', 'Carpentry'];
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-2xl bg-slate-900 rounded-lg p-6 shadow-lg">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+      <div className="w-full max-w-2xl bg-white border border-zinc-200 rounded-2xl p-6 shadow-xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-100">Approve Application</h3>
-          <button ref={closeButtonRef} onClick={onClose} aria-label="Close" className="text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">✕</button>
+          <h3 className="text-lg font-bold text-zinc-900">Approve Application</h3>
+          <button ref={closeButtonRef} onClick={onClose} aria-label="Close" className="text-zinc-400 hover:text-zinc-900 p-1 rounded-lg hover:bg-zinc-100 transition-colors">✕</button>
         </div>
 
         <div className="mt-4 space-y-4">
           <div>
-            <label className="text-sm text-slate-300">Temporary Password</label>
-            <input autoComplete="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full mt-2 px-3 py-2 rounded bg-slate-800 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" />
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Temporary Password</label>
+            <input autoComplete="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900" />
             <div className="mt-2 flex items-center gap-3">
-              <div className={`h-2 flex-1 rounded ${strength >= 1 ? 'bg-red-500' : 'bg-slate-700'}`} style={{ width: `${(strength/4)*100}%` }} />
-              <div className="text-xs text-slate-400">Strength: {strength}/4</div>
+              <div className={`h-2 flex-1 rounded-full ${strength >= 1 ? 'bg-zinc-900' : 'bg-zinc-200'}`} style={{ width: `${(strength/4)*100}%` }} />
+              <div className="text-xs font-medium text-zinc-500">Strength: {strength}/4</div>
             </div>
           </div>
 
           <div>
-            <label className="text-sm text-slate-300">Confirm Password</label>
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full mt-2 px-3 py-2 rounded bg-slate-800 text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" />
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Confirm Password</label>
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900" />
           </div>
 
           <div>
-            <label className="text-sm text-slate-300">Assign Categories</label>
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Assign Categories</label>
             <div className="mt-2 flex flex-wrap gap-2">
               {sampleCategories.map(c => (
-                <button key={c} type="button" aria-pressed={categories.includes(c)} onClick={() => toggleItem(categories, setCategories, c)} className={`px-3 py-1 rounded-full text-sm border focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${categories.includes(c) ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-800 text-slate-300 border-slate-700'}`}>
+                <button key={c} type="button" aria-pressed={categories.includes(c)} onClick={() => toggleItem(categories, setCategories, c)} className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${categories.includes(c) ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-zinc-100 text-zinc-700 border-zinc-200 hover:bg-zinc-200'}`}>
                   {c}
                 </button>
               ))}
@@ -83,10 +83,10 @@ export default function ServiceApprovalModal({ open, onClose, onApprove, default
           </div>
 
           <div>
-            <label className="text-sm text-slate-300">Assign Work Zones</label>
+            <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider">Assign Work Zones</label>
             <div className="mt-2 flex flex-wrap gap-2">
               {regions.map(r => (
-                <button key={r} type="button" aria-pressed={zones.includes(r)} onClick={() => toggleItem(zones, setZones, r)} className={`px-3 py-1 rounded-full text-sm border focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${zones.includes(r) ? 'bg-green-600 text-white border-green-600' : 'bg-slate-800 text-slate-300 border-slate-700'}`}>
+                <button key={r} type="button" aria-pressed={zones.includes(r)} onClick={() => toggleItem(zones, setZones, r)} className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${zones.includes(r) ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-zinc-100 text-zinc-700 border-zinc-200 hover:bg-zinc-200'}`}>
                   {r}
                 </button>
               ))}
@@ -95,11 +95,11 @@ export default function ServiceApprovalModal({ open, onClose, onApprove, default
         </div>
 
         <div className="mt-6 flex items-center justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 rounded bg-slate-700 text-slate-200">Cancel</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm font-medium rounded-xl bg-zinc-100 text-zinc-700 hover:bg-zinc-200 transition-colors">Cancel</button>
           <button disabled={submitting || strength < 2 || categories.length === 0 || zones.length === 0} onClick={async () => {
             setSubmitting(true);
             try { await onApprove({ password, assignedZones: zones, assignedCategories: categories }); onClose(); } finally { setSubmitting(false); }
-          }} className="px-4 py-2 rounded bg-indigo-600 text-white disabled:opacity-50">{submitting ? 'Approving...' : 'Approve'}</button>
+          }} className="px-4 py-2 text-sm font-medium rounded-xl bg-zinc-900 text-white hover:bg-black transition-colors disabled:opacity-50">{submitting ? 'Approving...' : 'Approve'}</button>
         </div>
       </div>
     </div>
