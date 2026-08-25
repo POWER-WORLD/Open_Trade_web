@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { prisma } from '../../config/db';
+import { prisma, withPrismaRetry } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { sendSuccess } from '../../utils/response';
 
@@ -11,24 +11,45 @@ export async function getInternalOrdersController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const sellerId = typeof req.query.sellerId === 'string' ? req.query.sellerId : '';
-    if (!sellerId) {
-      throw new AppError(400, 'sellerId is required.');
+    const rawSellerId = typeof req.query.sellerId === 'string' ? req.query.sellerId : '';
+    const rawIdentifiers = typeof req.query.sellerIdentifiers === 'string' ? req.query.sellerIdentifiers : '';
+
+    const identifierSet = new Set<string>();
+    if (rawSellerId) {
+      rawSellerId.split(',').forEach((id) => {
+        const trimmed = id.trim();
+        if (trimmed) identifierSet.add(trimmed);
+      });
+    }
+    if (rawIdentifiers) {
+      rawIdentifiers.split(',').forEach((id) => {
+        const trimmed = id.trim();
+        if (trimmed) identifierSet.add(trimmed);
+      });
+    }
+
+    const sellerIdentifiers = Array.from(identifierSet);
+    if (sellerIdentifiers.length === 0) {
+      throw new AppError(400, 'sellerId or sellerIdentifiers is required.');
     }
 
     const { status, search, page = 1, limit = 10 } = req.query;
 
-    const orders = await prisma.order.findMany({
-      where: {
-        sellerId,
-      },
-      include: {
-        items: true,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+    const orders = await withPrismaRetry(() =>
+      prisma.order.findMany({
+        where: {
+          sellerId: {
+            in: sellerIdentifiers,
+          },
+        },
+        include: {
+          items: true,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+    );
 
     let totalRevenue = 0;
     let pendingCount = 0;

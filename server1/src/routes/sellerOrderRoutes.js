@@ -2,11 +2,46 @@ import express from 'express';
 import { urlsConfig } from '../config/urls.config.js';
 import { authConfig } from '../config/auth.config.js';
 import { requireAuth } from '../modules/identity/index.js';
+import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 
 const router = express.Router();
 const ORDER_STATUS_VALUES = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
 
 const normalizeStatus = (value) => String(value || '').trim().toLowerCase();
+
+const normalizeIdentifiers = (values = []) => {
+  const identifiers = values
+    .map((value) => (value == null ? '' : String(value).trim()))
+    .filter(Boolean);
+  return Array.from(new Set(identifiers));
+};
+
+const resolveSellerIdentifiers = async (auth = {}) => {
+  const baseIdentifiers = normalizeIdentifiers([auth.seller_id, auth.user_id, auth.shop_id]);
+
+  if (baseIdentifiers.length === 0) {
+    return [];
+  }
+
+  const shops = await SellerShop.find(
+    {
+      $or: [
+        { sellerId: { $in: baseIdentifiers } },
+        { shopId: { $in: baseIdentifiers } }
+      ]
+    },
+    { sellerId: 1, shopId: 1 }
+  )
+    .lean()
+    .exec();
+
+  const expandedIdentifiers = [
+    ...baseIdentifiers,
+    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId])
+  ];
+
+  return normalizeIdentifiers(expandedIdentifiers);
+};
 
 // GET /api/seller/orders
 router.get('/', requireAuth, async (req, res, next) => {
@@ -20,8 +55,12 @@ router.get('/', requireAuth, async (req, res, next) => {
     }
 
     const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
     const queryParams = new URLSearchParams();
     queryParams.set('sellerId', sellerId);
+    if (sellerIdentifiers.length > 0) {
+      queryParams.set('sellerIdentifiers', sellerIdentifiers.join(','));
+    }
 
     // Forward all parameters from the client query string
     Object.entries(req.query).forEach(([key, val]) => {
@@ -40,7 +79,8 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     if (!response.ok) {
       const errText = await response.text();
-      return res.status(response.status).json({
+      const statusCode = response.status === 401 || response.status === 403 ? 502 : response.status;
+      return res.status(statusCode).json({
         status: 'error',
         message: `Failed to fetch orders from buyer backend: ${errText}`
       });
@@ -69,7 +109,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       });
     }
 
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
     const { id } = req.params;
 
     const url = `${buyerBackendUrl}/api/internal/orders/${id}`;
@@ -86,7 +126,8 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 
     if (!response.ok) {
       const errText = await response.text();
-      return res.status(response.status).json({
+      const statusCode = response.status === 401 || response.status === 403 ? 502 : response.status;
+      return res.status(statusCode).json({
         status: 'error',
         message: `Failed to fetch order from buyer backend: ${errText}`
       });
@@ -95,7 +136,8 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     const resData = await response.json();
 
     // Security validation: verify order belongs to this seller
-    if (resData.data?.order?.sellerId !== sellerId) {
+    const orderSellerId = resData.data?.order?.sellerId;
+    if (orderSellerId && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(orderSellerId)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
     }
 
@@ -119,7 +161,6 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       });
     }
 
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
     const { id } = req.params;
     const { status } = req.body;
 

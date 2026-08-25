@@ -5,7 +5,7 @@ import helmet from 'helmet';
 
 import { env } from './config/env';
 
-import { connectDatabase, isDatabaseConnected } from './config/db';
+import { connectDatabase, isDatabaseConnected, isPostgresConnected, connectPostgresWithRetry } from './config/db';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 import { authRouter } from './modules/auth/auth.routes';
 import { buyerRouter } from './modules/buyer/buyer.routes';
@@ -59,7 +59,7 @@ app.get('/health', (_req, res) => {
   res.status(200).json({
     success: true,
     message: 'server2 is running.',
-    data: { status: 'ok', dbConnected: isDatabaseConnected() },
+    data: { status: 'ok', dbConnected: isDatabaseConnected(), postgresConnected: isPostgresConnected() },
     error: null,
   });
 });
@@ -78,6 +78,12 @@ app.use(async (_req, _res, next) => {
       await connectDatabase();
     } catch (error) {
       // Connection attempt failed, allow flow to next middleware
+    }
+  } else if (!isPostgresConnected()) {
+    try {
+      await connectPostgresWithRetry(2, 1000);
+    } catch (error) {
+      // Allow flow to next middleware
     }
   }
   next();

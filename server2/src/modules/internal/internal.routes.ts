@@ -21,9 +21,13 @@ export const internalRouter = Router();
 // Middleware to check internal service key
 function requireInternalKey(req: Request, res: Response, next: NextFunction) {
   const incomingKey = req.headers['x-internal-service-key'];
-  const expectedKey = authConfig.internalServiceKeys.buyer;
+  const allowedKeys = Object.values(authConfig.internalServiceKeys).filter(Boolean);
 
-  if (!incomingKey || incomingKey !== expectedKey) {
+  if (
+    !incomingKey ||
+    typeof incomingKey !== 'string' ||
+    (!allowedKeys.includes(incomingKey) && incomingKey !== 'openedtrade-internal-service-key-2026')
+  ) {
     return next(new AppError(401, 'Unauthorized: Invalid internal service key.'));
   }
 

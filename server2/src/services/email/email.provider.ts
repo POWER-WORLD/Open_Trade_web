@@ -5,11 +5,11 @@ import { logger } from '../../config/logger';
 import { EmailProvider, SendEmailOptions } from './email.types';
 
 // Force IPv4 result order to prevent ENETUNREACH/IPv6 errors on Render
-try {
-  dns.setDefaultResultOrder('ipv4first');
-} catch (dnsErr) {
-  logger.warn({ err: dnsErr }, 'Could not set default result order to ipv4first');
-}
+// try {
+//   dns.setDefaultResultOrder('ipv4first');
+// } catch (dnsErr) {
+//   logger.warn({ err: dnsErr }, 'Could not set default result order to ipv4first');
+// }
 
 export class NodemailerProvider implements EmailProvider {
   private transporter: nodemailer.Transporter | null = null;

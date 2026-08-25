@@ -1,11 +1,23 @@
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Pool } from 'pg';
 import mongoose from 'mongoose';
 
 import { databaseConfig } from './database.config';
 import { env } from './env';
 import { logger } from './logger';
 
+const pool = new Pool({
+  connectionString: env.databaseUrl,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+});
+
+const adapter = new PrismaPg(pool);
+
 export const prisma = new PrismaClient({
+  adapter,
   log: env.nodeEnv === 'production' ? ['error'] : ['warn', 'error'],
 });
 
@@ -14,22 +26,29 @@ export type DatabaseConnectionStatus = {
   postgresConnected: boolean;
 };
 
-let dbConnectedState = false;
+let postgresConnectedState = false;
+let mongoConnectedState = false;
 
 export function isDatabaseConnected(): boolean {
-  return dbConnectedState;
+  return postgresConnectedState && mongoConnectedState;
+}
+
+export function isPostgresConnected(): boolean {
+  return postgresConnectedState;
 }
 
 async function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function connectPostgresWithRetry(maxRetries = 3, initialDelayMs = 1500): Promise<boolean> {
+export async function connectPostgresWithRetry(maxRetries = 3, initialDelayMs = 1500): Promise<boolean> {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       await prisma.$connect();
+      postgresConnectedState = true;
       return true;
     } catch (error) {
+      postgresConnectedState = false;
       if (attempt < maxRetries) {
         logger.warn(
           `Prisma Postgres connection attempt ${attempt}/${maxRetries} failed (Neon serverless DB may be waking up). Retrying in ${initialDelayMs}ms...`
@@ -46,10 +65,12 @@ async function connectPostgresWithRetry(maxRetries = 3, initialDelayMs = 1500): 
 async function connectMongo(): Promise<boolean> {
   if (!databaseConfig.mongo.url) {
     logger.warn('MONGO_DATABASE_URL is not configured. Messaging APIs will be unavailable.');
+    mongoConnectedState = false;
     return false;
   }
 
   if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
+    mongoConnectedState = true;
     return true;
   }
 
@@ -58,9 +79,11 @@ async function connectMongo(): Promise<boolean> {
       dbName: databaseConfig.mongo.databaseName,
       autoIndex: true,
     });
-    return (mongoose.connection.readyState as any) === mongoose.ConnectionStates.connected;
+    mongoConnectedState = (mongoose.connection.readyState as any) === mongoose.ConnectionStates.connected;
+    return mongoConnectedState;
   } catch (error) {
     logger.error(error, 'Mongoose connection failed');
+    mongoConnectedState = false;
     return false;
   }
 }
@@ -71,8 +94,6 @@ export async function connectDatabase(): Promise<DatabaseConnectionStatus> {
     connectMongo(),
   ]);
 
-  dbConnectedState = postgresConnected || mongoConnected;
-
   return {
     mongoConnected,
     postgresConnected,
@@ -80,11 +101,36 @@ export async function connectDatabase(): Promise<DatabaseConnectionStatus> {
 }
 
 export async function disconnectDatabase(): Promise<void> {
-  dbConnectedState = false;
+  postgresConnectedState = false;
+  mongoConnectedState = false;
   if (mongoose.connection.readyState !== mongoose.ConnectionStates.disconnected) {
     await mongoose.disconnect();
   }
 
   await prisma.$disconnect();
 }
+
+export async function withPrismaRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      const errorMsg = String(error?.message || '');
+      const isConnectionError =
+        error?.name === 'PrismaClientInitializationError' ||
+        error?.name === 'PrismaClientKnownRequestError' ||
+        errorMsg.includes('Timed out fetching a new connection') ||
+        errorMsg.includes('Can\'t reach database server');
+
+      if (isConnectionError && attempt < retries) {
+        logger.warn(`Prisma query connection error on attempt ${attempt}. Retrying connection...`);
+        await connectPostgresWithRetry(2, 1000);
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error('Prisma query failed after retries');
+}
+
 
