@@ -5,6 +5,7 @@ export type ShopTag = {
 
 export type ShopSeller = {
   avatar: string;
+  profilePhotoUrl?: string;
   name: string;
   role: string;
   experienceYears: number;

@@ -367,6 +367,8 @@ export class AccountRepository {
       spaceName,
       shopLogo,
       coverBannerImage,
+      ownerPhoto,
+      ownerPhotoUrl,
       shopImages,
       shopDescription,
       establishedYear,
@@ -387,6 +389,9 @@ export class AccountRepository {
     if (spaceName !== undefined) setPayload.spaceName = spaceName;
     if (shopLogo !== undefined) setPayload.shopLogoUrl = shopLogo;
     if (coverBannerImage !== undefined) setPayload.coverBannerImageUrl = coverBannerImage;
+    if (ownerPhoto !== undefined || ownerPhotoUrl !== undefined) {
+      setPayload.ownerPhotoUrl = ownerPhotoUrl ?? ownerPhoto;
+    }
     if (shopImages !== undefined) setPayload.shopImages = Array.isArray(shopImages) ? toUniqueStringArray(shopImages) : [];
     if (shopDescription !== undefined) setPayload.shopDescription = shopDescription;
     if (establishedYear !== undefined) setPayload.establishedYear = toIntegerOrNull(establishedYear);

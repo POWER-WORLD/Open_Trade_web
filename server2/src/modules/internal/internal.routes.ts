@@ -15,6 +15,12 @@ import {
   getInternalCmsPageController,
   putInternalCmsPageController,
   postInternalMessageSyncController,
+  getInternalReviewsController,
+  getInternalReviewStatsController,
+  getInternalReviewByIdController,
+  postInternalReviewResponseController,
+  patchInternalReviewStatusController,
+  deleteInternalReviewController,
 } from './internal.controller';
 
 export const internalRouter = Router();
@@ -84,5 +90,13 @@ internalRouter.put('/cms/pages/:key', putInternalCmsPageController);
 
 // Messages internal sync endpoint
 internalRouter.post('/messages/sync', postInternalMessageSyncController);
+
+// Reviews internal endpoints (Seller accessing Buyer reviews master)
+internalRouter.get('/reviews', getInternalReviewsController);
+internalRouter.get('/reviews/stats', getInternalReviewStatsController);
+internalRouter.get('/reviews/:reviewId', getInternalReviewByIdController);
+internalRouter.post('/reviews/:reviewId/response', postInternalReviewResponseController);
+internalRouter.patch('/reviews/:reviewId/status', patchInternalReviewStatusController);
+internalRouter.delete('/reviews/:reviewId', deleteInternalReviewController);
 
 

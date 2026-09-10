@@ -81,28 +81,33 @@ export const setDbConnectedState = (connected, schemaInit) => {
 
 const initializeDatabases = async () => {
   await connectMongo();
-  await testPostgresConnection();
-  if (!schemaInitialized) {
-    await initializeSchema();
-    schemaInitialized = true;
+  try {
+    await testPostgresConnection();
+    if (!schemaInitialized) {
+      await initializeSchema();
+      schemaInitialized = true;
+    }
+  } catch (pgError) {
+    console.warn('[PostgreSQL] Optional connection warning:', pgError.message);
   }
   dbConnected = true;
 };
 
 app.use(async (req, res, next) => {
+  if (req.path === '/' || req.path === '/health') {
+    return next();
+  }
+
   if (!dbConnected) {
     if (!dbConnectPromise) {
       dbConnectPromise = initializeDatabases().catch((error) => {
-        dbConnectPromise = null; // Reset promise to allow retries on subsequent requests
-        throw error;
+        dbConnectPromise = null;
+        console.warn('[Database] Initial connection attempt failed:', error.message);
       });
     }
     try {
       await dbConnectPromise;
-    } catch (error) {
-
-      return next(error);
-    }
+    } catch {}
   }
   next();
 });

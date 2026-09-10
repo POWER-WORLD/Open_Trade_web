@@ -3,7 +3,7 @@ import 'dotenv/config';
 import { z } from 'zod';
 
 try {
-  dns.setDefaultResultOrder('ipv4first');
+  dns.setDefaultResultOrder('verbatim');
 } catch (e) {}
 
 const envSchema = z.object({

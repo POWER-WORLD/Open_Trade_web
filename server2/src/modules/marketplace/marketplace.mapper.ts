@@ -199,23 +199,21 @@ function pickFirstString(record: Record<string, unknown>, keys: string[], fallba
   return fallback;
 }
 
-function normalizeSpaceType(spaceType: unknown): 'goods' | 'services' | 'hybrid_seller' | 'unknown' {
+function normalizeSpaceType(spaceType: unknown): 'goods' | 'services' | 'hybrid_seller' {
   const value = asString(spaceType).toLowerCase();
-  if (value === 'goods') return 'goods';
   if (value === 'service' || value === 'services') return 'services';
   if (value === 'hybrid' || value === 'hybrid_seller') return 'hybrid_seller';
-  return 'unknown';
+  return 'goods';
 }
 
 function mapStatus(rawStatus: unknown, defaultStatus = 'draft'): string {
   const status = asString(rawStatus).toLowerCase();
-  if (status === 'active' || status === 'published') {
+  if (status === 'active' || status === 'published' || status === 'approved') {
     return 'published';
   }
   if (status === 'inactive' || status === 'draft') {
     return 'draft';
   }
-  if (status === 'approved') return 'approved';
   if (status === 'suspended') return 'suspended';
   if (status === 'archived') return 'archived';
   if (status === 'pending_review') return 'pending_review';
@@ -245,7 +243,8 @@ export function mapProductToMarketplace(
   productDoc: any,
   inventoryDoc: any,
   shopDoc: any,
-  reviewsSummary: { averageRating: number; totalReviews: number }
+  reviewsSummary: { averageRating: number; totalReviews: number },
+  sellerUser?: any
 ): MappingResult<any> {
   const errors: string[] = [];
   const now = new Date();
@@ -266,7 +265,7 @@ export function mapProductToMarketplace(
   const subCategory = normalizeCategory(rawSubcategory);
 
   const imageList = asImageArray(productDoc.images);
-  const thumbnail = imageList[0] || shopDoc?.media?.logoImage || FALLBACK_THUMBNAIL_IMAGE;
+  const thumbnail = imageList[0] || shopDoc?.media?.logoImage || shopDoc?.shopLogoUrl || FALLBACK_THUMBNAIL_IMAGE;
 
   // Pricing
   const fallbackBasePrice = asNumber(productDoc.price, asNumber(attributes.price, asNumber(attributes.exFactoryPrice, 99))) || 99;
@@ -319,8 +318,8 @@ export function mapProductToMarketplace(
     if (value) specifications[label] = value;
   }
 
-  const sellerId = shopDoc?.sellerId || '';
-  const sellerUserId = shopDoc?.sellerUserId || '';
+  const sellerId = asString(shopDoc?.sellerId, asString(productDoc.sellerId));
+  const sellerUserId = asString(sellerUser?.user_id, asString(sellerUser?.userId, asString(shopDoc?.sellerUserId)));
 
   // Ratings calculation
   const rating = reviewsSummary.totalReviews > 0
@@ -336,8 +335,8 @@ export function mapProductToMarketplace(
     sellerId,
     sellerUserId,
     name: productName || `Product ${id.slice(-6)}`,
-    slug: slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product'),
-    brand: asString(attributes.manufacturerBrand, shopDoc?.name ?? 'Marketplace Seller'),
+    slug: asString(productDoc.slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product'),
+    brand: asString(attributes.manufacturerBrand, asString(attributes.brand, shopDoc?.spaceName ?? shopDoc?.name ?? 'Marketplace Seller')),
     category,
     subCategory,
     description: asString(productDoc.description, `${productName} listing`),
@@ -398,7 +397,8 @@ export function mapServiceToMarketplace(
   serviceDoc: any,
   policyDoc: any,
   providerDoc: any,
-  reviewsSummary: { averageRating: number; totalReviews: number }
+  reviewsSummary: { averageRating: number; totalReviews: number },
+  sellerUser?: any
 ): MappingResult<any> {
   const errors: string[] = [];
   const now = new Date();
@@ -416,7 +416,7 @@ export function mapServiceToMarketplace(
   const category = normalizeCategory(asString(serviceDoc.category, 'professional_service'));
   const subCategory = normalizeCategory(asString(serviceDoc.subcategory, category));
   const imageList = asImageArray(serviceDoc.images);
-  const thumbnail = imageList[0] || providerDoc?.media?.logoImage || FALLBACK_THUMBNAIL_IMAGE;
+  const thumbnail = imageList[0] || providerDoc?.media?.logoImage || providerDoc?.shopLogoUrl || FALLBACK_THUMBNAIL_IMAGE;
 
   const fallbackBasePrice = asNumber(serviceDoc.price, asNumber(attributes.price, asNumber(attributes.basePrice, 99))) || 99;
   const rawBasePrice = policyDoc?.pricing?.listPrice && policyDoc.pricing.listPrice > 0 ? policyDoc.pricing.listPrice : fallbackBasePrice;
@@ -441,8 +441,8 @@ export function mapServiceToMarketplace(
   const location = serviceDoc.location;
   const locationList = typeof location === 'string' ? [location] : asStringArray(location);
   const serviceAreas = locationList.length > 0 ? locationList : asStringArray(attributes.serviceAreas);
-  const sellerId = providerDoc?.sellerId || '';
-  const sellerUserId = providerDoc?.sellerUserId || '';
+  const sellerId = asString(providerDoc?.sellerId, asString(serviceDoc.sellerId));
+  const sellerUserId = asString(sellerUser?.user_id, asString(sellerUser?.userId, asString(providerDoc?.sellerUserId)));
   const createdAt = toIsoDate(serviceDoc.createdAt, now);
   const updatedAt = toIsoDate(serviceDoc.updatedAt, now);
 
@@ -480,7 +480,7 @@ export function mapServiceToMarketplace(
     sellerId,
     sellerUserId,
     name: serviceName || `Service ${id.slice(-6)}`,
-    slug: slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service'),
+    slug: asString(serviceDoc.slug) || slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service'),
     category,
     subCategory,
     description: asString(serviceDoc.description, `${serviceName} service listing`),
@@ -546,17 +546,20 @@ export function mapShopToMarketplace(
   if (!shopDoc.spaceName) errors.push('Shop spaceName is required.');
 
   const normalizedSpaceType = normalizeSpaceType(shopDoc.spaceType);
-  if (normalizedSpaceType === 'unknown') errors.push(`Invalid spaceType "${shopDoc.spaceType}"`);
 
   const categories = asStringArray(shopDoc.categories).map(normalizeCategory).filter(Boolean);
   const subcategories = asStringArray(shopDoc.subcategories).map(normalizeCategory).filter(Boolean);
   const storeAddress = asRecord(shopDoc.storeAddress);
   const operatingHours = asRecord(shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id);
+  const sellerUserId = asString(sellerUser?.user_id, asString(sellerUser?.userId, asString(shopDoc.sellerUserId)));
 
   const logoImage = asString(shopDoc.shopLogoUrl, FALLBACK_THUMBNAIL_IMAGE);
   const bannerImage = asString(shopDoc.coverBannerImageUrl, FALLBACK_BANNER_IMAGE);
   const gallery = asImageArray(shopDoc.shopImages);
+  const ownerPersonalPhoto = asString(
+    sellerUser?.profile_photo_url,
+    asString(sellerUser?.profilePhotoUrl, asString(shopDoc.ownerPhotoUrl, ''))
+  );
 
   const establishedYearValue = Math.trunc(asNumber(shopDoc.establishedYear, 2021));
   const establishedYear =
@@ -567,7 +570,10 @@ export function mapShopToMarketplace(
   const createdAt = toIsoDate(shopDoc.createdAt, now);
   const updatedAt = toIsoDate(shopDoc.updatedAt, now);
 
-  const isVerified = Boolean(sellerUser?.email_verified && sellerUser?.phone_verified);
+  const isVerified = Boolean(
+    (sellerUser?.email_verified || sellerUser?.emailVerified) &&
+    (sellerUser?.phone_verified || sellerUser?.phoneVerified)
+  ) || asBoolean(shopDoc.isVerified, false);
   const shopTagline = categories.length > 0
     ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
     : 'Trusted marketplace seller';
@@ -585,7 +591,7 @@ export function mapShopToMarketplace(
 
   const dto: any = {
     id: shopId,
-    slug: slugify(`${spaceName}-${shopId.slice(-6)}`, 'shop'),
+    slug: asString(shopDoc.slug) || slugify(`${spaceName}-${shopId.slice(-6)}`, 'shop'),
     name: spaceName,
     status: mapStatus(shopDoc.status, 'draft'),
     description: asString(shopDoc.shopDescription, `${spaceName} marketplace storefront.`),
@@ -605,8 +611,9 @@ export function mapShopToMarketplace(
     categories,
     tags: buildTagSet(categories),
     seller: {
-      avatar: asString(sellerUser?.profile_photo_url, logoImage),
-      name: asString(sellerUser?.full_name, spaceName),
+      avatar: ownerPersonalPhoto,
+      profilePhotoUrl: ownerPersonalPhoto,
+      name: asString(sellerUser?.full_name, asString(sellerUser?.fullName, spaceName)),
       role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
       experienceYears: Math.max(1, yearsInBusiness),
       userId: sellerUserId,
@@ -631,8 +638,8 @@ export function mapShopToMarketplace(
       address: addressLine || city,
       city,
       country,
-      email: asString(shopDoc.businessEmail, 'support@openedtrade.com'),
-      phone: asString(shopDoc.businessPhone, asString(shopDoc.customerSupportNumber, 'N/A')),
+      email: asString(shopDoc.businessEmail, asString(sellerUser?.email, 'support@openedtrade.com')),
+      phone: asString(shopDoc.businessPhone, asString(shopDoc.customerSupportNumber, asString(sellerUser?.phone, 'N/A'))),
       hours: pickFirstString(operatingHours, ['summary', 'hours'], 'Mon-Sat 09:00-18:00') || 'Mon-Sat 09:00-18:00',
       supportChannels: ['chat', 'phone', 'email'],
     },
@@ -688,17 +695,20 @@ export function mapProviderToMarketplace(
   if (!shopDoc.spaceName) errors.push('Provider spaceName is required.');
 
   const normalizedSpaceType = normalizeSpaceType(shopDoc.spaceType);
-  if (normalizedSpaceType === 'unknown') errors.push(`Invalid spaceType "${shopDoc.spaceType}"`);
 
   const categories = asStringArray(shopDoc.categories).map(normalizeCategory).filter(Boolean);
   const providerCategories = categories.length > 0 ? categories : ['professional_service'];
   const storeAddress = asRecord(shopDoc.storeAddress);
   const operatingHours = asRecord(shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id);
+  const sellerUserId = asString(sellerUser?.user_id, asString(sellerUser?.userId, asString(shopDoc.sellerUserId)));
 
   const logoImage = asString(shopDoc.shopLogoUrl, FALLBACK_THUMBNAIL_IMAGE);
   const bannerImage = asString(shopDoc.coverBannerImageUrl, FALLBACK_BANNER_IMAGE);
   const gallery = asImageArray(shopDoc.shopImages);
+  const ownerPersonalPhoto = asString(
+    sellerUser?.profile_photo_url,
+    asString(sellerUser?.profilePhotoUrl, asString(shopDoc.ownerPhotoUrl, ''))
+  );
 
   const establishedYearValue = Math.trunc(asNumber(shopDoc.establishedYear, 2021));
   const establishedYear =
@@ -709,7 +719,10 @@ export function mapProviderToMarketplace(
   const createdAt = toIsoDate(shopDoc.createdAt, now);
   const updatedAt = toIsoDate(shopDoc.updatedAt, now);
 
-  const isVerified = Boolean(sellerUser?.email_verified && sellerUser?.phone_verified);
+  const isVerified = Boolean(
+    (sellerUser?.email_verified || sellerUser?.emailVerified) &&
+    (sellerUser?.phone_verified || sellerUser?.phoneVerified)
+  ) || asBoolean(shopDoc.isVerified, false);
   const shopTagline = categories.length > 0
     ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
     : 'Trusted marketplace provider';
@@ -728,7 +741,7 @@ export function mapProviderToMarketplace(
   const dto: any = {
     id: shopId,
     name: spaceName,
-    slug: slugify(`${spaceName}-${shopId.slice(-6)}`, 'provider'),
+    slug: asString(shopDoc.slug) || slugify(`${spaceName}-${shopId.slice(-6)}`, 'provider'),
     status: mapStatus(shopDoc.status, 'draft'),
     tagline: shopTagline,
     description: asString(shopDoc.shopDescription, `${spaceName} service provider profile.`),
@@ -746,8 +759,9 @@ export function mapProviderToMarketplace(
     categories: providerCategories,
     tags: buildTagSet(providerCategories),
     provider: {
-      avatar: asString(sellerUser?.profile_photo_url, logoImage),
-      name: asString(sellerUser?.full_name, spaceName),
+      avatar: ownerPersonalPhoto,
+      profilePhotoUrl: ownerPersonalPhoto,
+      name: asString(sellerUser?.full_name, asString(sellerUser?.fullName, spaceName)),
       role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_provider' : 'service_provider',
       experienceYears: yearsInBusiness,
       userId: sellerUserId,
@@ -775,8 +789,8 @@ export function mapProviderToMarketplace(
       address: addressLine || city,
       city,
       country,
-      email: asString(shopDoc.businessEmail, 'support@openedtrade.com'),
-      phone: asString(shopDoc.businessPhone, asString(shopDoc.customerSupportNumber, 'N/A')),
+      email: asString(shopDoc.businessEmail, asString(sellerUser?.email, 'support@openedtrade.com')),
+      phone: asString(shopDoc.businessPhone, asString(shopDoc.customerSupportNumber, asString(sellerUser?.phone, 'N/A'))),
       supportChannels: ['chat', 'phone', 'email'],
     },
     availability: {

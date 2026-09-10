@@ -65,7 +65,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const tagline = isShop ? shopEntity.tagline : providerEntity.tagline || entity.description;
   const description = entity.description;
   const bannerImage = normalizeImageSource(isShop ? shopEntity.media.bannerImage : providerEntity.media.bannerImage) || fallbackBanner;
-  const logoImage = normalizeImageSource(isShop ? shopEntity.media.logoImage : providerEntity.media.logoImage || providerEntity.provider?.avatar);
+  const logoImage = normalizeImageSource(isShop ? shopEntity.media.logoImage : providerEntity.media.logoImage);
   const galleryImages = normalizeImageList(isShop ? shopEntity.media.gallery : providerEntity.media.gallery).slice(0, 8);
   const rating = Number(isShop ? shopEntity.rating : providerEntity.rating ?? 0);
   const reviewsCount = Number(isShop ? shopEntity.reviewsCount : providerEntity.reviewsCount ?? 0);
@@ -74,7 +74,15 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const tags = isShop ? shopEntity.tags.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name);
   const ownerName = isShop ? shopEntity.seller.name : providerEntity.provider?.name || "Verified Provider";
   const ownerRole = isShop ? shopEntity.seller.role : providerEntity.provider?.role || providerEntity.categories[0] || "Professional Service";
-  const ownerAvatar = isShop ? shopEntity.seller.avatar : providerEntity.provider?.avatar;
+  const rawOwnerAvatar = normalizeImageSource(
+    isShop
+      ? (shopEntity.seller?.profilePhotoUrl || shopEntity.seller?.avatar)
+      : (providerEntity.provider?.profilePhotoUrl || providerEntity.provider?.avatar)
+  );
+  // Owner personal photo must be a personal photo, not the shop logo or cover banner
+  const ownerAvatar = (rawOwnerAvatar && rawOwnerAvatar !== logoImage && rawOwnerAvatar !== bannerImage)
+    ? rawOwnerAvatar
+    : "";
   const isVerified = isShop ? shopEntity.isVerified : Boolean(providerEntity.isVerified);
   const verificationLevel = isShop
     ? shopEntity.verificationLevel
@@ -215,17 +223,33 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                 </div>
               </div>
 
-              <div className="mt-1 flex w-fit items-center gap-2 rounded-xl border border-white/25 bg-white/10 p-2.5 pr-4 backdrop-blur-sm">
-                <div className="relative h-9 w-9 overflow-hidden rounded-full border border-white/40 bg-white/10">
+              <div className="mt-1 flex w-fit items-center gap-3 rounded-2xl border border-white/25 bg-white/10 p-2.5 pr-5 backdrop-blur-md shadow-lg transition-all duration-200 hover:bg-white/15">
+                <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-full border-2 border-white/60 bg-gradient-to-tr from-amber-500/30 to-indigo-500/30 shadow-md">
                   {ownerAvatar ? (
-                    <Image src={ownerAvatar} alt={ownerName} fill className="object-cover" sizes="36px" unoptimized={ownerAvatar.startsWith("http")} />
+                    <Image
+                      src={ownerAvatar}
+                      alt={`${ownerName} portrait`}
+                      fill
+                      className="object-cover"
+                      sizes="44px"
+                      unoptimized={ownerAvatar.startsWith("http")}
+                    />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-xs font-bold text-white">{ownerInitials}</div>
+                    <div className="flex h-full w-full items-center justify-center bg-slate-800 text-xs font-bold text-white tracking-wider">
+                      {ownerInitials}
+                    </div>
                   )}
                 </div>
-                <div className="text-xs sm:text-sm">
-                  <div className="font-semibold text-white">{ownerName}</div>
-                  <div className="text-slate-200">{ownerRole}</div>
+                <div className="min-w-0 text-xs sm:text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-white truncate">{ownerName}</span>
+                    <span className="inline-flex items-center rounded-md bg-white/20 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                      {isShop ? "Shop Owner" : "Service Provider"}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-200 capitalize truncate">
+                    {ownerRole.replace(/_/g, " ")}
+                  </div>
                 </div>
               </div>
             </div>

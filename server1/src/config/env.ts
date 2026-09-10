@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 import { z } from 'zod';
 
 try {
-  dns.setDefaultResultOrder('ipv4first');
+  dns.setDefaultResultOrder('verbatim');
 } catch (e) {}
 
 dotenv.config();

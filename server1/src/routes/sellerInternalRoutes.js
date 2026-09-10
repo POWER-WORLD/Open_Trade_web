@@ -66,9 +66,15 @@ router.get('/marketplace/export', async (req, res, next) => {
     const policies = await PricePoliciesManagement.find({}).lean().exec();
 
     // 6. Fetch seller users from Postgres
-    const usersResult = await pgPool.query(
-      `SELECT user_id, seller_id, full_name, email, phone, status, created_at FROM seller_users`
-    );
+    let users = [];
+    try {
+      const usersResult = await pgPool.query(
+        `SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users`
+      );
+      users = usersResult.rows || [];
+    } catch (pgError) {
+      console.warn('[InternalExport] Non-fatal: seller_users query error:', pgError.message);
+    }
 
     res.json({
       status: 'success',
@@ -78,7 +84,7 @@ router.get('/marketplace/export', async (req, res, next) => {
         inventories,
         services,
         policies,
-        users: usersResult.rows
+        users
       }
     });
   } catch (error) {
@@ -154,34 +160,123 @@ router.get('/services', async (req, res, next) => {
   }
 });
 
-// POST /api/internal/reviews/sync
-router.post('/reviews/sync', async (req, res, next) => {
+// GET /api/internal/marketplace/products/:idOrSlug
+router.get('/marketplace/products/:idOrSlug', async (req, res, next) => {
   try {
-    const { eventType, reviewId, payload } = req.body;
-    if (!eventType || !reviewId) {
-      return res.status(400).json({ status: 'error', message: 'eventType and reviewId are required' });
+    const { idOrSlug } = req.params;
+    const product = await Product.findOne({
+      $or: [
+        { product_id: idOrSlug },
+        { productName: new RegExp(`^${idOrSlug}$`, 'i') }
+      ]
+    }).lean().exec();
+
+    if (!product) {
+      return res.status(404).json({ status: 'error', message: 'Product not found' });
     }
 
-    const { ReviewsRatings } = await import('../modules/reviewsRatings/reviewsRatings.model.js');
+    const inventory = await PriceInventoryManagement.findOne({ productId: product.product_id }).lean().exec();
+    const shop = await SellerShop.findOne({ shopId: product.shopId }).lean().exec();
+    let sellerUser = null;
+    if (shop?.sellerId) {
+      const userResult = await pgPool.query(
+        'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
+        [shop.sellerId]
+      );
+      sellerUser = userResult.rows[0] || null;
+    }
 
-    if (eventType === 'ReviewCreated' || eventType === 'ReviewUpdated') {
-      const reviewDoc = payload?.reviewDoc;
-      if (reviewDoc) {
-        // If there's an ObjectId field in metadata or similar, ensure it's not converted to string incorrectly
-        await ReviewsRatings.findOneAndUpdate(
-          { review_id: reviewId },
-          { $set: reviewDoc },
-          { upsert: true, new: true }
-        );
+    res.json({
+      status: 'success',
+      data: {
+        product,
+        inventory,
+        shop,
+        sellerUser
       }
-    } else if (eventType === 'ReviewDeleted') {
-      await ReviewsRatings.deleteOne({ review_id: reviewId });
-    }
-
-    res.json({ status: 'success', message: 'Review sync processed successfully' });
+    });
   } catch (error) {
     next(error);
   }
+});
+
+// GET /api/internal/marketplace/shops/:idOrSlug
+router.get('/marketplace/shops/:idOrSlug', async (req, res, next) => {
+  try {
+    const { idOrSlug } = req.params;
+    const shop = await SellerShop.findOne({
+      $or: [
+        { shopId: idOrSlug },
+        { slug: idOrSlug }
+      ]
+    }).lean().exec();
+
+    if (!shop) {
+      return res.status(404).json({ status: 'error', message: 'Shop not found' });
+    }
+
+    const userResult = await pgPool.query(
+      'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
+      [shop.sellerId]
+    );
+
+    res.json({
+      status: 'success',
+      data: {
+        shop,
+        sellerUser: userResult.rows[0] || null
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/internal/marketplace/services/:idOrSlug
+router.get('/marketplace/services/:idOrSlug', async (req, res, next) => {
+  try {
+    const { idOrSlug } = req.params;
+    const service = await Service.findOne({
+      $or: [
+        { service_id: idOrSlug },
+        { serviceName: new RegExp(`^${idOrSlug}$`, 'i') }
+      ]
+    }).lean().exec();
+
+    if (!service) {
+      return res.status(404).json({ status: 'error', message: 'Service not found' });
+    }
+
+    const policy = await PricePoliciesManagement.findOne({ serviceId: service.service_id }).lean().exec();
+    const provider = await SellerShop.findOne({ shopId: service.shopId }).lean().exec();
+    let sellerUser = null;
+    if (provider?.sellerId) {
+      const userResult = await pgPool.query(
+        'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
+        [provider.sellerId]
+      );
+      sellerUser = userResult.rows[0] || null;
+    }
+
+    res.json({
+      status: 'success',
+      data: {
+        service,
+        policy,
+        provider,
+        sellerUser
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/internal/reviews/sync (Deprecated - Reviews stored solely in Buyer DB)
+router.post('/reviews/sync', async (req, res) => {
+  // Reviews are now mastered strictly in Buyer DB (server2).
+  // Seller accesses reviews dynamically via server2 /api/internal/reviews.
+  return res.json({ status: 'success', message: 'Review sync deprecated - master stored in Buyer DB' });
 });
 
 // POST /api/internal/messages/sync

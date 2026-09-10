@@ -1,5 +1,7 @@
 import dns from 'node:dns';
-dns.setDefaultResultOrder('ipv4first');
+try {
+  dns.setDefaultResultOrder('verbatim');
+} catch {}
 
 import type { Server } from 'node:http';
 import { createServer } from 'node:http';

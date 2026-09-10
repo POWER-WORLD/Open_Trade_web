@@ -11,6 +11,7 @@ import {
   getProvidersController,
   getServicesController,
   getShopsController,
+  getShopByIdController,
   getServiceByIdController,
   getProviderByIdController,
   syncEventController,
@@ -26,6 +27,7 @@ export const marketplaceRouter = Router();
 marketplaceRouter.get('/cms/pages', getCmsPagesController);
 marketplaceRouter.get('/cms/pages/:key', getCmsPageController);
 marketplaceRouter.get('/shops', getShopsController);
+marketplaceRouter.get('/shops/:id', getShopByIdController);
 marketplaceRouter.get('/products', getProductsController);
 marketplaceRouter.get('/products/:id', getProductByIdController);
 marketplaceRouter.get('/services', getServicesController);

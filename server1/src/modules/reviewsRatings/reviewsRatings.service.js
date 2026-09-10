@@ -1,535 +1,293 @@
-import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
-import { createReviewId } from '../../shared/utils/idGenerator.js';
-import { ReviewsRatings } from './reviewsRatings.model.js';
-import { escapeRegex } from '../../shared/utils/regexHelper.js';
-import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
+import { urlsConfig } from '../../config/urls.config.js';
+import { authConfig } from '../../config/auth.config.js';
 
-const ALLOWED_TARGET_TYPES = ['shop', 'product', 'service', 'provider'];
-const ALLOWED_STATUSES = ['published', 'hidden', 'flagged'];
+const getBuyerBackendUrl = () => {
+  const url = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
+  return url;
+};
+
+const getInternalKey = () => {
+  const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
+  return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
+};
 
 const normalizeText = (value, fallback = '') => String(value ?? fallback).trim();
 
-const toSafeInteger = (value, fallback = 0) => {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) {
-    return fallback;
-  }
-
-  return Math.trunc(parsed);
-};
-
-const toSafeNumber = (value, fallback = 0) => {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) {
-    return fallback;
-  }
-
-  return parsed;
-};
-
-const toBoolean = (value, fallback = undefined) => {
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    if (normalized === 'true') return true;
-    if (normalized === 'false') return false;
-  }
-  return fallback;
-};
-
-const buildIdentifierFilter = (reviewId) => {
-  if (mongoose.Types.ObjectId.isValid(reviewId)) {
-    return {
-      $or: [
-        { _id: reviewId },
-        { review_id: reviewId }
-      ]
-    };
-  }
-
-  return { review_id: reviewId };
-};
-
-const hasResponseText = (review) => normalizeText(review?.response?.text).length > 0;
-
-const buildRatingBreakdown = (reviews = []) => {
-  const ratingBreakdown = {
-    1: 0,
-    2: 0,
-    3: 0,
-    4: 0,
-    5: 0
-  };
-
-  let totalRatingSum = 0;
-  let respondedCount = 0;
-  const statusCounts = {
-    published: 0,
-    hidden: 0,
-    flagged: 0
-  };
-
-  reviews.forEach((review) => {
-    const roundedRating = Math.round(toSafeNumber(review.rating, 0));
-    if (ratingBreakdown[roundedRating] !== undefined) {
-      ratingBreakdown[roundedRating] += 1;
-    }
-
-    totalRatingSum += toSafeNumber(review.rating, 0);
-
-    if (hasResponseText(review)) {
-      respondedCount += 1;
-    }
-
-    if (statusCounts[review.status] !== undefined) {
-      statusCounts[review.status] += 1;
-    }
-  });
-
-  const totalReviews = reviews.length;
-  const averageRating = totalReviews > 0 ? Number((totalRatingSum / totalReviews).toFixed(2)) : 0;
-  const pendingResponses = totalReviews - respondedCount;
-  const responseRatePercent = totalReviews > 0
-    ? Number(((respondedCount / totalReviews) * 100).toFixed(2))
-    : 0;
-
-  return {
-    totalReviews,
-    averageRating,
-    respondedCount,
-    pendingResponses,
-    responseRatePercent,
-    ratingBreakdown,
-    statusCounts
-  };
-};
-
-const sanitizeMetadata = (metadata) => {
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
-    return {};
-  }
-
-  return metadata;
-};
-
 export class ReviewsRatingsService {
+  /**
+   * Fetches reviews for a seller's shop dynamically from the authoritative Buyer service (server2).
+   */
   async listReviews({ shopId, filters = {} }) {
     if (!shopId) {
       throw new AppError(400, 'shopId is required');
     }
 
-    const targetType = normalizeText(filters.targetType).toLowerCase();
-    const status = normalizeText(filters.status).toLowerCase();
-    const targetId = normalizeText(filters.targetId);
-    const search = normalizeText(filters.search);
-    const rating = toSafeNumber(filters.rating, 0);
-    const hasResponse = toBoolean(filters.hasResponse);
+    const buyerBackendUrl = getBuyerBackendUrl();
+    const queryParams = new URLSearchParams();
+    queryParams.set('shopId', shopId);
 
-    const page = Math.max(1, toSafeInteger(filters.page, 1));
-    const limit = Math.min(100, Math.max(1, toSafeInteger(filters.limit, 20)));
-    const skip = (page - 1) * limit;
+    if (filters.targetType) queryParams.set('targetType', normalizeText(filters.targetType));
+    if (filters.targetId) queryParams.set('targetId', normalizeText(filters.targetId));
+    if (filters.status) queryParams.set('status', normalizeText(filters.status));
+    if (filters.rating) queryParams.set('rating', String(filters.rating));
+    if (filters.hasResponse !== undefined && filters.hasResponse !== null) {
+      queryParams.set('hasResponse', String(filters.hasResponse));
+    }
+    if (filters.search) queryParams.set('search', normalizeText(filters.search));
+    if (filters.page) queryParams.set('page', String(filters.page));
+    if (filters.limit) queryParams.set('limit', String(filters.limit));
 
-    const andFilters = [{ shopId }];
+    const url = `${buyerBackendUrl}/api/internal/reviews?${queryParams.toString()}`;
 
-    if (targetType && ALLOWED_TARGET_TYPES.includes(targetType)) {
-      andFilters.push({ targetType });
+    const res = await fetch(url, {
+      headers: {
+        'x-internal-service-key': getInternalKey()
+      }
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new AppError(res.status === 401 || res.status === 403 ? 502 : res.status, `Failed to fetch reviews: ${errText}`);
     }
 
-    if (status && ALLOWED_STATUSES.includes(status)) {
-      andFilters.push({ status });
-    }
-
-    if (targetId) {
-      andFilters.push({ targetId });
-    }
-
-    if (rating >= 1 && rating <= 5) {
-      andFilters.push({ rating });
-    }
-
-    if (hasResponse === true) {
-      andFilters.push({ 'response.text': { $exists: true, $ne: '' } });
-    }
-
-    if (hasResponse === false) {
-      andFilters.push({
-        $or: [
-          { 'response.text': { $exists: false } },
-          { 'response.text': '' }
-        ]
-      });
-    }
-
-    if (search) {
-      const escaped = escapeRegex(search);
-      andFilters.push({
-        $or: [
-          { review_id: { $regex: escaped, $options: 'i' } },
-          { targetId: { $regex: escaped, $options: 'i' } },
-          { targetName: { $regex: escaped, $options: 'i' } },
-          { reviewerName: { $regex: escaped, $options: 'i' } },
-          { title: { $regex: escaped, $options: 'i' } },
-          { comment: { $regex: escaped, $options: 'i' } },
-          { 'response.text': { $regex: escaped, $options: 'i' } }
-        ]
-      });
-    }
-
-    const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
-
-    const [reviews, total] = await Promise.all([
-      ReviewsRatings.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-      ReviewsRatings.countDocuments(query)
-    ]);
+    const json = await res.json();
+    const data = json.data || {};
 
     return {
-      reviews,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / limit))
+      reviews: data.items || [],
+      pagination: data.pagination || {
+        page: 1,
+        limit: 20,
+        total: (data.items || []).length,
+        totalPages: 1
       }
     };
   }
 
+  /**
+   * Fetches aggregated review stats dynamically from the authoritative Buyer service (server2).
+   */
   async getReviewStats({ shopId, filters = {} }) {
     if (!shopId) {
       throw new AppError(400, 'shopId is required');
     }
 
-    const targetType = normalizeText(filters.targetType).toLowerCase();
-    const targetId = normalizeText(filters.targetId);
+    const buyerBackendUrl = getBuyerBackendUrl();
+    const queryParams = new URLSearchParams();
+    queryParams.set('shopId', shopId);
 
-    const query = { shopId };
+    if (filters.targetType) queryParams.set('targetType', normalizeText(filters.targetType));
+    if (filters.targetId) queryParams.set('targetId', normalizeText(filters.targetId));
 
-    if (targetType && ALLOWED_TARGET_TYPES.includes(targetType)) {
-      query.targetType = targetType;
-    }
+    const url = `${buyerBackendUrl}/api/internal/reviews/stats?${queryParams.toString()}`;
 
-    if (targetId) {
-      query.targetId = targetId;
-    }
-
-    const reviews = await ReviewsRatings.find(query)
-      .select('rating status response')
-      .lean();
-
-    return {
-      stats: buildRatingBreakdown(reviews)
-    };
-  }
-
-  async createReview({ shopId, sellerId, payload = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
-    }
-
-    const targetType = normalizeText(payload.targetType).toLowerCase();
-    if (!ALLOWED_TARGET_TYPES.includes(targetType)) {
-      throw new AppError(400, 'targetType must be one of shop, product, service, provider');
-    }
-
-    const targetId = normalizeText(payload.targetId || (targetType === 'shop' || targetType === 'provider' ? shopId : ''));
-    if (!targetId) {
-      throw new AppError(400, 'targetId is required');
-    }
-
-    const rating = toSafeNumber(payload.rating, 0);
-    if (rating < 1 || rating > 5) {
-      throw new AppError(400, 'rating must be between 1 and 5');
-    }
-
-    const responseText = normalizeText(payload.responseText);
-    const status = normalizeText(payload.status || 'published').toLowerCase();
-
-    let review = null;
-
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      try {
-        review = await ReviewsRatings.create({
-          review_id: createReviewId(),
-          shopId,
-          targetType,
-          targetId,
-          targetName: normalizeText(payload.targetName),
-          reviewerId: normalizeText(payload.reviewerId),
-          reviewerName: normalizeText(payload.reviewerName, 'Anonymous') || 'Anonymous',
-          rating,
-          title: normalizeText(payload.title),
-          comment: normalizeText(payload.comment),
-          status: ALLOWED_STATUSES.includes(status) ? status : 'published',
-          verifiedPurchase: Boolean(payload.verifiedPurchase),
-          helpfulCount: Math.max(0, toSafeInteger(payload.helpfulCount, 0)),
-          response: responseText
-            ? {
-                text: responseText,
-                respondedBy: normalizeText(sellerId),
-                respondedAt: new Date()
-              }
-            : {
-                text: '',
-                respondedBy: '',
-                respondedAt: null
-              },
-          metadata: sanitizeMetadata(payload.metadata)
-        });
-        break;
-      } catch (error) {
-        if (error?.code === 11000 && attempt < 3) {
-          continue;
-        }
-
-        throw error;
+    const res = await fetch(url, {
+      headers: {
+        'x-internal-service-key': getInternalKey()
       }
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new AppError(res.status === 401 || res.status === 403 ? 502 : res.status, `Failed to fetch review stats: ${errText}`);
     }
 
+    const json = await res.json();
+
     return {
-      message: 'Review created successfully',
-      review
+      stats: json.data || {
+        totalReviews: 0,
+        averageRating: 0,
+        respondedCount: 0,
+        pendingResponses: 0,
+        responseRatePercent: 0,
+        ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        statusCounts: { published: 0, hidden: 0, flagged: 0 }
+      }
     };
   }
 
+  /**
+   * Fetches a single review by ID from the authoritative Buyer service (server2).
+   */
   async getReviewById({ shopId, reviewId }) {
     if (!shopId) {
       throw new AppError(400, 'shopId is required');
     }
-
     const normalizedReviewId = normalizeText(reviewId);
     if (!normalizedReviewId) {
       throw new AppError(400, 'reviewId is required');
     }
 
-    const review = await ReviewsRatings.findOne({
-      shopId,
-      ...buildIdentifierFilter(normalizedReviewId)
+    const buyerBackendUrl = getBuyerBackendUrl();
+    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shopId=${encodeURIComponent(shopId)}`;
+
+    const res = await fetch(url, {
+      headers: {
+        'x-internal-service-key': getInternalKey()
+      }
     });
 
-    if (!review) {
-      throw new AppError(404, 'Review not found');
+    if (!res.ok) {
+      if (res.status === 404) {
+        throw new AppError(404, 'Review not found');
+      }
+      const errText = await res.text();
+      throw new AppError(res.status, `Failed to fetch review: ${errText}`);
     }
 
-    if (!normalizeText(review.review_id)) {
-      review.review_id = createReviewId();
-      await review.save();
-    }
-
+    const json = await res.json();
     return {
-      review
+      review: json.data
     };
   }
 
-  async updateReview({ shopId, sellerId, reviewId, payload = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
-    }
-
-    const normalizedReviewId = normalizeText(reviewId);
-    if (!normalizedReviewId) {
-      throw new AppError(400, 'reviewId is required');
-    }
-
-    const review = await ReviewsRatings.findOne({
-      shopId,
-      ...buildIdentifierFilter(normalizedReviewId)
-    });
-
-    if (!review) {
-      throw new AppError(404, 'Review not found');
-    }
-
-    if (payload.targetType !== undefined) {
-      const nextTargetType = normalizeText(payload.targetType).toLowerCase();
-      if (!ALLOWED_TARGET_TYPES.includes(nextTargetType)) {
-        throw new AppError(400, 'targetType must be one of shop, product, service, provider');
-      }
-      review.targetType = nextTargetType;
-    }
-
-    if (payload.targetId !== undefined) {
-      const nextTargetId = normalizeText(payload.targetId);
-      if (!nextTargetId) {
-        throw new AppError(400, 'targetId cannot be empty');
-      }
-      review.targetId = nextTargetId;
-    }
-
-    if (payload.targetName !== undefined) review.targetName = normalizeText(payload.targetName);
-    if (payload.reviewerId !== undefined) review.reviewerId = normalizeText(payload.reviewerId);
-
-    if (payload.reviewerName !== undefined) {
-      review.reviewerName = normalizeText(payload.reviewerName, 'Anonymous') || 'Anonymous';
-    }
-
-    if (payload.rating !== undefined) {
-      const nextRating = toSafeNumber(payload.rating, 0);
-      if (nextRating < 1 || nextRating > 5) {
-        throw new AppError(400, 'rating must be between 1 and 5');
-      }
-      review.rating = nextRating;
-    }
-
-    if (payload.title !== undefined) review.title = normalizeText(payload.title);
-    if (payload.comment !== undefined) review.comment = normalizeText(payload.comment);
-
-    if (payload.status !== undefined) {
-      const nextStatus = normalizeText(payload.status).toLowerCase();
-      if (!ALLOWED_STATUSES.includes(nextStatus)) {
-        throw new AppError(400, 'status must be one of published, hidden, flagged');
-      }
-      review.status = nextStatus;
-    }
-
-    if (payload.verifiedPurchase !== undefined) {
-      review.verifiedPurchase = Boolean(payload.verifiedPurchase);
-    }
-
-    if (payload.helpfulCount !== undefined) {
-      review.helpfulCount = Math.max(0, toSafeInteger(payload.helpfulCount, 0));
-    }
-
-    if (payload.metadata !== undefined) {
-      review.metadata = sanitizeMetadata(payload.metadata);
-    }
-
-    if (payload.clearResponse === true) {
-      review.response = {
-        text: '',
-        respondedBy: '',
-        respondedAt: null
-      };
-    }
-
-    if (payload.responseText !== undefined && payload.clearResponse !== true) {
-      const responseText = normalizeText(payload.responseText);
-      review.response = {
-        text: responseText,
-        respondedBy: responseText ? normalizeText(sellerId) : '',
-        respondedAt: responseText ? new Date() : null
-      };
-    }
-
-    if (!normalizeText(review.review_id)) {
-      review.review_id = createReviewId();
-    }
-
-    await review.save();
-    dispatchSyncEvent('ReviewResponseUpdated', review.review_id);
-
-    return {
-      message: 'Review updated successfully',
-      review
-    };
-  }
-
-  async updateReviewStatus({ shopId, reviewId, status }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
-    }
-
-    const normalizedReviewId = normalizeText(reviewId);
-    const normalizedStatus = normalizeText(status).toLowerCase();
-
-    if (!normalizedReviewId) {
-      throw new AppError(400, 'reviewId is required');
-    }
-
-    if (!ALLOWED_STATUSES.includes(normalizedStatus)) {
-      throw new AppError(400, 'status must be one of published, hidden, flagged');
-    }
-
-    const review = await ReviewsRatings.findOne({
-      shopId,
-      ...buildIdentifierFilter(normalizedReviewId)
-    });
-
-    if (!review) {
-      throw new AppError(404, 'Review not found');
-    }
-
-    review.status = normalizedStatus;
-    if (!normalizeText(review.review_id)) review.review_id = createReviewId();
-    await review.save();
-    dispatchSyncEvent('ReviewStatusUpdated', review.review_id);
-
-    return {
-      message: 'Review status updated successfully',
-      review
-    };
-  }
-
+  /**
+   * Updates or posts a seller's response to a buyer review via the Buyer service (server2).
+   */
   async upsertReviewResponse({ shopId, sellerId, reviewId, responseText, clearResponse = false }) {
     if (!shopId) {
       throw new AppError(400, 'shopId is required');
     }
-
     const normalizedReviewId = normalizeText(reviewId);
     if (!normalizedReviewId) {
       throw new AppError(400, 'reviewId is required');
     }
 
-    const review = await ReviewsRatings.findOne({
-      shopId,
-      ...buildIdentifierFilter(normalizedReviewId)
+    if (!clearResponse && !normalizeText(responseText)) {
+      throw new AppError(400, 'responseText is required');
+    }
+
+    const buyerBackendUrl = getBuyerBackendUrl();
+    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}/response`;
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': getInternalKey()
+      },
+      body: JSON.stringify({
+        shopId,
+        respondedBy: sellerId || shopId,
+        text: responseText,
+        clearResponse: Boolean(clearResponse)
+      })
     });
 
-    if (!review) {
-      throw new AppError(404, 'Review not found');
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new AppError(res.status, `Failed to update review response: ${errText}`);
     }
 
-    if (clearResponse) {
-      review.response = {
-        text: '',
-        respondedBy: '',
-        respondedAt: null
-      };
-    } else {
-      const normalizedResponseText = normalizeText(responseText);
-      if (!normalizedResponseText) {
-        throw new AppError(400, 'responseText is required');
-      }
-
-      review.response = {
-        text: normalizedResponseText,
-        respondedBy: normalizeText(sellerId),
-        respondedAt: new Date()
-      };
-    }
-
-    if (!normalizeText(review.review_id)) review.review_id = createReviewId();
-    await review.save();
-    dispatchSyncEvent('ReviewResponseUpdated', review.review_id);
-
+    const json = await res.json();
     return {
       message: 'Review response updated successfully',
-      review
+      review: json.data
     };
   }
 
+  /**
+   * Updates review moderation status (published, hidden, flagged) via the Buyer service (server2).
+   */
+  async updateReviewStatus({ shopId, reviewId, status }) {
+    if (!shopId) {
+      throw new AppError(400, 'shopId is required');
+    }
+    const normalizedReviewId = normalizeText(reviewId);
+    if (!normalizedReviewId) {
+      throw new AppError(400, 'reviewId is required');
+    }
+
+    const buyerBackendUrl = getBuyerBackendUrl();
+    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}/status`;
+
+    const res = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': getInternalKey()
+      },
+      body: JSON.stringify({
+        shopId,
+        status
+      })
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new AppError(res.status, `Failed to update review status: ${errText}`);
+    }
+
+    const json = await res.json();
+    return {
+      message: 'Review status updated successfully',
+      review: json.data
+    };
+  }
+
+  /**
+   * Deletes a review via the Buyer service (server2).
+   */
   async deleteReview({ shopId, reviewId }) {
     if (!shopId) {
       throw new AppError(400, 'shopId is required');
     }
-
     const normalizedReviewId = normalizeText(reviewId);
     if (!normalizedReviewId) {
       throw new AppError(400, 'reviewId is required');
     }
 
-    const review = await ReviewsRatings.findOneAndDelete({
-      shopId,
-      ...buildIdentifierFilter(normalizedReviewId)
+    const buyerBackendUrl = getBuyerBackendUrl();
+    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shopId=${encodeURIComponent(shopId)}`;
+
+    const res = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'x-internal-service-key': getInternalKey()
+      }
     });
 
-    if (!review) {
-      throw new AppError(404, 'Review not found');
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new AppError(res.status, `Failed to delete review: ${errText}`);
     }
-
-    dispatchSyncEvent('ReviewDeleted', review.review_id);
 
     return {
       message: 'Review deleted successfully'
     };
+  }
+
+  /**
+   * Legacy review creation placeholder - reviews are created by buyers in the Buyer platform.
+   */
+  async createReview() {
+    throw new AppError(403, 'Reviews can only be authored directly by buyers on the buyer platform.');
+  }
+
+  /**
+   * Legacy review update placeholder - review content is owned by the buyer.
+   */
+  async updateReview({ shopId, sellerId, reviewId, payload = {} }) {
+    if (payload.responseText !== undefined || payload.clearResponse !== undefined) {
+      return this.upsertReviewResponse({
+        shopId,
+        sellerId,
+        reviewId,
+        responseText: payload.responseText,
+        clearResponse: payload.clearResponse
+      });
+    }
+
+    if (payload.status !== undefined) {
+      return this.updateReviewStatus({
+        shopId,
+        reviewId,
+        status: payload.status
+      });
+    }
+
+    throw new AppError(400, 'Sellers can only moderate review status or post responses.');
   }
 }

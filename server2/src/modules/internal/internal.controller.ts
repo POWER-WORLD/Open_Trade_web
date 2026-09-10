@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { prisma, withPrismaRetry } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { sendSuccess } from '../../utils/response';
@@ -998,5 +999,307 @@ export async function postInternalMessageSyncController(
     next(error);
   }
 }
+
+export async function getInternalReviewsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { shopId, sellerId, targetType, targetId, status, rating, hasResponse, search, page = 1, limit = 20 } = req.query;
+
+    const db = mongoose.connection.db;
+    if (!db) {
+      sendSuccess(res, 200, 'Reviews fetched.', {
+        items: [],
+        pagination: { total: 0, page: 1, limit: 20, totalPages: 1 },
+      });
+      return;
+    }
+
+    const filter: any = {};
+    if (shopId) filter.shopId = String(shopId).trim();
+    if (sellerId && !filter.shopId) filter.sellerId = String(sellerId).trim();
+    if (targetType) filter.targetType = String(targetType).trim().toLowerCase();
+    if (targetId) filter.targetId = String(targetId).trim();
+    if (status && status !== 'all') {
+      filter.status = String(status).trim().toLowerCase();
+    } else {
+      filter.status = { $ne: 'deleted' };
+    }
+    if (rating && Number(rating) >= 1 && Number(rating) <= 5) {
+      filter.rating = Number(rating);
+    }
+    if (String(hasResponse).toLowerCase() === 'true') {
+      filter['response.text'] = { $exists: true, $ne: '' };
+    } else if (String(hasResponse).toLowerCase() === 'false') {
+      filter.$or = [{ 'response.text': { $exists: false } }, { 'response.text': '' }];
+    }
+    if (search) {
+      const term = String(search).trim();
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [
+        { review_id: { $regex: escaped, $options: 'i' } },
+        { targetId: { $regex: escaped, $options: 'i' } },
+        { targetName: { $regex: escaped, $options: 'i' } },
+        { reviewerName: { $regex: escaped, $options: 'i' } },
+        { title: { $regex: escaped, $options: 'i' } },
+        { comment: { $regex: escaped, $options: 'i' } },
+        { 'response.text': { $regex: escaped, $options: 'i' } },
+      ];
+    }
+
+    const pageNum = parseInt(String(page), 10) || 1;
+    const limitNum = Math.min(100, parseInt(String(limit), 10) || 20);
+    const skip = (pageNum - 1) * limitNum;
+
+    const reviewsCol = db.collection('reviews_&_ratings');
+    const [total, reviews] = await Promise.all([
+      reviewsCol.countDocuments(filter),
+      reviewsCol.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum).toArray(),
+    ]);
+
+    sendSuccess(res, 200, 'Reviews fetched.', {
+      items: reviews,
+      pagination: {
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(total / limitNum) || 1,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getInternalReviewStatsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { shopId, sellerId, targetType, targetId } = req.query;
+    const db = mongoose.connection.db;
+    if (!db) {
+      sendSuccess(res, 200, 'Review stats fetched.', {
+        totalReviews: 0,
+        averageRating: 0,
+        respondedCount: 0,
+        pendingResponses: 0,
+        responseRatePercent: 0,
+        ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        statusCounts: { published: 0, hidden: 0, flagged: 0 },
+      });
+      return;
+    }
+
+    const filter: any = { status: { $ne: 'deleted' } };
+    if (shopId) filter.shopId = String(shopId).trim();
+    if (sellerId && !filter.shopId) filter.sellerId = String(sellerId).trim();
+    if (targetType) filter.targetType = String(targetType).trim().toLowerCase();
+    if (targetId) filter.targetId = String(targetId).trim();
+
+    const reviewsCol = db.collection('reviews_&_ratings');
+    const reviews = await reviewsCol.find(filter).toArray();
+
+    const ratingBreakdown: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    const statusCounts: Record<string, number> = { published: 0, hidden: 0, flagged: 0 };
+    let totalRatingSum = 0;
+    let respondedCount = 0;
+
+    for (const r of reviews) {
+      const rounded = Math.round(Number(r.rating) || 0);
+      if (ratingBreakdown[rounded] !== undefined) ratingBreakdown[rounded]++;
+      totalRatingSum += Number(r.rating) || 0;
+      if (r.response && r.response.text && String(r.response.text).trim().length > 0) {
+        respondedCount++;
+      }
+      const st = String(r.status || 'published').toLowerCase();
+      if (statusCounts[st] !== undefined) statusCounts[st]++;
+    }
+
+    const totalReviews = reviews.length;
+    const averageRating = totalReviews > 0 ? Number((totalRatingSum / totalReviews).toFixed(2)) : 0;
+    const pendingResponses = totalReviews - respondedCount;
+    const responseRatePercent = totalReviews > 0 ? Number(((respondedCount / totalReviews) * 100).toFixed(2)) : 0;
+
+    sendSuccess(res, 200, 'Review stats fetched.', {
+      totalReviews,
+      averageRating,
+      respondedCount,
+      pendingResponses,
+      responseRatePercent,
+      ratingBreakdown,
+      statusCounts,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getInternalReviewByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const reviewId = String(req.params.reviewId);
+    const db = mongoose.connection.db;
+    if (!db) {
+      throw new AppError(404, 'Review not found.');
+    }
+
+    const reviewsCol = db.collection('reviews_&_ratings');
+    const review = await reviewsCol.findOne({
+      $or: [
+        { review_id: reviewId },
+        ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+      ],
+      status: { $ne: 'deleted' },
+    });
+
+    if (!review) {
+      throw new AppError(404, 'Review not found.');
+    }
+
+    sendSuccess(res, 200, 'Review fetched.', review);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function postInternalReviewResponseController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const reviewId = String(req.params.reviewId);
+    const { text, respondedBy, clearResponse } = req.body;
+
+    if (!clearResponse && (!text || !String(text).trim())) {
+      throw new AppError(400, 'Response text is required.');
+    }
+
+    const db = mongoose.connection.db;
+    if (!db) {
+      throw new AppError(500, 'Database not connected.');
+    }
+
+    const reviewsCol = db.collection('reviews_&_ratings');
+    const responseObj = clearResponse
+      ? {
+          text: '',
+          respondedBy: '',
+          respondedAt: null,
+        }
+      : {
+          text: String(text).trim(),
+          respondedBy: String(respondedBy || 'Seller').trim(),
+          respondedAt: new Date(),
+        };
+
+    const updated = await reviewsCol.findOneAndUpdate(
+      {
+        $or: [
+          { review_id: reviewId },
+          ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+        ],
+      },
+      {
+        $set: {
+          response: responseObj,
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: 'after' },
+    );
+
+    if (!updated) {
+      throw new AppError(404, 'Review not found.');
+    }
+
+    sendSuccess(res, 200, 'Review response posted successfully.', updated);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function patchInternalReviewStatusController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const reviewId = String(req.params.reviewId);
+    const { status } = req.body;
+
+    if (!status || !['published', 'hidden', 'flagged', 'deleted'].includes(status)) {
+      throw new AppError(400, 'Invalid status value.');
+    }
+
+    const db = mongoose.connection.db;
+    if (!db) {
+      throw new AppError(500, 'Database not connected.');
+    }
+
+    const reviewsCol = db.collection('reviews_&_ratings');
+    const updated = await reviewsCol.findOneAndUpdate(
+      {
+        $or: [
+          { review_id: reviewId },
+          ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+        ],
+      },
+      {
+        $set: {
+          status: String(status).toLowerCase(),
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: 'after' },
+    );
+
+    if (!updated) {
+      throw new AppError(404, 'Review not found.');
+    }
+
+    sendSuccess(res, 200, 'Review status updated successfully.', updated);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteInternalReviewController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const reviewId = String(req.params.reviewId);
+    const db = mongoose.connection.db;
+    if (!db) {
+      throw new AppError(500, 'Database not connected.');
+    }
+
+    const reviewsCol = db.collection('reviews_&_ratings');
+    const result = await reviewsCol.findOneAndDelete({
+      $or: [
+        { review_id: reviewId },
+        ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+      ],
+    });
+
+    if (!result) {
+      throw new AppError(404, 'Review not found.');
+    }
+
+    sendSuccess(res, 200, 'Review deleted successfully.', null);
+  } catch (error) {
+    next(error);
+  }
+}
+
 
 

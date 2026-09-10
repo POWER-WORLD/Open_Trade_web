@@ -6,7 +6,6 @@ import { PriceInventoryManagement } from '../../modules/priceInventoryManagement
 import { SellerShop } from '../../modules/account/entities/SellerShopEntity.js';
 import { Service } from '../../modules/services/services.model.js';
 import { PricePoliciesManagement } from '../../modules/pricePoliciesManagement/pricePoliciesManagement.model.js';
-import { ReviewsRatings } from '../../modules/reviewsRatings/reviewsRatings.model.js';
 
 /**
  * Dispatches a marketplace sync event asynchronously to the buyer backend (server2).
@@ -53,9 +52,6 @@ export function dispatchSyncEvent(eventType, entityId) {
           const sellerUser = userResult.rows[0] || null;
           payload = { shopDoc, sellerUser };
         }
-      } else if (eventType === 'ReviewResponseUpdated' || eventType === 'ReviewStatusUpdated' || eventType === 'ReviewDeleted') {
-        const reviewDoc = await ReviewsRatings.findOne({ review_id: entityId }).lean().exec();
-        payload = { reviewDoc };
       }
 
       const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';

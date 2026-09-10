@@ -11,11 +11,13 @@ type IndividualServiceProviderSidebarProps = {
   provider: ServiceProviderData;
 };
 
+const fallbackLogo = "https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=240&q=80";
 const fallbackAvatar = "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=240&q=80";
 
 export function IndividualServiceProviderSidebar({ provider }: IndividualServiceProviderSidebarProps) {
   const [showPolicies, setShowPolicies] = useState(false);
-  const avatar = provider.provider?.avatar || provider.media.logoImage || fallbackAvatar;
+  const logoImage = provider.media?.logoImage || fallbackLogo;
+  const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar;
 
   const socialLinks = [
     { key: "website", icon: "fa-chrome", href: provider.social?.website, label: "Website" },
@@ -31,7 +33,7 @@ export function IndividualServiceProviderSidebar({ provider }: IndividualService
         <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           <div className="flex items-start gap-2.5">
             <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-              <Image src={avatar} alt={provider.name} fill className="object-cover" sizes="48px" unoptimized={avatar.startsWith("http")} />
+              <Image src={logoImage} alt={provider.name} fill className="object-cover" sizes="48px" unoptimized={logoImage.startsWith("http")} />
             </div>
             <div className="min-w-0">
               <h3 className="truncate text-xs font-semibold text-slate-900">{provider.name}</h3>
@@ -106,8 +108,14 @@ export function IndividualServiceProviderSidebar({ provider }: IndividualService
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Team Expertise</h4>
         <div className="mt-2.5 flex items-start gap-2.5">
-          <div className="relative h-9 w-9 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-            <Image src={avatar} alt={provider.name} fill className="object-cover" sizes="40px" unoptimized={avatar.startsWith("http")} />
+          <div className="relative h-9 w-9 flex-shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+            {personalPhoto && personalPhoto !== provider.media?.logoImage ? (
+              <Image src={personalPhoto} alt={provider.provider?.name || provider.name} fill className="object-cover" sizes="40px" unoptimized={personalPhoto.startsWith("http")} />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-slate-800 text-[11px] font-bold text-white">
+                {(provider.provider?.name || provider.name).slice(0, 2).toUpperCase()}
+              </div>
+            )}
           </div>
           <div className="text-xs text-slate-600">
             <p className="font-medium text-slate-800 text-[11px]">{provider.provider?.name || provider.name}</p>

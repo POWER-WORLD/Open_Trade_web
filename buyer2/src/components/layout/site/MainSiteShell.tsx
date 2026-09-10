@@ -127,10 +127,10 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const isProviderDetailView = detailMode === "providerDetail" && Boolean(resolvedProvider);
   const isProductDetailView = detailMode === "productDetail" && Boolean(resolvedProduct);
   const isServiceDetailView = detailMode === "serviceDetail" && Boolean(resolvedService);
-  const shouldRenderShopListLayout = detailMode === "default" && isShopListRoute && Boolean(shopsData?.length) && (selectedCategory === "shops" || pathname === "/shops");
-  const shouldRenderProductListLayout = detailMode === "default" && isProductListRoute && Boolean(productsData?.length) && (selectedCategory === "products" || pathname === "/products");
-  const shouldRenderServiceListLayout = detailMode === "default" && isServiceListRoute && Boolean(servicesData?.length) && (selectedCategory === "services" || pathname === "/services");
-  const shouldRenderProviderListLayout = detailMode === "default" && isProviderListRoute && Boolean(providersData?.length) && (selectedCategory === "providers" || pathname === "/providers");
+  const shouldRenderShopListLayout = detailMode === "default" && (pathname === "/shops" || (isShopListRoute && selectedCategory === "shops"));
+  const shouldRenderProductListLayout = detailMode === "default" && (pathname === "/products" || (isProductListRoute && selectedCategory === "products"));
+  const shouldRenderServiceListLayout = detailMode === "default" && (pathname === "/services" || (isServiceListRoute && selectedCategory === "services"));
+  const shouldRenderProviderListLayout = detailMode === "default" && (pathname === "/providers" || (isProviderListRoute && selectedCategory === "providers"));
 
   const navbarFilteredShops = useMemo(
     () => filterShopsForNavbarCategory(shopsData ?? [], selectedNavbarCategories.shops),
@@ -420,7 +420,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   providerAvatarImage={serviceProvider?.media.logoImage || serviceProvider?.provider?.avatar}
                   tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
                   isPopular={service.bookingCount >= 2000}
-                  availableNow={service.status === "active" && service.availability.timeSlots.length > 0}
+                  availableNow={(service.status === "active" || service.status === "published") && service.availability.timeSlots.length > 0}
                 />
               );
             }}

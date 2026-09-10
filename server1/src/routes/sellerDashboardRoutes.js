@@ -3,7 +3,6 @@ import { pgPool } from '../config/postgres.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 import { Product } from '../modules/product/product.model.js';
 import { Service } from '../modules/services/services.model.js';
-import { ReviewsSummary } from '../models/mongo/reviewsSummary.model.js';
 import { requireAuth } from '../modules/identity/index.js';
 import { urlsConfig } from '../config/urls.config.js';
 import { authConfig } from '../config/auth.config.js';
@@ -97,17 +96,24 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     }
     queries.push(servicesPromise);
 
-    // Query 2.3: Reviews summary
+    // Query 2.3: Reviews summary from buyer backend
     let reviewsPromise = Promise.resolve({ averageRating: 0, totalReviews: 0, ratingDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
-    if (shopId) {
-      reviewsPromise = ReviewsSummary.findOne({ targetType: 'shop', shop_id: shopId })
-        .lean()
-        .exec()
-        .then((summary) => ({
-          averageRating: summary ? (summary.averageRating || 0) : 0,
-          totalReviews: summary ? (summary.totalReviews || 0) : 0,
-          ratingDistribution: summary ? (summary.ratingDistribution || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }) : { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
-        }));
+    if (shopId && (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL)) {
+      const buyerUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
+      const url = `${buyerUrl}/api/internal/reviews/stats?shopId=${encodeURIComponent(shopId)}`;
+      reviewsPromise = fetch(url, {
+        headers: { 'x-internal-service-key': getInternalKey() }
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          const stats = json?.data?.stats || json?.data || {};
+          return {
+            averageRating: Number(stats.averageRating || 0),
+            totalReviews: Number(stats.totalReviews || 0),
+            ratingDistribution: stats.ratingBreakdown || stats.ratingDistribution || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+          };
+        })
+        .catch(() => ({ averageRating: 0, totalReviews: 0, ratingDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }));
     }
     queries.push(reviewsPromise);
 

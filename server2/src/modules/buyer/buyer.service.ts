@@ -1,7 +1,7 @@
 import type { BuyerUser, UserAddress, UserCart } from '@prisma/client';
 
 import { prisma } from '../../config/db';
-import { MarketplaceProductModel } from '../marketplace/marketplace.model';
+import { marketplaceService } from '../marketplace/marketplace.service';
 import { AppError } from '../../utils/appError';
 import { comparePassword, hashPassword } from '../../utils/hash';
 import { authRepository } from '../auth/auth.repository';
@@ -768,12 +768,9 @@ export const buyerService = {
 
       if (!resolvedShopId) {
         try {
-          const productDoc = await MarketplaceProductModel.findOne(
-            { $or: [{ id: item.item_id }, { slug: item.item_id }] },
-            { shopId: 1 }
-          ).lean();
-          if (productDoc?.shopId) {
-            resolvedShopId = productDoc.shopId;
+          const product = await marketplaceService.getProductById(item.item_id);
+          if (product?.shopId) {
+            resolvedShopId = product.shopId;
           }
         } catch {
           // ignore error
@@ -844,12 +841,9 @@ export const buyerService = {
       try {
         const sampleItemId = productCartItems[0]?.itemId;
         if (sampleItemId) {
-          const productDoc = await MarketplaceProductModel.findOne(
-            { $or: [{ id: sampleItemId }, { slug: sampleItemId }] },
-            { shopId: 1 }
-          ).lean();
-          if (productDoc?.shopId) {
-            resolvedShopId = productDoc.shopId;
+          const product = await marketplaceService.getProductById(sampleItemId);
+          if (product?.shopId) {
+            resolvedShopId = product.shopId;
           }
         }
       } catch {

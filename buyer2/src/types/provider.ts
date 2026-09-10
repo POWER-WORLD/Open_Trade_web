@@ -11,6 +11,7 @@ export type ProviderMedia = {
 
 export type ProviderProfile = {
   avatar?: string;
+  profilePhotoUrl?: string;
   name?: string;
   role?: string;
   experienceYears?: number;

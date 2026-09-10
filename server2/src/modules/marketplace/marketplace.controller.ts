@@ -35,6 +35,30 @@ export async function getShopsController(
   }
 }
 
+export async function getShopByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const shopId = typeof req.params.id === 'string' ? req.params.id : '';
+
+    if (!shopId) {
+      throw new AppError(400, 'Shop id is required.');
+    }
+
+    const shop = await marketplaceService.getShopById(shopId);
+
+    if (!shop) {
+      throw new AppError(404, 'Shop not found.');
+    }
+
+    sendSuccess(res, 200, 'Shop fetched successfully.', { shop });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getProductsController(
   _req: Request,
   res: Response,

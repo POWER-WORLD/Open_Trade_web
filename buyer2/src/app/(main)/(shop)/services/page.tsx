@@ -1,8 +1,17 @@
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
-import { getAllServices } from "@/lib/serviceData";
+import { loadMarketplaceCatalog } from "@/lib/marketplaceData";
 
 export default async function ServicesPage() {
-  const services = await getAllServices();
+  const { shops, products, services, providers } = await loadMarketplaceCatalog();
 
-  return <MainSiteShell servicesData={services}>{null}</MainSiteShell>;
+  return (
+    <MainSiteShell
+      shopsData={shops}
+      productsData={products}
+      servicesData={services}
+      providersData={providers}
+    >
+      {null}
+    </MainSiteShell>
+  );
 }

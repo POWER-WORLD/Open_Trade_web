@@ -1,16 +1,11 @@
-// Barrel exports for all buyer MongoDB models (opentrade_buyer_db)
+// Barrel exports for buyer MongoDB models (opentrade_buyer_db)
+// Note: Active Cart and Buyer Address models are stored in Neon PostgreSQL.
 
 export { BuyerProfileModel } from './buyerProfile.model';
 export type { BuyerProfile, BuyerProfileDocument } from './buyerProfile.model';
 
-export { CartModel } from './cart.model';
-export type { Cart, CartDocument } from './cart.model';
-
 export { BuyerReviewModel } from './review.model';
 export type { Review, ReviewDocument } from './review.model';
-
-export { BuyerAddressModel } from './buyerAddress.model';
-export type { BuyerAddress, BuyerAddressDocument } from './buyerAddress.model';
 
 export { WishlistProductModel, WishlistServiceModel } from './wishlist.model';
 export type { WishlistProduct, WishlistService } from './wishlist.model';

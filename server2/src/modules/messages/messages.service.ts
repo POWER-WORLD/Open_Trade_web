@@ -21,10 +21,7 @@ import type {
 } from './messages.schema';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
-import {
-  MarketplaceShopModel,
-  MarketplaceProviderModel,
-} from '../marketplace/marketplace.model';
+import { marketplaceService } from '../marketplace/marketplace.service';
 
 async function dispatchMessageSyncToSeller(payload: Record<string, unknown>): Promise<void> {
   const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
@@ -100,14 +97,14 @@ export async function getSellerIdentityAliases(rawId: string): Promise<string[]>
   const aliases = new Set<string>([norm]);
 
   try {
-    const shop = await MarketplaceShopModel.findOne({
-      $or: [
-        { sellerId: norm },
-        { sellerUserId: norm },
-        { 'seller.userId': norm },
-        { id: norm },
-      ],
-    }).lean();
+    const shops = await marketplaceService.getShops();
+    const shop = shops.find(
+      (s) =>
+        normalizeIdentity(s.sellerId) === norm ||
+        normalizeIdentity(s.sellerUserId) === norm ||
+        normalizeIdentity(s.seller?.userId) === norm ||
+        normalizeIdentity(s.id) === norm
+    );
 
     if (shop) {
       if (shop.sellerId) aliases.add(normalizeIdentity(shop.sellerId));
@@ -120,12 +117,12 @@ export async function getSellerIdentityAliases(rawId: string): Promise<string[]>
   }
 
   try {
-    const provider = await MarketplaceProviderModel.findOne({
-      $or: [
-        { id: norm },
-        { 'provider.userId': norm },
-      ],
-    }).lean();
+    const providers = await marketplaceService.getProviders();
+    const provider = providers.find(
+      (p) =>
+        normalizeIdentity(p.id) === norm ||
+        normalizeIdentity(p.provider?.userId) === norm
+    );
 
     if (provider) {
       if (provider.id) aliases.add(normalizeIdentity(provider.id));

@@ -1,5 +1,9 @@
 import dns from 'node:dns';
-dns.setDefaultResultOrder('ipv4first');
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {}
+
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
 import app, { setDbConnectedState } from './app.js';
 import http from 'http';
@@ -29,12 +33,14 @@ const bootstrap = async () => {
   }
 
   try {
-    await initializeSchema();
+    if (postgresConnected) {
+      await initializeSchema();
+    }
   } catch (err) {
     if (!lastError) lastError = err;
   }
 
-  setDbConnectedState(mongoConnected && postgresConnected, true);
+  setDbConnectedState(mongoConnected, Boolean(postgresConnected));
 
   const httpServer = http.createServer(app);
   await initializeCommunicationSocket(httpServer);

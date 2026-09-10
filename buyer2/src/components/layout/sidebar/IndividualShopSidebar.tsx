@@ -105,8 +105,14 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Seller Expertise</h4>
         <div className="mt-2.5 flex items-start gap-2.5">
-          <div className="relative h-9 w-9 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-            <Image src={shop.seller.avatar || logoFallback} alt={shop.seller.name} fill className="object-cover" sizes="40px" unoptimized />
+          <div className="relative h-9 w-9 flex-shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+            {shop.seller.avatar && shop.seller.avatar !== shop.media.logoImage && shop.seller.avatar !== logoFallback ? (
+              <Image src={shop.seller.profilePhotoUrl || shop.seller.avatar} alt={shop.seller.name} fill className="object-cover" sizes="40px" unoptimized />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-slate-800 text-[11px] font-bold text-white">
+                {shop.seller.name.slice(0, 2).toUpperCase()}
+              </div>
+            )}
           </div>
           <div className="text-xs text-slate-600">
             <p className="font-medium text-slate-800 text-[11px]">{shop.seller.name}</p>

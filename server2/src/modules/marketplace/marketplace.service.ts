@@ -300,520 +300,278 @@ async function getReviewsSummary(entityType: string, entityId: string): Promise<
   }
 }
 
-// --- Marketplace Service Interface ---
-export const marketplaceService = {
-  // --- Buyer Queries ---
-  async getShops(): Promise<ShopData[]> {
-    return MarketplaceShopModel.find({ status: 'published', isValid: true }).lean() as any;
-  },
+// --- In-Memory Catalog Cache for High-Throughput Marketplace Browsing ---
+interface CatalogCache {
+  shops: ShopData[];
+  products: ProductData[];
+  services: ServiceData[];
+  providers: ServiceProviderData[];
+  timestamp: number;
+}
 
-  async getProducts(): Promise<ProductData[]> {
-    return MarketplaceProductModel.find({ status: 'published', isValid: true }).lean() as any;
-  },
+let catalogCache: CatalogCache | null = null;
+const CACHE_TTL_MS = 20000; // 20 seconds TTL
 
-  async getProductById(idOrSlug: string): Promise<ProductData | null> {
-    const target = idOrSlug.trim();
-    if (!target) return null;
+async function getOrFetchCatalog(): Promise<CatalogCache> {
+  const now = Date.now();
+  if (catalogCache && now - catalogCache.timestamp < CACHE_TTL_MS) {
+    return catalogCache;
+  }
 
-    return MarketplaceProductModel.findOne({
-      $or: [
-        { id: target },
-        { slug: { $regex: new RegExp(`^${target}$`, 'i') } }
-      ],
-      status: 'published',
-      isValid: true
-    }).lean() as any;
-  },
+  const sellerBackendUrl = (urlsConfig.backend.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const exportUrl = `${sellerBackendUrl}/api/internal/marketplace/export`;
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
 
-  async getServices(): Promise<ServiceData[]> {
-    return MarketplaceServiceModel.find({ status: 'published', isValid: true }).lean() as any;
-  },
+  try {
+    const response = await fetch(exportUrl, {
+      method: 'GET',
+      headers: {
+        'x-internal-service-key': internalKey
+      },
+      signal: AbortSignal.timeout(8000)
+    });
 
-  async getServiceById(idOrSlug: string): Promise<ServiceData | null> {
-    const target = idOrSlug.trim();
-    if (!target) return null;
-
-    return MarketplaceServiceModel.findOne({
-      $or: [
-        { id: target },
-        { slug: { $regex: new RegExp(`^${target}$`, 'i') } }
-      ],
-      status: 'published',
-      isValid: true
-    }).lean() as any;
-  },
-
-  async getProviders(): Promise<ServiceProviderData[]> {
-    return MarketplaceProviderModel.find({ status: 'published', isValid: true }).lean() as any;
-  },
-
-  async getProviderById(idOrSlug: string): Promise<ServiceProviderData | null> {
-    const target = idOrSlug.trim();
-    if (!target) return null;
-
-    return MarketplaceProviderModel.findOne({
-      $or: [
-        { id: target },
-        { slug: { $regex: new RegExp(`^${target}$`, 'i') } }
-      ],
-      status: 'published',
-      isValid: true
-    }).lean() as any;
-  },
-
-  // --- Real-time Sync Event Receivers ---
-  async syncProduct(productId: string, payload?: { productDoc: any; inventoryDoc: any; shopDoc: any }): Promise<void> {
-    const now = new Date();
-    try {
-      const productDoc = payload?.productDoc;
-      if (!productDoc) {
-        await MarketplaceProductModel.deleteOne({ id: productId });
-        await MarketplaceSyncLogModel.create({
-          entityId: productId,
-          entityType: 'product',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
+    if (!response.ok) {
+      if (catalogCache) {
+        logger.warn(`Failed to refresh catalog from seller backend (${response.status}). Using existing cache.`);
+        return catalogCache;
       }
-
-      if (productDoc.status === 'archived' || productDoc.status === 'deleted') {
-        await MarketplaceProductModel.deleteOne({ id: productId });
-        await MarketplaceSyncLogModel.create({
-          entityId: productId,
-          entityType: 'product',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
-      }
-
-      const inventoryDoc = payload?.inventoryDoc;
-      const shopDoc = payload?.shopDoc;
-
-      const reviewsSummary = await getReviewsSummary('product', productId);
-
-      const { dto, isValid, errors } = mapProductToMarketplace(productDoc, inventoryDoc, shopDoc, reviewsSummary);
-
-      await MarketplaceProductModel.findOneAndUpdate(
-        { id: productId },
-        {
-          $set: {
-            ...dto,
-            isValid,
-            validationErrors: errors,
-            syncStatus: isValid ? 'synced' : 'failed',
-            lastSyncedAt: now
-          }
-        },
-        { upsert: true, returnDocument: 'after' }
-      );
-
-      const logPayload: any = {
-        entityId: productId,
-        entityType: 'product',
-        action: 'update',
-        status: isValid ? 'success' : 'failed',
-        timestamp: now
-      };
-      if (!isValid) {
-        logPayload.errorDetails = errors.join('; ');
-      }
-      await MarketplaceSyncLogModel.create(logPayload);
-
-    } catch (error: any) {
-      logger.error(error, `Failed to sync product ${productId}`);
-      await MarketplaceSyncLogModel.create({
-        entityId: productId,
-        entityType: 'product',
-        action: 'update',
-        status: 'failed',
-        errorDetails: error.message || String(error),
-        timestamp: now
-      });
-      throw error;
+      const errorText = await response.text().catch(() => '');
+      throw new Error(`Failed to fetch catalog from seller backend: ${response.status} ${errorText}`);
     }
-  },
 
-  async syncService(serviceId: string, payload?: { serviceDoc: any; policyDoc: any; providerDoc: any }): Promise<void> {
-    const now = new Date();
-    try {
-      const serviceDoc = payload?.serviceDoc;
-      if (!serviceDoc) {
-        await MarketplaceServiceModel.deleteOne({ id: serviceId });
-        await MarketplaceSyncLogModel.create({
-          entityId: serviceId,
-          entityType: 'service',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
-      }
+    const resBody = await response.json() as any;
+    const { shops = [], products = [], inventories = [], services = [], policies = [], users = [] } = resBody.data || {};
 
-      if (serviceDoc.status === 'archived' || serviceDoc.status === 'deleted') {
-        await MarketplaceServiceModel.deleteOne({ id: serviceId });
-        await MarketplaceSyncLogModel.create({
-          entityId: serviceId,
-          entityType: 'service',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
-      }
+    const mappedShops: ShopData[] = [];
+    const mappedProviders: ServiceProviderData[] = [];
 
-      const policyDoc = payload?.policyDoc;
-      const providerDoc = payload?.providerDoc;
+    const findSellerUser = (shopDoc: any) => {
+      if (!shopDoc) return null;
+      return users.find((u: any) =>
+        (shopDoc.sellerId && (u.seller_id === shopDoc.sellerId || u.sellerId === shopDoc.sellerId)) ||
+        (shopDoc.sellerUserId && (u.user_id === shopDoc.sellerUserId || u.userId === shopDoc.sellerUserId))
+      ) || null;
+    };
 
-      const reviewsSummary = await getReviewsSummary('service', serviceId);
+    for (const shop of shops) {
+      if (!shop?.shopId) continue;
+      const sellerUser = findSellerUser(shop);
+      const productsCount = products.filter((p: any) => p.shopId === shop.shopId && (p.status === 'active' || p.status === 'published')).length;
+      const servicesCount = services.filter((s: any) => s.shopId === shop.shopId && (s.status === 'active' || s.status === 'published')).length;
 
-      const { dto, isValid, errors } = mapServiceToMarketplace(serviceDoc, policyDoc, providerDoc, reviewsSummary);
-
-      await MarketplaceServiceModel.findOneAndUpdate(
-        { id: serviceId },
-        {
-          $set: {
-            ...dto,
-            isValid,
-            validationErrors: errors,
-            syncStatus: isValid ? 'synced' : 'failed',
-            lastSyncedAt: now
-          }
-        },
-        { upsert: true, returnDocument: 'after' }
-      );
-
-      const logPayload: any = {
-        entityId: serviceId,
-        entityType: 'service',
-        action: 'update',
-        status: isValid ? 'success' : 'failed',
-        timestamp: now
-      };
-      if (!isValid) {
-        logPayload.errorDetails = errors.join('; ');
-      }
-      await MarketplaceSyncLogModel.create(logPayload);
-
-    } catch (error: any) {
-      logger.error(error, `Failed to sync service ${serviceId}`);
-      await MarketplaceSyncLogModel.create({
-        entityId: serviceId,
-        entityType: 'service',
-        action: 'update',
-        status: 'failed',
-        errorDetails: error.message || String(error),
-        timestamp: now
-      });
-      throw error;
-    }
-  },
-
-  async syncShopOrProvider(shopId: string, payload?: { shopDoc: any; sellerUser: any; productsCount?: number; servicesCount?: number }): Promise<void> {
-    const now = new Date();
-    try {
-      const shopDoc = payload?.shopDoc;
-      if (!shopDoc) {
-        await MarketplaceShopModel.deleteOne({ id: shopId });
-        await MarketplaceProviderModel.deleteOne({ id: shopId });
-        await MarketplaceSyncLogModel.create({
-          entityId: shopId,
-          entityType: 'shop',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
-      }
-
-      if (shopDoc.status === 'archived' || shopDoc.status === 'deleted') {
-        await MarketplaceShopModel.deleteOne({ id: shopId });
-        await MarketplaceProviderModel.deleteOne({ id: shopId });
-        await MarketplaceSyncLogModel.create({
-          entityId: shopId,
-          entityType: 'shop',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
-      }
-
-      const sellerUser = payload?.sellerUser;
-
-      const normalizedSpaceType = shopDoc.spaceType ? String(shopDoc.spaceType).toLowerCase() : '';
-      const isGoods = normalizedSpaceType === 'goods' || normalizedSpaceType === 'hybrid' || normalizedSpaceType === 'hybrid_seller';
-      const isServices = normalizedSpaceType === 'service' || normalizedSpaceType === 'services' || normalizedSpaceType === 'hybrid' || normalizedSpaceType === 'hybrid_seller';
+      const normType = String(shop.spaceType || '').toLowerCase();
+      const isGoods = normType === 'goods' || normType === 'hybrid' || normType === 'hybrid_seller' || !normType;
+      const isServices = normType === 'service' || normType === 'services' || normType === 'hybrid' || normType === 'hybrid_seller';
 
       if (isGoods) {
-        const productsCount = payload?.productsCount !== undefined
-          ? payload.productsCount
-          : await MarketplaceProductModel.countDocuments({ shopId, isValid: true });
-
-        const reviewsSummary = await getReviewsSummary('shop', shopId);
-        const { dto, isValid, errors } = mapShopToMarketplace(shopDoc, sellerUser, productsCount, reviewsSummary);
-
-        await MarketplaceShopModel.findOneAndUpdate(
-          { id: shopId },
-          {
-            $set: {
-              ...dto,
-              isValid,
-              validationErrors: errors,
-              syncStatus: isValid ? 'synced' : 'failed',
-              lastSyncedAt: now
-            }
-          },
-          { upsert: true, returnDocument: 'after' }
-        );
-
-        const logPayload: any = {
-          entityId: shopId,
-          entityType: 'shop',
-          action: 'update',
-          status: isValid ? 'success' : 'failed',
-          timestamp: now
-        };
-        if (!isValid) {
-          logPayload.errorDetails = errors.join('; ');
+        const revSummary = await getReviewsSummary('shop', shop.shopId);
+        const { dto, isValid } = mapShopToMarketplace(shop, sellerUser, productsCount, revSummary);
+        if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
+          mappedShops.push(dto as any);
         }
-        await MarketplaceSyncLogModel.create(logPayload);
-      } else {
-        await MarketplaceShopModel.deleteOne({ id: shopId });
       }
 
       if (isServices) {
-        const servicesCount = payload?.servicesCount !== undefined
-          ? payload.servicesCount
-          : await MarketplaceServiceModel.countDocuments({ providerId: shopId, isValid: true });
-
-        const reviewsSummary = await getReviewsSummary('provider', shopId);
-        const { dto, isValid, errors } = mapProviderToMarketplace(shopDoc, sellerUser, servicesCount, reviewsSummary);
-
-        await MarketplaceProviderModel.findOneAndUpdate(
-          { id: shopId },
-          {
-            $set: {
-              ...dto,
-              isValid,
-              validationErrors: errors,
-              syncStatus: isValid ? 'synced' : 'failed',
-              lastSyncedAt: now
-            }
-          },
-          { upsert: true, returnDocument: 'after' }
-        );
-
-        const logPayload: any = {
-          entityId: shopId,
-          entityType: 'provider',
-          action: 'update',
-          status: isValid ? 'success' : 'failed',
-          timestamp: now
-        };
-        if (!isValid) {
-          logPayload.errorDetails = errors.join('; ');
+        const revSummary = await getReviewsSummary('provider', shop.shopId);
+        const { dto, isValid } = mapProviderToMarketplace(shop, sellerUser, servicesCount, revSummary);
+        if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
+          mappedProviders.push(dto as any);
         }
-        await MarketplaceSyncLogModel.create(logPayload);
-      } else {
-        await MarketplaceProviderModel.deleteOne({ id: shopId });
       }
-
-    } catch (error: any) {
-      logger.error(error, `Failed to sync shop/provider ${shopId}`);
-      await MarketplaceSyncLogModel.create({
-        entityId: shopId,
-        entityType: 'shop',
-        action: 'update',
-        status: 'failed',
-        errorDetails: error.message || String(error),
-        timestamp: now
-      });
-      throw error;
     }
+
+    const mappedProducts: ProductData[] = [];
+    for (const prod of products) {
+      if (!prod?.product_id) continue;
+      const inv = inventories.find((i: any) => i.productId === prod.product_id) || null;
+      const shop = shops.find((s: any) => s.shopId === prod.shopId) || null;
+      const sellerUser = findSellerUser(shop);
+      const revSummary = await getReviewsSummary('product', prod.product_id);
+      const { dto, isValid } = mapProductToMarketplace(prod, inv, shop, revSummary, sellerUser);
+      if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
+        mappedProducts.push(dto as any);
+      }
+    }
+
+    const mappedServices: ServiceData[] = [];
+    for (const serv of services) {
+      if (!serv?.service_id) continue;
+      const policy = policies.find((p: any) => p.serviceId === serv.service_id) || null;
+      const shop = shops.find((s: any) => s.shopId === serv.shopId) || null;
+      const sellerUser = findSellerUser(shop);
+      const revSummary = await getReviewsSummary('service', serv.service_id);
+      const { dto, isValid } = mapServiceToMarketplace(serv, policy, shop, revSummary, sellerUser);
+      if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
+        mappedServices.push(dto as any);
+      }
+    }
+
+    catalogCache = {
+      shops: mappedShops,
+      products: mappedProducts,
+      services: mappedServices,
+      providers: mappedProviders,
+      timestamp: now
+    };
+
+    return catalogCache;
+  } catch (error) {
+    if (catalogCache) {
+      logger.warn(`Error updating catalog from seller backend: ${error instanceof Error ? error.message : error}. Using existing cache.`);
+      return catalogCache;
+    }
+    throw error;
+  }
+}
+
+// --- Marketplace Service Interface (Zero Duplicate Storage in Buyer DB) ---
+export const marketplaceService = {
+  // --- Buyer Queries (Served dynamically from Seller1 with in-memory caching) ---
+  async getShops(): Promise<ShopData[]> {
+    const catalog = await getOrFetchCatalog();
+    return catalog.shops;
   },
 
-  async syncReview(reviewId: string, payload?: { reviewDoc: any }): Promise<void> {
-    const now = new Date();
-    try {
-      const reviewDoc = payload?.reviewDoc;
-      const ReviewModel = mongoose.models.ReviewsRatings || mongoose.model('ReviewsRatings');
+  async getShopById(idOrSlug: string): Promise<ShopData | null> {
+    const target = idOrSlug.trim().toLowerCase();
+    if (!target) return null;
 
-      if (!reviewDoc) {
-        await ReviewModel.deleteOne({ review_id: reviewId });
-        await MarketplaceSyncLogModel.create({
-          entityId: reviewId,
-          entityType: 'review',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
-      }
+    let catalog = await getOrFetchCatalog();
+    let found = catalog.shops.find(
+      (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
+    );
 
-      if (reviewDoc.status === 'deleted') {
-        await ReviewModel.deleteOne({ review_id: reviewId });
-        await MarketplaceSyncLogModel.create({
-          entityId: reviewId,
-          entityType: 'review',
-          action: 'delete',
-          status: 'success',
-          timestamp: now
-        });
-        return;
-      }
-
-      await ReviewModel.findOneAndUpdate(
-        { review_id: reviewId },
-        { $set: reviewDoc },
-        { upsert: true, returnDocument: 'after' }
+    if (!found) {
+      catalogCache = null;
+      catalog = await getOrFetchCatalog();
+      found = catalog.shops.find(
+        (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
       );
-
-      await MarketplaceSyncLogModel.create({
-        entityId: reviewId,
-        entityType: 'review',
-        action: 'update',
-        status: 'success',
-        timestamp: now
-      });
-
-    } catch (error: any) {
-      logger.error(error, `Failed to sync review ${reviewId}`);
-      await MarketplaceSyncLogModel.create({
-        entityId: reviewId,
-        entityType: 'review',
-        action: 'update',
-        status: 'failed',
-        errorDetails: error.message || String(error),
-        timestamp: now
-      });
-      throw error;
     }
+
+    return found || null;
   },
 
-  // --- Full Rebuild ---
-  async rebuildAllMarketplace(): Promise<{ shops: number; providers: number; products: number; services: number }> {
-    const now = new Date();
-    try {
-      logger.info('Starting full marketplace read model rebuild...');
+  async getProducts(): Promise<ProductData[]> {
+    const catalog = await getOrFetchCatalog();
+    return catalog.products;
+  },
 
-      const exportUrl = `${urlsConfig.backend.seller.replace(/\/+$/, '')}/api/internal/marketplace/export`;
-      const expectedKey = authConfig.internalServiceKeys.seller;
+  async getProductById(idOrSlug: string): Promise<ProductData | null> {
+    const target = idOrSlug.trim().toLowerCase();
+    if (!target) return null;
 
-      const response = await fetch(exportUrl, {
-        method: 'GET',
-        headers: {
-          'x-internal-service-key': expectedKey
-        }
-      });
+    let catalog = await getOrFetchCatalog();
+    let found = catalog.products.find(
+      (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+    );
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to export catalog from seller backend: ${response.status} ${errorText}`);
-      }
-
-      const resBody = await response.json() as any;
-      if (resBody.status !== 'success' || !resBody.data) {
-        throw new Error(`Export response format is invalid: ${JSON.stringify(resBody)}`);
-      }
-
-      const { shops, products, inventories, services, policies, users } = resBody.data;
-
-      // 1. Rebuild Shops & Providers
-      for (const shop of shops) {
-        if (shop.shopId) {
-          const sellerUser = users.find((u: any) => u.seller_id === shop.sellerId) || null;
-          const productsCount = products.filter((p: any) => p.shopId === shop.shopId && p.status === 'active').length;
-          const servicesCount = services.filter((s: any) => s.shopId === shop.shopId && s.status === 'active').length;
-
-          await this.syncShopOrProvider(shop.shopId, {
-            shopDoc: shop,
-            sellerUser,
-            productsCount,
-            servicesCount
-          });
-        }
-      }
-
-      // 2. Rebuild Products
-      for (const prod of products) {
-        if (prod.product_id) {
-          const inventoryDoc = inventories.find((i: any) => i.productId === prod.product_id) || null;
-          const shopDoc = shops.find((s: any) => s.shopId === prod.shopId) || null;
-
-          await this.syncProduct(prod.product_id, {
-            productDoc: prod,
-            inventoryDoc,
-            shopDoc
-          });
-        }
-      }
-
-      // 3. Rebuild Services
-      for (const serv of services) {
-        if (serv.service_id) {
-          const policyDoc = policies.find((p: any) => p.serviceId === serv.service_id) || null;
-          const providerDoc = shops.find((s: any) => s.shopId === serv.shopId) || null;
-
-          await this.syncService(serv.service_id, {
-            serviceDoc: serv,
-            policyDoc,
-            providerDoc
-          });
-        }
-      }
-
-      const counts = {
-        shops: await MarketplaceShopModel.countDocuments({}),
-        providers: await MarketplaceProviderModel.countDocuments({}),
-        products: await MarketplaceProductModel.countDocuments({}),
-        services: await MarketplaceServiceModel.countDocuments({})
-      };
-
-      logger.info(`Marketplace read model rebuild complete: ${JSON.stringify(counts)}`);
-
-      await MarketplaceSyncLogModel.create({
-        entityId: 'ALL',
-        entityType: 'shop',
-        action: 'rebuild',
-        status: 'success',
-        timestamp: now
-      });
-
-      return counts;
-    } catch (error: any) {
-      logger.error(error, 'Failed to rebuild marketplace read models');
-      await MarketplaceSyncLogModel.create({
-        entityId: 'ALL',
-        entityType: 'shop',
-        action: 'rebuild',
-        status: 'failed',
-        errorDetails: error.message || String(error),
-        timestamp: now
-      });
-      throw error;
+    if (!found) {
+      // Force fresh fetch in case item was newly published on Seller platform
+      catalogCache = null;
+      catalog = await getOrFetchCatalog();
+      found = catalog.products.find(
+        (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+      );
     }
+
+    return found || null;
+  },
+
+  async getServices(): Promise<ServiceData[]> {
+    const catalog = await getOrFetchCatalog();
+    return catalog.services;
+  },
+
+  async getServiceById(idOrSlug: string): Promise<ServiceData | null> {
+    const target = idOrSlug.trim().toLowerCase();
+    if (!target) return null;
+
+    let catalog = await getOrFetchCatalog();
+    let found = catalog.services.find(
+      (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
+    );
+
+    if (!found) {
+      catalogCache = null;
+      catalog = await getOrFetchCatalog();
+      found = catalog.services.find(
+        (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
+      );
+    }
+
+    return found || null;
+  },
+
+  async getProviders(): Promise<ServiceProviderData[]> {
+    const catalog = await getOrFetchCatalog();
+    return catalog.providers;
+  },
+
+  async getProviderById(idOrSlug: string): Promise<ServiceProviderData | null> {
+    const target = idOrSlug.trim().toLowerCase();
+    if (!target) return null;
+
+    let catalog = await getOrFetchCatalog();
+    let found = catalog.providers.find(
+      (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+    );
+
+    if (!found) {
+      catalogCache = null;
+      catalog = await getOrFetchCatalog();
+      found = catalog.providers.find(
+        (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+      );
+    }
+
+    return found || null;
+  },
+
+  // --- Real-time Sync Event Invalidation (No DB duplication, cache invalidation only) ---
+  async syncProduct(_productId: string, _payload?: any): Promise<void> {
+    catalogCache = null;
+  },
+
+  async syncService(_serviceId: string, _payload?: any): Promise<void> {
+    catalogCache = null;
+  },
+
+  async syncShopOrProvider(_shopId: string, _payload?: any): Promise<void> {
+    catalogCache = null;
+  },
+
+  async syncReview(_reviewId: string, _payload?: any): Promise<void> {
+    // Reviews are stored locally in Buyer DB (server2); invalidating catalog reviews
+    catalogCache = null;
+  },
+
+  // --- Full Rebuild (Invalidates cache & returns fresh live counts from Seller backend) ---
+  async rebuildAllMarketplace(): Promise<{ shops: number; providers: number; products: number; services: number }> {
+    catalogCache = null;
+    const fresh = await getOrFetchCatalog();
+    return {
+      shops: fresh.shops.length,
+      providers: fresh.providers.length,
+      products: fresh.products.length,
+      services: fresh.services.length
+    };
   },
 
   // --- Admin Query for Monitoring ---
   async getAdminMarketplaceItems(filters: { entityType?: string; isValid?: boolean; syncStatus?: string }) {
-    const query: any = {};
-    if (filters.isValid !== undefined) query.isValid = filters.isValid;
-    if (filters.syncStatus) query.syncStatus = filters.syncStatus;
-
+    const catalog = await getOrFetchCatalog();
     const type = filters.entityType || 'product';
 
     if (type === 'product') {
-      return MarketplaceProductModel.find(query).sort({ updatedAt: -1 }).lean();
+      return catalog.products;
     } else if (type === 'service') {
-      return MarketplaceServiceModel.find(query).sort({ updatedAt: -1 }).lean();
+      return catalog.services;
     } else if (type === 'shop') {
-      return MarketplaceShopModel.find(query).sort({ updatedAt: -1 }).lean();
+      return catalog.shops;
     } else {
-      return MarketplaceProviderModel.find(query).sort({ updatedAt: -1 }).lean();
+      return catalog.providers;
     }
   }
 };
