@@ -19,6 +19,35 @@ import type {
   NotificationsQuery,
   SendMessageBody,
 } from './messages.schema';
+import { urlsConfig } from '../../config/urls.config';
+import { authConfig } from '../../config/auth.config';
+import {
+  MarketplaceShopModel,
+  MarketplaceProviderModel,
+} from '../marketplace/marketplace.model';
+
+async function dispatchMessageSyncToSeller(payload: Record<string, unknown>): Promise<void> {
+  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const url = `${sellerBackendUrl}/api/internal/messages/sync`;
+  const internalKey = (authConfig.internalServiceKeys?.buyer || process.env.BUYER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': internalKey,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      console.warn(`[Message Sync -> Seller] Warning: Sync failed (${response.status}): ${errText}`);
+    }
+  } catch (error) {
+    console.warn(`[Message Sync -> Seller] Sync to seller backend failed: ${error instanceof Error ? error.message : error}`);
+  }
+}
 
 const MONGO_READY_STATES = new Set([
   mongoose.ConnectionStates.connected,
@@ -63,6 +92,50 @@ export function buildParticipantsKey(left: string, right: string): string {
   const a = normalizeIdentity(left);
   const b = normalizeIdentity(right);
   return a <= b ? `${a}::${b}` : `${b}::${a}`;
+}
+
+export async function getSellerIdentityAliases(rawId: string): Promise<string[]> {
+  const norm = normalizeIdentity(rawId);
+  if (!norm) return [];
+  const aliases = new Set<string>([norm]);
+
+  try {
+    const shop = await MarketplaceShopModel.findOne({
+      $or: [
+        { sellerId: norm },
+        { sellerUserId: norm },
+        { 'seller.userId': norm },
+        { id: norm },
+      ],
+    }).lean();
+
+    if (shop) {
+      if (shop.sellerId) aliases.add(normalizeIdentity(shop.sellerId));
+      if (shop.sellerUserId) aliases.add(normalizeIdentity(shop.sellerUserId));
+      if (shop.seller?.userId) aliases.add(normalizeIdentity(shop.seller.userId));
+      if (shop.id) aliases.add(normalizeIdentity(shop.id));
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const provider = await MarketplaceProviderModel.findOne({
+      $or: [
+        { id: norm },
+        { 'provider.userId': norm },
+      ],
+    }).lean();
+
+    if (provider) {
+      if (provider.id) aliases.add(normalizeIdentity(provider.id));
+      if (provider.provider?.userId) aliases.add(normalizeIdentity(provider.provider.userId));
+    }
+  } catch {
+    // ignore
+  }
+
+  return Array.from(aliases).filter(Boolean);
 }
 
 function ensureActorAliases(actorAliases: string[]): string[] {
@@ -628,7 +701,48 @@ export const messagesService = {
       return { items: [], totalItems: 0 };
     }
 
-    const conversationIds = conversations.map((conversation) => conversation._id);
+    // Consolidate any duplicate conversations that share seller aliases
+    const consolidatedConversations: ConversationDocument[] = [];
+    const seenCounterpartAliases = new Set<string>();
+
+    for (const conv of conversations) {
+      const cId = getCounterpartId(conv, actorAliasSet);
+      const aliases = await getSellerIdentityAliases(cId);
+      const matchedAlias = aliases.find((a) => seenCounterpartAliases.has(a));
+
+      if (matchedAlias) {
+        const primary = consolidatedConversations.find((p) => {
+          const pCounterpart = getCounterpartId(p, actorAliasSet);
+          return aliases.includes(pCounterpart);
+        });
+
+        if (primary) {
+          // Re-parent messages to primary conversation
+          BuyerMessageModel.updateMany(
+            { conversationId: conv._id },
+            { $set: { conversationId: primary._id } }
+          ).catch(() => {});
+
+          // Clean up duplicate conversation document
+          ConversationModel.deleteOne({ _id: conv._id }).catch(() => {});
+
+          // Preserve latest message
+          if (new Date(conv.lastMessageAt).getTime() > new Date(primary.lastMessageAt).getTime()) {
+            primary.lastMessage = conv.lastMessage;
+            primary.lastMessageType = conv.lastMessageType;
+            primary.lastMessageSenderId = conv.lastMessageSenderId;
+            primary.lastMessageAt = conv.lastMessageAt;
+            primary.save().catch(() => {});
+          }
+          continue;
+        }
+      }
+
+      aliases.forEach((a) => seenCounterpartAliases.add(a));
+      consolidatedConversations.push(conv);
+    }
+
+    const conversationIds = consolidatedConversations.map((conversation) => conversation._id);
 
     const unreadRows = await BuyerMessageModel.aggregate<{
       _id: Types.ObjectId;
@@ -651,7 +765,7 @@ export const messagesService = {
 
     const unreadMap = new Map(unreadRows.map((row) => [row._id.toString(), row.count]));
 
-    const items = conversations
+    const items = consolidatedConversations
       .map((conversation) => {
         const unreadCount = unreadMap.get(conversation._id.toString()) ?? 0;
         return toConversationSummary(conversation, actorAliasSet, unreadCount);
@@ -794,17 +908,48 @@ export const messagesService = {
       throw new AppError(403, 'You are not allowed to access this conversation.');
     }
 
+    const counterpartId = getCounterpartId(conversation, actorAliasSet);
+    const counterpartAliases = await getSellerIdentityAliases(counterpartId);
+
     const query: any = {
-      conversationId: conversation._id,
+      $or: [
+        { conversationId: conversation._id },
+        { senderId: { $in: actorAliases }, receiverId: { $in: counterpartAliases } },
+        { senderId: { $in: counterpartAliases }, receiverId: { $in: actorAliases } },
+      ],
     };
+
+    // Auto re-parent split messages and clean duplicates
+    BuyerMessageModel.updateMany(
+      {
+        conversationId: { $ne: conversation._id },
+        $or: [
+          { senderId: { $in: actorAliases }, receiverId: { $in: counterpartAliases } },
+          { senderId: { $in: counterpartAliases }, receiverId: { $in: actorAliases } },
+        ],
+      },
+      { $set: { conversationId: conversation._id } },
+    ).catch(() => {});
+
+    ConversationModel.deleteMany({
+      _id: { $ne: conversation._id },
+      participants: { $in: actorAliases },
+      $or: [
+        { participants: { $in: counterpartAliases } },
+        {
+          participantsKey: {
+            $in: counterpartAliases.map((alias) => buildParticipantsKey(actorAliases[0] || '', alias)),
+          },
+        },
+      ],
+    }).catch(() => {});
 
     if (params.search && params.search.trim()) {
       query.messageText = buildRegex(params.search.trim());
     }
 
     const [totalItems, rows, unreadCount] = await Promise.all([
-      BuyerMessageModel.countDocuments(query)
-      ,
+      BuyerMessageModel.countDocuments(query),
       BuyerMessageModel.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -850,8 +995,25 @@ export const messagesService = {
       throw new AppError(400, 'Sender and receiver must be different.');
     }
 
+    const receiverAliases = await getSellerIdentityAliases(receiverId);
     const participantsKey = buildParticipantsKey(senderId, receiverId);
-    let conversation = await ConversationModel.findOne({ participantsKey });
+
+    let conversation = await ConversationModel.findOne({
+      $or: [
+        { participantsKey },
+        {
+          participants: senderId,
+          $or: [
+            { participants: { $in: receiverAliases } },
+            {
+              participantsKey: {
+                $in: receiverAliases.map((alias) => buildParticipantsKey(senderId, alias)),
+              },
+            },
+          ],
+        },
+      ],
+    });
 
     if (!conversation) {
       conversation = new ConversationModel({
@@ -960,9 +1122,18 @@ export const messagesService = {
       isRead: false,
     });
 
+    const conversationSummary = toConversationSummary(conversation, actorAliasSet, unreadCount);
+    const messageRecord = toMessageRecord(message);
+
+    void dispatchMessageSyncToSeller({
+      event: 'message:created',
+      message: messageRecord,
+      conversation: conversationSummary,
+    });
+
     return {
-      conversation: toConversationSummary(conversation, actorAliasSet, unreadCount),
-      message: toMessageRecord(message),
+      conversation: conversationSummary,
+      message: messageRecord,
       duplicate: false,
     };
   },
@@ -1114,8 +1285,16 @@ export const messagesService = {
       await conversation.save();
     }
 
+    const resolvedConversationId = conversation?._id.toString() ?? normalizedConversationId;
+
+    void dispatchMessageSyncToSeller({
+      event: 'message:read',
+      conversationId: resolvedConversationId,
+      readerId,
+    });
+
     return {
-      conversationId: conversation?._id.toString() ?? normalizedConversationId,
+      conversationId: resolvedConversationId,
       participantIds,
       readerId,
       updatedCount: updateResult.modifiedCount,
@@ -1499,8 +1678,14 @@ export const messagesService = {
       },
     });
 
+    const inquiryRecord = toInquiryRecord(inquiry);
+    void dispatchMessageSyncToSeller({
+      event: 'inquiry:created',
+      inquiry: inquiryRecord,
+    });
+
     return {
-      inquiry: toInquiryRecord(inquiry),
+      inquiry: inquiryRecord,
     };
   },
 
@@ -1570,8 +1755,21 @@ export const messagesService = {
       },
     });
 
+    const inquiryRecord = toInquiryRecord(inquiry);
+    void dispatchMessageSyncToSeller({
+      event: 'inquiry:replied',
+      inquiryId: inquiry._id.toString(),
+      reply: {
+        senderId,
+        senderRole,
+        message: params.payload.message,
+        createdAt: new Date().toISOString(),
+      },
+      status: inquiry.status,
+    });
+
     return {
-      inquiry: toInquiryRecord(inquiry),
+      inquiry: inquiryRecord,
     };
   },
 
@@ -1614,8 +1812,15 @@ export const messagesService = {
       },
     });
 
+    const inquiryRecord = toInquiryRecord(inquiry);
+    void dispatchMessageSyncToSeller({
+      event: 'inquiry:status_updated',
+      inquiryId: inquiry._id.toString(),
+      status: params.status,
+    });
+
     return {
-      inquiry: toInquiryRecord(inquiry),
+      inquiry: inquiryRecord,
     };
   },
 

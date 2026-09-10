@@ -58,7 +58,9 @@ export const updateAddressSchema = z
 export const createOrderSchema = z.object({
   address_id: z.string().trim().min(1),
   seller_id: z.string().trim().min(1),
+  shop_id: z.string().trim().optional(),
   payment_method: z.enum(['card', 'upi', 'net_banking', 'wallet', 'cod']).default('card'),
+  cart_item_ids: z.array(z.string().trim()).optional(),
   // Optional: direct buy-now item (skip cart lookup)
   buy_now_item: z
     .object({

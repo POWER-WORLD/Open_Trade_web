@@ -39,7 +39,7 @@ const mediaSchema = z.object({
 });
 
 const messageContextSchema = z.object({
-  entityType: z.enum(['product', 'service', 'shop', 'provider', 'generic']).default('generic'),
+  entityType: z.enum(['product', 'service', 'shop', 'provider', 'generic', 'inquiry']).default('generic'),
   entityId: z.string().trim().max(180).optional(),
   title: z.string().trim().max(220).optional(),
   subtitle: z.string().trim().max(500).optional(),

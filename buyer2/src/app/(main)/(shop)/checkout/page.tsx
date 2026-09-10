@@ -48,27 +48,33 @@ const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; icon: string; descrip
 const BANKS = ["SBI", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Bank", "Bank of Baroda", "Punjab National Bank", "Canara Bank"];
 const WALLETS = ["Paytm Wallet", "Amazon Pay", "Mobikwik", "Freecharge", "Airtel Money"];
 
-async function resolveCartSellerId(items: CartItem[]): Promise<string> {
+async function resolveCartSellerId(items: CartItem[]): Promise<{ sellerId: string; shopId?: string }> {
   const productItems = items.filter((item) => (item.item_type ?? "product") === "product");
 
   if (productItems.length === 0) {
-    return "";
+    return { sellerId: "" };
   }
 
-  const sellerIds = await Promise.all(
+  const resolved = await Promise.all(
     productItems.map(async (item) => {
       const product = await getProductById(item.item_id);
-      return String(product?.sellerId ?? product?.sellerUserId ?? "").trim();
+      const sellerId = String(product?.sellerId || product?.sellerUserId || product?.shopId || "").trim();
+      const shopId = String(product?.shopId || "").trim();
+      return { sellerId, shopId };
     }),
   );
 
-  const uniqueSellerIds = Array.from(new Set(sellerIds.filter(Boolean)));
+  const uniqueSellerIds = Array.from(new Set(resolved.map((r) => r.sellerId).filter(Boolean)));
 
   if (uniqueSellerIds.length > 1) {
     throw new Error("Your cart contains products from multiple sellers. Please checkout each seller separately.");
   }
 
-  return uniqueSellerIds[0] || "";
+  const primary = resolved.find((r) => Boolean(r.sellerId));
+  return {
+    sellerId: uniqueSellerIds[0] || "",
+    shopId: primary?.shopId || undefined,
+  };
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -251,9 +257,14 @@ export default function CheckoutPage() {
 
       // ── Product / Buy-Now order ─────────────────────────────────────────
       let resolvedSellerId = cartSellerId;
+      let resolvedShopId: string | undefined = undefined;
 
-      if (!isBuyNow && !isBookingMode) {
-        resolvedSellerId = cartSellerId || (await resolveCartSellerId(cartItems));
+      if (isBuyNow) {
+        resolvedSellerId = buyNowSellerId;
+      } else if (!isBookingMode) {
+        const cartSellerInfo = await resolveCartSellerId(cartItems);
+        resolvedSellerId = cartSellerId || cartSellerInfo.sellerId;
+        resolvedShopId = cartSellerInfo.shopId;
       }
 
       if (!resolvedSellerId) {
@@ -265,6 +276,10 @@ export default function CheckoutPage() {
         seller_id: resolvedSellerId,
         payment_method: paymentMethod,
       };
+
+      if (resolvedShopId) {
+        orderPayload.shop_id = resolvedShopId;
+      }
 
       if (isBuyNow) {
         orderPayload.buy_now_item = {
@@ -279,6 +294,8 @@ export default function CheckoutPage() {
         if (buyNowSellerId) {
           orderPayload.seller_id = buyNowSellerId;
         }
+      } else {
+        orderPayload.cart_item_ids = cartItems.map((item) => item.ref_id || item.item_id);
       }
 
       await buyerApi.createOrder(orderPayload);

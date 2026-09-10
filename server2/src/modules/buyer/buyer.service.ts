@@ -1,6 +1,7 @@
 import type { BuyerUser, UserAddress, UserCart } from '@prisma/client';
 
 import { prisma } from '../../config/db';
+import { MarketplaceProductModel } from '../marketplace/marketplace.model';
 import { AppError } from '../../utils/appError';
 import { comparePassword, hashPassword } from '../../utils/hash';
 import { authRepository } from '../auth/auth.repository';
@@ -716,13 +717,18 @@ export const buyerService = {
     }
 
     const cancellableStatuses = ['pending', 'confirmed'];
-    if (!cancellableStatuses.includes(order.status)) {
+    if (!cancellableStatuses.includes(order.status.toLowerCase())) {
       throw new AppError(400, `Order cannot be cancelled. Current status: ${order.status}.`);
     }
 
     const updated = await prisma.order.update({
       where: { orderId },
-      data: { status: 'cancelled' },
+      data: {
+        status: 'cancelled',
+        deliveryStatus: 'failed',
+        paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
+        updatedAt: new Date(),
+      },
       include: { items: true },
     });
 
@@ -752,18 +758,38 @@ export const buyerService = {
       throw new AppError(400, 'Seller ID is required to place this order.');
     }
 
+    // Resolve shopId if not explicitly passed
+    let resolvedShopId: string | null = payload.shop_id || null;
+
     // --- Direct Buy-Now flow (no cart) ---
     if (payload.buy_now_item) {
       const item = payload.buy_now_item;
       const totalAmount = item.unit_price * item.quantity;
+
+      if (!resolvedShopId) {
+        try {
+          const productDoc = await MarketplaceProductModel.findOne(
+            { $or: [{ id: item.item_id }, { slug: item.item_id }] },
+            { shopId: 1 }
+          ).lean();
+          if (productDoc?.shopId) {
+            resolvedShopId = productDoc.shopId;
+          }
+        } catch {
+          // ignore error
+        }
+      }
+
       const order = await prisma.order.create({
         data: {
           buyerId,
           sellerId: payload.seller_id,
+          shopId: resolvedShopId,
           totalAmount,
           paymentMethod,
           paymentStatus: paymentMethod === 'cod' ? 'pending' : 'paid',
           status: 'pending',
+          deliveryStatus: 'pending',
           address: JSON.parse(JSON.stringify(toAddress(address))),
           items: {
             create: [{
@@ -798,12 +824,37 @@ export const buyerService = {
     });
 
     // Strictly filter to product items — services are booked separately via createBooking
-    const productCartItems = allCartItems.filter(
+    let productCartItems = allCartItems.filter(
       (item) => (item.productOrService ?? item.itemType) === 'product',
     );
 
+    // If specific cart item IDs were requested, filter down to them
+    if (Array.isArray(payload.cart_item_ids) && payload.cart_item_ids.length > 0) {
+      const targetIds = new Set(payload.cart_item_ids);
+      productCartItems = productCartItems.filter(
+        (item) => targetIds.has(String(item.id)) || targetIds.has(item.itemId)
+      );
+    }
+
     if (productCartItems.length === 0) {
       throw new AppError(400, 'No products in cart to order. Services must be booked separately.');
+    }
+
+    if (!resolvedShopId) {
+      try {
+        const sampleItemId = productCartItems[0]?.itemId;
+        if (sampleItemId) {
+          const productDoc = await MarketplaceProductModel.findOne(
+            { $or: [{ id: sampleItemId }, { slug: sampleItemId }] },
+            { shopId: 1 }
+          ).lean();
+          if (productDoc?.shopId) {
+            resolvedShopId = productDoc.shopId;
+          }
+        }
+      } catch {
+        // ignore error
+      }
     }
 
     const totalAmount = productCartItems.reduce((sum, item) => {
@@ -819,10 +870,12 @@ export const buyerService = {
         data: {
           buyerId,
           sellerId: payload.seller_id,
+          shopId: resolvedShopId,
           totalAmount,
           paymentMethod,
           paymentStatus: paymentMethod === 'cod' ? 'pending' : 'paid',
           status: 'pending',
+          deliveryStatus: 'pending',
           address: JSON.parse(JSON.stringify(toAddress(address))),
           items: {
             create: productCartItems.map((item) => ({
@@ -840,7 +893,7 @@ export const buyerService = {
         include: { items: true },
       });
 
-      // Delete ONLY the product cart rows — service items remain in cart
+      // Delete ONLY the ordered product cart rows — other items remain in cart
       await tx.userCart.deleteMany({
         where: { id: { in: productCartIds }, buyerId, isWatchlist: false },
       });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -15,6 +16,7 @@ import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
 import { useAuthContext } from '@/contexts/AuthContext';
+import { buyerApi } from '@/services/api';
 import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
 import { communicationService } from '@/services/communicationService';
 import {
@@ -105,6 +107,29 @@ const QUICK_REPLIES = [
   'Could you share your preferred delivery location so I can verify availability?',
   'I have created an inquiry ticket for your request and will update you shortly.',
   'We can proceed today. Please confirm your preferred time slot.',
+];
+
+const PRODUCT_QUICK_INQUIRIES = [
+  '📦 Is this item currently in stock and ready to ship?',
+  '🚚 When is the earliest estimated delivery date?',
+  '🏷️ Do you offer discounts for volume or bulk orders?',
+  '🛡️ What is the warranty and return guarantee policy?',
+  '💬 Can you provide more details/specs for this item?',
+];
+
+const SERVICE_QUICK_INQUIRIES = [
+  '📅 What is your earliest availability for this service?',
+  '📋 What is included in this service plan/package?',
+  '🛠️ Can this service be customized to my requirements?',
+  '⏱️ How long does this service typically take to complete?',
+  '📍 Do you cover my location for this service?',
+];
+
+const INQUIRY_QUICK_INQUIRIES = [
+  '❓ Could you please share an update on this inquiry?',
+  '✅ Thank you, this resolves my issue completely.',
+  '📝 I would like to provide more details about this inquiry.',
+  '⚡ Could we expedite this request if possible?',
 ];
 
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.avif'];
@@ -249,6 +274,7 @@ function toConversationSummary(raw: LooseObject): ConversationSummary {
 }
 
 export default function MessagesPage() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const params = searchParams ?? new URLSearchParams();
   const { token, loading, actorIds } = useAuthContext();
@@ -274,6 +300,8 @@ export default function MessagesPage() {
   const [mobilePane, setMobilePane] = useState<'list' | 'chat'>('list');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [activeInquiryContext, setActiveInquiryContext] = useState<PendingContext | null>(null);
+  const [addingToCartId, setAddingToCartId] = useState<string | null>(null);
 
   const typingTimeoutsRef = useRef<Record<string, number>>({});
   const localTypingStopRef = useRef<number | null>(null);
@@ -285,12 +313,12 @@ export default function MessagesPage() {
   const markActiveConversationReadRef = useRef<((conversationId: string) => Promise<void>) | null>(null);
   const silentSyncRef = useRef<(() => Promise<void>) | null>(null);
 
-  const directReceiverId = normalizeIdentity(params.get('receiverId'));
+  const directReceiverId = normalizeIdentity(params.get('receiverId') || params.get('directReceiverId'));
   const requestedConversationId = String(params.get('conversationId') || '');
 
   const pendingContext = useMemo<PendingContext | null>(() => {
-    const entityType = String(params.get('contextType') || '').trim();
-    const entityId = String(params.get('contextId') || '').trim();
+    const entityType = String(params.get('contextType') || params.get('entityType') || '').trim();
+    const entityId = String(params.get('contextId') || params.get('entityId') || params.get('inquiryId') || '').trim();
 
     if (!entityType || !entityId) {
       return null;
@@ -299,12 +327,19 @@ export default function MessagesPage() {
     return {
       entityType,
       entityId,
-      title: String(params.get('contextTitle') || '').trim() || undefined,
-      subtitle: String(params.get('contextSubtitle') || '').trim() || undefined,
-      imageUrl: String(params.get('contextImage') || '').trim() || undefined,
-      url: String(params.get('contextUrl') || '').trim() || undefined,
+      title: String(params.get('contextTitle') || params.get('title') || '').trim() || undefined,
+      subtitle: String(params.get('contextSubtitle') || params.get('subtitle') || '').trim() || undefined,
+      imageUrl: String(params.get('contextImage') || params.get('imageUrl') || params.get('thumbnailUrl') || '').trim() || undefined,
+      url: String(params.get('contextUrl') || params.get('url') || '').trim() || undefined,
     };
   }, [params]);
+
+  useEffect(() => {
+    if (pendingContext) {
+      setActiveInquiryContext(pendingContext);
+      contextRef.current = pendingContext;
+    }
+  }, [pendingContext]);
 
   const primaryActorId = actorIds[0] || '';
 
@@ -322,11 +357,57 @@ export default function MessagesPage() {
 
     return conversations.filter((conversation) => {
       const label = buildConversationName(conversation).toLowerCase();
-      return label.includes(query) || conversation.lastMessage.toLowerCase().includes(query);
+      return (
+        label.includes(query) ||
+        conversation.lastMessage.toLowerCase().includes(query) ||
+        conversation.counterpartId.toLowerCase().includes(query)
+      );
     });
   }, [conversations, conversationSearch]);
 
   const counterpartId = activeConversation?.counterpartId || directReceiverId;
+
+  const handleInChatAddToCart = async (itemContext: MessageItem['context']) => {
+    if (!itemContext?.entityId) return;
+    setAddingToCartId(itemContext.entityId);
+    setError('');
+    setSuccess('');
+    try {
+      const priceMatch = (itemContext.subtitle || '').match(/[\d,.]+/);
+      const parsedPrice = priceMatch ? parseFloat(priceMatch[0].replace(/,/g, '')) : 0;
+
+      await buyerApi.addCartItem({
+        item_type: itemContext.entityType === 'service' ? 'service' : 'product',
+        item_id: itemContext.entityId,
+        title: itemContext.title || 'Inquired Item',
+        price: parsedPrice || 1,
+        currency: 'USD',
+        quantity: 1,
+        thumbnail: itemContext.imageUrl || '',
+      });
+      setSuccess(`Added "${itemContext.title || 'item'}" to your cart.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to add item to cart.');
+    } finally {
+      setAddingToCartId(null);
+    }
+  };
+
+  const handleInChatBuyNow = (itemContext: MessageItem['context']) => {
+    if (!itemContext?.entityId) return;
+    const priceMatch = (itemContext.subtitle || '').match(/[\d,.]+/);
+    const parsedPrice = priceMatch ? priceMatch[0].replace(/,/g, '') : '0';
+
+    const checkoutParams = new URLSearchParams({
+      buyNow: 'true',
+      productId: itemContext.entityId,
+      title: itemContext.title || '',
+      thumbnail: itemContext.imageUrl || '',
+      price: parsedPrice,
+      sellerId: counterpartId || '',
+    });
+    router.push(`/checkout?${checkoutParams.toString()}`);
+  };
 
   const resetRemoteTyping = useCallback((conversationId: string) => {
     setTypingByConversation((previous) => {
@@ -390,7 +471,10 @@ export default function MessagesPage() {
     setConversations((previous) => {
       const index = previous.findIndex(
         (conversation) =>
-          conversation.id === incoming.id || conversation.participantsKey === incoming.participantsKey,
+          conversation.id === incoming.id ||
+          conversation.participantsKey === incoming.participantsKey ||
+          (Boolean(incoming.counterpartId) &&
+            normalizeIdentity(conversation.counterpartId) === normalizeIdentity(incoming.counterpartId)),
       );
 
       const next = [...previous];
@@ -497,7 +581,21 @@ export default function MessagesPage() {
           ? payload.items.map((item: unknown) => toConversationSummary(item as LooseObject))
           : [];
 
-        let nextConversations = sortConversations(incoming);
+        const deduplicatedIncoming: ConversationSummary[] = [];
+        const seenCounterparts = new Set<string>();
+
+        incoming.forEach((conv: ConversationSummary) => {
+          const cId = normalizeIdentity(conv.counterpartId);
+          if (cId && seenCounterparts.has(cId)) {
+            return;
+          }
+          if (cId) {
+            seenCounterparts.add(cId);
+          }
+          deduplicatedIncoming.push(conv);
+        });
+
+        let nextConversations = sortConversations(deduplicatedIncoming);
 
         if (directReceiverId) {
           const pairKey = buildParticipantsKey(primaryActorId, directReceiverId);
@@ -536,7 +634,22 @@ export default function MessagesPage() {
         setConversations(nextConversations);
 
         if (nextConversations.length > 0) {
-          const preferredId = requestedConversationId || activeConversationId || nextConversations[0].id;
+          const pairKey = directReceiverId ? buildParticipantsKey(primaryActorId, directReceiverId) : '';
+          const matchByReceiver = directReceiverId
+            ? nextConversations.find(
+                (conversation) =>
+                  conversation.counterpartId === directReceiverId ||
+                  conversation.participantsKey === pairKey ||
+                  conversation.id === pairKey,
+              )
+            : null;
+
+          const preferredId =
+            requestedConversationId ||
+            matchByReceiver?.id ||
+            activeConversationId ||
+            nextConversations[0].id;
+
           const resolved = nextConversations.find(
             (conversation) => conversation.id === preferredId || conversation.participantsKey === preferredId,
           );
@@ -669,12 +782,20 @@ export default function MessagesPage() {
       }
 
       const currentActiveConversationId = activeConversationIdRef.current;
+      const currentActiveConv = conversationsRef.current.find((c) => c.id === currentActiveConversationId);
+      const isForActiveThread =
+        incomingMessage.conversationId === currentActiveConversationId ||
+        Boolean(
+          currentActiveConv &&
+            incomingMessage.senderId &&
+            normalizeIdentity(incomingMessage.senderId) === normalizeIdentity(currentActiveConv.counterpartId)
+        );
 
-      if (incomingMessage.conversationId === currentActiveConversationId) {
+      if (isForActiveThread) {
         setMessages((previous) => dedupeMessages([...previous, incomingMessage]));
 
         const markRead = markActiveConversationReadRef.current;
-        if (markRead) {
+        if (markRead && currentActiveConversationId) {
           void markRead(currentActiveConversationId);
         }
       }
@@ -930,6 +1051,7 @@ export default function MessagesPage() {
     setIsSending(true);
 
     const clientMessageId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const chosenContext = activeInquiryContext || contextRef.current || null;
 
     const optimisticMessage: MessageItem = {
       id: clientMessageId,
@@ -944,7 +1066,7 @@ export default function MessagesPage() {
           : 'file'
         : 'text',
       media: attachedMedia,
-      context: contextRef.current,
+      context: chosenContext,
       isRead: false,
       deliveryStatus: 'sent',
       deliveredAt: null,
@@ -967,7 +1089,7 @@ export default function MessagesPage() {
         messageText: trimmed,
         messageType: optimisticMessage.messageType,
         media: attachedMedia || undefined,
-        context: contextRef.current || undefined,
+        context: chosenContext || undefined,
         clientMessageId,
       };
 
@@ -1005,6 +1127,7 @@ export default function MessagesPage() {
       }
 
       setSuccess('Message sent.');
+      setActiveInquiryContext(null);
       contextRef.current = null;
     } catch (requestError) {
       setMessages((previous) =>
@@ -1028,6 +1151,7 @@ export default function MessagesPage() {
     activeConversationId,
     draftMessage,
     attachedMedia,
+    activeInquiryContext,
     emitTypingChange,
     socketReady,
     mergeConversation,
@@ -1093,6 +1217,33 @@ export default function MessagesPage() {
       >
         <ResponseAlert message={error} variant="error" />
         <ResponseAlert message={success} variant="success" />
+
+        {/* Smart Communication Tri-Pillar Switcher */}
+        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+          <Link
+            href="/messages"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition"
+          >
+            <i className="fa-solid fa-comments text-sm" />
+            <span>Live Chat</span>
+          </Link>
+
+          <Link
+            href="/notifications"
+            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+          >
+            <i className="fa-solid fa-bell text-sm" />
+            <span>Notifications</span>
+          </Link>
+
+          <Link
+            href="/inquiries"
+            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+          >
+            <i className="fa-solid fa-circle-question text-purple-600 text-sm" />
+            <span>Customer Queries</span>
+          </Link>
+        </div>
 
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col lg:flex-row">
@@ -1321,9 +1472,150 @@ export default function MessagesPage() {
                               }`}
                             >
                               {message.context?.title ? (
-                                <div className="mb-2 rounded-xl border border-white/30 bg-white/20 p-2 text-xs">
-                                  <p className="font-semibold">{message.context.title}</p>
-                                  {message.context.subtitle ? <p>{message.context.subtitle}</p> : null}
+                                <div
+                                  className={`mb-2.5 overflow-hidden rounded-xl border p-2.5 transition-shadow ${
+                                    mine
+                                      ? 'border-white/20 bg-white/10 text-white shadow-inner'
+                                      : 'border-slate-200 bg-slate-50/90 text-slate-900 shadow-sm'
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-2.5">
+                                    {message.context.imageUrl ? (
+                                      <img
+                                        src={message.context.imageUrl}
+                                        alt={message.context.title}
+                                        className="h-14 w-14 shrink-0 rounded-lg object-cover border border-black/10"
+                                      />
+                                    ) : (
+                                      <div
+                                        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ${
+                                          mine ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
+                                        }`}
+                                      >
+                                        <i
+                                          className={`fa-solid ${
+                                            message.context.entityType === 'service'
+                                              ? 'fa-concierge-bell'
+                                              : 'fa-box-open'
+                                          } text-lg`}
+                                        />
+                                      </div>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <span
+                                          className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                                            message.context.entityType === 'service'
+                                              ? mine
+                                                ? 'bg-purple-500/30 text-purple-200'
+                                                : 'bg-purple-100 text-purple-700'
+                                              : message.context.entityType === 'inquiry'
+                                              ? mine
+                                                ? 'bg-amber-500/30 text-amber-200'
+                                                : 'bg-amber-100 text-amber-800 border border-amber-200'
+                                              : mine
+                                              ? 'bg-emerald-500/30 text-emerald-200'
+                                              : 'bg-emerald-100 text-emerald-700'
+                                          }`}
+                                        >
+                                          {message.context.entityType === 'service'
+                                            ? 'Service'
+                                            : message.context.entityType === 'inquiry'
+                                            ? 'Query Ticket'
+                                            : 'Product'}
+                                        </span>
+                                      </div>
+                                      <p className="mt-0.5 line-clamp-1 text-xs font-bold leading-tight">
+                                        {message.context.title}
+                                      </p>
+                                      {message.context.subtitle ? (
+                                        <p
+                                          className={`line-clamp-1 text-[11px] font-medium ${
+                                            mine ? 'text-amber-300' : 'text-primary'
+                                          }`}
+                                        >
+                                          {message.context.subtitle}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  </div>
+
+                                  {message.context.entityId ? (
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/15 dark:border-slate-200">
+                                      {message.context.entityType === 'service' ? (
+                                        <a
+                                          href={`/services/${message.context.entityId}`}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                                            mine
+                                              ? 'bg-white/20 text-white hover:bg-white/30'
+                                              : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
+                                          }`}
+                                        >
+                                          <i className="fa-solid fa-arrow-up-right-from-square text-[10px]" />
+                                          View Service
+                                        </a>
+                                      ) : message.context.entityType === 'inquiry' ? (
+                                        <a
+                                          href={`/inquiries?id=${message.context.entityId}`}
+                                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                                            mine
+                                              ? 'bg-white/20 text-white hover:bg-white/30'
+                                              : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                          }`}
+                                        >
+                                          <i className="fa-solid fa-circle-info text-[10px]" />
+                                          View Query Ticket
+                                        </a>
+                                      ) : (
+                                        <>
+                                          <a
+                                            href={`/products/${message.context.entityId}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                                              mine
+                                                ? 'bg-white/20 text-white hover:bg-white/30'
+                                                : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
+                                            }`}
+                                          >
+                                            <i className="fa-solid fa-eye text-[10px]" />
+                                            View
+                                          </a>
+                                          <button
+                                            type="button"
+                                            disabled={addingToCartId === message.context.entityId}
+                                            onClick={() => void handleInChatAddToCart(message.context)}
+                                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                                              mine
+                                                ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                                : 'bg-primary text-white hover:bg-primary/90'
+                                            }`}
+                                          >
+                                            {addingToCartId === message.context.entityId ? (
+                                              <i className="fa-solid fa-spinner fa-spin text-[10px]" />
+                                            ) : (
+                                              <i className="fa-solid fa-cart-plus text-[10px]" />
+                                            )}
+                                            Add to Cart
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleInChatBuyNow(message.context)}
+                                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                                              mine
+                                                ? 'bg-emerald-500 text-white hover:bg-emerald-400'
+                                                : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                            }`}
+                                          >
+                                            <i className="fa-solid fa-bolt text-[10px]" />
+                                            Buy Now
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+                                  ) : null}
                                 </div>
                               ) : null}
 
@@ -1381,14 +1673,75 @@ export default function MessagesPage() {
                   </div>
 
                   <div className="border-t border-slate-200 bg-white p-4">
-                    <div className="mb-2 flex flex-wrap gap-2">
-                      {QUICK_REPLIES.map((reply) => (
+                    {/* Floating Attached Inquiry Context Banner */}
+                    {activeInquiryContext?.title ? (
+                      <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-amber-50/80 p-2.5 shadow-sm">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {activeInquiryContext.imageUrl ? (
+                            <img
+                              src={activeInquiryContext.imageUrl}
+                              alt={activeInquiryContext.title}
+                              className="h-10 w-10 shrink-0 rounded-lg object-cover border border-amber-200"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-200 text-amber-900 text-xs">
+                              <i
+                                className={`fa-solid ${
+                                  activeInquiryContext.entityType === 'service'
+                                    ? 'fa-concierge-bell'
+                                    : 'fa-box'
+                                }`}
+                              />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">
+                              Attached to your next message
+                            </p>
+                            <p className="line-clamp-1 text-xs font-bold text-slate-800">
+                              {activeInquiryContext.title}
+                            </p>
+                            {activeInquiryContext.subtitle ? (
+                              <p className="text-[11px] font-medium text-primary">
+                                {activeInquiryContext.subtitle}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveInquiryContext(null);
+                            contextRef.current = null;
+                          }}
+                          className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                          title="Detach item inquiry from next message"
+                        >
+                          <i className="fa-solid fa-xmark mr-1 text-slate-400" />
+                          Detach
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {/* Dynamic Quick Inquiry Chips */}
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {(activeInquiryContext?.entityType === 'product'
+                        ? PRODUCT_QUICK_INQUIRIES
+                        : activeInquiryContext?.entityType === 'service'
+                        ? SERVICE_QUICK_INQUIRIES
+                        : activeInquiryContext?.entityType === 'inquiry'
+                        ? INQUIRY_QUICK_INQUIRIES
+                        : QUICK_REPLIES
+                      ).map((reply) => (
                         <button
                           key={reply}
                           type="button"
-                          onClick={() => setDraftMessage((previous) => `${previous}${previous ? '\n' : ''}${reply}`)}
-                          className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-600"
+                          onClick={() => {
+                            setDraftMessage((previous) => (previous.trim() ? `${previous}\n${reply}` : reply));
+                          }}
+                          className="group inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-primary/40 hover:bg-amber-50 hover:text-primary transition"
                         >
+                          <span className="text-[10px] opacity-60 group-hover:opacity-100">💬</span>
                           {reply}
                         </button>
                       ))}

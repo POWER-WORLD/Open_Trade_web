@@ -1,16 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
+  Bell,
+  ExternalLink,
+  HelpCircle,
   ImagePlus,
   Loader2,
+  MessageSquare,
   MessageSquarePlus,
+  Package,
   Paperclip,
   RefreshCcw,
   SendHorizontal,
+  Sparkles,
   Trash2,
   Wifi,
   WifiOff,
-  X
+  X,
+  Zap
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -56,6 +64,13 @@ interface CloudinaryResponse {
 
 const isTempMessage = (value: any) => String(value || '').startsWith('temp-');
 
+const SELLER_SMART_REPLIES = [
+  'Yes, this item is available and ready for dispatch.',
+  'We typically ship within 24 hours of order placement.',
+  'Bulk pricing is available. How many units do you need?',
+  'Feel free to place your order directly via the product card.'
+];
+
 const dedupeMessagesById = (items: any[] = []) => {
   const seen = new Set();
   const result = [];
@@ -88,8 +103,13 @@ const buildParticipantsKey = (firstId: any, secondId: any) => {
 };
 
 const getConversationKey = (conversation: any, actorId: any) => {
+  const counterpartId = normalizeIdentity(conversation?.counterpart?.id);
+  if (counterpartId) {
+    return `counterpart::${counterpartId}`;
+  }
+
   const participants = Array.isArray(conversation?.participants)
-    ? conversation.participants.map((participant) => normalizeIdentity(participant)).filter(Boolean).sort()
+    ? conversation.participants.map((participant: string) => normalizeIdentity(participant)).filter(Boolean).sort()
     : [];
 
   if (participants.length === 2 && participants[0] !== participants[1]) {
@@ -134,9 +154,10 @@ const TypingDots: React.FC<{ className?: string }> = ({ className = '' }) => (
 );
 
 const MessagesPage: React.FC = () => {
+  const location = useLocation();
   const { currentUser, token, loading: authLoading } = useAuth();
   const messageUserId = useMemo(() => currentUser?.user_id || '', [currentUser]);
-  const actorId = useMemo(() => currentUser?.user_id || currentUser?.seller_id || '', [currentUser]);
+  const actorId = useMemo(() => currentUser?.seller_id || currentUser?.user_id || '', [currentUser]);
   const actorIdentitySet = useMemo(
     () => new Set([currentUser?.user_id, currentUser?.seller_id, actorId].map((value) => normalizeIdentity(value)).filter(Boolean)),
     [actorId, currentUser]
@@ -148,6 +169,34 @@ const MessagesPage: React.FC = () => {
   const [draftMessage, setDraftMessage] = useState('');
   const [directReceiverId, setDirectReceiverId] = useState('');
   const [attachedMedia, setAttachedMedia] = useState<any>(null);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.search);
+    const queryReceiverId = (searchParams.get('receiverId') as string) || '';
+    const querySubject = (searchParams.get('subject') as string) || '';
+    const queryInquiryId = ((searchParams.get('inquiryId') || searchParams.get('id')) as string) || '';
+    const queryInquiryNumber = (searchParams.get('inquiryNumber') as string) || '';
+
+    if (queryReceiverId) {
+      setDirectReceiverId(queryReceiverId);
+      setIsMobileChatOpen(true);
+      const matched = conversations.find(
+        (c) => normalizeIdentity(c?.counterpart?.id) === normalizeIdentity(queryReceiverId)
+      );
+      if (matched) {
+        setActiveConversationId(matched.conversationId);
+      }
+    }
+
+    if (queryInquiryId || querySubject) {
+      const initialText = queryInquiryNumber
+        ? `Re: Inquiry #${queryInquiryNumber} - ${querySubject}`
+        : (querySubject ? `Re: Inquiry - ${querySubject}` : '');
+      if (initialText) {
+        setDraftMessage((prev) => (prev ? prev : initialText));
+      }
+    }
+  }, [location.search, conversations]);
 
   const [isLoadingConversations, setIsLoadingConversations] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
@@ -252,7 +301,21 @@ const MessagesPage: React.FC = () => {
     }
     try {
       const response = await getConversations({ token, userId: requestedUserId });
-      const nextConversations = Array.isArray(response?.conversations) ? response.conversations : [];
+      const rawConversations = Array.isArray(response?.conversations) ? response.conversations : [];
+      const nextConversations: any[] = [];
+      const seenCounterparts = new Set<string>();
+
+      rawConversations.forEach((conv: any) => {
+        const cId = normalizeIdentity(conv?.counterpart?.id);
+        if (cId && seenCounterparts.has(cId)) {
+          return;
+        }
+        if (cId) {
+          seenCounterparts.add(cId);
+        }
+        nextConversations.push(conv);
+      });
+
       let selectedConversationId = '';
       let didChangeSelection = false;
 
@@ -860,11 +923,17 @@ const MessagesPage: React.FC = () => {
       ? (attachedMedia!.resourceType === 'image' ? 'image' : 'file')
       : 'text';
 
+    const selfSenderId =
+      activeConversation?.participants?.find((p: string) => actorIdentitySet.has(normalizeIdentity(p))) ||
+      currentUser?.seller_id ||
+      currentUser?.user_id ||
+      actorId;
+
     const temporaryId = `temp-${Date.now()}`;
     const optimisticMessage = {
       id: temporaryId,
       conversationId: activeConversationId || 'pending',
-      senderId: actorId,
+      senderId: selfSenderId,
       receiverId,
       messageText: cleanMessage,
       messageType: derivedType,
@@ -881,13 +950,13 @@ const MessagesPage: React.FC = () => {
 
     try {
       const payload = {
-        senderId: actorId,
+        senderId: selfSenderId,
         receiverId,
         messageText: cleanMessage,
         messageType: derivedType,
         ...(hasMedia ? { media: attachedMedia } : {}),
         senderProfile: {
-          displayName: currentUser?.fullName || actorId,
+          displayName: currentUser?.fullName || selfSenderId,
           role: 'seller'
         },
         receiverProfile: {
@@ -993,9 +1062,100 @@ const MessagesPage: React.FC = () => {
   const renderMessageBody = (message: any, isMine: boolean) => {
     const hasImage = message?.media?.url && message.messageType === 'image';
     const hasFile = message?.media?.url && message.messageType === 'file';
+    const context = message?.context;
 
     return (
       <>
+        {context?.title && (
+          <div
+            className={`mb-2.5 overflow-hidden rounded-2xl border p-2.5 transition ${
+              isMine
+                ? 'border-white/25 bg-white/10 text-white shadow-inner'
+                : 'border-slate-200 bg-slate-50/90 text-slate-900 shadow-sm'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              {context.imageUrl ? (
+                <img
+                  src={context.imageUrl}
+                  alt={context.title}
+                  className="h-12 w-12 shrink-0 rounded-xl object-cover border border-black/10 shadow-xs"
+                />
+              ) : (
+                <div
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
+                    isMine ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-600'
+                  }`}
+                >
+                  {context.entityType === 'service' ? (
+                    <Sparkles size={18} />
+                  ) : context.entityType === 'inquiry' ? (
+                    <HelpCircle size={18} className="text-amber-500" />
+                  ) : (
+                    <Package size={18} />
+                  )}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                      context.entityType === 'service'
+                        ? isMine
+                          ? 'bg-purple-400/25 text-purple-200'
+                          : 'bg-purple-100 text-purple-700'
+                        : context.entityType === 'inquiry'
+                        ? isMine
+                          ? 'bg-amber-400/25 text-amber-200'
+                          : 'bg-amber-100 text-amber-800'
+                        : isMine
+                        ? 'bg-emerald-400/25 text-emerald-200'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {context.entityType === 'service'
+                      ? 'Service Inquiry'
+                      : context.entityType === 'inquiry'
+                      ? 'Customer Query'
+                      : 'Product Inquiry'}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-xs font-bold leading-tight">
+                  {context.title}
+                </p>
+                {context.subtitle && (
+                  <p
+                    className={`truncate text-[11px] font-medium ${
+                      isMine ? 'text-amber-200' : 'text-blue-600'
+                    }`}
+                  >
+                    {context.subtitle}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {context.entityId && (
+              <div className="mt-2 flex items-center justify-between border-t border-white/15 pt-1.5 dark:border-slate-200">
+                <span className="text-[10px] opacity-75">
+                  {context.entityType === 'inquiry' ? 'Ticket' : 'Item'} ID: {String(context.entityId).slice(-8)}
+                </span>
+                <Link
+                  to={context.url || (context.entityType === 'inquiry' ? `/seller/inquiries?id=${context.entityId}` : '#')}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium transition ${
+                    isMine
+                      ? 'bg-white/20 text-white hover:bg-white/30'
+                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  }`}
+                >
+                  {context.entityType === 'inquiry' ? 'View Ticket' : 'View Item'}
+                  <ExternalLink size={11} />
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
         {hasImage && (
           <img
             src={message.media.url}
@@ -1053,6 +1213,34 @@ const MessagesPage: React.FC = () => {
           { label: 'Messages' }
         ]}
       />
+
+      {/* Tri-Pillar Communication Hub Navigation Switcher */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+        <Link
+          to="/seller/messages"
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition"
+        >
+          <MessageSquare size={14} />
+          <span>Live Messages</span>
+        </Link>
+
+        <Link
+          to="/seller/notifications"
+          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+        >
+          <Bell size={14} className="text-amber-500" />
+          <span>Notifications</span>
+        </Link>
+
+        <Link
+          to="/seller/inquiries"
+          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+        >
+          <HelpCircle size={14} className="text-purple-600" />
+          <span>Customer Inquiries</span>
+        </Link>
+      </div>
+
       <div className="h-[calc(100vh-14.5rem)] min-h-[32rem] overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-blue-50 shadow-[0_24px_60px_-30px_rgba(15,23,42,0.55)] md:flex">
       <aside className={`${isMobileChatOpen ? 'hidden' : 'flex'} w-full flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur md:flex md:w-[22rem]`}>
         <div className="border-b border-slate-200/80 px-4 py-4">
@@ -1264,6 +1452,24 @@ const MessagesPage: React.FC = () => {
         </div>
 
         <footer className="space-y-3 border-t border-slate-200/80 bg-white/95 p-3 backdrop-blur md:p-4">
+          {/* Smart Quick Reply Templates */}
+          <div className="flex flex-wrap items-center gap-1.5 pb-1">
+            <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-1">
+              <Zap size={12} className="text-amber-500" />
+              Quick Reply:
+            </span>
+            {SELLER_SMART_REPLIES.map((reply) => (
+              <button
+                key={reply}
+                type="button"
+                onClick={() => setDraftMessage((prev) => (prev.trim() ? `${prev}\n${reply}` : reply))}
+                className="group inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                {reply}
+              </button>
+            ))}
+          </div>
+
           {!activeConversation?.counterpart?.id && (
             <input
               value={directReceiverId}

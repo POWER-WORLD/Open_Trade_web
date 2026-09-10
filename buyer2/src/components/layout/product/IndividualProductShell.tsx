@@ -185,9 +185,12 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     }
 
     const receiverId =
+      product.sellerId ||
       product.sellerUserId ||
+      shop?.sellerId ||
       shop?.seller?.userId ||
       shop?.seller?.user_id ||
+      product.shopId ||
       "";
 
     if (!receiverId) {
@@ -206,7 +209,20 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     });
 
     router.push(`/messages?${params.toString()}`);
-  }, [currentPriceLabel, ensureAuthenticated, product.id, product.media.thumbnail, product.name, product.sellerUserId, router, shop?.seller?.userId, shop?.seller?.user_id]);
+  }, [
+    currentPriceLabel,
+    ensureAuthenticated,
+    product.id,
+    product.media.thumbnail,
+    product.name,
+    product.sellerId,
+    product.sellerUserId,
+    product.shopId,
+    router,
+    shop?.seller?.userId,
+    shop?.seller?.user_id,
+    shop?.sellerId,
+  ]);
 
   return (
     <section className="border-y border-slate-200 bg-gradient-to-b from-slate-50 to-white">

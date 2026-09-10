@@ -177,6 +177,9 @@ router.get('/stats', requireAuth, async (req, res, next) => {
         page: '1',
         limit: '5'
       });
+      if (sellerIdentifiers.length > 0) {
+        queryParams.set('sellerIdentifiers', sellerIdentifiers.join(','));
+      }
       const url = `${buyerBackendUrl}/api/internal/orders?${queryParams.toString()}`;
       ordersDataPromise = fetch(url, {
         headers: { 'x-internal-service-key': getInternalKey() }

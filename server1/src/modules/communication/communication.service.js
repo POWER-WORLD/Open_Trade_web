@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { BuyerMessage, Conversation, CustomerInquiry, Notification } from './communication.model.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { urlsConfig } from '../../config/urls.config.js';
+import { authConfig } from '../../config/auth.config.js';
 
 const ALLOWED_MESSAGE_TYPES = new Set(['text', 'image', 'file', 'system']);
 const ALLOWED_INQUIRY_STATUSES = new Set(['open', 'in_progress', 'resolved', 'closed']);
@@ -203,14 +205,67 @@ const buildMessagePreview = ({ messageType, messageText, media }) => {
   return '[Message]';
 };
 
+const sanitizeContextPayload = (context) => {
+  if (!context || typeof context !== 'object' || Array.isArray(context)) {
+    return null;
+  }
+
+  const entityType = normalizeText(context.entityType).toLowerCase() || 'generic';
+  const entityId = normalizeText(context.entityId).slice(0, 180);
+  const title = normalizeText(context.title).slice(0, 220);
+  const subtitle = normalizeText(context.subtitle).slice(0, 500);
+  const imageUrl = normalizeText(context.imageUrl).slice(0, 2000);
+  const url = normalizeText(context.url).slice(0, 2000);
+
+  if (!entityId && !title) {
+    return null;
+  }
+
+  return {
+    entityType: ['product', 'service', 'shop', 'provider', 'generic'].includes(entityType)
+      ? entityType
+      : 'generic',
+    entityId,
+    title,
+    subtitle,
+    imageUrl,
+    url
+  };
+};
+
+const dispatchMessageSyncToBuyer = async (payload) => {
+  const buyerBackendUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
+  const url = `${buyerBackendUrl}/api/internal/messages/sync`;
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': internalKey
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      console.warn(`[Message Sync -> Buyer] Warning: Sync failed (${response.status}): ${errText}`);
+    }
+  } catch (error) {
+    console.warn(`[Message Sync -> Buyer] Sync to buyer backend failed: ${error?.message || error}`);
+  }
+};
+
 const mapMessageItem = (message) => ({
   id: String(message._id),
   conversationId: String(message.conversationId),
   senderId: message.senderId,
   receiverId: message.receiverId,
+  clientMessageId: message.clientMessageId || null,
   messageText: message.messageText,
   messageType: message.messageType,
   media: message.media || null,
+  context: message.context || null,
   isRead: Boolean(message.isRead),
   createdAt: message.createdAt,
   updatedAt: message.updatedAt
@@ -240,7 +295,10 @@ const mapInquiryItem = (inquiry) => ({
   message: inquiry.message,
   status: inquiry.status,
   priority: inquiry.priority,
+  targetType: inquiry.targetType || 'generic',
+  targetId: inquiry.targetId || '',
   isReadBySeller: Boolean(inquiry.isReadBySeller),
+  isReadByCustomer: Boolean(inquiry.isReadByCustomer),
   customerProfile: inquiry.customerProfile || {},
   sellerProfile: inquiry.sellerProfile || {},
   replies: Array.isArray(inquiry.replies) ? inquiry.replies : [],
@@ -384,10 +442,13 @@ export class CommunicationService {
       { $sort: { createdAt: -1 } },
       {
         $group: {
-          _id: '$participantsKey',
+          _id: '$counterpartId',
           counterpartId: { $first: '$counterpartId' },
           participants: { $first: '$participants' },
           conversationId: { $first: '$conversationId' },
+          allConversationIds: { $addToSet: '$conversationId' },
+          participantsKey: { $first: '$participantsKey' },
+          allParticipantsKeys: { $addToSet: '$participantsKey' },
           lastMessageText: { $first: '$messageText' },
           lastMessageType: { $first: '$messageType' },
           lastMediaOriginalName: { $first: '$media.originalName' },
@@ -406,41 +467,81 @@ export class CommunicationService {
       return { conversations: [] };
     }
 
-    const participantKeys = messageDerivedConversations
-      .map((item) => normalizeText(item._id))
+    const allKeys = Array.from(
+      new Set(
+        messageDerivedConversations.flatMap((item) =>
+          Array.isArray(item.allParticipantsKeys) ? item.allParticipantsKeys : [item.participantsKey]
+        )
+      )
+    ).filter(Boolean);
+
+    const counterpartIds = messageDerivedConversations
+      .map((item) => normalizeIdentity(item.counterpartId))
       .filter(Boolean);
 
     const conversationDocs = await Conversation.find({
-      participantsKey: { $in: participantKeys }
-    }).lean();
+      $or: [
+        { participantsKey: { $in: allKeys } },
+        { participants: { $in: counterpartIds } }
+      ]
+    }).sort({ updatedAt: -1, createdAt: -1 }).lean();
 
-    const conversationByParticipantsKey = new Map(
-      conversationDocs.map((conversation) => [normalizeText(conversation.participantsKey), conversation])
-    );
+    const conversations = [];
 
-    const conversations = messageDerivedConversations.map((item) => {
-      const participantsKey = normalizeText(item._id);
-      const participants = Array.isArray(item.participants)
-        ? item.participants.map((participant) => normalizeIdentity(participant)).filter(Boolean)
-        : participantsKey.split('::').map((participant) => normalizeIdentity(participant)).filter(Boolean);
+    for (const item of messageDerivedConversations) {
+      const counterpartId = normalizeIdentity(item.counterpartId);
+      const allItemKeys = new Set(
+        (Array.isArray(item.allParticipantsKeys) ? item.allParticipantsKeys : [item.participantsKey]).map(normalizeIdentity)
+      );
 
-      const conversationDoc = conversationByParticipantsKey.get(participantsKey);
-      const participantProfiles = normalizeProfilesMap(conversationDoc?.participantProfiles);
-      const counterpartId =
-        participants.find((participant) => !identitySet.has(normalizeIdentity(participant))) ||
-        normalizeIdentity(item.counterpartId);
+      // Find all conversation documents matching this counterpart
+      const matchedConvs = conversationDocs.filter((c) => {
+        const cKey = normalizeIdentity(c.participantsKey);
+        const cHasCounterpart = Array.isArray(c.participants) && c.participants.map(normalizeIdentity).includes(counterpartId);
+        return allItemKeys.has(cKey) || cHasCounterpart;
+      });
 
-      const fallbackConversationId = item.conversationId
+      let primaryConvDoc = matchedConvs[0] || null;
+
+      // If duplicate conversation records exist for the same customer, consolidate them
+      if (matchedConvs.length > 1) {
+        primaryConvDoc = matchedConvs[0];
+        const duplicateIds = matchedConvs.slice(1).map((c) => c._id);
+
+        // Re-parent messages to primary conversation and delete duplicates
+        BuyerMessage.updateMany(
+          { conversationId: { $in: duplicateIds } },
+          { $set: { conversationId: primaryConvDoc._id } }
+        ).catch(() => {});
+
+        Conversation.deleteMany({ _id: { $in: duplicateIds } }).catch(() => {});
+      }
+
+      // Merge participant profiles across all matched conversation docs
+      const mergedProfiles = {};
+      matchedConvs.forEach((c) => {
+        Object.assign(mergedProfiles, normalizeProfilesMap(c?.participantProfiles));
+      });
+
+      const participants = Array.isArray(primaryConvDoc?.participants)
+        ? primaryConvDoc.participants.map(normalizeIdentity).filter(Boolean)
+        : Array.isArray(item.participants)
+        ? item.participants.map(normalizeIdentity).filter(Boolean)
+        : [authContext.sellerId || authContext.userId || identityIds[0], counterpartId].filter(Boolean);
+
+      const fallbackConversationId = primaryConvDoc?._id
+        ? String(primaryConvDoc._id)
+        : item.conversationId
         ? String(item.conversationId)
-        : buildPairConversationId(participantsKey);
+        : buildPairConversationId(item.participantsKey || `${participants[0]}::${participants[1]}`);
 
-      return {
-        conversationId: normalizeText(conversationDoc?._id || fallbackConversationId),
+      conversations.push({
+        conversationId: normalizeText(primaryConvDoc?._id || fallbackConversationId),
         participants,
-        participantProfiles,
+        participantProfiles: mergedProfiles,
         counterpart: {
           id: counterpartId,
-          ...(participantProfiles[counterpartId] || {})
+          ...(mergedProfiles[counterpartId] || {})
         },
         lastMessage: buildMessagePreview({
           messageType: normalizeText(item.lastMessageType).toLowerCase() || 'text',
@@ -451,8 +552,8 @@ export class CommunicationService {
         }),
         lastMessageAt: item.lastMessageAt,
         unreadCount: Number(item.unreadCount) || 0
-      };
-    });
+      });
+    }
 
     return { conversations };
   }
@@ -480,7 +581,41 @@ export class CommunicationService {
           throw new AppError(403, 'You are not a participant in this conversation');
         }
 
-        messageQuery = { conversationId: conversation._id };
+        const counterpartId = conversation.participants.find((participant) =>
+          !identitySet.has(normalizeIdentity(participant))
+        );
+
+        if (counterpartId) {
+          messageQuery = {
+            $or: [
+              { senderId: { $in: identityIds }, receiverId: counterpartId },
+              { senderId: counterpartId, receiverId: { $in: identityIds } },
+              { conversationId: conversation._id }
+            ]
+          };
+
+          // Re-parent split messages to this canonical conversation
+          BuyerMessage.updateMany(
+            {
+              $or: [
+                { senderId: { $in: identityIds }, receiverId: counterpartId },
+                { senderId: counterpartId, receiverId: { $in: identityIds } }
+              ],
+              conversationId: { $ne: conversation._id }
+            },
+            { $set: { conversationId: conversation._id } }
+          ).catch(() => {});
+
+          // Clean up duplicate conversation documents for the same counterpart
+          Conversation.deleteMany({
+            _id: { $ne: conversation._id },
+            participants: counterpartId,
+            $or: [{ participants: { $in: identityIds } }]
+          }).catch(() => {});
+        } else {
+          messageQuery = { conversationId: conversation._id };
+        }
+
         conversationResponse = mapConversationSummary({
           conversation,
           requesterId: authContext.actorId,
@@ -508,13 +643,26 @@ export class CommunicationService {
           throw new AppError(403, 'You are not a participant in this conversation');
         }
 
-        messageQuery = { conversationId: conversationIdObject };
+        const counterpartId = participants.find((participant) => !identitySet.has(normalizeText(participant))) || '';
+
+        if (counterpartId) {
+          messageQuery = {
+            $or: [
+              { senderId: { $in: identityIds }, receiverId: counterpartId },
+              { senderId: counterpartId, receiverId: { $in: identityIds } },
+              { conversationId: conversationIdObject }
+            ]
+          };
+        } else {
+          messageQuery = { conversationId: conversationIdObject };
+        }
+
         conversationResponse = {
           conversationId: normalizedConversationId,
           participants,
           participantProfiles: {},
           counterpart: {
-            id: participants.find((participant) => !identitySet.has(normalizeText(participant))) || ''
+            id: counterpartId
           },
           lastMessage: normalizeText(latestMessage.messageText),
           lastMessageAt: latestMessage.createdAt,
@@ -529,14 +677,29 @@ export class CommunicationService {
         throw new AppError(403, 'You are not a participant in this conversation');
       }
 
-      const conversation = await Conversation.findOne({ participantsKey: pairInfo.participantsKey }).lean();
+      const counterpartId = pairInfo.participants.find((participant) => !identitySet.has(normalizeIdentity(participant))) || '';
 
-      messageQuery = {
+      const conversation = await Conversation.findOne({
         $or: [
-          { senderId: pairInfo.participants[0], receiverId: pairInfo.participants[1] },
-          { senderId: pairInfo.participants[1], receiverId: pairInfo.participants[0] }
+          { participantsKey: pairInfo.participantsKey },
+          ...(counterpartId ? [{ participants: counterpartId, $or: [{ participants: { $in: identityIds } }] }] : [])
         ]
-      };
+      }).lean();
+
+      messageQuery = counterpartId
+        ? {
+            $or: [
+              { senderId: { $in: identityIds }, receiverId: counterpartId },
+              { senderId: counterpartId, receiverId: { $in: identityIds } },
+              ...(conversation ? [{ conversationId: conversation._id }] : [])
+            ]
+          }
+        : {
+            $or: [
+              { senderId: pairInfo.participants[0], receiverId: pairInfo.participants[1] },
+              { senderId: pairInfo.participants[1], receiverId: pairInfo.participants[0] }
+            ]
+          };
 
       conversationResponse = conversation
         ? mapConversationSummary({
@@ -551,7 +714,7 @@ export class CommunicationService {
             participants: pairInfo.participants,
             participantProfiles: {},
             counterpart: {
-              id: pairInfo.participants.find((participant) => !identitySet.has(normalizeIdentity(participant))) || ''
+              id: counterpartId
             },
             lastMessage: '',
             lastMessageAt: null,
@@ -600,6 +763,8 @@ export class CommunicationService {
     const messageText = normalizeText(payload.messageText);
     const messageType = normalizeText(payload.messageType || 'text').toLowerCase();
     const media = sanitizeMediaPayload(payload.media);
+    const context = sanitizeContextPayload(payload.context);
+    const clientMessageId = normalizeText(payload.clientMessageId);
 
     if (!senderId || !receiverId) {
       throw new AppError(400, 'senderId and receiverId are required');
@@ -621,8 +786,8 @@ export class CommunicationService {
       throw new AppError(400, 'messageType must be one of text, image, file, system');
     }
 
-    if (!messageText && !media?.url) {
-      throw new AppError(400, 'messageText or media is required');
+    if (!messageText && !media?.url && !context?.title) {
+      throw new AppError(400, 'messageText, media, or product context is required');
     }
 
     if ((messageType === 'image' || messageType === 'file') && !media?.url) {
@@ -639,18 +804,63 @@ export class CommunicationService {
     let conversation = await Conversation.findOne({ participantsKey });
 
     if (!conversation) {
+      // Check if conversation already exists between this receiver and any of the seller's identities
+      conversation = await Conversation.findOne({
+        participants: receiverId,
+        $or: [
+          { participants: { $in: Array.from(authContext.actorIds) } },
+          {
+            participantsKey: {
+              $in: Array.from(authContext.actorIds)
+                .map((id) => buildParticipantsKeyFromPair(id, receiverId))
+                .filter(Boolean)
+            }
+          }
+        ]
+      });
+    }
+
+    // Determine canonical senderId (preserve established conversation seller participant if possible)
+    const establishedSellerParticipant = conversation?.participants?.find((p) =>
+      authContext.actorIds.has(normalizeIdentity(p))
+    );
+    const canonicalSenderId = establishedSellerParticipant || authContext.sellerId || authContext.userId || senderId;
+
+    if (!conversation) {
+      const canonicalParticipants = [canonicalSenderId, receiverId].sort();
+      const canonicalKey = buildParticipantsKeyFromPair(canonicalSenderId, receiverId) || participantsKey;
+
       conversation = await Conversation.create({
-        participants,
-        participantsKey,
+        participants: canonicalParticipants,
+        participantsKey: canonicalKey,
         participantProfiles: {},
-        lastMessage: messageText,
+        lastMessage: messageText || (context?.title ? `[Inquiry: ${context.title}]` : ''),
         lastMessageAt: now
       });
     }
 
+    if (clientMessageId) {
+      const existingMessage = await BuyerMessage.findOne({
+        conversationId: conversation._id,
+        $or: [{ senderId: canonicalSenderId }, { senderId }],
+        clientMessageId
+      });
+      if (existingMessage) {
+        return {
+          message: 'Message sent successfully',
+          conversation: mapConversationSummary({
+            conversation: conversation.toObject ? conversation.toObject() : conversation,
+            requesterId: canonicalSenderId,
+            unreadCount: 0
+          }),
+          messageItem: mapMessageItem(existingMessage)
+        };
+      }
+    }
+
     conversation.lastMessage = buildMessagePreview({
       messageType,
-      messageText,
+      messageText: messageText || (context?.title ? `[Inquiry: ${context.title}]` : ''),
       media
     });
     conversation.lastMessageAt = now;
@@ -661,7 +871,10 @@ export class CommunicationService {
     const nextParticipantProfiles = normalizeProfilesMap(conversation.participantProfiles);
 
     if (senderProfile) {
-      nextParticipantProfiles[senderId] = senderProfile;
+      nextParticipantProfiles[canonicalSenderId] = senderProfile;
+      if (senderId !== canonicalSenderId) {
+        nextParticipantProfiles[senderId] = senderProfile;
+      }
     }
 
     if (receiverProfile) {
@@ -674,23 +887,25 @@ export class CommunicationService {
 
     const message = await BuyerMessage.create({
       conversationId: conversation._id,
-      senderId,
+      senderId: canonicalSenderId,
       receiverId,
+      clientMessageId: clientMessageId || undefined,
       messageText,
       messageType,
       media: media || undefined,
+      context: context || undefined,
       isRead: false
     });
 
     await Notification.create({
       recipientId: receiverId,
-      actorId: senderId,
+      actorId: canonicalSenderId,
       type: 'message',
       title: 'New message',
       body: buildNotificationBodyPreview(
         buildMessagePreview({
           messageType,
-          messageText,
+          messageText: messageText || (context?.title ? `Inquiry: ${context.title}` : ''),
           media
         })
       ),
@@ -702,14 +917,23 @@ export class CommunicationService {
       }
     });
 
+    const conversationSummary = mapConversationSummary({
+      conversation: conversation.toObject(),
+      requesterId: canonicalSenderId,
+      unreadCount: 0
+    });
+    const messageRecord = mapMessageItem(message);
+
+    void dispatchMessageSyncToBuyer({
+      event: 'message:created',
+      message: messageRecord,
+      conversation: conversationSummary
+    });
+
     return {
       message: 'Message sent successfully',
-      conversation: mapConversationSummary({
-        conversation: conversation.toObject(),
-        requesterId: senderId,
-        unreadCount: 0
-      }),
-      messageItem: mapMessageItem(message)
+      conversation: conversationSummary,
+      messageItem: messageRecord
     };
   }
 
@@ -811,6 +1035,12 @@ export class CommunicationService {
         }
       );
     }
+
+    void dispatchMessageSyncToBuyer({
+      event: 'message:read',
+      conversationId: normalizedConversationId,
+      readerId: authContext.actorId
+    });
 
     return {
       message: 'Conversation marked as read',
@@ -1119,11 +1349,14 @@ export class CommunicationService {
       customerId,
       sellerId,
       shopId: normalizeText(payload.shopId || authContext.shopId),
+      targetType: normalizeText(payload.targetType || 'generic'),
+      targetId: normalizeText(payload.targetId || ''),
       subject,
       message,
       status,
       priority,
       isReadBySeller: false,
+      isReadByCustomer: true,
       customerProfile: sanitizeParticipantProfile(payload.customerProfile, 'customer') || { role: 'customer' },
       sellerProfile: sanitizeParticipantProfile(payload.sellerProfile, 'seller') || { role: 'seller' },
       replies: [],
@@ -1146,9 +1379,15 @@ export class CommunicationService {
       }
     });
 
+    const mappedInquiry = mapInquiryItem(inquiry);
+    dispatchMessageSyncToBuyer({
+      event: 'inquiry:created',
+      inquiry: mappedInquiry
+    });
+
     return {
       message: 'Inquiry created successfully',
-      inquiry: mapInquiryItem(inquiry)
+      inquiry: mappedInquiry
     };
   }
 
@@ -1223,9 +1462,22 @@ export class CommunicationService {
       }
     });
 
+    const mappedInquiry = mapInquiryItem(inquiry);
+    dispatchMessageSyncToBuyer({
+      event: 'inquiry:replied',
+      inquiryId: String(inquiry._id),
+      reply: {
+        senderId: authContext.actorId,
+        senderRole: isSeller ? 'seller' : 'customer',
+        message,
+        createdAt: new Date().toISOString()
+      },
+      status: inquiry.status
+    });
+
     return {
       message: 'Inquiry reply sent successfully',
-      inquiry: mapInquiryItem(inquiry)
+      inquiry: mappedInquiry
     };
   }
 
@@ -1258,9 +1510,30 @@ export class CommunicationService {
 
     await inquiry.save();
 
+    await Notification.create({
+      recipientId: inquiry.customerId,
+      actorId: authContext.actorId,
+      type: 'inquiry',
+      title: 'Inquiry status updated',
+      body: `Your inquiry "${inquiry.subject}" status is now ${nextStatus.replace('_', ' ')}.`,
+      entityType: 'inquiry',
+      entityId: String(inquiry._id),
+      metadata: {
+        inquiryId: String(inquiry._id),
+        status: nextStatus
+      }
+    });
+
+    const mappedInquiry = mapInquiryItem(inquiry);
+    dispatchMessageSyncToBuyer({
+      event: 'inquiry:status_updated',
+      inquiryId: String(inquiry._id),
+      status: nextStatus
+    });
+
     return {
       message: 'Inquiry status updated successfully',
-      inquiry: mapInquiryItem(inquiry)
+      inquiry: mappedInquiry
     };
   }
 

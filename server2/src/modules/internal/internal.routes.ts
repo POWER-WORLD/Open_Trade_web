@@ -14,6 +14,7 @@ import {
   getInternalCmsPagesController,
   getInternalCmsPageController,
   putInternalCmsPageController,
+  postInternalMessageSyncController,
 } from './internal.controller';
 
 export const internalRouter = Router();
@@ -80,5 +81,8 @@ internalRouter.get('/financials', getInternalFinancialsController);
 internalRouter.get('/cms/pages', getInternalCmsPagesController);
 internalRouter.get('/cms/pages/:key', getInternalCmsPageController);
 internalRouter.put('/cms/pages/:key', putInternalCmsPageController);
+
+// Messages internal sync endpoint
+internalRouter.post('/messages/sync', postInternalMessageSyncController);
 
 

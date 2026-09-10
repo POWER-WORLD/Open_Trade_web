@@ -2,6 +2,9 @@ import type { NextFunction, Request, Response } from 'express';
 import { prisma, withPrismaRetry } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { sendSuccess } from '../../utils/response';
+import { BuyerMessageModel, ConversationModel, CustomerInquiryModel, NotificationModel } from '../messages/messages.model';
+import { emitMessagesNew, emitMessagesRead } from '../messages/messages.socket';
+import { buildParticipantsKey, getSellerIdentityAliases } from '../messages/messages.service';
 
 const normalizeStatus = (value: any) => String(value || '').trim().toLowerCase();
 
@@ -38,12 +41,20 @@ export async function getInternalOrdersController(
     const orders = await withPrismaRetry(() =>
       prisma.order.findMany({
         where: {
-          sellerId: {
-            in: sellerIdentifiers,
-          },
+          OR: [
+            { sellerId: { in: sellerIdentifiers } },
+            { shopId: { in: sellerIdentifiers } },
+          ],
         },
         include: {
           items: true,
+          buyer: {
+            select: {
+              fullName: true,
+              email: true,
+              phone: true,
+            },
+          },
         },
         orderBy: {
           createdAt: 'desc',
@@ -96,15 +107,25 @@ export async function getInternalOrdersController(
       delayed_delivery_count: delayedDeliveryCount,
     };
 
-    let filteredOrders = orders.map((o) => ({
-      ...o,
-      totalAmount: Number(o.totalAmount),
-      items: o.items.map((i) => ({
-        ...i,
-        price: Number(i.price),
-        totalPrice: Number(i.totalPrice),
-      })),
-    }));
+    let filteredOrders = orders.map((o: any) => {
+      const addr = (o.address && typeof o.address === 'object' ? o.address : {}) as Record<string, unknown>;
+      const buyerName = o.buyer?.fullName || addr.full_name || addr.fullName || 'Anonymous buyer';
+      const buyerEmail = o.buyer?.email || '';
+      const buyerPhone = o.buyer?.phone || addr.phone || '';
+
+      return {
+        ...o,
+        buyerName,
+        buyerEmail,
+        buyerPhone,
+        totalAmount: Number(o.totalAmount),
+        items: o.items.map((i: any) => ({
+          ...i,
+          price: Number(i.price),
+          totalPrice: Number(i.totalPrice),
+        })),
+      };
+    });
 
     if (status && status !== 'all') {
       filteredOrders = filteredOrders.filter(
@@ -290,6 +311,13 @@ export async function getInternalOrderByIdController(
       where: { orderId },
       include: {
         items: true,
+        buyer: {
+          select: {
+            fullName: true,
+            email: true,
+            phone: true,
+          },
+        },
       },
     });
 
@@ -297,8 +325,16 @@ export async function getInternalOrderByIdController(
       throw new AppError(404, 'Order not found.');
     }
 
+    const addr = (order.address && typeof order.address === 'object' ? order.address : {}) as Record<string, unknown>;
+    const buyerName = order.buyer?.fullName || addr.full_name || addr.fullName || 'Anonymous buyer';
+    const buyerEmail = order.buyer?.email || '';
+    const buyerPhone = order.buyer?.phone || addr.phone || '';
+
     const orderData = {
       ...order,
+      buyerName,
+      buyerEmail,
+      buyerPhone,
       totalAmount: Number(order.totalAmount),
       items: order.items.map((i) => ({
         ...i,
@@ -322,7 +358,7 @@ export async function patchInternalOrderStatusController(
 ): Promise<void> {
   try {
     const orderId = String(req.params.orderId);
-    const { status } = req.body;
+    const { status, deliveryStatus, paymentStatus } = req.body;
 
     const order = await prisma.order.findUnique({
       where: { orderId },
@@ -332,15 +368,67 @@ export async function patchInternalOrderStatusController(
       throw new AppError(404, 'Order not found.');
     }
 
+    const normalizedStatus = String(status || '').trim().toLowerCase();
+    const updateData: Record<string, any> = {
+      updatedAt: new Date(),
+    };
+
+    if (normalizedStatus) {
+      updateData.status = normalizedStatus;
+
+      // Smart synchronization of delivery status based on order status progression:
+      if (normalizedStatus === 'shipped') {
+        updateData.deliveryStatus = deliveryStatus || (order.deliveryStatus === 'pending' ? 'in_transit' : order.deliveryStatus);
+      } else if (normalizedStatus === 'out_for_delivery') {
+        updateData.deliveryStatus = deliveryStatus || 'near_destination';
+      } else if (normalizedStatus === 'delivered') {
+        updateData.deliveryStatus = 'delivered';
+        // When delivered, if payment is COD and still pending, mark as paid!
+        if (order.paymentMethod === 'cod' && order.paymentStatus !== 'paid') {
+          updateData.paymentStatus = 'paid';
+        }
+      } else if (normalizedStatus === 'cancelled') {
+        updateData.deliveryStatus = 'failed';
+        if (order.paymentStatus === 'paid') {
+          updateData.paymentStatus = 'refunded';
+        }
+      } else if (normalizedStatus === 'returned' || normalizedStatus === 'refunded') {
+        updateData.paymentStatus = 'refunded';
+      }
+    }
+
+    if (deliveryStatus && !updateData.deliveryStatus) {
+      updateData.deliveryStatus = String(deliveryStatus).trim().toLowerCase();
+    }
+    if (paymentStatus && !updateData.paymentStatus) {
+      updateData.paymentStatus = String(paymentStatus).trim().toLowerCase();
+    }
+
     const updated = await prisma.order.update({
       where: { orderId },
-      data: { status, updatedAt: new Date() },
+      data: updateData,
+      include: {
+        items: true,
+        buyer: {
+          select: { fullName: true, email: true, phone: true },
+        },
+      },
     });
+
+    const addr = (updated.address && typeof updated.address === 'object' ? updated.address : {}) as Record<string, unknown>;
 
     sendSuccess(res, 200, 'Order status updated.', {
       order: {
         ...updated,
+        buyerName: updated.buyer?.fullName || addr.full_name || addr.fullName || 'Anonymous buyer',
+        buyerEmail: updated.buyer?.email || '',
+        buyerPhone: updated.buyer?.phone || addr.phone || '',
         totalAmount: Number(updated.totalAmount),
+        items: updated.items.map((i) => ({
+          ...i,
+          price: Number(i.price),
+          totalPrice: Number(i.totalPrice),
+        })),
       },
     });
   } catch (error) {
@@ -691,6 +779,221 @@ export async function putInternalCmsPageController(
       create: { key, title, content },
     });
     sendSuccess(res, 200, 'CMS page upserted successfully.', { page });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function postInternalMessageSyncController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { event, message, conversation, conversationId, readerId } = req.body;
+    if (!event) {
+      throw new AppError(400, 'event is required.');
+    }
+
+    if (event === 'message:created' && message) {
+      const senderId = String(message.senderId || '').trim().toUpperCase();
+      const receiverId = String(message.receiverId || '').trim().toUpperCase();
+      const participants = [senderId, receiverId].filter(Boolean).sort();
+      const participantsKey = participants.join('::');
+
+      // The sender is the seller replying to buyer (or vice versa)
+      const sellerAliases = await getSellerIdentityAliases(senderId);
+
+      let convDoc = await ConversationModel.findOne({
+        $or: [
+          { participantsKey },
+          {
+            participants: receiverId,
+            $or: [
+              { participants: { $in: sellerAliases } },
+              {
+                participantsKey: {
+                  $in: sellerAliases.map((alias) => buildParticipantsKey(receiverId, alias)),
+                },
+              },
+            ],
+          },
+        ],
+      });
+
+      if (!convDoc) {
+        convDoc = await ConversationModel.create({
+          participants,
+          participantsKey,
+          participantProfiles: new Map(),
+          participantSettings: new Map(),
+          lastMessage: message.messageText || (message.context?.title ? `[Inquiry: ${message.context.title}]` : ''),
+          lastMessageType: message.messageType || 'text',
+          lastMessageSenderId: senderId,
+          lastMessageAt: message.createdAt ? new Date(message.createdAt) : new Date(),
+        });
+      } else {
+        convDoc.lastMessage = message.messageText || convDoc.lastMessage;
+        convDoc.lastMessageType = message.messageType || convDoc.lastMessageType;
+        convDoc.lastMessageSenderId = senderId;
+        convDoc.lastMessageAt = message.createdAt ? new Date(message.createdAt) : new Date();
+        await convDoc.save();
+      }
+
+      const clientMessageId = message.clientMessageId ? String(message.clientMessageId).trim() : null;
+      let existing = null;
+      if (clientMessageId && convDoc) {
+        existing = await BuyerMessageModel.findOne({
+          conversationId: convDoc._id,
+          senderId,
+          clientMessageId,
+        });
+      }
+
+      let savedMsg = existing;
+      if (!savedMsg && convDoc) {
+        savedMsg = await BuyerMessageModel.create({
+          conversationId: convDoc._id,
+          senderId,
+          receiverId,
+          clientMessageId: clientMessageId || null,
+          messageText: message.messageText || '',
+          messageType: message.messageType || 'text',
+          media: message.media || null,
+          context: message.context || null,
+          isRead: Boolean(message.isRead),
+          deliveryStatus: message.deliveryStatus || 'delivered',
+          createdAt: message.createdAt ? new Date(message.createdAt) : new Date(),
+          updatedAt: message.updatedAt ? new Date(message.updatedAt) : new Date(),
+        });
+      }
+
+      const messageItem = {
+        id: (savedMsg?._id?.toString()) || String(message.id),
+        conversationId: (convDoc?._id?.toString()) || String(message.conversationId),
+        senderId,
+        receiverId,
+        clientMessageId,
+        messageText: message.messageText || '',
+        messageType: message.messageType || 'text',
+        media: message.media || null,
+        context: message.context || null,
+        isRead: Boolean(message.isRead),
+        deliveryStatus: message.deliveryStatus || 'delivered',
+        deliveredAt: new Date().toISOString(),
+        seenAt: null,
+        createdAt: savedMsg?.createdAt ? savedMsg.createdAt.toISOString() : (message.createdAt || new Date().toISOString()),
+        updatedAt: savedMsg?.updatedAt ? savedMsg.updatedAt.toISOString() : (message.updatedAt || new Date().toISOString()),
+      };
+
+      const conversationSummary = {
+        id: convDoc._id.toString(),
+        participants: convDoc.participants,
+        participantsKey: convDoc.participantsKey,
+        counterpartId: senderId,
+        counterpartProfile: {},
+        preferences: { pinned: false, muted: false, archived: false, lastReadAt: null },
+        lastMessage: convDoc.lastMessage,
+        lastMessageType: convDoc.lastMessageType || 'text',
+        lastMessageSenderId: convDoc.lastMessageSenderId || senderId,
+        lastMessageAt: convDoc.lastMessageAt ? convDoc.lastMessageAt.toISOString() : new Date().toISOString(),
+        unreadCount: 1,
+      };
+
+      emitMessagesNew({
+        participantIds: Array.from(new Set([...participants, ...convDoc.participants])),
+        conversation: conversationSummary,
+        message: messageItem,
+      });
+
+      sendSuccess(res, 200, 'Message synced to buyer backend.', { ok: true });
+      return;
+    }
+
+    if (event === 'message:read') {
+      const convId = String(conversationId || '').trim();
+      const reader = String(readerId || '').trim().toUpperCase();
+
+      if (convId) {
+        await BuyerMessageModel.updateMany(
+          { receiverId: reader, isRead: false },
+          { $set: { isRead: true, deliveryStatus: 'seen', seenAt: new Date(), updatedAt: new Date() } }
+        );
+      }
+
+      emitMessagesRead({
+        conversationId: convId,
+        participantIds: [reader],
+        readerId: reader,
+        updatedCount: 1,
+        updatedAt: new Date().toISOString(),
+      });
+
+      sendSuccess(res, 200, 'Read receipt synced to buyer backend.', { ok: true });
+      return;
+    }
+
+    if (event === 'inquiry:replied' && req.body.inquiryId && req.body.reply) {
+      const { inquiryId, reply, status } = req.body;
+      const inq = await CustomerInquiryModel.findById(inquiryId);
+      if (inq) {
+        inq.replies.push({
+          senderId: String(reply.senderId || '').trim().toUpperCase(),
+          senderRole: reply.senderRole || 'seller',
+          message: String(reply.message || ''),
+          createdAt: reply.createdAt ? new Date(reply.createdAt) : new Date(),
+        });
+        if (reply.senderRole === 'seller') {
+          inq.isReadByCustomer = false;
+        }
+        if (status) {
+          inq.status = status;
+        }
+        inq.lastMessageAt = new Date();
+        await inq.save();
+
+        if (reply.senderRole === 'seller') {
+          await NotificationModel.create({
+            recipientId: inq.customerId,
+            actorId: reply.senderId,
+            type: 'inquiry_reply',
+            title: 'New reply from seller',
+            body: reply.message || 'Seller replied to your inquiry',
+            entityType: 'inquiry',
+            entityId: inq._id.toString(),
+            metadata: { inquiryId: inq._id.toString() },
+          });
+        }
+      }
+      sendSuccess(res, 200, 'Inquiry reply synced to buyer backend.', { ok: true });
+      return;
+    }
+
+    if (event === 'inquiry:status_updated' && req.body.inquiryId && req.body.status) {
+      const { inquiryId, status } = req.body;
+      const inq = await CustomerInquiryModel.findById(inquiryId);
+      if (inq) {
+        inq.status = status;
+        inq.isReadByCustomer = false;
+        inq.lastMessageAt = new Date();
+        await inq.save();
+
+        await NotificationModel.create({
+          recipientId: inq.customerId,
+          actorId: inq.sellerId,
+          type: 'inquiry_status',
+          title: 'Inquiry status updated',
+          body: `Your inquiry "${inq.subject}" status is now ${status.replace('_', ' ')}.`,
+          entityType: 'inquiry',
+          entityId: inq._id.toString(),
+          metadata: { inquiryId: inq._id.toString(), status },
+        });
+      }
+      sendSuccess(res, 200, 'Inquiry status synced to buyer backend.', { ok: true });
+      return;
+    }
+
+    sendSuccess(res, 200, 'Ignored sync event.', { event });
   } catch (error) {
     next(error);
   }

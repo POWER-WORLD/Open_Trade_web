@@ -161,6 +161,7 @@ function App() {
           
           {/* Communication */}
           <Route path="/seller/messages" element={<ProtectedRoute><SellerLayout><MessagesPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/communication" element={<Navigate to="/seller/messages" replace />} />
           <Route path="/seller/notifications" element={<ProtectedRoute><SellerLayout><NotificationsPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/inquiries" element={<ProtectedRoute><SellerLayout><InquiriesPage /></SellerLayout></ProtectedRoute>} />
           

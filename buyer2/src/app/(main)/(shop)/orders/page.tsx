@@ -86,18 +86,38 @@ type ReviewEligibility = {
 };
 
 type ActiveTab = "orders" | "bookings";
-type StatusFilter = "all" | "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
+type StatusFilter = "all" | "active" | "in_transit" | "delivered" | "cancelled";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered"];
-
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: string }> = {
-  pending:   { label: "Pending",   color: "text-amber-700",   bg: "bg-amber-100 border-amber-200",   icon: "fa-solid fa-clock" },
-  confirmed: { label: "Confirmed", color: "text-blue-700",    bg: "bg-blue-100 border-blue-200",     icon: "fa-solid fa-circle-check" },
-  shipped:   { label: "Shipped",   color: "text-violet-700",  bg: "bg-violet-100 border-violet-200", icon: "fa-solid fa-truck-fast" },
-  delivered: { label: "Delivered", color: "text-emerald-700", bg: "bg-emerald-100 border-emerald-200", icon: "fa-solid fa-box-open" },
-  cancelled: { label: "Cancelled", color: "text-rose-700",    bg: "bg-rose-100 border-rose-200",     icon: "fa-solid fa-xmark-circle" },
+const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: string; description: string }> = {
+  pending:          { label: "Order Placed",      color: "text-amber-700",   bg: "bg-amber-50 border-amber-200",     icon: "fa-solid fa-clock",              description: "Your order has been received and is waiting for seller confirmation." },
+  confirmed:        { label: "Confirmed",         color: "text-blue-700",    bg: "bg-blue-50 border-blue-200",       icon: "fa-solid fa-circle-check",       description: "Seller has confirmed your order." },
+  processing:       { label: "Processing",        color: "text-indigo-700",  bg: "bg-indigo-50 border-indigo-200",   icon: "fa-solid fa-gears",              description: "Items are being picked and prepared in the warehouse." },
+  packed:           { label: "Packed",            color: "text-violet-700",  bg: "bg-violet-50 border-violet-200",   icon: "fa-solid fa-box",                description: "Your package is packed and ready for carrier pickup." },
+  pickup_requested: { label: "Pickup Requested",  color: "text-cyan-700",    bg: "bg-cyan-50 border-cyan-200",       icon: "fa-solid fa-dolly",              description: "Courier partner has been assigned for pickup." },
+  shipped:          { label: "Shipped",           color: "text-purple-700",  bg: "bg-purple-50 border-purple-200",   icon: "fa-solid fa-truck-fast",         description: "Package has been dispatched and is on the way." },
+  out_for_delivery: { label: "Out for Delivery",  color: "text-sky-700",     bg: "bg-sky-50 border-sky-200",         icon: "fa-solid fa-truck-ramp-box",     description: "Delivery agent is on the way to your address." },
+  delivered:        { label: "Delivered",         color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200", icon: "fa-solid fa-box-open",          description: "Package has been safely delivered to your address." },
+  cancelled:        { label: "Cancelled",         color: "text-rose-700",    bg: "bg-rose-50 border-rose-200",       icon: "fa-solid fa-xmark-circle",       description: "This order was cancelled." },
+  returned:         { label: "Returned",          color: "text-orange-700",  bg: "bg-orange-50 border-orange-200",   icon: "fa-solid fa-rotate-left",        description: "Package has been returned to the seller." },
+  refunded:         { label: "Refunded",          color: "text-slate-700",   bg: "bg-slate-100 border-slate-200",    icon: "fa-solid fa-receipt",            description: "Payment has been refunded to your original payment method." },
 };
+
+const MILESTONES = [
+  { key: "placed", label: "Ordered", icon: "fa-solid fa-clipboard-check" },
+  { key: "processing", label: "Processing", icon: "fa-solid fa-box" },
+  { key: "shipped", label: "Shipped", icon: "fa-solid fa-truck-fast" },
+  { key: "delivered", label: "Delivered", icon: "fa-solid fa-box-open" },
+];
+
+function getMilestoneIndex(status: string): number {
+  const s = String(status || "").toLowerCase();
+  if (s === "pending") return 0;
+  if (["confirmed", "processing", "packed"].includes(s)) return 1;
+  if (["pickup_requested", "shipped", "out_for_delivery"].includes(s)) return 2;
+  if (s === "delivered") return 3;
+  return 0;
+}
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   card: "Credit / Debit Card",
@@ -121,51 +141,84 @@ function formatDateTime(dateStr: string) {
 
 // ─── Order Status Timeline ────────────────────────────────────────────────────
 function OrderTimeline({ status }: { status: string }) {
-  if (status === "cancelled") {
+  const normalized = String(status || "").toLowerCase();
+
+  if (normalized === "cancelled") {
     return (
-      <div className="flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2">
-        <i className="fa-solid fa-ban text-rose-500" />
-        <span className="text-xs font-semibold text-rose-700">This order has been cancelled</span>
+      <div className="flex items-center gap-3 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3">
+        <i className="fa-solid fa-ban text-rose-500 text-base" />
+        <div>
+          <span className="text-xs font-bold text-rose-800">Order Cancelled</span>
+          <p className="text-[11px] text-rose-600">This order has been cancelled. If you were charged, a refund has been initiated.</p>
+        </div>
       </div>
     );
   }
 
-  const currentIdx = ORDER_STATUSES.indexOf(status);
+  if (normalized === "returned" || normalized === "refunded") {
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-orange-50 border border-orange-200 px-4 py-3">
+        <i className="fa-solid fa-rotate-left text-orange-500 text-base" />
+        <div>
+          <span className="text-xs font-bold text-orange-800">
+            Order {normalized === "refunded" ? "Refunded" : "Returned"}
+          </span>
+          <p className="text-[11px] text-orange-600">Return and refund processing complete for this order.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const currentIdx = getMilestoneIndex(status);
+  const cfg = STATUS_CONFIG[normalized] ?? STATUS_CONFIG.pending;
 
   return (
-    <div className="flex items-center gap-1 overflow-x-auto">
-      {ORDER_STATUSES.map((step, idx) => {
-        const done = idx <= currentIdx;
-        const active = idx === currentIdx;
-        const cfg = STATUS_CONFIG[step];
-        return (
-          <div key={step} className="flex flex-1 items-center">
-            <div className={`flex flex-col items-center gap-1 ${active ? "scale-105" : ""}`}>
-              <div
-                className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs transition-all ${
-                  done
-                    ? active
-                      ? "border-primary bg-primary text-white shadow-md shadow-primary/30"
-                      : "border-emerald-500 bg-emerald-500 text-white"
-                    : "border-slate-300 bg-white text-slate-400"
-                }`}
-              >
-                {done && !active ? (
-                  <i className="fa-solid fa-check text-[10px]" />
-                ) : (
-                  <i className={`${cfg.icon} text-[10px]`} />
-                )}
+    <div className="space-y-2.5">
+      <div className="flex items-center gap-1 overflow-x-auto py-1">
+        {MILESTONES.map((milestone, idx) => {
+          const done = idx < currentIdx;
+          const active = idx === currentIdx;
+          return (
+            <div key={milestone.key} className="flex flex-1 items-center">
+              <div className={`flex flex-col items-center gap-1.5 transition-all ${active ? "scale-105" : ""}`}>
+                <div
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold transition-all ${
+                    done
+                      ? "border-emerald-500 bg-emerald-500 text-white shadow-sm"
+                      : active
+                      ? "border-primary bg-primary text-white shadow-md shadow-primary/30 ring-4 ring-primary/10"
+                      : "border-slate-200 bg-slate-50 text-slate-400"
+                  }`}
+                >
+                  {done ? (
+                    <i className="fa-solid fa-check text-[11px]" />
+                  ) : (
+                    <i className={`${milestone.icon} text-[11px]`} />
+                  )}
+                </div>
+                <span
+                  className={`whitespace-nowrap text-[11px] font-semibold ${
+                    done ? "text-emerald-700" : active ? "text-primary font-bold" : "text-slate-400"
+                  }`}
+                >
+                  {milestone.label}
+                </span>
               </div>
-              <span className={`whitespace-nowrap text-[10px] font-semibold ${done ? (active ? "text-primary" : "text-emerald-600") : "text-slate-400"}`}>
-                {cfg.label}
-              </span>
+              {idx < MILESTONES.length - 1 && (
+                <div
+                  className={`mx-2 h-1 flex-1 rounded-full transition-all ${
+                    idx < currentIdx ? "bg-emerald-400" : "bg-slate-200"
+                  }`}
+                />
+              )}
             </div>
-            {idx < ORDER_STATUSES.length - 1 && (
-              <div className={`mx-1 h-0.5 flex-1 rounded-full transition-all ${idx < currentIdx ? "bg-emerald-400" : "bg-slate-200"}`} />
-            )}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-100 px-3 py-1.5 text-xs text-slate-600">
+        <i className={`${cfg.icon} text-slate-400 text-xs`} />
+        <span>{cfg.description}</span>
+      </div>
     </div>
   );
 }
@@ -281,6 +334,15 @@ function OrderCard({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              title="Print Order Receipt"
+            >
+              <i className="fa-solid fa-file-invoice text-[10px] text-slate-500" />
+              Invoice
+            </button>
+            <button
+              type="button"
               onClick={() => setExpanded((v) => !v)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400"
             >
@@ -337,9 +399,19 @@ function OrderCard({
             <div>
               <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Delivery Address</p>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
-                <p className="text-sm font-semibold text-slate-800">{order.address.full_name} · {order.address.phone}</p>
+                <p className="text-sm font-semibold text-slate-800">
+                  {order.address?.full_name || (order.address as any)?.fullName || "Customer"} · {order.address?.phone || "Phone not provided"}
+                </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  {order.address.address_line}, {order.address.city}, {order.address.state} – {order.address.pincode}, {order.address.country}
+                  {[
+                    order.address?.address_line || (order.address as any)?.addressLine,
+                    order.address?.city,
+                    order.address?.state,
+                    order.address?.pincode ? `PIN: ${order.address.pincode}` : "",
+                    order.address?.country,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 </p>
               </div>
             </div>
@@ -355,8 +427,21 @@ function OrderCard({
                 <p className="mt-0.5 text-xs font-semibold text-slate-700">{formatDate(order.createdAt)}</p>
               </div>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
-                <p className="text-[10px] uppercase tracking-wide text-slate-400">Delivery</p>
-                <p className="mt-0.5 text-xs font-semibold text-slate-700 capitalize">{order.deliveryStatus}</p>
+                <p className="text-[10px] uppercase tracking-wide text-slate-400">Delivery Status</p>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <span
+                    className={`inline-block h-2 w-2 rounded-full ${
+                      order.deliveryStatus === "delivered"
+                        ? "bg-emerald-500"
+                        : order.deliveryStatus === "failed"
+                        ? "bg-rose-500"
+                        : "bg-blue-500 animate-pulse"
+                    }`}
+                  />
+                  <p className="text-xs font-semibold text-slate-800 capitalize">
+                    {order.deliveryStatus ? order.deliveryStatus.replace(/_/g, " ") : "In Processing"}
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -710,6 +795,7 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState(justPlaced ? "🎉 Your order has been placed successfully!" : "");
   const [reviewNotice, setReviewNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -728,8 +814,12 @@ export default function OrdersPage() {
   const [reviewedTargets, setReviewedTargets] = useState<Record<string, boolean>>({});
   const productCacheRef = useRef<Record<string, ProductData>>({});
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
+  const loadData = useCallback(async (showSpinner = true) => {
+    if (showSpinner) {
+      setIsLoading(true);
+    } else {
+      setIsRefreshing(true);
+    }
     setError("");
     try {
       const [ordersRes, bookingsRes] = await Promise.all([buyerApi.getOrders(), buyerApi.getBookings()]);
@@ -740,8 +830,13 @@ export default function OrdersPage() {
       setError(message);
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
+
+  const handleRefresh = useCallback(() => {
+    void loadData(false);
+  }, [loadData]);
 
   useEffect(() => {
     void loadData();
@@ -925,21 +1020,33 @@ export default function OrdersPage() {
   const reviewBusyKey = reviewState.loading ? reviewState.target?.key ?? null : null;
 
   const filteredOrders = orders.filter((o) => {
-    const matchesStatus = statusFilter === "all" || o.status === statusFilter;
+    const s = String(o.status || "").toLowerCase();
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "active" && ["pending", "confirmed", "processing", "packed"].includes(s)) ||
+      (statusFilter === "in_transit" && ["pickup_requested", "shipped", "out_for_delivery"].includes(s)) ||
+      (statusFilter === "delivered" && s === "delivered") ||
+      (statusFilter === "cancelled" && ["cancelled", "returned", "refunded"].includes(s));
+
     const matchesSearch =
       !searchQuery ||
       o.orderId.toLowerCase().includes(searchQuery.toLowerCase()) ||
       o.items.some((i) => (i.title ?? i.productId).toLowerCase().includes(searchQuery.toLowerCase()));
+
     return matchesStatus && matchesSearch;
   });
 
-  const STATUS_FILTER_OPTS: { value: StatusFilter; label: string }[] = [
-    { value: "all", label: "All Orders" },
-    { value: "pending", label: "Pending" },
-    { value: "confirmed", label: "Confirmed" },
-    { value: "shipped", label: "Shipped" },
-    { value: "delivered", label: "Delivered" },
-    { value: "cancelled", label: "Cancelled" },
+  const activeCount = orders.filter((o) => ["pending", "confirmed", "processing", "packed"].includes(String(o.status || "").toLowerCase())).length;
+  const inTransitCount = orders.filter((o) => ["pickup_requested", "shipped", "out_for_delivery"].includes(String(o.status || "").toLowerCase())).length;
+  const deliveredCount = orders.filter((o) => String(o.status || "").toLowerCase() === "delivered").length;
+  const cancelledCount = orders.filter((o) => ["cancelled", "returned", "refunded"].includes(String(o.status || "").toLowerCase())).length;
+
+  const STATUS_FILTER_OPTS: { value: StatusFilter; label: string; count: number }[] = [
+    { value: "all", label: "All Orders", count: orders.length },
+    { value: "active", label: "In Progress", count: activeCount },
+    { value: "in_transit", label: "In Transit", count: inTransitCount },
+    { value: "delivered", label: "Delivered", count: deliveredCount },
+    { value: "cancelled", label: "Cancelled / Returns", count: cancelledCount },
   ];
 
   return (
@@ -1000,7 +1107,7 @@ export default function OrdersPage() {
         {activeTab === "orders" && (
           <div className="space-y-4">
             {/* Filters */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative flex-1 min-w-[200px] max-w-xs">
                 <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                 <input
@@ -1011,21 +1118,40 @@ export default function OrdersPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {STATUS_FILTER_OPTS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
                     onClick={() => setStatusFilter(opt.value)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                       statusFilter === opt.value
                         ? "border-slate-900 bg-slate-900 text-white"
                         : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                     }`}
                   >
-                    {opt.label}
+                    <span>{opt.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                        statusFilter === opt.value
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {opt.count}
+                    </span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing || isLoading}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  title="Refresh order status"
+                >
+                  <i className={`fa-solid fa-rotate ${isRefreshing ? "animate-spin text-primary" : "text-slate-400"}`} />
+                  {isRefreshing ? "Refreshing…" : "Refresh"}
+                </button>
               </div>
             </div>
 

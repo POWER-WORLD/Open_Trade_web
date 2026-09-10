@@ -95,6 +95,11 @@ const buyerMessageSchema = new mongoose.Schema(
       trim: true,
       index: true
     },
+    clientMessageId: {
+      type: String,
+      trim: true,
+      maxlength: 120
+    },
     messageText: {
       type: String,
       default: '',
@@ -142,6 +147,18 @@ const buyerMessageSchema = new mongoose.Schema(
         trim: true,
         maxlength: 80
       }
+    },
+    context: {
+      entityType: {
+        type: String,
+        enum: ['product', 'service', 'shop', 'provider', 'generic', 'inquiry'],
+        default: 'generic'
+      },
+      entityId: { type: String, default: '', trim: true, maxlength: 180 },
+      title: { type: String, default: '', trim: true, maxlength: 220 },
+      subtitle: { type: String, default: '', trim: true, maxlength: 500 },
+      imageUrl: { type: String, default: '', trim: true, maxlength: 2000 },
+      url: { type: String, default: '', trim: true, maxlength: 2000 }
     },
     isRead: {
       type: Boolean,
@@ -269,6 +286,16 @@ const customerInquiriesSchema = new mongoose.Schema(
       trim: true,
       index: true
     },
+    targetType: {
+      type: String,
+      enum: ['product', 'service', 'shop', 'provider', 'generic'],
+      default: 'generic'
+    },
+    targetId: {
+      type: String,
+      default: '',
+      trim: true
+    },
     subject: {
       type: String,
       required: true,
@@ -296,6 +323,11 @@ const customerInquiriesSchema = new mongoose.Schema(
     isReadBySeller: {
       type: Boolean,
       default: false,
+      index: true
+    },
+    isReadByCustomer: {
+      type: Boolean,
+      default: true,
       index: true
     },
     customerProfile: {

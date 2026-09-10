@@ -174,7 +174,10 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
     }
 
     const receiverId =
+      service.sellerId ||
       service.sellerUserId ||
+      service.providerId ||
+      detail.provider?.sellerId ||
       detail.provider?.sellerUserId ||
       detail.provider?.provider?.userId ||
       detail.provider?.provider?.user_id ||

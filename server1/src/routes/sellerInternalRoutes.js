@@ -184,6 +184,249 @@ router.post('/reviews/sync', async (req, res, next) => {
   }
 });
 
+// POST /api/internal/messages/sync
+router.post('/messages/sync', async (req, res, next) => {
+  try {
+    const { event, message, conversation, conversationId, readerId } = req.body;
+    if (!event) {
+      return res.status(400).json({ status: 'error', message: 'event is required' });
+    }
+
+    const { BuyerMessage, Conversation, CustomerInquiry, Notification } = await import('../modules/communication/communication.model.js');
+    const { emitMessageCreatedEvent, emitMessageReadEvent } = await import('../modules/communication/communication.socket.js');
+
+    if (event === 'inquiry:created' && req.body.inquiry) {
+      const inq = req.body.inquiry;
+      const customerId = String(inq.customerId || '').trim().toUpperCase();
+      const sellerId = String(inq.sellerId || '').trim().toUpperCase();
+
+      let existingInquiry = inq.id ? await CustomerInquiry.findById(inq.id) : null;
+      if (!existingInquiry) {
+        existingInquiry = await CustomerInquiry.create({
+          ...(inq.id ? { _id: inq.id } : {}),
+          customerId,
+          sellerId,
+          shopId: inq.shopId || '',
+          targetType: inq.targetType || 'generic',
+          targetId: inq.targetId || '',
+          subject: inq.subject || 'Customer Inquiry',
+          message: inq.message || '',
+          status: inq.status || 'open',
+          priority: inq.priority || 'medium',
+          isReadBySeller: false,
+          isReadByCustomer: true,
+          customerProfile: inq.customerProfile || { role: 'customer' },
+          sellerProfile: inq.sellerProfile || { role: 'seller' },
+          replies: inq.replies || [],
+          lastMessageAt: inq.lastMessageAt ? new Date(inq.lastMessageAt) : new Date(),
+          metadata: inq.metadata || {}
+        });
+      }
+
+      await Notification.create({
+        recipientId: sellerId,
+        actorId: customerId,
+        type: 'inquiry',
+        title: 'New customer inquiry',
+        body: inq.subject || 'You received a new customer inquiry',
+        entityType: 'inquiry',
+        entityId: String(existingInquiry._id),
+        metadata: {
+          inquiryId: String(existingInquiry._id),
+          customerId,
+          sellerId
+        }
+      });
+
+      return res.json({ status: 'success', message: 'Inquiry synced to seller' });
+    }
+
+    if (event === 'inquiry:replied' && req.body.inquiryId && req.body.reply) {
+      const { inquiryId, reply, status } = req.body;
+      const inq = await CustomerInquiry.findById(inquiryId);
+      if (inq) {
+        inq.replies.push({
+          senderId: reply.senderId,
+          senderRole: reply.senderRole,
+          message: reply.message,
+          createdAt: reply.createdAt ? new Date(reply.createdAt) : new Date()
+        });
+        if (reply.senderRole === 'customer') {
+          inq.isReadBySeller = false;
+        }
+        if (status) {
+          inq.status = status;
+        }
+        inq.lastMessageAt = new Date();
+        await inq.save();
+
+        if (reply.senderRole === 'customer') {
+          await Notification.create({
+            recipientId: inq.sellerId,
+            actorId: reply.senderId,
+            type: 'inquiry',
+            title: 'Customer replied to inquiry',
+            body: reply.message || 'New reply from customer',
+            entityType: 'inquiry',
+            entityId: String(inq._id),
+            metadata: { inquiryId: String(inq._id) }
+          });
+        }
+      }
+      return res.json({ status: 'success', message: 'Inquiry reply synced to seller' });
+    }
+
+    if (event === 'inquiry:status_updated' && req.body.inquiryId && req.body.status) {
+      const { inquiryId, status } = req.body;
+      const inq = await CustomerInquiry.findById(inquiryId);
+      if (inq) {
+        inq.status = status;
+        if (status === 'resolved' || status === 'closed') {
+          inq.isReadBySeller = true;
+        }
+        await inq.save();
+      }
+      return res.json({ status: 'success', message: 'Inquiry status synced to seller' });
+    }
+
+    if (event === 'message:created' && message) {
+      const senderId = String(message.senderId || '').trim().toUpperCase();
+      const receiverId = String(message.receiverId || '').trim().toUpperCase();
+      const participants = [senderId, receiverId].filter(Boolean).sort();
+      const participantsKey = participants.join('::');
+
+      // Resolve all identity aliases for the receiver (seller)
+      let sellerAliases = [receiverId];
+      try {
+        const uRes = await pgPool.query(
+          'SELECT user_id, seller_id FROM seller_users WHERE user_id = $1 OR seller_id = $1',
+          [receiverId]
+        );
+        if (uRes.rows.length > 0) {
+          const row = uRes.rows[0];
+          sellerAliases = Array.from(
+            new Set([receiverId, row.user_id, row.seller_id].filter(Boolean).map((s) => String(s).toUpperCase()))
+          );
+        }
+      } catch (e) {
+        // ignore pg lookup failure
+      }
+
+      let convDoc = null;
+      if (participantsKey) {
+        convDoc = await Conversation.findOne({
+          $or: [
+            { participantsKey },
+            {
+              participants: senderId,
+              $or: [
+                { participants: { $in: sellerAliases } },
+                {
+                  participantsKey: {
+                    $in: sellerAliases.map((alias) => [senderId, alias].sort().join('::'))
+                  }
+                }
+              ]
+            }
+          ]
+        });
+
+        if (!convDoc) {
+          convDoc = await Conversation.create({
+            participants,
+            participantsKey,
+            participantProfiles: {},
+            lastMessage: message.messageText || (message.context?.title ? `[Inquiry: ${message.context.title}]` : ''),
+            lastMessageAt: message.createdAt ? new Date(message.createdAt) : new Date()
+          });
+        } else {
+          convDoc.lastMessage = message.messageText || convDoc.lastMessage;
+          convDoc.lastMessageAt = message.createdAt ? new Date(message.createdAt) : new Date();
+          await convDoc.save();
+        }
+      }
+
+      const clientMessageId = message.clientMessageId ? String(message.clientMessageId).trim() : null;
+      let existing = null;
+      if (clientMessageId && convDoc) {
+        existing = await BuyerMessage.findOne({ conversationId: convDoc._id, senderId, clientMessageId });
+      }
+
+      let savedMsg = existing;
+      if (!savedMsg && convDoc) {
+        savedMsg = await BuyerMessage.create({
+          conversationId: convDoc._id,
+          senderId,
+          receiverId,
+          clientMessageId: clientMessageId || undefined,
+          messageText: message.messageText || '',
+          messageType: message.messageType || 'text',
+          media: message.media || undefined,
+          context: message.context || undefined,
+          isRead: Boolean(message.isRead),
+          createdAt: message.createdAt ? new Date(message.createdAt) : new Date(),
+          updatedAt: message.updatedAt ? new Date(message.updatedAt) : new Date()
+        });
+      }
+
+      const messageItem = {
+        id: String(savedMsg?._id || message.id),
+        conversationId: String(convDoc?._id || message.conversationId),
+        senderId,
+        receiverId,
+        clientMessageId,
+        messageText: message.messageText || '',
+        messageType: message.messageType || 'text',
+        media: message.media || null,
+        context: message.context || null,
+        isRead: Boolean(message.isRead),
+        createdAt: String(savedMsg?.createdAt?.toISOString?.() || message.createdAt || new Date().toISOString()),
+        updatedAt: String(savedMsg?.updatedAt?.toISOString?.() || message.updatedAt || new Date().toISOString())
+      };
+
+      const conversationSummary = conversation || (convDoc ? {
+        conversationId: String(convDoc._id),
+        participants: convDoc.participants,
+        counterpart: { id: senderId },
+        lastMessage: convDoc.lastMessage,
+        lastMessageAt: convDoc.lastMessageAt,
+        unreadCount: 1
+      } : null);
+
+      emitMessageCreatedEvent({
+        conversation: conversationSummary,
+        messageItem
+      });
+
+      return res.json({ status: 'success', message: 'Message synced to seller' });
+    }
+
+    if (event === 'message:read') {
+      const convId = String(conversationId || '').trim();
+      const reader = String(readerId || '').trim().toUpperCase();
+
+      if (convId) {
+        await BuyerMessage.updateMany(
+          { receiverId: reader, isRead: false },
+          { $set: { isRead: true, updatedAt: new Date() } }
+        );
+      }
+
+      emitMessageReadEvent({
+        conversationId: convId,
+        readerId: reader,
+        updatedCount: 1
+      });
+
+      return res.json({ status: 'success', message: 'Read receipt synced to seller' });
+    }
+
+    res.json({ status: 'ignored', message: `Unhandled event ${event}` });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;
 
 
