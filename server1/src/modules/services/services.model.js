@@ -61,9 +61,15 @@ const servicesSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'services'
+    collection: 'services',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+servicesSchema.virtual('serviceId').get(function () {
+  return this.service_id;
+});
 
 servicesSchema.index({ shopId: 1, createdAt: -1 });
 servicesSchema.index({ shopId: 1, category: 1, subcategory: 1 });

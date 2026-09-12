@@ -43,12 +43,14 @@ export type ExecutorStatus = 'active' | 'suspended' | 'blocked' | 'unavailable' 
 export interface ServiceExecutor {
   _id?: string;
   employeeId: string; // SRV-YYYY-0001
+  operatorId?: string;
   fullName: string;
   firstName?: string;
   lastName?: string;
   email: string;
   phone: string;
-  hashedPassword: string;
+  hashedPassword?: string;
+  passwordHash?: string;
   status: ExecutorStatus;
   serviceCategories: string[];
   assignedZones: string[];
@@ -56,8 +58,8 @@ export interface ServiceExecutor {
   completedServices?: number;
   earnings?: number;
   online?: boolean;
-  createdAt: string;
-  updatedAt?: string;
+  createdAt: Date | string;
+  updatedAt?: Date | string;
 }
 
 export interface ServiceAssignment {
@@ -72,8 +74,8 @@ export interface ServiceAssignment {
   isCOD?: boolean;
   codAmount?: number;
   status: 'assigned' | 'in_progress' | 'paused' | 'completed' | 'failed' | 'cancelled';
-  createdAt: string;
-  updatedAt?: string;
+  createdAt: Date | string;
+  updatedAt?: Date | string;
 }
 
 export interface ServiceActivityLog {
@@ -83,7 +85,7 @@ export interface ServiceActivityLog {
   action: string;
   adminId?: string;
   details?: any;
-  createdAt: string;
+  createdAt: Date | string;
 }
 
 export interface WorkSession {

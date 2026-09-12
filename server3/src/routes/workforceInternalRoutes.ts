@@ -137,8 +137,8 @@ workforceInternalRouter.post('/assignments/delivery', async (req: Request, res: 
     const db = getMongoDb();
     const assignment = {
       ...req.body,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
 
     await db.collection('delivery_assignments').insertOne(assignment);
@@ -159,8 +159,8 @@ workforceInternalRouter.post('/assignments/service', async (req: Request, res: R
     const db = getMongoDb();
     const assignment = {
       ...req.body,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
 
     await db.collection('service_assignments').insertOne(assignment);

@@ -1,5 +1,6 @@
 import { ServiceExecutorApplication, ServiceExecutor, ServiceAssignment, ServiceActivityLog } from '../../../types/serviceExecutor';
 import { getMongoDb } from '../../../database/mongodb';
+import { hashPassword } from '../../../utils/password';
 
 const COLLECTION_APPLICATIONS = 'service_executor_applications';
 const COLLECTION_EXECUTORS = 'service_executors';
@@ -64,17 +65,18 @@ export async function approveApplication(applicationId: string, { password, assi
   if (app.status !== 'pending' && app.status !== 'under_review') throw new Error('Cannot approve application in current status');
 
   const employeeId = await generateUniqueEmployeeId();
-  // NOTE: Use secure hashing in production (bcrypt). Here we store a placeholder hashedPassword.
-  const hashedPassword = Buffer.from(password).toString('base64');
+  const passwordHash = await hashPassword(password);
 
   const executor: ServiceExecutor = {
     employeeId,
+    operatorId: employeeId,
     fullName: app.fullName,
     firstName: app.firstName || app.fullName.split(' ')[0],
     lastName: app.lastName || '',
     email: app.email,
     phone: app.phone,
-    hashedPassword,
+    passwordHash,
+    hashedPassword: passwordHash,
     status: 'active',
     serviceCategories: assignedCategories,
     assignedZones,
@@ -82,14 +84,14 @@ export async function approveApplication(applicationId: string, { password, assi
     completedServices: 0,
     earnings: 0,
     online: false,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(),
   };
 
   const res = await db.collection(COLLECTION_EXECUTORS).insertOne(executor as any);
   await db.collection(COLLECTION_APPLICATIONS).updateOne({ applicationId }, { $set: { status: 'approved', adminNotes: (app.adminNotes || []).concat([`Approved by ${adminId || 'system'}`]) } });
 
   // activity log
-  const log: ServiceActivityLog = { action: 'application_approved', applicationId, adminId, employeeId, createdAt: new Date().toISOString() } as any;
+  const log: ServiceActivityLog = { action: 'application_approved', applicationId, adminId, employeeId, createdAt: new Date() } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
 
   return { employeeId };
@@ -101,7 +103,7 @@ export async function rejectApplication(applicationId: string, { reason, resubmi
   if (!app) throw new Error('Application not found');
   await db.collection(COLLECTION_APPLICATIONS).updateOne({ applicationId }, { $set: { status: resubmissionRequiredFor && resubmissionRequiredFor.length ? 'resubmission_required' : 'rejected', adminNotes: (app.adminNotes || []).concat([`Rejected by ${adminId || 'system'}: ${reason}`]) } });
 
-  const log: ServiceActivityLog = { action: 'application_rejected', applicationId, adminId, details: { reason, resubmissionRequiredFor }, createdAt: new Date().toISOString() } as any;
+  const log: ServiceActivityLog = { action: 'application_rejected', applicationId, adminId, details: { reason, resubmissionRequiredFor }, createdAt: new Date() } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
 
   return { success: true };
@@ -127,7 +129,7 @@ export async function getExecutorById(employeeId: string) {
 
 export async function updateExecutor(employeeId: string, updates: any, adminId?: string) {
   const db = getDb();
-  const now = new Date().toISOString();
+  const now = new Date();
   updates.updatedAt = now;
   await db.collection(COLLECTION_EXECUTORS).updateOne({ employeeId }, { $set: updates });
   const log: ServiceActivityLog = { action: 'executor_updated', employeeId, adminId, details: updates, createdAt: now } as any;
@@ -137,9 +139,12 @@ export async function updateExecutor(employeeId: string, updates: any, adminId?:
 
 export async function resetExecutorPassword(employeeId: string, newPassword: string, adminId?: string) {
   const db = getDb();
-  const hashedPassword = Buffer.from(newPassword).toString('base64');
-  await db.collection(COLLECTION_EXECUTORS).updateOne({ employeeId }, { $set: { hashedPassword, updatedAt: new Date().toISOString() } });
-  const log: ServiceActivityLog = { action: 'password_reset', employeeId, adminId, createdAt: new Date().toISOString() } as any;
+  const passwordHash = await hashPassword(newPassword);
+  await db.collection(COLLECTION_EXECUTORS).updateOne(
+    { employeeId },
+    { $set: { passwordHash, updatedAt: new Date() } }
+  );
+  const log: ServiceActivityLog = { action: 'password_reset', employeeId, adminId, createdAt: new Date() } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
   return { success: true };
 }
@@ -150,15 +155,15 @@ export async function createAssignment(
 ) {
   const db = getDb();
   const assignmentId = 'ASSIGN-' + Date.now();
-  const createdAt = new Date().toISOString();
+  const createdAt = new Date();
   const assignment: ServiceAssignment = {
     ...payload,
     assignmentId,
     status: payload.status || 'assigned',
-    createdAt,
+    createdAt: createdAt as any,
   };
   await db.collection(COLLECTION_ASSIGNMENTS).insertOne(assignment as any);
-  const log: ServiceActivityLog = { action: 'assignment_created', adminId, details: { assignmentId, employeeId: assignment.employeeId }, createdAt: new Date().toISOString() } as any;
+  const log: ServiceActivityLog = { action: 'assignment_created', adminId, details: { assignmentId, employeeId: assignment.employeeId }, createdAt: new Date() as any } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
   return { assignmentId };
 }

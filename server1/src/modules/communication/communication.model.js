@@ -1,8 +1,22 @@
 import mongoose from 'mongoose';
 import { databaseConfig } from '../../config/database.config.js';
 
-const communicationDbName = databaseConfig.mongo.communicationDbName;
-const communicationDb = mongoose.connection.useDb(communicationDbName, { useCache: true });
+const communicationMongoUrl =
+  databaseConfig.mongo.communicationUrl ||
+  process.env.COMMUNICATION_MONGO_DATABASE_URL ||
+  process.env.BUYER_MONGO_DATABASE_URL;
+
+const communicationDbName =
+  databaseConfig.mongo.communicationDbName ||
+  process.env.COMMUNICATION_MONGO_DB_NAME ||
+  'opentrade_buyer_db';
+
+const communicationDb =
+  communicationMongoUrl && communicationMongoUrl !== databaseConfig.mongo.url
+    ? mongoose.createConnection(communicationMongoUrl, {
+        dbName: communicationDbName
+      })
+    : mongoose.connection.useDb(communicationDbName, { useCache: true });
 
 const participantProfileSchema = new mongoose.Schema(
   {
@@ -176,6 +190,17 @@ const buyerMessageSchema = new mongoose.Schema(
 buyerMessageSchema.index({ conversationId: 1, createdAt: 1 });
 buyerMessageSchema.index({ receiverId: 1, isRead: 1, conversationId: 1 });
 buyerMessageSchema.index({ createdAt: -1 });
+buyerMessageSchema.index(
+  {
+    conversationId: 1,
+    senderId: 1,
+    clientMessageId: 1
+  },
+  {
+    unique: true,
+    partialFilterExpression: { clientMessageId: { $exists: true, $type: 'string' } }
+  }
+);
 
 const notificationSchema = new mongoose.Schema(
   {

@@ -1,5 +1,6 @@
 import { MongoClient, Db, Collection } from 'mongodb';
 import { AppError } from '../../../utils/appError';
+import { hashPassword } from '../../../utils/password';
 import type {
   DeliveryAgentApplication,
   DeliveryAgent,
@@ -190,13 +191,15 @@ export async function approveDeliveryApplication(
   // Generate employee ID
   const employeeId = await ensureUniqueEmployeeId();
 
-  // Hash password (in production, use bcrypt)
-  const hashedPassword = Buffer.from(input.password).toString('base64');
+  // Hash password securely with bcrypt
+  const passwordHash = await hashPassword(input.password);
 
   // Create delivery agent
   const agent: DeliveryAgent = {
     applicationId: input.applicationId,
     employeeId,
+    agentId: employeeId,
+    passwordHash,
     fullName: application.fullName,
     email: application.email,
     phone: application.phone,
@@ -433,13 +436,13 @@ export async function resetDeliveryAgentPassword(
   const agent = await getAgentByEmployeeId(input.employeeId);
 
   const db = getDb();
-  const hashedPassword = Buffer.from(input.newPassword).toString('base64');
+  const passwordHash = await hashPassword(input.newPassword);
 
   await db
     .collection<DeliveryAgent>(COLLECTIONS.agents)
     .updateOne(
       { employeeId: input.employeeId },
-      { $set: { updatedAt: new Date() } },
+      { $set: { passwordHash, updatedAt: new Date() } },
     );
 
   // Log activity

@@ -43,10 +43,12 @@ export function dispatchSyncEvent(eventType, entityId) {
           payload = { serviceDoc, policyDoc, providerDoc };
         }
       } else if (eventType === 'ShopUpdated' || eventType === 'ProviderUpdated') {
-        const shopDoc = await SellerShop.findOne({ shopId: entityId }).lean().exec();
+        const shopDoc = await SellerShop.findOne({
+          $or: [{ shopId: entityId }, { slug: entityId }]
+        }).lean().exec();
         if (shopDoc) {
           const userResult = await pgPool.query(
-            'SELECT user_id, seller_id, full_name, email, phone, status, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
+            'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
             [shopDoc.sellerId]
           );
           const sellerUser = userResult.rows[0] || null;

@@ -6,23 +6,18 @@ try {
   dns.setDefaultResultOrder('ipv4first');
 } catch {}
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 const { Pool } = pg;
 
 const connectionString = databaseConfig.postgres.url || '';
 
 export const pgPool = new Pool({
   connectionString,
-  ssl: {
-    rejectUnauthorized: false
-  },
-  connectionTimeoutMillis: 3000,
-  idleTimeoutMillis: 10000,
-  max: 5,
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
+  max: 10,
 });
 
-export const testPostgresConnection = async (retries = 1, delayMs = 500) => {
+export const testPostgresConnection = async (retries = 3, delayMs = 1500) => {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const client = await pgPool.connect();

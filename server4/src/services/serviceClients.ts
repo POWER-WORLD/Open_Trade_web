@@ -101,6 +101,25 @@ export const buyerApiClient = {
     });
     return data?.data || null;
   },
+
+  async getReviews(params?: Record<string, string>) {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const query = params && Object.keys(params).length > 0 ? `?${new URLSearchParams(params).toString()}` : '';
+    const data = await fetchFromService(`${baseUrl}/api/internal/reviews${query}`, env.BUYER_INTERNAL_API_KEY);
+    return data?.data || { items: [], pagination: { total: 0 } };
+  },
+
+  async updateReviewStatus(reviewId: string, status: string) {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/reviews/${encodeURIComponent(reviewId)}/status`, env.BUYER_INTERNAL_API_KEY, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ status }),
+    });
+    return data?.data || null;
+  },
 };
 
 export const workforceApiClient = {

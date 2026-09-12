@@ -272,6 +272,78 @@ router.get('/marketplace/services/:idOrSlug', async (req, res, next) => {
   }
 });
 
+// POST /api/internal/inventory/deduct
+// Atomic inventory deduction for orders placed across the platform (Single Source of Truth)
+router.post('/inventory/deduct', async (req, res, next) => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ status: 'error', message: 'items array is required' });
+    }
+
+    const { dispatchSyncEvent } = await import('../shared/utils/eventDispatcher.js');
+
+    const results = [];
+    for (const item of items) {
+      const productId = String(item.productId || item.itemId || '').trim();
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      if (!productId) continue;
+
+      // Atomic decrement with condition availableStock >= qty
+      const updatedInv = await PriceInventoryManagement.findOneAndUpdate(
+        {
+          productId,
+          'inventory.availableStock': { $gte: qty }
+        },
+        {
+          $inc: { 'inventory.availableStock': -qty },
+          $set: { updatedAt: new Date() }
+        },
+        { new: true }
+      );
+
+      if (!updatedInv) {
+        const currentInv = await PriceInventoryManagement.findOne({ productId }).lean();
+        results.push({
+          productId,
+          requested: qty,
+          success: false,
+          availableStock: currentInv?.inventory?.availableStock ?? 0,
+          reason: currentInv ? 'Insufficient stock' : 'Product inventory record not found'
+        });
+        continue;
+      }
+
+      // Check if stock reached 0, transition status if needed
+      if (updatedInv.inventory?.availableStock <= 0) {
+        await PriceInventoryManagement.updateOne(
+          { productId },
+          { $set: { status: 'out_of_stock' } }
+        );
+      }
+
+      // Dispatch real-time sync event so buyer storefront cache invalidates instantly
+      void dispatchSyncEvent('product:updated', { productId });
+
+      results.push({
+        productId,
+        requested: qty,
+        success: true,
+        remainingStock: updatedInv.inventory.availableStock
+      });
+    }
+
+    const allSucceeded = results.every((r) => r.success);
+    return res.json({
+      status: allSucceeded ? 'success' : 'partial',
+      message: allSucceeded ? 'Inventory deducted successfully' : 'Some items could not be deducted',
+      data: results
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // POST /api/internal/reviews/sync (Deprecated - Reviews stored solely in Buyer DB)
 router.post('/reviews/sync', async (req, res) => {
   // Reviews are now mastered strictly in Buyer DB (server2).
@@ -441,9 +513,14 @@ router.post('/messages/sync', async (req, res, next) => {
         }
       }
 
-      const clientMessageId = message.clientMessageId ? String(message.clientMessageId).trim() : null;
+      const clientMessageId = message.clientMessageId
+        ? String(message.clientMessageId).trim()
+        : (message.id ? `sync_${message.id}` : null);
       let existing = null;
-      if (clientMessageId && convDoc) {
+      if (message.id) {
+        existing = await BuyerMessage.findById(message.id);
+      }
+      if (!existing && clientMessageId && convDoc) {
         existing = await BuyerMessage.findOne({ conversationId: convDoc._id, senderId, clientMessageId });
       }
 

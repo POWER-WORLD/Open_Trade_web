@@ -841,9 +841,14 @@ export async function postInternalMessageSyncController(
         await convDoc.save();
       }
 
-      const clientMessageId = message.clientMessageId ? String(message.clientMessageId).trim() : null;
+      const clientMessageId = message.clientMessageId
+        ? String(message.clientMessageId).trim()
+        : (message.id ? `sync_${message.id}` : null);
       let existing = null;
-      if (clientMessageId && convDoc) {
+      if (message.id) {
+        existing = await BuyerMessageModel.findById(message.id);
+      }
+      if (!existing && clientMessageId && convDoc) {
         existing = await BuyerMessageModel.findOne({
           conversationId: convDoc._id,
           senderId,

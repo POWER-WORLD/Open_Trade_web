@@ -3,6 +3,11 @@ import crypto from 'node:crypto';
 
 const PBKDF2_PATTERN = /^pbkdf2\$(\d+)\$([a-f0-9]+)\$([a-f0-9]+)$/i;
 
+export async function hashPassword(password: string): Promise<string> {
+  const SALT_ROUNDS = 10;
+  return bcrypt.hash(password, SALT_ROUNDS);
+}
+
 export async function verifyPassword(password: string, storedHash: string) {
   if (!password || !storedHash) return false;
 

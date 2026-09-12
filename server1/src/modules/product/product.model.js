@@ -42,9 +42,15 @@ const productSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'products'
+    collection: 'products',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+productSchema.virtual('productId').get(function () {
+  return this.product_id;
+});
 
 productSchema.index({ shopId: 1, createdAt: -1 });
 productSchema.index({ shopId: 1, status: 1, createdAt: -1 });

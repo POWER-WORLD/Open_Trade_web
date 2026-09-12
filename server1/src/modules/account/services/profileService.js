@@ -35,6 +35,18 @@ export class ProfileService {
     }
 
     const updatedUser = await this.accountRepository.updateSellerUserProfile(userId, payload);
+    try {
+      const { SellerShop } = await import('../entities/SellerShopEntity.js');
+      const { dispatchSyncEvent } = await import('../../../shared/utils/eventDispatcher.js');
+      const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
+      const shop = await SellerShop.findOne({
+        $or: [{ sellerId: resolvedSellerId }, { sellerUserId: userId }, { sellerId: userId }]
+      }).lean();
+      if (shop?.shopId) {
+        dispatchSyncEvent('ShopUpdated', shop.shopId);
+      }
+    } catch (_) {}
+
     return {
       message: 'Profile updated successfully',
       profile: this.mappers.mapProfileInfo(updatedUser)

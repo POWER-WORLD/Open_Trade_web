@@ -249,7 +249,7 @@ export class AuthService {
     const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId);
     
     if (shop) {
-      dispatchSyncEvent('ShopUpdated', shop.shop_id);
+      dispatchSyncEvent('ShopUpdated', shop.shopId || shop.shop_id);
     }
 
     const token = this.tokenService.signAccessToken({

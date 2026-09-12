@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { adminAuth } from '../middleware/auth';
 import prisma from '../database/prisma';
 import { sellerApiClient, buyerApiClient, workforceApiClient } from '../services/serviceClients';
-import Review from '../models/Review';
 
 const router = Router();
 
@@ -367,13 +366,35 @@ router.put('/cms/pages/:key', async (req, res) => {
   }
 });
 
-// Reviews Management
+// Reviews Management (Integrated with Buyer Reviews Master)
 router.get('/reviews', async (req, res) => {
   try {
-    const reviews = await Review.find({}).sort({ createdAt: -1 }).lean().exec();
-    res.json({ reviews, count: reviews.length });
+    const queryParams: Record<string, string> = {};
+    if (typeof req.query.page === 'string') queryParams.page = req.query.page;
+    if (typeof req.query.limit === 'string') queryParams.limit = req.query.limit;
+    if (typeof req.query.status === 'string') queryParams.status = req.query.status;
+    if (typeof req.query.targetType === 'string') queryParams.targetType = req.query.targetType;
+
+    const data = await buyerApiClient.getReviews(queryParams);
+    res.json({ reviews: data.items || [], count: data.pagination?.total || 0, pagination: data.pagination });
   } catch (error) {
     res.json({ reviews: [], count: 0 });
+  }
+});
+
+router.patch('/reviews/:id/status', async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!status || !['published', 'hidden', 'flagged', 'deleted'].includes(status)) {
+      return res.status(400).json({ error: 'Valid status is required (published, hidden, flagged, deleted).' });
+    }
+    const updated = await buyerApiClient.updateReviewStatus(req.params.id, status);
+    if (!updated) {
+      return res.status(404).json({ error: 'Review not found or moderation failed.' });
+    }
+    res.json({ success: true, review: updated });
+  } catch (error) {
+    res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 

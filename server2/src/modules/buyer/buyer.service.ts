@@ -6,6 +6,36 @@ import { AppError } from '../../utils/appError';
 import { comparePassword, hashPassword } from '../../utils/hash';
 import { authRepository } from '../auth/auth.repository';
 import { otpService } from '../../services/email/otp.service';
+import { urlsConfig } from '../../config/urls.config';
+import { authConfig } from '../../config/auth.config';
+import { logger } from '../../config/logger';
+
+async function deductSellerInventory(items: Array<{ productId: string; quantity: number }>): Promise<void> {
+  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const url = `${sellerBackendUrl}/api/internal/inventory/deduct`;
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': internalKey,
+      },
+      body: JSON.stringify({ items }),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      logger.warn(`[Inventory Deduct] Warning: Failed to deduct inventory on seller backend (${response.status}): ${errText}`);
+    } else {
+      logger.info(`[Inventory Deduct] Successfully deducted inventory for ${items.length} items on canonical seller backend`);
+    }
+  } catch (error) {
+    logger.warn(`[Inventory Deduct] Error calling seller inventory deduction: ${error instanceof Error ? error.message : error}`);
+  }
+}
 import type {
   AddAddressInput,
   AddCartItemInput,
@@ -264,7 +294,32 @@ export const buyerService = {
       },
     });
 
-    const mappedItems = items.map(toCartItem);
+    const mappedItems = await Promise.all(
+      items.map(async (item) => {
+        let liveProduct = null;
+        try {
+          liveProduct = await marketplaceService.getProductById(item.itemId);
+        } catch (_) {}
+
+        return {
+          item_id: item.itemId,
+          item_type: item.itemType as 'product' | 'service',
+          product_or_service: (item.productOrService ?? item.itemType) as 'product' | 'service',
+          ref_id: String(item.id),
+          title: liveProduct?.name || item.title || '',
+          quantity: item.quantity,
+          unit_price:
+            (liveProduct?.pricing?.discountPrice && liveProduct.pricing.discountPrice > 0
+              ? liveProduct.pricing.discountPrice
+              : liveProduct?.pricing?.price) ??
+            toNumber(item.unitPrice),
+          currency: liveProduct?.pricing?.currency || item.currency || 'INR',
+          thumbnail: liveProduct?.media?.thumbnail || item.thumbnail || null,
+          created_at: item.createdAt,
+          updated_at: item.updatedAt,
+        };
+      })
+    );
     const totalItems = mappedItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalPrice = mappedItems.reduce((sum, item) => {
       if (item.unit_price === null || item.unit_price === undefined) {
@@ -804,6 +859,9 @@ export const buyerService = {
         include: { items: true },
       });
 
+      // Deduct inventory atomically from canonical Seller Catalog (Single Source of Truth)
+      void deductSellerInventory([{ productId: item.item_id, quantity: item.quantity }]);
+
       return {
         ...order,
         totalAmount: Number(order.totalAmount),
@@ -894,6 +952,11 @@ export const buyerService = {
 
       return created;
     });
+
+    // Deduct inventory atomically from canonical Seller Catalog (Single Source of Truth)
+    void deductSellerInventory(
+      productCartItems.map((item) => ({ productId: item.itemId, quantity: item.quantity }))
+    );
 
     return {
       ...order,

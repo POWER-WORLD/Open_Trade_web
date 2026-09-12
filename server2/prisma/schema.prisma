@@ -81,7 +81,7 @@ model Order {
   status        String      @default("pending") @db.VarChar(50)
   paymentMethod String      @default("card") @map("payment_method") @db.VarChar(30)
   paymentStatus String      @default("pending") @map("payment_status") @db.VarChar(50)
-  assignedDeliveryAgentId BigInt? @map("assigned_delivery_agent_id")
+  assignedDeliveryAgentId String? @map("assigned_delivery_agent_id") @db.VarChar(40)
   deliveryStatus String   @default("pending") @map("delivery_status") @db.VarChar(30)
   address       Json        @map("address")
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -89,7 +89,6 @@ model Order {
 
   items         OrderItem[]
   buyer         BuyerUser   @relation(fields: [buyerId], references: [buyerId])
-  deliveryAgent DeliveryAgent? @relation(fields: [assignedDeliveryAgentId], references: [id])
 
   @@index([buyerId], map: "idx_orders_buyer_id")
   @@index([sellerId], map: "idx_orders_seller_id")
@@ -129,14 +128,13 @@ model Booking {
   price         Decimal  @db.Decimal(12, 2)
   status        String   @default("pending") @db.VarChar(50)
   paymentStatus String   @default("pending") @map("payment_status") @db.VarChar(50)
-  assignedOperatorId BigInt? @map("assigned_operator_id")
+  assignedOperatorId String? @map("assigned_operator_id") @db.VarChar(40)
   completionStatus String @default("pending") @map("completion_status") @db.VarChar(30)
   notes         String?  @db.Text
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   buyer         BuyerUser @relation(fields: [buyerId], references: [buyerId])
-  serviceOperator ServiceOperator? @relation(fields: [assignedOperatorId], references: [id])
 
   @@index([buyerId], map: "idx_bookings_buyer_id")
   @@index([providerId], map: "idx_bookings_provider_id")
@@ -157,8 +155,6 @@ model DeliveryAgent {
   status       String   @default("active") @db.VarChar(20)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  orders       Order[]
-
   @@map("delivery_agents")
 }
 
@@ -171,8 +167,6 @@ model ServiceOperator {
   passwordHash String   @map("password_hash") @db.VarChar(255)
   status       String   @default("active") @db.VarChar(20)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  bookings     Booking[]
 
   @@map("service_operators")
 }

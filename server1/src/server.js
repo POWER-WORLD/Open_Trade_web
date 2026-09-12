@@ -3,8 +3,6 @@ try {
   dns.setDefaultResultOrder('ipv4first');
 } catch {}
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 import app, { setDbConnectedState } from './app.js';
 import http from 'http';
 import { env } from './config/env.js';

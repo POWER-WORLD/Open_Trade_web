@@ -105,9 +105,15 @@ const priceInventoryManagementSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'price_inventory_management'
+    collection: 'price_inventory_management',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+priceInventoryManagementSchema.virtual('product_id').get(function () {
+  return this.productId;
+});
 
 priceInventoryManagementSchema.index({ shopId: 1, productId: 1 }, { unique: true });
 

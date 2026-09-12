@@ -54,7 +54,7 @@ export class ShopService {
       throw new AppError(404, 'Shop not found');
     }
 
-    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id);
+    dispatchSyncEvent('ShopUpdated', updatedShop.shopId || updatedShop.shop_id);
 
     return {
       message: 'Shop/Space information updated successfully',
@@ -70,7 +70,7 @@ export class ShopService {
       throw new AppError(404, 'Shop not found');
     }
 
-    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id);
+    dispatchSyncEvent('ShopUpdated', updatedShop.shopId || updatedShop.shop_id);
 
     return {
       message: `Shop status updated to ${normalizedStatus}`,

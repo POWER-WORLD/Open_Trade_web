@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 import { z } from 'zod';
 
 try {
-  dns.setDefaultResultOrder('verbatim');
+  dns.setDefaultResultOrder('ipv4first');
 } catch (e) {}
 
 dotenv.config();
@@ -74,6 +74,8 @@ const envSchema = z.object({
   // System Specific
   ALLOWED_ORIGINS: z.string().default('http://localhost:3001,http://127.0.0.1:3001'),
   MESSAGES_MONGODB_DB_NAME: z.string().default('messages'),
+  COMMUNICATION_MONGO_DATABASE_URL: z.string().optional(),
+  COMMUNICATION_MONGO_DB_NAME: z.string().default('opentrade_buyer_db'),
 });
 
 const parsed = envSchema.safeParse(process.env);

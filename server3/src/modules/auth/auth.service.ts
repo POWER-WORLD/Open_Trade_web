@@ -124,9 +124,9 @@ export const authService = {
         const doc = await mongo.collection('delivery_agents').findOne({ $or: [{ employeeId: identifier }, { agentId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }] });
         if (!doc) throw new AppError(401, 'Invalid credentials.');
         ensureActiveStatus(doc.status || 'active');
-        const okMongo = await verifyPassword(password, doc.hashedPassword || doc.passwordHash || doc.password || '');
+        const okMongo = await verifyPassword(password, doc.passwordHash || doc.hashedPassword || '');
         if (!okMongo) throw new AppError(401, 'Invalid credentials.');
-        return toUser(role, { id: doc._id, agent_id: doc.employeeId || doc.agentId || doc.agent_id, name: doc.fullName || doc.name, email: doc.email, phone: doc.phone, password_hash: doc.hashedPassword || doc.passwordHash || '', status: doc.status || 'active' } as any);
+        return toUser(role, { id: doc._id, agent_id: doc.agentId || doc.employeeId || doc.agent_id, name: doc.fullName || doc.name, email: doc.email, phone: doc.phone, password_hash: doc.passwordHash || doc.hashedPassword || '', status: doc.status || 'active' } as any);
       }
       ensureActiveStatus(record.status);
       const ok = await verifyPassword(password, record.password_hash);
@@ -142,9 +142,9 @@ export const authService = {
       const mongoDoc = await findServiceOperatorInMongo(identifier);
       if (!mongoDoc) throw new AppError(401, 'Invalid credentials.');
       ensureActiveStatus(mongoDoc.status || 'active');
-      const okMongo = await verifyPassword(password, mongoDoc.hashedPassword || mongoDoc.passwordHash || mongoDoc.password || '');
+      const okMongo = await verifyPassword(password, mongoDoc.passwordHash || mongoDoc.hashedPassword || '');
       if (!okMongo) throw new AppError(401, 'Invalid credentials.');
-      return toUser(role, { id: mongoDoc._id, operator_id: mongoDoc.employeeId || mongoDoc.operatorId || mongoDoc.operator_id, name: mongoDoc.fullName || mongoDoc.name, email: mongoDoc.email, phone: mongoDoc.phone, password_hash: mongoDoc.hashedPassword || mongoDoc.passwordHash || '', status: mongoDoc.status || 'active' } as any);
+      return toUser(role, { id: mongoDoc._id, operator_id: mongoDoc.operatorId || mongoDoc.employeeId || mongoDoc.operator_id, name: mongoDoc.fullName || mongoDoc.name, email: mongoDoc.email, phone: mongoDoc.phone, password_hash: mongoDoc.passwordHash || mongoDoc.hashedPassword || '', status: mongoDoc.status || 'active' } as any);
     }
     ensureActiveStatus(record.status);
     const ok = await verifyPassword(password, record.password_hash);

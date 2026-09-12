@@ -66,6 +66,8 @@ export interface DeliveryAgent {
   _id?: string;
   applicationId: string;
   employeeId: string; // e.g., DLV-2026-0001
+  agentId?: string;
+  passwordHash?: string;
   
   // Personal Information
   fullName: string;

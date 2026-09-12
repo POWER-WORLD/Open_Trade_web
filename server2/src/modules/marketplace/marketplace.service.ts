@@ -7,13 +7,6 @@ import { authConfig } from '../../config/auth.config';
 import { AppError } from '../../utils/appError';
 import { logger } from '../../config/logger';
 import {
-  MarketplaceProductModel,
-  MarketplaceServiceModel,
-  MarketplaceShopModel,
-  MarketplaceProviderModel,
-  MarketplaceSyncLogModel
-} from './marketplace.model';
-import {
   mapProductToMarketplace,
   mapServiceToMarketplace,
   mapShopToMarketplace,
@@ -310,7 +303,7 @@ interface CatalogCache {
 }
 
 let catalogCache: CatalogCache | null = null;
-const CACHE_TTL_MS = 20000; // 20 seconds TTL
+const CACHE_TTL_MS = 300000; // 5 minutes TTL (invalidated instantly by sync events)
 
 async function getOrFetchCatalog(): Promise<CatalogCache> {
   const now = Date.now();
@@ -468,7 +461,35 @@ export const marketplaceService = {
     );
 
     if (!found) {
-      // Force fresh fetch in case item was newly published on Seller platform
+      // Live on-demand lookup from canonical Seller Catalog Service (Single Source of Truth)
+      try {
+        const sellerBackendUrl = (urlsConfig.backend.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+        const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+        const resp = await fetch(`${sellerBackendUrl}/api/internal/marketplace/products/${encodeURIComponent(target)}`, {
+          headers: { 'x-internal-service-key': internalKey },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (resp.ok) {
+          const body = await resp.json() as any;
+          const { product, inventory, shop, sellerUser } = body.data || {};
+          if (product?.product_id) {
+            const revSummary = await getReviewsSummary('product', product.product_id);
+            const { dto, isValid } = mapProductToMarketplace(product, inventory, shop, revSummary, sellerUser);
+            if (isValid) {
+              found = dto as any;
+              if (catalogCache && found) {
+                catalogCache.products.push(found);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        logger.warn(`On-demand product lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+
+    if (!found) {
+      // Full fallback refresh in case cache is completely stale
       catalogCache = null;
       catalog = await getOrFetchCatalog();
       found = catalog.products.find(
@@ -529,21 +550,24 @@ export const marketplaceService = {
     return found || null;
   },
 
-  // --- Real-time Sync Event Invalidation (No DB duplication, cache invalidation only) ---
-  async syncProduct(_productId: string, _payload?: any): Promise<void> {
+  // --- Real-time Sync Event Invalidation (Event-Driven CQRS Invalidation) ---
+  async syncProduct(productId: string, _payload?: any): Promise<void> {
+    logger.info(`[Marketplace Sync] Invaliding catalog cache due to product event for: ${productId}`);
     catalogCache = null;
   },
 
-  async syncService(_serviceId: string, _payload?: any): Promise<void> {
+  async syncService(serviceId: string, _payload?: any): Promise<void> {
+    logger.info(`[Marketplace Sync] Invaliding catalog cache due to service event for: ${serviceId}`);
     catalogCache = null;
   },
 
-  async syncShopOrProvider(_shopId: string, _payload?: any): Promise<void> {
+  async syncShopOrProvider(shopId: string, _payload?: any): Promise<void> {
+    logger.info(`[Marketplace Sync] Invaliding catalog cache due to shop/provider event for: ${shopId}`);
     catalogCache = null;
   },
 
-  async syncReview(_reviewId: string, _payload?: any): Promise<void> {
-    // Reviews are stored locally in Buyer DB (server2); invalidating catalog reviews
+  async syncReview(reviewId: string, _payload?: any): Promise<void> {
+    logger.info(`[Marketplace Sync] Invaliding catalog cache due to review event for: ${reviewId}`);
     catalogCache = null;
   },
 

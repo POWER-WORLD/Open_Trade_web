@@ -134,9 +134,15 @@ const pricePoliciesManagementSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'price_policies_management'
+    collection: 'price_policies_management',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+pricePoliciesManagementSchema.virtual('service_id').get(function () {
+  return this.serviceId;
+});
 
 pricePoliciesManagementSchema.index({ shopId: 1, serviceId: 1 }, { unique: true });
 
