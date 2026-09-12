@@ -48,9 +48,13 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-productSchema.virtual('productId').get(function () {
-  return this.product_id;
-});
+productSchema.virtual('productId')
+  .get(function () {
+    return this.product_id;
+  })
+  .set(function (val) {
+    this.product_id = val;
+  });
 
 productSchema.index({ shopId: 1, createdAt: -1 });
 productSchema.index({ shopId: 1, status: 1, createdAt: -1 });

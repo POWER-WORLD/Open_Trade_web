@@ -261,7 +261,7 @@ async function getReviewsSummary(entityType: string, entityId: string): Promise<
     if (!db) {
       return { averageRating: 0, totalReviews: 0 };
     }
-    const aggregationResult = await db.collection('reviews_&_ratings').aggregate([
+    const aggregationResult = await db.collection('reviews').aggregate([
       {
         $match: {
           targetType: entityType,

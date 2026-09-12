@@ -243,7 +243,26 @@ export class AccountRepository {
       ]
     );
 
-    return rows[0] || null;
+    const updatedUser = rows[0] || null;
+    if (updatedUser && (hasProfilePhotoField || fullName !== undefined)) {
+      const syncDoc = {};
+      if (hasProfilePhotoField) {
+        syncDoc.ownerPhotoUrl = updatedUser.profile_photo_url;
+      }
+      if (fullName !== undefined && updatedUser.full_name) {
+        syncDoc.ownerName = updatedUser.full_name;
+      }
+      if (Object.keys(syncDoc).length > 0) {
+        SellerShop.updateMany(
+          { $or: [{ userId: updatedUser.user_id }, { sellerId: updatedUser.seller_id }] },
+          { $set: syncDoc }
+        ).catch((err) => {
+          console.warn('[Shop Sync] Could not sync owner profile to Mongo shops:', err.message);
+        });
+      }
+    }
+
+    return updatedUser;
   }
 
   async getSellerUserPaymentDetails(sellerId) {
@@ -435,6 +454,16 @@ export class AccountRepository {
       { $set: setPayload },
       { returnDocument: 'after' }
     );
+
+    // If ownerPhotoUrl was updated on shop, sync it to Postgres seller_users
+    if (setPayload.ownerPhotoUrl) {
+      pgPool.query(
+        `UPDATE seller_users SET profile_photo_url = $1, updated_at = NOW() WHERE user_id = $2 OR seller_id = $3`,
+        [setPayload.ownerPhotoUrl, userId, resolvedSellerId]
+      ).catch((err) => {
+        console.warn('[User Sync] Could not sync ownerPhotoUrl to Postgres seller_users:', err.message);
+      });
+    }
 
     return toLegacyShopRow(updatedShop);
   }

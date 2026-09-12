@@ -454,3 +454,17 @@ export async function createBuyerBookingController(
     next(error);
   }
 }
+
+export async function cancelBuyerBookingController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const bookingId = String(req.params.bookingId);
+    const booking = await buyerService.cancelBooking(requireBuyerId(req), bookingId);
+    sendSuccess(res, 200, 'Booking cancelled successfully.', { booking });
+  } catch (error) {
+    next(error);
+  }
+}

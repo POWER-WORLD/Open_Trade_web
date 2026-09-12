@@ -58,7 +58,7 @@ const reviewSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'reviews_&_ratings',
+    collection: 'reviews',
   },
 );
 

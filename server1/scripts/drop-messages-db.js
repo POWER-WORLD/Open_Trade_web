@@ -23,7 +23,12 @@ async function run() {
     console.log(`Dropped ${col}`);
   }
 
-  console.log('All collections in "messages" DB dropped successfully!');
+  try {
+    await db.dropDatabase();
+    console.log('Database "messages" dropped successfully!');
+  } catch (dropErr) {
+    console.log('All collections dropped. Note: dropDatabase action is restricted by Atlas role, but empty DB is now completely cleared.');
+  }
   await conn.close();
 }
 

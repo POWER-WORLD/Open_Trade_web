@@ -359,7 +359,7 @@ export async function patchInternalOrderStatusController(
 ): Promise<void> {
   try {
     const orderId = String(req.params.orderId);
-    const { status, deliveryStatus, paymentStatus } = req.body;
+    const { status, deliveryStatus, paymentStatus, assignedDeliveryAgentId } = req.body;
 
     const order = await prisma.order.findUnique({
       where: { orderId },
@@ -373,6 +373,10 @@ export async function patchInternalOrderStatusController(
     const updateData: Record<string, any> = {
       updatedAt: new Date(),
     };
+
+    if (assignedDeliveryAgentId !== undefined) {
+      updateData.assignedDeliveryAgentId = assignedDeliveryAgentId ? String(assignedDeliveryAgentId).trim() : null;
+    }
 
     if (normalizedStatus) {
       updateData.status = normalizedStatus;
@@ -399,7 +403,16 @@ export async function patchInternalOrderStatusController(
     }
 
     if (deliveryStatus && !updateData.deliveryStatus) {
-      updateData.deliveryStatus = String(deliveryStatus).trim().toLowerCase();
+      const normDelivery = String(deliveryStatus).trim().toLowerCase();
+      updateData.deliveryStatus = normDelivery;
+      if (normDelivery === 'delivered' && !updateData.status) {
+        updateData.status = 'delivered';
+        if (order.paymentMethod === 'cod' && order.paymentStatus !== 'paid') {
+          updateData.paymentStatus = 'paid';
+        }
+      } else if ((normDelivery === 'in_transit' || normDelivery === 'shipped') && !updateData.status && order.status === 'pending') {
+        updateData.status = 'shipped';
+      }
     }
     if (paymentStatus && !updateData.paymentStatus) {
       updateData.paymentStatus = String(paymentStatus).trim().toLowerCase();
@@ -545,7 +558,7 @@ export async function patchInternalBookingStatusController(
 ): Promise<void> {
   try {
     const bookingId = String(req.params.bookingId);
-    const { status } = req.body;
+    const { status, completionStatus, paymentStatus, assignedOperatorId } = req.body;
 
     const booking = await prisma.booking.findUnique({
       where: { bookingId },
@@ -555,9 +568,29 @@ export async function patchInternalBookingStatusController(
       throw new AppError(404, 'Booking not found.');
     }
 
+    const updateData: Record<string, any> = {
+      updatedAt: new Date(),
+    };
+
+    if (status) {
+      updateData.status = String(status).trim().toLowerCase();
+    }
+    if (completionStatus) {
+      updateData.completionStatus = String(completionStatus).trim().toLowerCase();
+    }
+    if (paymentStatus) {
+      updateData.paymentStatus = String(paymentStatus).trim().toLowerCase();
+    }
+    if (assignedOperatorId !== undefined) {
+      updateData.assignedOperatorId = assignedOperatorId ? String(assignedOperatorId).trim() : null;
+      if (!updateData.status && booking.status === 'pending') {
+        updateData.status = 'executor_assigned';
+      }
+    }
+
     const updated = await prisma.booking.update({
       where: { bookingId },
-      data: { status, updatedAt: new Date() },
+      data: updateData,
     });
 
     sendSuccess(res, 200, 'Booking status updated.', {
@@ -1058,7 +1091,7 @@ export async function getInternalReviewsController(
     const limitNum = Math.min(100, parseInt(String(limit), 10) || 20);
     const skip = (pageNum - 1) * limitNum;
 
-    const reviewsCol = db.collection('reviews_&_ratings');
+    const reviewsCol = db.collection('reviews');
     const [total, reviews] = await Promise.all([
       reviewsCol.countDocuments(filter),
       reviewsCol.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum).toArray(),
@@ -1105,7 +1138,7 @@ export async function getInternalReviewStatsController(
     if (targetType) filter.targetType = String(targetType).trim().toLowerCase();
     if (targetId) filter.targetId = String(targetId).trim();
 
-    const reviewsCol = db.collection('reviews_&_ratings');
+    const reviewsCol = db.collection('reviews');
     const reviews = await reviewsCol.find(filter).toArray();
 
     const ratingBreakdown: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -1155,7 +1188,7 @@ export async function getInternalReviewByIdController(
       throw new AppError(404, 'Review not found.');
     }
 
-    const reviewsCol = db.collection('reviews_&_ratings');
+    const reviewsCol = db.collection('reviews');
     const review = await reviewsCol.findOne({
       $or: [
         { review_id: reviewId },
@@ -1192,7 +1225,7 @@ export async function postInternalReviewResponseController(
       throw new AppError(500, 'Database not connected.');
     }
 
-    const reviewsCol = db.collection('reviews_&_ratings');
+    const reviewsCol = db.collection('reviews');
     const responseObj = clearResponse
       ? {
           text: '',
@@ -1249,7 +1282,7 @@ export async function patchInternalReviewStatusController(
       throw new AppError(500, 'Database not connected.');
     }
 
-    const reviewsCol = db.collection('reviews_&_ratings');
+    const reviewsCol = db.collection('reviews');
     const updated = await reviewsCol.findOneAndUpdate(
       {
         $or: [
@@ -1288,7 +1321,7 @@ export async function deleteInternalReviewController(
       throw new AppError(500, 'Database not connected.');
     }
 
-    const reviewsCol = db.collection('reviews_&_ratings');
+    const reviewsCol = db.collection('reviews');
     const result = await reviewsCol.findOneAndDelete({
       $or: [
         { review_id: reviewId },

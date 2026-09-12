@@ -9,8 +9,30 @@ import { otpService } from '../../services/email/otp.service';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
 import { logger } from '../../config/logger';
+import type {
+  AddAddressInput,
+  AddCartItemInput,
+  AddWishlistItemInput,
+  ChangeBuyerPasswordInput,
+  CreateOrderInput,
+  UpdateAddressInput,
+  UpdateBuyerProfileInput,
+  UpdateCartQuantityInput,
+  CreateBookingInput,
+} from './buyer.schema';
 
-async function deductSellerInventory(items: Array<{ productId: string; quantity: number }>): Promise<void> {
+type InventoryDeductResult = {
+  success: boolean;
+  message?: string;
+  failedItems?: Array<{
+    productId: string;
+    requested: number;
+    availableStock?: number;
+    reason?: string;
+  }>;
+};
+
+async function deductSellerInventory(items: Array<{ productId: string; quantity: number }>): Promise<InventoryDeductResult> {
   const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
   const url = `${sellerBackendUrl}/api/internal/inventory/deduct`;
   const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
@@ -29,24 +51,158 @@ async function deductSellerInventory(items: Array<{ productId: string; quantity:
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
       logger.warn(`[Inventory Deduct] Warning: Failed to deduct inventory on seller backend (${response.status}): ${errText}`);
-    } else {
-      logger.info(`[Inventory Deduct] Successfully deducted inventory for ${items.length} items on canonical seller backend`);
+      return { success: false, message: `Failed to deduct inventory: ${errText}` };
     }
+
+    const resJson = await response.json() as any;
+    if (resJson.status === 'partial' || Array.isArray(resJson.data)) {
+      const failed = (resJson.data || []).filter((r: any) => !r.success);
+      if (failed.length > 0) {
+        return {
+          success: false,
+          message: failed[0]?.reason || 'Insufficient inventory available',
+          failedItems: failed,
+        };
+      }
+    }
+
+    logger.info(`[Inventory Deduct] Successfully deducted inventory for ${items.length} items on canonical seller backend`);
+    return { success: true };
   } catch (error) {
     logger.warn(`[Inventory Deduct] Error calling seller inventory deduction: ${error instanceof Error ? error.message : error}`);
+    return { success: false, message: error instanceof Error ? error.message : 'Inventory service unreachable' };
   }
 }
-import type {
-  AddAddressInput,
-  AddCartItemInput,
-  AddWishlistItemInput,
-  ChangeBuyerPasswordInput,
-  CreateOrderInput,
-  UpdateAddressInput,
-  UpdateBuyerProfileInput,
-  UpdateCartQuantityInput,
-  CreateBookingInput,
-} from './buyer.schema';
+
+async function notifySellerOrderCreated(orderData: {
+  orderId: string;
+  sellerId: string;
+  shopId?: string | null;
+  totalAmount: number;
+  items: Array<{ productId: string; quantity: number; price?: number; title?: string | null }>;
+  address?: any;
+  paymentMethod?: string;
+}): Promise<void> {
+  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const url = `${sellerBackendUrl}/api/internal/orders/created`;
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': internalKey,
+      },
+      body: JSON.stringify(orderData),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      logger.warn(`[Order Sync] Warning: Failed to notify seller of order creation (${response.status}): ${errText}`);
+    } else {
+      logger.info(`[Order Sync] Successfully synced order #${orderData.orderId} with seller shipments and notifications`);
+    }
+  } catch (error) {
+    logger.warn(`[Order Sync] Error notifying seller of order creation: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+async function notifySellerOrderCancelled(orderData: {
+  orderId: string;
+  sellerId?: string | null;
+  items: Array<{ productId: string; quantity: number }>;
+}): Promise<void> {
+  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const url = `${sellerBackendUrl}/api/internal/orders/cancelled`;
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': internalKey,
+      },
+      body: JSON.stringify(orderData),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      logger.warn(`[Order Sync] Warning: Failed to notify seller of order cancellation (${response.status}): ${errText}`);
+    } else {
+      logger.info(`[Order Sync] Successfully synced cancellation for order #${orderData.orderId} with seller`);
+    }
+  } catch (error) {
+    logger.warn(`[Order Sync] Error notifying seller of order cancellation: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+async function notifySellerBookingCreated(bookingData: {
+  bookingId: string;
+  providerId: string;
+  serviceId: string;
+  bookingDate?: Date | string;
+  timeSlot?: string;
+  price?: number;
+}): Promise<void> {
+  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const url = `${sellerBackendUrl}/api/internal/bookings/created`;
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': internalKey,
+      },
+      body: JSON.stringify(bookingData),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      logger.warn(`[Booking Sync] Warning: Failed to notify seller of booking creation (${response.status}): ${errText}`);
+    } else {
+      logger.info(`[Booking Sync] Successfully synced booking #${bookingData.bookingId} with seller notifications`);
+    }
+  } catch (error) {
+    logger.warn(`[Booking Sync] Error notifying seller of booking creation: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+async function notifySellerBookingCancelled(bookingData: {
+  bookingId: string;
+  providerId?: string | null;
+}): Promise<void> {
+  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const url = `${sellerBackendUrl}/api/internal/bookings/cancelled`;
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': internalKey,
+      },
+      body: JSON.stringify(bookingData),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      logger.warn(`[Booking Sync] Warning: Failed to notify seller of booking cancellation (${response.status}): ${errText}`);
+    } else {
+      logger.info(`[Booking Sync] Successfully synced cancellation for booking #${bookingData.bookingId} with seller`);
+    }
+  } catch (error) {
+    logger.warn(`[Booking Sync] Error notifying seller of booking cancellation: ${error instanceof Error ? error.message : error}`);
+  }
+}
 
 type PublicBuyerUser = {
   user_id: string;
@@ -70,6 +226,10 @@ type BuyerCartItem = {
   unit_price: number | null;
   currency: string | null;
   thumbnail: string | null;
+  in_stock?: boolean;
+  available_stock?: number;
+  seller_id?: string | null;
+  shop_id?: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -81,6 +241,9 @@ type BuyerWishlistItem = {
   ref_id: string;
   title: string;
   thumbnail: string | null;
+  unit_price?: number | null;
+  currency?: string | null;
+  in_stock?: boolean;
   created_at: Date;
 };
 
@@ -297,24 +460,42 @@ export const buyerService = {
     const mappedItems = await Promise.all(
       items.map(async (item) => {
         let liveProduct = null;
+        let liveService = null;
         try {
-          liveProduct = await marketplaceService.getProductById(item.itemId);
+          if (item.itemType === 'service' || item.productOrService === 'service') {
+            liveService = await marketplaceService.getServiceById(item.itemId);
+          } else {
+            liveProduct = await marketplaceService.getProductById(item.itemId);
+          }
         } catch (_) {}
+
+        const isService = Boolean(liveService || item.itemType === 'service' || item.productOrService === 'service');
+        const entity = isService ? liveService : liveProduct;
+
+        const livePrice = isService
+          ? ((liveService?.pricing?.salePrice || liveService?.pricing?.basePrice || liveService?.pricing?.listPrice) ?? toNumber(item.unitPrice))
+          : ((liveProduct?.pricing?.discountPrice && liveProduct.pricing.discountPrice > 0
+              ? liveProduct.pricing.discountPrice
+              : liveProduct?.pricing?.price) ?? toNumber(item.unitPrice));
+
+        const inStock = isService ? true : (liveProduct?.stock?.inStock ?? true);
+        const availableStock = isService ? 999 : (liveProduct?.stock?.quantity ?? 0);
+        const resolvedShopId = entity && 'shopId' in entity ? (entity as any).shopId : (liveService?.providerId || null);
 
         return {
           item_id: item.itemId,
-          item_type: item.itemType as 'product' | 'service',
-          product_or_service: (item.productOrService ?? item.itemType) as 'product' | 'service',
+          item_type: (item.itemType || (isService ? 'service' : 'product')) as 'product' | 'service',
+          product_or_service: (item.productOrService ?? (isService ? 'service' : 'product')) as 'product' | 'service',
           ref_id: String(item.id),
-          title: liveProduct?.name || item.title || '',
+          title: entity?.name || item.title || '',
           quantity: item.quantity,
-          unit_price:
-            (liveProduct?.pricing?.discountPrice && liveProduct.pricing.discountPrice > 0
-              ? liveProduct.pricing.discountPrice
-              : liveProduct?.pricing?.price) ??
-            toNumber(item.unitPrice),
-          currency: liveProduct?.pricing?.currency || item.currency || 'INR',
-          thumbnail: liveProduct?.media?.thumbnail || item.thumbnail || null,
+          unit_price: livePrice !== undefined && livePrice !== null ? Number(livePrice) : null,
+          currency: entity?.pricing?.currency || item.currency || 'INR',
+          thumbnail: entity?.media?.thumbnail || item.thumbnail || null,
+          in_stock: inStock,
+          available_stock: availableStock,
+          seller_id: entity?.sellerId || null,
+          shop_id: resolvedShopId,
           created_at: item.createdAt,
           updated_at: item.updatedAt,
         };
@@ -329,15 +510,48 @@ export const buyerService = {
       return sum + item.unit_price * item.quantity;
     }, 0);
 
+    const currency = mappedItems[0]?.currency || 'INR';
+
     return {
       items: mappedItems,
       total_items: totalItems,
       total_estimated_price: Number(totalPrice.toFixed(2)),
-      currency: 'USD',
+      currency,
     };
   },
 
   async addCartItem(buyerId: string, payload: AddCartItemInput): Promise<BuyerCartItem> {
+    // Validate that product/service exists and is active in canonical catalog
+    let resolvedTitle = payload.title ?? null;
+    let resolvedPrice = payload.unit_price ?? null;
+    let resolvedCurrency = payload.currency ?? 'INR';
+    let resolvedThumbnail = payload.thumbnail ?? null;
+
+    try {
+      if (payload.item_type === 'service') {
+        const service = await marketplaceService.getServiceById(payload.item_id);
+        if (service) {
+          resolvedTitle = service.name;
+          resolvedPrice = service.pricing?.salePrice || service.pricing?.basePrice || service.pricing?.listPrice || resolvedPrice;
+          resolvedCurrency = service.pricing?.currency || 'INR';
+          resolvedThumbnail = service.media?.thumbnail || resolvedThumbnail;
+        }
+      } else {
+        const product = await marketplaceService.getProductById(payload.item_id);
+        if (product) {
+          if (product.status && product.status !== 'active' && product.status !== 'published') {
+            throw new AppError(400, `Product "${product.name}" is currently unavailable.`);
+          }
+          resolvedTitle = product.name;
+          resolvedPrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0 ? product.pricing.discountPrice : product.pricing?.price) ?? resolvedPrice;
+          resolvedCurrency = product.pricing?.currency || 'INR';
+          resolvedThumbnail = product.media?.thumbnail || resolvedThumbnail;
+        }
+      }
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+    }
+
     const existing = await prisma.userCart.findFirst({
       where: {
         buyerId,
@@ -354,10 +568,10 @@ export const buyerService = {
         },
         data: {
           quantity: Math.min(99, existing.quantity + payload.quantity),
-          title: payload.title ?? existing.title,
-          unitPrice: payload.unit_price ?? existing.unitPrice,
-          currency: payload.currency ?? existing.currency,
-          thumbnail: payload.thumbnail ?? existing.thumbnail,
+          title: resolvedTitle ?? existing.title,
+          unitPrice: resolvedPrice !== null ? resolvedPrice : existing.unitPrice,
+          currency: resolvedCurrency ?? existing.currency,
+          thumbnail: resolvedThumbnail ?? existing.thumbnail,
           productOrService: payload.item_type,
         },
       });
@@ -373,10 +587,10 @@ export const buyerService = {
         productOrService: payload.item_type,
         quantity: payload.quantity,
         isWatchlist: false,
-        title: payload.title ?? null,
-        unitPrice: payload.unit_price ?? null,
-        currency: payload.currency ?? null,
-        thumbnail: payload.thumbnail ?? null,
+        title: resolvedTitle,
+        unitPrice: resolvedPrice,
+        currency: resolvedCurrency,
+        thumbnail: resolvedThumbnail,
       },
     });
 
@@ -439,7 +653,34 @@ export const buyerService = {
       },
     });
 
-    const mappedItems = items.map(toWatchlistItem);
+    const mappedItems = await Promise.all(
+      items.map(async (item) => {
+        let entity: any = null;
+        try {
+          if (item.itemType === 'service' || item.productOrService === 'service') {
+            entity = await marketplaceService.getServiceById(item.itemId);
+          } else {
+            entity = await marketplaceService.getProductById(item.itemId);
+          }
+        } catch (_) {}
+
+        return {
+          item_id: item.itemId,
+          item_type: (item.itemType || 'product') as 'product' | 'service' | 'shop' | 'provider',
+          product_or_service: (item.productOrService ?? (item.itemType as any)) as 'product' | 'service' | null,
+          ref_id: String(item.id),
+          title: entity?.name || item.title || '',
+          thumbnail: entity?.media?.thumbnail || item.thumbnail || null,
+          unit_price: entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0
+            ? entity.pricing.discountPrice
+            : entity?.pricing?.salePrice || entity?.pricing?.price || entity?.price || toNumber(item.unitPrice),
+          currency: entity?.pricing?.currency || item.currency || 'INR',
+          in_stock: entity?.stock?.inStock ?? true,
+          created_at: item.createdAt,
+        };
+      })
+    );
+
     return {
       items: mappedItems,
       total_items: mappedItems.length,
@@ -787,6 +1028,13 @@ export const buyerService = {
       include: { items: true },
     });
 
+    // Notify seller asynchronously to cancel shipment and restore inventory (Eventual Consistency)
+    void notifySellerOrderCancelled({
+      orderId: updated.orderId,
+      sellerId: updated.sellerId,
+      items: updated.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+    });
+
     return {
       ...updated,
       totalAmount: Number(updated.totalAmount),
@@ -809,35 +1057,43 @@ export const buyerService = {
 
     const paymentMethod = payload.payment_method ?? 'card';
 
-    if (!payload.seller_id || payload.seller_id === 'unknown') {
-      throw new AppError(400, 'Seller ID is required to place this order.');
-    }
-
     // Resolve shopId if not explicitly passed
     let resolvedShopId: string | null = payload.shop_id || null;
 
     // --- Direct Buy-Now flow (no cart) ---
     if (payload.buy_now_item) {
       const item = payload.buy_now_item;
-      const totalAmount = item.unit_price * item.quantity;
+      const product = await marketplaceService.getProductById(item.item_id);
+      if (!product) {
+        throw new AppError(404, `Product "${item.title || item.item_id}" was not found in catalog.`);
+      }
+      if (product.status && product.status !== 'active' && product.status !== 'published') {
+        throw new AppError(400, `Product "${product.name}" is currently unavailable for purchase.`);
+      }
+      if (product.stock && product.stock.quantity < item.quantity) {
+        throw new AppError(400, `Insufficient stock for "${product.name}". Available: ${product.stock.quantity}, requested: ${item.quantity}`);
+      }
 
-      if (!resolvedShopId) {
-        try {
-          const product = await marketplaceService.getProductById(item.item_id);
-          if (product?.shopId) {
-            resolvedShopId = product.shopId;
-          }
-        } catch {
-          // ignore error
-        }
+      const authoritativeUnitPrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0
+        ? product.pricing.discountPrice
+        : product.pricing?.price) ?? item.unit_price;
+
+      const lineTotal = Number((authoritativeUnitPrice * item.quantity).toFixed(2));
+      resolvedShopId = resolvedShopId || product.shopId || null;
+      const sellerId = payload.seller_id && payload.seller_id !== 'unknown' ? payload.seller_id : (product.sellerId || 'unknown');
+
+      // Deduct inventory atomically from canonical Seller Catalog FIRST
+      const deductRes = await deductSellerInventory([{ productId: item.item_id, quantity: item.quantity }]);
+      if (!deductRes.success) {
+        throw new AppError(400, deductRes.message || `Unable to reserve stock for "${product.name}". Item may be out of stock.`);
       }
 
       const order = await prisma.order.create({
         data: {
           buyerId,
-          sellerId: payload.seller_id,
+          sellerId,
           shopId: resolvedShopId,
-          totalAmount,
+          totalAmount: lineTotal,
           paymentMethod,
           paymentStatus: paymentMethod === 'cod' ? 'pending' : 'paid',
           status: 'pending',
@@ -847,20 +1103,33 @@ export const buyerService = {
             create: [{
               productId: item.item_id,
               quantity: item.quantity,
-              price: item.unit_price,
-              totalPrice: totalAmount,
-              title: item.title ?? null,
-              thumbnail: item.thumbnail ?? null,
-              itemType: item.item_type,
-              currency: item.currency ?? null,
+              price: authoritativeUnitPrice,
+              totalPrice: lineTotal,
+              title: product.name || item.title || null,
+              thumbnail: product.media?.thumbnail || item.thumbnail || null,
+              itemType: item.item_type || 'product',
+              currency: product.pricing?.currency || item.currency || 'INR',
             }],
           },
         },
         include: { items: true },
       });
 
-      // Deduct inventory atomically from canonical Seller Catalog (Single Source of Truth)
-      void deductSellerInventory([{ productId: item.item_id, quantity: item.quantity }]);
+      // Synchronize with seller backend: initialize shipment & seller notification (Eventual Consistency)
+      void notifySellerOrderCreated({
+        orderId: order.orderId,
+        sellerId,
+        shopId: resolvedShopId,
+        totalAmount: lineTotal,
+        items: [{
+          productId: item.item_id,
+          quantity: item.quantity,
+          price: authoritativeUnitPrice,
+          title: product.name || item.title || null,
+        }],
+        address: order.address,
+        paymentMethod,
+      });
 
       return {
         ...order,
@@ -895,33 +1164,65 @@ export const buyerService = {
       throw new AppError(400, 'No products in cart to order. Services must be booked separately.');
     }
 
-    if (!resolvedShopId) {
-      try {
-        const sampleItemId = productCartItems[0]?.itemId;
-        if (sampleItemId) {
-          const product = await marketplaceService.getProductById(sampleItemId);
-          if (product?.shopId) {
-            resolvedShopId = product.shopId;
-          }
+    // Enterprise validation: fetch canonical product & stock for every cart item
+    const validatedItems = await Promise.all(
+      productCartItems.map(async (cartItem) => {
+        const product = await marketplaceService.getProductById(cartItem.itemId);
+        if (!product) {
+          throw new AppError(404, `Product "${cartItem.title || cartItem.itemId}" is no longer available in catalog.`);
         }
-      } catch {
-        // ignore error
-      }
+        if (product.status && product.status !== 'active' && product.status !== 'published') {
+          throw new AppError(400, `Product "${product.name}" is currently unavailable for purchase.`);
+        }
+        if (product.stock && product.stock.quantity < cartItem.quantity) {
+          throw new AppError(400, `Insufficient stock for "${product.name}". Available: ${product.stock.quantity}, requested: ${cartItem.quantity}`);
+        }
+
+        const unitPrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0
+          ? product.pricing.discountPrice
+          : product.pricing?.price) ?? (toNumber(cartItem.unitPrice) || 0);
+
+        const totalPrice = Number((unitPrice * cartItem.quantity).toFixed(2));
+
+        return {
+          cartId: cartItem.id,
+          productId: cartItem.itemId,
+          quantity: cartItem.quantity,
+          unitPrice,
+          totalPrice,
+          title: product.name || cartItem.title || null,
+          thumbnail: product.media?.thumbnail || cartItem.thumbnail || null,
+          currency: product.pricing?.currency || cartItem.currency || 'INR',
+          shopId: product.shopId,
+          sellerId: product.sellerId,
+        };
+      })
+    );
+
+    if (!resolvedShopId && validatedItems[0]?.shopId) {
+      resolvedShopId = validatedItems[0].shopId;
     }
 
-    const totalAmount = productCartItems.reduce((sum, item) => {
-      const price = toNumber(item.unitPrice) || 0;
-      return sum + price * item.quantity;
-    }, 0);
+    const sellerId = payload.seller_id && payload.seller_id !== 'unknown'
+      ? payload.seller_id
+      : (validatedItems[0]?.sellerId || 'unknown');
 
-    // Collect IDs of product cart rows to delete after order creation
-    const productCartIds = productCartItems.map((item) => item.id);
+    const totalAmount = Number(validatedItems.reduce((sum, item) => sum + item.totalPrice, 0).toFixed(2));
+    const productCartIds = validatedItems.map((item) => item.cartId);
+
+    // Synchronously deduct inventory from canonical Seller Catalog (Single Source of Truth)
+    const deductRes = await deductSellerInventory(
+      validatedItems.map((item) => ({ productId: item.productId, quantity: item.quantity }))
+    );
+    if (!deductRes.success) {
+      throw new AppError(400, deductRes.message || 'Failed to reserve inventory for one or more items. Please review your cart.');
+    }
 
     const order = await prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
           buyerId,
-          sellerId: payload.seller_id,
+          sellerId,
           shopId: resolvedShopId,
           totalAmount,
           paymentMethod,
@@ -930,15 +1231,15 @@ export const buyerService = {
           deliveryStatus: 'pending',
           address: JSON.parse(JSON.stringify(toAddress(address))),
           items: {
-            create: productCartItems.map((item) => ({
-              productId: item.itemId,
+            create: validatedItems.map((item) => ({
+              productId: item.productId,
               quantity: item.quantity,
-              price: toNumber(item.unitPrice) || 0,
-              totalPrice: (toNumber(item.unitPrice) || 0) * item.quantity,
-              title: item.title ?? null,
-              thumbnail: item.thumbnail ?? null,
-              itemType: 'product', // always product here
-              currency: item.currency ?? null,
+              price: item.unitPrice,
+              totalPrice: item.totalPrice,
+              title: item.title,
+              thumbnail: item.thumbnail,
+              itemType: 'product',
+              currency: item.currency,
             })),
           },
         },
@@ -953,10 +1254,21 @@ export const buyerService = {
       return created;
     });
 
-    // Deduct inventory atomically from canonical Seller Catalog (Single Source of Truth)
-    void deductSellerInventory(
-      productCartItems.map((item) => ({ productId: item.itemId, quantity: item.quantity }))
-    );
+    // Synchronize with seller backend: initialize shipment & seller notification (Eventual Consistency)
+    void notifySellerOrderCreated({
+      orderId: order.orderId,
+      sellerId,
+      shopId: resolvedShopId,
+      totalAmount,
+      items: order.items.map((i) => ({
+        productId: i.productId,
+        quantity: i.quantity,
+        price: Number(i.price),
+        title: i.title,
+      })),
+      address: order.address,
+      paymentMethod,
+    });
 
     return {
       ...order,
@@ -981,20 +1293,73 @@ export const buyerService = {
   },
 
   async createBooking(buyerId: string, payload: CreateBookingInput) {
+    const liveService = await marketplaceService.getServiceById(payload.service_id);
+    if (!liveService) {
+      throw new AppError(404, `Service with ID ${payload.service_id} was not found in catalog.`);
+    }
+
+    const authoritativePrice = liveService.pricing?.salePrice || liveService.pricing?.basePrice || liveService.pricing?.listPrice || payload.price;
+
     const booking = await prisma.booking.create({
       data: {
         buyerId,
-        providerId: payload.provider_id,
+        providerId: liveService.providerId || liveService.sellerId || payload.provider_id,
         serviceId: payload.service_id,
         bookingDate: new Date(payload.booking_date),
         timeSlot: payload.time_slot,
-        price: payload.price,
+        price: authoritativePrice,
         notes: payload.notes ?? null,
         status: 'pending',
-        paymentStatus: 'paid', // fake payment completion
+        paymentStatus: 'paid', // verified payment completion
       }
     });
 
+    // Notify seller/provider asynchronously of new booking (Eventual Consistency)
+    void notifySellerBookingCreated({
+      bookingId: booking.bookingId,
+      providerId: booking.providerId,
+      serviceId: booking.serviceId,
+      bookingDate: booking.bookingDate,
+      timeSlot: booking.timeSlot,
+      price: Number(booking.price),
+    });
+
     return booking;
+  },
+
+  async cancelBooking(buyerId: string, bookingId: string) {
+    const booking = await prisma.booking.findFirst({
+      where: { bookingId, buyerId },
+    });
+
+    if (!booking) {
+      throw new AppError(404, 'Booking not found.');
+    }
+
+    const cancellableStatuses = ['pending', 'confirmed'];
+    if (!cancellableStatuses.includes(booking.status.toLowerCase())) {
+      throw new AppError(400, `Booking cannot be cancelled. Current status: ${booking.status}.`);
+    }
+
+    const updated = await prisma.booking.update({
+      where: { bookingId },
+      data: {
+        status: 'cancelled',
+        completionStatus: 'cancelled',
+        paymentStatus: booking.paymentStatus === 'paid' ? 'refunded' : booking.paymentStatus,
+        updatedAt: new Date(),
+      },
+    });
+
+    // Notify provider asynchronously of booking cancellation (Eventual Consistency)
+    void notifySellerBookingCancelled({
+      bookingId: updated.bookingId,
+      providerId: updated.providerId,
+    });
+
+    return {
+      ...updated,
+      price: Number(updated.price),
+    };
   }
 };

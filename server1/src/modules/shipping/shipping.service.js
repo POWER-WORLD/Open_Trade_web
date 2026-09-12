@@ -3,6 +3,8 @@ import { DeliveryPartner } from '../../models/mongo/deliveryPartner.model.js';
 import { Shipment } from '../../models/mongo/shipment.model.js';
 import { ReturnRequest } from '../../models/mongo/returnRequest.model.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { urlsConfig } from '../../config/urls.config.js';
+import { authConfig } from '../../config/auth.config.js';
 
 export class ShippingService {
   // ==========================================
@@ -196,6 +198,31 @@ export class ShippingService {
 
     await shipment.save();
 
+    // Propagate status update asynchronously to Buyer Service (Eventual Consistency)
+    if (shipment.order_id) {
+      Promise.resolve().then(async () => {
+        try {
+          const buyerUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
+          const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+          await fetch(`${buyerUrl}/api/internal/orders/${encodeURIComponent(shipment.order_id)}/status`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-internal-service-key': internalKey
+            },
+            body: JSON.stringify({
+              deliveryStatus: status || shipment.status,
+              status: (status === 'delivered' ? 'delivered' : undefined)
+            }),
+            signal: AbortSignal.timeout(5000)
+          });
+        } catch (syncErr) {
+          console.warn(`[Shipment Sync] Failed to propagate shipment status to buyer backend for order ${shipment.order_id}:`, syncErr.message);
+        }
+      });
+    }
+
     return { status: 'success', data: shipment, message: 'Shipment status updated' };
   }
 
@@ -292,6 +319,49 @@ export class ShippingService {
     if (restocking_fee !== undefined) returnReq.restocking_fee = restocking_fee;
 
     await returnReq.save();
+
+    // Propagate return refund to Buyer Service and restore inventory (Eventual Consistency)
+    if (status === 'refunded' && returnReq.order_id) {
+      Promise.resolve().then(async () => {
+        try {
+          const buyerUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
+          const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+          await fetch(`${buyerUrl}/api/internal/orders/${encodeURIComponent(returnReq.order_id)}/status`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-internal-service-key': internalKey
+            },
+            body: JSON.stringify({
+              status: 'returned',
+              paymentStatus: 'refunded'
+            }),
+            signal: AbortSignal.timeout(5000)
+          });
+
+          // Restore inventory for returned items
+          if (Array.isArray(returnReq.items)) {
+            const { PriceInventoryManagement } = await import('../priceInventoryManagement/priceInventoryManagement.model.js');
+            for (const item of returnReq.items) {
+              const productId = String(item.product_id || item.productId || item.item_id || item.id || '').trim();
+              const qty = Math.max(1, Number(item.quantity) || 1);
+              if (productId) {
+                await PriceInventoryManagement.updateOne(
+                  { productId },
+                  {
+                    $inc: { 'inventory.availableStock': qty },
+                    $set: { updatedAt: new Date() }
+                  }
+                );
+              }
+            }
+          }
+        } catch (syncErr) {
+          console.warn(`[Return Sync] Failed to propagate return status for order ${returnReq.order_id}:`, syncErr.message);
+        }
+      });
+    }
 
     return { status: 'success', data: returnReq, message: `Return request status updated to ${status || returnReq.status}` };
   }

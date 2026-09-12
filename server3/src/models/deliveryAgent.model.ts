@@ -68,9 +68,19 @@ const deliveryAgentSchema = new Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'delivery_agents'
+    collection: 'delivery_agents',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+deliveryAgentSchema.virtual('agentId')
+  .get(function (this: any) {
+    return this.agent_id;
+  })
+  .set(function (this: any, v: string) {
+    this.agent_id = v;
+  });
 
 deliveryAgentSchema.index({ status: 1, isAvailable: 1 });
 
@@ -138,9 +148,19 @@ const deliveryAgentProfileSchema = new Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'delivery_agent_profiles'
+    collection: 'delivery_agent_profiles',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+deliveryAgentProfileSchema.virtual('agentId')
+  .get(function (this: any) {
+    return this.agent_id;
+  })
+  .set(function (this: any, v: string) {
+    this.agent_id = v;
+  });
 
 export type DeliveryAgent = InferSchemaType<typeof deliveryAgentSchema>;
 export type DeliveryAgentProfile = InferSchemaType<typeof deliveryAgentProfileSchema>;

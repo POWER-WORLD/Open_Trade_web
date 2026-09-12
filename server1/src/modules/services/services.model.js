@@ -67,9 +67,13 @@ const servicesSchema = new mongoose.Schema(
   }
 );
 
-servicesSchema.virtual('serviceId').get(function () {
-  return this.service_id;
-});
+servicesSchema.virtual('serviceId')
+  .get(function () {
+    return this.service_id;
+  })
+  .set(function (val) {
+    this.service_id = val;
+  });
 
 servicesSchema.index({ shopId: 1, createdAt: -1 });
 servicesSchema.index({ shopId: 1, category: 1, subcategory: 1 });

@@ -5,6 +5,7 @@ import { Product } from '../modules/product/product.model.js';
 import { Service } from '../modules/services/services.model.js';
 import { PriceInventoryManagement } from '../modules/priceInventoryManagement/priceInventoryManagement.model.js';
 import { PricePoliciesManagement } from '../modules/pricePoliciesManagement/pricePoliciesManagement.model.js';
+import { Shipment } from '../models/mongo/shipment.model.js';
 
 import { authConfig } from '../config/auth.config.js';
 
@@ -594,6 +595,208 @@ router.post('/messages/sync', async (req, res, next) => {
     }
 
     res.json({ status: 'ignored', message: `Unhandled event ${event}` });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/internal/orders/created
+// Domain event receiver when an order is placed in Buyer Service (Eventual Consistency)
+router.post('/orders/created', async (req, res, next) => {
+  try {
+    const { orderId, sellerId, shopId, totalAmount, items, address, paymentMethod } = req.body;
+    if (!orderId || !sellerId) {
+      return res.status(400).json({ status: 'error', message: 'orderId and sellerId are required' });
+    }
+
+    // 1. Initialize shipment in Seller MongoDB if not already existing
+    let shipment = await Shipment.findOne({ order_id: orderId });
+    if (!shipment) {
+      const shipmentId = 'sh_' + Math.floor(100000 + Math.random() * 900000);
+      shipment = await Shipment.create({
+        shipment_id: shipmentId,
+        seller_id: sellerId,
+        order_id: orderId,
+        carrier_name: 'Standard Delivery',
+        status: 'pending',
+        tracking_history: [
+          {
+            status: 'pending',
+            location: 'Merchant Facility',
+            description: 'Order confirmed by buyer. Shipment registered.',
+            timestamp: new Date()
+          }
+        ]
+      });
+    }
+
+    // 2. Create notification for seller
+    try {
+      const { Notification } = await import('../modules/communication/communication.model.js');
+      await Notification.create({
+        recipientId: String(sellerId).trim().toUpperCase(),
+        actorId: 'SYSTEM',
+        type: 'order',
+        title: 'New Order Received',
+        body: `You received a new order #${orderId} for ₹${Number(totalAmount || 0).toFixed(2)}.`,
+        entityType: 'order',
+        entityId: orderId,
+        metadata: {
+          orderId,
+          sellerId,
+          shopId,
+          totalAmount,
+          itemCount: Array.isArray(items) ? items.length : 1,
+          paymentMethod
+        }
+      });
+    } catch (notifErr) {
+      console.warn('Could not create seller order notification:', notifErr.message);
+    }
+
+    res.json({
+      status: 'success',
+      message: 'Order created event processed successfully',
+      data: { shipment }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/internal/orders/cancelled
+// Domain event receiver when an order is cancelled in Buyer Service
+router.post('/orders/cancelled', async (req, res, next) => {
+  try {
+    const { orderId, sellerId, items } = req.body;
+    if (!orderId) {
+      return res.status(400).json({ status: 'error', message: 'orderId is required' });
+    }
+
+    // 1. Update Shipment record to cancelled
+    const shipment = await Shipment.findOne({ order_id: orderId });
+    if (shipment) {
+      shipment.status = 'cancelled';
+      shipment.tracking_history.push({
+        status: 'cancelled',
+        location: 'Merchant Facility',
+        description: 'Order cancelled by buyer. Shipment aborted.',
+        timestamp: new Date()
+      });
+      await shipment.save();
+    }
+
+    // 2. Restore inventory for cancelled items
+    if (Array.isArray(items)) {
+      for (const item of items) {
+        const productId = String(item.productId || item.item_id || item.itemId || '').trim();
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        if (productId) {
+          await PriceInventoryManagement.updateOne(
+            { productId },
+            {
+              $inc: { 'inventory.availableStock': qty },
+              $set: { updatedAt: new Date() }
+            }
+          );
+        }
+      }
+    }
+
+    // 3. Create cancellation notification for seller
+    if (sellerId) {
+      try {
+        const { Notification } = await import('../modules/communication/communication.model.js');
+        await Notification.create({
+          recipientId: String(sellerId).trim().toUpperCase(),
+          actorId: 'SYSTEM',
+          type: 'order',
+          title: 'Order Cancelled',
+          body: `Order #${orderId} was cancelled by the buyer. Inventory was restored.`,
+          entityType: 'order',
+          entityId: orderId,
+          metadata: { orderId, sellerId }
+        });
+      } catch (notifErr) {
+        console.warn('Could not create seller order cancellation notification:', notifErr.message);
+      }
+    }
+
+    res.json({
+      status: 'success',
+      message: 'Order cancelled event processed and inventory restored',
+      data: { shipment }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/internal/bookings/created
+// Domain event receiver when a service booking is placed in Buyer Service (Eventual Consistency)
+router.post('/bookings/created', async (req, res, next) => {
+  try {
+    const { bookingId, providerId, serviceId, bookingDate, timeSlot, price } = req.body;
+    if (!bookingId || !providerId) {
+      return res.status(400).json({ status: 'error', message: 'bookingId and providerId are required' });
+    }
+
+    try {
+      const { Notification } = await import('../modules/communication/communication.model.js');
+      await Notification.create({
+        recipientId: String(providerId).trim().toUpperCase(),
+        actorId: 'SYSTEM',
+        type: 'booking',
+        title: 'New Service Booking Received',
+        body: `You received a new service booking #${bookingId} for ₹${Number(price || 0).toFixed(2)} scheduled on ${bookingDate ? new Date(bookingDate).toLocaleDateString() : 'scheduled date'}${timeSlot ? ` (${timeSlot})` : ''}.`,
+        entityType: 'booking',
+        entityId: bookingId,
+        metadata: { bookingId, providerId, serviceId, bookingDate, timeSlot, price }
+      });
+    } catch (notifErr) {
+      console.warn('[Booking Sync] Could not create provider booking notification:', notifErr.message);
+    }
+
+    res.json({
+      status: 'success',
+      message: 'Booking created event processed successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/internal/bookings/cancelled
+// Domain event receiver when a service booking is cancelled in Buyer Service
+router.post('/bookings/cancelled', async (req, res, next) => {
+  try {
+    const { bookingId, providerId } = req.body;
+    if (!bookingId) {
+      return res.status(400).json({ status: 'error', message: 'bookingId is required' });
+    }
+
+    if (providerId) {
+      try {
+        const { Notification } = await import('../modules/communication/communication.model.js');
+        await Notification.create({
+          recipientId: String(providerId).trim().toUpperCase(),
+          actorId: 'SYSTEM',
+          type: 'booking',
+          title: 'Service Booking Cancelled',
+          body: `Booking #${bookingId} was cancelled by the buyer.`,
+          entityType: 'booking',
+          entityId: bookingId,
+          metadata: { bookingId, providerId }
+        });
+      } catch (notifErr) {
+        console.warn('[Booking Sync] Could not create provider cancellation notification:', notifErr.message);
+      }
+    }
+
+    res.json({
+      status: 'success',
+      message: 'Booking cancelled event processed successfully'
+    });
   } catch (error) {
     next(error);
   }

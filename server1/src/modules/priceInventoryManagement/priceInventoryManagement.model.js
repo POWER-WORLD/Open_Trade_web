@@ -111,9 +111,13 @@ const priceInventoryManagementSchema = new mongoose.Schema(
   }
 );
 
-priceInventoryManagementSchema.virtual('product_id').get(function () {
-  return this.productId;
-});
+priceInventoryManagementSchema.virtual('product_id')
+  .get(function () {
+    return this.productId;
+  })
+  .set(function (val) {
+    this.productId = val;
+  });
 
 priceInventoryManagementSchema.index({ shopId: 1, productId: 1 }, { unique: true });
 

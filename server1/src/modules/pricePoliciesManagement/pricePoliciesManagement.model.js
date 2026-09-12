@@ -140,9 +140,13 @@ const pricePoliciesManagementSchema = new mongoose.Schema(
   }
 );
 
-pricePoliciesManagementSchema.virtual('service_id').get(function () {
-  return this.serviceId;
-});
+pricePoliciesManagementSchema.virtual('service_id')
+  .get(function () {
+    return this.serviceId;
+  })
+  .set(function (val) {
+    this.serviceId = val;
+  });
 
 pricePoliciesManagementSchema.index({ shopId: 1, serviceId: 1 }, { unique: true });
 

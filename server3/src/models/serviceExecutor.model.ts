@@ -53,9 +53,35 @@ const serviceExecutorSchema = new Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'service_executors'
+    collection: 'service_executors',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+serviceExecutorSchema.virtual('operatorId')
+  .get(function (this: any) {
+    return this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.executor_id = v;
+  });
+
+serviceExecutorSchema.virtual('operator_id')
+  .get(function (this: any) {
+    return this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.executor_id = v;
+  });
+
+serviceExecutorSchema.virtual('executorId')
+  .get(function (this: any) {
+    return this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.executor_id = v;
+  });
 
 serviceExecutorSchema.index({ status: 1, isAvailable: 1 });
 
@@ -105,9 +131,35 @@ const serviceExecutorProfileSchema = new Schema(
   {
     timestamps: true,
     versionKey: false,
-    collection: 'service_executor_profiles'
+    collection: 'service_executor_profiles',
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
+
+serviceExecutorProfileSchema.virtual('operatorId')
+  .get(function (this: any) {
+    return this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.executor_id = v;
+  });
+
+serviceExecutorProfileSchema.virtual('operator_id')
+  .get(function (this: any) {
+    return this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.executor_id = v;
+  });
+
+serviceExecutorProfileSchema.virtual('executorId')
+  .get(function (this: any) {
+    return this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.executor_id = v;
+  });
 
 // ── service_assignments ──
 

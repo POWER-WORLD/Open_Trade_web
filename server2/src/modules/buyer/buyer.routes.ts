@@ -24,6 +24,7 @@ import {
   updateBuyerCartItemQuantityController,
   getBuyerBookingsController,
   createBuyerBookingController,
+  cancelBuyerBookingController,
   sendUpdateProfileOtpController,
 } from './buyer.controller';
 
@@ -62,4 +63,5 @@ buyerRouter.get('/orders/:orderId', getOrderByIdController);
 buyerRouter.patch('/orders/:orderId/cancel', cancelOrderController);
 
 buyerRouter.get('/bookings', getBuyerBookingsController);
-buyerRouter.post('/bookings', createBuyerBookingController);
+buyerRouter.post('/bookings', createBuyerBookingController);
+buyerRouter.patch('/bookings/:bookingId/cancel', cancelBuyerBookingController);

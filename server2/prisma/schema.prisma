@@ -145,32 +145,6 @@ model Booking {
   @@map("bookings")
 }
 
-model DeliveryAgent {
-  id           BigInt   @id @default(autoincrement()) @map("id")
-  agentId      String   @unique @map("agent_id") @db.VarChar(40)
-  name         String   @db.VarChar(120)
-  email        String   @unique @db.VarChar(255)
-  phone        String   @db.VarChar(30)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  status       String   @default("active") @db.VarChar(20)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@map("delivery_agents")
-}
-
-model ServiceOperator {
-  id           BigInt   @id @default(autoincrement()) @map("id")
-  operatorId   String   @unique @map("operator_id") @db.VarChar(40)
-  name         String   @db.VarChar(120)
-  email        String   @unique @db.VarChar(255)
-  phone        String   @db.VarChar(30)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  status       String   @default("active") @db.VarChar(20)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@map("service_operators")
-}
-
 model Otp {
   id        Int      @id @default(autoincrement()) @map("id")
   key       String   @unique @db.VarChar(255)
