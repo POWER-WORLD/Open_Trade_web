@@ -37,6 +37,10 @@ export function isPostgresConnected(): boolean {
   return postgresConnectedState;
 }
 
+export function isMongoConnected(): boolean {
+  return mongoConnectedState;
+}
+
 async function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -62,36 +66,47 @@ export async function connectPostgresWithRetry(maxRetries = 3, initialDelayMs = 
   return false;
 }
 
-async function connectMongo(): Promise<boolean> {
+export async function connectMongoWithRetry(maxRetries = 3, initialDelayMs = 1500): Promise<boolean> {
   if (!databaseConfig.mongo.url) {
     logger.warn('MONGO_DATABASE_URL is not configured. Messaging APIs will be unavailable.');
     mongoConnectedState = false;
     return false;
   }
 
-  if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
-    mongoConnectedState = true;
-    return true;
-  }
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
+        mongoConnectedState = true;
+        return true;
+      }
 
-  try {
-    await mongoose.connect(databaseConfig.mongo.url, {
-      dbName: databaseConfig.mongo.databaseName,
-      autoIndex: true,
-    });
-    mongoConnectedState = (mongoose.connection.readyState as any) === mongoose.ConnectionStates.connected;
-    return mongoConnectedState;
-  } catch (error) {
-    logger.error(error, 'Mongoose connection failed');
-    mongoConnectedState = false;
-    return false;
+      await mongoose.connect(databaseConfig.mongo.url, {
+        dbName: databaseConfig.mongo.databaseName,
+        autoIndex: true,
+      });
+      mongoConnectedState = (mongoose.connection.readyState as any) === mongoose.ConnectionStates.connected;
+      if (mongoConnectedState) {
+        return true;
+      }
+    } catch (error) {
+      mongoConnectedState = false;
+      if (attempt < maxRetries) {
+        logger.warn(
+          `Mongoose connection attempt ${attempt}/${maxRetries} failed. Retrying in ${initialDelayMs}ms...`
+        );
+        await delay(initialDelayMs * attempt);
+      } else {
+        logger.error(error, `Mongoose connection failed after ${maxRetries} attempts`);
+      }
+    }
   }
+  return false;
 }
 
 export async function connectDatabase(): Promise<DatabaseConnectionStatus> {
   const [postgresConnected, mongoConnected] = await Promise.all([
     connectPostgresWithRetry(),
-    connectMongo(),
+    connectMongoWithRetry(),
   ]);
 
   return {
@@ -132,5 +147,3 @@ export async function withPrismaRetry<T>(fn: () => Promise<T>, retries = 2): Pro
   }
   throw new Error('Prisma query failed after retries');
 }
-
-

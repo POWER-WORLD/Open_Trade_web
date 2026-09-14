@@ -2,6 +2,11 @@ import mongoose from 'mongoose';
 
 const SHOP_STATUSES = ['active', 'inactive', 'suspended', 'archived', 'draft'];
 const LOCATION_TYPES = ['online_only', 'physical_store', 'both'];
+// Recognized spaceType values consumed by buyer2's marketplace mapper.
+// 'goods'      → listed as a Shop in the buyer catalog
+// 'services'   → listed as a Provider in the buyer catalog
+// 'hybrid_seller' → listed as BOTH a Shop AND a Provider
+const SPACE_TYPES = ['goods', 'services', 'hybrid_seller'];
 
 export const toUniqueStringArray = (...values) => {
   const collected = [];
@@ -82,7 +87,38 @@ const sellerShopSchema = new mongoose.Schema(
     spaceType: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      enum: {
+        values: SPACE_TYPES,
+        message: 'spaceType must be one of: goods | services | hybrid_seller. Got "{VALUE}".'
+      }
+    },
+    // Optional: set by the auth system when the seller completes onboarding
+    sellerUserId: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
+    // URL-safe slug for direct deep-linking from buyer2 shop pages
+    slug: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
+    // Visibility: 'public' items appear in buyer2; 'private' items are hidden.
+    // Defaults to 'public' for all existing documents via sparse default.
+    visibility: {
+      type: String,
+      enum: ['public', 'private'],
+      default: 'public',
+      index: true
+    },
+    // Verified flag — set by admin review or email/phone verification completion
+    isVerified: {
+      type: Boolean,
+      default: false
     },
     categories: {
       type: [String],

@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 
 import { env } from './config/env';
 
-import { connectDatabase, isDatabaseConnected, isPostgresConnected, connectPostgresWithRetry } from './config/db';
+import { connectDatabase, isMongoConnected, isPostgresConnected, connectMongoWithRetry, connectPostgresWithRetry } from './config/db';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 import { authRouter } from './modules/auth/auth.routes';
 import { buyerRouter } from './modules/buyer/buyer.routes';
@@ -99,21 +99,27 @@ app.get('/', (_req, res) => {
   });
 });
 
-// Lazy database connection for serverless/Vercel environments
+// Lazy database reconnect — MongoDB and PostgreSQL tracked independently.
+// A failing Neon Postgres cold-start MUST NOT block the MongoDB marketplace catalog.
 app.use(async (_req, _res, next) => {
-  if (!isDatabaseConnected()) {
+  // MongoDB: drives the marketplace catalog — always attempt reconnect independently
+  if (!isMongoConnected()) {
     try {
-      await connectDatabase();
-    } catch (error) {
-      // Connection attempt failed, allow flow to next middleware
-    }
-  } else if (!isPostgresConnected()) {
-    try {
-      await connectPostgresWithRetry(2, 1000);
-    } catch (error) {
-      // Allow flow to next middleware
+      await connectMongoWithRetry(2, 500);
+    } catch {
+      // Silently continue; marketplace.service will handle the !db guard
     }
   }
+
+  // PostgreSQL: drives buyer auth, cart, orders — reconnect independently
+  if (!isPostgresConnected()) {
+    try {
+      await connectPostgresWithRetry(2, 1000);
+    } catch {
+      // Silently continue; per-route handlers will respond with errors as needed
+    }
+  }
+
   next();
 });
 

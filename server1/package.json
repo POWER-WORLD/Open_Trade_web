@@ -11,8 +11,11 @@
     "seed:goods": "node scripts/seed-goods-sellers.js",
     "seed:services": "node scripts/seed-services-sellers.js",
     "seed:hybrid": "node scripts/seed-hybrid-sellers.js",
-    "seed:all": "node scripts/seed-goods-sellers.js && node scripts/seed-services-sellers.js && node scripts/seed-hybrid-sellers.js",
-    "verify:seed": "node scripts/verify-seed.js"
+    "clean:mongo": "node scripts/clean-mongodb.js",
+    "seed:workforce": "node scripts/seed-workforce-and-admin.js",
+    "seed:all": "node scripts/seed-goods-sellers.js && node scripts/seed-services-sellers.js && node scripts/seed-hybrid-sellers.js && node scripts/seed-workforce-and-admin.js",
+    "verify:seed": "node scripts/verify-seed.js",
+    "check:db": "node scripts/check-db.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",

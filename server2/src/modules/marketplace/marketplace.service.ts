@@ -1,11 +1,7 @@
-import mongoose, { type Connection } from 'mongoose';
-import { Pool } from 'pg';
+import mongoose from 'mongoose';
 
-import { env } from '../../config/env';
 import { prisma } from '../../config/db';
-import { urlsConfig } from '../../config/urls.config';
-import { authConfig } from '../../config/auth.config';
-import { AppError } from '../../utils/appError';
+import { connectMongoWithRetry } from '../../config/db';
 import { logger } from '../../config/logger';
 import {
   mapProductToMarketplace,
@@ -306,106 +302,161 @@ interface CatalogCache {
 let catalogCache: CatalogCache | null = null;
 const CACHE_TTL_MS = 300000; // 5 minutes TTL (invalidated instantly by sync events)
 
+async function waitForMongo(maxWaitMs = 5000): Promise<typeof mongoose.connection.db | null> {
+  const start = Date.now();
+
+  // Already connected
+  if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
+    return mongoose.connection.db ?? null;
+  }
+
+  // Attempt reconnect
+  logger.warn('[Marketplace] MongoDB not connected. Attempting reconnect before catalog fetch...');
+  const connected = await connectMongoWithRetry(2, 500);
+
+  if (connected && mongoose.connection.db) {
+    logger.info(`[Marketplace] MongoDB reconnected in ${Date.now() - start}ms.`);
+    return mongoose.connection.db;
+  }
+
+  return null;
+}
+
 async function getOrFetchCatalog(): Promise<CatalogCache> {
   const now = Date.now();
   if (catalogCache && now - catalogCache.timestamp < CACHE_TTL_MS) {
     return catalogCache;
   }
 
-  const db = mongoose.connection.db;
+  const db = await waitForMongo();
   if (!db) {
-    if (catalogCache) return catalogCache;
-    logger.warn('[Marketplace] MongoDB connection not ready yet for direct read.');
+    if (catalogCache) {
+      logger.warn('[Marketplace] MongoDB unavailable. Serving stale catalog cache.');
+      return catalogCache;
+    }
+    logger.error('[Marketplace] MongoDB unavailable and no stale cache available. Returning empty catalog.');
+    // Return empty but with a very short TTL (10s) so we retry soon
     return {
       shops: [],
       products: [],
       services: [],
       providers: [],
-      timestamp: now,
+      timestamp: now - CACHE_TTL_MS + 10_000,
     };
   }
 
   try {
-    // 1. Directly query shared MongoDB collections (Option A: Single Source of Truth)
-    // Enforce Visibility System: Buyer APIs strictly return published / active & public items
-    const visibilityFilter = {
+    // Visibility system: seller1 only stores 'active' | 'inactive' on products/services.
+    // Shops also use 'draft' | 'suspended' | 'archived'.
+    // We do NOT filter on `visibility` because that field does not exist in seller1 schemas.
+    const activeStatusFilter = {
       status: { $in: ['active', 'published', 'approved'] },
-      visibility: { $ne: 'private' },
     };
 
     const [shops, products, inventories, services, policies] = await Promise.all([
-      db.collection('shops').find(visibilityFilter).toArray(),
-      db.collection('products').find(visibilityFilter).toArray(),
+      db.collection('shops').find(activeStatusFilter).toArray(),
+      db.collection('products').find(activeStatusFilter).toArray(),
       db.collection('price_inventory_management').find({}).toArray(),
-      db.collection('services').find(visibilityFilter).toArray(),
+      db.collection('services').find(activeStatusFilter).toArray(),
       db.collection('price_policies_management').find({}).toArray(),
     ]);
+
+    logger.info(`[Marketplace] Raw catalog fetched — shops: ${shops.length}, products: ${products.length}, services: ${services.length}`);
 
     const mappedShops: ShopData[] = [];
     const mappedProviders: ServiceProviderData[] = [];
 
     for (const shop of shops) {
-      if (!shop?.shopId) continue;
+      if (!shop?.shopId) {
+        logger.warn(`[Marketplace] Shop skipped — missing shopId on doc _id=${shop?._id}`);
+        continue;
+      }
       const productsCount = products.filter((p: any) => p.shopId === shop.shopId && (p.status === 'active' || p.status === 'published')).length;
       const servicesCount = services.filter((s: any) => s.shopId === shop.shopId && (s.status === 'active' || s.status === 'published')).length;
 
-      const normType = String(shop.spaceType || '').toLowerCase();
-      const isGoods = normType === 'goods' || normType === 'hybrid' || normType === 'hybrid_seller' || !normType;
+      const normType = String(shop.spaceType || '').toLowerCase().trim();
+      const isGoods = normType === 'goods' || normType === 'hybrid' || normType === 'hybrid_seller' || normType === '';
       const isServices = normType === 'service' || normType === 'services' || normType === 'hybrid' || normType === 'hybrid_seller';
+
+      if (!isGoods && !isServices) {
+        logger.warn(`[Marketplace] Shop ${shop.shopId} skipped — unrecognized spaceType: "${shop.spaceType}". Expected: goods | services | hybrid | hybrid_seller.`);
+      }
 
       if (isGoods) {
         const revSummary = await getReviewsSummary('shop', shop.shopId);
-        const { dto, isValid } = mapShopToMarketplace(shop, null, productsCount, revSummary);
+        const { dto, isValid, errors } = mapShopToMarketplace(shop, null, productsCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
+        } else if (!isValid) {
+          logger.warn(`[Marketplace] Shop ${shop.shopId} ("${shop.spaceName}") dropped — mapper errors: ${errors.join(' | ')}`);
         }
       }
 
       if (isServices) {
         const revSummary = await getReviewsSummary('provider', shop.shopId);
-        const { dto, isValid } = mapProviderToMarketplace(shop, null, servicesCount, revSummary);
+        const { dto, isValid, errors } = mapProviderToMarketplace(shop, null, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
+        } else if (!isValid) {
+          logger.warn(`[Marketplace] Provider ${shop.shopId} ("${shop.spaceName}") dropped — mapper errors: ${errors.join(' | ')}`);
         }
       }
     }
 
     const mappedProducts: ProductData[] = [];
     for (const prod of products) {
-      if (!prod?.product_id) continue;
+      if (!prod?.product_id) {
+        logger.warn(`[Marketplace] Product skipped — missing product_id on doc _id=${prod?._id}`);
+        continue;
+      }
       const inv = inventories.find((i: any) => i.productId === prod.product_id) || null;
       const shop = shops.find((s: any) => s.shopId === prod.shopId) || null;
       const revSummary = await getReviewsSummary('product', prod.product_id);
-      const { dto, isValid } = mapProductToMarketplace(prod, inv, shop, revSummary, null);
+      const { dto, isValid, errors } = mapProductToMarketplace(prod, inv, shop, revSummary, null);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedProducts.push(dto as any);
+      } else if (!isValid) {
+        logger.warn(`[Marketplace] Product ${prod.product_id} ("${prod.productName}") dropped — mapper errors: ${errors.join(' | ')}`);
       }
     }
 
     const mappedServices: ServiceData[] = [];
     for (const serv of services) {
-      if (!serv?.service_id) continue;
+      if (!serv?.service_id) {
+        logger.warn(`[Marketplace] Service skipped — missing service_id on doc _id=${serv?._id}`);
+        continue;
+      }
       const policy = policies.find((p: any) => p.serviceId === serv.service_id) || null;
       const shop = shops.find((s: any) => s.shopId === serv.shopId) || null;
       const revSummary = await getReviewsSummary('service', serv.service_id);
-      const { dto, isValid } = mapServiceToMarketplace(serv, policy, shop, revSummary, null);
+      const { dto, isValid, errors } = mapServiceToMarketplace(serv, policy, shop, revSummary, null);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedServices.push(dto as any);
+      } else if (!isValid) {
+        logger.warn(`[Marketplace] Service ${serv.service_id} ("${serv.serviceName}") dropped — mapper errors: ${errors.join(' | ')}`);
       }
     }
 
+    logger.info(`[Marketplace] Catalog built — shops: ${mappedShops.length}, products: ${mappedProducts.length}, services: ${mappedServices.length}, providers: ${mappedProviders.length}`);
+
+    const isEmpty = mappedShops.length === 0 && mappedProducts.length === 0 && mappedServices.length === 0;
     catalogCache = {
       shops: mappedShops,
       products: mappedProducts,
       services: mappedServices,
       providers: mappedProviders,
-      timestamp: now
+      // If catalog is empty, shorten TTL to 30s so we retry sooner (DB may have just been seeded)
+      timestamp: isEmpty ? now - CACHE_TTL_MS + 30_000 : now,
     };
+
+    if (isEmpty) {
+      logger.warn('[Marketplace] Catalog is empty after full fetch. Check seller1 data and spaceType/sellerId fields on shop documents.');
+    }
 
     return catalogCache;
   } catch (error) {
     if (catalogCache) {
-      logger.warn(`Error reading catalog from shared MongoDB: ${error instanceof Error ? error.message : error}. Using existing cache.`);
+      logger.warn(`[Marketplace] Error reading catalog from MongoDB: ${error instanceof Error ? error.message : error}. Serving stale cache.`);
       return catalogCache;
     }
     throw error;

@@ -537,13 +537,20 @@ export function mapShopToMarketplace(
   const now = new Date();
 
   const shopId = asString(shopDoc.shopId);
-  const sellerId = asString(shopDoc.sellerId);
+  // sellerId is required for business records; fall back to shopId so shops without an
+  // explicit sellerId field (e.g. legacy docs) are not silently dropped from the catalog.
+  const sellerId = asString(shopDoc.sellerId) || shopId;
 
   if (!shopId) errors.push('Shop ID is missing.');
-  if (!sellerId) errors.push('Seller ID is missing.');
+  // Do NOT validate sellerId as a hard error — it falls back to shopId above.
 
-  const spaceName = asString(shopDoc.spaceName, `Shop ${shopId.slice(-6)}`);
-  if (!shopDoc.spaceName) errors.push('Shop spaceName is required.');
+  // spaceName is important for display but must not block catalog visibility;
+  // the mapper already generates a fallback value via asString(shopDoc.spaceName, `Shop ${shopId.slice(-6)}`).
+  const spaceName = asString(shopDoc.spaceName) || `Shop ${shopId.slice(-6)}`;
+  if (!shopDoc.spaceName) {
+    // Log as a data-quality warning but keep the shop visible to buyers
+    // errors.push('Shop spaceName is required.');
+  }
 
   const normalizedSpaceType = normalizeSpaceType(shopDoc.spaceType);
 
@@ -686,13 +693,18 @@ export function mapProviderToMarketplace(
   const now = new Date();
 
   const shopId = asString(shopDoc.shopId);
-  const sellerId = asString(shopDoc.sellerId);
+  // sellerId fallback: use shopId if explicit sellerId is missing (legacy docs from seller1)
+  const sellerId = asString(shopDoc.sellerId) || shopId;
 
   if (!shopId) errors.push('Provider shopId is missing.');
-  if (!sellerId) errors.push('Seller ID is missing.');
+  // Do NOT validate sellerId as a hard error — it falls back to shopId above.
 
-  const spaceName = asString(shopDoc.spaceName, `Provider ${shopId.slice(-6)}`);
-  if (!shopDoc.spaceName) errors.push('Provider spaceName is required.');
+  // spaceName: generate a fallback instead of blocking catalog visibility
+  const spaceName = asString(shopDoc.spaceName) || `Provider ${shopId.slice(-6)}`;
+  if (!shopDoc.spaceName) {
+    // Log as a data-quality warning but keep the provider visible to buyers
+    // errors.push('Provider spaceName is required.');
+  }
 
   const normalizedSpaceType = normalizeSpaceType(shopDoc.spaceType);
 

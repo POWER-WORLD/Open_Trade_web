@@ -34,6 +34,34 @@ const productSchema = new mongoose.Schema(
       default: 'active',
       index: true
     },
+    // Optional: set to the seller's userId for buyer-side attribution
+    sellerUserId: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
+    // sellerId mirrors the shop's sellerId for denormalized buyer queries
+    sellerId: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
+    // URL-safe slug for product deep-link pages on buyer2
+    slug: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
+    // Visibility: 'public' items appear in buyer2 catalog; 'private' are hidden
+    visibility: {
+      type: String,
+      enum: ['public', 'private'],
+      default: 'public',
+      index: true
+    },
     attributes: {
       type: mongoose.Schema.Types.Mixed,
       default: {}
