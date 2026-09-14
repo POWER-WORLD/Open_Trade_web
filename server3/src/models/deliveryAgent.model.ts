@@ -69,12 +69,36 @@ const deliveryAgentSchema = new Schema(
     timestamps: true,
     versionKey: false,
     collection: 'delivery_agents',
-    toJSON: { virtuals: true },
-    toObject: { virtuals: true }
+    toJSON: {
+      virtuals: true,
+      transform: (_doc: any, ret: any) => {
+        delete ret.passwordHash;
+        delete ret.hashedPassword;
+        delete ret.password;
+        return ret;
+      },
+    },
+    toObject: {
+      virtuals: true,
+      transform: (_doc: any, ret: any) => {
+        delete ret.passwordHash;
+        delete ret.hashedPassword;
+        delete ret.password;
+        return ret;
+      },
+    }
   }
 );
 
 deliveryAgentSchema.virtual('agentId')
+  .get(function (this: any) {
+    return this.agent_id;
+  })
+  .set(function (this: any, v: string) {
+    this.agent_id = v;
+  });
+
+deliveryAgentSchema.virtual('employeeId')
   .get(function (this: any) {
     return this.agent_id;
   })

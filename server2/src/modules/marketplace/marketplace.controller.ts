@@ -177,23 +177,37 @@ export async function syncEventController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { eventType, entityId, payload } = req.body;
-    if (!eventType || !entityId) {
+    const { eventType: rawEventType, entityId: rawEntityId, payload } = req.body;
+    if (!rawEventType || !rawEntityId) {
       throw new AppError(400, 'eventType and entityId are required.');
     }
 
-    logger.info(`Received sync event ${eventType} for entity ${entityId}`);
+    // Defensive entity ID resolution (handles strings or legacy { productId } objects)
+    const entityId = typeof rawEntityId === 'string'
+      ? rawEntityId.trim()
+      : String(rawEntityId.productId || rawEntityId.serviceId || rawEntityId.shopId || rawEntityId.id || '').trim();
+
+    if (!entityId) {
+      throw new AppError(400, 'Invalid entityId provided.');
+    }
+
+    // Normalize eventType: e.g. "product:updated" -> "ProductUpdated", "product_deleted" -> "ProductDeleted"
+    const eventType = String(rawEventType)
+      .replace(/[:_ -]+([a-zA-Z0-9])/g, (_, g) => g.toUpperCase())
+      .replace(/^[a-z]/, (g) => g.toUpperCase());
+
+    logger.info(`Received sync event ${eventType} (raw: ${rawEventType}) for entity ${entityId}`);
 
     switch (eventType) {
       case 'ProductCreated':
       case 'ProductUpdated':
       case 'ProductDeleted':
-        await marketplaceService.syncProduct(entityId, payload);
+        await marketplaceService.syncProduct(entityId, payload, eventType);
         break;
       case 'ServiceCreated':
       case 'ServiceUpdated':
       case 'ServiceDeleted':
-        await marketplaceService.syncService(entityId, payload);
+        await marketplaceService.syncService(entityId, payload, eventType);
         break;
       case 'ShopUpdated':
       case 'ProviderUpdated':
@@ -207,8 +221,8 @@ export async function syncEventController(
         await marketplaceService.syncReview(entityId, payload);
         break;
       default:
-        logger.warn(`Unknown sync event type: ${eventType}`);
-        throw new AppError(400, `Unknown sync event type: ${eventType}`);
+        logger.warn(`Unknown sync event type: ${eventType} (raw: ${rawEventType})`);
+        throw new AppError(400, `Unknown sync event type: ${rawEventType}`);
     }
 
     sendSuccess(res, 200, 'Sync event processed successfully.', {});

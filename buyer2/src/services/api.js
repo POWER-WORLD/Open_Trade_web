@@ -277,6 +277,16 @@ export const buyerApi = {
     return payload;
   },
 
+  clearUnavailableCartItems: async () => {
+    const payload = await apiRequest('/buyer/cart/unavailable', {
+      method: 'DELETE',
+      requiresAuth: true,
+    });
+
+    notifyCartUpdated();
+    return payload;
+  },
+
   getWatchlist: () =>
     apiRequest('/buyer/watchlist', {
       requiresAuth: true,

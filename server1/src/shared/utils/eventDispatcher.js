@@ -59,21 +59,23 @@ export function dispatchSyncEvent(eventType, entityId) {
       const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
       const internalKey = String(rawKey || '').replace(/^["']|["']$/g, '').trim();
 
-      await fetch(url, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-internal-service-key': internalKey
         },
         body: JSON.stringify({ eventType, entityId, payload }),
-      }).then(async (res) => {
-        if (!res.ok) {
-          const text = await res.text();
-
-        }
       });
-    } catch (err) {
 
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        console.warn(`[Sync Dispatch] Warning: Sync event ${eventType} for ${entityId} failed (${res.status}): ${text}`);
+      } else {
+        console.info(`[Sync Dispatch] Successfully dispatched ${eventType} for ${entityId}`);
+      }
+    } catch (err) {
+      console.error(`[Sync Dispatch] Error dispatching ${eventType} for ${entityId}:`, err);
     }
   });
 }

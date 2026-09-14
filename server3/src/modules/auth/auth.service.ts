@@ -1,14 +1,15 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 
 import { env } from '../../config/env';
-import { queryOne } from '../../db/pool';
+import { pool, queryOne } from '../../db/pool';
 import { getMongoDb } from '../../database/mongodb';
 import { AppError } from '../../utils/appError';
 import type { AuthPayload, AuthRole } from '../../types/auth';
 import { verifyPassword } from '../../utils/password';
 
 type DeliveryAgentRow = {
-  id: number;
+  id: string | number;
   agent_id: string;
   name: string;
   email: string;
@@ -18,7 +19,7 @@ type DeliveryAgentRow = {
 };
 
 type ServiceOperatorRow = {
-  id: number;
+  id: string | number;
   operator_id: string;
   name: string;
   email: string;
@@ -30,7 +31,7 @@ type ServiceOperatorRow = {
 export type AuthUser = {
   role: AuthRole;
   employeeId: string;
-  dbId: number;
+  dbId: string | number;
   name: string;
   email: string;
   status: string;
@@ -119,14 +120,45 @@ export const authService = {
     if (role === 'delivery_person') {
       const record = await findDeliveryAgent(identifier);
       if (!record) {
-        // Fallback: check MongoDB worker profiles created by older admin flows
+        // Fallback & Self-Healing: migrate legacy MongoDB worker profile to Delivery Neon (SSOT)
         const mongo = getMongoDb();
-        const doc = await mongo.collection('delivery_agents').findOne({ $or: [{ employeeId: identifier }, { agentId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }] });
+        const doc = await mongo.collection('delivery_agents').findOne({
+          $or: [{ employeeId: identifier }, { agentId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }]
+        });
         if (!doc) throw new AppError(401, 'Invalid credentials.');
         ensureActiveStatus(doc.status || 'active');
-        const okMongo = await verifyPassword(password, doc.passwordHash || doc.hashedPassword || '');
+        const candidateHash = doc.passwordHash || doc.hashedPassword || '';
+        const okMongo = await verifyPassword(password, candidateHash);
         if (!okMongo) throw new AppError(401, 'Invalid credentials.');
-        return toUser(role, { id: doc._id, agent_id: doc.agentId || doc.employeeId || doc.agent_id, name: doc.fullName || doc.name, email: doc.email, phone: doc.phone, password_hash: doc.passwordHash || doc.hashedPassword || '', status: doc.status || 'active' } as any);
+
+        const agentId = doc.agentId || doc.employeeId || doc.agent_id;
+        const agentUuid = String(doc._id || crypto.randomUUID());
+        const agentName = doc.fullName || doc.name || 'Delivery Agent';
+
+        // Auto-heal: populate Delivery Neon as the authoritative credentials SSOT
+        await pool.query(
+          `INSERT INTO delivery_agents (id, agent_id, name, email, phone, password_hash, status, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+           ON CONFLICT (agent_id) DO UPDATE
+           SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash, status = EXCLUDED.status`,
+          [agentUuid, agentId, agentName, doc.email, doc.phone, candidateHash, doc.status || 'active']
+        );
+
+        // Purge password hash from MongoDB
+        await mongo.collection('delivery_agents').updateOne(
+          { _id: doc._id },
+          { $unset: { passwordHash: '', hashedPassword: '', password: '' } }
+        );
+
+        return toUser(role, {
+          id: agentUuid,
+          agent_id: agentId,
+          name: agentName,
+          email: doc.email,
+          phone: doc.phone,
+          password_hash: candidateHash,
+          status: doc.status || 'active'
+        });
       }
       ensureActiveStatus(record.status);
       const ok = await verifyPassword(password, record.password_hash);
@@ -138,13 +170,43 @@ export const authService = {
 
     const record = await findServiceOperator(identifier);
     if (!record) {
-      // Fallback to MongoDB records (legacy admin approval path)
+      // Fallback & Self-Healing: migrate legacy MongoDB service operator to Delivery Neon (SSOT)
+      const mongo = getMongoDb();
       const mongoDoc = await findServiceOperatorInMongo(identifier);
       if (!mongoDoc) throw new AppError(401, 'Invalid credentials.');
       ensureActiveStatus(mongoDoc.status || 'active');
-      const okMongo = await verifyPassword(password, mongoDoc.passwordHash || mongoDoc.hashedPassword || '');
+      const candidateHash = mongoDoc.passwordHash || mongoDoc.hashedPassword || '';
+      const okMongo = await verifyPassword(password, candidateHash);
       if (!okMongo) throw new AppError(401, 'Invalid credentials.');
-      return toUser(role, { id: mongoDoc._id, operator_id: mongoDoc.operatorId || mongoDoc.employeeId || mongoDoc.operator_id, name: mongoDoc.fullName || mongoDoc.name, email: mongoDoc.email, phone: mongoDoc.phone, password_hash: mongoDoc.passwordHash || mongoDoc.hashedPassword || '', status: mongoDoc.status || 'active' } as any);
+
+      const operatorId = mongoDoc.operatorId || mongoDoc.employeeId || mongoDoc.operator_id;
+      const opUuid = String(mongoDoc._id || crypto.randomUUID());
+      const opName = mongoDoc.fullName || mongoDoc.name || 'Service Operator';
+
+      // Auto-heal: populate Delivery Neon as the authoritative credentials SSOT
+      await pool.query(
+        `INSERT INTO service_operators (id, operator_id, name, email, phone, password_hash, status, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+         ON CONFLICT (operator_id) DO UPDATE
+         SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash, status = EXCLUDED.status`,
+        [opUuid, operatorId, opName, mongoDoc.email, mongoDoc.phone, candidateHash, mongoDoc.status || 'active']
+      );
+
+      // Purge password hash from MongoDB
+      await mongo.collection('service_executors').updateOne(
+        { _id: mongoDoc._id },
+        { $unset: { passwordHash: '', hashedPassword: '', password: '' } }
+      );
+
+      return toUser(role, {
+        id: opUuid,
+        operator_id: operatorId,
+        name: opName,
+        email: mongoDoc.email,
+        phone: mongoDoc.phone,
+        password_hash: candidateHash,
+        status: mongoDoc.status || 'active'
+      });
     }
     ensureActiveStatus(record.status);
     const ok = await verifyPassword(password, record.password_hash);

@@ -41,6 +41,13 @@ export type BuyerCartItem = {
   unit_price: number | null;
   currency: string | null;
   thumbnail: string | null;
+  in_stock?: boolean;
+  available_stock?: number;
+  is_available?: boolean;
+  availability_status?: 'in_stock' | 'out_of_stock' | 'unavailable' | 'discontinued';
+  price_changed?: boolean;
+  original_price?: number | null;
+  price_difference?: number;
 };
 
 export type BuyerWatchlistItem = {

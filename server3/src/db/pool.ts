@@ -1,13 +1,35 @@
+import dns from 'node:dns';
 import { Pool } from 'pg';
 import { databaseConfig } from '../config/database.config';
 
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {}
+
+const connStr = databaseConfig.postgres.url || '';
+
 export const pool = new Pool({
-  connectionString: databaseConfig.postgres.url,
+  connectionString: connStr,
+  connectionTimeoutMillis: 15000,
+  idleTimeoutMillis: 30000,
+  max: 10,
+  ssl: connStr.includes('neon.tech') ? { rejectUnauthorized: false } : undefined,
 });
 
-export async function query<T>(text: string, params?: unknown[]): Promise<T[]> {
-  const result = await pool.query(text, params);
-  return result.rows as T[];
+export async function query<T>(text: string, params?: unknown[], retries = 3, delayMs = 1500): Promise<T[]> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const result = await pool.query(text, params);
+      return result.rows as T[];
+    } catch (error: any) {
+      if (attempt < retries && (error.code === 'ETIMEDOUT' || error.code === 'ECONNRESET' || error.message?.includes('timeout'))) {
+        await new Promise((r) => setTimeout(r, delayMs * attempt));
+        continue;
+      }
+      throw error;
+    }
+  }
+  return [];
 }
 
 export async function queryOne<T>(text: string, params?: unknown[]): Promise<T | null> {

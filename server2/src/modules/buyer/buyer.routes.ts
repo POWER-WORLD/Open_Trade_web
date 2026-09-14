@@ -17,6 +17,7 @@ import {
   getBuyerWishlistController,
   moveBuyerWatchlistItemToCartController,
   removeBuyerCartItemController,
+  clearUnavailableCartItemsController,
   removeBuyerWishlistItemController,
   setDefaultBuyerAddressController,
   updateBuyerAddressController,
@@ -39,6 +40,7 @@ buyerRouter.post('/profile/change-password', changeBuyerPasswordController);
 
 buyerRouter.get('/cart', getBuyerCartController);
 buyerRouter.post('/cart/items', addBuyerCartItemController);
+buyerRouter.delete('/cart/unavailable', clearUnavailableCartItemsController);
 buyerRouter.patch('/cart/items/:itemId', updateBuyerCartItemQuantityController);
 buyerRouter.delete('/cart/items/:itemId', removeBuyerCartItemController);
 

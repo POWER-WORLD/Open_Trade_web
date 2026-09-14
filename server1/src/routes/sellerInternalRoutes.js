@@ -324,7 +324,7 @@ router.post('/inventory/deduct', async (req, res, next) => {
       }
 
       // Dispatch real-time sync event so buyer storefront cache invalidates instantly
-      void dispatchSyncEvent('product:updated', { productId });
+      void dispatchSyncEvent('ProductUpdated', productId);
 
       results.push({
         productId,

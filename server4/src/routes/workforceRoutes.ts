@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 
 import prisma from '../database/prisma';
 import { getWorkforceDb } from '../database/mongodb';
@@ -297,8 +298,17 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
     }
   }
 
-  await workerCollection.updateOne({ employeeId }, { $set: updatePayload });
+  // 1. Authoritative sync to Delivery Neon (SSOT)
   await syncPrismaDeliveryAgent(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined);
+
+  // 2. Project operational changes to Workforce Mongo (strip passwords)
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: updatePayload,
+      $unset: { passwordHash: '', hashedPassword: '', password: '' }
+    }
+  );
 
   if (status && status !== previousStatus) {
     await writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
@@ -397,8 +407,17 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
     }
   }
 
-  await workerCollection.updateOne({ employeeId }, { $set: updatePayload });
+  // 1. Authoritative sync to Delivery Neon (SSOT)
   await syncPrismaServiceOperator(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined);
+
+  // 2. Project operational changes to Workforce Mongo (strip passwords)
+  await workerCollection.updateOne(
+    { employeeId },
+    {
+      $set: updatePayload,
+      $unset: { passwordHash: '', hashedPassword: '', password: '' }
+    }
+  );
 
   if (status && status !== previousStatus) {
     await writeStatusLog(SERVICE_STATUS_LOGS, {
@@ -442,18 +461,24 @@ async function resetDeliveryWorkerPassword(employeeId: string, newPassword: stri
   const historyEntry = { resetAt: now, performedBy: adminId };
   const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
 
+  // 1. Authoritative password update in Delivery Neon (SSOT)
+  await syncPrismaDeliveryAgent(employeeId, {}, String(worker.status || 'active'), passwordHash);
+
+  // 2. Update Mongo operational record (history only, no credentials stored)
   await workerCollection.updateOne(
     { employeeId },
     {
       $set: {
-        passwordHash,
         updatedAt: now,
         passwordResetHistory: [...existingHistory, historyEntry],
       },
+      $unset: {
+        passwordHash: '',
+        hashedPassword: '',
+        password: '',
+      },
     },
   );
-
-  await syncPrismaDeliveryAgent(employeeId, {}, String(worker.status || 'active'), passwordHash);
 
   await writeActivity(DELIVERY_ACTIVITY, {
     employeeId,
@@ -481,18 +506,24 @@ async function resetServiceWorkerPassword(employeeId: string, newPassword: strin
   const historyEntry = { resetAt: now, performedBy: adminId };
   const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
 
+  // 1. Authoritative password update in Delivery Neon (SSOT)
+  await syncPrismaServiceOperator(employeeId, {}, String(worker.status || 'active'), passwordHash);
+
+  // 2. Update Mongo operational record (history only, no credentials stored)
   await workerCollection.updateOne(
     { employeeId },
     {
       $set: {
-        passwordHash,
         updatedAt: now,
         passwordResetHistory: [...existingHistory, historyEntry],
       },
+      $unset: {
+        passwordHash: '',
+        hashedPassword: '',
+        password: '',
+      },
     },
   );
-
-  await syncPrismaServiceOperator(employeeId, {}, String(worker.status || 'active'), passwordHash);
 
   await writeActivity(SERVICE_ACTIVITY, {
     employeeId,
@@ -929,10 +960,13 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   const employeeId = nextId(rolePrefix, workerCount);
   const tempPassword = String(body.password || body.tempPassword || 'openedtrade@123');
   const hashedPassword = hashPassword(tempPassword);
+  const agentUuid = crypto.randomUUID();
 
+  // 1. Authoritative provisioning in Delivery Neon (SSOT)
   if (prismaModel === 'deliveryAgent') {
     await (prisma as any).deliveryAgent.create({
       data: {
+        id: agentUuid,
         agentId: employeeId,
         name: application.fullName,
         email: application.email,
@@ -944,6 +978,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   } else {
     await (prisma as any).serviceOperator.create({
       data: {
+        id: agentUuid,
         operatorId: employeeId,
         name: application.fullName,
         email: application.email,
@@ -958,6 +993,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   const regions = normalizeList(body.assignedRegions || body.assignedZones);
   const categories = normalizeList(body.assignedCategories || body.serviceCategories);
 
+  // 2. Operational profile in Workforce Mongo (credentials excluded)
   await upsertWorkerProfile(workerCollectionName, employeeId, {
     employeeId,
     fullName: application.fullName,
@@ -966,8 +1002,6 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     city: application.city,
     state: application.state,
     status: 'active',
-    // store the hashed password in Mongo so other services (auth) can verify
-    passwordHash: hashedPassword,
     accountActivatedAt: now,
     lastLoginAt: null,
     online: false,

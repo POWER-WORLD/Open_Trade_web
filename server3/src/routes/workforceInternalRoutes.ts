@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { env } from '../config/env';
 import { getMongoDb } from '../database/mongodb';
+import { pool } from '../db/pool';
 import { errorHandler } from '../middlewares/error.middleware';
 
 export const workforceInternalRouter = Router();
@@ -112,14 +113,66 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
   try {
     const db = getMongoDb();
     const { workerType, employeeId, updatePayload } = req.body;
+    const safePayload = updatePayload || {};
 
-    const collectionName = workerType === 'service' ? 'service_executors' : 'delivery_agents';
-    const result = await db.collection(collectionName).updateOne(
-      { employeeId },
-      { $set: { ...updatePayload, updatedAt: new Date().toISOString() } }
+    const isService = workerType === 'service';
+    const tableName = isService ? 'service_operators' : 'delivery_agents';
+    const idColumn = isService ? 'operator_id' : 'agent_id';
+    const collectionName = isService ? 'service_executors' : 'delivery_agents';
+
+    // 1. Authoritative sync to Delivery Neon (SSOT)
+    const sqlSetClauses: string[] = [];
+    const sqlValues: any[] = [];
+
+    const nameVal = safePayload.fullName ?? safePayload.name;
+    if (nameVal !== undefined) {
+      sqlValues.push(String(nameVal).trim());
+      sqlSetClauses.push(`name = $${sqlValues.length}`);
+    }
+    if (safePayload.email !== undefined) {
+      sqlValues.push(String(safePayload.email).trim());
+      sqlSetClauses.push(`email = $${sqlValues.length}`);
+    }
+    if (safePayload.phone !== undefined) {
+      sqlValues.push(String(safePayload.phone).trim());
+      sqlSetClauses.push(`phone = $${sqlValues.length}`);
+    }
+    if (safePayload.status !== undefined) {
+      sqlValues.push(String(safePayload.status).trim());
+      sqlSetClauses.push(`status = $${sqlValues.length}`);
+    }
+    const pwdHash = safePayload.passwordHash || safePayload.password_hash;
+    if (pwdHash !== undefined) {
+      sqlValues.push(String(pwdHash));
+      sqlSetClauses.push(`password_hash = $${sqlValues.length}`);
+    }
+
+    if (sqlSetClauses.length > 0) {
+      sqlValues.push(employeeId);
+      await pool.query(
+        `UPDATE ${tableName} SET ${sqlSetClauses.join(', ')} WHERE ${idColumn} = $${sqlValues.length}`,
+        sqlValues
+      );
+    }
+
+    // 2. Project operational changes to Workforce Mongo (purging password fields)
+    const mongoUpdate = { ...safePayload, updatedAt: new Date().toISOString() };
+    delete mongoUpdate.passwordHash;
+    delete mongoUpdate.password_hash;
+    delete mongoUpdate.hashedPassword;
+    delete mongoUpdate.password;
+
+    await db.collection(collectionName).updateOne(
+      { $or: [{ employeeId }, { [idColumn]: employeeId }, { agentId: employeeId }, { operatorId: employeeId }] },
+      {
+        $set: mongoUpdate,
+        $unset: { passwordHash: '', password_hash: '', hashedPassword: '', password: '' }
+      }
     );
 
-    const updatedWorker = await db.collection(collectionName).findOne({ employeeId });
+    const updatedWorker = await db.collection(collectionName).findOne({
+      $or: [{ employeeId }, { [idColumn]: employeeId }, { agentId: employeeId }, { operatorId: employeeId }]
+    });
 
     res.json({
       success: true,

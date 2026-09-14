@@ -230,6 +230,11 @@ type BuyerCartItem = {
   available_stock?: number;
   seller_id?: string | null;
   shop_id?: string | null;
+  is_available?: boolean;
+  availability_status?: 'in_stock' | 'out_of_stock' | 'unavailable' | 'discontinued';
+  price_changed?: boolean;
+  original_price?: number | null;
+  price_difference?: number;
   created_at: Date;
   updated_at: Date;
 };
@@ -244,6 +249,7 @@ type BuyerWishlistItem = {
   unit_price?: number | null;
   currency?: string | null;
   in_stock?: boolean;
+  is_available?: boolean;
   created_at: Date;
 };
 
@@ -446,6 +452,8 @@ export const buyerService = {
     total_items: number;
     total_estimated_price: number;
     currency: string;
+    has_price_changes: boolean;
+    unavailable_count: number;
   }> {
     const items = await prisma.userCart.findMany({
       where: {
@@ -457,10 +465,10 @@ export const buyerService = {
       },
     });
 
-    const mappedItems = await Promise.all(
+    const mappedItems: BuyerCartItem[] = await Promise.all(
       items.map(async (item) => {
-        let liveProduct = null;
-        let liveService = null;
+        let liveProduct: any = null;
+        let liveService: any = null;
         try {
           if (item.itemType === 'service' || item.productOrService === 'service') {
             liveService = await marketplaceService.getServiceById(item.itemId);
@@ -472,51 +480,77 @@ export const buyerService = {
         const isService = Boolean(liveService || item.itemType === 'service' || item.productOrService === 'service');
         const entity = isService ? liveService : liveProduct;
 
-        const livePrice = isService
-          ? ((liveService?.pricing?.salePrice || liveService?.pricing?.basePrice || liveService?.pricing?.listPrice) ?? toNumber(item.unitPrice))
+        // Authoritative Catalog Availability Verification (SSOT)
+        const isDiscontinued = !entity;
+        const isInactive = Boolean(entity?.status && entity.status !== 'active' && entity.status !== 'published' && entity.status !== 'approved');
+        const inStock = isDiscontinued ? false : (isService ? true : Boolean(liveProduct?.stock?.inStock && (liveProduct?.stock?.quantity ?? 0) > 0));
+        const availableStock = isDiscontinued ? 0 : (isService ? 999 : (liveProduct?.stock?.quantity ?? 0));
+        const isAvailable = !isDiscontinued && !isInactive && inStock;
+        const availabilityStatus: 'in_stock' | 'out_of_stock' | 'unavailable' | 'discontinued' =
+          isDiscontinued ? 'discontinued' : isInactive ? 'unavailable' : (!inStock ? 'out_of_stock' : 'in_stock');
+
+        // Dynamic Authoritative Live Price (Zero Stale DB Dependency)
+        const livePrice = isDiscontinued ? null : (isService
+          ? (liveService?.pricing?.salePrice || liveService?.pricing?.basePrice || liveService?.pricing?.listPrice || null)
           : ((liveProduct?.pricing?.discountPrice && liveProduct.pricing.discountPrice > 0
               ? liveProduct.pricing.discountPrice
-              : liveProduct?.pricing?.price) ?? toNumber(item.unitPrice));
+              : liveProduct?.pricing?.price) ?? null));
 
-        const inStock = isService ? true : (liveProduct?.stock?.inStock ?? true);
-        const availableStock = isService ? 999 : (liveProduct?.stock?.quantity ?? 0);
+        // Price Delta Detection (Alert if canonical price changed since item added to cart)
+        const priceAtAddition = toNumber(item.unitPrice);
+        const resolvedUnitPrice = livePrice !== null && livePrice !== undefined ? Number(livePrice) : priceAtAddition;
+        const priceChanged = Boolean(!isDiscontinued && livePrice !== null && priceAtAddition !== null && Math.abs(Number(livePrice) - priceAtAddition) > 0.009);
+        const priceDifference = priceChanged ? Number((Number(livePrice) - (priceAtAddition || 0)).toFixed(2)) : 0;
+
         const resolvedShopId = entity && 'shopId' in entity ? (entity as any).shopId : (liveService?.providerId || null);
+        const resolvedThumbnail = entity?.media?.thumbnail || item.thumbnail || '/assets/images/placeholder-product.svg';
 
         return {
           item_id: item.itemId,
           item_type: (item.itemType || (isService ? 'service' : 'product')) as 'product' | 'service',
           product_or_service: (item.productOrService ?? (isService ? 'service' : 'product')) as 'product' | 'service',
           ref_id: String(item.id),
-          title: entity?.name || item.title || '',
+          title: entity?.name || item.title || (isDiscontinued ? 'Discontinued Item' : ''),
           quantity: item.quantity,
-          unit_price: livePrice !== undefined && livePrice !== null ? Number(livePrice) : null,
+          unit_price: isDiscontinued ? null : resolvedUnitPrice,
           currency: entity?.pricing?.currency || item.currency || 'INR',
-          thumbnail: entity?.media?.thumbnail || item.thumbnail || null,
+          thumbnail: resolvedThumbnail,
           in_stock: inStock,
           available_stock: availableStock,
           seller_id: entity?.sellerId || null,
           shop_id: resolvedShopId,
+          is_available: isAvailable,
+          availability_status: availabilityStatus,
+          price_changed: priceChanged,
+          original_price: priceAtAddition,
+          price_difference: priceDifference,
           created_at: item.createdAt,
           updated_at: item.updatedAt,
         };
       })
     );
-    const totalItems = mappedItems.reduce((sum, item) => sum + item.quantity, 0);
-    const totalPrice = mappedItems.reduce((sum, item) => {
+
+    // Calculate totals strictly from available, purchase-ready items
+    const availableItems = mappedItems.filter((i) => i.is_available !== false);
+    const totalItems = availableItems.reduce((sum, item) => sum + item.quantity, 0);
+    const totalPrice = availableItems.reduce((sum, item) => {
       if (item.unit_price === null || item.unit_price === undefined) {
         return sum;
       }
-
       return sum + item.unit_price * item.quantity;
     }, 0);
 
     const currency = mappedItems[0]?.currency || 'INR';
+    const hasPriceChanges = mappedItems.some((i) => i.price_changed);
+    const unavailableCount = mappedItems.filter((i) => i.is_available === false).length;
 
     return {
       items: mappedItems,
       total_items: totalItems,
       total_estimated_price: Number(totalPrice.toFixed(2)),
       currency,
+      has_price_changes: hasPriceChanges,
+      unavailable_count: unavailableCount,
     };
   },
 
@@ -526,30 +560,32 @@ export const buyerService = {
     let resolvedPrice = payload.unit_price ?? null;
     let resolvedCurrency = payload.currency ?? 'INR';
     let resolvedThumbnail = payload.thumbnail ?? null;
+    let entity: any = null;
 
-    try {
-      if (payload.item_type === 'service') {
-        const service = await marketplaceService.getServiceById(payload.item_id);
-        if (service) {
-          resolvedTitle = service.name;
-          resolvedPrice = service.pricing?.salePrice || service.pricing?.basePrice || service.pricing?.listPrice || resolvedPrice;
-          resolvedCurrency = service.pricing?.currency || 'INR';
-          resolvedThumbnail = service.media?.thumbnail || resolvedThumbnail;
-        }
-      } else {
-        const product = await marketplaceService.getProductById(payload.item_id);
-        if (product) {
-          if (product.status && product.status !== 'active' && product.status !== 'published') {
-            throw new AppError(400, `Product "${product.name}" is currently unavailable.`);
-          }
-          resolvedTitle = product.name;
-          resolvedPrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0 ? product.pricing.discountPrice : product.pricing?.price) ?? resolvedPrice;
-          resolvedCurrency = product.pricing?.currency || 'INR';
-          resolvedThumbnail = product.media?.thumbnail || resolvedThumbnail;
-        }
+    if (payload.item_type === 'service') {
+      entity = await marketplaceService.getServiceById(payload.item_id);
+      if (!entity) {
+        throw new AppError(404, `Service with ID "${payload.item_id}" was not found.`);
       }
-    } catch (err) {
-      if (err instanceof AppError) throw err;
+      resolvedTitle = entity.name;
+      resolvedPrice = entity.pricing?.salePrice || entity.pricing?.basePrice || entity.pricing?.listPrice || resolvedPrice;
+      resolvedCurrency = entity.pricing?.currency || 'INR';
+      resolvedThumbnail = entity.media?.thumbnail || resolvedThumbnail;
+    } else {
+      entity = await marketplaceService.getProductById(payload.item_id);
+      if (!entity) {
+        throw new AppError(404, `Product with ID "${payload.item_id}" was not found in catalog.`);
+      }
+      if (entity.status && entity.status !== 'active' && entity.status !== 'published') {
+        throw new AppError(400, `Product "${entity.name}" is currently unavailable for purchase.`);
+      }
+      if (entity.stock && !entity.stock.inStock) {
+        throw new AppError(400, `Product "${entity.name}" is currently out of stock.`);
+      }
+      resolvedTitle = entity.name;
+      resolvedPrice = (entity.pricing?.discountPrice && entity.pricing.discountPrice > 0 ? entity.pricing.discountPrice : entity.pricing?.price) ?? resolvedPrice;
+      resolvedCurrency = entity.pricing?.currency || 'INR';
+      resolvedThumbnail = entity.media?.thumbnail || resolvedThumbnail;
     }
 
     const existing = await prisma.userCart.findFirst({
@@ -576,7 +612,16 @@ export const buyerService = {
         },
       });
 
-      return toCartItem(updated);
+      return {
+        ...toCartItem(updated),
+        title: resolvedTitle || updated.title || '',
+        unit_price: resolvedPrice !== null ? Number(resolvedPrice) : toNumber(updated.unitPrice),
+        thumbnail: resolvedThumbnail || updated.thumbnail || '/assets/images/placeholder-product.svg',
+        currency: resolvedCurrency || updated.currency || 'INR',
+        in_stock: true,
+        is_available: true,
+        availability_status: 'in_stock',
+      };
     }
 
     const created = await prisma.userCart.create({
@@ -594,7 +639,16 @@ export const buyerService = {
       },
     });
 
-    return toCartItem(created);
+    return {
+      ...toCartItem(created),
+      title: resolvedTitle || created.title || '',
+      unit_price: resolvedPrice !== null ? Number(resolvedPrice) : toNumber(created.unitPrice),
+      thumbnail: resolvedThumbnail || created.thumbnail || '/assets/images/placeholder-product.svg',
+      currency: resolvedCurrency || created.currency || 'INR',
+      in_stock: true,
+      is_available: true,
+      availability_status: 'in_stock',
+    };
   },
 
   async updateCartItemQuantity(
@@ -624,7 +678,32 @@ export const buyerService = {
       },
     });
 
-    return toCartItem(updated);
+    // Dynamically re-hydrate live catalog details upon quantity update
+    const isService = existing.itemType === 'service' || existing.productOrService === 'service';
+    let entity: any = null;
+    try {
+      entity = isService
+        ? await marketplaceService.getServiceById(existing.itemId)
+        : await marketplaceService.getProductById(existing.itemId);
+    } catch (_) {}
+
+    const livePrice = isService
+      ? (entity?.pricing?.salePrice || entity?.pricing?.basePrice || entity?.pricing?.listPrice || toNumber(updated.unitPrice))
+      : ((entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0 ? entity.pricing.discountPrice : entity?.pricing?.price) ?? toNumber(updated.unitPrice));
+
+    const inStock = isService ? true : (entity?.stock?.inStock ?? true);
+    const isAvailable = Boolean(entity && (entity.status === 'active' || entity.status === 'published'));
+
+    return {
+      ...toCartItem(updated),
+      title: entity?.name || updated.title || '',
+      unit_price: livePrice !== undefined && livePrice !== null ? Number(livePrice) : null,
+      thumbnail: entity?.media?.thumbnail || updated.thumbnail || '/assets/images/placeholder-product.svg',
+      currency: entity?.pricing?.currency || updated.currency || 'INR',
+      in_stock: inStock,
+      is_available: isAvailable,
+      availability_status: isAvailable ? 'in_stock' : 'out_of_stock',
+    };
   },
 
   async removeCartItem(buyerId: string, itemId: string): Promise<void> {
@@ -640,6 +719,27 @@ export const buyerService = {
     if (deleted.count === 0) {
       throw new AppError(404, 'Cart item not found.');
     }
+  },
+
+  async clearUnavailableCartItems(buyerId: string): Promise<{ removed_count: number }> {
+    const cart = await this.getCart(buyerId);
+    const unavailableRefIds = cart.items
+      .filter((item) => item.is_available === false)
+      .map((item) => parseNumericId(item.ref_id));
+
+    if (unavailableRefIds.length === 0) {
+      return { removed_count: 0 };
+    }
+
+    const deleted = await prisma.userCart.deleteMany({
+      where: {
+        id: { in: unavailableRefIds },
+        buyerId,
+        isWatchlist: false,
+      },
+    });
+
+    return { removed_count: deleted.count };
   },
 
   async getWishlist(buyerId: string): Promise<{ items: BuyerWishlistItem[]; total_items: number }> {
@@ -664,18 +764,26 @@ export const buyerService = {
           }
         } catch (_) {}
 
+        const isDiscontinued = !entity;
+        const isInactive = Boolean(entity?.status && entity.status !== 'active' && entity.status !== 'published' && entity.status !== 'approved');
+        const inStock = isDiscontinued ? false : (item.itemType === 'service' ? true : Boolean(entity?.stock?.inStock && (entity?.stock?.quantity ?? 0) > 0));
+        const isAvailable = !isDiscontinued && !isInactive && inStock;
+
+        const livePrice = entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0
+          ? entity.pricing.discountPrice
+          : entity?.pricing?.salePrice || entity?.pricing?.price || entity?.price || toNumber(item.unitPrice);
+
         return {
           item_id: item.itemId,
           item_type: (item.itemType || 'product') as 'product' | 'service' | 'shop' | 'provider',
           product_or_service: (item.productOrService ?? (item.itemType as any)) as 'product' | 'service' | null,
           ref_id: String(item.id),
-          title: entity?.name || item.title || '',
-          thumbnail: entity?.media?.thumbnail || item.thumbnail || null,
-          unit_price: entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0
-            ? entity.pricing.discountPrice
-            : entity?.pricing?.salePrice || entity?.pricing?.price || entity?.price || toNumber(item.unitPrice),
+          title: entity?.name || item.title || (isDiscontinued ? 'Unavailable Item' : ''),
+          thumbnail: entity?.media?.thumbnail || item.thumbnail || '/assets/images/placeholder-product.svg',
+          unit_price: isDiscontinued ? null : (livePrice !== undefined && livePrice !== null ? Number(livePrice) : null),
           currency: entity?.pricing?.currency || item.currency || 'INR',
-          in_stock: entity?.stock?.inStock ?? true,
+          in_stock: inStock,
+          is_available: isAvailable,
           created_at: item.createdAt,
         };
       })
@@ -976,6 +1084,7 @@ export const buyerService = {
           ...item,
           price: Number(item.price),
           totalPrice: Number(item.totalPrice),
+          thumbnail: item.thumbnail || '/assets/images/placeholder-product.svg',
         })),
       })),
       total_items: orders.length,
@@ -999,6 +1108,7 @@ export const buyerService = {
         ...item,
         price: Number(item.price),
         totalPrice: Number(item.totalPrice),
+        thumbnail: item.thumbnail || '/assets/images/placeholder-product.svg',
       })),
     };
   },
@@ -1074,9 +1184,14 @@ export const buyerService = {
         throw new AppError(400, `Insufficient stock for "${product.name}". Available: ${product.stock.quantity}, requested: ${item.quantity}`);
       }
 
+      // Enforce strict authoritative price from canonical catalog (NEVER client-supplied)
       const authoritativeUnitPrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0
         ? product.pricing.discountPrice
-        : product.pricing?.price) ?? item.unit_price;
+        : product.pricing?.price);
+
+      if (!authoritativeUnitPrice || authoritativeUnitPrice <= 0) {
+        throw new AppError(400, `Product "${product.name}" has no valid pricing configured in the catalog.`);
+      }
 
       const lineTotal = Number((authoritativeUnitPrice * item.quantity).toFixed(2));
       resolvedShopId = resolvedShopId || product.shopId || null;
@@ -1106,7 +1221,7 @@ export const buyerService = {
               price: authoritativeUnitPrice,
               totalPrice: lineTotal,
               title: product.name || item.title || null,
-              thumbnail: product.media?.thumbnail || item.thumbnail || null,
+              thumbnail: product.media?.thumbnail || item.thumbnail || '/assets/images/placeholder-product.svg',
               itemType: item.item_type || 'product',
               currency: product.pricing?.currency || item.currency || 'INR',
             }],
@@ -1169,7 +1284,11 @@ export const buyerService = {
       productCartItems.map(async (cartItem) => {
         const product = await marketplaceService.getProductById(cartItem.itemId);
         if (!product) {
-          throw new AppError(404, `Product "${cartItem.title || cartItem.itemId}" is no longer available in catalog.`);
+          // Self-heal cart: automatically purge deleted/orphan cart row so subsequent checkouts succeed
+          await prisma.userCart.deleteMany({
+            where: { id: cartItem.id, buyerId }
+          }).catch(() => {});
+          throw new AppError(404, `Product "${cartItem.title || cartItem.itemId}" is no longer available in the catalog and has been removed from your cart. Please review your order.`);
         }
         if (product.status && product.status !== 'active' && product.status !== 'published') {
           throw new AppError(400, `Product "${product.name}" is currently unavailable for purchase.`);
@@ -1178,10 +1297,16 @@ export const buyerService = {
           throw new AppError(400, `Insufficient stock for "${product.name}". Available: ${product.stock.quantity}, requested: ${cartItem.quantity}`);
         }
 
-        const unitPrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0
+        // Strict authoritative pricing from Canonical Catalog (Zero Stale Cart Reliance)
+        const authoritativePrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0
           ? product.pricing.discountPrice
-          : product.pricing?.price) ?? (toNumber(cartItem.unitPrice) || 0);
+          : product.pricing?.price);
 
+        if (!authoritativePrice || authoritativePrice <= 0) {
+          throw new AppError(400, `Product "${product.name}" does not have valid catalog pricing configured.`);
+        }
+
+        const unitPrice = Number(authoritativePrice);
         const totalPrice = Number((unitPrice * cartItem.quantity).toFixed(2));
 
         return {
@@ -1191,7 +1316,7 @@ export const buyerService = {
           unitPrice,
           totalPrice,
           title: product.name || cartItem.title || null,
-          thumbnail: product.media?.thumbnail || cartItem.thumbnail || null,
+          thumbnail: product.media?.thumbnail || cartItem.thumbnail || '/assets/images/placeholder-product.svg',
           currency: product.pricing?.currency || cartItem.currency || 'INR',
           shopId: product.shopId,
           sellerId: product.sellerId,

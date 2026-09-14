@@ -12,6 +12,7 @@ import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';
 import { initializeMessagesSocket } from './modules/messages/messages.index';
 import { emailService } from './services/email/email.service';
+import { scheduleOtpCleanup, stopOtpCleanup } from './jobs/otpCleanup.job';
 
 let server: Server | null = null;
 
@@ -44,6 +45,8 @@ async function bootstrap(): Promise<void> {
       console.log(`error message: ${lastError.message || lastError}`);
       console.error('Full error details:', lastError);
     }
+    // Start OTP expiry cleanup job after DB connections are confirmed
+    scheduleOtpCleanup();
   });
 }
 
@@ -62,6 +65,7 @@ async function shutdown(signal: string): Promise<void> {
   }
 
   await disconnectDatabase();
+  stopOtpCleanup();
 }
 
 process.on('SIGINT', () => {

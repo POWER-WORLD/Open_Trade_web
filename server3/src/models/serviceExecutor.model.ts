@@ -54,8 +54,24 @@ const serviceExecutorSchema = new Schema(
     timestamps: true,
     versionKey: false,
     collection: 'service_executors',
-    toJSON: { virtuals: true },
-    toObject: { virtuals: true }
+    toJSON: {
+      virtuals: true,
+      transform: (_doc: any, ret: any) => {
+        delete ret.passwordHash;
+        delete ret.hashedPassword;
+        delete ret.password;
+        return ret;
+      },
+    },
+    toObject: {
+      virtuals: true,
+      transform: (_doc: any, ret: any) => {
+        delete ret.passwordHash;
+        delete ret.hashedPassword;
+        delete ret.password;
+        return ret;
+      },
+    }
   }
 );
 
@@ -76,6 +92,14 @@ serviceExecutorSchema.virtual('operator_id')
   });
 
 serviceExecutorSchema.virtual('executorId')
+  .get(function (this: any) {
+    return this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.executor_id = v;
+  });
+
+serviceExecutorSchema.virtual('employeeId')
   .get(function (this: any) {
     return this.executor_id;
   })

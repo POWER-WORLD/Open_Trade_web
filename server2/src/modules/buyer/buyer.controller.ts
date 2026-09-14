@@ -245,6 +245,19 @@ export async function removeBuyerCartItemController(
   }
 }
 
+export async function clearUnavailableCartItemsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const result = await buyerService.clearUnavailableCartItems(requireBuyerId(req));
+    sendSuccess(res, 200, `Removed ${result.removed_count} unavailable items from cart.`, result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getBuyerWishlistController(
   req: Request,
   res: Response,

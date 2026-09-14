@@ -81,6 +81,8 @@ model Order {
   status        String      @default("pending") @db.VarChar(50)
   paymentMethod String      @default("card") @map("payment_method") @db.VarChar(30)
   paymentStatus String      @default("pending") @map("payment_status") @db.VarChar(50)
+  // ARCHITECTURAL GUARDRAIL: Decoupled universal identifier pointing to Delivery Neon (SSOT).
+  // DO NOT define DeliveryAgent model or add relational FK here (prevents zombie tables in Buyer Neon).
   assignedDeliveryAgentId String? @map("assigned_delivery_agent_id") @db.VarChar(40)
   deliveryStatus String   @default("pending") @map("delivery_status") @db.VarChar(30)
   address       Json        @map("address")
@@ -128,6 +130,8 @@ model Booking {
   price         Decimal  @db.Decimal(12, 2)
   status        String   @default("pending") @db.VarChar(50)
   paymentStatus String   @default("pending") @map("payment_status") @db.VarChar(50)
+  // ARCHITECTURAL GUARDRAIL: Decoupled universal identifier pointing to Delivery Neon (SSOT).
+  // DO NOT define ServiceOperator model or add relational FK here (prevents zombie tables in Buyer Neon).
   assignedOperatorId String? @map("assigned_operator_id") @db.VarChar(40)
   completionStatus String @default("pending") @map("completion_status") @db.VarChar(30)
   notes         String?  @db.Text

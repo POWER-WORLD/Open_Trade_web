@@ -5,8 +5,8 @@ export type ApplicationStatus = 'pending' | 'under_review' | 'approved' | 'rejec
 export type AuthPayload = {
   role: AuthRole;
   employeeId: string;
-  agentId?: number;
-  operatorId?: number;
+  agentId?: string | number;
+  operatorId?: string | number;
   name: string;
   email: string;
 };

@@ -2,6 +2,7 @@ import mongoose, { type Connection } from 'mongoose';
 import { Pool } from 'pg';
 
 import { env } from '../../config/env';
+import { prisma } from '../../config/db';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
 import { AppError } from '../../utils/appError';
@@ -550,15 +551,43 @@ export const marketplaceService = {
     return found || null;
   },
 
-  // --- Real-time Sync Event Invalidation (Event-Driven CQRS Invalidation) ---
-  async syncProduct(productId: string, _payload?: any): Promise<void> {
-    logger.info(`[Marketplace Sync] Invaliding catalog cache due to product event for: ${productId}`);
+  // --- Real-time Sync Event Invalidation (Event-Driven CQRS Invalidation & Orphan Cascade) ---
+  async syncProduct(productId: string, _payload?: any, eventType?: string): Promise<void> {
+    logger.info(`[Marketplace Sync] Invalidating catalog cache due to product event (${eventType || 'ProductUpdated'}) for: ${productId}`);
     catalogCache = null;
+
+    const normalizedType = String(eventType || '').toLowerCase();
+    if (normalizedType === 'productdeleted' || normalizedType === 'product:deleted' || normalizedType === 'product_deleted') {
+      try {
+        const deleted = await prisma.userCart.deleteMany({
+          where: { itemId: productId },
+        });
+        if (deleted.count > 0) {
+          logger.info(`[Marketplace Sync] Cascade cleaned up ${deleted.count} orphaned cart/watchlist items for deleted product: ${productId}`);
+        }
+      } catch (err) {
+        logger.error(err, `[Marketplace Sync] Failed to cascade delete cart items for deleted product: ${productId}`);
+      }
+    }
   },
 
-  async syncService(serviceId: string, _payload?: any): Promise<void> {
-    logger.info(`[Marketplace Sync] Invaliding catalog cache due to service event for: ${serviceId}`);
+  async syncService(serviceId: string, _payload?: any, eventType?: string): Promise<void> {
+    logger.info(`[Marketplace Sync] Invalidating catalog cache due to service event (${eventType || 'ServiceUpdated'}) for: ${serviceId}`);
     catalogCache = null;
+
+    const normalizedType = String(eventType || '').toLowerCase();
+    if (normalizedType === 'servicedeleted' || normalizedType === 'service:deleted' || normalizedType === 'service_deleted') {
+      try {
+        const deleted = await prisma.userCart.deleteMany({
+          where: { itemId: serviceId },
+        });
+        if (deleted.count > 0) {
+          logger.info(`[Marketplace Sync] Cascade cleaned up ${deleted.count} orphaned cart/watchlist items for deleted service: ${serviceId}`);
+        }
+      } catch (err) {
+        logger.error(err, `[Marketplace Sync] Failed to cascade delete cart items for deleted service: ${serviceId}`);
+      }
+    }
   },
 
   async syncShopOrProvider(shopId: string, _payload?: any): Promise<void> {

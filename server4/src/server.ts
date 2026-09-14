@@ -3,10 +3,12 @@ import { env } from './config/env';
 import express from 'express';
 import cors, { type CorsOptions } from 'cors';
 import helmet from 'helmet';
+import mongoose from 'mongoose';
 import { connectMongoDB, connectWorkforceMongoDB, connectSellerMongoDB } from './database/mongodb';
 import prisma from './database/prisma';
 import adminRoutes from './routes/adminRoutes';
 import workforceRoutes from './routes/workforceRoutes';
+
 
 const app = express();
 const PORT = env.PORT;
@@ -54,8 +56,41 @@ app.get('/', (_req, res) => {
 });
 
 app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', message: 'Admin Server is running' });
+  const mongoState = mongoose.connection.readyState;
+  const mongoStateMap: Record<number, string> = {
+    0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting',
+  };
+  const mongoOk = mongoState === 1;
+
+  const health = {
+    status: mongoOk ? 'healthy' : 'degraded',
+    service: 'server4-admin',
+    timestamp: new Date().toISOString(),
+    uptime_seconds: Math.floor(process.uptime()),
+    databases: {
+      admin_mongodb: {
+        status: mongoStateMap[mongoState] ?? 'unknown',
+        healthy: mongoOk,
+        cluster: 'opentrade-admin',
+        database: 'opentrade_admin_db',
+      },
+      // server4 also reads from these clusters via secondary connections
+      workforce_mongodb: { status: 'secondary_connection', cluster: 'opentrade-workforce' },
+      seller_mongodb: { status: 'secondary_connection', cluster: 'opentrade-seller' },
+      buyer_neon_postgres: { status: 'prisma_pool', note: 'read-access via Prisma' },
+      delivery_neon_postgres: { status: 'prisma_pool', note: 'read-access via Prisma' },
+      seller_neon_postgres: { status: 'prisma_pool', note: 'read-access via Prisma' },
+    },
+    memory_mb: {
+      rss: Math.round(process.memoryUsage().rss / 1024 / 1024),
+      heap_used: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
+    },
+  };
+
+  const httpStatus = mongoOk ? 200 : 503;
+  res.status(httpStatus).json(health);
 });
+
 
 const startServer = async () => {
   let mongoConnected = false;

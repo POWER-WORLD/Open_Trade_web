@@ -178,7 +178,7 @@ function mapOrderDetail(row: DeliveryOrderRow, logs: DeliveryStatusLogRow[]) {
 }
 
 export const deliveryService = {
-  async getAssignedOrders(agentDbId: number, page: number, limit: number) {
+  async getAssignedOrders(agentDbId: string | number, page: number, limit: number) {
     const offset = (page - 1) * limit;
 
     const countRows = await query<{ total: string }>(
@@ -246,7 +246,7 @@ export const deliveryService = {
     };
   },
 
-  async listOrders(agentDbId: number, queryParams: { status?: string; search?: string; page: number; limit: number }) {
+  async listOrders(agentDbId: string | number, queryParams: { status?: string; search?: string; page: number; limit: number }) {
     const offset = (queryParams.page - 1) * queryParams.limit;
     const filters: string[] = ['o.assigned_delivery_agent_id = $1'];
     const values: Array<string | number> = [agentDbId];
@@ -334,7 +334,7 @@ export const deliveryService = {
     };
   },
 
-  async getOrderById(agentDbId: number, orderId: string) {
+  async getOrderById(agentDbId: string | number, orderId: string) {
     const row = await queryOne<DeliveryOrderRow>(
       `SELECT
         o.order_id,
@@ -394,7 +394,7 @@ export const deliveryService = {
   },
 
   async updateOrderStatus(
-    agentDbId: number,
+    agentDbId: string | number,
     orderId: string,
     nextStatus: string,
     otp?: string,
@@ -501,7 +501,7 @@ export const deliveryService = {
     return mapOrderDetail(updated, logs);
   },
 
-  async saveProof(agentDbId: number, orderId: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) {
+  async saveProof(agentDbId: string | number, orderId: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) {
     const current = await queryOne<OrderState>(
       'SELECT order_id, delivery_status, otp FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
       [orderId, agentDbId],
@@ -549,7 +549,7 @@ export const deliveryService = {
     return mapOrderDetail(updated, logs);
   },
 
-  async saveLocation(agentDbId: number, orderId: string, latitude: number, longitude: number, accuracy?: number) {
+  async saveLocation(agentDbId: string | number, orderId: string, latitude: number, longitude: number, accuracy?: number) {
     const order = await queryOne<{ order_id: string }>(
       'SELECT order_id FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
       [orderId, agentDbId],
@@ -566,7 +566,7 @@ export const deliveryService = {
     );
   },
 
-  async getDashboard(agentDbId: number) {
+  async getDashboard(agentDbId: string | number) {
     const summaryRows = await query<{ status: string; total: string }>(
       `SELECT delivery_status AS status, COUNT(*)::text AS total
        FROM orders
@@ -641,7 +641,7 @@ export const deliveryService = {
     };
   },
 
-  async getNotifications(agentDbId: number) {
+  async getNotifications(agentDbId: string | number) {
     const rows = await query<{
       id: number;
       title: string;
@@ -672,7 +672,7 @@ export const deliveryService = {
     };
   },
 
-  async getEarnings(agentDbId: number) {
+  async getEarnings(agentDbId: string | number) {
     const rows = await query<{ total: string; pending: string }>(
       `SELECT
         COALESCE(SUM(delivery_fee), 0)::text AS total,
@@ -694,7 +694,7 @@ export const deliveryService = {
     };
   },
 
-  async getPerformance(agentDbId: number) {
+  async getPerformance(agentDbId: string | number) {
     const totals = await query<{ total: string; completed: string; failed: string }>(
       `SELECT
         COUNT(*)::text AS total,

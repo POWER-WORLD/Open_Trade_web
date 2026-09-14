@@ -23,7 +23,7 @@ type BookingRow = {
 };
 
 export const serviceExecutorService = {
-  async listBookings(executorDbId: number, params: { status?: string; search?: string; page: number; limit: number }) {
+  async listBookings(executorDbId: string | number, params: { status?: string; search?: string; page: number; limit: number }) {
     const offset = (params.page - 1) * params.limit;
     const filters: string[] = ['b.assigned_executor_id = $1'];
     const values: Array<string | number> = [executorDbId];
@@ -79,7 +79,7 @@ export const serviceExecutorService = {
     };
   },
 
-  async getBookingById(executorDbId: number, bookingId: string) {
+  async getBookingById(executorDbId: string | number, bookingId: string) {
     const row = await queryOne<BookingRow>(
       `SELECT b.booking_id, b.buyer_id, b.provider_id, b.service_id, b.booking_date, b.time_slot, b.price::text AS price,
               b.status, b.payment_status, b.notes, b.created_at, b.updated_at,
@@ -122,7 +122,7 @@ export const serviceExecutorService = {
     };
   },
 
-  async updateBookingStatus(executorDbId: number, bookingId: string, nextStatus: string, otp?: string, notes?: string) {
+  async updateBookingStatus(executorDbId: string | number, bookingId: string, nextStatus: string, otp?: string, notes?: string) {
     const current = await queryOne<{ booking_id: string; service_status: string | null; otp: string | null }>(
       'SELECT booking_id, service_status, otp FROM bookings WHERE booking_id = $1 AND assigned_executor_id = $2',
       [bookingId, executorDbId],
@@ -158,7 +158,7 @@ export const serviceExecutorService = {
     return { booking: { bookingId: updated.booking_id, status: updated.service_status, updatedAt: updated.updated_at }, timeline: logs };
   },
 
-  async saveProof(executorDbId: number, bookingId: string, payload: { beforeImages?: string[]; afterImages?: string[]; otp?: string; signatureName?: string; note?: string }) {
+  async saveProof(executorDbId: string | number, bookingId: string, payload: { beforeImages?: string[]; afterImages?: string[]; otp?: string; signatureName?: string; note?: string }) {
     const current = await queryOne<{ booking_id: string; service_status: string | null; otp: string | null }>('SELECT booking_id, service_status, otp FROM bookings WHERE booking_id = $1 AND assigned_executor_id = $2', [bookingId, executorDbId]);
     if (!current) {
       throw new AppError(404, 'Booking not found for this executor.');
@@ -177,7 +177,7 @@ export const serviceExecutorService = {
     return { booking: { bookingId: updated?.booking_id }, timeline: logs };
   },
 
-  async saveLocation(executorDbId: number, bookingId: string, latitude: number, longitude: number, accuracy?: number) {
+  async saveLocation(executorDbId: string | number, bookingId: string, latitude: number, longitude: number, accuracy?: number) {
     const booking = await queryOne<{ booking_id: string }>('SELECT booking_id FROM bookings WHERE booking_id = $1 AND assigned_executor_id = $2', [bookingId, executorDbId]);
     if (!booking) {
       throw new AppError(404, 'Booking not found for this executor.');
@@ -186,7 +186,7 @@ export const serviceExecutorService = {
     await query('INSERT INTO service_locations (executor_id, booking_id, latitude, longitude, accuracy_meters) VALUES ($1, $2, $3, $4, $5)', [executorDbId, bookingId, latitude, longitude, accuracy ?? null]);
   },
 
-  async getDashboard(executorDbId: number) {
+  async getDashboard(executorDbId: string | number) {
     const summaryRows = await query<{ status: string; total: string }>(`SELECT service_status AS status, COUNT(*)::text AS total FROM bookings WHERE assigned_executor_id = $1 GROUP BY service_status`, [executorDbId]);
 
     const stats = {
@@ -213,17 +213,17 @@ export const serviceExecutorService = {
     return { stats, activeBookings: recent.bookings };
   },
 
-  async getNotifications(executorDbId: number) {
+  async getNotifications(executorDbId: string | number) {
     const rows = await query<{ id: number; title: string; body: string; category: string; severity: string; is_read: boolean; created_at: string }>('SELECT id, title, body, category, severity, is_read, created_at FROM service_notifications WHERE executor_id = $1 ORDER BY created_at DESC LIMIT 50', [executorDbId]);
     return { notifications: rows.map((r) => ({ id: String(r.id), title: r.title, body: r.body, category: r.category, severity: r.severity, createdAt: r.created_at, isRead: r.is_read })) };
   },
 
-  async getEarnings(executorDbId: number) {
+  async getEarnings(executorDbId: string | number) {
     const rows = await query<{ total: string }>('SELECT COALESCE(SUM(total_amount), 0)::text AS total FROM service_executor_earnings WHERE executor_id = $1', [executorDbId]);
     return { total: Number(rows[0]?.total ?? 0) };
   },
 
-  async getPerformance(executorDbId: number) {
+  async getPerformance(executorDbId: string | number) {
     const totals = await query<{ total: string; completed: string; failed: string }>('SELECT COUNT(*)::text AS total, COUNT(*) FILTER (WHERE service_status = \'' + 'completed' + '\')::text AS completed, COUNT(*) FILTER (WHERE service_status = \'failed\')::text AS failed FROM bookings WHERE assigned_executor_id = $1', [executorDbId]);
     const total = Number(totals[0]?.total ?? 0);
     const completed = Number(totals[0]?.completed ?? 0);

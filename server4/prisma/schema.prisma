@@ -8,7 +8,7 @@ datasource db {
 }
 
 model DeliveryAgent {
-  id           String   @id @map("id") @db.VarChar(40)
+  id           String   @id @default(uuid()) @map("id") @db.VarChar(40)
   agentId      String   @unique @map("agent_id") @db.VarChar(40)
   name         String   @db.VarChar(120)
   email        String   @unique @db.VarChar(255)
@@ -21,7 +21,7 @@ model DeliveryAgent {
 }
 
 model ServiceOperator {
-  id           String   @id @map("id") @db.VarChar(40)
+  id           String   @id @default(uuid()) @map("id") @db.VarChar(40)
   operatorId   String   @unique @map("operator_id") @db.VarChar(40)
   name         String   @db.VarChar(120)
   email        String   @unique @db.VarChar(255)

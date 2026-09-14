@@ -17,6 +17,8 @@ type CartPayload = {
   total_items: number;
   total_estimated_price: number;
   currency: string;
+  has_price_changes?: boolean;
+  unavailable_count?: number;
 };
 
 // ─── Cart Item Row ─────────────────────────────────────────────────────────────
@@ -32,13 +34,18 @@ function CartItemRow({
   onRemove: () => void;
 }) {
   const isService = (item.product_or_service ?? item.item_type) === "service";
+  const isUnavailable = item.is_available === false;
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-slate-300">
+    <div className={`flex items-center gap-3 rounded-xl border p-3 transition ${
+      isUnavailable
+        ? "border-rose-200 bg-rose-50/40 opacity-80"
+        : "border-slate-200 bg-white hover:border-slate-300"
+    }`}>
       <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
         {item.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.thumbnail} alt={item.title} className="h-full w-full object-cover" loading="lazy" />
+          <img src={item.thumbnail} alt={item.title} className={`h-full w-full object-cover ${isUnavailable ? "grayscale" : ""}`} loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <i className={`${isService ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
@@ -46,13 +53,37 @@ function CartItemRow({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-sm font-semibold text-slate-900">{item.title}</p>
-        <p className="mt-0.5 text-xs font-bold text-primary">
-          {item.currency ?? "USD"} {typeof item.unit_price === "number" ? item.unit_price.toFixed(2) : "0.00"}
-        </p>
+        <div className="flex items-center gap-2 flex-wrap">
+          <p className={`line-clamp-2 text-sm font-semibold ${isUnavailable ? "text-slate-600 line-through" : "text-slate-900"}`}>
+            {item.title}
+          </p>
+          {isUnavailable && (
+            <span className="inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800 uppercase tracking-wide">
+              {item.availability_status === 'discontinued' ? 'Discontinued' : item.availability_status === 'out_of_stock' ? 'Out of Stock' : 'Unavailable'}
+            </span>
+          )}
+        </div>
+
+        {isUnavailable ? (
+          <p className="mt-0.5 text-xs text-rose-600 font-medium">
+            This item is no longer available in the catalog and cannot be checked out.
+          </p>
+        ) : (
+          <div className="mt-0.5 flex items-center gap-2 flex-wrap">
+            <p className="text-xs font-bold text-primary">
+              {item.currency ?? "INR"} {typeof item.unit_price === "number" ? item.unit_price.toFixed(2) : "0.00"}
+            </p>
+            {item.price_changed && item.original_price !== undefined && item.original_price !== null && (
+              <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">
+                <i className="fa-solid fa-circle-info text-[9px]" />
+                Price updated (Was {item.currency ?? "INR"} {item.original_price.toFixed(2)})
+              </span>
+            )}
+          </div>
+        )}
       </div>
       <div className="flex flex-shrink-0 flex-col items-end gap-2">
-        {!isService && (
+        {!isService && !isUnavailable && (
           <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1">
             <button type="button" disabled={isBusy || item.quantity <= 1} onClick={() => onUpdateQuantity(Math.max(1, item.quantity - 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
               <i className="fa-solid fa-minus text-[9px]" />
@@ -121,12 +152,17 @@ export default function CartPage() {
 
   const cartItems = cart?.items ?? [];
   const productItems = cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "product");
+  const availableProductItems = productItems.filter((item) => item.is_available !== false);
   const serviceItems = cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "service");
-  const productTotal = productItems.reduce((sum, item) => sum + (item.unit_price ?? 0) * item.quantity, 0);
-  const currency = cart?.currency ?? "USD";
+  const productTotal = availableProductItems.reduce((sum, item) => sum + (item.unit_price ?? 0) * item.quantity, 0);
+  const currency = cart?.currency ?? "INR";
 
   // Products-only checkout — passes productsOnly flag so checkout filters out services
   const handleProductsCheckout = () => {
+    if (availableProductItems.length === 0) {
+      setError("No available products to checkout. Please remove discontinued items.");
+      return;
+    }
     router.push("/checkout?productsOnly=true");
   };
 
@@ -198,11 +234,46 @@ export default function CartPage() {
                   <h2 className="text-sm font-bold text-slate-900">Products</h2>
                   <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{isLoading ? "-" : productItems.length}</span>
                 </div>
-                {productItems.length > 0 && !isLoading && (
+                {availableProductItems.length > 0 && !isLoading && (
                   <span className="text-xs font-semibold text-slate-600">Total: {currency} {productTotal.toFixed(2)}</span>
                 )}
               </div>
               <div className="p-5">
+                {/* Real-time Dynamic Notices */}
+                {cart?.has_price_changes && (
+                  <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+                    <i className="fa-solid fa-circle-info text-amber-600 text-sm" />
+                    <span>One or more items in your cart had a price update in the catalog. Current live prices are reflected.</span>
+                  </div>
+                )}
+                {cart?.unavailable_count !== undefined && cart.unavailable_count > 0 && (
+                  <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+                    <div className="flex items-center gap-2">
+                      <i className="fa-solid fa-triangle-exclamation text-rose-600 text-sm" />
+                      <span>{cart.unavailable_count} item{cart.unavailable_count > 1 ? 's' : ''} in your cart {cart.unavailable_count > 1 ? 'are' : 'is'} currently unavailable or discontinued.</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={async () => {
+                        setIsSaving(true);
+                        try {
+                          await buyerApi.clearUnavailableCartItems();
+                          setSuccess("Unavailable items removed from cart.");
+                          await loadCart();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Unable to remove unavailable items.");
+                        } finally {
+                          setIsSaving(false);
+                        }
+                      }}
+                      className="rounded-lg bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition"
+                    >
+                      Remove Unavailable
+                    </button>
+                  </div>
+                )}
+
                 {isLoading ? (
                   <div className="space-y-3 mb-4">
                     {[1, 2].map((i) => (
@@ -234,10 +305,15 @@ export default function CartPage() {
                     {/* Products Checkout Bar */}
                     <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                       <div>
-                        <p className="text-xs text-slate-500">{productItems.reduce((s, i) => s + i.quantity, 0)} item(s)</p>
+                        <p className="text-xs text-slate-500">{availableProductItems.reduce((s, i) => s + i.quantity, 0)} available item(s)</p>
                         <p className="text-base font-bold text-slate-900">{currency} {productTotal.toFixed(2)}</p>
                       </div>
-                      <button type="button" onClick={handleProductsCheckout} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700">
+                      <button
+                        type="button"
+                        disabled={availableProductItems.length === 0}
+                        onClick={handleProductsCheckout}
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                      >
                         <i className="fa-solid fa-lock text-xs" /> Checkout Products
                       </button>
                     </div>

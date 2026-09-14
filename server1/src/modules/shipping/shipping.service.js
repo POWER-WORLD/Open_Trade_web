@@ -285,18 +285,78 @@ export class ShippingService {
 
   async createReturnRequest({ sellerId, payload }) {
     const returnId = 'ret_' + Math.floor(100000 + Math.random() * 900000);
+    const buyerUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
+    const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+    let verifiedCustomerName = payload.customer_name || 'Anonymous Customer';
+    let verifiedItems = payload.items || [];
+    let calculatedRefund = Number(payload.refund_amount) || 0;
+    const restockingFee = Math.max(0, Number(payload.restocking_fee) || 0);
+
+    // Cross-validate against authoritative Buyer Neon Order & OrderItems Snapshot
+    try {
+      const orderResp = await fetch(`${buyerUrl}/api/internal/orders/${encodeURIComponent(payload.order_id)}`, {
+        headers: { 'x-internal-service-key': internalKey },
+        signal: AbortSignal.timeout(5000),
+      });
+
+      if (orderResp.ok) {
+        const orderData = await orderResp.json();
+        const order = orderData?.data?.order || orderData?.order || orderData?.data;
+
+        if (order) {
+          if (order.address && typeof order.address === 'object' && order.address.full_name) {
+            verifiedCustomerName = order.address.full_name;
+          }
+
+          const orderItems = Array.isArray(order.items) ? order.items : [];
+          if (orderItems.length > 0) {
+            // Map and authoritatively verify returned items against immutable purchase records
+            const incomingItems = Array.isArray(payload.items) && payload.items.length > 0
+              ? payload.items
+              : orderItems;
+
+            verifiedItems = incomingItems.map((reqItem) => {
+              const reqProductId = String(reqItem.product_id || reqItem.productId || reqItem.item_id || '').trim();
+              const matchedOrderItem = orderItems.find((oi) =>
+                String(oi.productId || oi.product_id || '').trim() === reqProductId ||
+                String(oi.orderItemId || oi.order_item_id || '').trim() === reqProductId
+              );
+
+              const authorizedPrice = matchedOrderItem ? Number(matchedOrderItem.price) : (Number(reqItem.price) || 0);
+              const authorizedTitle = matchedOrderItem ? (matchedOrderItem.title || 'Product') : (reqItem.product_name || 'Product');
+              const returnQty = Math.max(1, Number(reqItem.quantity) || 1);
+
+              return {
+                product_id: matchedOrderItem ? matchedOrderItem.productId : reqProductId,
+                product_name: authorizedTitle,
+                quantity: returnQty,
+                price: authorizedPrice,
+              };
+            });
+
+            // Recalculate maximum allowable refund from frozen invoice prices
+            const maxEligible = verifiedItems.reduce((sum, it) => sum + (it.price * it.quantity), 0);
+            calculatedRefund = Math.max(0, Number((maxEligible - restockingFee).toFixed(2)));
+          }
+        }
+      }
+    } catch (orderFetchErr) {
+      console.warn(`[Return Request] Warning: Could not cross-verify order #${payload.order_id} with buyer backend (${orderFetchErr.message}). Using defensive payload fallback.`);
+    }
+
     const returnReq = await ReturnRequest.create({
       return_id: returnId,
       seller_id: sellerId,
       order_id: payload.order_id,
-      customer_name: payload.customer_name || 'Anonymous Customer',
-      items: payload.items || [],
+      customer_name: verifiedCustomerName,
+      items: verifiedItems,
       reason: payload.reason || 'Not satisfied with item quality',
       status: 'requested',
-      refund_amount: payload.refund_amount || 0,
+      refund_amount: calculatedRefund,
       return_tracking_number: '',
       return_carrier: '',
-      restocking_fee: payload.restocking_fee || 0,
+      restocking_fee: restockingFee,
       notes: payload.notes || ''
     });
 
