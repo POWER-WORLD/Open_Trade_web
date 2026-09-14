@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 try {
   dns.setDefaultResultOrder('ipv4first');
-} catch {}
+} catch { }
 
 import app, { setDbConnectedState } from './app.js';
 import http from 'http';
@@ -17,15 +17,15 @@ const bootstrap = async () => {
   let lastError = null;
 
   try {
-    await testPostgresConnection();
-    postgresConnected = true;
+    await connectMongo();
+    mongoConnected = true;
   } catch (err) {
     lastError = err;
   }
 
   try {
-    await connectMongo();
-    mongoConnected = true;
+    await testPostgresConnection(1, 500);
+    postgresConnected = true;
   } catch (err) {
     if (!lastError) lastError = err;
   }

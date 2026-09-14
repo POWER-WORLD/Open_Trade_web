@@ -12,12 +12,12 @@ const connectionString = databaseConfig.postgres.url || '';
 
 export const pgPool = new Pool({
   connectionString,
-  connectionTimeoutMillis: 10000,
+  connectionTimeoutMillis: 2000,
   idleTimeoutMillis: 30000,
   max: 10,
 });
 
-export const testPostgresConnection = async (retries = 3, delayMs = 1500) => {
+export const testPostgresConnection = async (retries = 1, delayMs = 500) => {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const client = await pgPool.connect();
