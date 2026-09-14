@@ -312,45 +312,40 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
     return catalogCache;
   }
 
-  const sellerBackendUrl = (urlsConfig.backend.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
-  const exportUrl = `${sellerBackendUrl}/api/internal/marketplace/export`;
-  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+  const db = mongoose.connection.db;
+  if (!db) {
+    if (catalogCache) return catalogCache;
+    logger.warn('[Marketplace] MongoDB connection not ready yet for direct read.');
+    return {
+      shops: [],
+      products: [],
+      services: [],
+      providers: [],
+      timestamp: now,
+    };
+  }
 
   try {
-    const response = await fetch(exportUrl, {
-      method: 'GET',
-      headers: {
-        'x-internal-service-key': internalKey
-      },
-      signal: AbortSignal.timeout(8000)
-    });
+    // 1. Directly query shared MongoDB collections (Option A: Single Source of Truth)
+    // Enforce Visibility System: Buyer APIs strictly return published / active & public items
+    const visibilityFilter = {
+      status: { $in: ['active', 'published', 'approved'] },
+      visibility: { $ne: 'private' },
+    };
 
-    if (!response.ok) {
-      if (catalogCache) {
-        logger.warn(`Failed to refresh catalog from seller backend (${response.status}). Using existing cache.`);
-        return catalogCache;
-      }
-      const errorText = await response.text().catch(() => '');
-      throw new Error(`Failed to fetch catalog from seller backend: ${response.status} ${errorText}`);
-    }
-
-    const resBody = await response.json() as any;
-    const { shops = [], products = [], inventories = [], services = [], policies = [], users = [] } = resBody.data || {};
+    const [shops, products, inventories, services, policies] = await Promise.all([
+      db.collection('shops').find(visibilityFilter).toArray(),
+      db.collection('products').find(visibilityFilter).toArray(),
+      db.collection('price_inventory_management').find({}).toArray(),
+      db.collection('services').find(visibilityFilter).toArray(),
+      db.collection('price_policies_management').find({}).toArray(),
+    ]);
 
     const mappedShops: ShopData[] = [];
     const mappedProviders: ServiceProviderData[] = [];
 
-    const findSellerUser = (shopDoc: any) => {
-      if (!shopDoc) return null;
-      return users.find((u: any) =>
-        (shopDoc.sellerId && (u.seller_id === shopDoc.sellerId || u.sellerId === shopDoc.sellerId)) ||
-        (shopDoc.sellerUserId && (u.user_id === shopDoc.sellerUserId || u.userId === shopDoc.sellerUserId))
-      ) || null;
-    };
-
     for (const shop of shops) {
       if (!shop?.shopId) continue;
-      const sellerUser = findSellerUser(shop);
       const productsCount = products.filter((p: any) => p.shopId === shop.shopId && (p.status === 'active' || p.status === 'published')).length;
       const servicesCount = services.filter((s: any) => s.shopId === shop.shopId && (s.status === 'active' || s.status === 'published')).length;
 
@@ -360,7 +355,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
 
       if (isGoods) {
         const revSummary = await getReviewsSummary('shop', shop.shopId);
-        const { dto, isValid } = mapShopToMarketplace(shop, sellerUser, productsCount, revSummary);
+        const { dto, isValid } = mapShopToMarketplace(shop, null, productsCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
         }
@@ -368,7 +363,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
 
       if (isServices) {
         const revSummary = await getReviewsSummary('provider', shop.shopId);
-        const { dto, isValid } = mapProviderToMarketplace(shop, sellerUser, servicesCount, revSummary);
+        const { dto, isValid } = mapProviderToMarketplace(shop, null, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
         }
@@ -380,9 +375,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       if (!prod?.product_id) continue;
       const inv = inventories.find((i: any) => i.productId === prod.product_id) || null;
       const shop = shops.find((s: any) => s.shopId === prod.shopId) || null;
-      const sellerUser = findSellerUser(shop);
       const revSummary = await getReviewsSummary('product', prod.product_id);
-      const { dto, isValid } = mapProductToMarketplace(prod, inv, shop, revSummary, sellerUser);
+      const { dto, isValid } = mapProductToMarketplace(prod, inv, shop, revSummary, null);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedProducts.push(dto as any);
       }
@@ -393,9 +387,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       if (!serv?.service_id) continue;
       const policy = policies.find((p: any) => p.serviceId === serv.service_id) || null;
       const shop = shops.find((s: any) => s.shopId === serv.shopId) || null;
-      const sellerUser = findSellerUser(shop);
       const revSummary = await getReviewsSummary('service', serv.service_id);
-      const { dto, isValid } = mapServiceToMarketplace(serv, policy, shop, revSummary, sellerUser);
+      const { dto, isValid } = mapServiceToMarketplace(serv, policy, shop, revSummary, null);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedServices.push(dto as any);
       }
@@ -412,7 +405,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
     return catalogCache;
   } catch (error) {
     if (catalogCache) {
-      logger.warn(`Error updating catalog from seller backend: ${error instanceof Error ? error.message : error}. Using existing cache.`);
+      logger.warn(`Error reading catalog from shared MongoDB: ${error instanceof Error ? error.message : error}. Using existing cache.`);
       return catalogCache;
     }
     throw error;
@@ -462,20 +455,20 @@ export const marketplaceService = {
     );
 
     if (!found) {
-      // Live on-demand lookup from canonical Seller Catalog Service (Single Source of Truth)
+      // Live on-demand lookup from Shared MongoDB (Option A: Single Source of Truth)
       try {
-        const sellerBackendUrl = (urlsConfig.backend.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
-        const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
-        const resp = await fetch(`${sellerBackendUrl}/api/internal/marketplace/products/${encodeURIComponent(target)}`, {
-          headers: { 'x-internal-service-key': internalKey },
-          signal: AbortSignal.timeout(5000),
-        });
-        if (resp.ok) {
-          const body = await resp.json() as any;
-          const { product, inventory, shop, sellerUser } = body.data || {};
+        const db = mongoose.connection.db;
+        if (db) {
+          const product = await db.collection('products').findOne({
+            $or: [{ product_id: target }, { slug: target }]
+          });
           if (product?.product_id) {
+            const [inventory, shop] = await Promise.all([
+              db.collection('price_inventory_management').findOne({ productId: product.product_id }),
+              db.collection('shops').findOne({ shopId: product.shopId }),
+            ]);
             const revSummary = await getReviewsSummary('product', product.product_id);
-            const { dto, isValid } = mapProductToMarketplace(product, inventory, shop, revSummary, sellerUser);
+            const { dto, isValid } = mapProductToMarketplace(product, inventory, shop, revSummary, null);
             if (isValid) {
               found = dto as any;
               if (catalogCache && found) {
@@ -485,7 +478,7 @@ export const marketplaceService = {
           }
         }
       } catch (err) {
-        logger.warn(`On-demand product lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
+        logger.warn(`Direct product lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
       }
     }
 

@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 
 import { app } from './app';
 import { env } from './config/env';
-import { pool } from './db/pool';
+import { pool, query } from './db/pool';
 import { connectMongoDB } from './database/mongodb';
 import mongoose from 'mongoose';
 
@@ -22,8 +22,8 @@ async function bootstrap(): Promise<void> {
   }
 
   try {
-    await pool.query('SELECT 1');
-    postgresConnected = true;
+    const res = await query('SELECT 1');
+    postgresConnected = Array.isArray(res) && res.length > 0;
   } catch (err) {
     if (!lastError) lastError = err;
   }

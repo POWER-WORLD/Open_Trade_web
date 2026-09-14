@@ -48,6 +48,23 @@ function requireInternalKey(req, res, next) {
 
 router.use(requireInternalKey);
 
+// Safe PostgreSQL query with short timeout to guarantee high performance and non-blocking operation
+const queryPgWithTimeout = async (queryText, params = [], timeoutMs = 1500) => {
+  try {
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('PostgreSQL query timed out')), timeoutMs)
+    );
+    const result = await Promise.race([
+      pgPool.query(queryText, params),
+      timeoutPromise
+    ]);
+    return result?.rows || [];
+  } catch (err) {
+    console.warn('[InternalRoutes] Non-fatal PostgreSQL fallback:', err.message);
+    return [];
+  }
+};
+
 // GET /api/internal/marketplace/export
 router.get('/marketplace/export', async (req, res, next) => {
   try {
@@ -66,16 +83,10 @@ router.get('/marketplace/export', async (req, res, next) => {
     // 5. Fetch pricing policies
     const policies = await PricePoliciesManagement.find({}).lean().exec();
 
-    // 6. Fetch seller users from Postgres
-    let users = [];
-    try {
-      const usersResult = await pgPool.query(
-        `SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users`
-      );
-      users = usersResult.rows || [];
-    } catch (pgError) {
-      console.warn('[InternalExport] Non-fatal: seller_users query error:', pgError.message);
-    }
+    // 6. Fetch seller users from Postgres with fast timeout
+    const users = await queryPgWithTimeout(
+      `SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users`
+    );
 
     res.json({
       status: 'success',
@@ -96,14 +107,14 @@ router.get('/marketplace/export', async (req, res, next) => {
 // GET /api/internal/sellers
 router.get('/sellers', async (req, res, next) => {
   try {
-    const usersResult = await pgPool.query(
+    const users = await queryPgWithTimeout(
       `SELECT user_id AS "userId", seller_id AS "sellerId", full_name AS "fullName", email, phone, status, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users ORDER BY created_at DESC LIMIT 200`
     );
     const shops = await SellerShop.find({}).lean().exec();
     res.json({
       status: 'success',
       data: {
-        sellers: usersResult.rows,
+        sellers: users,
         shops
       }
     });
@@ -118,7 +129,7 @@ router.get('/shops', async (req, res, next) => {
     const shops = await SellerShop.find({}).lean().exec();
     const products = await Product.find({}).lean().exec();
     const services = await Service.find({}).lean().exec();
-    const usersResult = await pgPool.query(
+    const users = await queryPgWithTimeout(
       `SELECT user_id AS "userId", seller_id AS "sellerId", full_name AS "fullName", email, phone, status, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users`
     );
     res.json({
@@ -127,7 +138,7 @@ router.get('/shops', async (req, res, next) => {
         shops,
         products,
         services,
-        sellers: usersResult.rows
+        sellers: users
       }
     });
   } catch (error) {

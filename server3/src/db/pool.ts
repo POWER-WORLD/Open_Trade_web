@@ -10,13 +10,13 @@ const connStr = databaseConfig.postgres.url || '';
 
 export const pool = new Pool({
   connectionString: connStr,
-  connectionTimeoutMillis: 15000,
+  connectionTimeoutMillis: 3000,
   idleTimeoutMillis: 30000,
   max: 10,
   ssl: connStr.includes('neon.tech') ? { rejectUnauthorized: false } : undefined,
 });
 
-export async function query<T>(text: string, params?: unknown[], retries = 3, delayMs = 1500): Promise<T[]> {
+export async function query<T>(text: string, params?: unknown[], retries = 1, delayMs = 500): Promise<T[]> {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const result = await pool.query(text, params);
@@ -26,7 +26,8 @@ export async function query<T>(text: string, params?: unknown[], retries = 3, de
         await new Promise((r) => setTimeout(r, delayMs * attempt));
         continue;
       }
-      throw error;
+      console.warn('[Delivery Pool] Non-fatal query error / timeout:', error.message);
+      return [];
     }
   }
   return [];

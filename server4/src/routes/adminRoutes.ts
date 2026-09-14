@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { adminAuth } from '../middleware/auth';
 import prisma from '../database/prisma';
+import { getSellerDb, getWorkforceDb } from '../database/mongodb';
 import { sellerApiClient, buyerApiClient, workforceApiClient } from '../services/serviceClients';
 
 const router = Router();
@@ -82,14 +83,36 @@ router.use(adminAuth);
 // Dashboard Stats
 router.get('/stats', async (req, res) => {
   try {
-    const [buyerStats, sellerData, workforceStats] = await Promise.all([
+    const sellerDb = getSellerDb();
+    const workforceDb = getWorkforceDb();
+
+    let directSellers = 0;
+    let directAgents = 0;
+    let directProviders = 0;
+
+    if (sellerDb) {
+      try {
+        directSellers = await sellerDb.collection('shops').countDocuments();
+      } catch {}
+    }
+
+    if (workforceDb) {
+      try {
+        directAgents = await workforceDb.collection('delivery_agents').countDocuments({ status: 'active' });
+        directProviders = await workforceDb.collection('service_executors').countDocuments({ status: 'active' });
+      } catch {}
+    }
+
+    const [buyerStats, sellerFallback, workforceFallback] = await Promise.all([
       buyerApiClient.getStats(),
-      sellerApiClient.getSellers(),
-      workforceApiClient.getStats(),
+      directSellers === 0 ? sellerApiClient.getSellers() : Promise.resolve({ sellers: [] }),
+      directAgents === 0 && directProviders === 0 ? workforceApiClient.getStats() : Promise.resolve({ activeDeliveryAgents: 0, activeServiceOperators: 0 }),
     ]);
 
     const totalBuyers = buyerStats.totalBuyers || 0;
-    const totalSellers = sellerData.sellers?.length || 0;
+    const totalSellers = directSellers || sellerFallback.sellers?.length || 0;
+    const activeDeliveryAgents = directAgents || workforceFallback.activeDeliveryAgents || 0;
+    const activeProviders = directProviders || workforceFallback.activeServiceOperators || 0;
 
     res.json({
       totalUsers: totalBuyers + totalSellers,
@@ -98,12 +121,10 @@ router.get('/stats', async (req, res) => {
       totalOrders: buyerStats.totalOrders || 0,
       totalBookings: buyerStats.totalBookings || 0,
       totalRevenue: buyerStats.totalRevenue || 0,
-      activeDeliveryAgents: workforceStats.activeDeliveryAgents || 0,
-      activeProviders: workforceStats.activeServiceOperators || 0,
+      activeDeliveryAgents,
+      activeProviders,
     });
   } catch (error) {
-
-
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
@@ -233,6 +254,15 @@ router.get('/sellers', async (req, res) => {
 // Shops
 router.get('/shops', async (req, res) => {
   try {
+    const sellerDb = getSellerDb();
+    if (sellerDb) {
+      try {
+        const shops = await sellerDb.collection('shops').find({}).toArray();
+        if (shops && shops.length > 0) {
+          return res.json({ users: shops, count: shops.length });
+        }
+      } catch {}
+    }
     const shopData = await sellerApiClient.getShops();
     const shopDocs = shopData.shops || [];
     res.json({ users: shopDocs, count: shopDocs.length });
@@ -244,6 +274,17 @@ router.get('/shops', async (req, res) => {
 // Service Providers
 router.get('/providers', async (req, res) => {
   try {
+    const sellerDb = getSellerDb();
+    if (sellerDb) {
+      try {
+        const shops = await sellerDb.collection('shops').find({
+          spaceType: { $in: ['service', 'services', 'hybrid', 'hybrid_seller'] }
+        }).toArray();
+        if (shops && shops.length > 0) {
+          return res.json({ users: shops, count: shops.length });
+        }
+      } catch {}
+    }
     const shopData = await sellerApiClient.getShops();
     const shopDocs = shopData.shops || [];
     const providersPayload = shopDocs.filter((shop: any) =>
@@ -258,6 +299,15 @@ router.get('/providers', async (req, res) => {
 // Products
 router.get('/products', async (req, res) => {
   try {
+    const sellerDb = getSellerDb();
+    if (sellerDb) {
+      try {
+        const prods = await sellerDb.collection('products').find({}).toArray();
+        if (prods && prods.length > 0) {
+          return res.json(sortByCreatedAtDesc(prods as any));
+        }
+      } catch {}
+    }
     const products = await sellerApiClient.getProducts();
     res.json(sortByCreatedAtDesc(products as Array<{ createdAt?: Date | string | null }>));
   } catch (error) {
@@ -268,6 +318,15 @@ router.get('/products', async (req, res) => {
 // Services
 router.get('/services', async (req, res) => {
   try {
+    const sellerDb = getSellerDb();
+    if (sellerDb) {
+      try {
+        const servs = await sellerDb.collection('services').find({}).toArray();
+        if (servs && servs.length > 0) {
+          return res.json(sortByCreatedAtDesc(servs as any));
+        }
+      } catch {}
+    }
     const services = await sellerApiClient.getServices();
     res.json(sortByCreatedAtDesc(services as Array<{ createdAt?: Date | string | null }>));
   } catch (error) {
