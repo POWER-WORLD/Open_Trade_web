@@ -1,6 +1,6 @@
 import dns from 'node:dns';
 try {
-  dns.setDefaultResultOrder('ipv4first');
+  dns.setDefaultResultOrder('verbatim');
 } catch { }
 
 import app, { setDbConnectedState } from './app.js';
@@ -24,7 +24,7 @@ const bootstrap = async () => {
   }
 
   try {
-    await testPostgresConnection(1, 500);
+    await testPostgresConnection(3, 1500);
     postgresConnected = true;
   } catch (err) {
     if (!lastError) lastError = err;
