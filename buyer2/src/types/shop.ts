@@ -65,6 +65,25 @@ export type ShopContact = {
 };
 
 export type ShopData = {
+  // Canonical fields (SSOT)
+  shop_id: string;
+  seller_id: string;
+  shop_name: string;
+  shop_slug: string;
+  shop_logo_url: string;
+  shop_banner_url: string;
+  seller_full_name: string;
+  seller_profile_image: string;
+  shop_description: string;
+  shop_address: string;
+  shop_city: string;
+  shop_state: string;
+  shop_country: string;
+  shop_pin_code: string;
+  shop_status: string;
+  shop_visibility: string;
+
+  // Legacy / projection fields
   id: string;
   slug: string;
   name: string;

@@ -71,6 +71,20 @@ export type ProviderSocial = {
 };
 
 export type ServiceProviderData = {
+  // Canonical fields (SSOT)
+  provider_id: string;
+  seller_id: string;
+  provider_name: string;
+  provider_email?: string;
+  provider_phone_number?: string;
+  provider_logo_url?: string;
+  provider_banner_url?: string;
+  provider_description?: string;
+  provider_experience?: number;
+  provider_rating?: number;
+  provider_status?: string;
+
+  // Legacy / projection fields
   id: string;
   name: string;
   slug: string;

@@ -28,10 +28,10 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
         <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           <div className="flex items-start gap-2.5">
             <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-              <Image src={shop.media.logoImage || logoFallback} alt={shop.name} fill className="object-cover" sizes="48px" unoptimized />
+              <Image src={shop.shop_logo_url || logoFallback} alt={shop.shop_name} fill className="object-cover" sizes="48px" unoptimized />
             </div>
             <div className="min-w-0">
-              <h3 className="truncate text-xs font-semibold text-slate-900">{shop.name}</h3>
+              <h3 className="truncate text-xs font-semibold text-slate-900">{shop.shop_name}</h3>
               <p className="line-clamp-1 text-xs text-slate-500">{shop.tagline}</p>
             </div>
           </div>
@@ -41,10 +41,10 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
       <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Contact</h4>
         <ul className="mt-2.5 space-y-1.5 text-xs text-slate-600">
-          <li className="flex items-start gap-2"><i className="fa-solid fa-envelope mt-0.5 text-slate-400" /><span className="break-all">{shop.contact.email}</span></li>
-          <li className="flex items-start gap-2"><i className="fa-solid fa-phone mt-0.5 text-slate-400" /><span>{shop.contact.phone}</span></li>
-          <li className="flex items-start gap-2"><i className="fa-solid fa-location-dot mt-0.5 text-slate-400" /><span>{shop.contact.address}</span></li>
-          <li className="flex items-start gap-2"><i className="fa-solid fa-clock mt-0.5 text-slate-400" /><span>{shop.contact.hours}</span></li>
+          <li className="flex items-start gap-2"><i className="fa-solid fa-envelope mt-0.5 text-slate-400" /><span className="break-all">{shop.contact?.email || ''}</span></li>
+          <li className="flex items-start gap-2"><i className="fa-solid fa-phone mt-0.5 text-slate-400" /><span>{shop.contact?.phone || ''}</span></li>
+          <li className="flex items-start gap-2"><i className="fa-solid fa-location-dot mt-0.5 text-slate-400" /><span>{shop.shop_address || ''}</span></li>
+          <li className="flex items-start gap-2"><i className="fa-solid fa-clock mt-0.5 text-slate-400" /><span>{shop.contact?.hours || 'Mon-Sat 09:00-18:00'}</span></li>
           {shop.contact.supportChannels.length > 0 ? (
             <li className="flex items-start gap-2"><i className="fa-solid fa-headset mt-0.5 text-slate-400" /><span>{shop.contact.supportChannels.join(", ")}</span></li>
           ) : null}
@@ -103,9 +103,9 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
       ) : null}
 
       {(() => {
-        const sellerFullName = shop.seller.fullName || shop.ownerName || shop.seller.name || "Store Owner";
-        const sellerAvatar = shop.seller.profilePhotoUrl || shop.seller.avatar || shop.ownerPhotoUrl || "";
-        const hasValidAvatar = Boolean(sellerAvatar && sellerAvatar !== shop.media.logoImage && sellerAvatar !== logoFallback);
+        const sellerFullName = shop.seller_full_name || "Store Owner";
+        const sellerAvatar = shop.seller_profile_image || "";
+        const hasValidAvatar = Boolean(sellerAvatar && sellerAvatar !== logoFallback);
 
         return (
           <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">

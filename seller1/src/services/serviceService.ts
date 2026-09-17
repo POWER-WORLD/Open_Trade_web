@@ -58,7 +58,14 @@ export const mapDynamicPayloadToService = (payload: Record<string, any> = {}) =>
   const normalizedLocation = location || serviceCoverage || serviceArea || serviceAreaType || '';
 
   return {
-    ...(String(shopId || shop_id || '').trim() ? { shopId: String(shopId || shop_id).trim() } : {}),
+    ...(String(shopId || shop_id || '').trim() ? { shop_id: String(shopId || shop_id).trim(), shopId: String(shopId || shop_id).trim() } : {}),
+    service_name: normalizedServiceName,
+    service_description: String(description || '').trim(),
+    service_category_id: normalizedCategory,
+    service_subcategory_id: normalizedSubcategory,
+    service_price: normalizedPrice,
+    service_images: normalizeImages(images || imageUrls),
+    service_status: status === 'inactive' ? 'inactive' : 'active',
     serviceName: normalizedServiceName,
     description: String(description || '').trim(),
     category: normalizedCategory,

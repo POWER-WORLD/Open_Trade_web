@@ -194,20 +194,20 @@ const SpaceShopinfo: React.FC = () => {
     })();
 
     setFormData({
-      spaceName: shop.spaceName || currentUser?.spaceName || '',
-      shopId: shop.shopId || currentUser?.shop_id || '',
-      spaceType: shop.spaceType || currentUser?.space_type || '',
+      spaceName: shop.shop_name ?? currentUser?.shop_name ?? '',
+      shopId: shop.shop_id || currentUser?.shop_id || '',
+      spaceType: shop.shop_type || shop.space_type || currentUser?.shop_type || '',
       categories: categoryValues.join(', '),
       subcategories: subcategoryValues.join(', '),
-      shopLogo: shop.shopLogo ?? null,
-      coverBannerImage: shop.coverBannerImage ?? null,
-      shopImages: Array.isArray(shop.shopImages) ? shop.shopImages.filter(Boolean) : [],
-      establishedYear: shop.establishedYear || '',
-      shopDescription: shop.shopDescription || currentUser?.business_info?.description || '',
-      businessEmail: shop.businessEmail || currentUser?.business_info?.business_email || '',
-      businessPhone: shop.businessPhone || currentUser?.business_info?.business_phone || '',
-      customerSupportNumber: shop.customerSupportNumber || '',
-      locationType: shop.locationType || 'online_only',
+      shopLogo: shop.shop_logo_url ?? null,
+      coverBannerImage: shop.shop_banner_url ?? null,
+      shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : [],
+      establishedYear: shop.established_year || '',
+      shopDescription: shop.shop_description || '',
+      businessEmail: shop.business_email || '',
+      businessPhone: shop.business_phone || '',
+      customerSupportNumber: shop.customer_support_number || '',
+      locationType: shop.location_type || 'online_only',
       country: shop.storeAddress?.country || '',
       state: shop.storeAddress?.state || '',
       city: shop.storeAddress?.city || '',
@@ -465,6 +465,11 @@ const SpaceShopinfo: React.FC = () => {
   const buildSectionPayload = (section: string): Record<string, unknown> => {
     if (section === 'basic') {
       return {
+        shop_name: formData.spaceName,
+        shop_logo_url: formData.shopLogo,
+        shop_banner_url: formData.coverBannerImage,
+        shop_description: formData.shopDescription,
+        established_year: formData.establishedYear ? Number(formData.establishedYear) : undefined,
         spaceName: formData.spaceName,
         shopLogo: formData.shopLogo,
         coverBannerImage: formData.coverBannerImage,
@@ -479,6 +484,9 @@ const SpaceShopinfo: React.FC = () => {
 
     if (section === 'business') {
       return {
+        business_email: formData.businessEmail,
+        business_phone: formData.businessPhone,
+        customer_support_number: formData.customerSupportNumber,
         businessEmail: formData.businessEmail,
         businessPhone: formData.businessPhone,
         customerSupportNumber: formData.customerSupportNumber
@@ -487,6 +495,7 @@ const SpaceShopinfo: React.FC = () => {
 
     if (section === 'gallery') {
       return {
+        shop_images: formData.shopImages,
         shopImages: formData.shopImages
       };
     }

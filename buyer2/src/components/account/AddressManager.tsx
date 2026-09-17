@@ -74,14 +74,14 @@ export function AddressManager({
   };
 
   const startEdit = (address: BuyerAddress) => {
-    setEditingAddressId(address.id);
+    setEditingAddressId(address.address_id || address.id);
     setForm({
-      full_name: address.full_name,
-      address_line: address.address_line,
-      city: address.city,
-      state: address.state,
-      pincode: address.pincode,
-      country: address.country,
+      full_name: address.buyer_full_name || address.full_name || '',
+      address_line: address.address_line_1 || address.address_line || '',
+      city: address.address_city || address.city || '',
+      state: address.address_state || address.state || '',
+      pincode: address.address_pin_code || address.pincode || '',
+      country: address.address_country || address.country || 'India',
       is_default: address.is_default,
     });
   };
@@ -126,16 +126,16 @@ export function AddressManager({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
-                      {address.full_name}
+                      {address.buyer_full_name || address.full_name || 'Buyer'}
                       {address.is_default ? (
                         <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
                           Default
                         </span>
                       ) : null}
                     </p>
-                    <p className="text-xs text-slate-600">{address.phone}</p>
+                    <p className="text-xs text-slate-600">{address.buyer_phone_number || address.phone || ''}</p>
                     <p className="mt-1 text-sm text-slate-700">
-                      {address.address_line}, {address.city}, {address.state} {address.pincode}, {address.country}
+                      {address.address_line_1 || address.address_line || ''}, {address.address_city || address.city || ''}, {address.address_state || address.state || ''} {address.address_pin_code || address.pincode || ''}, {address.address_country || address.country || ''}
                     </p>
                   </div>
 

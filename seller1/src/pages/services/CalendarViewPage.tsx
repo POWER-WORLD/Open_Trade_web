@@ -132,7 +132,7 @@ const CalendarViewPage: React.FC = () => {
       const { start, end } = parseSlot(dateStr, slotStr);
 
       const buyerName = booking.buyer_name || booking.buyerName || 'Anonymous client';
-      const serviceName = booking.service_name || booking.serviceName || 'Service appointment';
+      const serviceName = booking.service_name || 'Service appointment';
 
       return {
         id: String(booking.booking_id || booking.bookingId),
@@ -235,7 +235,7 @@ const CalendarViewPage: React.FC = () => {
                 <div className="space-y-1">
                   <span className="text-[10px] uppercase font-bold text-slate-400">Service booked</span>
                   <h4 className="font-bold text-slate-900 text-lg leading-tight">
-                    {selectedEvent.booking.service_name || selectedEvent.booking.serviceName || 'Service Job'}
+                    {selectedEvent.booking.service_name || 'Service Job'}
                   </h4>
                   <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold mt-2 capitalize ${
                     STATUS_COLORS[selectedEvent.status] || 'bg-slate-100 text-slate-800'

@@ -1,6 +1,15 @@
 export type BuyerProfile = {
-  user_id: string;
+  // Canonical fields (SSOT)
   buyer_id: string;
+  buyer_full_name: string;
+  buyer_email: string;
+  buyer_phone_number: string;
+  buyer_profile_image?: string;
+  buyer_created_at?: string;
+  buyer_updated_at?: string;
+
+  // Legacy fields for backward compatibility
+  user_id: string;
   full_name: string;
   email: string;
   phone: string;
@@ -17,8 +26,20 @@ export type BuyerActivitySummary = {
 };
 
 export type BuyerAddress = {
-  id: string;
+  // Canonical fields (SSOT)
+  address_id?: string;
   buyer_id: string;
+  buyer_full_name?: string;
+  buyer_phone_number?: string;
+  address_line_1?: string;
+  address_line_2?: string;
+  address_city?: string;
+  address_state?: string;
+  address_country?: string;
+  address_pin_code?: string;
+
+  // Legacy fields for backward compatibility
+  id: string;
   full_name: string;
   phone: string;
   address_line: string;

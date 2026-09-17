@@ -2,89 +2,84 @@ import mongoose from 'mongoose';
 
 const servicesSchema = new mongoose.Schema(
   {
+    // Canonical fields (SSOT)
     service_id: {
       type: String,
       required: true,
+      unique: true,
+      index: true,
       trim: true
     },
-    shopId: {
+    provider_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    serviceName: {
+    seller_id: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
+    service_name: {
       type: String,
       required: true,
       trim: true
     },
-    description: {
+    service_description: {
       type: String,
       default: ''
     },
-    category: {
-      type: String,
-      required: true,
-      trim: true,
-      index: true
-    },
-    subcategory: {
-      type: String,
-      required: true,
-      trim: true,
-      index: true
-    },
-    price: {
+    service_price: {
       type: Number,
       required: true,
       min: 0
     },
-    location: {
-      type: mongoose.Schema.Types.Mixed,
-      default: ''
+    service_category_id: {
+      type: String,
+      default: 'general',
+      trim: true,
+      index: true
     },
-    images: {
-      type: [String],
-      default: []
+    service_subcategory_id: {
+      type: String,
+      default: 'general',
+      trim: true,
+      index: true
     },
-    status: {
+    service_status: {
       type: String,
       enum: ['active', 'inactive'],
       default: 'active',
       index: true
     },
-    // Optional: set to the seller's userId for buyer-side attribution
-    sellerUserId: {
-      type: String,
-      default: null,
-      trim: true,
-      index: true
-    },
-    // sellerId mirrors the shop's sellerId for denormalized buyer queries
-    sellerId: {
-      type: String,
-      default: null,
-      trim: true,
-      index: true
-    },
-    // URL-safe slug for service deep-link pages on buyer2
-    slug: {
-      type: String,
-      default: null,
-      trim: true,
-      index: true
-    },
-    // Visibility: 'public' items appear in buyer2 catalog; 'private' are hidden
-    visibility: {
+    service_visibility: {
       type: String,
       enum: ['public', 'private'],
       default: 'public',
       index: true
     },
-    attributes: {
-      type: mongoose.Schema.Types.Mixed,
-      default: {}
-    }
+    service_images: {
+      type: [String],
+      default: []
+    },
+
+    // Legacy schema compatibility fields
+    shopId: { type: String, trim: true },
+    sellerId: { type: String, trim: true },
+    sellerUserId: { type: String, default: null, trim: true },
+    serviceName: { type: String, trim: true },
+    description: { type: String, default: '' },
+    category: { type: String, trim: true },
+    subcategory: { type: String, trim: true },
+    price: { type: Number },
+    location: { type: mongoose.Schema.Types.Mixed, default: '' },
+    images: { type: [String], default: [] },
+    status: { type: String, enum: ['active', 'inactive'], default: 'active' },
+    slug: { type: String, default: null, trim: true },
+    visibility: { type: String, enum: ['public', 'private'], default: 'public' },
+    attributes: { type: mongoose.Schema.Types.Mixed, default: {} }
   },
   {
     timestamps: true,
@@ -95,16 +90,16 @@ const servicesSchema = new mongoose.Schema(
   }
 );
 
-servicesSchema.virtual('serviceId')
-  .get(function () {
-    return this.service_id;
-  })
-  .set(function (val) {
-    this.service_id = val;
-  });
+servicesSchema.pre('save', function (next) {
+  if (!this.service_status) {
+    this.service_status = 'active';
+  }
+  if (!this.service_visibility) {
+    this.service_visibility = 'public';
+  }
+  next();
+});
 
-servicesSchema.index({ shopId: 1, createdAt: -1 });
-servicesSchema.index({ shopId: 1, category: 1, subcategory: 1 });
-servicesSchema.index({ service_id: 1 }, { unique: true, sparse: true });
+servicesSchema.index({ provider_id: 1, service_status: 1 });
 
-export const Service = mongoose.model('Service', servicesSchema);
+export const Services = mongoose.models.Services || mongoose.model('Services', servicesSchema);

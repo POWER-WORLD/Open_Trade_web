@@ -8,16 +8,23 @@ export type { ServiceData } from "@/types/service";
 // ---------------------------------------------------------------------------
 
 function normalizeRawService(raw: Record<string, any>): ServiceData {
-  const id = String(raw.id || raw.serviceId || raw.service_id || raw._id || raw.slug || "");
-  const name = String(raw.serviceName || raw.name || raw.title || raw.productName || "").trim();
-  const description = String(raw.description || raw.summary || "").trim();
+  const id = String(raw.service_id || raw.id || raw.serviceId || raw._id || raw.slug || "");
+  const name = String(raw.service_name || '').trim() || String(raw.name || '').trim();
+  const description = String(raw.service_description || raw.description || raw.summary || "").trim();
+  const slug = String(raw.service_slug || raw.slug || raw.id || id);
+  const providerId = String(raw.provider_id || raw.providerId || raw.shop_id || raw.shopId || raw.sellerId || "");
+  const sellerId = raw.seller_id || raw.sellerId;
+  const category = String(raw.service_category_id || raw.category || raw.type || "general");
+  const subCategory = String(raw.service_subcategory_id || raw.subCategory || raw.subcategory || "");
+  const status = String(raw.service_status || raw.status || "active");
+  const price = Number(raw.service_price ?? raw.pricing?.salePrice ?? raw.pricing?.basePrice ?? raw.price ?? 0);
 
   const pricing: ServiceData["pricing"] = {
     type: String(
-      raw.pricing?.type || raw.type || (raw.price ? raw.type || "fixed" : "fixed"),
+      raw.pricing?.type || raw.type || (price ? "fixed" : "fixed"),
     ),
     currency: String(raw.pricing?.currency || raw.currency || "USD"),
-    basePrice: Number(
+    basePrice: price || Number(
       raw.pricing?.salePrice ||
       raw.pricing?.listPrice ||
       raw.pricing?.basePrice ||
@@ -30,20 +37,26 @@ function normalizeRawService(raw: Record<string, any>): ServiceData {
     discountPercent: Number(raw.pricing?.discountPercent ?? raw.discountPercent ?? 0),
   };
 
-  const media: ServiceData["media"] = {
-    thumbnail: String(
-      raw.media?.thumbnail ||
-      raw.thumbnail ||
-      (Array.isArray(raw.images) ? raw.images[0] : raw.image) ||
-      "",
-    ),
-    images: Array.isArray(raw.media?.images)
+  const imageList = Array.isArray(raw.service_images) && raw.service_images.length > 0
+    ? raw.service_images
+    : (Array.isArray(raw.media?.images)
       ? raw.media.images
       : Array.isArray(raw.images)
         ? raw.images
         : raw.image
           ? [String(raw.image)]
-          : [],
+          : []);
+
+  const thumbnail = String(
+    raw.media?.thumbnail ||
+    raw.thumbnail ||
+    imageList[0] ||
+    "",
+  );
+
+  const media: ServiceData["media"] = {
+    thumbnail,
+    images: imageList,
   };
 
   const duration: ServiceData["duration"] = {
@@ -72,14 +85,28 @@ function normalizeRawService(raw: Record<string, any>): ServiceData {
   };
 
   return {
+    // Canonical fields (SSOT)
+    service_id: id,
+    provider_id: providerId,
+    seller_id: sellerId,
+    service_name: name,
+    service_description: description,
+    service_price: price,
+    service_category_id: category,
+    service_subcategory_id: subCategory,
+    service_status: status,
+    service_visibility: String(raw.service_visibility || raw.visibility || "public"),
+    service_images: imageList,
+
+    // UI & Client projection fields
     id,
-    providerId: String(raw.providerId || raw.shopId || raw.sellerId || raw.provider || ""),
-    sellerId: raw.sellerId,
+    providerId,
+    sellerId,
     sellerUserId: raw.sellerUserId,
     name,
-    slug: String(raw.slug || raw.id || id),
-    category: String(raw.category || raw.type || "general"),
-    subCategory: String(raw.subCategory || raw.subcategory || raw.sub_category || ""),
+    slug,
+    category,
+    subCategory,
     description,
     media,
     pricing,
@@ -97,7 +124,7 @@ function normalizeRawService(raw: Record<string, any>): ServiceData {
     reviewsCount: Number(raw.reviewsCount ?? raw.reviews_count ?? 0),
     bookingCount: Number(raw.bookingCount ?? raw.bookings ?? raw.bookingsCount ?? 0),
     tags: Array.isArray(raw.tags) ? raw.tags : [],
-    status: String(raw.status ?? "active"),
+    status,
     createdAt: String(raw.createdAt ?? raw.created_at ?? new Date().toISOString()),
     updatedAt: String(raw.updatedAt ?? raw.updated_at ?? new Date().toISOString()),
   };

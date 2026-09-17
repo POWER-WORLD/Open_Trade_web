@@ -83,17 +83,35 @@ export class ServicesService {
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
+        const serviceNameVal = payload.service_name ?? payload.serviceName ?? '';
+        const descriptionVal = payload.service_description ?? payload.description ?? '';
+        const categoryVal = payload.service_category_id || payload.category || 'general';
+        const subcategoryVal = payload.service_subcategory_id || payload.subcategory || 'general';
+        const priceVal = payload.service_price !== undefined ? Number(payload.service_price) : (Number(payload.price) || 99);
+        const imagesVal = Array.isArray(payload.service_images) ? payload.service_images : (Array.isArray(payload.images) ? payload.images : []);
+        const statusVal = payload.service_status || payload.status || 'active';
+
         service = await Service.create({
           service_id: createServiceId(),
+          provider_id: shopId,
+          seller_id: payload.seller_id || null,
+          service_name: serviceNameVal,
+          service_description: descriptionVal,
+          service_category_id: categoryVal,
+          service_subcategory_id: subcategoryVal,
+          service_price: priceVal,
+          service_images: imagesVal,
+          service_status: statusVal,
+          service_visibility: payload.service_visibility || 'public',
           shopId,
-          serviceName: payload.serviceName,
-          description: payload.description || '',
-          category: payload.category,
-          subcategory: payload.subcategory,
-          price: payload.price,
+          serviceName: serviceNameVal,
+          description: descriptionVal,
+          category: categoryVal,
+          subcategory: subcategoryVal,
+          price: priceVal,
           location: payload.location ?? '',
-          images: Array.isArray(payload.images) ? payload.images : [],
-          status: payload.status || 'active',
+          images: imagesVal,
+          status: statusVal,
           attributes: payload.attributes && typeof payload.attributes === 'object' ? payload.attributes : {}
         });
         break;
@@ -309,14 +327,50 @@ export class ServicesService {
       throw new AppError(404, 'Service not found');
     }
 
-    if (payload.serviceName !== undefined) resolvedService.serviceName = payload.serviceName;
-    if (payload.description !== undefined) resolvedService.description = payload.description;
-    if (payload.category !== undefined) resolvedService.category = payload.category;
-    if (payload.subcategory !== undefined) resolvedService.subcategory = payload.subcategory;
-    if (payload.price !== undefined) resolvedService.price = payload.price;
+    const serviceNameVal = payload.service_name !== undefined ? payload.service_name : payload.serviceName;
+    if (serviceNameVal !== undefined) {
+      resolvedService.service_name = serviceNameVal;
+      resolvedService.serviceName = serviceNameVal;
+    }
+
+    const descVal = payload.service_description !== undefined ? payload.service_description : payload.description;
+    if (descVal !== undefined) {
+      resolvedService.service_description = descVal;
+      resolvedService.description = descVal;
+    }
+
+    const catVal = payload.service_category_id !== undefined ? payload.service_category_id : payload.category;
+    if (catVal !== undefined) {
+      resolvedService.service_category_id = catVal;
+      resolvedService.category = catVal;
+    }
+
+    const subcatVal = payload.service_subcategory_id !== undefined ? payload.service_subcategory_id : payload.subcategory;
+    if (subcatVal !== undefined) {
+      resolvedService.service_subcategory_id = subcatVal;
+      resolvedService.subcategory = subcatVal;
+    }
+
+    const priceVal = payload.service_price !== undefined ? payload.service_price : payload.price;
+    if (priceVal !== undefined) {
+      resolvedService.service_price = priceVal;
+      resolvedService.price = priceVal;
+    }
+
+    const imagesVal = payload.service_images !== undefined ? payload.service_images : payload.images;
+    if (imagesVal !== undefined) {
+      const arr = Array.isArray(imagesVal) ? imagesVal : [];
+      resolvedService.service_images = arr;
+      resolvedService.images = arr;
+    }
+
+    const statusVal = payload.service_status !== undefined ? payload.service_status : payload.status;
+    if (statusVal !== undefined) {
+      resolvedService.service_status = statusVal;
+      resolvedService.status = statusVal;
+    }
+
     if (payload.location !== undefined) resolvedService.location = payload.location;
-    if (payload.images !== undefined) resolvedService.images = Array.isArray(payload.images) ? payload.images : [];
-    if (payload.status !== undefined) resolvedService.status = payload.status;
     if (payload.attributes !== undefined) resolvedService.attributes = payload.attributes;
     if (!resolvedService.service_id) resolvedService.service_id = createServiceId();
 

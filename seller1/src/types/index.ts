@@ -14,6 +14,13 @@ export type OrderStatus =
 export type OrderFilterStatus = OrderStatus | 'all';
 
 export interface OrderItem {
+  // Canonical fields (SSOT)
+  product_id?: string;
+  product_name?: string;
+  product_price?: number;
+  order_id?: string;
+
+  // Legacy fields
   id: string;
   productId: string;
   title: string;
@@ -26,6 +33,18 @@ export interface OrderItem {
 }
 
 export interface Order {
+  // Canonical fields (SSOT)
+  order_id?: string;
+  buyer_id?: string;
+  seller_id?: string;
+  shop_id?: string;
+  order_status?: OrderStatus;
+  order_total_amount?: number;
+  order_payment_status?: string;
+  order_shipping_status?: string;
+  order_created_at?: string;
+
+  // Legacy fields
   id: string;
   invoiceId: string;
   trackingId: string;
@@ -60,6 +79,13 @@ export type BookingStatus =
 export type BookingFilterStatus = BookingStatus | 'all';
 
 export interface Booking {
+  // Canonical fields (SSOT)
+  booking_id?: string;
+  buyer_id?: string;
+  service_id?: string;
+  service_name?: string;
+
+  // Legacy fields
   id: string;
   buyerId: string;
   serviceId: string;
@@ -80,10 +106,19 @@ export interface Booking {
 }
 
 export interface User {
+  // Canonical fields (SSOT)
+  seller_id?: string;
+  seller_full_name?: string;
+  seller_email?: string;
+  seller_phone_number?: string;
+  seller_profile_image?: string;
+  shop_id?: string;
+  shop_name?: string;
+
+  // Legacy fields
   id?: string;
   email?: string;
   shopId?: string;
-  shop_id?: string;
   subcategories?: string[];
   [key: string]: any;
 }

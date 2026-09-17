@@ -3,11 +3,30 @@
 // Buyer Backend (server2) stores ZERO duplicate collections in its MongoDB database.
 
 export interface IMarketplaceShop {
-  id: string; // shopId
-  slug: string;
-  name: string;
-  status: string;
-  description: string;
+  // Canonical fields (SSOT)
+  shop_id: string;
+  seller_id: string;
+  shop_name: string;
+  shop_slug: string;
+  shop_logo_url: string;
+  shop_banner_url: string;
+  seller_full_name: string;
+  seller_profile_image: string;
+  shop_description: string;
+  shop_address: string;
+  shop_city: string;
+  shop_state: string;
+  shop_country: string;
+  shop_pin_code: string;
+  shop_status: string;
+  shop_visibility: string;
+
+  // Projection / UI helper properties
+  id: string; // shop_id
+  slug: string; // shop_slug
+  name: string; // shop_name
+  status: string; // shop_status
+  description: string; // shop_description
   tagline: string;
   isVerified: boolean;
   verificationLevel: string;
@@ -75,8 +94,22 @@ export interface IMarketplaceShop {
 }
 
 export interface IMarketplaceProvider {
-  id: string; // shopId / providerId
-  name: string;
+  // Canonical fields (SSOT)
+  provider_id: string;
+  seller_id: string;
+  provider_name: string;
+  provider_email: string;
+  provider_phone_number: string;
+  provider_logo_url: string;
+  provider_banner_url: string;
+  provider_description: string;
+  provider_experience: number;
+  provider_rating: number;
+  provider_status: string;
+
+  // Projection / UI helper properties
+  id: string; // provider_id
+  name: string; // provider_name
   slug: string;
   status: string;
   tagline: string;
@@ -131,6 +164,24 @@ export interface IMarketplaceProvider {
 }
 
 export interface IMarketplaceProduct {
+  // Canonical fields (SSOT)
+  product_id: string;
+  shop_id: string;
+  seller_id: string;
+  product_name: string;
+  product_slug: string;
+  product_description: string;
+  product_price: number;
+  product_discount_price: number;
+  product_category_id: string;
+  product_subcategory_id: string;
+  product_brand_id: string;
+  product_status: string;
+  product_visibility: string;
+  product_stock_quantity: number;
+  product_images: string[];
+
+  // Projection / UI helper properties
   id: string; // product_id
   sellerId: string;
   sellerUserId: string;
@@ -177,8 +228,22 @@ export interface IMarketplaceProduct {
 }
 
 export interface IMarketplaceService {
+  // Canonical fields (SSOT)
+  service_id: string;
+  provider_id: string;
+  seller_id: string;
+  service_name: string;
+  service_description: string;
+  service_price: number;
+  service_category_id: string;
+  service_subcategory_id: string;
+  service_status: string;
+  service_visibility: string;
+  service_images: string[];
+
+  // Projection / UI helper properties
   id: string; // service_id
-  providerId: string; // shopId
+  providerId: string; // provider_id
   sellerId: string;
   sellerUserId: string;
   name: string;

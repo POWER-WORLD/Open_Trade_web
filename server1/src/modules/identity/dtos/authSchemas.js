@@ -126,80 +126,59 @@ const FAMOUS_EMAIL_DOMAINS = new Set([
   'hushmail.com'
 ]);
 
-export const registerSchema = z.object({
-  fullName: z.string().min(2),
-  email: z
-    .string()
-    .email()
-    .refine(
-      (val) => {
-        const domain = val.split('@')[1]?.toLowerCase().trim();
-        return FAMOUS_EMAIL_DOMAINS.has(domain);
-      },
-      {
-        message: 'Only famous email providers (e.g. gmail.com, yahoo.com, outlook.com) are allowed. Temporary domains are not permitted.'
-      }
-    ),
-  phone: z.preprocess(
-    (value) => {
-      if (typeof value !== 'string') return value;
-      const trimmed = value.trim();
-      return trimmed === '' ? undefined : trimmed;
+const emailValidation = z
+  .string()
+  .email()
+  .refine(
+    (val) => {
+      const domain = val.split('@')[1]?.toLowerCase().trim();
+      return FAMOUS_EMAIL_DOMAINS.has(domain);
     },
-    z.string().min(8).optional()
-  ),
-  password: passwordSchema,
-  spaceName: z.string().min(2),
-  spaceType: spaceTypeSchema,
-  category: z
-    .preprocess((value) => normalizeMultiValues(value, CATEGORY_ALIASES), z.array(z.string()))
-    .optional(),
+    {
+      message: 'Only famous email providers (e.g. gmail.com, yahoo.com, outlook.com) are allowed. Temporary domains are not permitted.'
+    }
+  );
+
+const phonePreprocessor = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
+  },
+  z.string().min(8).optional()
+);
+
+export const registerSchema = z.object({
+  seller_full_name: z.string().min(2, 'Full name must be at least 2 characters'),
+  seller_email: emailValidation,
+  seller_phone_number: phonePreprocessor,
+  seller_password: passwordSchema,
+  shop_name: z.string().min(2, 'Shop name is required'),
+  shop_type: spaceTypeSchema,
   categories: z
     .preprocess((value) => normalizeMultiValues(value, CATEGORY_ALIASES), z.array(z.string()))
-    .optional(),
-  subcategory: z
-    .preprocess((value) => normalizeMultiValues(value, SUBCATEGORY_ALIASES), z.array(z.string()))
-    .optional(),
+    .refine((val) => val.length > 0, 'At least one category is required')
+    .refine((val) => val.every((item) => SELLER_CATEGORY_SET.has(item)), 'Invalid category selected'),
   subcategories: z
     .preprocess((value) => normalizeMultiValues(value, SUBCATEGORY_ALIASES), z.array(z.string()))
-    .optional()
-}).superRefine((data, ctx) => {
-  const categoryValues = Array.from(new Set([...toArray(data.categories), ...toArray(data.category)]));
-  if (categoryValues.length === 0) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['categories'],
-      message: 'At least one category is required'
-    });
-  }
-
-  const hasInvalidCategory = categoryValues.some((value) => !SELLER_CATEGORY_SET.has(value));
-  if (hasInvalidCategory) {
-    addInvalidValueIssue(ctx, ['categories'], 'categories');
-  }
-
-  const subcategoryValues = Array.from(new Set([...toArray(data.subcategories), ...toArray(data.subcategory)]));
-  if (subcategoryValues.length > 0) {
-    const hasInvalidSubcategory = subcategoryValues.some((value) => !SELLER_SUBCATEGORY_SET.has(value));
-    if (hasInvalidSubcategory) {
-      addInvalidValueIssue(ctx, ['subcategories'], 'subcategories');
-    }
-  }
-}).transform((data) => {
-  const categories = Array.from(new Set([...toArray(data.categories), ...toArray(data.category)]));
-  const subcategories = Array.from(new Set([...toArray(data.subcategories), ...toArray(data.subcategory)]));
-
-  const { category, subcategory, ...rest } = data;
-  return {
-    ...rest,
-    categories,
-    subcategories
-  };
+    .default([])
+    .refine((val) => val.every((item) => SELLER_SUBCATEGORY_SET.has(item)), 'Invalid subcategory selected')
 });
 
 export const loginSchema = z.object({
-  emailOrPhone: z.string().min(1),
-  password: z.string().min(1)
+  emailOrPhone: z.string().min(1).optional(),
+  seller_email: z.string().min(1).optional(),
+  seller_phone_number: z.string().min(1).optional(),
+  password: z.string().min(1).optional(),
+  seller_password: z.string().min(1).optional()
+}).transform((data) => {
+  const emailOrPhone = data.emailOrPhone || data.seller_email || data.seller_phone_number || '';
+  const password = data.password || data.seller_password || '';
+  return {
+    ...data,
+    emailOrPhone,
+    password
+  };
 });
 
 export const verifyRegistrationOtpSchema = z

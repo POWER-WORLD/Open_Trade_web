@@ -1,9 +1,8 @@
 import { AppError } from '../../../shared/base/AppError.js';
 
 export class ProfileService {
-  constructor({ accountRepository, mappers }) {
+  constructor({ accountRepository }) {
     this.accountRepository = accountRepository;
-    this.mappers = mappers;
   }
 
   async getMyProfile({ userId, sellerId }) {
@@ -11,7 +10,7 @@ export class ProfileService {
     if (!user) {
       throw new AppError(404, 'User not found');
     }
-    return { profile: this.mappers.mapProfileInfo(user) };
+    return { profile: user };
   }
 
   async updateMyProfile({ userId, sellerId, payload }) {
@@ -49,7 +48,7 @@ export class ProfileService {
 
     return {
       message: 'Profile updated successfully',
-      profile: this.mappers.mapProfileInfo(updatedUser)
+      profile: updatedUser
     };
   }
 

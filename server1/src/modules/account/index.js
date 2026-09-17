@@ -1,4 +1,3 @@
-import { mapProfileInfo, mapShopInfo } from '../../shared/utils/mappers.js';
 import { AccountRepository } from './repositories/accountRepository.js';
 import { ProfileService } from './services/profileService.js';
 import { ShopService } from './services/shopService.js';
@@ -10,13 +9,11 @@ import { BusinessDetailsController } from './controllers/businessDetailsControll
 const accountRepository = new AccountRepository();
 
 const profileService = new ProfileService({
-  accountRepository,
-  mappers: { mapProfileInfo }
+  accountRepository
 });
 
 const shopService = new ShopService({
-  accountRepository,
-  mappers: { mapShopInfo }
+  accountRepository
 });
 
 const businessDetailsService = new BusinessDetailsService({

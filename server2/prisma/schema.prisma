@@ -8,20 +8,30 @@ datasource db {
 }
 
 model BuyerUser {
-  userId    String   @id @map("user_id") @db.VarChar(16)
-  buyerId   String   @unique @map("buyer_id") @db.VarChar(17)
-  fullName  String   @map("full_name") @db.VarChar(120)
-  email     String   @unique @db.VarChar(255)
-  phone     String   @unique @db.VarChar(20)
-  password  String   @db.VarChar(255)
-  emailVerified Boolean @default(false) @map("email_verified")
-  phoneVerified Boolean @default(false) @map("phone_verified")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  addresses UserAddress[]
-  cartItems UserCart[]
-  orders    Order[]
-  bookings  Booking[]
+  userId               String        @id @map("user_id") @db.VarChar(16)
+  buyerId              String        @unique @map("buyer_id") @db.VarChar(17)
+  fullName             String        @map("full_name") @db.VarChar(120)
+  email                String        @unique @db.VarChar(255)
+  phone                String        @unique @db.VarChar(20)
+  password             String        @db.VarChar(255)
+  emailVerified        Boolean       @default(false) @map("email_verified")
+  phoneVerified        Boolean       @default(false) @map("phone_verified")
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Canonical fields
+  buyer_full_name      String?       @map("buyer_full_name") @db.VarChar(120)
+  buyer_email          String?       @map("buyer_email") @db.VarChar(255)
+  buyer_phone_number   String?       @map("buyer_phone_number") @db.VarChar(20)
+  buyer_password_hash  String?       @map("buyer_password_hash") @db.VarChar(255)
+  buyer_profile_image  String?       @map("buyer_profile_image")
+  buyer_created_at     DateTime?     @default(now()) @map("buyer_created_at") @db.Timestamptz(6)
+  buyer_updated_at     DateTime?     @updatedAt @map("buyer_updated_at") @db.Timestamptz(6)
+
+  addresses            UserAddress[]
+  cartItems            UserCart[]
+  orders               Order[]
+  bookings             Booking[]
 
   @@index([email], map: "idx_buyer_users_email")
   @@index([phone], map: "idx_buyer_users_phone")
@@ -29,20 +39,31 @@ model BuyerUser {
 }
 
 model UserAddress {
-  id          BigInt   @id @default(autoincrement()) @map("id")
-  buyerId     String   @map("buyer_id") @db.VarChar(17)
-  fullName    String   @map("full_name") @db.VarChar(120)
-  phone       String   @db.VarChar(20)
-  addressLine String   @map("address_line") @db.VarChar(255)
-  city        String   @db.VarChar(120)
-  state       String   @db.VarChar(120)
-  pincode     String   @db.VarChar(20)
-  country     String   @db.VarChar(80)
-  isDefault   Boolean  @default(false) @map("is_default")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 BigInt    @id @default(autoincrement()) @map("id")
+  buyerId            String    @map("buyer_id") @db.VarChar(17)
+  fullName           String    @map("full_name") @db.VarChar(120)
+  phone              String    @db.VarChar(20)
+  addressLine        String    @map("address_line") @db.VarChar(255)
+  city               String    @db.VarChar(120)
+  state              String    @db.VarChar(120)
+  pincode            String    @db.VarChar(20)
+  country            String    @db.VarChar(80)
+  isDefault          Boolean   @default(false) @map("is_default")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  buyer BuyerUser @relation(fields: [buyerId], references: [buyerId], onDelete: Cascade, onUpdate: Cascade)
+  // Canonical fields
+  address_id         BigInt?   @map("address_id")
+  buyer_full_name    String?   @map("buyer_full_name") @db.VarChar(120)
+  buyer_phone_number String?   @map("buyer_phone_number") @db.VarChar(20)
+  address_line_1     String?   @map("address_line_1") @db.VarChar(255)
+  address_line_2     String?   @map("address_line_2") @db.VarChar(255)
+  address_city       String?   @map("address_city") @db.VarChar(120)
+  address_state      String?   @map("address_state") @db.VarChar(120)
+  address_pin_code   String?   @map("address_pin_code") @db.VarChar(20)
+  address_country    String?   @map("address_country") @db.VarChar(80)
+
+  buyer              BuyerUser @relation(fields: [buyerId], references: [buyerId], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([buyerId], map: "idx_buyer_address_buyer_id")
   @@index([buyerId, isDefault], map: "idx_buyer_address_buyer_default")
@@ -73,24 +94,29 @@ model UserCart {
 }
 
 model Order {
-  orderId       String      @id @default(uuid()) @map("order_id")
-  buyerId       String      @map("buyer_id") @db.VarChar(17)
-  sellerId      String      @map("seller_id") @db.VarChar(32)
-  shopId        String?     @map("shop_id")
-  totalAmount   Decimal     @map("total_amount") @db.Decimal(12, 2)
-  status        String      @default("pending") @db.VarChar(50)
-  paymentMethod String      @default("card") @map("payment_method") @db.VarChar(30)
-  paymentStatus String      @default("pending") @map("payment_status") @db.VarChar(50)
-  // ARCHITECTURAL GUARDRAIL: Decoupled universal identifier pointing to Delivery Neon (SSOT).
-  // DO NOT define DeliveryAgent model or add relational FK here (prevents zombie tables in Buyer Neon).
-  assignedDeliveryAgentId String? @map("assigned_delivery_agent_id") @db.VarChar(40)
-  deliveryStatus String   @default("pending") @map("delivery_status") @db.VarChar(30)
-  address       Json        @map("address")
-  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  orderId                 String      @id @default(uuid()) @map("order_id")
+  buyerId                 String      @map("buyer_id") @db.VarChar(17)
+  sellerId                String      @map("seller_id") @db.VarChar(32)
+  shopId                  String?     @map("shop_id")
+  totalAmount             Decimal     @map("total_amount") @db.Decimal(12, 2)
+  status                  String      @default("pending") @db.VarChar(50)
+  paymentMethod           String      @default("card") @map("payment_method") @db.VarChar(30)
+  paymentStatus           String      @default("pending") @map("payment_status") @db.VarChar(50)
+  assignedDeliveryAgentId String?     @map("assigned_delivery_agent_id") @db.VarChar(40)
+  deliveryStatus          String      @default("pending") @map("delivery_status") @db.VarChar(30)
+  address                 Json        @map("address")
+  createdAt               DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  items         OrderItem[]
-  buyer         BuyerUser   @relation(fields: [buyerId], references: [buyerId])
+  // Canonical fields
+  order_status            String?     @map("order_status") @db.VarChar(50)
+  order_total_amount      Decimal?    @map("order_total_amount") @db.Decimal(12, 2)
+  order_payment_status    String?     @map("order_payment_status") @db.VarChar(50)
+  order_shipping_status   String?     @map("order_shipping_status") @db.VarChar(30)
+  order_created_at        DateTime?   @default(now()) @map("order_created_at") @db.Timestamptz(6)
+
+  items                   OrderItem[]
+  buyer                   BuyerUser   @relation(fields: [buyerId], references: [buyerId])
 
   @@index([buyerId], map: "idx_orders_buyer_id")
   @@index([sellerId], map: "idx_orders_seller_id")
@@ -108,7 +134,6 @@ model OrderItem {
   quantity    Int
   price       Decimal  @db.Decimal(12, 2)
   totalPrice  Decimal  @map("total_price") @db.Decimal(12, 2)
-  // Snapshot fields — captured at order creation time for future-proof display
   title       String?  @db.VarChar(255)
   thumbnail   String?  @db.VarChar(1024)
   itemType    String   @default("product") @map("item_type") @db.VarChar(20)
@@ -121,24 +146,22 @@ model OrderItem {
 }
 
 model Booking {
-  bookingId     String   @id @default(uuid()) @map("booking_id")
-  buyerId       String   @map("buyer_id") @db.VarChar(17)
-  providerId    String   @map("provider_id") @db.VarChar(32)
-  serviceId     String   @map("service_id")
-  bookingDate   DateTime @map("booking_date") @db.Date
-  timeSlot      String   @map("time_slot") @db.VarChar(50)
-  price         Decimal  @db.Decimal(12, 2)
-  status        String   @default("pending") @db.VarChar(50)
-  paymentStatus String   @default("pending") @map("payment_status") @db.VarChar(50)
-  // ARCHITECTURAL GUARDRAIL: Decoupled universal identifier pointing to Delivery Neon (SSOT).
-  // DO NOT define ServiceOperator model or add relational FK here (prevents zombie tables in Buyer Neon).
-  assignedOperatorId String? @map("assigned_operator_id") @db.VarChar(40)
-  completionStatus String @default("pending") @map("completion_status") @db.VarChar(30)
-  notes         String?  @db.Text
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  bookingId          String    @id @default(uuid()) @map("booking_id")
+  buyerId            String    @map("buyer_id") @db.VarChar(17)
+  providerId         String    @map("provider_id") @db.VarChar(32)
+  serviceId          String    @map("service_id")
+  bookingDate        DateTime  @map("booking_date") @db.Date
+  timeSlot           String    @map("time_slot") @db.VarChar(50)
+  price              Decimal   @db.Decimal(12, 2)
+  status             String    @default("pending") @db.VarChar(50)
+  paymentStatus      String    @default("pending") @map("payment_status") @db.VarChar(50)
+  assignedOperatorId String?   @map("assigned_operator_id") @db.VarChar(40)
+  completionStatus   String    @default("pending") @map("completion_status") @db.VarChar(30)
+  notes              String?   @db.Text
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  buyer         BuyerUser @relation(fields: [buyerId], references: [buyerId])
+  buyer              BuyerUser @relation(fields: [buyerId], references: [buyerId])
 
   @@index([buyerId], map: "idx_bookings_buyer_id")
   @@index([providerId], map: "idx_bookings_provider_id")
@@ -167,5 +190,3 @@ model CmsPage {
 
   @@map("cms_pages")
 }
-
-

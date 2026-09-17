@@ -16,6 +16,34 @@ const normalizeToArray = (...values) => {
   return Array.from(new Set(normalized.map((value) => String(value).trim()).filter(Boolean)));
 };
 
+const formatSellerResponse = (user, shop) => {
+  if (!user) return null;
+  const seller_id = user.seller_id || user.user_id;
+  const seller_full_name = user.seller_full_name || '';
+  const seller_email = user.seller_email || '';
+  const seller_phone_number = user.seller_phone_number || null;
+  const seller_profile_image = user.seller_profile_image || null;
+  const shop_name = shop?.shop_name || '';
+  const shop_status = shop?.shop_status || 'active';
+
+  return {
+    user_id: user.user_id,
+    seller_id,
+    shop_id: shop?.shop_id || null,
+    seller_full_name,
+    seller_email,
+    seller_phone_number,
+    seller_profile_image,
+    shop_name,
+    shop_status,
+    email_verified: user.email_verified ?? false,
+    phone_verified: user.phone_verified ?? false,
+    date_of_birth: user.date_of_birth || null,
+    categories: shop?.categories || [],
+    subcategories: shop?.subcategories || []
+  };
+};
+
 export class AuthService {
   constructor({
     identityRepository,
@@ -23,7 +51,6 @@ export class AuthService {
     tokenService,
     emailService,
     idGenerator,
-    mappers,
     sellerCategorySet,
     sellerSubcategorySet
   }) {
@@ -32,25 +59,24 @@ export class AuthService {
     this.tokenService = tokenService;
     this.emailService = emailService;
     this.idGenerator = idGenerator;
-    this.mappers = mappers;
     this.sellerCategorySet = sellerCategorySet;
     this.sellerSubcategorySet = sellerSubcategorySet;
   }
 
   async registerSeller(payload) {
     const {
-      fullName,
-      email,
-      phone,
-      password,
-      spaceName,
-      spaceType,
+      seller_full_name,
+      seller_email,
+      seller_phone_number,
+      seller_password,
+      shop_name,
+      shop_type,
       categories = [],
       subcategories = []
     } = payload;
-    const normalizedPhone = typeof phone === 'string' && phone.trim() ? phone.trim() : null;
+    const normalizedPhone = typeof seller_phone_number === 'string' && seller_phone_number.trim() ? seller_phone_number.trim() : null;
 
-    const existingByEmail = await this.identityRepository.findUserByEmail(email);
+    const existingByEmail = await this.identityRepository.findUserByEmail(seller_email);
     if (existingByEmail) {
       throw new AppError(409, 'Email already registered');
     }
@@ -65,17 +91,17 @@ export class AuthService {
     const userId = this.idGenerator.createUserId();
     const sellerId = this.idGenerator.createSellerId();
     const shopId = this.idGenerator.createShopId();
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(seller_password, 12);
 
     const createdUser = await this.identityRepository.createSellerUser({
-      userId,
-      sellerId,
-      fullName,
-      email,
-      phone: normalizedPhone,
-      passwordHash,
-      emailVerified: false,
-      phoneVerified: normalizedPhone ? false : true
+      user_id: userId,
+      seller_id: sellerId,
+      seller_full_name,
+      seller_email,
+      seller_phone_number: normalizedPhone,
+      seller_password_hash: passwordHash,
+      email_verified: false,
+      phone_verified: normalizedPhone ? false : true
     });
 
     const normalizedCategories = normalizeToArray(categories).filter((value) => this.sellerCategorySet.has(value));
@@ -93,27 +119,27 @@ export class AuthService {
     }
 
     await this.identityRepository.createSellerShop({
-      shopId,
-      userId,
-      sellerId,
-      spaceName,
-      spaceType,
+      shop_id: shopId,
+      user_id: userId,
+      seller_id: sellerId,
+      shop_name,
+      shop_type,
       categories: categoriesForShop,
       subcategories: normalizedSubcategories,
-      businessEmail: email,
-      businessPhone: normalizedPhone
+      business_email: seller_email,
+      business_phone: normalizedPhone
     });
 
     dispatchSyncEvent('ShopUpdated', shopId);
 
     const emailOtpResult = await this.otpService.issueOtp({
-      identifier: email,
+      identifier: seller_email,
       purpose: 'registration_email',
       metadata: { userId }
     });
 
     // Send the email OTP via Nodemailer
-    await this.emailService.sendVerificationEmail(email, emailOtpResult.code, 'registration_email');
+    await this.emailService.sendVerificationEmail(seller_email, emailOtpResult.code, 'registration_email');
 
     const phoneOtpResult = normalizedPhone
       ? await this.otpService.issueOtp({
@@ -179,7 +205,7 @@ export class AuthService {
     return {
       token,
       sessionExpiresAt,
-      seller: this.mappers.mapSellerPayload({ user, shop })
+      seller: formatSellerResponse(user, shop)
     };
   }
 
@@ -263,7 +289,7 @@ export class AuthService {
       message: 'OTP verified successfully',
       token,
       sessionExpiresAt,
-      seller: this.mappers.mapSellerPayload({ user: updatedUser, shop })
+      seller: formatSellerResponse(updatedUser, shop)
     };
   }
 
@@ -351,7 +377,7 @@ export class AuthService {
 
     return {
       message: `${type} updated successfully via OTP`,
-      seller: this.mappers.mapSellerPayload({ user: updatedUser, shop })
+      seller: formatSellerResponse(updatedUser, shop)
     };
   }
 

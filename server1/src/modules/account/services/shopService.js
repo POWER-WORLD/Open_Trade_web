@@ -2,9 +2,8 @@ import { AppError } from '../../../shared/base/AppError.js';
 import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
 
 export class ShopService {
-  constructor({ accountRepository, mappers }) {
+  constructor({ accountRepository }) {
     this.accountRepository = accountRepository;
-    this.mappers = mappers;
   }
 
   async getMyShop({ userId, sellerId }) {
@@ -12,7 +11,7 @@ export class ShopService {
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
-    return { shop: this.mappers.mapShopInfo(shop) };
+    return { shop };
   }
 
   async updateMyShop({ userId, sellerId, payload }) {
@@ -38,27 +37,28 @@ export class ShopService {
             .filter(Boolean)
         : undefined;
 
-    const hasShopImagesField = Array.isArray(payload.shopImages);
-    const normalizedShopImages = hasShopImagesField
-      ? [...new Set(payload.shopImages.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, 12)
+    const hasShopImagesField = Array.isArray(payload.shop_images) || Array.isArray(payload.shopImages);
+    const imagesInput = payload.shop_images || payload.shopImages;
+    const normalizedShopImages = hasShopImagesField && Array.isArray(imagesInput)
+      ? [...new Set(imagesInput.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, 12)
       : undefined;
 
     const updatedShop = await this.accountRepository.updateSellerShop(userId, sellerId, {
       ...payload,
       ...(hasCategoriesField ? { categories: normalizedCategories || [] } : {}),
       ...(hasSubcategoriesField ? { subcategories: normalizedSubcategories || [] } : {}),
-      ...(hasShopImagesField ? { shopImages: normalizedShopImages } : {})
+      ...(hasShopImagesField ? { shop_images: normalizedShopImages, shopImages: normalizedShopImages } : {})
     });
 
     if (!updatedShop) {
       throw new AppError(404, 'Shop not found');
     }
 
-    dispatchSyncEvent('ShopUpdated', updatedShop.shopId || updatedShop.shop_id);
+    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id || updatedShop.shopId);
 
     return {
       message: 'Shop/Space information updated successfully',
-      shop: this.mappers.mapShopInfo(updatedShop)
+      shop: updatedShop
     };
   }
 
@@ -74,7 +74,7 @@ export class ShopService {
 
     return {
       message: `Shop status updated to ${normalizedStatus}`,
-      shop: this.mappers.mapShopInfo(updatedShop)
+      shop: updatedShop
     };
   }
 }

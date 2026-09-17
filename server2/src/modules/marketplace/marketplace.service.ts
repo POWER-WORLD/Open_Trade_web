@@ -5,12 +5,7 @@ import { connectMongoWithRetry } from '../../config/db';
 import { logger } from '../../config/logger';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
-import {
-  mapProductToMarketplace,
-  mapServiceToMarketplace,
-  mapShopToMarketplace,
-  mapProviderToMarketplace
-} from './marketplace.mapper';
+
 
 // --- Re-export Types for Backward Compatibility ---
 export type ShopTag = {
@@ -353,6 +348,850 @@ async function fetchSellerUsersMap(): Promise<Map<string, any>> {
   return sellerMap;
 }
 
+// --- Direct Marketplace Builders & Helpers ---
+const FALLBACK_BANNER_IMAGE =
+  'https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800&q=80';
+const FALLBACK_THUMBNAIL_IMAGE =
+  'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&q=80';
+const CLOUDINARY_HOST = 'res.cloudinary.com';
+
+const TAG_COLORS = [
+  'green', 'teal', 'blue', 'orange', 'red', 'yellow', 'gray', 'slate', 'pink',
+  'purple', 'rose', 'indigo', 'sky', 'lime', 'amber', 'cyan', 'violet', 'fuchsia', 'stone'
+];
+const DEFAULT_SERVICE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DEFAULT_SERVICE_SLOTS = ['09:00', '12:00', '15:00'];
+
+function asString(value: unknown, fallback = ''): string {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const parsed = Number.parseFloat(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return fallback;
+}
+
+function asBoolean(value: unknown, fallback = false): boolean {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+  }
+  return fallback;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
+  return value as Record<string, unknown>;
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+function isBase64Payload(value: string): boolean {
+  const compact = value.replace(/\s+/g, '');
+  return compact.length > 100 && /^[A-Za-z0-9+/]+={0,2}$/.test(compact);
+}
+
+function asImageSource(value: unknown): string {
+  if (typeof value === 'string') {
+    const source = value.trim();
+    if (!source) return '';
+    if (source.startsWith('{')) {
+      try {
+        return asImageSource(JSON.parse(source));
+      } catch {
+        return source;
+      }
+    }
+    return source;
+  }
+  const record = asRecord(value);
+  const candidateKeys = ['secure_url', 'url', 'src', 'image', 'imageUrl', 'image_url'];
+  for (const key of candidateKeys) {
+    const candidate = record[key];
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return '';
+}
+
+function normalizeCloudinarySource(source: string): string {
+  if (!source) return source;
+  if (source.startsWith(`http://${CLOUDINARY_HOST}/`)) {
+    return source.replace(/^http:\/\//i, 'https://');
+  }
+  if (source.startsWith(`//${CLOUDINARY_HOST}/`)) {
+    return `https:${source}`;
+  }
+  if (source.startsWith(`${CLOUDINARY_HOST}/`)) {
+    return `https://${source}`;
+  }
+  return source;
+}
+
+function asImageArray(value: unknown, fallbackMime = 'image/jpeg'): string[] {
+  const rawItems = Array.isArray(value) ? value : [value];
+  if (rawItems.length === 0) return [];
+  const images: string[] = [];
+  let dataPrefix = `data:${fallbackMime};base64,`;
+  for (const item of rawItems) {
+    const source = normalizeCloudinarySource(asImageSource(item));
+    if (!source) continue;
+    if (source.startsWith('data:image/')) {
+      images.push(source);
+      continue;
+    }
+    if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('/')) {
+      images.push(source);
+      continue;
+    }
+    if (isBase64Payload(source)) {
+      images.push(`${dataPrefix}${source}`);
+      continue;
+    }
+    images.push(source);
+  }
+  return Array.from(new Set(images));
+}
+
+function slugify(raw: string, fallbackPrefix: string): string {
+  const value = asString(raw)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return value.length > 0 ? value : `${fallbackPrefix}-${Date.now()}`;
+}
+
+function normalizeCategory(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+function titleCase(value: string): string {
+  return value
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function hashCode(value: string): number {
+  let hash = 0;
+  for (const char of value) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
+  return hash;
+}
+
+function seededInt(seed: string, min: number, max: number): number {
+  if (max <= min) return min;
+  return min + (hashCode(seed) % (max - min + 1));
+}
+
+function seededFloat(seed: string, min: number, max: number, precision = 1): number {
+  if (max <= min) return min;
+  const ratio = hashCode(seed) / 0xffffffff;
+  const value = min + ratio * (max - min);
+  return Number(value.toFixed(precision));
+}
+
+function toIsoDate(value: unknown, fallback: Date): string {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString();
+  }
+  if (typeof value === 'string') {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString();
+    }
+  }
+  return fallback.toISOString();
+}
+
+function pickFirstString(record: Record<string, unknown>, keys: string[], fallback = ''): string {
+  for (const key of keys) {
+    const value = asString(record[key]);
+    if (value.length > 0) return value;
+  }
+  return fallback;
+}
+
+function normalizeSpaceType(spaceType: unknown): 'goods' | 'services' | 'hybrid_seller' {
+  const value = asString(spaceType).toLowerCase();
+  if (value === 'service' || value === 'services') return 'services';
+  if (value === 'hybrid' || value === 'hybrid_seller') return 'hybrid_seller';
+  return 'goods';
+}
+
+function mapStatus(rawStatus: unknown, defaultStatus = 'draft'): string {
+  const status = asString(rawStatus).toLowerCase();
+  if (status === 'active' || status === 'published' || status === 'approved') {
+    return 'published';
+  }
+  if (status === 'inactive' || status === 'draft') {
+    return 'draft';
+  }
+  if (status === 'suspended') return 'suspended';
+  if (status === 'archived') return 'archived';
+  if (status === 'pending_review') return 'pending_review';
+  return defaultStatus;
+}
+
+function buildTagSet(categories: string[]): Array<{ name: string; color: string }> {
+  return categories.slice(0, 5).map((category, index) => ({
+    name: titleCase(category),
+    color: TAG_COLORS[index % TAG_COLORS.length] ?? 'gray',
+  }));
+}
+
+function roundPrice(value: number): number {
+  return Number(value.toFixed(2));
+}
+
+function buildMarketplaceProduct(
+  productDoc: any,
+  inventoryDoc: any,
+  shopDoc: any,
+  reviewsSummary: { averageRating: number; totalReviews: number },
+  sellerUser?: any
+): { dto: any; isValid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const now = new Date();
+
+  const id = asString(productDoc.product_id);
+  const shopId = asString(productDoc.shop_id || productDoc.shopId);
+
+  if (!id) errors.push('Product ID is missing.');
+  if (!shopId) errors.push('Shop ID is missing.');
+
+  const attributes = asRecord(productDoc.attributes);
+  const productName = asString(productDoc.product_name).trim();
+  if (!productName) errors.push('Product Name is required.');
+
+  const category = normalizeCategory(asString(productDoc.product_category_id || attributes.category, 'general'));
+  const subCategory = normalizeCategory(asString(productDoc.product_subcategory_id || attributes.subcategory, ''));
+
+  const imageList = asImageArray(productDoc.product_images || productDoc.images);
+  const thumbnail = imageList[0] || shopDoc?.shop_logo_url || shopDoc?.media?.logoImage || FALLBACK_THUMBNAIL_IMAGE;
+
+  const basePrice = asNumber(productDoc.product_price, asNumber(productDoc.price, asNumber(inventoryDoc?.pricing?.listPrice, 99)));
+  let discountPrice = asNumber(productDoc.product_discount_price, asNumber(inventoryDoc?.pricing?.salePrice, 0));
+  const discountPercent = basePrice > 0 && discountPrice > 0 && discountPrice < basePrice
+    ? Math.max(0, Math.min(80, Math.round(((basePrice - discountPrice) / basePrice) * 100)))
+    : Math.max(0, Math.min(80, Math.round(asNumber(attributes.discountPercent, 0))));
+
+  const quantity = asNumber(productDoc.product_stock_quantity, asNumber(inventoryDoc?.inventory?.availableStock, asNumber(attributes.stock, 100)));
+  const currency = asString(inventoryDoc?.pricing?.currency, asString(attributes.currency, 'USD')).toUpperCase();
+  const createdAt = toIsoDate(productDoc.createdAt, now);
+  const updatedAt = toIsoDate(productDoc.updatedAt, now);
+
+  const rawVariantList = Array.isArray(attributes.variants) ? attributes.variants : [];
+  const variants: Array<{ name: string; options: string[] }> = [];
+  for (const variant of rawVariantList) {
+    const record = asRecord(variant);
+    const variantName = asString(record.name);
+    const options = asStringArray(record.options);
+    if (variantName && options.length > 0) {
+      variants.push({ name: variantName, options });
+    }
+  }
+
+  const specifications: Record<string, string> = {};
+  const specificationFields: Array<[string, string]> = [
+    ['Manufacturer', asString(attributes.manufacturerBrand)],
+    ['Model', asString(attributes.modelOrVariant)],
+    ['Packaging', asString(attributes.packagingType)],
+    ['Compliance', asString(attributes.complianceType)],
+    ['QC Standard', asString(attributes.qcStandard)],
+    ['Barcode', asString(attributes.barcodeGtin)],
+  ];
+  for (const [label, value] of specificationFields) {
+    if (value) specifications[label] = value;
+  }
+
+  const sellerId = asString(productDoc.seller_id || shopDoc?.seller_id || productDoc.sellerId || shopDoc?.sellerId);
+  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || shopDoc?.sellerUserId);
+
+  const rating = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.averageRating
+    : seededFloat(`${id}:rating`, 4.1, 4.9);
+  const reviewsCount = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.totalReviews
+    : seededInt(`${id}:reviews`, 8, 980);
+
+  const resolvedSlug = asString(productDoc.product_slug || productDoc.slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product');
+  const resolvedBrand = asString(productDoc.product_brand_id || attributes.manufacturerBrand || attributes.brand || shopDoc?.shop_name || 'Marketplace Seller');
+  const resolvedStatus = mapStatus(productDoc.product_status || productDoc.status, 'draft');
+  const resolvedVisibility = asString(productDoc.product_visibility || productDoc.visibility, 'public');
+  const resolvedDescription = asString(productDoc.product_description || productDoc.description, `${productName} listing`);
+
+  const images = imageList.length > 0 ? imageList : [thumbnail];
+
+  const dto: any = {
+    // Canonical fields
+    product_id: id,
+    shop_id: shopId,
+    seller_id: sellerId,
+    product_name: productName || `Product ${id.slice(-6)}`,
+    product_slug: resolvedSlug,
+    product_description: resolvedDescription,
+    product_price: roundPrice(basePrice),
+    product_discount_price: roundPrice(discountPrice),
+    product_category_id: category,
+    product_subcategory_id: subCategory,
+    product_brand_id: resolvedBrand,
+    product_status: resolvedStatus,
+    product_visibility: resolvedVisibility,
+    product_stock_quantity: quantity,
+    product_images: images,
+
+    // UI & Client projection fields
+    id,
+    shopId,
+    sellerId,
+    sellerUserId,
+    name: productName || `Product ${id.slice(-6)}`,
+    slug: resolvedSlug,
+    brand: resolvedBrand,
+    category,
+    subCategory,
+    description: resolvedDescription,
+    media: {
+      thumbnail,
+      images,
+    },
+    pricing: {
+      currency,
+      price: roundPrice(basePrice),
+      discountPrice: roundPrice(discountPrice),
+      discountPercent: roundPrice(discountPercent),
+    },
+    stock: {
+      inStock: quantity > 0,
+      quantity,
+      sku: asString(attributes.sku, `SKU-${id.slice(-8).toUpperCase()}`),
+    },
+    variants: variants.length > 0 ? variants : undefined,
+    specifications: Object.keys(specifications).length > 0 ? specifications : undefined,
+    rating,
+    reviewsCount,
+    soldCount: seededInt(`${id}:sold`, 12, 3400),
+    shipping: {
+      freeShipping: asBoolean(attributes.freeShipping, true),
+      estimatedDays: asString(attributes.estimatedDays, '2-4 business days'),
+    },
+    warranty: asString(attributes.warranty, 'Standard seller warranty'),
+    tags: Array.from(new Set([category, subCategory, ...asStringArray(attributes.tags)]))
+      .filter((tag) => tag.length > 0)
+      .slice(0, 8),
+    status: resolvedStatus,
+    createdAt,
+    updatedAt,
+  };
+
+  return { dto, isValid: errors.length === 0, errors };
+}
+
+function buildMarketplaceService(
+  serviceDoc: any,
+  policyDoc: any,
+  providerDoc: any,
+  reviewsSummary: { averageRating: number; totalReviews: number },
+  sellerUser?: any
+): { dto: any; isValid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const now = new Date();
+
+  const id = asString(serviceDoc.service_id);
+  const providerId = asString(serviceDoc.shop_id || serviceDoc.provider_id || serviceDoc.shopId);
+
+  if (!id) errors.push('Service ID is missing.');
+  if (!providerId) errors.push('Provider ID is missing.');
+
+  const attributes = asRecord(serviceDoc.attributes);
+  const serviceName = asString(serviceDoc.service_name).trim();
+  if (!serviceName) errors.push('Service Name is required.');
+
+  const category = normalizeCategory(asString(serviceDoc.service_category_id || serviceDoc.category, 'professional_service'));
+  const subCategory = normalizeCategory(asString(serviceDoc.service_subcategory_id || serviceDoc.subcategory, category));
+  const imageList = asImageArray(serviceDoc.service_images || serviceDoc.images);
+  const thumbnail = imageList[0] || providerDoc?.provider_logo_url || providerDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
+
+  const basePrice = asNumber(serviceDoc.service_price, asNumber(serviceDoc.price, asNumber(policyDoc?.pricing?.listPrice, 99)));
+  let salePrice = asNumber(policyDoc?.pricing?.salePrice, 0);
+  const discountPercent = basePrice > 0 && salePrice > 0 && salePrice < basePrice
+    ? Math.max(0, Math.min(80, Math.round(((basePrice - salePrice) / basePrice) * 100)))
+    : Math.max(0, Math.min(80, Math.round(asNumber(attributes.discountPercent, 0))));
+
+  const currency = asString(policyDoc?.pricing?.currency, asString(attributes.currency, 'USD')).toUpperCase();
+
+  const availability = asRecord(attributes.availability);
+  const days = asStringArray(availability.days);
+  const timeSlots = asStringArray(availability.timeSlots);
+  const estimatedMinutes = Math.max(30, Math.round(asNumber(attributes.durationMinutes, asNumber(attributes.estimatedMinutes, 60))));
+  const maxMinutes = Math.max(estimatedMinutes, Math.round(asNumber(attributes.maxDurationMinutes, estimatedMinutes + 60)));
+
+  const location = serviceDoc.location;
+  const locationList = typeof location === 'string' ? [location] : asStringArray(location);
+  const serviceAreas = locationList.length > 0 ? locationList : asStringArray(attributes.serviceAreas);
+  const sellerId = asString(serviceDoc.seller_id || providerDoc?.seller_id || serviceDoc.sellerId || providerDoc?.sellerId);
+  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || providerDoc?.sellerUserId);
+  const createdAt = toIsoDate(serviceDoc.createdAt, now);
+  const updatedAt = toIsoDate(serviceDoc.updatedAt, now);
+
+  const pricingType = asString(attributes.pricingType, asString(attributes.priceType, 'fixed')).toLowerCase();
+  const normalizedPricingType = pricingType.includes('hour') ? 'hourly' : 'fixed';
+  const hourlyRate = normalizedPricingType === 'hourly'
+    ? Math.max(1, asNumber(attributes.hourlyRate, basePrice || 1))
+    : Math.max(1, asNumber(attributes.hourlyRate, Math.max(1, Math.round(basePrice / 2))));
+  const inspectionFee = Math.max(0, asNumber(attributes.inspectionFee, 0));
+
+  const rating = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.averageRating
+    : seededFloat(`${id}:rating`, 4.0, 4.9);
+  const reviewsCount = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.totalReviews
+    : seededInt(`${id}:reviews`, 6, 860);
+
+  const pricing: any = {
+    type: normalizedPricingType,
+    currency,
+    basePrice: roundPrice(salePrice > 0 ? salePrice : basePrice),
+    listPrice: roundPrice(basePrice),
+    salePrice: roundPrice(salePrice),
+    hourlyRate: roundPrice(hourlyRate),
+    inspectionFee: roundPrice(inspectionFee),
+  };
+
+  if (discountPercent > 0) {
+    pricing.discountPercent = roundPrice(discountPercent);
+  }
+
+  const resolvedSlug = asString(serviceDoc.service_slug || serviceDoc.slug) || slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service');
+  const resolvedStatus = mapStatus(serviceDoc.service_status || serviceDoc.status, 'draft');
+  const resolvedVisibility = asString(serviceDoc.service_visibility || serviceDoc.visibility, 'public');
+  const resolvedDescription = asString(serviceDoc.service_description || serviceDoc.description, `${serviceName} service listing`);
+  const images = imageList.length > 0 ? imageList : [thumbnail];
+
+  const dto: any = {
+    // Canonical fields
+    service_id: id,
+    provider_id: providerId,
+    seller_id: sellerId,
+    service_name: serviceName || `Service ${id.slice(-6)}`,
+    service_description: resolvedDescription,
+    service_price: roundPrice(basePrice),
+    service_category_id: category,
+    service_subcategory_id: subCategory,
+    service_status: resolvedStatus,
+    service_visibility: resolvedVisibility,
+    service_images: images,
+
+    // UI & Client projection fields
+    id,
+    providerId,
+    sellerId,
+    sellerUserId,
+    name: serviceName || `Service ${id.slice(-6)}`,
+    slug: resolvedSlug,
+    category,
+    subCategory,
+    description: resolvedDescription,
+    media: {
+      thumbnail,
+      images,
+    },
+    pricing,
+    duration: {
+      estimatedMinutes,
+      maxMinutes,
+    },
+    availability: {
+      days: days.length > 0 ? days : DEFAULT_SERVICE_DAYS,
+      timeSlots: timeSlots.length > 0 ? timeSlots : DEFAULT_SERVICE_SLOTS,
+      emergencyAvailable: asBoolean(availability.emergencyAvailable, false),
+    },
+    serviceAreas: serviceAreas.length > 0 ? serviceAreas : ['remote'],
+    features: asStringArray(attributes.features),
+    requirements: asStringArray(attributes.requirements),
+    process: asStringArray(attributes.process),
+    rating,
+    reviewsCount,
+    bookingCount: seededInt(`${id}:bookings`, 20, 4_800),
+    tags: Array.from(new Set([category, subCategory, ...asStringArray(attributes.tags)]))
+      .filter((tag) => tag.length > 0)
+      .slice(0, 8),
+    status: resolvedStatus,
+    createdAt,
+    updatedAt,
+  };
+
+  return { dto, isValid: errors.length === 0, errors };
+}
+
+function buildMarketplaceShop(
+  shopDoc: any,
+  sellerUser: any,
+  productsCount: number,
+  reviewsSummary: { averageRating: number; totalReviews: number }
+): { dto: any; isValid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const now = new Date();
+
+  const shopId = asString(shopDoc.shop_id || shopDoc.shopId);
+  const sellerId = asString(shopDoc.seller_id || shopDoc.sellerId) || shopId;
+
+  if (!shopId) errors.push('Shop ID is missing.');
+
+  const shopName = asString(shopDoc.shop_name).trim() || `Shop ${shopId.slice(-6)}`;
+  const normalizedSpaceType = normalizeSpaceType(shopDoc.shop_type || shopDoc.spaceType);
+
+  const categories = asStringArray(shopDoc.categories).map(normalizeCategory).filter(Boolean);
+  const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress);
+  const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
+  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || shopDoc?.sellerUserId);
+
+  const logoImage = asString(shopDoc.shop_logo_url || shopDoc.shopLogoUrl, FALLBACK_THUMBNAIL_IMAGE);
+  const bannerImage = asString(shopDoc.shop_banner_url || shopDoc.coverBannerImageUrl, FALLBACK_BANNER_IMAGE);
+  const gallery = asImageArray(shopDoc.shop_images || shopDoc.shopImages);
+  const ownerPersonalPhoto = asString(
+    sellerUser?.seller_profile_image ||
+    shopDoc.seller_profile_image ||
+    ''
+  );
+  const ownerFullName = asString(
+    sellerUser?.seller_full_name ||
+    shopDoc.seller_full_name ||
+    'Store Owner'
+  );
+
+  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year || shopDoc.establishedYear, 2021));
+  const establishedYear =
+    establishedYearValue >= 1900 && establishedYearValue <= now.getUTCFullYear()
+      ? establishedYearValue
+      : 2021;
+  const yearsInBusiness = Math.max(1, now.getUTCFullYear() - establishedYear + 1);
+  const createdAt = toIsoDate(shopDoc.createdAt, now);
+  const updatedAt = toIsoDate(shopDoc.updatedAt, now);
+
+  const isVerified = Boolean(
+    (sellerUser?.email_verified || sellerUser?.emailVerified) &&
+    (sellerUser?.phone_verified || sellerUser?.phoneVerified)
+  ) || asBoolean(shopDoc.isVerified, false);
+  const shopTagline = categories.length > 0
+    ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
+    : 'Trusted marketplace seller';
+
+  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'addressLine1', 'line1']);
+  const city = pickFirstString(storeAddress, ['city', 'city_name', 'cityName'], 'City');
+  const country = pickFirstString(storeAddress, ['country', 'country_code', 'countryCode'], 'Country');
+
+  const rating = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.averageRating
+    : seededFloat(`${shopId}:rating`, 4.2, 4.9);
+  const reviewsCount = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.totalReviews
+    : seededInt(`${shopId}:reviews`, 25, 1450);
+
+  const resolvedSlug = asString(shopDoc.shop_slug || shopDoc.slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
+  const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status, 'draft');
+  const resolvedVisibility = asString(shopDoc.shop_visibility || shopDoc.visibility, 'public');
+  const resolvedDescription = asString(shopDoc.shop_description || shopDoc.shopDescription, `${shopName} marketplace storefront.`);
+
+  const dto: any = {
+    // Canonical fields
+    shop_id: shopId,
+    seller_id: sellerId,
+    shop_name: shopName,
+    shop_slug: resolvedSlug,
+    shop_logo_url: logoImage,
+    shop_banner_url: bannerImage,
+    seller_full_name: ownerFullName,
+    seller_profile_image: ownerPersonalPhoto,
+    shop_description: resolvedDescription,
+    shop_address: asString(shopDoc.shop_address || addressLine || city),
+    shop_city: asString(shopDoc.shop_city || city),
+    shop_state: asString(shopDoc.shop_state || storeAddress.state, ''),
+    shop_country: asString(shopDoc.shop_country || country, 'India'),
+    shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.pincode || storeAddress.pinCode, ''),
+    shop_status: resolvedStatus,
+    shop_visibility: resolvedVisibility,
+
+    // UI & Client projection fields
+    id: shopId,
+    slug: resolvedSlug,
+    name: shopName,
+    status: resolvedStatus,
+    description: resolvedDescription,
+    tagline: shopTagline,
+    isVerified,
+    verificationLevel: isVerified ? 'Verified' : 'Basic',
+    viewMode: 'shop',
+    media: {
+      bannerImage,
+      logoImage,
+      gallery: gallery.length > 0 ? gallery : [bannerImage],
+    },
+    rating,
+    reviewsCount,
+    followersCount: seededInt(`${shopId}:followers`, 120, 9500),
+    wishlistCount: seededInt(`${shopId}:wishlist`, 35, 2200),
+    categories,
+    tags: buildTagSet(categories),
+    seller: {
+      avatar: ownerPersonalPhoto,
+      profilePhotoUrl: ownerPersonalPhoto,
+      name: ownerFullName,
+      fullName: ownerFullName,
+      role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
+      experienceYears: Math.max(1, yearsInBusiness),
+      userId: sellerUserId,
+    },
+    ownerName: ownerFullName,
+    ownerPhotoUrl: ownerPersonalPhoto,
+    stats: {
+      productsCount,
+      yearsInBusiness,
+      totalSales: `${seededInt(`${shopId}:sales`, 1_500, 120_000).toLocaleString()}+`,
+      ordersCompleted: seededInt(`${shopId}:orders`, 250, 20_000),
+      responseRate: seededInt(`${shopId}:response`, 87, 99),
+      avgResponseTimeHours: seededInt(`${shopId}:response-hours`, 1, 8),
+      repeatCustomerRate: seededInt(`${shopId}:repeat`, 15, 72),
+    },
+    business: {
+      registration: sellerId,
+      taxId: `TAX-${shopId.slice(-6)}`,
+      type: normalizedSpaceType,
+      established: establishedYear,
+      certifications: ['Verified Seller'],
+    },
+    contact: {
+      address: addressLine || city,
+      city,
+      country,
+      email: asString(shopDoc.business_email || shopDoc.businessEmail || sellerUser?.seller_email || sellerUser?.email, 'support@openedtrade.com'),
+      phone: asString(shopDoc.business_phone || shopDoc.businessPhone || shopDoc.customer_support_number || shopDoc.customerSupportNumber || sellerUser?.seller_phone_number || sellerUser?.phone, 'N/A'),
+      hours: pickFirstString(operatingHours, ['summary', 'hours'], 'Mon-Sat 09:00-18:00') || 'Mon-Sat 09:00-18:00',
+      supportChannels: ['chat', 'phone', 'email'],
+    },
+    delivery: {
+      deliveryType: ['standard', 'express'],
+      estimatedDeliveryDays: `${seededInt(`${shopId}:delivery-min`, 2, 4)}-${seededInt(`${shopId}:delivery-max`, 5, 9)} business days`,
+      internationalShipping: seededInt(`${shopId}:intl`, 0, 1) === 1,
+      cashOnDelivery: seededInt(`${shopId}:cod`, 0, 1) === 1,
+    },
+    policies: {
+      returnPolicy: 'Returns accepted within 30 days for eligible items.',
+      shippingPolicy: 'Shipping timelines depend on destination and product type.',
+      cancellationPolicy: 'Orders can be canceled before dispatch.',
+      warrantyPolicy: 'Warranty terms vary by product listing.',
+    },
+    badges: isVerified ? ['verified'] : ['active'],
+    createdAt,
+    updatedAt,
+    sellerUserId,
+    sellerId,
+  };
+
+  return { dto, isValid: errors.length === 0, errors };
+}
+
+function buildMarketplaceProvider(
+  shopDoc: any,
+  sellerUser: any,
+  servicesCount: number,
+  reviewsSummary: { averageRating: number; totalReviews: number }
+): { dto: any; isValid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const now = new Date();
+
+  const shopId = asString(shopDoc.shop_id || shopDoc.shopId);
+  const sellerId = asString(shopDoc.seller_id || shopDoc.sellerId) || shopId;
+
+  if (!shopId) errors.push('Provider shopId is missing.');
+
+  const providerName = asString(shopDoc.provider_name).trim() || asString(shopDoc.shop_name).trim() || `Provider ${shopId.slice(-6)}`;
+  const normalizedSpaceType = normalizeSpaceType(shopDoc.shop_type || shopDoc.spaceType);
+
+  const categories = asStringArray(shopDoc.categories).map(normalizeCategory).filter(Boolean);
+  const providerCategories = categories.length > 0 ? categories : ['professional_service'];
+  const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress);
+  const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
+  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || shopDoc?.sellerUserId);
+
+  const logoImage = asString(shopDoc.provider_logo_url || shopDoc.shop_logo_url || shopDoc.shopLogoUrl, FALLBACK_THUMBNAIL_IMAGE);
+  const bannerImage = asString(shopDoc.provider_banner_url || shopDoc.shop_banner_url || shopDoc.coverBannerImageUrl, FALLBACK_BANNER_IMAGE);
+  const gallery = asImageArray(shopDoc.shop_images || shopDoc.shopImages);
+  const ownerPersonalPhoto = asString(
+    sellerUser?.seller_profile_image ||
+    shopDoc.seller_profile_image ||
+    ''
+  );
+  const ownerFullName = asString(
+    sellerUser?.seller_full_name ||
+    shopDoc.seller_full_name ||
+    'Service Provider'
+  );
+
+  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year || shopDoc.establishedYear, 2021));
+  const establishedYear =
+    establishedYearValue >= 1900 && establishedYearValue <= now.getUTCFullYear()
+      ? establishedYearValue
+      : 2021;
+  const yearsInBusiness = Math.max(1, now.getUTCFullYear() - establishedYear + 1);
+  const createdAt = toIsoDate(shopDoc.createdAt, now);
+  const updatedAt = toIsoDate(shopDoc.updatedAt, now);
+
+  const isVerified = Boolean(
+    (sellerUser?.email_verified || sellerUser?.emailVerified) &&
+    (sellerUser?.phone_verified || sellerUser?.phoneVerified)
+  ) || asBoolean(shopDoc.isVerified, false);
+  const shopTagline = categories.length > 0
+    ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
+    : 'Trusted marketplace provider';
+
+  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'addressLine1', 'line1']);
+  const city = pickFirstString(storeAddress, ['city', 'city_name', 'cityName'], 'City');
+  const country = pickFirstString(storeAddress, ['country', 'country_code', 'countryCode'], 'Country');
+
+  const rating = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.averageRating
+    : seededFloat(`${shopId}:rating`, 4.2, 4.9);
+  const reviewsCount = reviewsSummary.totalReviews > 0
+    ? reviewsSummary.totalReviews
+    : seededInt(`${shopId}:reviews`, 25, 1450);
+
+  const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
+  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status, 'draft');
+  const resolvedDescription = asString(shopDoc.provider_description || shopDoc.shop_description || shopDoc.shopDescription, `${providerName} service provider profile.`);
+  const resolvedEmail = asString(shopDoc.provider_email || shopDoc.business_email || shopDoc.businessEmail || sellerUser?.seller_email || sellerUser?.email, '');
+  const resolvedPhone = asString(shopDoc.provider_phone_number || shopDoc.business_phone || shopDoc.businessPhone || shopDoc.customer_support_number || shopDoc.customerSupportNumber || sellerUser?.seller_phone_number || sellerUser?.phone, '');
+
+  const dto: any = {
+    // Canonical fields
+    provider_id: shopId,
+    seller_id: sellerId,
+    provider_name: providerName,
+    provider_email: resolvedEmail,
+    provider_phone_number: resolvedPhone,
+    provider_logo_url: logoImage,
+    provider_banner_url: bannerImage,
+    provider_description: resolvedDescription,
+    provider_experience: yearsInBusiness,
+    provider_rating: rating,
+    provider_status: resolvedStatus,
+
+    // UI & Client projection fields
+    id: shopId,
+    name: providerName,
+    slug: resolvedSlug,
+    status: resolvedStatus,
+    tagline: shopTagline,
+    description: resolvedDescription,
+    isVerified,
+    verificationLevel: isVerified ? 'Verified' : 'Basic',
+    media: {
+      bannerImage,
+      logoImage,
+      gallery: gallery.length > 0 ? gallery : [bannerImage],
+    },
+    rating,
+    reviewsCount,
+    followersCount: seededInt(`${shopId}:followers`, 120, 9500),
+    bookingCount: seededInt(`${shopId}:bookings`, 60, 10_000),
+    categories: providerCategories,
+    tags: buildTagSet(providerCategories),
+    provider: {
+      avatar: ownerPersonalPhoto,
+      profilePhotoUrl: ownerPersonalPhoto,
+      name: ownerFullName,
+      fullName: ownerFullName,
+      role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_provider' : 'service_provider',
+      experienceYears: yearsInBusiness,
+      userId: sellerUserId,
+    },
+    ownerName: ownerFullName,
+    ownerPhotoUrl: ownerPersonalPhoto,
+    stats: {
+      servicesCount,
+      yearsOfExperience: yearsInBusiness,
+      jobsCompleted: seededInt(`${shopId}:jobs`, 90, 8_000),
+      responseRate: seededInt(`${shopId}:provider-response`, 88, 99),
+      avgResponseTimeHours: seededInt(`${shopId}:provider-rh`, 1, 6),
+    },
+    pricing: {
+      pricingType: 'hourly',
+      currency: 'USD',
+    },
+    serviceAreas: [city, country, 'remote'].filter((value) => value.length > 0),
+    business: {
+      registration: sellerId,
+      taxId: `TAX-${shopId.slice(-6)}`,
+      type: normalizedSpaceType,
+      established: establishedYear,
+      certifications: ['Verified Provider'],
+    },
+    contact: {
+      address: addressLine || city,
+      city,
+      country,
+      email: resolvedEmail || 'support@openedtrade.com',
+      phone: resolvedPhone || 'N/A',
+      supportChannels: ['chat', 'phone', 'email'],
+    },
+    availability: {
+      workingDays: Object.keys(operatingHours).length > 0 ? Object.keys(operatingHours) : DEFAULT_SERVICE_DAYS,
+      workingHours: pickFirstString(operatingHours, ['summary', 'hours'], 'Mon-Sat 09:00-18:00') || 'Mon-Sat 09:00-18:00',
+      emergencyAvailable: seededInt(`${shopId}:emergency`, 0, 1) === 1,
+    },
+    policies: {
+      cancellationPolicy: 'Free cancellation up to 24h before service window.',
+      reschedulePolicy: 'One free reschedule request per booking.',
+      serviceGuarantee: 'Quality assurance with service revisit if needed.',
+    },
+    social: {
+      website: `https://openedtrade.com/provider/${shopId.toLowerCase()}`,
+    },
+    badges: isVerified ? ['verified'] : ['active'],
+    createdAt,
+    updatedAt,
+    sellerUserId,
+    sellerId,
+  };
+
+  return { dto, isValid: errors.length === 0, errors };
+}
+
 async function getOrFetchCatalog(): Promise<CatalogCache> {
   const now = Date.now();
   if (catalogCache && now - catalogCache.timestamp < CACHE_TTL_MS) {
@@ -422,21 +1261,21 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
 
       if (isGoods) {
         const revSummary = await getReviewsSummary('shop', shop.shopId);
-        const { dto, isValid, errors } = mapShopToMarketplace(shop, sellerUser, productsCount, revSummary);
+        const { dto, isValid, errors } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Shop ${shop.shopId} ("${shop.spaceName}") dropped — mapper errors: ${errors.join(' | ')}`);
+          logger.warn(`[Marketplace] Shop ${shop.shop_id || shop.shopId} ("${shop.shop_name || 'Unnamed Shop'}") dropped — validation errors: ${errors.join(' | ')}`);
         }
       }
 
       if (isServices) {
         const revSummary = await getReviewsSummary('provider', shop.shopId);
-        const { dto, isValid, errors } = mapProviderToMarketplace(shop, sellerUser, servicesCount, revSummary);
+        const { dto, isValid, errors } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Provider ${shop.shopId} ("${shop.spaceName}") dropped — mapper errors: ${errors.join(' | ')}`);
+          logger.warn(`[Marketplace] Provider ${shop.shop_id || shop.shopId} ("${shop.provider_name || 'Unnamed Provider'}") dropped — validation errors: ${errors.join(' | ')}`);
         }
       }
     }
@@ -454,11 +1293,11 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         (shop?.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
         null;
       const revSummary = await getReviewsSummary('product', prod.product_id);
-      const { dto, isValid, errors } = mapProductToMarketplace(prod, inv, shop, revSummary, prodSellerUser);
+      const { dto, isValid, errors } = buildMarketplaceProduct(prod, inv, shop, revSummary, prodSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedProducts.push(dto as any);
       } else if (!isValid) {
-        logger.warn(`[Marketplace] Product ${prod.product_id} ("${prod.productName}") dropped — mapper errors: ${errors.join(' | ')}`);
+        logger.warn(`[Marketplace] Product ${prod.product_id} ("${prod.product_name || 'Unnamed Product'}") dropped — validation errors: ${errors.join(' | ')}`);
       }
     }
 
@@ -475,11 +1314,11 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         (shop?.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
         null;
       const revSummary = await getReviewsSummary('service', serv.service_id);
-      const { dto, isValid, errors } = mapServiceToMarketplace(serv, policy, shop, revSummary, servSellerUser);
+      const { dto, isValid, errors } = buildMarketplaceService(serv, policy, shop, revSummary, servSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedServices.push(dto as any);
       } else if (!isValid) {
-        logger.warn(`[Marketplace] Service ${serv.service_id} ("${serv.serviceName}") dropped — mapper errors: ${errors.join(' | ')}`);
+        logger.warn(`[Marketplace] Service ${serv.service_id} ("${serv.service_name || 'Unnamed Service'}") dropped — validation errors: ${errors.join(' | ')}`);
       }
     }
 
@@ -565,7 +1404,7 @@ export const marketplaceService = {
               db.collection('shops').findOne({ shopId: product.shopId }),
             ]);
             const revSummary = await getReviewsSummary('product', product.product_id);
-            const { dto, isValid } = mapProductToMarketplace(product, inventory, shop, revSummary, null);
+            const { dto, isValid } = buildMarketplaceProduct(product, inventory, shop, revSummary, null);
             if (isValid) {
               found = dto as any;
               if (catalogCache && found) {

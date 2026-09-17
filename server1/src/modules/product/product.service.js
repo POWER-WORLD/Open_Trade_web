@@ -16,8 +16,32 @@ const mapProductForResponse = (productLike) => {
   const source = typeof productLike?.toObject === 'function' ? productLike.toObject() : productLike;
   const attributes = source?.attributes && typeof source.attributes === 'object' ? source.attributes : {};
 
+  const productName = source?.product_name || source?.productName || '';
+  const description = source?.product_description || source?.description || '';
+  const images = Array.isArray(source?.product_images) && source.product_images.length > 0
+    ? source.product_images
+    : (Array.isArray(source?.images) ? source.images : []);
+  const status = source?.product_status || source?.status || 'active';
+  const price = source?.product_price !== undefined ? source.product_price : (source?.price ?? 99);
+  const stock = source?.product_stock_quantity !== undefined ? source.product_stock_quantity : (source?.stock ?? 100);
+
   return {
     ...source,
+    // Canonical fields (SSOT)
+    product_id: source?.product_id,
+    shop_id: source?.shop_id || source?.shopId,
+    product_name: productName,
+    product_description: description,
+    product_images: images,
+    product_price: price,
+    product_stock_quantity: stock,
+    product_status: status,
+
+    // Legacy fields for backward compatibility
+    productName,
+    description,
+    images,
+    status,
     category: deriveCategory(attributes),
     subcategory: deriveSubcategory(attributes)
   };
@@ -124,13 +148,34 @@ export class ProductService {
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
+        const productNameVal = payload.product_name ?? payload.productName ?? '';
+        const descriptionVal = payload.product_description ?? payload.description ?? '';
+        const imagesVal = Array.isArray(payload.product_images) ? payload.product_images : (Array.isArray(payload.images) ? payload.images : []);
+        const statusVal = payload.product_status || payload.status || 'active';
+        const priceVal = payload.product_price !== undefined ? Number(payload.product_price) : (Number(payload.price) || 99);
+        const stockVal = payload.product_stock_quantity !== undefined ? Number(payload.product_stock_quantity) : (Number(payload.stock) || 100);
+        const categoryVal = payload.product_category_id || payload.category || 'general';
+        const subcategoryVal = payload.product_subcategory_id || payload.subcategory || 'general';
+
         product = await Product.create({
           product_id: createProductId(),
+          shop_id: shopId,
+          seller_id: sellerId || null,
+          product_name: productNameVal,
+          product_description: descriptionVal,
+          product_price: priceVal,
+          product_stock_quantity: stockVal,
+          product_category_id: categoryVal,
+          product_subcategory_id: subcategoryVal,
+          product_images: imagesVal,
+          product_status: statusVal,
+          product_visibility: payload.product_visibility || 'public',
           shopId,
-          productName: payload.productName,
-          description: payload.description || '',
-          images: Array.isArray(payload.images) ? payload.images : [],
-          status: payload.status || 'active',
+          sellerId: sellerId || null,
+          productName: productNameVal,
+          description: descriptionVal,
+          images: imagesVal,
+          status: statusVal,
           attributes
         });
         break;
@@ -351,10 +396,43 @@ export class ProductService {
       attributes: payload.attributes ?? resolvedProduct.attributes
     });
 
-    if (payload.productName !== undefined) resolvedProduct.productName = payload.productName;
-    if (payload.description !== undefined) resolvedProduct.description = payload.description;
-    if (payload.images !== undefined) resolvedProduct.images = Array.isArray(payload.images) ? payload.images : [];
-    if (payload.status !== undefined) resolvedProduct.status = payload.status;
+    const productNameVal = payload.product_name !== undefined ? payload.product_name : payload.productName;
+    if (productNameVal !== undefined) {
+      resolvedProduct.product_name = productNameVal;
+      resolvedProduct.productName = productNameVal;
+    }
+
+    const descVal = payload.product_description !== undefined ? payload.product_description : payload.description;
+    if (descVal !== undefined) {
+      resolvedProduct.product_description = descVal;
+      resolvedProduct.description = descVal;
+    }
+
+    const imagesVal = payload.product_images !== undefined ? payload.product_images : payload.images;
+    if (imagesVal !== undefined) {
+      const arr = Array.isArray(imagesVal) ? imagesVal : [];
+      resolvedProduct.product_images = arr;
+      resolvedProduct.images = arr;
+    }
+
+    const statusVal = payload.product_status !== undefined ? payload.product_status : payload.status;
+    if (statusVal !== undefined) {
+      resolvedProduct.product_status = statusVal;
+      resolvedProduct.status = statusVal;
+    }
+
+    const priceVal = payload.product_price !== undefined ? payload.product_price : payload.price;
+    if (priceVal !== undefined) {
+      resolvedProduct.product_price = priceVal;
+      resolvedProduct.price = priceVal;
+    }
+
+    const stockVal = payload.product_stock_quantity !== undefined ? payload.product_stock_quantity : payload.stock;
+    if (stockVal !== undefined) {
+      resolvedProduct.product_stock_quantity = stockVal;
+      resolvedProduct.stock = stockVal;
+    }
+
     if (payload.attributes !== undefined || payload.category !== undefined || payload.subcategory !== undefined) {
       resolvedProduct.attributes = nextAttributes;
     }

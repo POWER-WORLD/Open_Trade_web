@@ -91,7 +91,13 @@ export const mapDynamicPayloadToProduct = (payload: Record<string, any> = {}) =>
   const sanitizedAttributes = sanitizeAttributes(attributes);
 
   return {
-    ...(String(shopId || shop_id || '').trim() ? { shopId: String(shopId || shop_id).trim() } : {}),
+    ...(String(shopId || shop_id || '').trim() ? { shop_id: String(shopId || shop_id).trim(), shopId: String(shopId || shop_id).trim() } : {}),
+    product_name: normalizedProductName,
+    product_description: String(description || '').trim(),
+    product_images: normalizeImages(images || imageUrls),
+    product_status: status === 'inactive' ? 'inactive' : 'active',
+    product_category_id: normalizedCategory,
+    product_subcategory_id: normalizedSubcategory,
     productName: normalizedProductName,
     description: String(description || '').trim(),
     images: normalizeImages(images || imageUrls),

@@ -16,8 +16,8 @@ const fallbackAvatar = "https://images.unsplash.com/photo-1472099645785-5658abf4
 
 export function IndividualServiceProviderSidebar({ provider }: IndividualServiceProviderSidebarProps) {
   const [showPolicies, setShowPolicies] = useState(false);
-  const logoImage = provider.media?.logoImage || fallbackLogo;
-  const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar || provider.ownerPhotoUrl;
+  const logoImage = provider.provider_logo_url || fallbackLogo;
+  const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar || "";
 
   const socialLinks = [
     { key: "website", icon: "fa-chrome", href: provider.social?.website, label: "Website" },
@@ -33,11 +33,11 @@ export function IndividualServiceProviderSidebar({ provider }: IndividualService
         <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           <div className="flex items-start gap-2.5">
             <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-              <Image src={logoImage} alt={provider.name} fill className="object-cover" sizes="48px" unoptimized={logoImage.startsWith("http")} />
+              <Image src={logoImage} alt={provider.provider_name} fill className="object-cover" sizes="48px" unoptimized={logoImage.startsWith("http")} />
             </div>
             <div className="min-w-0">
-              <h3 className="truncate text-xs font-semibold text-slate-900">{provider.name}</h3>
-              <p className="line-clamp-1 text-xs text-slate-500">{provider.tagline || provider.description}</p>
+              <h3 className="truncate text-xs font-semibold text-slate-900">{provider.provider_name}</h3>
+              <p className="line-clamp-1 text-xs text-slate-500">{provider.tagline || provider.provider_description}</p>
             </div>
           </div>
         </section>
@@ -110,16 +110,16 @@ export function IndividualServiceProviderSidebar({ provider }: IndividualService
         <div className="mt-2.5 flex items-start gap-2.5">
           <div className="relative h-9 w-9 flex-shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
             {personalPhoto && personalPhoto !== provider.media?.logoImage ? (
-              <Image src={personalPhoto} alt={provider.provider?.fullName || provider.ownerName || provider.provider?.name || provider.name} fill className="object-cover" sizes="40px" unoptimized={personalPhoto.startsWith("http")} />
+              <Image src={personalPhoto} alt={provider.provider_name} fill className="object-cover" sizes="40px" unoptimized={personalPhoto.startsWith("http")} />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-slate-800 text-[11px] font-bold text-white">
-                {(provider.provider?.fullName || provider.ownerName || provider.provider?.name || provider.name).slice(0, 2).toUpperCase()}
+                {provider.provider_name.slice(0, 2).toUpperCase()}
               </div>
             )}
           </div>
           <div className="text-xs text-slate-600">
-            <p className="font-medium text-slate-800 text-[11px]">{provider.provider?.fullName || provider.ownerName || provider.provider?.name || provider.name}</p>
-            <p>{provider.provider?.experienceYears ?? provider.stats?.yearsOfExperience ?? "N/A"}+ years of service delivery experience</p>
+            <p className="font-medium text-slate-800 text-[11px]">{provider.provider_name}</p>
+            <p>{provider.provider_experience ?? provider.provider?.experienceYears ?? "N/A"}+ years of service delivery experience</p>
           </div>
         </div>
       </section>

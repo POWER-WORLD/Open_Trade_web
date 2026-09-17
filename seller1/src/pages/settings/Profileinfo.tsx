@@ -274,11 +274,11 @@ const Profileinfo: React.FC = () => {
       const profile = response?.profile || {};
 
       const newFormData: ProfileFormData = {
-        fullName: profile.fullName || '',
-        userId: profile.userId || '',
-        profilePhoto: profile.profilePhoto || null,
-        emailAddress: profile.emailAddress || '',
-        phoneNumber: profile.phoneNumber || '',
+        fullName: profile.seller_full_name || '',
+        userId: profile.seller_id || profile.user_id || '',
+        profilePhoto: profile.seller_profile_image || null,
+        emailAddress: profile.seller_email || '',
+        phoneNumber: profile.seller_phone_number || '',
         dateOfBirth: profile.dateOfBirth || '',
         gender: profile.gender || '',
         nationality: profile.nationality || '',
@@ -336,12 +336,14 @@ const Profileinfo: React.FC = () => {
         method: 'PUT',
         token,
         body: {
+          seller_full_name: formData.fullName,
           fullName: formData.fullName,
+          seller_profile_image: formData.profilePhoto,
+          profilePhoto: formData.profilePhoto,
           dateOfBirth: formData.dateOfBirth,
           gender: formData.gender,
           nationality: formData.nationality,
-          alternateContactNumber: formData.alternateContactNumber,
-          profilePhoto: formData.profilePhoto
+          alternateContactNumber: formData.alternateContactNumber
         }
       });
       

@@ -13,6 +13,10 @@ import { prisma } from '../../config/db';
 type PublicBuyerUser = {
   user_id: string;
   buyer_id: string;
+  buyer_full_name: string;
+  buyer_email: string;
+  buyer_phone_number: string;
+  buyer_profile_image?: string | null;
   full_name: string;
   email: string;
   phone: string;
@@ -23,12 +27,20 @@ type PublicBuyerUser = {
 };
 
 function toPublicUser(user: BuyerUser): PublicBuyerUser {
+  const fullName = user.buyer_full_name || user.fullName;
+  const email = user.buyer_email || user.email;
+  const phone = user.buyer_phone_number || user.phone;
+
   return {
     user_id: user.userId,
     buyer_id: user.buyerId,
-    full_name: user.fullName,
-    email: user.email,
-    phone: user.phone,
+    buyer_full_name: fullName,
+    buyer_email: email,
+    buyer_phone_number: phone,
+    buyer_profile_image: user.buyer_profile_image || null,
+    full_name: fullName,
+    email,
+    phone,
     email_verified: user.emailVerified,
     phone_verified: user.phoneVerified,
     created_at: user.createdAt,

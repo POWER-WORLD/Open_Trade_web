@@ -60,29 +60,25 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const providerEntity = entity as ProviderExtras;
   const shopEntity = entity as ShopData;
 
-  const name = entity.name;
-  const initials = getInitials(name);
-  const tagline = isShop ? shopEntity.tagline : providerEntity.tagline || entity.description;
-  const description = entity.description;
-  const bannerImage = normalizeImageSource(isShop ? shopEntity.media.bannerImage : providerEntity.media.bannerImage) || fallbackBanner;
-  const logoImage = normalizeImageSource(isShop ? shopEntity.media.logoImage : providerEntity.media.logoImage);
-  const galleryImages = normalizeImageList(isShop ? shopEntity.media.gallery : providerEntity.media.gallery).slice(0, 8);
-  const rating = Number(isShop ? shopEntity.rating : providerEntity.rating ?? 0);
-  const reviewsCount = Number(isShop ? shopEntity.reviewsCount : providerEntity.reviewsCount ?? 0);
-  const socialCount = Number(isShop ? shopEntity.followersCount : providerEntity.bookingCount ?? 0);
+  const name = isShop ? shopEntity.shop_name : providerEntity.provider_name;
+  const initials = getInitials(name || (isShop ? "Shop" : "Provider"));
+  const tagline = isShop ? shopEntity.tagline : (providerEntity.tagline || providerEntity.provider_description);
+  const description = isShop ? shopEntity.shop_description : providerEntity.provider_description;
+  const bannerImage = normalizeImageSource(isShop ? shopEntity.shop_banner_url : providerEntity.provider_banner_url) || fallbackBanner;
+  const logoImage = normalizeImageSource(isShop ? shopEntity.shop_logo_url : providerEntity.provider_logo_url);
+  const galleryImages = normalizeImageList(isShop ? shopEntity.media?.gallery : providerEntity.media?.gallery).slice(0, 8);
+  const rating = Number(isShop ? shopEntity.rating : (providerEntity.provider_rating ?? 0));
+  const reviewsCount = Number(isShop ? shopEntity.reviewsCount : (providerEntity.reviewsCount ?? 0));
+  const socialCount = Number(isShop ? shopEntity.followersCount : (providerEntity.bookingCount ?? 0));
   const categories = isShop ? shopEntity.categories : providerEntity.categories;
-  const tags = isShop ? shopEntity.tags.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name);
-  const rawSellerName = isShop
-    ? (shopEntity.seller?.fullName || shopEntity.ownerName || (shopEntity.seller?.name !== name ? shopEntity.seller?.name : "") || shopEntity.seller?.name)
-    : (providerEntity.provider?.fullName || providerEntity.ownerName || (providerEntity.provider?.name !== name ? providerEntity.provider?.name : "") || providerEntity.provider?.name);
+  const tags = isShop ? shopEntity.tags?.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name);
+  const rawSellerName = isShop ? shopEntity.seller_full_name : providerEntity.provider_name;
   const ownerName = rawSellerName && rawSellerName.trim().length > 0
     ? rawSellerName.trim()
     : isShop ? "Shop Owner" : "Service Provider";
-  const ownerRole = isShop ? shopEntity.seller.role : providerEntity.provider?.role || providerEntity.categories[0] || "Professional Service";
+  const ownerRole = isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.categories?.[0] || "Professional Service");
   const rawOwnerAvatar = normalizeImageSource(
-    isShop
-      ? (shopEntity.seller?.profilePhotoUrl || shopEntity.seller?.avatar || shopEntity.ownerPhotoUrl)
-      : (providerEntity.provider?.profilePhotoUrl || providerEntity.provider?.avatar || providerEntity.ownerPhotoUrl)
+    isShop ? shopEntity.seller_profile_image : (providerEntity.provider_logo_url || "")
   );
   // Owner personal photo must be a personal photo, not the shop logo or cover banner
   const ownerAvatar = (rawOwnerAvatar && rawOwnerAvatar !== logoImage && rawOwnerAvatar !== bannerImage)
@@ -155,10 +151,10 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
       receiverId,
       contextType: isShop ? "shop" : "provider",
       contextId: entity.id,
-      contextTitle: name,
-      contextSubtitle: tagline || description,
-      contextImage: logoImage || bannerImage,
-      contextUrl: isShop ? `/shop/${shopEntity.slug}` : `/providers/${providerEntity.slug}`,
+      contextTitle: name || "",
+      contextSubtitle: tagline || description || "",
+      contextImage: logoImage || bannerImage || "",
+      contextUrl: isShop ? `/shop/${shopEntity.slug || ""}` : `/providers/${providerEntity.slug || ""}`,
     });
 
     router.push(`/messages?${params.toString()}`);

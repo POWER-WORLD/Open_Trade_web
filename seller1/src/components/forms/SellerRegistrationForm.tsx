@@ -31,13 +31,13 @@ interface CategoryOption {
 }
 
 interface RegistrationFormData {
-  fullName: string;
-  email: string;
-  phone?: string;
-  password: string;
+  seller_full_name: string;
+  seller_email: string;
+  seller_phone_number?: string;
+  seller_password: string;
   confirmPassword: string;
-  spaceName: string;
-  spaceType: 'goods' | 'services' | 'hybrid_seller';
+  shop_name: string;
+  shop_type: 'goods' | 'services' | 'hybrid_seller';
   categories: string[];
   subcategories: string[];
 }
@@ -94,8 +94,8 @@ const FAMOUS_EMAIL_DOMAINS = new Set([
 ]);
 
 const registrationSchema = z.object({
-  fullName: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z
+  seller_full_name: z.string().min(2, 'Name must be at least 2 characters'),
+  seller_email: z
     .string()
     .email('Invalid email address')
     .refine(
@@ -107,23 +107,23 @@ const registrationSchema = z.object({
         message: 'Only famous email providers (e.g. Gmail, Yahoo, Outlook) are allowed. Temporary domains are not permitted.'
       }
     ),
-  phone: z
+  seller_phone_number: z
     .string()
     .trim()
     .refine((value) => value === '' || value.length >= 10, 'Invalid phone number')
     .optional(),
-  password: z.string()
+  seller_password: z.string()
     .min(8, 'Password must be at least 8 characters')
     .regex(/[A-Z]/, 'Password must contain uppercase letter')
     .regex(/[a-z]/, 'Password must contain lowercase letter')
     .regex(/[0-9]/, 'Password must contain number')
     .regex(/[^A-Za-z0-9]/, 'Password must contain special character'),
   confirmPassword: z.string(),
-  spaceName: z.string().min(2, 'Space name is required'),
-  spaceType: z.enum(['goods', 'services', 'hybrid_seller'], { required_error: 'Please select space type' }),
+  shop_name: z.string().min(2, 'Shop name is required'),
+  shop_type: z.enum(['goods', 'services', 'hybrid_seller'], { required_error: 'Please select space type' }),
   categories: z.array(z.string()).min(1, 'Please select at least one category'),
   subcategories: z.array(z.string()).min(1, 'Please select at least one specialty')
-}).refine((data) => data.password === data.confirmPassword, {
+}).refine((data) => data.seller_password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ['confirmPassword']
 });
@@ -160,8 +160,8 @@ export const SellerRegistrationForm: React.FC = () => {
     register('subcategories');
   }, [register]);
 
-  const password = watch('password', '');
-  const spaceType = watch('spaceType') as 'goods' | 'services' | 'hybrid_seller' | undefined;
+  const password = watch('seller_password', '');
+  const spaceType = watch('shop_type') as 'goods' | 'services' | 'hybrid_seller' | undefined;
 
   const passwordStrength = useMemo((): PasswordStrength => {
     if (!password) return { strength: 0, label: '', color: '' };
@@ -218,11 +218,11 @@ export const SellerRegistrationForm: React.FC = () => {
     let fieldsToValidate: (keyof RegistrationFormData)[] = [];
 
     if (step === 1) {
-      fieldsToValidate = ['fullName', 'email', 'phone', 'password', 'confirmPassword'];
+      fieldsToValidate = ['seller_full_name', 'seller_email', 'seller_phone_number', 'seller_password', 'confirmPassword'];
     } else if (step === 2) {
-      fieldsToValidate = ['spaceName'];
+      fieldsToValidate = ['shop_name'];
     } else if (step === 3) {
-      fieldsToValidate = ['spaceType'];
+      fieldsToValidate = ['shop_type'];
       setSelectedCategories([]);
       setSelectedSpecialties([]);
       setValue('categories', []);
@@ -262,12 +262,12 @@ export const SellerRegistrationForm: React.FC = () => {
     setIsSubmitting(true);
     try {
       const response = await registerSeller({
-        fullName: data.fullName,
-        email: data.email,
-        phone: data.phone?.trim() || undefined,
-        password: data.password,
-        spaceName: data.spaceName,
-        spaceType: data.spaceType,
+        seller_full_name: data.seller_full_name,
+        seller_email: data.seller_email,
+        seller_phone_number: data.seller_phone_number?.trim() || undefined,
+        seller_password: data.seller_password,
+        shop_name: data.shop_name,
+        shop_type: data.shop_type,
         categories: selectedCategories,
         subcategories: selectedSpecialties
       });
@@ -279,8 +279,8 @@ export const SellerRegistrationForm: React.FC = () => {
 
       navigate('/seller/verify', {
         state: {
-          email: data.email,
-          phone: data.phone
+          email: data.seller_email,
+          phone: data.seller_phone_number
         }
       });
     } catch (error) {
@@ -321,9 +321,9 @@ export const SellerRegistrationForm: React.FC = () => {
           <FormInput
             label="Full Name"
             icon={User}
-            {...register('fullName')}
+            {...register('seller_full_name')}
             autoComplete="name"
-            error={errors.fullName?.message}
+            error={errors.seller_full_name?.message}
             placeholder="John Doe"
           />
 
@@ -331,9 +331,9 @@ export const SellerRegistrationForm: React.FC = () => {
             label="Email Address"
             type="email"
             icon={Mail}
-            {...register('email')}
+            {...register('seller_email')}
             autoComplete="email"
-            error={errors.email?.message}
+            error={errors.seller_email?.message}
             placeholder="john@example.com"
           />
 
@@ -341,9 +341,9 @@ export const SellerRegistrationForm: React.FC = () => {
             label="Phone Number (Optional)"
             type="tel"
             icon={Phone}
-            {...register('phone')}
+            {...register('seller_phone_number')}
             autoComplete="tel"
-            error={errors.phone?.message}
+            error={errors.seller_phone_number?.message}
             placeholder="+1234567890"
           />
 
@@ -351,9 +351,9 @@ export const SellerRegistrationForm: React.FC = () => {
             label="Password"
             type="password"
             icon={Lock}
-            {...register('password')}
+            {...register('seller_password')}
             autoComplete="new-password"
-            error={errors.password?.message}
+            error={errors.seller_password?.message}
             placeholder="••••••••"
           />
 
@@ -390,8 +390,8 @@ export const SellerRegistrationForm: React.FC = () => {
           <FormInput
             label="Space Name"
             icon={Store}
-            {...register('spaceName')}
-            error={errors.spaceName?.message}
+            {...register('shop_name')}
+            error={errors.shop_name?.message}
             placeholder="My Business Name"
           />
 
@@ -412,7 +412,7 @@ export const SellerRegistrationForm: React.FC = () => {
               <label key={option.value} className="flex items-center p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-400 transition-colors">
                 <input
                   type="radio"
-                  {...register('spaceType')}
+                  {...register('shop_type')}
                   value={option.value}
                   className="w-4 h-4 text-blue-600"
                 />
@@ -426,8 +426,8 @@ export const SellerRegistrationForm: React.FC = () => {
             ))}
           </div>
 
-          {errors.spaceType && (
-            <p className="text-sm text-red-600">{errors.spaceType.message}</p>
+          {errors.shop_type && (
+            <p className="text-sm text-red-600">{errors.shop_type.message}</p>
           )}
         </div>
       )}

@@ -121,9 +121,13 @@ export const authRepository = {
       data: {
         userId: input.userId,
         buyerId: input.buyerId,
+        buyer_full_name: input.fullName,
         fullName: input.fullName,
+        buyer_email: input.email.toLowerCase(),
         email: input.email.toLowerCase(),
+        buyer_phone_number: input.phone,
         phone: input.phone,
+        buyer_password_hash: input.passwordHash,
         password: input.passwordHash,
         emailVerified: false,
         phoneVerified: false,
@@ -137,8 +141,11 @@ export const authRepository = {
         userId,
       },
       data: {
+        buyer_full_name: input.fullName,
         fullName: input.fullName,
+        buyer_email: input.email.toLowerCase(),
         email: input.email.toLowerCase(),
+        buyer_phone_number: input.phone,
         phone: input.phone,
       },
     });
@@ -153,8 +160,11 @@ export const authRepository = {
         buyerId,
       },
       data: {
+        buyer_full_name: input.fullName,
         fullName: input.fullName,
+        buyer_email: input.email.toLowerCase(),
         email: input.email.toLowerCase(),
+        buyer_phone_number: input.phone,
         phone: input.phone,
       },
     });
@@ -166,6 +176,7 @@ export const authRepository = {
         userId,
       },
       data: {
+        buyer_password_hash: passwordHash,
         password: passwordHash,
       },
     });
@@ -177,6 +188,7 @@ export const authRepository = {
         buyerId,
       },
       data: {
+        buyer_password_hash: passwordHash,
         password: passwordHash,
       },
     });

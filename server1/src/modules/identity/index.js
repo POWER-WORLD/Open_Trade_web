@@ -1,4 +1,3 @@
-import { mapSellerPayload } from '../../shared/utils/mappers.js';
 import { createSellerId, createShopId, createUserId } from '../../shared/utils/idGenerator.js';
 import { SELLER_CATEGORY_SET, SELLER_SUBCATEGORY_SET } from '../catalog/entities/sellerTaxonomy.js';
 import { OtpCode } from './entities/OtpCodeEntity.js';
@@ -21,7 +20,6 @@ const authService = new AuthService({
   tokenService,
   emailService,
   idGenerator: { createUserId, createSellerId, createShopId },
-  mappers: { mapSellerPayload },
   sellerCategorySet: SELLER_CATEGORY_SET,
   sellerSubcategorySet: SELLER_SUBCATEGORY_SET
 });

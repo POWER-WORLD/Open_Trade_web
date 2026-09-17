@@ -1,8 +1,7 @@
 import { pgPool } from '../../../config/postgres.js';
 import {
   SellerShop,
-  normalizeShopTaxonomyFields,
-  toLegacyShopRow
+  normalizeShopTaxonomyFields
 } from '../../account/entities/SellerShopEntity.js';
 
 export class IdentityRepository {
@@ -74,21 +73,52 @@ export class IdentityRepository {
 
   async createSellerUser(userData) {
     const {
-      userId,
-      sellerId,
-      fullName,
-      email,
-      phone,
-      passwordHash,
-      emailVerified = false,
-      phoneVerified = false
+      user_id,
+      userId = user_id,
+      seller_id,
+      sellerId = seller_id || userId,
+      seller_full_name,
+      fullName = seller_full_name,
+      seller_email,
+      email = seller_email,
+      seller_phone_number,
+      phone = seller_phone_number,
+      seller_password_hash,
+      passwordHash = seller_password_hash,
+      email_verified,
+      emailVerified = email_verified ?? false,
+      phone_verified,
+      phoneVerified = phone_verified ?? false
     } = userData;
 
+    const resolvedUserId = user_id || userId;
+    const resolvedSellerId = seller_id || sellerId || resolvedUserId;
+    const resolvedFullName = seller_full_name || fullName;
+    const resolvedEmail = seller_email || email;
+    const resolvedPhone = seller_phone_number || phone;
+    const resolvedPasswordHash = seller_password_hash || passwordHash;
+    const resolvedEmailVerified = email_verified !== undefined ? email_verified : emailVerified;
+    const resolvedPhoneVerified = phone_verified !== undefined ? phone_verified : phoneVerified;
+
     const { rows } = await pgPool.query(
-      `INSERT INTO seller_users (user_id, seller_id, full_name, email, phone, password_hash, email_verified, phone_verified)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      `INSERT INTO seller_users (
+         user_id, seller_id, seller_full_name, full_name,
+         seller_email, email, seller_phone_number, phone,
+         seller_password_hash, password_hash, email_verified, phone_verified,
+         seller_account_status, seller_verification_status
+       )
+       VALUES ($1, $2, $3, $3, $4, $4, $5, $5, $6, $6, $7, $8, 'active', 'unverified')
        RETURNING *`,
-      [userId, sellerId || userId, fullName, email, phone, passwordHash, emailVerified, phoneVerified]
+      [
+        resolvedUserId,
+        resolvedSellerId,
+        resolvedFullName,
+        resolvedEmail,
+        resolvedPhone,
+        resolvedPasswordHash,
+        resolvedEmailVerified,
+        resolvedPhoneVerified
+      ]
     );
 
     return rows[0];
@@ -96,45 +126,68 @@ export class IdentityRepository {
 
   async createSellerShop(shopData) {
     const {
-      shopId,
-      userId,
-      sellerId,
-      spaceName,
-      spaceType,
+      shop_id,
+      shopId = shop_id,
+      user_id,
+      userId = user_id,
+      seller_id,
+      sellerId = seller_id,
+      shop_name,
+      spaceName = shop_name,
+      shop_type,
+      spaceType = shop_type,
       categories,
       subcategories,
-      businessEmail,
-      businessPhone
+      business_email,
+      businessEmail = business_email,
+      business_phone,
+      businessPhone = business_phone
     } = shopData;
 
-    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, sellerId || userId);
+    const resolvedShopId = shop_id || shopId;
+    const resolvedUserId = user_id || userId;
+    const resolvedSellerId = await this.resolveSellerIdByUserId(resolvedUserId, seller_id || sellerId || resolvedUserId);
+    const resolvedShopName = shop_name || spaceName;
+    const resolvedShopType = shop_type || spaceType;
     const taxonomy = normalizeShopTaxonomyFields({ categories, subcategories });
 
     const createdShop = await SellerShop.findOneAndUpdate(
-      { sellerId: resolvedSellerId },
+      { $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }] },
       {
         $set: {
+          // Canonical fields
+          shop_id: resolvedShopId,
+          seller_id: resolvedSellerId,
+          shop_name: resolvedShopName,
+          shop_type: resolvedShopType,
+          shop_status: 'active',
+          shop_visibility: 'public',
+          business_email: business_email || businessEmail || null,
+          business_phone: business_phone || businessPhone || null,
+          // Legacy fields for compat
           sellerId: resolvedSellerId,
-          shopId,
-          spaceName,
-          spaceType,
+          shopId: resolvedShopId,
+          spaceName: resolvedShopName,
+          spaceType: resolvedShopType,
           categories: taxonomy.categories,
           subcategories: taxonomy.subcategories,
-          businessEmail: businessEmail || null,
-          businessPhone: businessPhone || null
+          businessEmail: business_email || businessEmail || null,
+          businessPhone: business_phone || businessPhone || null
         }
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
-    return toLegacyShopRow(createdShop);
+    return createdShop?.toObject ? createdShop.toObject() : createdShop;
   }
 
   async findShopByUserId(userId, sellerId = userId) {
     const resolvedSellerId = await this.resolveSellerIdByUserId(userId, sellerId || userId);
-    const shopFromMongo = await SellerShop.findOne({ sellerId: resolvedSellerId }).lean();
+    const shopFromMongo = await SellerShop.findOne({
+      $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }]
+    }).lean();
     if (shopFromMongo) {
-      return toLegacyShopRow(shopFromMongo);
+      return shopFromMongo;
     }
 
     return null;

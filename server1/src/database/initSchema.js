@@ -83,6 +83,52 @@ BEGIN
     ALTER TABLE seller_users ADD COLUMN personal_address JSONB NOT NULL DEFAULT '{}'::jsonb;
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_full_name') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_full_name VARCHAR(180);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_email') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_email VARCHAR(180);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_phone_number') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_phone_number VARCHAR(30);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_password_hash') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_password_hash TEXT;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_profile_image') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_profile_image TEXT;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_account_status') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_account_status VARCHAR(50) DEFAULT 'active';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_verification_status') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_verification_status VARCHAR(50) DEFAULT 'unverified';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_created_at') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_created_at TIMESTAMPTZ DEFAULT NOW();
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_updated_at') THEN
+    ALTER TABLE seller_users ADD COLUMN seller_updated_at TIMESTAMPTZ DEFAULT NOW();
+  END IF;
+
+  UPDATE seller_users SET
+    seller_id = COALESCE(seller_id, user_id),
+    seller_full_name = COALESCE(seller_full_name, full_name),
+    seller_email = COALESCE(seller_email, email),
+    seller_phone_number = COALESCE(seller_phone_number, phone),
+    seller_password_hash = COALESCE(seller_password_hash, password_hash),
+    seller_profile_image = COALESCE(seller_profile_image, profile_photo_url),
+    seller_created_at = COALESCE(seller_created_at, created_at),
+    seller_updated_at = COALESCE(seller_updated_at, updated_at);
+
   ALTER TABLE seller_users DROP CONSTRAINT IF EXISTS chk_seller_users_social_media_links_array;
   ALTER TABLE seller_users ADD CONSTRAINT chk_seller_users_social_media_links_array CHECK (jsonb_typeof(social_media_links) = 'array');
 
