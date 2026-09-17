@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import { isPostgresConnected } from '../config/postgres.js';
 
 const router = Router();
 
@@ -26,9 +27,8 @@ router.get('/health', (req, res) => {
         database: 'opentrade_seller_db',
       },
       seller_neon_postgres: {
-        // Seller Neon is connected via pg pool — report based on initialization flag
-        status: 'connected',
-        healthy: true,
+        status: isPostgresConnected() ? 'connected' : 'disconnected',
+        healthy: isPostgresConnected(),
         note: 'Pool-based; check logs for query-level errors',
       },
     },

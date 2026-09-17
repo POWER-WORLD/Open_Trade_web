@@ -12,6 +12,7 @@ const connectionString = databaseConfig.postgres.url || '';
 
 export const pgPool = new Pool({
   connectionString,
+  ssl: { rejectUnauthorized: true },
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
   max: 10,
