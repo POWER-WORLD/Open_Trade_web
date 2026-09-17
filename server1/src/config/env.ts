@@ -81,8 +81,12 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-
-  throw new Error('Invalid environment variables. Seller backend cannot start.');
+  const issues = parsed.error.issues
+    .map((i) => `  • ${i.path.join('.')}: ${i.message}`)
+    .join('\n');
+  const message = `[env] Invalid environment variables:\n${issues}`;
+  console.error(message);
+  throw new Error(message);
 }
 
 export const rawEnv = parsed.data;
