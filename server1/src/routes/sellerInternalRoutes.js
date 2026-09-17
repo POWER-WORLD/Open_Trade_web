@@ -108,7 +108,7 @@ router.get('/marketplace/export', async (req, res, next) => {
 router.get('/sellers', async (req, res, next) => {
   try {
     const users = await queryPgWithTimeout(
-      `SELECT user_id AS "userId", seller_id AS "sellerId", full_name AS "fullName", email, phone, status, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users ORDER BY created_at DESC LIMIT 200`
+      `SELECT user_id AS "userId", user_id, seller_id AS "sellerId", seller_id, full_name AS "fullName", full_name, email, phone, status, profile_photo_url AS "profilePhotoUrl", profile_photo_url, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users ORDER BY created_at DESC LIMIT 200`
     );
     const shops = await SellerShop.find({}).lean().exec();
     res.json({
@@ -130,7 +130,7 @@ router.get('/shops', async (req, res, next) => {
     const products = await Product.find({}).lean().exec();
     const services = await Service.find({}).lean().exec();
     const users = await queryPgWithTimeout(
-      `SELECT user_id AS "userId", seller_id AS "sellerId", full_name AS "fullName", email, phone, status, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users`
+      `SELECT user_id AS "userId", user_id, seller_id AS "sellerId", seller_id, full_name AS "fullName", full_name, email, phone, status, profile_photo_url AS "profilePhotoUrl", profile_photo_url, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users`
     );
     res.json({
       status: 'success',

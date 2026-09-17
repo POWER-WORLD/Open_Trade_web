@@ -140,6 +140,11 @@ const sellerShopSchema = new mongoose.Schema(
       type: String,
       default: null
     },
+    ownerName: {
+      type: String,
+      default: null,
+      trim: true
+    },
     shopImages: {
       type: [String],
       default: []
@@ -223,6 +228,7 @@ export const toLegacyShopRow = (shopLike) => {
     shop_logo_url: source.shopLogoUrl ?? source.shop_logo_url ?? null,
     cover_banner_image_url: source.coverBannerImageUrl ?? source.cover_banner_image_url ?? null,
     owner_photo_url: source.ownerPhotoUrl ?? source.owner_photo_url ?? null,
+    owner_name: source.ownerName ?? source.owner_name ?? null,
     shop_images: toUniqueStringArray(source.shopImages ?? source.shop_images),
     shop_description: source.shopDescription ?? source.shop_description ?? null,
     established_year: source.establishedYear ?? source.established_year ?? null,

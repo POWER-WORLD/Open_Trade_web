@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { prisma } from '../../config/db';
 import { connectMongoWithRetry } from '../../config/db';
 import { logger } from '../../config/logger';
+import { urlsConfig } from '../../config/urls.config';
+import { authConfig } from '../../config/auth.config';
 import {
   mapProductToMarketplace,
   mapServiceToMarketplace,
@@ -322,6 +324,35 @@ async function waitForMongo(maxWaitMs = 5000): Promise<typeof mongoose.connectio
   return null;
 }
 
+async function fetchSellerUsersMap(): Promise<Map<string, any>> {
+  const sellerMap = new Map<string, any>();
+  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
+  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(`${sellerBackendUrl}/api/internal/sellers`, {
+      headers: { 'x-internal-service-key': internalKey },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (res.ok) {
+      const data: any = await res.json();
+      const sellers = data?.data?.sellers || [];
+      for (const s of sellers) {
+        if (s.sellerId) sellerMap.set(String(s.sellerId).toLowerCase(), s);
+        if (s.seller_id) sellerMap.set(String(s.seller_id).toLowerCase(), s);
+        if (s.userId) sellerMap.set(String(s.userId).toLowerCase(), s);
+        if (s.user_id) sellerMap.set(String(s.user_id).toLowerCase(), s);
+      }
+    }
+  } catch {
+    // Non-blocking: will fall back cleanly to MongoDB shopDoc.ownerName / shopDoc.ownerPhotoUrl
+  }
+  return sellerMap;
+}
+
 async function getOrFetchCatalog(): Promise<CatalogCache> {
   const now = Date.now();
   if (catalogCache && now - catalogCache.timestamp < CACHE_TTL_MS) {
@@ -353,15 +384,16 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       status: { $in: ['active', 'published', 'approved'] },
     };
 
-    const [shops, products, inventories, services, policies] = await Promise.all([
+    const [shops, products, inventories, services, policies, sellerMap] = await Promise.all([
       db.collection('shops').find(activeStatusFilter).toArray(),
       db.collection('products').find(activeStatusFilter).toArray(),
       db.collection('price_inventory_management').find({}).toArray(),
       db.collection('services').find(activeStatusFilter).toArray(),
       db.collection('price_policies_management').find({}).toArray(),
+      fetchSellerUsersMap(),
     ]);
 
-    logger.info(`[Marketplace] Raw catalog fetched — shops: ${shops.length}, products: ${products.length}, services: ${services.length}`);
+    logger.info(`[Marketplace] Raw catalog fetched — shops: ${shops.length}, products: ${products.length}, services: ${services.length}, seller users mapped: ${sellerMap.size}`);
 
     const mappedShops: ShopData[] = [];
     const mappedProviders: ServiceProviderData[] = [];
@@ -382,9 +414,15 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         logger.warn(`[Marketplace] Shop ${shop.shopId} skipped — unrecognized spaceType: "${shop.spaceType}". Expected: goods | services | hybrid | hybrid_seller.`);
       }
 
+      const sellerUser =
+        (shop.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
+        (shop.sellerUserId && sellerMap.get(String(shop.sellerUserId).toLowerCase())) ||
+        (shop.userId && sellerMap.get(String(shop.userId).toLowerCase())) ||
+        null;
+
       if (isGoods) {
         const revSummary = await getReviewsSummary('shop', shop.shopId);
-        const { dto, isValid, errors } = mapShopToMarketplace(shop, null, productsCount, revSummary);
+        const { dto, isValid, errors } = mapShopToMarketplace(shop, sellerUser, productsCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
         } else if (!isValid) {
@@ -394,7 +432,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
 
       if (isServices) {
         const revSummary = await getReviewsSummary('provider', shop.shopId);
-        const { dto, isValid, errors } = mapProviderToMarketplace(shop, null, servicesCount, revSummary);
+        const { dto, isValid, errors } = mapProviderToMarketplace(shop, sellerUser, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
         } else if (!isValid) {
@@ -411,8 +449,12 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       }
       const inv = inventories.find((i: any) => i.productId === prod.product_id) || null;
       const shop = shops.find((s: any) => s.shopId === prod.shopId) || null;
+      const prodSellerUser =
+        (prod.sellerId && sellerMap.get(String(prod.sellerId).toLowerCase())) ||
+        (shop?.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
+        null;
       const revSummary = await getReviewsSummary('product', prod.product_id);
-      const { dto, isValid, errors } = mapProductToMarketplace(prod, inv, shop, revSummary, null);
+      const { dto, isValid, errors } = mapProductToMarketplace(prod, inv, shop, revSummary, prodSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedProducts.push(dto as any);
       } else if (!isValid) {
@@ -428,8 +470,12 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       }
       const policy = policies.find((p: any) => p.serviceId === serv.service_id) || null;
       const shop = shops.find((s: any) => s.shopId === serv.shopId) || null;
+      const servSellerUser =
+        (serv.sellerId && sellerMap.get(String(serv.sellerId).toLowerCase())) ||
+        (shop?.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
+        null;
       const revSummary = await getReviewsSummary('service', serv.service_id);
-      const { dto, isValid, errors } = mapServiceToMarketplace(serv, policy, shop, revSummary, null);
+      const { dto, isValid, errors } = mapServiceToMarketplace(serv, policy, shop, revSummary, servSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedServices.push(dto as any);
       } else if (!isValid) {

@@ -72,12 +72,17 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const socialCount = Number(isShop ? shopEntity.followersCount : providerEntity.bookingCount ?? 0);
   const categories = isShop ? shopEntity.categories : providerEntity.categories;
   const tags = isShop ? shopEntity.tags.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name);
-  const ownerName = isShop ? shopEntity.seller.name : providerEntity.provider?.name || "Verified Provider";
+  const rawSellerName = isShop
+    ? (shopEntity.seller?.fullName || shopEntity.ownerName || (shopEntity.seller?.name !== name ? shopEntity.seller?.name : "") || shopEntity.seller?.name)
+    : (providerEntity.provider?.fullName || providerEntity.ownerName || (providerEntity.provider?.name !== name ? providerEntity.provider?.name : "") || providerEntity.provider?.name);
+  const ownerName = rawSellerName && rawSellerName.trim().length > 0
+    ? rawSellerName.trim()
+    : isShop ? "Shop Owner" : "Service Provider";
   const ownerRole = isShop ? shopEntity.seller.role : providerEntity.provider?.role || providerEntity.categories[0] || "Professional Service";
   const rawOwnerAvatar = normalizeImageSource(
     isShop
-      ? (shopEntity.seller?.profilePhotoUrl || shopEntity.seller?.avatar)
-      : (providerEntity.provider?.profilePhotoUrl || providerEntity.provider?.avatar)
+      ? (shopEntity.seller?.profilePhotoUrl || shopEntity.seller?.avatar || shopEntity.ownerPhotoUrl)
+      : (providerEntity.provider?.profilePhotoUrl || providerEntity.provider?.avatar || providerEntity.ownerPhotoUrl)
   );
   // Owner personal photo must be a personal photo, not the shop logo or cover banner
   const ownerAvatar = (rawOwnerAvatar && rawOwnerAvatar !== logoImage && rawOwnerAvatar !== bannerImage)

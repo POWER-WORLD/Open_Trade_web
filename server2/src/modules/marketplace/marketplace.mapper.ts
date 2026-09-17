@@ -565,7 +565,23 @@ export function mapShopToMarketplace(
   const gallery = asImageArray(shopDoc.shopImages);
   const ownerPersonalPhoto = asString(
     sellerUser?.profile_photo_url,
-    asString(sellerUser?.profilePhotoUrl, asString(shopDoc.ownerPhotoUrl, ''))
+    asString(
+      sellerUser?.profilePhotoUrl,
+      asString(
+        shopDoc.ownerPhotoUrl,
+        asString(shopDoc.owner_photo_url, asString(shopDoc.profilePhotoUrl, asString(shopDoc.ownerPhoto, '')))
+      )
+    )
+  );
+  const ownerFullName = asString(
+    sellerUser?.full_name,
+    asString(
+      sellerUser?.fullName,
+      asString(
+        shopDoc.ownerName,
+        asString(shopDoc.owner_name, asString(shopDoc.sellerName, asString(shopDoc.sellerFullName, '')))
+      )
+    )
   );
 
   const establishedYearValue = Math.trunc(asNumber(shopDoc.establishedYear, 2021));
@@ -620,11 +636,14 @@ export function mapShopToMarketplace(
     seller: {
       avatar: ownerPersonalPhoto,
       profilePhotoUrl: ownerPersonalPhoto,
-      name: asString(sellerUser?.full_name, asString(sellerUser?.fullName, spaceName)),
+      name: ownerFullName || 'Store Owner',
+      fullName: ownerFullName,
       role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
       experienceYears: Math.max(1, yearsInBusiness),
       userId: sellerUserId,
     },
+    ownerName: ownerFullName,
+    ownerPhotoUrl: ownerPersonalPhoto,
     stats: {
       productsCount,
       yearsInBusiness,
@@ -719,7 +738,23 @@ export function mapProviderToMarketplace(
   const gallery = asImageArray(shopDoc.shopImages);
   const ownerPersonalPhoto = asString(
     sellerUser?.profile_photo_url,
-    asString(sellerUser?.profilePhotoUrl, asString(shopDoc.ownerPhotoUrl, ''))
+    asString(
+      sellerUser?.profilePhotoUrl,
+      asString(
+        shopDoc.ownerPhotoUrl,
+        asString(shopDoc.owner_photo_url, asString(shopDoc.profilePhotoUrl, asString(shopDoc.ownerPhoto, '')))
+      )
+    )
+  );
+  const ownerFullName = asString(
+    sellerUser?.full_name,
+    asString(
+      sellerUser?.fullName,
+      asString(
+        shopDoc.ownerName,
+        asString(shopDoc.owner_name, asString(shopDoc.sellerName, asString(shopDoc.sellerFullName, '')))
+      )
+    )
   );
 
   const establishedYearValue = Math.trunc(asNumber(shopDoc.establishedYear, 2021));
@@ -773,11 +808,14 @@ export function mapProviderToMarketplace(
     provider: {
       avatar: ownerPersonalPhoto,
       profilePhotoUrl: ownerPersonalPhoto,
-      name: asString(sellerUser?.full_name, asString(sellerUser?.fullName, spaceName)),
+      name: ownerFullName || 'Service Provider',
+      fullName: ownerFullName,
       role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_provider' : 'service_provider',
       experienceYears: yearsInBusiness,
       userId: sellerUserId,
     },
+    ownerName: ownerFullName,
+    ownerPhotoUrl: ownerPersonalPhoto,
     stats: {
       servicesCount,
       yearsOfExperience: yearsInBusiness,

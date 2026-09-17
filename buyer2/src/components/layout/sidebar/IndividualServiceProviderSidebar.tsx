@@ -17,7 +17,7 @@ const fallbackAvatar = "https://images.unsplash.com/photo-1472099645785-5658abf4
 export function IndividualServiceProviderSidebar({ provider }: IndividualServiceProviderSidebarProps) {
   const [showPolicies, setShowPolicies] = useState(false);
   const logoImage = provider.media?.logoImage || fallbackLogo;
-  const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar;
+  const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar || provider.ownerPhotoUrl;
 
   const socialLinks = [
     { key: "website", icon: "fa-chrome", href: provider.social?.website, label: "Website" },
@@ -110,15 +110,15 @@ export function IndividualServiceProviderSidebar({ provider }: IndividualService
         <div className="mt-2.5 flex items-start gap-2.5">
           <div className="relative h-9 w-9 flex-shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
             {personalPhoto && personalPhoto !== provider.media?.logoImage ? (
-              <Image src={personalPhoto} alt={provider.provider?.name || provider.name} fill className="object-cover" sizes="40px" unoptimized={personalPhoto.startsWith("http")} />
+              <Image src={personalPhoto} alt={provider.provider?.fullName || provider.ownerName || provider.provider?.name || provider.name} fill className="object-cover" sizes="40px" unoptimized={personalPhoto.startsWith("http")} />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-slate-800 text-[11px] font-bold text-white">
-                {(provider.provider?.name || provider.name).slice(0, 2).toUpperCase()}
+                {(provider.provider?.fullName || provider.ownerName || provider.provider?.name || provider.name).slice(0, 2).toUpperCase()}
               </div>
             )}
           </div>
           <div className="text-xs text-slate-600">
-            <p className="font-medium text-slate-800 text-[11px]">{provider.provider?.name || provider.name}</p>
+            <p className="font-medium text-slate-800 text-[11px]">{provider.provider?.fullName || provider.ownerName || provider.provider?.name || provider.name}</p>
             <p>{provider.provider?.experienceYears ?? provider.stats?.yearsOfExperience ?? "N/A"}+ years of service delivery experience</p>
           </div>
         </div>

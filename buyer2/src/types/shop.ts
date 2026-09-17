@@ -7,6 +7,9 @@ export type ShopSeller = {
   avatar: string;
   profilePhotoUrl?: string;
   name: string;
+  fullName?: string;
+  ownerName?: string;
+  ownerPhotoUrl?: string;
   role: string;
   experienceYears: number;
   userId?: string;
@@ -89,4 +92,6 @@ export type ShopData = {
   updatedAt: string;
   sellerId?: string;
   sellerUserId?: string;
+  ownerName?: string;
+  ownerPhotoUrl?: string;
 };

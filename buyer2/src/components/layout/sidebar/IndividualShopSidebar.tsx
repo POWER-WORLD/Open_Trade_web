@@ -102,24 +102,32 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
         </section>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Seller Expertise</h4>
-        <div className="mt-2.5 flex items-start gap-2.5">
-          <div className="relative h-9 w-9 flex-shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-            {shop.seller.avatar && shop.seller.avatar !== shop.media.logoImage && shop.seller.avatar !== logoFallback ? (
-              <Image src={shop.seller.profilePhotoUrl || shop.seller.avatar} alt={shop.seller.name} fill className="object-cover" sizes="40px" unoptimized />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-slate-800 text-[11px] font-bold text-white">
-                {shop.seller.name.slice(0, 2).toUpperCase()}
+      {(() => {
+        const sellerFullName = shop.seller.fullName || shop.ownerName || shop.seller.name || "Store Owner";
+        const sellerAvatar = shop.seller.profilePhotoUrl || shop.seller.avatar || shop.ownerPhotoUrl || "";
+        const hasValidAvatar = Boolean(sellerAvatar && sellerAvatar !== shop.media.logoImage && sellerAvatar !== logoFallback);
+
+        return (
+          <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Seller Expertise</h4>
+            <div className="mt-2.5 flex items-start gap-2.5">
+              <div className="relative h-9 w-9 flex-shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+                {hasValidAvatar ? (
+                  <Image src={sellerAvatar} alt={sellerFullName} fill className="object-cover" sizes="40px" unoptimized />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-slate-800 text-[11px] font-bold text-white">
+                    {sellerFullName.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <div className="text-xs text-slate-600">
-            <p className="font-medium text-slate-800 text-[11px]">{shop.seller.name}</p>
-            <p>{shop.seller.experienceYears}+ years in marketplace operations</p>
-          </div>
-        </div>
-      </section>
+              <div className="text-xs text-slate-600">
+                <p className="font-medium text-slate-800 text-[11px]">{sellerFullName}</p>
+                <p>{shop.seller.experienceYears}+ years in marketplace operations</p>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
     </aside>
   );
 }
