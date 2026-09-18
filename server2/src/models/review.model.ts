@@ -52,6 +52,30 @@ const reviewSchema = new Schema(
       type: [String],
       default: []
     },
+    // Canonical fields (SSOT)
+    review_rating: {
+      type: Number,
+      min: 1,
+      max: 5
+    },
+    review_title: {
+      type: String,
+      default: '',
+      maxlength: 300
+    },
+    review_description: {
+      type: String,
+      default: '',
+      maxlength: 4000
+    },
+    review_images: {
+      type: [String],
+      default: []
+    },
+    review_status: {
+      type: String,
+      default: 'published'
+    },
     is_deleted: {
       type: Boolean,
       default: false
@@ -71,6 +95,16 @@ const reviewSchema = new Schema(
     collection: 'reviews'
   }
 );
+
+reviewSchema.pre('save', function () {
+  const doc = this as any;
+  if (doc.rating && !doc.review_rating) doc.review_rating = doc.rating;
+  if (doc.review_rating && !doc.rating) doc.rating = doc.review_rating;
+  if (doc.comment && !doc.review_description) doc.review_description = doc.comment;
+  if (doc.review_description && !doc.comment) doc.comment = doc.review_description;
+  if (doc.images && !doc.review_images) doc.review_images = doc.images;
+  if (doc.review_images && !doc.images) doc.images = doc.review_images;
+});
 
 reviewSchema.index({ buyer_id: 1, target_id: 1 });
 reviewSchema.index({ target_id: 1, rating: 1, createdAt: -1 });

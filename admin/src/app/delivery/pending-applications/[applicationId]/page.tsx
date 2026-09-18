@@ -15,16 +15,23 @@ import { ToastProvider } from '../../../../components/ui/ToastProvider';
 import ConfirmDialog from '../../../../components/ui/ConfirmDialog';
 
 interface ApplicationDetail {
+  delivery_id?: string;
   applicationId: string;
+  delivery_full_name?: string;
   fullName: string;
+  delivery_email?: string;
   email: string;
+  delivery_phone_number?: string;
   phone: string;
   address: string;
   city: string;
   state: string;
   country: string;
+  address_pin_code?: string;
   pincode: string;
+  delivery_vehicle_type?: string;
   vehicleType: string;
+  delivery_vehicle_number?: string;
   vehicleNumber: string;
   vehicleModel?: string;
   previousDeliveryExperience: string;
@@ -267,7 +274,7 @@ export default function ApplicationDetailPage({
           </Link>
           <div>
             <h1 className="text-3xl font-bold text-slate-100">Application Review</h1>
-            <p className="text-slate-400 mt-1">ID: {application.applicationId}</p>
+            <p className="text-slate-400 mt-1">ID: {application.delivery_id || application.applicationId}</p>
           </div>
         </div>
 
@@ -283,20 +290,20 @@ export default function ApplicationDetailPage({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-slate-400 text-sm">Full Name</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.fullName || application.draft?.fullName}</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.delivery_full_name || application.fullName || application.draft?.delivery_full_name || application.draft?.fullName}</p>
                 </div>
                 <div>
                   <p className="text-slate-400 text-sm">Phone</p>
                   <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
                     <Phone className="w-4 h-4 text-slate-500" />
-                    {application.phone || application.draft?.phone}
+                    {application.delivery_phone_number || application.phone || application.draft?.delivery_phone_number || application.draft?.phone}
                   </p>
                 </div>
                 <div className="col-span-2">
                   <p className="text-slate-400 text-sm">Email</p>
                   <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
                     <Mail className="w-4 h-4 text-slate-500" />
-                    {application.email || application.draft?.email}
+                    {application.delivery_email || application.email || application.draft?.delivery_email || application.draft?.email}
                   </p>
                 </div>
                 <div className="col-span-2">
@@ -327,7 +334,7 @@ export default function ApplicationDetailPage({
                 </div>
                 <div>
                   <p className="text-slate-400 text-sm">Pincode</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.pincode || application.draft?.pincode}</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.address_pin_code || application.pincode || (application.draft as any)?.address_pin_code || application.draft?.pincode}</p>
                 </div>
               </div>
             </div>
@@ -341,11 +348,11 @@ export default function ApplicationDetailPage({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-slate-400 text-sm">Vehicle Type</p>
-                  <p className="text-slate-100 font-medium mt-1 capitalize">{application.vehicleType || application.draft?.vehicleType}</p>
+                  <p className="text-slate-100 font-medium mt-1 capitalize">{application.delivery_vehicle_type || application.vehicleType || application.draft?.delivery_vehicle_type || application.draft?.vehicleType}</p>
                 </div>
                 <div>
                   <p className="text-slate-400 text-sm">Vehicle Number</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.vehicleNumber || application.draft?.vehicleNumber}</p>
+                  <p className="text-slate-100 font-medium mt-1">{application.delivery_vehicle_number || application.vehicleNumber || application.draft?.delivery_vehicle_number || application.draft?.vehicleNumber}</p>
                 </div>
                 {(application.vehicleModel || application.draft?.vehicleModel) && (
                   <div className="col-span-2">

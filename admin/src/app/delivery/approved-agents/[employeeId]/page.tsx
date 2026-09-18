@@ -41,15 +41,21 @@ interface ApiResponse<T> {
 
 interface DeliveryWorkerDetail {
   _id: string;
+  delivery_id?: string;
   employeeId: string;
+  delivery_full_name?: string;
   fullName: string;
+  delivery_email?: string;
   email: string;
+  delivery_phone_number?: string;
   phone: string;
   city: string;
   state: string;
   address?: string;
   profileImage?: string;
+  delivery_vehicle_type?: string;
   vehicleType: string;
+  delivery_vehicle_number?: string;
   vehicleNumber?: string;
   vehicleModel?: string;
   deliveryType?: string;
@@ -57,6 +63,7 @@ interface DeliveryWorkerDetail {
   shiftInfo?: string | Record<string, unknown> | null;
   currentWorkload?: number;
   assignedRegions: string[];
+  delivery_status?: string;
   status: string;
   completedDeliveries: number;
   failedDeliveries: number;
@@ -154,14 +161,14 @@ interface DeliveryNotification {
 }
 
 interface ProfileFormState {
-  fullName: string;
-  email: string;
-  phone: string;
+  delivery_full_name: string;
+  delivery_email: string;
+  delivery_phone_number: string;
   city: string;
   state: string;
   address: string;
-  vehicleType: string;
-  vehicleNumber: string;
+  delivery_vehicle_type: string;
+  delivery_vehicle_number: string;
   vehicleModel: string;
   assignedRegions: string;
 }
@@ -258,14 +265,14 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
   const [notifications, setNotifications] = useState<DeliveryNotification[]>([]);
 
   const [profileForm, setProfileForm] = useState<ProfileFormState>({
-    fullName: '',
-    email: '',
-    phone: '',
+    delivery_full_name: '',
+    delivery_email: '',
+    delivery_phone_number: '',
     city: '',
     state: '',
     address: '',
-    vehicleType: '',
-    vehicleNumber: '',
+    delivery_vehicle_type: '',
+    delivery_vehicle_number: '',
     vehicleModel: '',
     assignedRegions: '',
   });
@@ -326,14 +333,14 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
     }
 
     setProfileForm({
-      fullName: detail.fullName || '',
-      email: detail.email || '',
-      phone: detail.phone || '',
+      delivery_full_name: detail.delivery_full_name || detail.fullName || '',
+      delivery_email: detail.delivery_email || detail.email || '',
+      delivery_phone_number: detail.delivery_phone_number || detail.phone || '',
       city: detail.city || '',
       state: detail.state || '',
       address: detail.address || '',
-      vehicleType: detail.vehicleType || '',
-      vehicleNumber: detail.vehicleNumber || '',
+      delivery_vehicle_type: detail.delivery_vehicle_type || detail.vehicleType || '',
+      delivery_vehicle_number: detail.delivery_vehicle_number || detail.vehicleNumber || '',
       vehicleModel: detail.vehicleModel || '',
       assignedRegions: (detail.assignedRegions || []).join(', '),
     });
@@ -500,14 +507,14 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: profileForm.fullName,
-          email: profileForm.email,
-          phone: profileForm.phone,
+          delivery_full_name: profileForm.delivery_full_name,
+          delivery_email: profileForm.delivery_email,
+          delivery_phone_number: profileForm.delivery_phone_number,
           city: profileForm.city,
           state: profileForm.state,
           address: profileForm.address,
-          vehicleType: profileForm.vehicleType,
-          vehicleNumber: profileForm.vehicleNumber,
+          delivery_vehicle_type: profileForm.delivery_vehicle_type,
+          delivery_vehicle_number: profileForm.delivery_vehicle_number,
           vehicleModel: profileForm.vehicleModel,
           assignedRegions: splitList(profileForm.assignedRegions),
           adminId: 'admin',
@@ -755,11 +762,11 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
 
         <WorkforceProfileHeader
           imageUrl={detail.profileImage || null}
-          initials={initials(detail.fullName)}
-          employeeId={detail.employeeId}
-          fullName={detail.fullName}
-          subtitle={`${detail.city || 'Unassigned city'}${detail.state ? `, ${detail.state}` : ''}${detail.address ? ` • ${detail.address}` : ''}${detail.vehicleType ? ` • ${detail.vehicleType}` : ''}`}
-          status={detail.status}
+          initials={initials(detail.delivery_full_name || detail.fullName || '')}
+          employeeId={detail.delivery_id || detail.employeeId}
+          fullName={detail.delivery_full_name || detail.fullName || ''}
+          subtitle={`${detail.city || 'Unassigned city'}${detail.state ? `, ${detail.state}` : ''}${detail.address ? ` • ${detail.address}` : ''}${detail.delivery_vehicle_type || detail.vehicleType ? ` • ${detail.delivery_vehicle_type || detail.vehicleType}` : ''}`}
+          status={detail.delivery_status || detail.status}
           online={Boolean(detail.online)}
           chips={headerChips}
           metrics={headerMetrics}
@@ -908,26 +915,26 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
               <div className="mt-4 space-y-3">
                 <div>
                   <label className={labelClass}>Full name</label>
-                  <input value={profileForm.fullName} onChange={(event) => setProfileForm((current) => ({ ...current, fullName: event.target.value }))} className={listClass} />
+                  <input value={profileForm.delivery_full_name} onChange={(event) => setProfileForm((current) => ({ ...current, delivery_full_name: event.target.value }))} className={listClass} />
                 </div>
                 <div>
                   <label className={labelClass}>Email</label>
-                  <input value={profileForm.email} onChange={(event) => setProfileForm((current) => ({ ...current, email: event.target.value }))} className={listClass} />
+                  <input value={profileForm.delivery_email} onChange={(event) => setProfileForm((current) => ({ ...current, delivery_email: event.target.value }))} className={listClass} />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className={labelClass}>Phone</label>
-                    <input value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} className={listClass} />
+                    <input value={profileForm.delivery_phone_number} onChange={(event) => setProfileForm((current) => ({ ...current, delivery_phone_number: event.target.value }))} className={listClass} />
                   </div>
                   <div>
                     <label className={labelClass}>Vehicle type</label>
-                    <input value={profileForm.vehicleType} onChange={(event) => setProfileForm((current) => ({ ...current, vehicleType: event.target.value }))} className={listClass} />
+                    <input value={profileForm.delivery_vehicle_type} onChange={(event) => setProfileForm((current) => ({ ...current, delivery_vehicle_type: event.target.value }))} className={listClass} />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className={labelClass}>Vehicle number</label>
-                    <input value={profileForm.vehicleNumber} onChange={(event) => setProfileForm((current) => ({ ...current, vehicleNumber: event.target.value }))} className={listClass} />
+                    <input value={profileForm.delivery_vehicle_number} onChange={(event) => setProfileForm((current) => ({ ...current, delivery_vehicle_number: event.target.value }))} className={listClass} />
                   </div>
                   <div>
                     <label className={labelClass}>Vehicle model</label>

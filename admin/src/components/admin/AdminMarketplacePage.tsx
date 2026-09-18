@@ -81,27 +81,27 @@ function getStatusClass(status?: string) {
 }
 
 function getImageSource(item: MarketplaceRecord) {
-  return item?.media?.logoImage || item?.seller?.avatar || item?.provider?.avatar || item?.shopLogoUrl || '';
+  return item?.shop_logo_url || item?.provider_logo_url || item?.media?.logoImage || item?.seller?.avatar || item?.provider?.avatar || item?.shopLogoUrl || '';
 }
 
 function getBannerSource(item: MarketplaceRecord) {
-  return item?.media?.bannerImage || item?.coverBannerImageUrl || '';
+  return item?.shop_banner_url || item?.provider_banner_url || item?.media?.bannerImage || item?.coverBannerImageUrl || '';
 }
 
 function getRecordId(item: MarketplaceRecord) {
-  return toText(item.id || item.shopId || item.userId || item.sellerId, 'n/a');
+  return toText(item.shop_id || item.provider_id || item.seller_id || item.id || item.shopId || item.userId || item.sellerId, 'n/a');
 }
 
 function getRecordName(item: MarketplaceRecord) {
-  return toText(item.name || item.spaceName || item.fullName || item.title, 'Unnamed');
+  return toText(item.shop_name || item.provider_name || item.name || item.spaceName || item.fullName || item.title, 'Unnamed');
 }
 
 function getSellerName(item: MarketplaceRecord) {
-  return toText(item.seller?.name || item.provider?.name || item.sellerName || item.fullName || item.name, 'Unknown seller');
+  return toText(item.seller_full_name || item.provider_name || item.seller?.name || item.provider?.name || item.sellerName || item.fullName || item.name, 'Unknown seller');
 }
 
 function getDescription(item: MarketplaceRecord) {
-  return toText(item.description || item.shopDescription || item.tagline, '');
+  return toText(item.shop_description || item.provider_description || item.description || item.shopDescription || item.tagline, '');
 }
 
 function getCategories(item: MarketplaceRecord) {
@@ -229,6 +229,7 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
         item.verificationLevel,
         item.spaceType,
         item.tagline,
+        item.shop_description,
         item.description,
         item.shopDescription,
         item.contact?.city,

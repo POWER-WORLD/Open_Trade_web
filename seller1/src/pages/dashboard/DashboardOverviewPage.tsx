@@ -125,7 +125,7 @@ const DashboardOverviewPage: React.FC = () => {
   };
 
   const spaceType = stats?.spaceType || currentUser?.spaceType || 'goods';
-  const shopName = stats?.shopName || currentUser?.spaceName || 'My Shop';
+  const shopName = currentUser?.shop_name || stats?.shop_name || stats?.shopName || currentUser?.spaceName || 'My Shop';
 
   return (
     <>

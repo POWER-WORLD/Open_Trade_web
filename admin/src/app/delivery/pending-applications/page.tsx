@@ -10,17 +10,24 @@ import { Search, Filter, MapPin, Truck, CheckCircle, XCircle, Clock } from 'luci
 import Link from 'next/link';
 
 interface PendingApplication {
+  delivery_id?: string;
   applicationId: string;
+  delivery_full_name?: string;
   fullName: string;
+  delivery_phone_number?: string;
   phone: string;
+  delivery_email?: string;
   email: string;
   city: string;
   state: string;
+  delivery_vehicle_type?: string;
   vehicleType: string;
   previousDeliveryExperience: string;
   submittedAt: string;
+  delivery_status?: string;
   status: string;
   draft?: {
+    delivery_vehicle_type?: string;
     vehicleType?: string;
     previousDeliveryExperience?: string;
     experience?: string;
@@ -45,7 +52,8 @@ export default function PendingApplicationsPage() {
 
   const itemsPerPage = 20;
 
-  const getVehicleType = (app: PendingApplication) => app.vehicleType || app.draft?.vehicleType || '';
+  const getVehicleType = (app: PendingApplication) =>
+    app.delivery_vehicle_type || app.vehicleType || app.draft?.delivery_vehicle_type || app.draft?.vehicleType || '';
 
   const getExperience = (app: PendingApplication) =>
     app.previousDeliveryExperience || app.draft?.previousDeliveryExperience || app.draft?.experience || '';
@@ -61,7 +69,7 @@ export default function PendingApplicationsPage() {
         page: currentPage.toString(),
         limit: itemsPerPage.toString(),
         ...(filterCity && { city: filterCity }),
-        ...(filterVehicle && { vehicleType: filterVehicle }),
+        ...(filterVehicle && { delivery_vehicle_type: filterVehicle }),
       });
 
       const response = await fetch(`/api/admin/delivery/applications/pending?${params}`);
@@ -78,11 +86,13 @@ export default function PendingApplicationsPage() {
     }
   };
 
-  const filteredApplications = applications.filter(app =>
-    app.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    app.phone.includes(searchQuery) ||
-    app.email.toLowerCase().includes(searchQuery)
-  );
+  const filteredApplications = applications.filter(app => {
+    const fullName = app.delivery_full_name || app.fullName || '';
+    const phone = app.delivery_phone_number || app.phone || '';
+    const email = app.delivery_email || app.email || '';
+    const query = searchQuery.toLowerCase();
+    return fullName.toLowerCase().includes(query) || phone.includes(searchQuery) || email.toLowerCase().includes(query);
+  });
 
   const statusBadgeStyles = {
     pending: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
@@ -220,17 +230,17 @@ export default function PendingApplicationsPage() {
                 </thead>
                 <tbody>
                   {filteredApplications.map((app) => (
-                    <tr key={app.applicationId} className="border-b border-slate-700/30 hover:bg-slate-800/20 transition-colors">
+                    <tr key={app.delivery_id || app.applicationId} className="border-b border-slate-700/30 hover:bg-slate-800/20 transition-colors">
                       <td className="px-6 py-4">
                         <div>
-                          <p className="font-semibold text-slate-100">{app.fullName}</p>
-                          <p className="text-xs text-slate-400 mt-1">{app.applicationId}</p>
+                          <p className="font-semibold text-slate-100">{app.delivery_full_name || app.fullName}</p>
+                          <p className="text-xs text-slate-400 mt-1">{app.delivery_id || app.applicationId}</p>
                         </div>
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm space-y-1">
-                          <p className="text-slate-300">{app.phone}</p>
-                          <p className="text-slate-400 text-xs">{app.email}</p>
+                          <p className="text-slate-300">{app.delivery_phone_number || app.phone}</p>
+                          <p className="text-slate-400 text-xs">{app.delivery_email || app.email}</p>
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -255,7 +265,7 @@ export default function PendingApplicationsPage() {
                       </td>
                       <td className="px-1 py-4 flex justify-end">
                         <Link
-                          href={`/delivery/pending-applications/${app.applicationId}`}
+                          href={`/delivery/pending-applications/${app.delivery_id || app.applicationId}`}
                           className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg transition-colors"
                         >
                           Review
@@ -271,13 +281,13 @@ export default function PendingApplicationsPage() {
             <div className="md:hidden space-y-4">
               {filteredApplications.map((app) => (
                 <div
-                  key={app.applicationId}
+                  key={app.delivery_id || app.applicationId}
                   className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 space-y-3"
                 >
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className="font-semibold text-slate-100">{app.fullName}</h3>
-                      <p className="text-xs text-slate-400 mt-1">{app.applicationId}</p>
+                      <h3 className="font-semibold text-slate-100">{app.delivery_full_name || app.fullName}</h3>
+                      <p className="text-xs text-slate-400 mt-1">{app.delivery_id || app.applicationId}</p>
                     </div>
                     <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${statusBadgeStyles.pending}`}>
                       Pending
@@ -287,11 +297,11 @@ export default function PendingApplicationsPage() {
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                       <p className="text-slate-400">Phone</p>
-                      <p className="text-slate-200 font-medium">{app.phone}</p>
+                      <p className="text-slate-200 font-medium">{app.delivery_phone_number || app.phone}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Email</p>
-                      <p className="text-slate-200 font-medium text-xs truncate">{app.email}</p>
+                      <p className="text-slate-200 font-medium text-xs truncate">{app.delivery_email || app.email}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Location</p>
@@ -308,7 +318,7 @@ export default function PendingApplicationsPage() {
                   </div>
 
                   <Link
-                    href={`/delivery/pending-applications/${app.applicationId}`}
+                    href={`/delivery/pending-applications/${app.delivery_id || app.applicationId}`}
                     className="block w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-center rounded-lg font-medium transition-colors"
                   >
                     Review Application

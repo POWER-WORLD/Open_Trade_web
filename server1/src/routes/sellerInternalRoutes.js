@@ -305,10 +305,16 @@ router.post('/inventory/deduct', async (req, res, next) => {
       const updatedInv = await PriceInventoryManagement.findOneAndUpdate(
         {
           productId,
-          'inventory.availableStock': { $gte: qty }
+          $or: [
+            { 'inventory.inventory_available_quantity': { $gte: qty } },
+            { 'inventory.availableStock': { $gte: qty } }
+          ]
         },
         {
-          $inc: { 'inventory.availableStock': -qty },
+          $inc: {
+            'inventory.inventory_available_quantity': -qty,
+            'inventory.availableStock': -qty
+          },
           $set: { updatedAt: new Date() }
         },
         { new: true }
@@ -316,18 +322,21 @@ router.post('/inventory/deduct', async (req, res, next) => {
 
       if (!updatedInv) {
         const currentInv = await PriceInventoryManagement.findOne({ productId }).lean();
+        const availableStock = currentInv?.inventory?.inventory_available_quantity ?? currentInv?.inventory?.availableStock ?? 0;
         results.push({
           productId,
           requested: qty,
           success: false,
-          availableStock: currentInv?.inventory?.availableStock ?? 0,
+          inventory_available_quantity: availableStock,
+          availableStock,
           reason: currentInv ? 'Insufficient stock' : 'Product inventory record not found'
         });
         continue;
       }
 
+      const remainingStock = updatedInv.inventory?.inventory_available_quantity ?? updatedInv.inventory?.availableStock ?? 0;
       // Check if stock reached 0, transition status if needed
-      if (updatedInv.inventory?.availableStock <= 0) {
+      if (remainingStock <= 0) {
         await PriceInventoryManagement.updateOne(
           { productId },
           { $set: { status: 'out_of_stock' } }
@@ -341,7 +350,8 @@ router.post('/inventory/deduct', async (req, res, next) => {
         productId,
         requested: qty,
         success: true,
-        remainingStock: updatedInv.inventory.availableStock
+        inventory_available_quantity: remainingStock,
+        remainingStock
       });
     }
 
@@ -706,7 +716,10 @@ router.post('/orders/cancelled', async (req, res, next) => {
           await PriceInventoryManagement.updateOne(
             { productId },
             {
-              $inc: { 'inventory.availableStock': qty },
+              $inc: {
+                'inventory.inventory_available_quantity': qty,
+                'inventory.availableStock': qty
+              },
               $set: { updatedAt: new Date() }
             }
           );

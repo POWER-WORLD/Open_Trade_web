@@ -79,7 +79,7 @@ const DashboardStatsPage: React.FC = () => {
     return formatter ? formatter(safeVal) : safeVal;
   };
 
-  const shopName = stats?.shopName || currentUser?.spaceName || 'My Shop';
+  const shopName = currentUser?.shop_name || stats?.shop_name || stats?.shopName || currentUser?.spaceName || 'My Shop';
 
   // Calculate star ratings percentages
   const { reviewSummary, totalReviews, ratingDetails } = useMemo(() => {

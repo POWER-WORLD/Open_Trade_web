@@ -14,10 +14,22 @@ interface BusinessInfo {
 
 interface SellerProfile {
   seller_id?: string | number;
+  seller_full_name?: string;
+  seller_email?: string;
+  seller_phone_number?: string;
+  seller_profile_image?: string;
+  seller_verification_status?: string;
+  seller_account_status?: string;
+  seller_date_of_birth?: string;
+  shop_id?: string | number | null;
+  shop_name?: string;
+  shop_slug?: string;
+  shop_logo_url?: string;
+  shop_banner_url?: string;
+  shop_description?: string;
   user_id?: string | number;
   userId?: string | number;
   sellerId?: string | number;
-  shop_id?: string | number | null;
   shopId?: string | number;
   fullName?: string;
   email?: string;
@@ -249,28 +261,41 @@ const mapProfileShopToSeller = (
 ): Partial<SellerProfile> => {
   const normalizedCategories = normalizeTaxonomyList(shop?.categories, shop?.category);
   const normalizedSubcategories = normalizeTaxonomyList(shop?.subcategories, shop?.subcategory);
+  const resolvedSellerId = (profile.seller_id as string | number) || profile.sellerId || (shop?.seller_id as string | number) || shop?.sellerId || profile.userId;
+  const resolvedFullName = (profile.seller_full_name as string) || profile.fullName;
+  const resolvedEmail = (profile.seller_email as string) || profile.emailAddress || (profile.email as string);
+  const resolvedPhone = (profile.seller_phone_number as string) || profile.phoneNumber || (profile.phone as string);
+  const resolvedShopId = (shop?.shop_id as string | number) || shop?.shopId;
+  const resolvedShopName = (shop?.shop_name as string) || shop?.spaceName || '';
+  const resolvedDob = (profile.seller_date_of_birth as string) || profile.dateOfBirth;
 
   return {
-    seller_id: profile.sellerId || shop.sellerId || profile.userId,
+    seller_id: resolvedSellerId,
+    seller_full_name: resolvedFullName,
+    seller_email: resolvedEmail,
+    seller_phone_number: resolvedPhone,
+    seller_date_of_birth: resolvedDob,
+    shop_id: resolvedShopId,
+    shop_name: resolvedShopName,
     user_id: profile.userId,
-    shop_id: shop.shopId,
-    fullName: profile.fullName,
-    dateOfBirth: profile.dateOfBirth,
-    date_of_birth: profile.dateOfBirth,
-    email: profile.emailAddress,
-    phone: profile.phoneNumber,
+    fullName: resolvedFullName,
+    dateOfBirth: resolvedDob,
+    date_of_birth: resolvedDob,
+    email: resolvedEmail,
+    phone: resolvedPhone,
     email_verified: profile.emailVerified ?? false,
     phone_verified: profile.phoneVerified ?? false,
-    spaceName: shop.spaceName,
-    space_type: shop.spaceType as SpaceType,
+    spaceName: resolvedShopName,
+    space_type: shop?.spaceType as SpaceType,
     categories: normalizedCategories,
     subcategories: normalizedSubcategories,
     business_info: {
-      business_name: shop.spaceName || '',
-      description: shop.shopDescription,
-      business_email: shop.businessEmail || '',
-      business_phone: shop.businessPhone || ''
+      business_name: resolvedShopName,
+      description: shop?.shopDescription,
+      business_email: shop?.businessEmail || '',
+      business_phone: shop?.businessPhone || ''
     },
+    seller_account_status: 'approved',
     account_status: 'approved',
     subscription_tier: 'basic',
     feature_toggles: []

@@ -231,11 +231,18 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     const availableBalance = Math.max(0, totalEarnings - totalDebits);
 
     // 4. Send combined dashboard payload
+    const resolvedShopName = shop ? (shop.shop_name || shop.spaceName) : 'My Shop';
+    const resolvedShopId = shop ? (shop.shop_id || shop.shopId) : null;
+    const resolvedSellerId = req.user?.seller_id || req.user?.userId || sellerId;
+
     res.json({
       status: 'success',
       data: {
         spaceType,
-        shopName: shop ? shop.spaceName : 'My Shop',
+        shop_name: resolvedShopName,
+        shop_id: resolvedShopId,
+        seller_id: resolvedSellerId,
+        shopName: resolvedShopName,
         products: productsStats,
         services: servicesStats,
         reviews: reviewsStats,

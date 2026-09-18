@@ -17,9 +17,12 @@ const DEFAULT_FORM_STATE = {
   salePrice: 0,
   costPrice: 0,
   taxRate: 0,
+  inventory_available_quantity: 0,
   availableStock: 0,
+  inventory_reserved_quantity: 0,
   reservedStock: 0,
   incomingStock: 0,
+  inventory_reorder_level: 0,
   reorderLevel: 0,
   safetyStock: 0,
   minOrderQty: 1,
@@ -43,14 +46,17 @@ interface Pricing {
 }
 
 interface Inventory {
-  availableStock: number;
-  reservedStock: number;
-  incomingStock: number;
-  reorderLevel: number;
-  safetyStock: number;
-  minOrderQty: number;
-  maxOrderQty: number;
-  allowBackorder: boolean;
+  inventory_available_quantity?: number;
+  availableStock?: number;
+  inventory_reserved_quantity?: number;
+  reservedStock?: number;
+  incomingStock?: number;
+  inventory_reorder_level?: number;
+  reorderLevel?: number;
+  safetyStock?: number;
+  minOrderQty?: number;
+  maxOrderQty?: number;
+  allowBackorder?: boolean;
 }
 
 interface PriceInventoryRow {
@@ -158,10 +164,13 @@ const InventoryManagementPage: React.FC = () => {
       salePrice: toNumber(row?.pricing?.salePrice, 0),
       costPrice: toNumber(row?.pricing?.costPrice, 0),
       taxRate: toNumber(row?.pricing?.taxRate, 0),
-      availableStock: toNumber(row?.inventory?.availableStock, 0),
-      reservedStock: toNumber(row?.inventory?.reservedStock, 0),
+      inventory_available_quantity: toNumber(row?.inventory?.inventory_available_quantity ?? row?.inventory?.availableStock, 0),
+      availableStock: toNumber(row?.inventory?.inventory_available_quantity ?? row?.inventory?.availableStock, 0),
+      inventory_reserved_quantity: toNumber(row?.inventory?.inventory_reserved_quantity ?? row?.inventory?.reservedStock, 0),
+      reservedStock: toNumber(row?.inventory?.inventory_reserved_quantity ?? row?.inventory?.reservedStock, 0),
       incomingStock: toNumber(row?.inventory?.incomingStock, 0),
-      reorderLevel: toNumber(row?.inventory?.reorderLevel, 0),
+      inventory_reorder_level: toNumber(row?.inventory?.inventory_reorder_level ?? row?.inventory?.reorderLevel, 0),
+      reorderLevel: toNumber(row?.inventory?.inventory_reorder_level ?? row?.inventory?.reorderLevel, 0),
       safetyStock: toNumber(row?.inventory?.safetyStock, 0),
       minOrderQty: toNumber(row?.inventory?.minOrderQty, 1),
       maxOrderQty: toNumber(row?.inventory?.maxOrderQty, 0),
@@ -195,10 +204,16 @@ const InventoryManagementPage: React.FC = () => {
   };
 
   const onFieldChange = (key: keyof typeof DEFAULT_FORM_STATE, value: any) => {
-    setFormState((prev) => ({
-      ...prev,
-      [key]: value
-    }));
+    setFormState((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'availableStock') next.inventory_available_quantity = value;
+      if (key === 'inventory_available_quantity') next.availableStock = value;
+      if (key === 'reservedStock') next.inventory_reserved_quantity = value;
+      if (key === 'inventory_reserved_quantity') next.reservedStock = value;
+      if (key === 'reorderLevel') next.inventory_reorder_level = value;
+      if (key === 'inventory_reorder_level') next.reorderLevel = value;
+      return next;
+    });
   };
 
   const onSave = async () => {
@@ -217,9 +232,12 @@ const InventoryManagementPage: React.FC = () => {
             taxRate: toNumber(formState.taxRate, 0)
           },
           inventory: {
+            inventory_available_quantity: Math.max(0, Math.trunc(toNumber(formState.availableStock, 0))),
             availableStock: Math.max(0, Math.trunc(toNumber(formState.availableStock, 0))),
+            inventory_reserved_quantity: Math.max(0, Math.trunc(toNumber(formState.reservedStock, 0))),
             reservedStock: Math.max(0, Math.trunc(toNumber(formState.reservedStock, 0))),
             incomingStock: Math.max(0, Math.trunc(toNumber(formState.incomingStock, 0))),
+            inventory_reorder_level: Math.max(0, Math.trunc(toNumber(formState.reorderLevel, 0))),
             reorderLevel: Math.max(0, Math.trunc(toNumber(formState.reorderLevel, 0))),
             safetyStock: Math.max(0, Math.trunc(toNumber(formState.safetyStock, 0))),
             minOrderQty: Math.max(1, Math.trunc(toNumber(formState.minOrderQty, 1))),
@@ -317,7 +335,7 @@ const InventoryManagementPage: React.FC = () => {
                       </td>
                       <td className="p-3">{toDisplayNumber(row?.pricing?.listPrice)}</td>
                       <td className="p-3">{toDisplayNumber(row?.pricing?.salePrice)}</td>
-                      <td className="p-3">{toDisplayNumber(row?.inventory?.availableStock)}</td>
+                      <td className="p-3">{toDisplayNumber(row?.inventory?.inventory_available_quantity ?? row?.inventory?.availableStock)}</td>
                       <td className="p-3">
                         <span className="inline-flex px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
                           {row.status || 'inactive'}

@@ -16,6 +16,14 @@ export type PaymentType = "prepaid" | "cod";
 export type DeliveryPriority = "low" | "medium" | "high" | "urgent";
 
 export interface DeliveryAddress {
+  // Canonical fields (SSOT)
+  address_line_1?: string;
+  address_line_2?: string;
+  address_city?: string;
+  address_state?: string;
+  address_pin_code?: string;
+  address_country?: string;
+
   line1: string;
   line2?: string;
   city: string;
@@ -34,6 +42,13 @@ export interface DeliveryLocation {
 }
 
 export interface DeliveryOrderItem {
+  // Canonical fields (SSOT)
+  product_id?: string;
+  order_item_name?: string;
+  order_item_quantity?: number;
+  order_item_price?: number;
+  order_item_total_amount?: number;
+
   productId: string;
   name: string;
   quantity: number;
@@ -65,6 +80,18 @@ export interface DeliveryProof {
 }
 
 export interface DeliveryOrderSummary {
+  // Canonical fields (SSOT)
+  order_id?: string;
+  buyer_id?: string;
+  buyer_full_name?: string;
+  buyer_phone_number?: string | null;
+  delivery_id?: string;
+  order_status?: DeliveryStatus;
+  order_total_amount?: number;
+  order_payment_method?: PaymentType;
+  order_created_at?: string;
+  order_updated_at?: string;
+
   orderId: string;
   buyerName: string;
   buyerPhone?: string | null;
@@ -81,6 +108,11 @@ export interface DeliveryOrderSummary {
 }
 
 export interface DeliveryOrderDetail extends DeliveryOrderSummary {
+  // Canonical fields (SSOT)
+  shop_id?: string | null;
+  seller_id?: string | null;
+  delivery_status?: DeliveryStatus;
+
   sellerId?: string | null;
   shopId?: string | null;
   sellerName?: string | null;
@@ -120,6 +152,14 @@ export interface DeliveryPagination {
 }
 
 export interface DeliveryNotification {
+  // Canonical fields (SSOT)
+  notification_id?: string;
+  notification_title?: string;
+  notification_content?: string;
+  notification_severity?: "info" | "warning" | "urgent";
+  notification_is_read?: boolean;
+  notification_created_at?: string;
+
   id: string;
   title: string;
   body: string;

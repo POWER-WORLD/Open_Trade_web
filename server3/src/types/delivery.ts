@@ -18,14 +18,22 @@ export interface UploadManifest {
 export interface DeliveryAgentApplication {
   _id?: string;
   applicationId: string;
+  delivery_id?: string;
+  delivery_full_name?: string;
+  delivery_email?: string;
+  delivery_phone_number?: string;
+  delivery_vehicle_type?: string;
+  delivery_vehicle_number?: string;
   fullName: string;
   email: string;
   phone: string;
   address: string;
+  address_line_1?: string;
   city: string;
   state: string;
   country: string;
   pincode: string;
+  address_pin_code?: string;
   
   // Vehicle Information
   vehicleType: 'motorcycle' | 'bicycle' | 'car' | 'van' | 'truck';
@@ -64,6 +72,17 @@ export interface DeliveryAgentApplication {
 
 export interface DeliveryAgent {
   _id?: string;
+  delivery_id?: string;
+  delivery_full_name?: string;
+  delivery_email?: string;
+  delivery_phone_number?: string;
+  delivery_vehicle_type?: string;
+  delivery_vehicle_number?: string;
+  delivery_status?: string;
+  delivery_is_available?: boolean;
+  delivery_latitude?: number;
+  delivery_longitude?: number;
+  delivery_rating?: number;
   applicationId: string;
   employeeId: string; // e.g., DLV-2026-0001
   agentId?: string;
@@ -150,9 +169,10 @@ export interface DeliveryAgentAssignment {
 
 export interface DeliveryAgentActivityLog {
   _id?: string;
+  delivery_id?: string;
   logId: string;
   employeeId: string;
-  agentId: string;
+  agentId?: string;
   
   // Activity Type
   activityType: 'login' | 'logout' | 'delivery_completed' | 'delivery_failed' | 'cod_collected' | 'status_change' | 'suspension' | 'password_reset' | 'profile_update';
@@ -170,6 +190,7 @@ export interface DeliveryAgentActivityLog {
 
 export interface DeliveryCODRecord {
   _id?: string;
+  delivery_id?: string;
   codId: string;
   orderId: string;
   deliveryAgentId: string;
@@ -193,9 +214,10 @@ export interface DeliveryCODRecord {
 
 export interface DeliveryAgentEarnings {
   _id?: string;
+  delivery_id?: string;
   earningId: string;
   employeeId: string;
-  agentId: string;
+  agentId?: string;
   
   // Earning Details
   amount: number;
@@ -216,6 +238,7 @@ export interface DeliveryAgentEarnings {
 
 export interface DeliveryAgentNotification {
   _id?: string;
+  delivery_id?: string;
   notificationId: string;
   employeeId: string;
   
@@ -238,9 +261,10 @@ export interface DeliveryAgentNotification {
 
 export interface DeliveryAgentStatusLog {
   _id?: string;
+  delivery_id?: string;
   statusLogId: string;
   employeeId: string;
-  agentId: string;
+  agentId?: string;
   
   // Status Change
   previousStatus: string;

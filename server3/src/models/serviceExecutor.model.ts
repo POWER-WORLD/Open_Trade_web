@@ -45,6 +45,43 @@ const serviceExecutorSchema = new Schema(
       default: false,
       index: true
     },
+    // Canonical fields (SSOT)
+    provider_id: {
+      type: String,
+      default: null,
+      index: true,
+      trim: true,
+      maxlength: 120
+    },
+    provider_name: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 180
+    },
+    provider_email: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 180
+    },
+    provider_phone_number: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 30
+    },
+    provider_status: {
+      type: String,
+      enum: ['active', 'inactive', 'suspended', 'on_break'],
+      default: 'active',
+      index: true
+    },
+    provider_is_available: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
     metadata: {
       type: Schema.Types.Mixed,
       default: {}
@@ -74,6 +111,26 @@ const serviceExecutorSchema = new Schema(
     }
   }
 );
+
+serviceExecutorSchema.pre('save', function () {
+  const doc = this as any;
+  if (doc.executor_id && !doc.provider_id) doc.provider_id = doc.executor_id;
+  if (doc.provider_id && !doc.executor_id) doc.executor_id = doc.provider_id;
+  if (doc.fullName && !doc.provider_name) doc.provider_name = doc.fullName;
+  if (doc.email && !doc.provider_email) doc.provider_email = doc.email;
+  if (doc.phone && !doc.provider_phone_number) doc.provider_phone_number = doc.phone;
+  if (doc.status && !doc.provider_status) doc.provider_status = doc.status;
+  if (doc.isAvailable !== undefined && doc.provider_is_available === undefined) doc.provider_is_available = doc.isAvailable;
+});
+
+serviceExecutorSchema.virtual('providerId')
+  .get(function (this: any) {
+    return this.provider_id || this.executor_id;
+  })
+  .set(function (this: any, v: string) {
+    this.provider_id = v;
+    this.executor_id = v;
+  });
 
 serviceExecutorSchema.virtual('operatorId')
   .get(function (this: any) {

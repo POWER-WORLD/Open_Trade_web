@@ -121,19 +121,40 @@ function buildTimeline(currentStatus: string, logs: DeliveryStatusLogRow[]) {
 
 function mapOrderSummary(row: DeliveryOrderRow) {
   const statusValue = row.delivery_status === 'pending' ? 'assigned' : row.delivery_status;
+  const address = normalizeAddress(row.address);
+  const pickupLocation = normalizePickup(row.pickup_location);
+  const codAmount = Number(row.cod_amount ?? 0);
+  const totalAmount = Number(row.total_amount ?? 0);
+  const paymentType = (row.payment_type ?? 'prepaid') as any;
+
   return {
+    order_id: row.order_id,
     orderId: row.order_id,
+    buyer_id: row.buyer_id,
+    buyer_full_name: row.customer_name ?? 'Customer',
     buyerName: row.customer_name ?? 'Customer',
+    buyer_phone_number: row.customer_phone,
     buyerPhone: row.customer_phone,
-    deliveryAddress: normalizeAddress(row.address),
-    pickupLocation: normalizePickup(row.pickup_location),
+    delivery_address: address,
+    deliveryAddress: address,
+    pickup_location: pickupLocation,
+    pickupLocation: pickupLocation,
+    delivery_status: statusValue,
+    order_status: statusValue,
     status: statusValue,
-    paymentType: row.payment_type ?? 'prepaid',
-    codAmount: Number(row.cod_amount ?? 0),
+    payment_method: paymentType,
+    paymentType,
+    order_total_amount: totalAmount,
+    cod_amount: codAmount,
+    codAmount,
+    delivery_distance_km: row.delivery_distance_km ? Number(row.delivery_distance_km) : null,
     distanceKm: row.delivery_distance_km ? Number(row.delivery_distance_km) : null,
+    delivery_estimated_time_minutes: row.estimated_time_minutes ?? null,
     etaMinutes: row.estimated_time_minutes ?? null,
-    priority: row.priority ?? 'medium',
+    priority: (row.priority ?? 'medium') as any,
+    order_created_at: row.created_at,
     createdAt: row.created_at,
+    order_updated_at: row.updated_at,
     updatedAt: row.updated_at,
   };
 }
@@ -147,16 +168,24 @@ function mapOrderDetail(row: DeliveryOrderRow, logs: DeliveryStatusLogRow[]) {
 
   return {
     ...mapOrderSummary({ ...row, delivery_status: statusValue }),
+    seller_id: row.seller_id,
     sellerId: row.seller_id,
+    shop_id: row.shop_id,
     shopId: row.shop_id,
     sellerName: row.shop_id ? `Shop ${row.shop_id}` : null,
     sellerPhone: null,
     items: items.map((item: any) => ({
+      order_item_id: String(item.order_item_id ?? item.id ?? item.product_id ?? item.productId ?? ''),
+      product_id: String(item.product_id ?? item.productId ?? ''),
       productId: String(item.product_id ?? item.productId ?? ''),
-      name: String(item.name ?? 'Product'),
-      quantity: Number(item.quantity ?? 0),
-      price: Number(item.price ?? 0),
-      totalPrice: Number(item.total_price ?? item.totalPrice ?? 0),
+      order_item_name: String(item.order_item_name ?? item.name ?? 'Product'),
+      name: String(item.order_item_name ?? item.name ?? 'Product'),
+      order_item_quantity: Number(item.order_item_quantity ?? item.quantity ?? 0),
+      quantity: Number(item.order_item_quantity ?? item.quantity ?? 0),
+      order_item_price: Number(item.order_item_price ?? item.price ?? 0),
+      price: Number(item.order_item_price ?? item.price ?? 0),
+      order_item_total_amount: Number(item.order_item_total_amount ?? item.total_price ?? item.totalPrice ?? 0),
+      totalPrice: Number(item.order_item_total_amount ?? item.total_price ?? item.totalPrice ?? 0),
       sku: item.sku ? String(item.sku) : undefined,
       thumbnail: item.thumbnail ? String(item.thumbnail) : undefined,
     })),

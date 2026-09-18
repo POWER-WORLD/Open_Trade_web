@@ -610,7 +610,7 @@ function buildMarketplaceProduct(
     ? Math.max(0, Math.min(80, Math.round(((basePrice - discountPrice) / basePrice) * 100)))
     : Math.max(0, Math.min(80, Math.round(asNumber(attributes.discountPercent, 0))));
 
-  const quantity = asNumber(productDoc.product_stock_quantity, asNumber(inventoryDoc?.inventory?.availableStock, asNumber(attributes.stock, 100)));
+  const quantity = asNumber(productDoc.product_stock_quantity, asNumber(inventoryDoc?.inventory?.inventory_available_quantity ?? inventoryDoc?.inventory?.availableStock, asNumber(attributes.stock, 100)));
   const currency = asString(inventoryDoc?.pricing?.currency, asString(attributes.currency, 'USD')).toUpperCase();
   const createdAt = toIsoDate(productDoc.createdAt, now);
   const updatedAt = toIsoDate(productDoc.updatedAt, now);
@@ -943,7 +943,7 @@ function buildMarketplaceShop(
     shop_city: asString(shopDoc.shop_city || city),
     shop_state: asString(shopDoc.shop_state || storeAddress.state, ''),
     shop_country: asString(shopDoc.shop_country || country, 'India'),
-    shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.pincode || storeAddress.pinCode, ''),
+    shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.address_pin_code || storeAddress.shop_pin_code || storeAddress.pincode || storeAddress.pinCode, ''),
     shop_status: resolvedStatus,
     shop_visibility: resolvedVisibility,
 

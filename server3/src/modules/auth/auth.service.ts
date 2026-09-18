@@ -31,6 +31,10 @@ type ServiceOperatorRow = {
 export type AuthUser = {
   role: AuthRole;
   employeeId: string;
+  delivery_id?: string | number;
+  delivery_full_name?: string;
+  delivery_email?: string;
+  delivery_status?: string;
   dbId: string | number;
   name: string;
   email: string;
@@ -92,6 +96,10 @@ function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperatorRow): 
     const agent = record as DeliveryAgentRow;
     return {
       role,
+      delivery_id: agent.agent_id,
+      delivery_full_name: agent.name,
+      delivery_email: agent.email,
+      delivery_status: agent.status,
       employeeId: agent.agent_id,
       dbId: agent.id,
       name: agent.name,
@@ -123,17 +131,27 @@ export const authService = {
         // Fallback & Self-Healing: migrate legacy MongoDB worker profile to Delivery Neon (SSOT)
         const mongo = getMongoDb();
         const doc = await mongo.collection('delivery_agents').findOne({
-          $or: [{ employeeId: identifier }, { agentId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }]
+          $or: [
+            { delivery_id: identifier },
+            { employeeId: identifier },
+            { agentId: identifier },
+            { agent_id: identifier },
+            { email: { $regex: `^${identifier}$`, $options: 'i' } },
+            { delivery_email: { $regex: `^${identifier}$`, $options: 'i' } }
+          ]
         });
         if (!doc) throw new AppError(401, 'Invalid credentials.');
-        ensureActiveStatus(doc.status || 'active');
+        ensureActiveStatus(doc.delivery_status || doc.status || 'active');
         const candidateHash = doc.passwordHash || doc.hashedPassword || '';
         const okMongo = await verifyPassword(password, candidateHash);
         if (!okMongo) throw new AppError(401, 'Invalid credentials.');
 
-        const agentId = doc.agentId || doc.employeeId || doc.agent_id;
+        const agentId = doc.delivery_id || doc.agentId || doc.employeeId || doc.agent_id;
         const agentUuid = String(doc._id || crypto.randomUUID());
-        const agentName = doc.fullName || doc.name || 'Delivery Agent';
+        const agentName = doc.delivery_full_name || doc.fullName || doc.name || 'Delivery Agent';
+        const agentEmail = doc.delivery_email || doc.email;
+        const agentPhone = doc.delivery_phone_number || doc.phone;
+        const agentStatus = doc.delivery_status || doc.status || 'active';
 
         // Auto-heal: populate Delivery Neon as the authoritative credentials SSOT
         await pool.query(
@@ -141,7 +159,7 @@ export const authService = {
            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
            ON CONFLICT (agent_id) DO UPDATE
            SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash, status = EXCLUDED.status`,
-          [agentUuid, agentId, agentName, doc.email, doc.phone, candidateHash, doc.status || 'active']
+          [agentUuid, agentId, agentName, agentEmail, agentPhone, candidateHash, agentStatus]
         );
 
         // Purge password hash from MongoDB
@@ -154,10 +172,10 @@ export const authService = {
           id: agentUuid,
           agent_id: agentId,
           name: agentName,
-          email: doc.email,
-          phone: doc.phone,
+          email: agentEmail,
+          phone: agentPhone,
           password_hash: candidateHash,
-          status: doc.status || 'active'
+          status: agentStatus
         });
       }
       ensureActiveStatus(record.status);
@@ -245,11 +263,13 @@ export const authService = {
     const payload: AuthPayload = {
       role: user.role,
       employeeId: user.employeeId,
+      delivery_full_name: user.name,
+      delivery_email: user.email,
       name: user.name,
       email: user.email,
       ...(user.role === 'delivery_person'
-        ? { agentId: user.dbId }
-        : { operatorId: user.dbId }),
+        ? { delivery_id: user.dbId, agentId: user.dbId }
+        : { provider_id: user.dbId, operatorId: user.dbId, provider_name: user.name, provider_email: user.email }),
     };
 
     return jwt.sign(payload, env.jwtSecret, {

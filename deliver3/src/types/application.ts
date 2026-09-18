@@ -37,10 +37,12 @@ export interface BaseApplicationDraft {
   fullName: string;
   phone: string;
   email: string;
+  address_line_1?: string;
   address: string;
   city: string;
   state: string;
   country: string;
+  address_pin_code?: string;
   pincode: string;
   emergencyContact: string;
   availability: string;
@@ -50,8 +52,10 @@ export interface DeliveryApplicationDraft extends BaseApplicationDraft {
   previousDeliveryExperience: string;
   preferredDeliveryZones: string;
   languagePreferences: string;
-  vehicleType: string;
-  vehicleNumber: string;
+  delivery_vehicle_type: string;
+  vehicleType?: string;
+  delivery_vehicle_number: string;
+  vehicleNumber?: string;
 }
 
 export interface ServiceExecutorApplicationDraft extends BaseApplicationDraft {

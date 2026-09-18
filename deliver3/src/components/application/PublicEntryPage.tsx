@@ -42,8 +42,8 @@ const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceEx
     previousDeliveryExperience: "",
     preferredDeliveryZones: "",
     languagePreferences: "",
-    vehicleType: "",
-    vehicleNumber: ""
+    delivery_vehicle_type: "",
+    delivery_vehicle_number: ""
   },
   "service-executor": {
     fullName: "",

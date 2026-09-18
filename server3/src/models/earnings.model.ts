@@ -49,6 +49,34 @@ const earningsSchema = new Schema(
       enum: ['pending', 'credited', 'paid_out'],
       default: 'pending',
       index: true
+    },
+    // Canonical fields (SSOT)
+    delivery_id: {
+      type: String,
+      default: null,
+      index: true,
+      trim: true,
+      maxlength: 120
+    },
+    wallet_id: {
+      type: String,
+      default: null,
+      index: true,
+      trim: true,
+      maxlength: 120
+    },
+    payment_amount: {
+      type: Schema.Types.Decimal128,
+      default: null
+    },
+    payment_currency: {
+      type: String,
+      default: 'INR',
+      maxlength: 10
+    },
+    payment_status: {
+      type: String,
+      default: 'pending'
     }
   },
   {
@@ -57,6 +85,16 @@ const earningsSchema = new Schema(
     collection: 'earnings'
   }
 );
+
+earningsSchema.pre('save', function () {
+  const doc = this as any;
+  if (doc.worker_id && !doc.delivery_id) doc.delivery_id = doc.worker_id;
+  if (doc.delivery_id && !doc.worker_id) doc.worker_id = doc.delivery_id;
+  if (doc.amount && !doc.payment_amount) doc.payment_amount = doc.amount;
+  if (doc.payment_amount && !doc.amount) doc.amount = doc.payment_amount;
+  if (doc.currency && !doc.payment_currency) doc.payment_currency = doc.currency;
+  if (doc.status && !doc.payment_status) doc.payment_status = doc.status;
+});
 
 earningsSchema.index({ worker_id: 1, status: 1, createdAt: -1 });
 

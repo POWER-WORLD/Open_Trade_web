@@ -29,14 +29,29 @@ function getSellerTypeLabel(spaceType?: string | null) {
 }
 
 function mapBuyerUser(user: any) {
+  const buyerId = user.buyer_id || user.buyerId || user.userId;
+  const fullName = user.buyer_full_name || user.fullName;
+  const email = user.buyer_email || user.email;
+  const phone = user.buyer_phone_number || user.phone;
+
   return {
+    // Canonical fields (SSOT)
+    buyer_id: buyerId,
+    buyer_full_name: fullName,
+    buyer_email: email,
+    buyer_phone_number: phone,
+    buyer_email_verified: Boolean(user.buyer_email_verified ?? user.emailVerified),
+    buyer_phone_verified: Boolean(user.buyer_phone_verified ?? user.phoneVerified),
+    buyer_created_at: user.buyer_created_at || user.createdAt,
+    buyer_updated_at: user.buyer_updated_at || user.updatedAt,
+
     recordType: 'buyer',
     accountType: 'buyer',
-    userId: user.userId || user.buyerId,
-    buyerId: user.buyerId || user.userId,
-    fullName: user.fullName,
-    email: user.email,
-    phone: user.phone,
+    userId: buyerId,
+    buyerId: buyerId,
+    fullName: fullName,
+    email: email,
+    phone: phone,
     emailVerified: Boolean(user.emailVerified),
     phoneVerified: Boolean(user.phoneVerified),
     createdAt: user.createdAt,
@@ -45,26 +60,42 @@ function mapBuyerUser(user: any) {
 }
 
 function mapSellerUser(user: any, shop: any) {
-  const sellerId = shop?.sellerId || user.sellerId || user.userId;
+  const sellerId = shop?.seller_id || shop?.sellerId || user.seller_id || user.sellerId || user.userId;
+  const fullName = user.seller_full_name || user.fullName;
+  const email = user.seller_email || user.email;
+  const phone = user.seller_phone_number || user.phone;
+  const shopName = shop?.shop_name || shop?.spaceName || '';
+  const shopStatus = shop?.shop_status || shop?.status || 'active';
   const categories = normalizeList(shop?.categories);
   const subcategories = normalizeList(shop?.subcategories);
 
   return {
+    // Canonical fields (SSOT)
+    seller_id: sellerId,
+    seller_full_name: fullName,
+    seller_email: email,
+    seller_phone_number: phone,
+    shop_id: shop?.shop_id || shop?.shopId || '',
+    shop_name: shopName,
+    shop_status: shopStatus,
+    seller_created_at: user.seller_created_at || user.createdAt,
+    seller_updated_at: user.seller_updated_at || user.updatedAt,
+
     recordType: 'seller',
     accountType: 'seller',
-    userId: user.userId,
+    userId: user.userId || sellerId,
     sellerId,
-    fullName: user.fullName,
-    email: user.email,
-    phone: user.phone,
+    fullName: fullName,
+    email: email,
+    phone: phone,
     emailVerified: Boolean(user.emailVerified),
     phoneVerified: Boolean(user.phoneVerified),
-    spaceName: shop?.spaceName || '',
+    spaceName: shopName,
     spaceType: shop?.spaceType || 'unknown',
     sellerTypeLabel: getSellerTypeLabel(shop?.spaceType),
     categories,
     subcategories,
-    shopStatus: shop?.status || 'active',
+    shopStatus: shopStatus,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -358,14 +389,20 @@ router.get('/bookings', async (req, res) => {
 router.post('/create-delivery-agent', async (req, res) => {
   try {
     const { name, email, phone, password } = req.body;
-    const worker = await workforceApiClient.updateWorker('delivery', `DA-${Date.now()}`, {
+    const deliveryId = `DA-${Date.now()}`;
+    const worker = await workforceApiClient.updateWorker('delivery', deliveryId, {
+      delivery_id: deliveryId,
+      delivery_full_name: name,
+      delivery_email: email,
+      delivery_phone_number: phone,
+      delivery_status: 'active',
       fullName: name,
       email,
       phone,
       passwordHash: password,
       status: 'active',
     });
-    res.json(worker || { agentId: `DA-${Date.now()}`, name, email, phone, status: 'active' });
+    res.json(worker || { delivery_id: deliveryId, agentId: deliveryId, name, email, phone, status: 'active' });
   } catch (error) {
     res.status(500).json({ error: 'Internal Server Error' });
   }
@@ -375,14 +412,20 @@ router.post('/create-delivery-agent', async (req, res) => {
 router.post('/create-operator', async (req, res) => {
   try {
     const { name, email, phone, password } = req.body;
-    const worker = await workforceApiClient.updateWorker('service', `OP-${Date.now()}`, {
+    const providerId = `OP-${Date.now()}`;
+    const worker = await workforceApiClient.updateWorker('service', providerId, {
+      provider_id: providerId,
+      provider_name: name,
+      provider_email: email,
+      provider_phone_number: phone,
+      provider_status: 'active',
       fullName: name,
       email,
       phone,
       passwordHash: password,
       status: 'active',
     });
-    res.json(worker || { operatorId: `OP-${Date.now()}`, name, email, phone, status: 'active' });
+    res.json(worker || { provider_id: providerId, operatorId: providerId, name, email, phone, status: 'active' });
   } catch (error) {
     res.status(500).json({ error: 'Internal Server Error' });
   }

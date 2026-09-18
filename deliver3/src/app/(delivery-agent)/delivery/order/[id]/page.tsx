@@ -14,8 +14,28 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useDeliverySession } from "@/hooks/useDeliverySession";
 import { useDeliveryStore } from "@/store/deliveryStore";
 
-function formatAddress(address: { line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }) {
-  const parts = [address.line1, address.line2, address.city, address.state, address.postalCode, address.country];
+function formatAddress(address: {
+  address_line_1?: string;
+  address_line_2?: string;
+  address_city?: string;
+  address_state?: string;
+  address_pin_code?: string;
+  address_country?: string;
+  line1?: string;
+  line2?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+}) {
+  const parts = [
+    address.address_line_1 || address.line1,
+    address.address_line_2 || address.line2,
+    address.address_city || address.city,
+    address.address_state || address.state,
+    address.address_pin_code || address.postalCode,
+    address.address_country || address.country,
+  ];
   return parts.filter(Boolean).join(", ");
 }
 

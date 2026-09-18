@@ -16,9 +16,11 @@ type Address = {
   id: string;
   full_name: string;
   phone: string;
+  address_line_1?: string;
   address_line: string;
   city: string;
   state: string;
+  address_pin_code?: string;
   pincode: string;
   country: string;
   is_default: boolean;
@@ -390,7 +392,7 @@ export default function CheckoutPage() {
                             </div>
                             <p className="mt-0.5 text-xs text-slate-500">{addr.phone}</p>
                             <p className="mt-1 text-xs text-slate-600">
-                              {addr.address_line}, {addr.city}, {addr.state} – {addr.pincode}, {addr.country}
+                              {addr.address_line_1 || addr.address_line}, {addr.city}, {addr.state} – {addr.address_pin_code || addr.pincode}, {addr.country}
                             </p>
                           </div>
                         </label>

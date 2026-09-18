@@ -6,6 +6,22 @@ import { AlertCircle, CheckCircle, Edit, Filter, RefreshCw, Search, Store, Trash
 type DirectoryScope = 'users' | 'buyers' | 'sellers';
 
 type DirectoryRecord = {
+  // Canonical fields (SSOT)
+  seller_id?: string;
+  buyer_id?: string;
+  delivery_id?: string;
+  seller_full_name?: string;
+  buyer_full_name?: string;
+  seller_email?: string;
+  buyer_email?: string;
+  seller_phone_number?: string;
+  buyer_phone_number?: string;
+  shop_id?: string;
+  shop_name?: string;
+  shop_status?: string;
+  seller_created_at?: string;
+  buyer_created_at?: string;
+
   recordType: 'buyer' | 'seller' | 'delivery' | 'service';
   accountType: 'buyer' | 'seller' | 'delivery_agent' | 'service_executor';
   userId: string;
@@ -131,6 +147,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
         item.buyerId,
         item.sellerId,
         item.spaceType,
+        item.shop_name,
         item.spaceName,
         item.sellerTypeLabel,
         ...(item.categories || []),
@@ -373,7 +390,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                             </span>
                           </td>
                           <td className="px-6 py-4 text-sm text-slate-300">
-                            <div>{item.spaceName || 'Unknown shop'}</div>
+                            <div>{item.shop_name || item.spaceName || 'Unknown shop'}</div>
                             <div className="mt-1 text-xs text-slate-500">{item.sellerId}</div>
                           </td>
                           <td className="px-6 py-4 text-sm text-slate-400">

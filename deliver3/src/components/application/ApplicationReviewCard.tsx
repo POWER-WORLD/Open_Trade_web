@@ -70,11 +70,11 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
         <section className="space-y-3">
           <p className="text-xs font-bold uppercase tracking-[0.28em] text-slate-500">Location and Availability</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {renderField("Address", draft.address)}
+            {renderField("Address", (draft as any).address_line_1 || draft.address)}
             {renderField("City", draft.city)}
             {renderField("State", draft.state)}
             {renderField("Country", draft.country)}
-            {renderField("Pincode", draft.pincode)}
+            {renderField("Pincode", (draft as any).address_pin_code || draft.pincode)}
             {renderField("Availability", draft.availability)}
           </div>
         </section>
@@ -84,8 +84,8 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
         <p className="text-xs font-bold uppercase tracking-[0.28em] text-slate-500">Role-Specific Details</p>
         {role === "delivery-agent" ? (
           <div className="grid gap-3 md:grid-cols-2">
-            {renderField("Vehicle type", (draft as DeliveryApplicationDraft).vehicleType)}
-            {renderField("Vehicle number", (draft as DeliveryApplicationDraft).vehicleNumber)}
+            {renderField("Vehicle type", (draft as DeliveryApplicationDraft).delivery_vehicle_type || (draft as DeliveryApplicationDraft).vehicleType)}
+            {renderField("Vehicle number", (draft as DeliveryApplicationDraft).delivery_vehicle_number || (draft as DeliveryApplicationDraft).vehicleNumber)}
             {renderField("Previous delivery experience", (draft as DeliveryApplicationDraft).previousDeliveryExperience)}
             {renderField("Preferred delivery zones", (draft as DeliveryApplicationDraft).preferredDeliveryZones)}
             {renderField("Language preferences", (draft as DeliveryApplicationDraft).languagePreferences)}

@@ -90,11 +90,31 @@ type DeliveryApplicationRecord = DeliveryAgentApplication & {
 
 function normalizeApplication(application: DeliveryApplicationRecord): DeliveryAgentApplication {
   const draft = application.draft ?? {};
+  const vType = (application.delivery_vehicle_type || application.vehicleType || String(draft.delivery_vehicle_type || draft.vehicleType || '')) as any;
+  const vNumber = application.delivery_vehicle_number || application.vehicleNumber || String(draft.delivery_vehicle_number || draft.vehicleNumber || '');
+  const fullName = application.delivery_full_name || application.fullName || String(draft.delivery_full_name || draft.fullName || '');
+  const email = application.delivery_email || application.email || String(draft.delivery_email || draft.email || '');
+  const phone = application.delivery_phone_number || application.phone || String(draft.delivery_phone_number || draft.phone || '');
+  const addressLine = application.address_line_1 || application.address || String(draft.address_line_1 || draft.address || '');
+  const pinCode = application.address_pin_code || application.pincode || String(draft.address_pin_code || draft.pincode || '');
 
   return {
     ...application,
-    vehicleType: application.vehicleType || String(draft.vehicleType || ''),
-    vehicleNumber: application.vehicleNumber || String(draft.vehicleNumber || ''),
+    delivery_id: application.delivery_id || application.applicationId,
+    delivery_full_name: fullName,
+    delivery_email: email,
+    delivery_phone_number: phone,
+    delivery_vehicle_type: vType,
+    delivery_vehicle_number: vNumber,
+    address_line_1: addressLine,
+    address_pin_code: pinCode,
+    fullName,
+    email,
+    phone,
+    address: addressLine,
+    pincode: pinCode,
+    vehicleType: vType,
+    vehicleNumber: vNumber,
     vehicleModel: application.vehicleModel || String(draft.vehicleModel || ''),
     previousDeliveryExperience:
       application.previousDeliveryExperience || String(draft.previousDeliveryExperience || draft.experience || ''),
@@ -128,6 +148,7 @@ export async function getPendingApplications(
   filter?: {
     city?: string;
     state?: string;
+    delivery_vehicle_type?: string;
     vehicleType?: string;
     skip?: number;
     limit?: number;
@@ -142,8 +163,14 @@ export async function getPendingApplications(
 
   if (filter?.city) query.city = filter.city;
   if (filter?.state) query.state = filter.state;
-  if (filter?.vehicleType) {
-    query.$or = [{ vehicleType: filter.vehicleType }, { 'draft.vehicleType': filter.vehicleType }];
+  const vType = filter?.delivery_vehicle_type || filter?.vehicleType;
+  if (vType) {
+    query.$or = [
+      { delivery_vehicle_type: vType },
+      { vehicleType: vType },
+      { 'draft.delivery_vehicle_type': vType },
+      { 'draft.vehicleType': vType },
+    ];
   }
 
   const skip = filter?.skip || 0;
@@ -196,18 +223,26 @@ export async function approveDeliveryApplication(
 
   // Create delivery agent
   const agent: DeliveryAgent = {
+    delivery_id: employeeId,
+    delivery_full_name: application.delivery_full_name || application.fullName,
+    delivery_email: application.delivery_email || application.email,
+    delivery_phone_number: application.delivery_phone_number || application.phone,
+    delivery_vehicle_type: application.delivery_vehicle_type || application.vehicleType,
+    delivery_vehicle_number: application.delivery_vehicle_number || application.vehicleNumber,
+    delivery_status: 'active',
+    delivery_rating: 0,
     applicationId: input.applicationId,
     employeeId,
     agentId: employeeId,
     passwordHash,
-    fullName: application.fullName,
-    email: application.email,
-    phone: application.phone,
-    address: application.address,
+    fullName: application.delivery_full_name || application.fullName,
+    email: application.delivery_email || application.email,
+    phone: application.delivery_phone_number || application.phone,
+    address: application.address_line_1 || application.address,
     city: application.city,
     state: application.state,
     country: application.country,
-    pincode: application.pincode,
+    pincode: application.address_pin_code || application.pincode,
     vehicleType: application.vehicleType,
     vehicleNumber: application.vehicleNumber,
     assignedRegions: input.assignedRegions,

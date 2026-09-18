@@ -33,20 +33,30 @@ export const updateCartQuantitySchema = z.object({
 
 export const addAddressSchema = z.object({
   full_name: z.string().trim().min(2).max(120),
-  address_line: z.string().trim().min(5).max(255),
+  address_line_1: z.string().trim().min(5).max(255).optional(),
+  address_line: z.string().trim().min(5).max(255).optional(),
   city: z.string().trim().min(2).max(120),
   state: z.string().trim().min(2).max(120),
-  pincode: z.string().trim().min(3).max(20),
+  address_pin_code: z.string().trim().min(3).max(20).optional(),
+  shop_pin_code: z.string().trim().min(3).max(20).optional(),
+  pincode: z.string().trim().min(3).max(20).optional(),
   country: z.string().trim().min(2).max(80),
   is_default: z.coerce.boolean().optional(),
+}).refine(data => Boolean(data.address_line_1 || data.address_line), {
+  message: 'address_line_1 is required',
+}).refine(data => Boolean(data.address_pin_code || data.shop_pin_code || data.pincode), {
+  message: 'address_pin_code is required',
 });
 
 export const updateAddressSchema = z
   .object({
     full_name: z.string().trim().min(2).max(120).optional(),
+    address_line_1: z.string().trim().min(5).max(255).optional(),
     address_line: z.string().trim().min(5).max(255).optional(),
     city: z.string().trim().min(2).max(120).optional(),
     state: z.string().trim().min(2).max(120).optional(),
+    address_pin_code: z.string().trim().min(3).max(20).optional(),
+    shop_pin_code: z.string().trim().min(3).max(20).optional(),
     pincode: z.string().trim().min(3).max(20).optional(),
     country: z.string().trim().min(2).max(80).optional(),
     is_default: z.coerce.boolean().optional(),

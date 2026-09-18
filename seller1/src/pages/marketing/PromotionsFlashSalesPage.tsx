@@ -21,14 +21,21 @@ import {
 
 const DEFAULT_FORM_STATE = {
   title: '',
+  offer_title: '',
   description: '',
+  offer_description: '',
   discountType: 'percentage' as 'percentage' | 'flat' | 'buy_x_get_y',
+  offer_discount_type: 'percentage' as 'percentage' | 'flat' | 'buy_x_get_y',
   discountValue: 0,
+  offer_discount_value: 0,
   applicableTo: 'all' as 'all' | 'products' | 'services',
   targetIds: [] as string[],
   validFrom: '',
+  offer_valid_from: '',
   validUntil: '',
-  status: 'active' as 'active' | 'inactive'
+  offer_valid_until: '',
+  status: 'active' as 'active' | 'inactive',
+  offer_status: 'active' as 'active' | 'inactive'
 };
 
 const PromotionsFlashSalesPage: React.FC = () => {
@@ -112,23 +119,40 @@ const PromotionsFlashSalesPage: React.FC = () => {
 
   const handleOpenEditModal = (offer: any) => {
     setEditingOffer(offer);
+    const title = offer.offer_title || offer.title || '';
+    const description = offer.offer_description || offer.description || '';
+    const discountType = offer.offer_discount_type || offer.discountType || 'percentage';
+    const discountValue = offer.offer_discount_value ?? offer.discountValue ?? 0;
+    const validFrom = offer.offer_valid_from || offer.validFrom;
+    const validUntil = offer.offer_valid_until || offer.validUntil;
+    const rawStatus = offer.offer_status || offer.status || 'active';
+    const status = rawStatus === 'expired' ? 'active' : rawStatus;
+
     setFormState({
-      title: offer.title,
-      description: offer.description || '',
-      discountType: offer.discountType,
-      discountValue: offer.discountValue,
-      applicableTo: offer.applicableTo,
+      title,
+      offer_title: title,
+      description,
+      offer_description: description,
+      discountType,
+      offer_discount_type: discountType,
+      discountValue,
+      offer_discount_value: discountValue,
+      applicableTo: offer.applicableTo || 'all',
       targetIds: Array.isArray(offer.targetIds) ? offer.targetIds : [],
-      validFrom: offer.validFrom ? new Date(offer.validFrom).toISOString().split('T')[0] : '',
-      validUntil: offer.validUntil ? new Date(offer.validUntil).toISOString().split('T')[0] : '',
-      status: offer.status === 'expired' ? 'active' : offer.status
+      validFrom: validFrom ? new Date(validFrom).toISOString().split('T')[0] : '',
+      offer_valid_from: validFrom ? new Date(validFrom).toISOString().split('T')[0] : '',
+      validUntil: validUntil ? new Date(validUntil).toISOString().split('T')[0] : '',
+      offer_valid_until: validUntil ? new Date(validUntil).toISOString().split('T')[0] : '',
+      status,
+      offer_status: status
     });
     setModalOpen(true);
   };
 
   const handleToggleStatus = async (offer: any) => {
     if (!token) return;
-    const nextStatus = offer.status === 'active' ? 'inactive' : 'active';
+    const currentStatus = offer.offer_status || offer.status;
+    const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
     try {
       await changeOfferStatus({ token, offerId: offer.offer_id, status: nextStatus });
       toast.success(`Offer set to ${nextStatus}`);
@@ -140,7 +164,8 @@ const PromotionsFlashSalesPage: React.FC = () => {
 
   const handleDeleteOffer = async (offer: any) => {
     if (!token) return;
-    if (!window.confirm(`Are you sure you want to delete offer '${offer.title}'?`)) return;
+    const offerTitle = offer.offer_title || offer.title;
+    if (!window.confirm(`Are you sure you want to delete offer '${offerTitle}'?`)) return;
 
     try {
       await deleteOffer({ token, offerId: offer.offer_id });
@@ -168,11 +193,13 @@ const PromotionsFlashSalesPage: React.FC = () => {
     e.preventDefault();
     if (!token) return;
 
-    if (!formState.title.trim()) {
+    const title = (formState.offer_title || formState.title).trim();
+    const discountVal = Number(formState.offer_discount_value || formState.discountValue);
+    if (!title) {
       toast.error('Offer title is required');
       return;
     }
-    if (formState.discountValue <= 0) {
+    if (discountVal <= 0) {
       toast.error('Discount value must be greater than 0');
       return;
     }
@@ -180,15 +207,22 @@ const PromotionsFlashSalesPage: React.FC = () => {
     setSubmitting(true);
     try {
       const payload = {
-        title: formState.title.trim(),
-        description: formState.description.trim(),
-        discountType: formState.discountType,
-        discountValue: Number(formState.discountValue),
+        title,
+        offer_title: title,
+        description: (formState.offer_description || formState.description).trim(),
+        offer_description: (formState.offer_description || formState.description).trim(),
+        discountType: formState.offer_discount_type || formState.discountType,
+        offer_discount_type: formState.offer_discount_type || formState.discountType,
+        discountValue: discountVal,
+        offer_discount_value: discountVal,
         applicableTo: formState.applicableTo,
         targetIds: formState.applicableTo === 'all' ? [] : formState.targetIds,
         validFrom: formState.validFrom ? new Date(formState.validFrom).toISOString() : null,
+        offer_valid_from: formState.validFrom ? new Date(formState.validFrom).toISOString() : null,
         validUntil: formState.validUntil ? new Date(formState.validUntil).toISOString() : null,
-        status: formState.status
+        offer_valid_until: formState.validUntil ? new Date(formState.validUntil).toISOString() : null,
+        status: formState.offer_status || formState.status,
+        offer_status: formState.offer_status || formState.status
       };
 
       if (editingOffer) {
@@ -221,8 +255,10 @@ const PromotionsFlashSalesPage: React.FC = () => {
       label: 'Offer Details',
       render: (row: any) => (
         <div>
-          <p className="font-semibold text-slate-900">{row.title}</p>
-          {row.description && <p className="text-xs text-slate-500 mt-0.5">{row.description}</p>}
+          <p className="font-semibold text-slate-900">{row.offer_title || row.title}</p>
+          {(row.offer_description || row.description) && (
+            <p className="text-xs text-slate-500 mt-0.5">{row.offer_description || row.description}</p>
+          )}
         </div>
       )
     },
@@ -230,11 +266,12 @@ const PromotionsFlashSalesPage: React.FC = () => {
       key: 'discount',
       label: 'Discount / Deal',
       render: (row: any) => {
-        const val = row.discountValue;
-        if (row.discountType === 'percentage') {
+        const val = row.offer_discount_value ?? row.discountValue;
+        const type = row.offer_discount_type || row.discountType;
+        if (type === 'percentage') {
           return <span className="font-semibold text-indigo-600">{val}% Off</span>;
         }
-        if (row.discountType === 'flat') {
+        if (type === 'flat') {
           return <span className="font-semibold text-emerald-600">{formatCurrency(val)} Off</span>;
         }
         return <span className="font-semibold text-purple-600">Buy X Get Y (Value: {val})</span>;
@@ -411,8 +448,8 @@ const PromotionsFlashSalesPage: React.FC = () => {
                   type="text"
                   required
                   placeholder="e.g. Clearance Sale, Black Friday Week"
-                  value={formState.title}
-                  onChange={(e) => setFormState({ ...formState, title: e.target.value })}
+                  value={formState.offer_title || formState.title}
+                  onChange={(e) => setFormState({ ...formState, title: e.target.value, offer_title: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
                 />
               </div>
@@ -423,8 +460,8 @@ const PromotionsFlashSalesPage: React.FC = () => {
                 <input
                   type="text"
                   placeholder="e.g. 20% price cut on select catalog items"
-                  value={formState.description}
-                  onChange={(e) => setFormState({ ...formState, description: e.target.value })}
+                  value={formState.offer_description || formState.description}
+                  onChange={(e) => setFormState({ ...formState, description: e.target.value, offer_description: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
                 />
               </div>
@@ -434,8 +471,8 @@ const PromotionsFlashSalesPage: React.FC = () => {
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Deal Type</label>
                   <select
-                    value={formState.discountType}
-                    onChange={(e) => setFormState({ ...formState, discountType: e.target.value as any })}
+                    value={formState.offer_discount_type || formState.discountType}
+                    onChange={(e) => setFormState({ ...formState, discountType: e.target.value as any, offer_discount_type: e.target.value as any })}
                     className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
                   >
                     <option value="percentage">Percentage Off (%)</option>
@@ -452,8 +489,8 @@ const PromotionsFlashSalesPage: React.FC = () => {
                     required
                     min="0"
                     placeholder="e.g. 20"
-                    value={formState.discountValue || ''}
-                    onChange={(e) => setFormState({ ...formState, discountValue: Number(e.target.value) })}
+                    value={(formState.offer_discount_value || formState.discountValue) || ''}
+                    onChange={(e) => setFormState({ ...formState, discountValue: Number(e.target.value), offer_discount_value: Number(e.target.value) })}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
                   />
                 </div>

@@ -8,27 +8,44 @@ datasource db {
 }
 
 model DeliveryAgent {
-  id           String   @id @default(uuid()) @map("id") @db.VarChar(40)
-  agentId      String   @unique @map("agent_id") @db.VarChar(40)
-  name         String   @db.VarChar(120)
-  email        String   @unique @db.VarChar(255)
-  phone        String   @db.VarChar(30)
-  passwordHash String?  @map("password_hash") @db.VarChar(255)
-  status       String   @default("active") @db.VarChar(20)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                    String   @id @default(uuid()) @map("id") @db.VarChar(40)
+  agentId               String   @unique @map("agent_id") @db.VarChar(40)
+  name                  String   @db.VarChar(120)
+  email                 String   @unique @db.VarChar(255)
+  phone                 String   @db.VarChar(30)
+  passwordHash          String?  @map("password_hash") @db.VarChar(255)
+  status                String   @default("active") @db.VarChar(20)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  // Canonical fields (SSOT)
+  delivery_id           String?  @unique @map("delivery_id") @db.VarChar(40)
+  delivery_full_name    String?  @map("delivery_full_name") @db.VarChar(180)
+  delivery_email        String?  @map("delivery_email") @db.VarChar(255)
+  delivery_phone_number String?  @map("delivery_phone_number") @db.VarChar(30)
+  delivery_password_hash String? @map("delivery_password_hash") @db.VarChar(255)
+  delivery_status       String?  @map("delivery_status") @db.VarChar(20)
+  delivery_created_at   DateTime? @default(now()) @map("delivery_created_at") @db.Timestamptz(6)
 
   @@map("delivery_agents")
 }
 
 model ServiceOperator {
-  id           String   @id @default(uuid()) @map("id") @db.VarChar(40)
-  operatorId   String   @unique @map("operator_id") @db.VarChar(40)
-  name         String   @db.VarChar(120)
-  email        String   @unique @db.VarChar(255)
-  phone        String   @db.VarChar(30)
-  passwordHash String?  @map("password_hash") @db.VarChar(255)
-  status       String   @default("active") @db.VarChar(20)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                    String   @id @default(uuid()) @map("id") @db.VarChar(40)
+  operatorId            String   @unique @map("operator_id") @db.VarChar(40)
+  name                  String   @db.VarChar(120)
+  email                 String   @unique @db.VarChar(255)
+  phone                 String   @db.VarChar(30)
+  passwordHash          String?  @map("password_hash") @db.VarChar(255)
+  status                String   @default("active") @db.VarChar(20)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  // Canonical fields (SSOT)
+  provider_id           String?  @unique @map("provider_id") @db.VarChar(40)
+  provider_name         String?  @map("provider_name") @db.VarChar(180)
+  provider_email        String?  @map("provider_email") @db.VarChar(255)
+  provider_phone_number String?  @map("provider_phone_number") @db.VarChar(30)
+  provider_status       String?  @map("provider_status") @db.VarChar(20)
+  provider_created_at   DateTime? @default(now()) @map("provider_created_at") @db.Timestamptz(6)
 
   @@map("service_operators")
 }

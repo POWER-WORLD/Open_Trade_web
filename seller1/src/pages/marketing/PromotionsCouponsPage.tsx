@@ -18,15 +18,25 @@ import {
 } from '@/services/promotionsService';
 
 const DEFAULT_FORM_STATE = {
+  coupon_code: '',
   code: '',
+  coupon_description: '',
   description: '',
+  coupon_discount_type: 'percentage' as 'percentage' | 'flat',
   discountType: 'percentage' as 'percentage' | 'flat',
+  coupon_discount_value: 0,
   discountValue: 0,
+  coupon_min_order_amount: 0,
   minOrderAmount: 0,
+  coupon_max_discount_amount: '',
   maxDiscountAmount: '',
+  coupon_usage_limit: '',
   usageLimit: '',
+  coupon_valid_from: '',
   validFrom: '',
+  coupon_valid_until: '',
   validUntil: '',
+  coupon_status: 'active' as 'active' | 'inactive',
   status: 'active' as 'active' | 'inactive'
 };
 
@@ -77,25 +87,47 @@ const PromotionsCouponsPage: React.FC = () => {
   };
 
   const handleOpenEditModal = (coupon: any) => {
+    const code = coupon.coupon_code || coupon.code || '';
+    const desc = coupon.coupon_description || coupon.description || '';
+    const dType = coupon.coupon_discount_type || coupon.discountType || 'percentage';
+    const dVal = coupon.coupon_discount_value ?? coupon.discountValue ?? 0;
+    const minOrder = Number(coupon.coupon_min_order_amount?.$numberDecimal || coupon.coupon_min_order_amount || coupon.minOrderAmount?.$numberDecimal || coupon.minOrderAmount || 0);
+    const maxDiscount = (coupon.coupon_max_discount_amount || coupon.maxDiscountAmount) ? String(coupon.coupon_max_discount_amount?.$numberDecimal || coupon.coupon_max_discount_amount || coupon.maxDiscountAmount?.$numberDecimal || coupon.maxDiscountAmount) : '';
+    const uLimit = (coupon.coupon_usage_limit || coupon.usageLimit) ? String(coupon.coupon_usage_limit || coupon.usageLimit) : '';
+    const vFrom = (coupon.coupon_valid_from || coupon.validFrom) ? new Date(coupon.coupon_valid_from || coupon.validFrom).toISOString().split('T')[0] : '';
+    const vUntil = (coupon.coupon_valid_until || coupon.validUntil) ? new Date(coupon.coupon_valid_until || coupon.validUntil).toISOString().split('T')[0] : '';
+    const stat = (coupon.coupon_status || coupon.status) === 'expired' ? 'active' : (coupon.coupon_status || coupon.status || 'active');
+
     setEditingCoupon(coupon);
     setFormState({
-      code: coupon.code,
-      description: coupon.description || '',
-      discountType: coupon.discountType,
-      discountValue: coupon.discountValue,
-      minOrderAmount: Number(coupon.minOrderAmount?.$numberDecimal || coupon.minOrderAmount || 0),
-      maxDiscountAmount: coupon.maxDiscountAmount ? String(coupon.maxDiscountAmount?.$numberDecimal || coupon.maxDiscountAmount) : '',
-      usageLimit: coupon.usageLimit ? String(coupon.usageLimit) : '',
-      validFrom: coupon.validFrom ? new Date(coupon.validFrom).toISOString().split('T')[0] : '',
-      validUntil: coupon.validUntil ? new Date(coupon.validUntil).toISOString().split('T')[0] : '',
-      status: coupon.status === 'expired' ? 'active' : coupon.status // Map expired to active for form editing
+      coupon_code: code,
+      code,
+      coupon_description: desc,
+      description: desc,
+      coupon_discount_type: dType,
+      discountType: dType,
+      coupon_discount_value: dVal,
+      discountValue: dVal,
+      coupon_min_order_amount: minOrder,
+      minOrderAmount: minOrder,
+      coupon_max_discount_amount: maxDiscount,
+      maxDiscountAmount: maxDiscount,
+      coupon_usage_limit: uLimit,
+      usageLimit: uLimit,
+      coupon_valid_from: vFrom,
+      validFrom: vFrom,
+      coupon_valid_until: vUntil,
+      validUntil: vUntil,
+      coupon_status: stat,
+      status: stat
     });
     setModalOpen(true);
   };
 
   const handleToggleStatus = async (coupon: any) => {
     if (!token) return;
-    const nextStatus = coupon.status === 'active' ? 'inactive' : 'active';
+    const currentStatus = coupon.coupon_status || coupon.status || 'active';
+    const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
     try {
       await changeCouponStatus({ token, couponId: coupon.coupon_id, status: nextStatus });
       toast.success(`Coupon set to ${nextStatus}`);
@@ -107,7 +139,8 @@ const PromotionsCouponsPage: React.FC = () => {
 
   const handleDeleteCoupon = async (coupon: any) => {
     if (!token) return;
-    if (!window.confirm(`Are you sure you want to delete coupon '${coupon.code}'?`)) return;
+    const code = coupon.coupon_code || coupon.code;
+    if (!window.confirm(`Are you sure you want to delete coupon '${code}'?`)) return;
 
     try {
       await deleteCoupon({ token, couponId: coupon.coupon_id });
@@ -122,28 +155,49 @@ const PromotionsCouponsPage: React.FC = () => {
     e.preventDefault();
     if (!token) return;
 
-    if (!formState.code.trim()) {
+    const code = (formState.coupon_code || formState.code).trim().toUpperCase();
+    const discountVal = Number(formState.coupon_discount_value || formState.discountValue);
+    if (!code) {
       toast.error('Coupon code is required');
       return;
     }
-    if (formState.discountValue <= 0) {
+    if (discountVal <= 0) {
       toast.error('Discount value must be greater than 0');
       return;
     }
 
     setSubmitting(true);
     try {
+      const minOrder = Number(formState.coupon_min_order_amount || formState.minOrderAmount || 0);
+      const maxDiscount = (formState.coupon_max_discount_amount || formState.maxDiscountAmount) ? Number(formState.coupon_max_discount_amount || formState.maxDiscountAmount) : null;
+      const usageLimit = (formState.coupon_usage_limit || formState.usageLimit) ? Number(formState.coupon_usage_limit || formState.usageLimit) : null;
+      const validFrom = (formState.coupon_valid_from || formState.validFrom) ? new Date(formState.coupon_valid_from || formState.validFrom).toISOString() : null;
+      const validUntil = (formState.coupon_valid_until || formState.validUntil) ? new Date(formState.coupon_valid_until || formState.validUntil).toISOString() : null;
+      const discountType = formState.coupon_discount_type || formState.discountType;
+      const status = formState.coupon_status || formState.status;
+      const description = (formState.coupon_description || formState.description).trim();
+
       const payload = {
-        code: formState.code.toUpperCase().trim(),
-        description: formState.description.trim(),
-        discountType: formState.discountType,
-        discountValue: Number(formState.discountValue),
-        minOrderAmount: Number(formState.minOrderAmount || 0),
-        maxDiscountAmount: formState.maxDiscountAmount ? Number(formState.maxDiscountAmount) : null,
-        usageLimit: formState.usageLimit ? Number(formState.usageLimit) : null,
-        validFrom: formState.validFrom ? new Date(formState.validFrom).toISOString() : null,
-        validUntil: formState.validUntil ? new Date(formState.validUntil).toISOString() : null,
-        status: formState.status
+        coupon_code: code,
+        code,
+        coupon_description: description,
+        description,
+        coupon_discount_type: discountType,
+        discountType,
+        coupon_discount_value: discountVal,
+        discountValue: discountVal,
+        coupon_min_order_amount: minOrder,
+        minOrderAmount: minOrder,
+        coupon_max_discount_amount: maxDiscount,
+        maxDiscountAmount: maxDiscount,
+        coupon_usage_limit: usageLimit,
+        usageLimit,
+        coupon_valid_from: validFrom,
+        validFrom,
+        coupon_valid_until: validUntil,
+        validUntil,
+        coupon_status: status,
+        status
       };
 
       if (editingCoupon) {
@@ -174,22 +228,27 @@ const PromotionsCouponsPage: React.FC = () => {
     {
       key: 'code',
       label: 'Promo Code',
-      render: (row: any) => (
-        <div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider font-mono">
-            <Tag className="w-3.5 h-3.5" />
-            {row.code}
-          </span>
-          {row.description && <p className="text-xs text-slate-500 mt-1 max-w-[240px] truncate" title={row.description}>{row.description}</p>}
-        </div>
-      )
+      render: (row: any) => {
+        const code = row.coupon_code || row.code;
+        const description = row.coupon_description || row.description;
+        return (
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider font-mono">
+              <Tag className="w-3.5 h-3.5" />
+              {code}
+            </span>
+            {description && <p className="text-xs text-slate-500 mt-1 max-w-[240px] truncate" title={description}>{description}</p>}
+          </div>
+        );
+      }
     },
     {
       key: 'discount',
       label: 'Discount',
       render: (row: any) => {
-        const val = row.discountValue;
-        return row.discountType === 'percentage' ? (
+        const val = row.coupon_discount_value ?? row.discountValue;
+        const type = row.coupon_discount_type || row.discountType;
+        return type === 'percentage' ? (
           <span className="font-semibold text-slate-900 flex items-center gap-0.5">
             {val}% <Percent className="w-3.5 h-3.5 text-slate-400" /> Off
           </span>
@@ -204,13 +263,16 @@ const PromotionsCouponsPage: React.FC = () => {
       key: 'limits',
       label: 'Usage & Limits',
       render: (row: any) => {
-        const minOrder = Number(row.minOrderAmount?.$numberDecimal || row.minOrderAmount || 0);
-        const maxDiscount = row.maxDiscountAmount ? Number(row.maxDiscountAmount?.$numberDecimal || row.maxDiscountAmount) : null;
+        const minOrder = Number(row.coupon_min_order_amount?.$numberDecimal || row.coupon_min_order_amount || row.minOrderAmount?.$numberDecimal || row.minOrderAmount || 0);
+        const maxDiscountRaw = row.coupon_max_discount_amount ?? row.maxDiscountAmount;
+        const maxDiscount = maxDiscountRaw ? Number(maxDiscountRaw?.$numberDecimal || maxDiscountRaw) : null;
+        const usedCount = row.coupon_used_count ?? row.usedCount ?? 0;
+        const usageLimit = row.coupon_usage_limit ?? row.usageLimit ?? '∞';
         return (
           <div className="text-xs text-slate-600 space-y-1">
             <p>Min. Spend: <span className="font-semibold text-slate-900">{minOrder > 0 ? formatCurrency(minOrder) : 'None'}</span></p>
             {maxDiscount && <p>Max. Discount: <span className="font-semibold text-slate-900">{formatCurrency(maxDiscount)}</span></p>}
-            <p>Usage: <span className="font-semibold text-slate-900">{row.usedCount || 0} / {row.usageLimit || '∞'}</span></p>
+            <p>Usage: <span className="font-semibold text-slate-900">{usedCount} / {usageLimit}</span></p>
           </div>
         );
       }
@@ -219,8 +281,10 @@ const PromotionsCouponsPage: React.FC = () => {
       key: 'validity',
       label: 'Validity Period',
       render: (row: any) => {
-        const from = row.validFrom ? new Date(row.validFrom).toLocaleDateString() : 'Start Now';
-        const until = row.validUntil ? new Date(row.validUntil).toLocaleDateString() : 'Never Expires';
+        const fromDate = row.coupon_valid_from || row.validFrom;
+        const untilDate = row.coupon_valid_until || row.validUntil;
+        const from = fromDate ? new Date(fromDate).toLocaleDateString() : 'Start Now';
+        const until = untilDate ? new Date(untilDate).toLocaleDateString() : 'Never Expires';
         return (
           <div className="text-xs text-slate-600 flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -235,14 +299,15 @@ const PromotionsCouponsPage: React.FC = () => {
       key: 'status',
       label: 'Status',
       render: (row: any) => {
+        const currentStatus = row.coupon_status || row.status || 'active';
         let color = 'bg-slate-100 text-slate-800 border-slate-200';
-        if (row.status === 'active') color = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        if (row.status === 'inactive') color = 'bg-amber-50 text-amber-700 border-amber-200';
-        if (row.status === 'expired') color = 'bg-rose-50 text-rose-700 border-rose-200';
+        if (currentStatus === 'active') color = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (currentStatus === 'inactive') color = 'bg-amber-50 text-amber-700 border-amber-200';
+        if (currentStatus === 'expired') color = 'bg-rose-50 text-rose-700 border-rose-200';
 
         return (
           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${color} capitalize`}>
-            {row.status}
+            {currentStatus}
           </span>
         );
       }

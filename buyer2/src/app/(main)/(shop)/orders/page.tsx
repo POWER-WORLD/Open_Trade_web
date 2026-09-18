@@ -20,9 +20,11 @@ import type { ShopData } from "@/types/shop";
 type OrderAddress = {
   full_name: string;
   phone: string;
+  address_line_1?: string;
   address_line: string;
   city: string;
   state: string;
+  address_pin_code?: string;
   pincode: string;
   country: string;
 };
@@ -404,10 +406,10 @@ function OrderCard({
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {[
-                    order.address?.address_line || (order.address as any)?.addressLine,
+                    order.address?.address_line_1 || order.address?.address_line || (order.address as any)?.addressLine,
                     order.address?.city,
                     order.address?.state,
-                    order.address?.pincode ? `PIN: ${order.address.pincode}` : "",
+                    (order.address?.address_pin_code || order.address?.pincode) ? `PIN: ${order.address?.address_pin_code || order.address?.pincode}` : "",
                     order.address?.country,
                   ]
                     .filter(Boolean)

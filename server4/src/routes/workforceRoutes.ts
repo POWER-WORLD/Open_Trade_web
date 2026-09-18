@@ -67,20 +67,36 @@ function normalizeObject(value: unknown) {
 
 function publicApplication(document: any) {
   const draft = normalizeObject(document.draft);
+  const delivery_full_name = clean(document.delivery_full_name || document.fullName);
+  const delivery_email = clean(document.delivery_email || document.email);
+  const delivery_phone_number = clean(document.delivery_phone_number || document.phone);
+  const delivery_vehicle_type = clean(document.delivery_vehicle_type || draft.delivery_vehicle_type || draft.vehicleType || document.vehicleType);
+  const delivery_vehicle_number = clean(document.delivery_vehicle_number || draft.delivery_vehicle_number || draft.vehicleNumber || document.vehicleNumber);
+  const delivery_id = (document.delivery_id || document.employeeId) ?? null;
+  const delivery_status = String(document.delivery_status || document.status || 'pending');
 
   return {
+    delivery_id,
+    delivery_full_name,
+    delivery_email,
+    delivery_phone_number,
+    delivery_vehicle_type,
+    delivery_vehicle_number,
+    delivery_status,
     applicationId: String(document.applicationId || document.applicationNumber || document._id),
     role: document.role,
-    fullName: clean(document.fullName),
-    phone: clean(document.phone),
-    email: clean(document.email),
+    fullName: delivery_full_name,
+    phone: delivery_phone_number,
+    email: delivery_email,
     address: clean(document.address),
     city: clean(document.city),
     state: clean(document.state),
     country: clean(document.country),
     pincode: clean(document.pincode),
-    status: String(document.status || 'pending'),
-    employeeId: document.employeeId ?? null,
+    status: delivery_status,
+    employeeId: delivery_id,
+    vehicleType: delivery_vehicle_type,
+    vehicleNumber: delivery_vehicle_number,
     activatedAt: document.activatedAt ?? null,
     rejectionReason: document.rejectionReason ?? null,
     reviewNotes: document.reviewNotes ?? null,
@@ -99,28 +115,52 @@ function publicApplication(document: any) {
 }
 
 function deliveryWorker(document: any, profile: any = {}) {
+  const delivery_id = String(profile.delivery_id || document.delivery_id || profile.employeeId || document.employeeId || '');
+  const delivery_full_name = String(profile.delivery_full_name || document.delivery_full_name || profile.fullName || document.fullName || '');
+  const delivery_email = String(profile.delivery_email || document.delivery_email || profile.email || document.email || '');
+  const delivery_phone_number = String(profile.delivery_phone_number || document.delivery_phone_number || profile.phone || document.phone || '');
+  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || profile.vehicleType || document.vehicleType || '');
+  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || profile.vehicleNumber || document.vehicleNumber || '');
+  const delivery_status = String(profile.delivery_status || document.delivery_status || profile.status || document.status || 'active');
+  const delivery_rating = Number(profile.delivery_rating ?? document.delivery_rating ?? profile.customerRating ?? 0);
+  const delivery_latitude = profile.delivery_latitude ?? document.delivery_latitude ?? profile.currentLatitude ?? null;
+  const delivery_longitude = profile.delivery_longitude ?? document.delivery_longitude ?? profile.currentLongitude ?? null;
+  const delivery_is_available = Boolean(profile.delivery_is_available ?? document.delivery_is_available ?? true);
+
   return {
-    _id: String(document._id || profile._id || document.employeeId || profile.employeeId),
-    employeeId: String(profile.employeeId || document.employeeId || document.agentId || ''),
-    fullName: String(profile.fullName || document.fullName || document.name || ''),
-    email: String(profile.email || document.email || ''),
-    phone: String(profile.phone || document.phone || ''),
+    delivery_id,
+    delivery_full_name,
+    delivery_email,
+    delivery_phone_number,
+    delivery_vehicle_type,
+    delivery_vehicle_number,
+    delivery_status,
+    delivery_rating,
+    delivery_latitude,
+    delivery_longitude,
+    delivery_is_available,
+    _id: String(document._id || profile._id || delivery_id),
+    employeeId: delivery_id,
+    agentId: delivery_id,
+    fullName: delivery_full_name,
+    email: delivery_email,
+    phone: delivery_phone_number,
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
     profileImage: String(profile.profileImage || document.profileImage || ''),
-    vehicleType: String(profile.vehicleType || document.vehicleType || ''),
-    vehicleNumber: String(profile.vehicleNumber || document.vehicleNumber || ''),
+    vehicleType: delivery_vehicle_type,
+    vehicleNumber: delivery_vehicle_number,
     vehicleModel: String(profile.vehicleModel || document.vehicleModel || ''),
     deliveryType: String(profile.deliveryType || document.deliveryType || ''),
     operationalStatus: String(profile.operationalStatus || document.operationalStatus || ''),
     shiftInfo: profile.shiftInfo ?? document.shiftInfo ?? null,
     currentWorkload: Number(profile.currentWorkload ?? document.currentWorkload ?? 0),
     assignedRegions: normalizeList(profile.assignedRegions),
-    status: String(profile.status || document.status || 'active'),
+    status: delivery_status,
     completedDeliveries: Number(profile.completedDeliveries ?? 0),
     failedDeliveries: Number(profile.failedDeliveries ?? 0),
-    customerRating: Number(profile.customerRating ?? 0),
+    customerRating: delivery_rating,
     deliveryCompletionRate: Number(profile.deliveryCompletionRate ?? 0),
     totalCODCollected: Number(profile.totalCODCollected ?? 0),
     totalEarnings: Number(profile.totalEarnings ?? 0),
@@ -142,12 +182,27 @@ function deliveryWorker(document: any, profile: any = {}) {
 }
 
 function serviceWorker(document: any, profile: any = {}) {
+  const provider_id = String(profile.provider_id || document.provider_id || profile.employeeId || document.employeeId || '');
+  const provider_name = String(profile.provider_name || document.provider_name || profile.fullName || document.fullName || '');
+  const provider_email = String(profile.provider_email || document.provider_email || profile.email || document.email || '');
+  const provider_phone_number = String(profile.provider_phone_number || document.provider_phone_number || profile.phone || document.phone || '');
+  const provider_rating = Number(profile.provider_rating ?? document.provider_rating ?? profile.rating ?? 0);
+  const provider_experience = Number(profile.provider_experience ?? document.provider_experience ?? profile.experienceYears ?? 0);
+  const provider_status = String(profile.provider_status || document.provider_status || profile.status || document.status || 'active');
+
   return {
-    _id: String(document._id || profile._id || document.employeeId || profile.employeeId),
-    employeeId: String(profile.employeeId || document.employeeId || document.operatorId || ''),
-    fullName: String(profile.fullName || document.fullName || document.name || ''),
-    email: String(profile.email || document.email || ''),
-    phone: String(profile.phone || document.phone || ''),
+    provider_id,
+    provider_name,
+    provider_email,
+    provider_phone_number,
+    provider_rating,
+    provider_experience,
+    provider_status,
+    _id: String(document._id || profile._id || provider_id),
+    employeeId: provider_id,
+    fullName: provider_name,
+    email: provider_email,
+    phone: provider_phone_number,
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
@@ -155,15 +210,15 @@ function serviceWorker(document: any, profile: any = {}) {
     emergencyContact: profile.emergencyContact ?? document.emergencyContact ?? null,
     documents: Array.isArray(profile.documents) ? profile.documents : Array.isArray(document.documents) ? document.documents : [],
     certifications: Array.isArray(profile.certifications) ? profile.certifications : Array.isArray(document.certifications) ? document.certifications : [],
-    experienceYears: Number(profile.experienceYears ?? document.experienceYears ?? 0),
+    experienceYears: provider_experience,
     expertiseLevel: String(profile.expertiseLevel || document.expertiseLevel || ''),
     supportedServiceTypes: normalizeList(profile.supportedServiceTypes || document.supportedServiceTypes),
     serviceCategories: normalizeList(profile.serviceCategories),
     assignedRegions: normalizeList(profile.assignedRegions),
-    status: String(profile.status || document.status || 'active'),
+    status: provider_status,
     completedServices: Number(profile.completedServices ?? 0),
     earnings: Number(profile.earnings ?? 0),
-    rating: Number(profile.rating ?? 0),
+    rating: provider_rating,
     accountActivatedAt: profile.accountActivatedAt ?? document.accountActivatedAt ?? null,
     lastLoginAt: profile.lastLoginAt ?? null,
     lastLogoutAt: profile.lastLogoutAt ?? document.lastLogoutAt ?? null,
@@ -194,38 +249,60 @@ function setIfDefined(target: Record<string, unknown>, key: string, value: unkno
   target[key] = nextValue;
 }
 
-async function syncPrismaDeliveryAgent(employeeId: string, body: Record<string, unknown>, status?: string, passwordHash?: string) {
+async function syncPrismaDeliveryAgent(delivery_id: string, body: Record<string, unknown>, delivery_status?: string, passwordHash?: string) {
   const updateData: Record<string, unknown> = {};
 
-  setIfDefined(updateData, 'name', body.fullName ?? body.name, clean);
-  setIfDefined(updateData, 'email', body.email, clean);
-  setIfDefined(updateData, 'phone', body.phone, clean);
+  const name = body.delivery_full_name || body.fullName;
+  const email = body.delivery_email || body.email;
+  const phone = body.delivery_phone_number || body.phone;
 
-  if (status) {
-    updateData.status = status;
+  setIfDefined(updateData, 'delivery_full_name', name, clean);
+  setIfDefined(updateData, 'name', name, clean);
+  setIfDefined(updateData, 'delivery_email', email, clean);
+  setIfDefined(updateData, 'email', email, clean);
+  setIfDefined(updateData, 'delivery_phone_number', phone, clean);
+  setIfDefined(updateData, 'phone', phone, clean);
+
+  if (delivery_status) {
+    updateData.delivery_status = delivery_status;
+    updateData.status = delivery_status;
   }
 
   if (passwordHash) {
+    updateData.delivery_password_hash = passwordHash;
     updateData.passwordHash = passwordHash;
   }
 
   if (Object.keys(updateData).length > 0) {
     await (prisma as any).deliveryAgent.updateMany({
-      where: { agentId: employeeId },
+      where: {
+        OR: [
+          { delivery_id },
+          { agentId: delivery_id },
+        ],
+      },
       data: updateData,
     });
   }
 }
 
-async function syncPrismaServiceOperator(employeeId: string, body: Record<string, unknown>, status?: string, passwordHash?: string) {
+async function syncPrismaServiceOperator(provider_id: string, body: Record<string, unknown>, provider_status?: string, passwordHash?: string) {
   const updateData: Record<string, unknown> = {};
 
-  setIfDefined(updateData, 'name', body.fullName ?? body.name, clean);
-  setIfDefined(updateData, 'email', body.email, clean);
-  setIfDefined(updateData, 'phone', body.phone, clean);
+  const name = body.provider_name || body.fullName;
+  const email = body.provider_email || body.email;
+  const phone = body.provider_phone_number || body.phone;
 
-  if (status) {
-    updateData.status = status;
+  setIfDefined(updateData, 'provider_name', name, clean);
+  setIfDefined(updateData, 'name', name, clean);
+  setIfDefined(updateData, 'provider_email', email, clean);
+  setIfDefined(updateData, 'email', email, clean);
+  setIfDefined(updateData, 'provider_phone_number', phone, clean);
+  setIfDefined(updateData, 'phone', phone, clean);
+
+  if (provider_status) {
+    updateData.provider_status = provider_status;
+    updateData.status = provider_status;
   }
 
   if (passwordHash) {
@@ -234,7 +311,13 @@ async function syncPrismaServiceOperator(employeeId: string, body: Record<string
 
   if (Object.keys(updateData).length > 0) {
     await (prisma as any).serviceOperator.updateMany({
-      where: { operatorId: employeeId },
+      where: {
+        OR: [
+          { provider_id },
+          { operatorId: provider_id },
+          { id: provider_id },
+        ],
+      },
       data: updateData,
     });
   }
@@ -248,25 +331,38 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
     throw new Error('Delivery agent not found.');
   }
 
-  const previousStatus = String(worker.status || 'active');
-  const status = clean(forcedStatus || body.status || body.newStatus || body.action || previousStatus) || previousStatus;
+  const previousStatus = String(worker.delivery_status || worker.status || 'active');
+  const status = clean(forcedStatus || body.delivery_status || body.status || body.newStatus || body.action || previousStatus) || previousStatus;
   const adminId = String(body.adminId || body.performedBy || 'admin');
   const reason = clean(body.reason || body.statusReason || body.reviewNotes || body.notes || `Status changed to ${status}`);
   const notes = clean(body.notes || body.reviewNotes);
   const now = new Date().toISOString();
   const updatePayload: Record<string, unknown> = { updatedAt: now };
 
-  setIfDefined(updatePayload, 'fullName', body.fullName || body.name, clean);
-  setIfDefined(updatePayload, 'email', body.email, clean);
-  setIfDefined(updatePayload, 'phone', body.phone, clean);
+  const fullName = body.delivery_full_name || body.fullName;
+  const email = body.delivery_email || body.email;
+  const phone = body.delivery_phone_number || body.phone;
+  const vehicleType = body.delivery_vehicle_type || body.vehicleType;
+  const vehicleNumber = body.delivery_vehicle_number || body.vehicleNumber;
+  const profileImage = body.delivery_profile_image || body.profileImage;
+
+  setIfDefined(updatePayload, 'delivery_full_name', fullName, clean);
+  setIfDefined(updatePayload, 'fullName', fullName, clean);
+  setIfDefined(updatePayload, 'delivery_email', email, clean);
+  setIfDefined(updatePayload, 'email', email, clean);
+  setIfDefined(updatePayload, 'delivery_phone_number', phone, clean);
+  setIfDefined(updatePayload, 'phone', phone, clean);
   setIfDefined(updatePayload, 'city', body.city, clean);
   setIfDefined(updatePayload, 'state', body.state, clean);
   setIfDefined(updatePayload, 'address', body.address, clean);
-  setIfDefined(updatePayload, 'profileImage', body.profileImage, clean);
+  setIfDefined(updatePayload, 'delivery_profile_image', profileImage, clean);
+  setIfDefined(updatePayload, 'profileImage', profileImage, clean);
   setIfDefined(updatePayload, 'governmentId', body.governmentId, clean);
   setIfDefined(updatePayload, 'emergencyContact', body.emergencyContact);
-  setIfDefined(updatePayload, 'vehicleType', body.vehicleType, clean);
-  setIfDefined(updatePayload, 'vehicleNumber', body.vehicleNumber, clean);
+  setIfDefined(updatePayload, 'delivery_vehicle_type', vehicleType, clean);
+  setIfDefined(updatePayload, 'vehicleType', vehicleType, clean);
+  setIfDefined(updatePayload, 'delivery_vehicle_number', vehicleNumber, clean);
+  setIfDefined(updatePayload, 'vehicleNumber', vehicleNumber, clean);
   setIfDefined(updatePayload, 'vehicleModel', body.vehicleModel, clean);
   setIfDefined(updatePayload, 'deliveryType', body.deliveryType, clean);
   setIfDefined(updatePayload, 'operationalStatus', body.operationalStatus, clean);
@@ -279,7 +375,7 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
   setIfDefined(updatePayload, 'online', body.online, Boolean);
   setIfDefined(updatePayload, 'lastLoginAt', body.lastLoginAt);
   setIfDefined(updatePayload, 'accountActivatedAt', body.accountActivatedAt);
-  setIfDefined(updatePayload, 'customerRating', body.customerRating, Number);
+  setIfDefined(updatePayload, 'delivery_rating', body.delivery_rating || body.customerRating, Number);
   setIfDefined(updatePayload, 'completedDeliveries', body.completedDeliveries, Number);
   setIfDefined(updatePayload, 'failedDeliveries', body.failedDeliveries, Number);
   setIfDefined(updatePayload, 'deliveryCompletionRate', body.deliveryCompletionRate, Number);
@@ -287,6 +383,7 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
   setIfDefined(updatePayload, 'totalEarnings', body.totalEarnings, Number);
 
   if (status && status !== previousStatus) {
+    updatePayload.delivery_status = status;
     updatePayload.status = status;
     updatePayload.previousStatus = previousStatus;
     updatePayload.statusChangedAt = now;
@@ -370,9 +467,9 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
   const now = new Date().toISOString();
   const updatePayload: Record<string, unknown> = { updatedAt: now };
 
-  setIfDefined(updatePayload, 'fullName', body.fullName || body.name, clean);
-  setIfDefined(updatePayload, 'email', body.email, clean);
-  setIfDefined(updatePayload, 'phone', body.phone, clean);
+  setIfDefined(updatePayload, 'provider_name', body.provider_name || body.fullName, clean);
+  setIfDefined(updatePayload, 'provider_email', body.provider_email || body.email, clean);
+  setIfDefined(updatePayload, 'provider_phone_number', body.provider_phone_number || body.phone, clean);
   setIfDefined(updatePayload, 'city', body.city, clean);
   setIfDefined(updatePayload, 'state', body.state, clean);
   setIfDefined(updatePayload, 'address', body.address, clean);
@@ -382,7 +479,8 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
   setIfDefined(updatePayload, 'assignedRegions', body.assignedRegions, normalizeList);
   setIfDefined(updatePayload, 'certifications', body.certifications);
   setIfDefined(updatePayload, 'documents', body.documents);
-  setIfDefined(updatePayload, 'experienceYears', body.experienceYears, Number);
+  setIfDefined(updatePayload, 'provider_experience', body.provider_experience || body.experienceYears, Number);
+  setIfDefined(updatePayload, 'experienceYears', body.provider_experience || body.experienceYears, Number);
   setIfDefined(updatePayload, 'expertiseLevel', body.expertiseLevel, clean);
   setIfDefined(updatePayload, 'supportedServiceTypes', body.supportedServiceTypes, normalizeList);
   setIfDefined(updatePayload, 'deviceHistory', body.deviceHistory);
@@ -391,11 +489,12 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
   setIfDefined(updatePayload, 'online', body.online, Boolean);
   setIfDefined(updatePayload, 'lastLoginAt', body.lastLoginAt);
   setIfDefined(updatePayload, 'accountActivatedAt', body.accountActivatedAt);
-  setIfDefined(updatePayload, 'rating', body.rating, Number);
+  setIfDefined(updatePayload, 'provider_rating', body.provider_rating || body.rating, Number);
   setIfDefined(updatePayload, 'completedServices', body.completedServices, Number);
   setIfDefined(updatePayload, 'earnings', body.earnings, Number);
 
   if (status && status !== previousStatus) {
+    updatePayload.provider_status = status;
     updatePayload.status = status;
     updatePayload.previousStatus = previousStatus;
     updatePayload.statusChangedAt = now;
@@ -967,11 +1066,17 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     await (prisma as any).deliveryAgent.create({
       data: {
         id: agentUuid,
+        delivery_id: employeeId,
         agentId: employeeId,
-        name: application.fullName,
-        email: application.email,
-        phone: application.phone,
+        delivery_full_name: application.delivery_full_name || application.fullName,
+        name: application.delivery_full_name || application.fullName,
+        delivery_email: application.delivery_email || application.email,
+        email: application.delivery_email || application.email,
+        delivery_phone_number: application.delivery_phone_number || application.phone,
+        phone: application.delivery_phone_number || application.phone,
+        delivery_password_hash: hashedPassword,
         passwordHash: hashedPassword,
+        delivery_status: 'active',
         status: 'active',
       },
     });
@@ -979,11 +1084,16 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     await (prisma as any).serviceOperator.create({
       data: {
         id: agentUuid,
+        provider_id: employeeId,
         operatorId: employeeId,
-        name: application.fullName,
-        email: application.email,
-        phone: application.phone,
+        provider_name: application.provider_name || application.fullName,
+        name: application.provider_name || application.fullName,
+        provider_email: application.provider_email || application.email,
+        email: application.provider_email || application.email,
+        provider_phone_number: application.provider_phone_number || application.phone,
+        phone: application.provider_phone_number || application.phone,
         passwordHash: hashedPassword,
+        provider_status: 'active',
         status: 'active',
       },
     });
@@ -992,13 +1102,35 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   const now = new Date().toISOString();
   const regions = normalizeList(body.assignedRegions || body.assignedZones);
   const categories = normalizeList(body.assignedCategories || body.serviceCategories);
+  const isDelivery = prismaModel === 'deliveryAgent';
+  const resolvedVehicleType = (application.delivery_vehicle_type || application.draft?.delivery_vehicle_type || application.draft?.vehicleType || application.vehicleType) ?? null;
+  const resolvedVehicleNumber = (application.delivery_vehicle_number || application.draft?.delivery_vehicle_number || application.draft?.vehicleNumber || application.vehicleNumber) ?? null;
 
   // 2. Operational profile in Workforce Mongo (credentials excluded)
   await upsertWorkerProfile(workerCollectionName, employeeId, {
+    ...(isDelivery
+      ? {
+          delivery_id: employeeId,
+          delivery_full_name: application.delivery_full_name || application.fullName,
+          delivery_email: application.delivery_email || application.email,
+          delivery_phone_number: application.delivery_phone_number || application.phone,
+          delivery_vehicle_type: resolvedVehicleType,
+          delivery_vehicle_number: resolvedVehicleNumber,
+          delivery_status: 'active',
+          delivery_rating: 0,
+        }
+      : {
+          provider_id: employeeId,
+          provider_name: application.provider_name || application.fullName,
+          provider_email: application.provider_email || application.email,
+          provider_phone_number: application.provider_phone_number || application.phone,
+          provider_status: 'active',
+          provider_rating: 0,
+        }),
     employeeId,
-    fullName: application.fullName,
-    email: application.email,
-    phone: application.phone,
+    fullName: application.delivery_full_name || application.provider_name || application.fullName,
+    email: application.delivery_email || application.provider_email || application.email,
+    phone: application.delivery_phone_number || application.provider_phone_number || application.phone,
     city: application.city,
     state: application.state,
     status: 'active',
@@ -1006,7 +1138,8 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     lastLoginAt: null,
     online: false,
     assignedRegions: regions,
-    vehicleType: application.draft?.vehicleType ?? null,
+    vehicleType: resolvedVehicleType,
+    vehicleNumber: resolvedVehicleNumber,
     serviceCategories: categories,
     completedDeliveries: 0,
     failedDeliveries: 0,
@@ -1114,11 +1247,27 @@ router.get('/delivery/applications/pending', async (req, res) => {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 20));
     const city = clean(req.query.city);
-    const vehicleType = clean(req.query.vehicleType);
-    const filter: Record<string, unknown> = { status: { $in: ['pending', 'under_review'] } };
+    const delivery_vehicle_type = clean(req.query.delivery_vehicle_type || req.query.vehicleType);
+    const filter: Record<string, unknown> = {
+      $or: [
+        { delivery_status: { $in: ['pending', 'under_review'] } },
+        { status: { $in: ['pending', 'under_review'] } },
+      ],
+    };
 
     if (city) filter.city = new RegExp(city, 'i');
-    if (vehicleType) filter['draft.vehicleType'] = new RegExp(vehicleType, 'i');
+    if (delivery_vehicle_type) {
+      filter.$and = [
+        {
+          $or: [
+            { delivery_vehicle_type: new RegExp(delivery_vehicle_type, 'i') },
+            { vehicleType: new RegExp(delivery_vehicle_type, 'i') },
+            { 'draft.delivery_vehicle_type': new RegExp(delivery_vehicle_type, 'i') },
+            { 'draft.vehicleType': new RegExp(delivery_vehicle_type, 'i') },
+          ],
+        },
+      ];
+    }
 
     const collection = getDb().collection(DELIVERY_APPLICATIONS);
     const total = await collection.countDocuments(filter);

@@ -70,67 +70,67 @@ function formatCurrency(value: number, currency = 'USD') {
 }
 
 function getProductId(item: CatalogRecord) {
-  return toText(item.id || item.product_id || item.productId || item.slug, 'n/a');
+  return toText(item.product_id || item.id || item.productId || item.slug, 'n/a');
 }
 
 function getProductName(item: CatalogRecord) {
-  return toText(item.name || item.productName || item.title || item.product_title, 'Unnamed product');
+  return toText(item.product_name || item.name || item.productName || item.title || item.product_title, 'Unnamed product');
 }
 
 function getProductSeller(item: CatalogRecord) {
-  return toText(item.brand || item.sellerName || item.seller?.name || item.fullName || item.sellerId, 'Unknown seller');
+  return toText(item.seller_id || item.brand || item.sellerName || item.seller?.name || item.fullName || item.sellerId, 'Unknown seller');
 }
 
 function getProductCategory(item: CatalogRecord) {
-  return toText(item.category || item.attributes?.category || item.tags?.[0], 'General');
+  return toText(item.product_category_id || item.category || item.attributes?.category || item.tags?.[0], 'General');
 }
 
 function getProductSubCategory(item: CatalogRecord) {
-  return toText(item.subCategory || item.attributes?.subcategory || item.attributes?.productCategory, 'General');
+  return toText(item.product_subcategory_id || item.subCategory || item.attributes?.subcategory || item.attributes?.productCategory, 'General');
 }
 
 function getProductImage(item: CatalogRecord) {
-  return item.media?.thumbnail || item.media?.images?.[0] || item.images?.[0] || item.thumbnail || item.image || '';
+  return item.product_images?.[0] || item.media?.thumbnail || item.media?.images?.[0] || item.images?.[0] || item.thumbnail || item.image || '';
 }
 
 function getProductPrice(item: CatalogRecord) {
-  const price = Number(item.pricing?.price ?? item.price ?? item.pricing?.basePrice ?? item.attributes?.price ?? 0);
+  const price = Number(item.product_price ?? item.product_discount_price ?? item.pricing?.price ?? item.price ?? item.pricing?.basePrice ?? item.attributes?.price ?? 0);
   const currency = String(item.pricing?.currency ?? item.attributes?.currency ?? 'USD');
   return formatCurrency(price, currency);
 }
 
 function getProductStock(item: CatalogRecord) {
-  const quantity = Number(item.stock?.quantity ?? item.quantity ?? item.attributes?.stock ?? item.attributes?.availableStock ?? 0);
+  const quantity = Number(item.inventory_available_quantity ?? item.product_stock_quantity ?? item.stock?.quantity ?? item.quantity ?? item.attributes?.inventory_available_quantity ?? item.attributes?.stock ?? item.attributes?.availableStock ?? 0);
   const soldCount = Number(item.soldCount ?? item.attributes?.soldCount ?? 0);
   return { quantity, soldCount };
 }
 
 function getProductStatus(item: CatalogRecord) {
-  return toText(item.status, 'active');
+  return toText(item.product_status || item.status, 'active');
 }
 
 function getServiceId(item: CatalogRecord) {
-  return toText(item.id || item.service_id || item.serviceId || item.slug, 'n/a');
+  return toText(item.service_id || item.id || item.serviceId || item.slug, 'n/a');
 }
 
 function getServiceName(item: CatalogRecord) {
-  return toText(item.name || item.serviceName || item.title || item.service_title, 'Unnamed service');
+  return toText(item.service_name || item.name || item.serviceName || item.title || item.service_title, 'Unnamed service');
 }
 
 function getServiceProvider(item: CatalogRecord) {
-  return toText(item.provider?.name || item.providerName || item.sellerName || item.brand || item.fullName || item.providerId, 'Unknown provider');
+  return toText(item.provider_name || item.provider?.name || item.providerName || item.sellerName || item.brand || item.fullName || item.provider_id || item.providerId, 'Unknown provider');
 }
 
 function getServiceCategory(item: CatalogRecord) {
-  return toText(item.category || item.attributes?.category || item.tags?.[0], 'General');
+  return toText(item.service_category_id || item.category || item.attributes?.category || item.tags?.[0], 'General');
 }
 
 function getServiceSubCategory(item: CatalogRecord) {
-  return toText(item.subCategory || item.attributes?.subcategory || item.attributes?.serviceCategory, 'General');
+  return toText(item.service_subcategory_id || item.subCategory || item.attributes?.subcategory || item.attributes?.serviceCategory, 'General');
 }
 
 function getServiceImage(item: CatalogRecord) {
-  return item.media?.thumbnail || item.media?.images?.[0] || item.images?.[0] || item.thumbnail || item.image || '';
+  return item.service_images?.[0] || item.media?.thumbnail || item.media?.images?.[0] || item.images?.[0] || item.thumbnail || item.image || '';
 }
 
 function getServicePriceSummary(item: CatalogRecord) {

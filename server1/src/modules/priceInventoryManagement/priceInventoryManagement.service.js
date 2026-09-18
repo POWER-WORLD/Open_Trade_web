@@ -34,12 +34,30 @@ const normalizePricing = (payload = {}, existing = {}) => ({
 const normalizeInventory = (payload = {}, existing = {}) => {
   const minOrderQty = clampNumber(payload.minOrderQty ?? existing.minOrderQty, 1, 1);
   const maxOrderQty = clampNumber(payload.maxOrderQty ?? existing.maxOrderQty, 0, 0);
+  const available = clampNumber(
+    payload.inventory_available_quantity ?? payload.availableStock ?? existing.inventory_available_quantity ?? existing.availableStock,
+    0,
+    0
+  );
+  const reserved = clampNumber(
+    payload.inventory_reserved_quantity ?? payload.reservedStock ?? existing.inventory_reserved_quantity ?? existing.reservedStock,
+    0,
+    0
+  );
+  const reorder = clampNumber(
+    payload.inventory_reorder_level ?? payload.reorderLevel ?? existing.inventory_reorder_level ?? existing.reorderLevel,
+    0,
+    0
+  );
 
   return {
-    availableStock: clampNumber(payload.availableStock ?? existing.availableStock, 0, 0),
-    reservedStock: clampNumber(payload.reservedStock ?? existing.reservedStock, 0, 0),
+    inventory_available_quantity: available,
+    availableStock: available,
+    inventory_reserved_quantity: reserved,
+    reservedStock: reserved,
     incomingStock: clampNumber(payload.incomingStock ?? existing.incomingStock, 0, 0),
-    reorderLevel: clampNumber(payload.reorderLevel ?? existing.reorderLevel, 0, 0),
+    inventory_reorder_level: reorder,
+    reorderLevel: reorder,
     safetyStock: clampNumber(payload.safetyStock ?? existing.safetyStock, 0, 0),
     allowBackorder: typeof payload.allowBackorder === 'boolean'
       ? payload.allowBackorder

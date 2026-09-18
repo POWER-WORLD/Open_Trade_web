@@ -22,18 +22,20 @@ const deliveryDefaults: DeliveryApplicationDraft = {
   fullName: "",
   phone: "",
   email: "",
+  address_line_1: "",
   address: "",
   city: "",
   state: "",
   country: "",
+  address_pin_code: "",
   pincode: "",
   emergencyContact: "",
   availability: "",
   previousDeliveryExperience: "",
   preferredDeliveryZones: "",
   languagePreferences: "",
-  vehicleType: "",
-  vehicleNumber: ""
+  delivery_vehicle_type: "",
+  delivery_vehicle_number: "",
 };
 
 export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initialDraft, onDraftChange }: DeliveryAgentApplicationFormProps) {
@@ -48,7 +50,15 @@ export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initial
 
   function updateField(key: keyof DeliveryApplicationDraft, value: string) {
     setForm((state) => {
-      const next = { ...state, [key]: value };
+      const next: DeliveryApplicationDraft = { ...state, [key]: value };
+      if (key === 'delivery_vehicle_type') next.vehicleType = value;
+      if (key === 'delivery_vehicle_number') next.vehicleNumber = value;
+      if (key === 'vehicleType') next.delivery_vehicle_type = value;
+      if (key === 'vehicleNumber') next.delivery_vehicle_number = value;
+      if (key === 'address_pin_code') next.pincode = value;
+      if (key === 'pincode') next.address_pin_code = value;
+      if (key === 'address_line_1') next.address = value;
+      if (key === 'address') next.address_line_1 = value;
       onDraftChange?.(next);
       return next;
     });
@@ -136,8 +146,8 @@ export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initial
         {currentStep === 2 ? (
           <section className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2">
-              <Input value={form.vehicleType} onChange={(event) => updateField("vehicleType", event.target.value)} placeholder="Vehicle type" required />
-              <Input value={form.vehicleNumber} onChange={(event) => updateField("vehicleNumber", event.target.value)} placeholder="Vehicle number" required />
+              <Input value={form.delivery_vehicle_type || form.vehicleType || ""} onChange={(event) => updateField("delivery_vehicle_type", event.target.value)} placeholder="Vehicle type" required />
+              <Input value={form.delivery_vehicle_number || form.vehicleNumber || ""} onChange={(event) => updateField("delivery_vehicle_number", event.target.value)} placeholder="Vehicle number" required />
               <Input value={form.emergencyContact} onChange={(event) => updateField("emergencyContact", event.target.value)} placeholder="Emergency contact" required />
               <Input value={form.previousDeliveryExperience} onChange={(event) => updateField("previousDeliveryExperience", event.target.value)} placeholder="Previous delivery experience" required />
               <Input value={form.preferredDeliveryZones} onChange={(event) => updateField("preferredDeliveryZones", event.target.value)} placeholder="Preferred delivery zones" required />

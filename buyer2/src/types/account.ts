@@ -37,6 +37,7 @@ export type BuyerAddress = {
   address_state?: string;
   address_country?: string;
   address_pin_code?: string;
+  address_is_default?: boolean;
 
   // Legacy fields for backward compatibility
   id: string;
@@ -53,6 +54,14 @@ export type BuyerAddress = {
 };
 
 export type BuyerCartItem = {
+  // Canonical fields (SSOT)
+  product_id?: string;
+  service_id?: string;
+  order_item_name?: string;
+  order_item_price?: number | null;
+  order_item_quantity?: number;
+  inventory_available_quantity?: number;
+
   item_id: string;
   item_type: 'product' | 'service';
   product_or_service: 'product' | 'service';

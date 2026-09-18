@@ -24,16 +24,21 @@ import {
 import { PageHeader } from '@/components/common/PageHeader';
 
 interface SpaceShopFormData {
-  spaceName: string;
-  shopId: string;
+  shop_name: string;
+  spaceName?: string;
+  shop_id: string;
+  shopId?: string;
   spaceType: string;
   categories: string;
   subcategories: string;
-  shopLogo: string | null;
-  coverBannerImage: string | null;
+  shop_logo_url: string | null;
+  shopLogo?: string | null;
+  shop_banner_url: string | null;
+  coverBannerImage?: string | null;
   shopImages: string[];
   establishedYear: string;
-  shopDescription: string;
+  shop_description: string;
+  shopDescription?: string;
   businessEmail: string;
   businessPhone: string;
   customerSupportNumber: string;
@@ -41,7 +46,8 @@ interface SpaceShopFormData {
   country: string;
   state: string;
   city: string;
-  pincode: string;
+  shop_pin_code: string;
+  pincode?: string;
   fullAddress: string;
   latitude: string;
   longitude: string;
@@ -81,15 +87,20 @@ const SpaceShopinfo: React.FC = () => {
   const [shopLogoPreview, setShopLogoPreview] = useState('');
   const [bannerPreview, setBannerPreview] = useState('');
   const [formData, setFormData] = useState<SpaceShopFormData>({
+    shop_name: '',
     spaceName: '',
+    shop_id: '',
     shopId: '',
     spaceType: '',
     categories: '',
     subcategories: '',
+    shop_logo_url: null,
     shopLogo: null,
+    shop_banner_url: null,
     coverBannerImage: null,
     shopImages: [],
     establishedYear: '',
+    shop_description: '',
     shopDescription: '',
     businessEmail: '',
     businessPhone: '',
@@ -98,6 +109,7 @@ const SpaceShopinfo: React.FC = () => {
     country: '',
     state: '',
     city: '',
+    shop_pin_code: '',
     pincode: '',
     fullAddress: '',
     latitude: '',
@@ -123,12 +135,30 @@ const SpaceShopinfo: React.FC = () => {
   const setField = (field: keyof SpaceShopFormData) => (event: any) => {
     const target = event && event.target ? event.target : event;
     const isCheckbox = (target && (target as HTMLInputElement).type) === 'checkbox';
-    const value = isCheckbox ? (target as HTMLInputElement).checked : target.value;
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    const value = isCheckbox ? (target as HTMLInputElement).checked : (target && target.value !== undefined ? target.value : target);
+    setFormData((prev) => {
+      const next: SpaceShopFormData = { ...prev, [field]: value };
+      if (field === 'spaceName') next.shop_name = value as string;
+      if (field === 'shop_name') next.spaceName = value as string;
+      if (field === 'pincode') next.shop_pin_code = value as string;
+      if (field === 'shop_pin_code') next.pincode = value as string;
+      if (field === 'shopDescription') next.shop_description = value as string;
+      if (field === 'shop_description') next.shopDescription = value as string;
+      return next;
+    });
   };
 
   const setRichField = (field: keyof SpaceShopFormData) => (value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      const next: SpaceShopFormData = { ...prev, [field]: value };
+      if (field === 'spaceName') next.shop_name = value;
+      if (field === 'shop_name') next.spaceName = value;
+      if (field === 'pincode') next.shop_pin_code = value;
+      if (field === 'shop_pin_code') next.pincode = value;
+      if (field === 'shopDescription') next.shop_description = value;
+      if (field === 'shop_description') next.shopDescription = value;
+      return next;
+    });
   };
 
   const handleShopImagesError = (message: string) => {
@@ -193,17 +223,27 @@ const SpaceShopinfo: React.FC = () => {
       return workingDaysValue || '';
     })();
 
+    const resolvedShopName = shop.shop_name ?? currentUser?.shop_name ?? shop.spaceName ?? '';
+    const resolvedShopId = shop.shop_id || currentUser?.shop_id || shop.shopId || '';
+    const resolvedShopDesc = shop.shop_description || shop.shopDescription || '';
+    const resolvedPinCode = shop.shop_pin_code || shop.storeAddress?.shop_pin_code || shop.storeAddress?.pincode || '';
+
     setFormData({
-      spaceName: shop.shop_name ?? currentUser?.shop_name ?? '',
-      shopId: shop.shop_id || currentUser?.shop_id || '',
+      shop_name: resolvedShopName,
+      spaceName: resolvedShopName,
+      shop_id: resolvedShopId,
+      shopId: resolvedShopId,
       spaceType: shop.shop_type || shop.space_type || currentUser?.shop_type || '',
       categories: categoryValues.join(', '),
       subcategories: subcategoryValues.join(', '),
+      shop_logo_url: shop.shop_logo_url ?? null,
       shopLogo: shop.shop_logo_url ?? null,
+      shop_banner_url: shop.shop_banner_url ?? null,
       coverBannerImage: shop.shop_banner_url ?? null,
       shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : [],
       establishedYear: shop.established_year || '',
-      shopDescription: shop.shop_description || '',
+      shop_description: resolvedShopDesc,
+      shopDescription: resolvedShopDesc,
       businessEmail: shop.business_email || '',
       businessPhone: shop.business_phone || '',
       customerSupportNumber: shop.customer_support_number || '',
@@ -211,7 +251,8 @@ const SpaceShopinfo: React.FC = () => {
       country: shop.storeAddress?.country || '',
       state: shop.storeAddress?.state || '',
       city: shop.storeAddress?.city || '',
-      pincode: shop.storeAddress?.pincode || '',
+      shop_pin_code: resolvedPinCode,
+      pincode: resolvedPinCode,
       fullAddress: shop.storeAddress?.fullAddress || '',
       latitude:
         shop.storeAddress?.latitude !== undefined && shop.storeAddress?.latitude !== null
@@ -240,12 +281,12 @@ const SpaceShopinfo: React.FC = () => {
 
   const clearImage = (type: 'logo' | 'banner') => {
     if (type === 'logo') {
-      setFormData((prev) => ({ ...prev, shopLogo: null }));
+      setFormData((prev) => ({ ...prev, shop_logo_url: null, shopLogo: null }));
       setShopLogoPreview('');
       return;
     }
 
-    setFormData((prev) => ({ ...prev, coverBannerImage: null }));
+    setFormData((prev) => ({ ...prev, shop_banner_url: null, coverBannerImage: null }));
     setBannerPreview('');
   };
 
@@ -464,17 +505,14 @@ const SpaceShopinfo: React.FC = () => {
 
   const buildSectionPayload = (section: string): Record<string, unknown> => {
     if (section === 'basic') {
+      const resolvedName = formData.shop_name || formData.spaceName;
+      const resolvedDesc = formData.shop_description || formData.shopDescription;
       return {
-        shop_name: formData.spaceName,
-        shop_logo_url: formData.shopLogo,
-        shop_banner_url: formData.coverBannerImage,
-        shop_description: formData.shopDescription,
+        shop_name: resolvedName,
+        shop_logo_url: formData.shop_logo_url || formData.shopLogo,
+        shop_banner_url: formData.shop_banner_url || formData.coverBannerImage,
+        shop_description: resolvedDesc,
         established_year: formData.establishedYear ? Number(formData.establishedYear) : undefined,
-        spaceName: formData.spaceName,
-        shopLogo: formData.shopLogo,
-        coverBannerImage: formData.coverBannerImage,
-        shopDescription: formData.shopDescription,
-        establishedYear: formData.establishedYear ? Number(formData.establishedYear) : undefined,
         subcategories: formData.subcategories
           .split(',')
           .map((item) => item.trim())
@@ -486,33 +524,31 @@ const SpaceShopinfo: React.FC = () => {
       return {
         business_email: formData.businessEmail,
         business_phone: formData.businessPhone,
-        customer_support_number: formData.customerSupportNumber,
-        businessEmail: formData.businessEmail,
-        businessPhone: formData.businessPhone,
-        customerSupportNumber: formData.customerSupportNumber
+        customer_support_number: formData.customerSupportNumber
       };
     }
 
     if (section === 'gallery') {
       return {
-        shop_images: formData.shopImages,
-        shopImages: formData.shopImages
+        shop_images: formData.shopImages
       };
     }
 
     if (section === 'location') {
       return {
-        locationType: formData.locationType
+        location_type: formData.locationType
       };
     }
 
     if (section === 'address') {
+      const resolvedPin = formData.shop_pin_code || formData.pincode;
       return {
         storeAddress: {
           country: formData.country,
           state: formData.state,
           city: formData.city,
-          pincode: formData.pincode,
+          shop_pin_code: resolvedPin,
+          pincode: resolvedPin,
           fullAddress: formData.fullAddress,
           latitude:
             formData.latitude !== '' && !Number.isNaN(Number(formData.latitude))
@@ -672,8 +708,8 @@ const SpaceShopinfo: React.FC = () => {
 
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormInput label="Shop / Space Name" placeholder="Urban Trend Store" value={formData.spaceName} onChange={setField('spaceName')} disabled={loading} />
-            <FormInput label="Shop ID" value={formData.shopId || currentUser?.shop_id || ''} disabled />
+            <FormInput label="Shop / Space Name" placeholder="Urban Trend Store" value={formData.shop_name || formData.spaceName} onChange={setField('shop_name')} disabled={loading} />
+            <FormInput label="Shop ID" value={formData.shop_id || currentUser?.shop_id || formData.shopId || ''} disabled />
             <div>
               <FileUploadField
                 label="Shop Logo"
@@ -682,14 +718,14 @@ const SpaceShopinfo: React.FC = () => {
                 uploadFolder="openedtrade/shops"
                 onChange={(uploadedUrl) => {
                   const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
-                  setFormData((prev) => ({ ...prev, shopLogo: (nextImage as string) || null }));
+                  setFormData((prev) => ({ ...prev, shop_logo_url: (nextImage as string) || null, shopLogo: (nextImage as string) || null }));
                   setShopLogoPreview((nextImage as string) || '');
                 }}
                 disabled={loading}
                 helperText="Allowed size: under 5MB"
                 onRemove={() => clearImage('logo')}
                 removeLabel="Remove Logo"
-                previewUrl={shopLogoPreview || formData.shopLogo || undefined}
+                previewUrl={shopLogoPreview || formData.shop_logo_url || formData.shopLogo || undefined}
                 previewAlt="Shop logo"
                 previewClassName="h-16 w-16"
               />
@@ -702,14 +738,14 @@ const SpaceShopinfo: React.FC = () => {
                 uploadFolder="openedtrade/shops"
                 onChange={(uploadedUrl) => {
                   const nextImage = Array.isArray(uploadedUrl) ? uploadedUrl[0] : uploadedUrl;
-                  setFormData((prev) => ({ ...prev, coverBannerImage: (nextImage as string) || null }));
+                  setFormData((prev) => ({ ...prev, shop_banner_url: (nextImage as string) || null, coverBannerImage: (nextImage as string) || null }));
                   setBannerPreview((nextImage as string) || '');
                 }}
                 disabled={loading}
                 helperText="Allowed size: under 5MB"
                 onRemove={() => clearImage('banner')}
                 removeLabel="Remove Banner"
-                previewUrl={bannerPreview || formData.coverBannerImage || undefined}
+                previewUrl={bannerPreview || formData.shop_banner_url || formData.coverBannerImage || undefined}
                 previewAlt="Shop cover banner"
                 previewClassName="h-16 w-28"
               />
@@ -718,7 +754,7 @@ const SpaceShopinfo: React.FC = () => {
             <FormInput label="Subcategories (comma separated)" value={formData.subcategories} onChange={setField('subcategories')} disabled={loading} />
           </div>
 
-          <RichTextEditor label="Shop Description" value={formData.shopDescription} onChange={setRichField('shopDescription')} />
+          <RichTextEditor label="Shop Description" value={formData.shop_description || formData.shopDescription} onChange={setRichField('shop_description')} />
 
           <div className="flex justify-end">
             <Button onClick={() => handleSaveSection('basic')} disabled={loading || savingSections.basic} className="rounded-xl bg-slate-900 text-white hover:bg-slate-800">
@@ -816,7 +852,7 @@ const SpaceShopinfo: React.FC = () => {
             <FormInput label="Country" value={formData.country} onChange={setField('country')} disabled={loading} />
             <FormInput label="State" value={formData.state} onChange={setField('state')} disabled={loading} />
             <FormInput label="City" value={formData.city} onChange={setField('city')} disabled={loading} />
-            <FormInput label="Pincode" value={formData.pincode} onChange={setField('pincode')} disabled={loading} />
+            <FormInput label="Pincode" value={formData.shop_pin_code || formData.pincode} onChange={setField('shop_pin_code')} disabled={loading} />
             <FormInput label="Latitude" value={formData.latitude} onChange={setField('latitude')} disabled={loading} />
             <FormInput label="Longitude" value={formData.longitude} onChange={setField('longitude')} disabled={loading} />
             <FormInput label="Altitude" value={formData.altitude} onChange={setField('altitude')} disabled={loading} />

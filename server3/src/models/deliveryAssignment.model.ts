@@ -30,7 +30,7 @@ const deliveryAssignmentSchema = new Schema(
     },
     agent_id: {
       type: String,
-      required: true,
+      default: null,
       index: true,
       trim: true,
       maxlength: 120
@@ -50,6 +50,36 @@ const deliveryAssignmentSchema = new Schema(
       type: Date,
       default: null
     },
+    // Canonical fields (SSOT)
+    delivery_assignment_id: {
+      type: String,
+      default: null,
+      index: true,
+      trim: true,
+      maxlength: 120
+    },
+    delivery_id: {
+      type: String,
+      default: null,
+      index: true,
+      trim: true,
+      maxlength: 120
+    },
+    delivery_assignment_status: {
+      type: String,
+      enum: ASSIGNMENT_STATUSES,
+      default: 'assigned',
+      index: true
+    },
+    delivery_distance_km: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    delivery_eta: {
+      type: Date,
+      default: null
+    },
     timeline: {
       type: [timelineEntrySchema],
       default: []
@@ -61,6 +91,18 @@ const deliveryAssignmentSchema = new Schema(
     collection: 'delivery_assignments'
   }
 );
+
+deliveryAssignmentSchema.pre('save', function () {
+  const doc = this as any;
+  if (doc.assignment_id && !doc.delivery_assignment_id) doc.delivery_assignment_id = doc.assignment_id;
+  if (doc.delivery_assignment_id && !doc.assignment_id) doc.assignment_id = doc.delivery_assignment_id;
+  if (doc.agent_id && !doc.delivery_id) doc.delivery_id = doc.agent_id;
+  if (doc.delivery_id && !doc.agent_id) doc.agent_id = doc.delivery_id;
+  if (doc.status && !doc.delivery_assignment_status) doc.delivery_assignment_status = doc.status;
+  if (doc.delivery_assignment_status && !doc.status) doc.status = doc.delivery_assignment_status;
+  if (doc.distance_km && !doc.delivery_distance_km) doc.delivery_distance_km = doc.distance_km;
+  if (doc.eta && !doc.delivery_eta) doc.delivery_eta = doc.eta;
+});
 
 deliveryAssignmentSchema.index({ agent_id: 1, status: 1 });
 deliveryAssignmentSchema.index({ order_id: 1 });

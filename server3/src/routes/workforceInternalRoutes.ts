@@ -124,46 +124,88 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
     const sqlSetClauses: string[] = [];
     const sqlValues: any[] = [];
 
-    const nameVal = safePayload.fullName ?? safePayload.name;
+    const nameVal = safePayload.delivery_full_name ?? safePayload.provider_name ?? safePayload.fullName ?? safePayload.name;
     if (nameVal !== undefined) {
       sqlValues.push(String(nameVal).trim());
-      sqlSetClauses.push(`name = $${sqlValues.length}`);
+      sqlSetClauses.push(
+        isService
+          ? `provider_name = $${sqlValues.length}, name = $${sqlValues.length}`
+          : `delivery_full_name = $${sqlValues.length}, name = $${sqlValues.length}`
+      );
     }
-    if (safePayload.email !== undefined) {
-      sqlValues.push(String(safePayload.email).trim());
-      sqlSetClauses.push(`email = $${sqlValues.length}`);
+    const emailVal = safePayload.delivery_email ?? safePayload.provider_email ?? safePayload.email;
+    if (emailVal !== undefined) {
+      sqlValues.push(String(emailVal).trim());
+      sqlSetClauses.push(
+        isService
+          ? `provider_email = $${sqlValues.length}, email = $${sqlValues.length}`
+          : `delivery_email = $${sqlValues.length}, email = $${sqlValues.length}`
+      );
     }
-    if (safePayload.phone !== undefined) {
-      sqlValues.push(String(safePayload.phone).trim());
-      sqlSetClauses.push(`phone = $${sqlValues.length}`);
+    const phoneVal = safePayload.delivery_phone_number ?? safePayload.provider_phone_number ?? safePayload.phone;
+    if (phoneVal !== undefined) {
+      sqlValues.push(String(phoneVal).trim());
+      sqlSetClauses.push(
+        isService
+          ? `provider_phone_number = $${sqlValues.length}, phone = $${sqlValues.length}`
+          : `delivery_phone_number = $${sqlValues.length}, phone = $${sqlValues.length}`
+      );
     }
-    if (safePayload.status !== undefined) {
-      sqlValues.push(String(safePayload.status).trim());
-      sqlSetClauses.push(`status = $${sqlValues.length}`);
+    const statusVal = safePayload.delivery_status ?? safePayload.provider_status ?? safePayload.status;
+    if (statusVal !== undefined) {
+      sqlValues.push(String(statusVal).trim());
+      sqlSetClauses.push(
+        isService
+          ? `provider_status = $${sqlValues.length}, status = $${sqlValues.length}`
+          : `delivery_status = $${sqlValues.length}, status = $${sqlValues.length}`
+      );
     }
-    const pwdHash = safePayload.passwordHash || safePayload.password_hash;
+    const pwdHash = safePayload.passwordHash || safePayload.password_hash || safePayload.delivery_password_hash;
     if (pwdHash !== undefined) {
       sqlValues.push(String(pwdHash));
-      sqlSetClauses.push(`password_hash = $${sqlValues.length}`);
+      sqlSetClauses.push(
+        isService
+          ? `password_hash = $${sqlValues.length}`
+          : `delivery_password_hash = $${sqlValues.length}, password_hash = $${sqlValues.length}`
+      );
     }
 
     if (sqlSetClauses.length > 0) {
       sqlValues.push(employeeId);
+      const canonicalIdCol = isService ? 'provider_id' : 'delivery_id';
       await pool.query(
-        `UPDATE ${tableName} SET ${sqlSetClauses.join(', ')} WHERE ${idColumn} = $${sqlValues.length}`,
+        `UPDATE ${tableName} SET ${sqlSetClauses.join(', ')} WHERE ${idColumn} = $${sqlValues.length} OR ${canonicalIdCol} = $${sqlValues.length}`,
         sqlValues
       );
     }
 
     // 2. Project operational changes to Workforce Mongo (purging password fields)
-    const mongoUpdate = { ...safePayload, updatedAt: new Date().toISOString() };
+    const mongoUpdate: Record<string, any> = {
+      ...safePayload,
+      ...(isService
+        ? {
+            provider_id: employeeId,
+            ...(nameVal !== undefined ? { provider_name: nameVal } : {}),
+            ...(emailVal !== undefined ? { provider_email: emailVal } : {}),
+            ...(phoneVal !== undefined ? { provider_phone_number: phoneVal } : {}),
+            ...(statusVal !== undefined ? { provider_status: statusVal } : {}),
+          }
+        : {
+            delivery_id: employeeId,
+            ...(nameVal !== undefined ? { delivery_full_name: nameVal } : {}),
+            ...(emailVal !== undefined ? { delivery_email: emailVal } : {}),
+            ...(phoneVal !== undefined ? { delivery_phone_number: phoneVal } : {}),
+            ...(statusVal !== undefined ? { delivery_status: statusVal } : {}),
+          }),
+      updatedAt: new Date().toISOString()
+    };
     delete mongoUpdate.passwordHash;
     delete mongoUpdate.password_hash;
     delete mongoUpdate.hashedPassword;
     delete mongoUpdate.password;
 
     await db.collection(collectionName).updateOne(
-      { $or: [{ employeeId }, { [idColumn]: employeeId }, { agentId: employeeId }, { operatorId: employeeId }] },
+      { $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }, { agentId: employeeId }, { operatorId: employeeId }] },
       {
         $set: mongoUpdate,
         $unset: { passwordHash: '', password_hash: '', hashedPassword: '', password: '' }
@@ -171,7 +213,7 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
     );
 
     const updatedWorker = await db.collection(collectionName).findOne({
-      $or: [{ employeeId }, { [idColumn]: employeeId }, { agentId: employeeId }, { operatorId: employeeId }]
+      $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }, { agentId: employeeId }, { operatorId: employeeId }]
     });
 
     res.json({

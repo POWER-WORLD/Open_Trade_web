@@ -42,10 +42,25 @@ function mapTaskStatusToDeliveryStatus(status: string): DeliveryStatus {
 function buildOrderSummaryFromTask(task: (typeof deliveryTasks)[number]): DeliveryOrderSummary {
   const now = new Date().toISOString();
   return {
+    // Canonical fields (SSOT)
+    order_id: task.reference,
+    buyer_full_name: task.customerName,
+    buyer_phone_number: null,
+    order_status: mapTaskStatusToDeliveryStatus(task.status),
+    order_total_amount: 350,
+    order_payment_method: "cod",
+    order_created_at: now,
+    order_updated_at: now,
+
     orderId: task.reference,
     buyerName: task.customerName,
     buyerPhone: null,
     deliveryAddress: {
+      address_line_1: task.location.address,
+      address_city: "Metro City",
+      address_state: "Central",
+      address_pin_code: "000000",
+      address_country: "India",
       line1: task.location.address,
       city: "Metro City",
       state: "Central",

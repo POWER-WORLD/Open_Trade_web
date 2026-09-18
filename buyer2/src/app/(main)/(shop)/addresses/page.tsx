@@ -16,10 +16,12 @@ type AddressPayload = {
 
 type AddressFormInput = {
   full_name: string;
-  address_line: string;
+  address_line_1: string;
+  address_line?: string;
   city: string;
   state: string;
-  pincode: string;
+  address_pin_code: string;
+  pincode?: string;
   country: string;
   is_default?: boolean;
 };

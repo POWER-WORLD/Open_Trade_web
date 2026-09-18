@@ -38,9 +38,11 @@ export interface Order {
   buyer_id?: string;
   seller_id?: string;
   shop_id?: string;
+  delivery_id?: string;
   order_status?: OrderStatus;
   order_total_amount?: number;
   order_payment_status?: string;
+  order_payment_method?: string;
   order_shipping_status?: string;
   order_created_at?: string;
 
@@ -84,6 +86,7 @@ export interface Booking {
   buyer_id?: string;
   service_id?: string;
   service_name?: string;
+  provider_id?: string;
 
   // Legacy fields
   id: string;

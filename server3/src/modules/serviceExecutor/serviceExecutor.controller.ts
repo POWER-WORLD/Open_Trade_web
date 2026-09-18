@@ -1,10 +1,25 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import { serviceExecutorService } from './serviceExecutor.service';
-import { bookingParamsSchema, executorListSchema, executorStatusSchema, executorProofSchema, executorLocationSchema, executorLoginSchema } from './serviceExecutor.schema';
+import {
+  bookingParamsSchema,
+  executorListSchema,
+  executorStatusSchema,
+  executorProofSchema,
+  executorLocationSchema,
+  executorLoginSchema,
+} from './serviceExecutor.schema';
 import { sendSuccess } from '../../utils/response';
 import { authService } from '../auth/auth.service';
 import { AppError } from '../../utils/appError';
+
+function getProviderId(req: Request): string | number {
+  const provider_id = req.auth?.provider_id ?? req.auth?.operatorId;
+  if (!provider_id) {
+    throw new AppError(403, 'Authorization required.');
+  }
+  return provider_id;
+}
 
 export async function executorLoginController(req: Request, res: Response, next: NextFunction) {
   try {
@@ -14,7 +29,15 @@ export async function executorLoginController(req: Request, res: Response, next:
 
     sendSuccess(res, 200, 'Login successful.', {
       token,
-      user: { role: user.role, employee_id: user.employeeId, name: user.name, email: user.email }
+      user: {
+        role: user.role,
+        provider_id: user.dbId,
+        provider_name: user.name,
+        provider_email: user.email,
+        employee_id: user.employeeId,
+        name: user.name,
+        email: user.email,
+      },
     });
   } catch (error) {
     next(error);
@@ -23,11 +46,9 @@ export async function executorLoginController(req: Request, res: Response, next:
 
 export async function listBookingsController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
+    const provider_id = getProviderId(req);
     const query = executorListSchema.parse(req.query);
-    const data = await serviceExecutorService.listBookings(req.auth.operatorId, query);
+    const data = await serviceExecutorService.listBookings(provider_id, query);
     sendSuccess(res, 200, 'Bookings fetched.', data);
   } catch (error) {
     next(error);
@@ -36,11 +57,10 @@ export async function listBookingsController(req: Request, res: Response, next: 
 
 export async function getBookingController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
+    const provider_id = getProviderId(req);
     const params = bookingParamsSchema.parse(req.params);
-    const booking = await serviceExecutorService.getBookingById(req.auth.operatorId, params.id);
+    const booking_id = params.id;
+    const booking = await serviceExecutorService.getBookingById(provider_id, booking_id);
     sendSuccess(res, 200, 'Booking fetched.', { booking });
   } catch (error) {
     next(error);
@@ -49,12 +69,12 @@ export async function getBookingController(req: Request, res: Response, next: Ne
 
 export async function updateBookingStatusController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
+    const provider_id = getProviderId(req);
     const params = bookingParamsSchema.parse(req.params);
     const payload = executorStatusSchema.parse(req.body);
-    const result = await serviceExecutorService.updateBookingStatus(req.auth.operatorId, params.id, payload.status, payload.otp, payload.notes);
+    const booking_id = params.id;
+    const service_status = payload.status;
+    const result = await serviceExecutorService.updateBookingStatus(provider_id, booking_id, service_status, payload.otp, payload.notes);
     sendSuccess(res, 200, 'Status updated.', result);
   } catch (error) {
     next(error);
@@ -63,12 +83,11 @@ export async function updateBookingStatusController(req: Request, res: Response,
 
 export async function uploadProofController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
+    const provider_id = getProviderId(req);
     const params = bookingParamsSchema.parse(req.params);
     const payload = executorProofSchema.parse(req.body);
-    const result = await serviceExecutorService.saveProof(req.auth.operatorId, params.id, payload);
+    const booking_id = params.id;
+    const result = await serviceExecutorService.saveProof(provider_id, booking_id, payload);
     sendSuccess(res, 200, 'Proof submitted.', result);
   } catch (error) {
     next(error);
@@ -77,11 +96,10 @@ export async function uploadProofController(req: Request, res: Response, next: N
 
 export async function pingLocationController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
+    const provider_id = getProviderId(req);
     const payload = executorLocationSchema.parse(req.body);
-    await serviceExecutorService.saveLocation(req.auth.operatorId, payload.bookingId, payload.latitude, payload.longitude, payload.accuracy);
+    const booking_id = payload.bookingId;
+    await serviceExecutorService.saveLocation(provider_id, booking_id, payload.latitude, payload.longitude, payload.accuracy);
     sendSuccess(res, 200, 'Location updated.', { success: true });
   } catch (error) {
     next(error);
@@ -90,10 +108,8 @@ export async function pingLocationController(req: Request, res: Response, next: 
 
 export async function getDashboardController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
-    const data = await serviceExecutorService.getDashboard(req.auth.operatorId);
+    const provider_id = getProviderId(req);
+    const data = await serviceExecutorService.getDashboard(provider_id);
     sendSuccess(res, 200, 'Dashboard fetched.', data);
   } catch (error) {
     next(error);
@@ -102,10 +118,8 @@ export async function getDashboardController(req: Request, res: Response, next: 
 
 export async function getNotificationsController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
-    const data = await serviceExecutorService.getNotifications(req.auth.operatorId);
+    const provider_id = getProviderId(req);
+    const data = await serviceExecutorService.getNotifications(provider_id);
     sendSuccess(res, 200, 'Notifications fetched.', data);
   } catch (error) {
     next(error);
@@ -114,10 +128,8 @@ export async function getNotificationsController(req: Request, res: Response, ne
 
 export async function getEarningsController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
-    const data = await serviceExecutorService.getEarnings(req.auth.operatorId);
+    const provider_id = getProviderId(req);
+    const data = await serviceExecutorService.getEarnings(provider_id);
     sendSuccess(res, 200, 'Earnings fetched.', data);
   } catch (error) {
     next(error);
@@ -126,10 +138,8 @@ export async function getEarningsController(req: Request, res: Response, next: N
 
 export async function getPerformanceController(req: Request, res: Response, next: NextFunction) {
   try {
-    if (!req.auth?.operatorId) {
-      throw new AppError(403, 'Authorization required.');
-    }
-    const data = await serviceExecutorService.getPerformance(req.auth.operatorId);
+    const provider_id = getProviderId(req);
+    const data = await serviceExecutorService.getPerformance(provider_id);
     sendSuccess(res, 200, 'Performance fetched.', data);
   } catch (error) {
     next(error);

@@ -109,9 +109,11 @@ model Order {
   updatedAt               DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   // Canonical fields
+  delivery_id             String?     @map("delivery_id") @db.VarChar(40)
   order_status            String?     @map("order_status") @db.VarChar(50)
   order_total_amount      Decimal?    @map("order_total_amount") @db.Decimal(12, 2)
   order_payment_status    String?     @map("order_payment_status") @db.VarChar(50)
+  order_payment_method    String?     @map("order_payment_method") @db.VarChar(30)
   order_shipping_status   String?     @map("order_shipping_status") @db.VarChar(30)
   order_created_at        DateTime?   @default(now()) @map("order_created_at") @db.Timestamptz(6)
 
@@ -139,6 +141,14 @@ model OrderItem {
   itemType    String   @default("product") @map("item_type") @db.VarChar(20)
   currency    String?  @db.VarChar(3)
 
+  // Canonical fields
+  order_item_name         String?     @map("order_item_name") @db.VarChar(255)
+  order_item_quantity     Int?        @map("order_item_quantity")
+  order_item_price        Decimal?    @map("order_item_price") @db.Decimal(12, 2)
+  order_item_total_amount Decimal?    @map("order_item_total_amount") @db.Decimal(12, 2)
+  order_item_thumbnail    String?     @map("order_item_thumbnail") @db.VarChar(1024)
+  order_item_currency     String?     @map("order_item_currency") @db.VarChar(3)
+
   order       Order    @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
 
   @@index([orderId], map: "idx_order_items_order_id")
@@ -160,6 +170,9 @@ model Booking {
   notes              String?   @db.Text
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Canonical fields
+  service_name       String?   @map("service_name") @db.VarChar(180)
 
   buyer              BuyerUser @relation(fields: [buyerId], references: [buyerId])
 

@@ -29,6 +29,7 @@ type InventoryDeductResult = {
     productId: string;
     requested: number;
     availableStock?: number;
+    inventory_available_quantity?: number;
     reason?: string;
   }>;
 };
@@ -47,30 +48,38 @@ async function deductSellerInventory(items: Array<{ productId: string; quantity:
         const updatedInvResult = await db.collection('price_inventory_management').findOneAndUpdate(
           {
             productId,
-            'inventory.availableStock': { $gte: qty }
+            $or: [
+              { 'inventory.inventory_available_quantity': { $gte: qty } },
+              { 'inventory.availableStock': { $gte: qty } },
+            ],
           },
           {
-            $inc: { 'inventory.availableStock': -qty },
-            $set: { updatedAt: new Date() }
+            $inc: {
+              'inventory.inventory_available_quantity': -qty,
+              'inventory.availableStock': -qty,
+            },
+            $set: { updatedAt: new Date() },
           },
           { returnDocument: 'after' }
         );
 
         const updatedInv = (updatedInvResult as any)?.value || updatedInvResult;
 
-        if (!updatedInv || (updatedInv.inventory && updatedInv.inventory.availableStock === undefined)) {
+        if (!updatedInv || (updatedInv.inventory && updatedInv.inventory.availableStock === undefined && updatedInv.inventory.inventory_available_quantity === undefined)) {
           const currentInv: any = await db.collection('price_inventory_management').findOne({ productId });
+          const stock = currentInv?.inventory?.inventory_available_quantity ?? currentInv?.inventory?.availableStock ?? 0;
           results.push({
             productId,
             requested: qty,
             success: false,
-            availableStock: currentInv?.inventory?.availableStock ?? 0,
-            reason: currentInv ? 'Insufficient stock' : 'Product inventory record not found'
+            availableStock: stock,
+            inventory_available_quantity: stock,
+            reason: currentInv ? 'Insufficient stock' : 'Product inventory record not found',
           });
           continue;
         }
 
-        const remainingStock = updatedInv.inventory?.availableStock ?? 0;
+        const remainingStock = updatedInv.inventory?.inventory_available_quantity ?? updatedInv.inventory?.availableStock ?? 0;
         if (remainingStock <= 0) {
           await db.collection('price_inventory_management').updateOne(
             { productId },
@@ -82,7 +91,9 @@ async function deductSellerInventory(items: Array<{ productId: string; quantity:
           productId,
           requested: qty,
           success: true,
-          remainingStock
+          remainingStock,
+          availableStock: remainingStock,
+          inventory_available_quantity: remainingStock,
         });
       }
 
@@ -401,6 +412,7 @@ type BuyerCartItem = {
   thumbnail: string | null;
   in_stock?: boolean;
   available_stock?: number;
+  inventory_available_quantity?: number;
   seller_id?: string | null;
   shop_id?: string | null;
   is_available?: boolean;
@@ -428,15 +440,22 @@ type BuyerWishlistItem = {
 
 type BuyerAddress = {
   id: string;
+  address_id: string;
   buyer_id: string;
   full_name: string;
   phone: string;
   address_line: string;
+  address_line_1: string;
   city: string;
+  address_city: string;
   state: string;
+  address_state: string;
   pincode: string;
+  address_pin_code: string;
   country: string;
+  address_country: string;
   is_default: boolean;
+  address_is_default: boolean;
   created_at: Date;
   updated_at: Date;
 };
@@ -444,15 +463,22 @@ type BuyerAddress = {
 function toAddress(address: UserAddress): BuyerAddress {
   return {
     id: String(address.id),
+    address_id: String(address.id),
     buyer_id: address.buyerId,
     full_name: address.fullName,
     phone: address.phone,
     address_line: address.addressLine,
+    address_line_1: address.addressLine,
     city: address.city,
+    address_city: address.city,
     state: address.state,
+    address_state: address.state,
     pincode: address.pincode,
+    address_pin_code: address.pincode,
     country: address.country,
+    address_country: address.country,
     is_default: address.isDefault,
+    address_is_default: address.isDefault,
     created_at: address.createdAt,
     updated_at: address.updatedAt,
   };
@@ -1071,6 +1097,8 @@ export const buyerService = {
       },
     });
 
+    const resolvedAddressLine = payload.address_line_1 || payload.address_line || '';
+    const resolvedPinCode = payload.address_pin_code || payload.shop_pin_code || payload.pincode || '';
     const shouldSetDefault = payload.is_default || existingAddressCount === 0;
 
     const created = await prisma.$transaction(async (tx) => {
@@ -1091,10 +1119,10 @@ export const buyerService = {
           buyerId,
           fullName: payload.full_name,
           phone: buyer.phone,
-          addressLine: payload.address_line,
+          addressLine: resolvedAddressLine,
           city: payload.city,
           state: payload.state,
-          pincode: payload.pincode,
+          pincode: resolvedPinCode,
           country: payload.country,
           isDefault: shouldSetDefault,
         },
@@ -1128,6 +1156,9 @@ export const buyerService = {
       throw new AppError(404, 'Address not found.');
     }
 
+    const resolvedAddressLine = payload.address_line_1 !== undefined ? payload.address_line_1 : payload.address_line;
+    const resolvedPinCode = payload.address_pin_code !== undefined ? payload.address_pin_code : (payload.shop_pin_code !== undefined ? payload.shop_pin_code : payload.pincode);
+
     const updated = await prisma.$transaction(async (tx) => {
       if (payload.is_default === true) {
         await tx.userAddress.updateMany({
@@ -1148,10 +1179,10 @@ export const buyerService = {
         data: {
           ...(payload.full_name !== undefined ? { fullName: payload.full_name } : {}),
           phone: buyer.phone,
-          ...(payload.address_line !== undefined ? { addressLine: payload.address_line } : {}),
+          ...(resolvedAddressLine !== undefined ? { addressLine: resolvedAddressLine } : {}),
           ...(payload.city !== undefined ? { city: payload.city } : {}),
           ...(payload.state !== undefined ? { state: payload.state } : {}),
-          ...(payload.pincode !== undefined ? { pincode: payload.pincode } : {}),
+          ...(resolvedPinCode !== undefined ? { pincode: resolvedPinCode } : {}),
           ...(payload.country !== undefined ? { country: payload.country } : {}),
           ...(payload.is_default !== undefined ? { isDefault: payload.is_default } : {}),
         },
