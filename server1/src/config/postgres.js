@@ -4,7 +4,7 @@ import { databaseConfig } from './database.config.js';
 
 try {
   dns.setDefaultResultOrder('verbatim');
-} catch {}
+} catch { }
 
 const { Pool } = pg;
 

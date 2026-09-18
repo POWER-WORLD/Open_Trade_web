@@ -102,4 +102,12 @@ servicesSchema.pre('save', function (next) {
 
 servicesSchema.index({ provider_id: 1, service_status: 1 });
 
-export const Services = mongoose.models.Services || mongoose.model('Services', servicesSchema);
+export const Service =
+  mongoose.models.Service ||
+  mongoose.models.Services ||
+  mongoose.model('Service', servicesSchema);
+
+export const Services = Service;
+
+export default Service;
+
