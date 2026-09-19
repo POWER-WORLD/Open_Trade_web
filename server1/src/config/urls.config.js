@@ -15,4 +15,4 @@ export const urlsConfig = {
   },
 };
 
-export type UrlsConfig = typeof urlsConfig;
+export default urlsConfig;

@@ -13,4 +13,4 @@ export const emailConfig = {
   },
 };
 
-export type EmailConfig = typeof emailConfig;
+export default emailConfig;

@@ -80,10 +80,15 @@ export const setDbConnectedState = (connected, schemaInit) => {
 };
 
 const initializeDatabases = async () => {
-  await connectMongo();
   try {
-    await testPostgresConnection();
-    if (!schemaInitialized) {
+    await connectMongo();
+  } catch (mongoError) {
+    console.warn('[MongoDB] Connection warning:', mongoError.message);
+  }
+
+  try {
+    const pgSuccess = await testPostgresConnection();
+    if (pgSuccess && !schemaInitialized) {
       await initializeSchema();
       schemaInitialized = true;
     }
@@ -94,7 +99,7 @@ const initializeDatabases = async () => {
 };
 
 app.use(async (req, res, next) => {
-  if (req.path === '/' || req.path === '/health') {
+  if (req.path === '/' || req.path === '/health' || req.path === '/api/health') {
     return next();
   }
 
@@ -114,11 +119,21 @@ app.use(async (req, res, next) => {
 
 // routes to check health
 app.get('/', (req, res) => {
-  res.status(200).json({ message: 'Server is running' });
+  res.status(200).json({
+    status: 'online',
+    service: 'openedtrade-seller-backend',
+    version: '1.0.0',
+    env: env.nodeEnv,
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.get('/health', (req, res) => {
-  res.status(200).json({ message: 'Server is healthy' });
+  res.status(200).json({
+    status: 'healthy',
+    service: 'openedtrade-seller-backend',
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.use('/api', healthRoutes);

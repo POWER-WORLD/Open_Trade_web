@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { isPostgresConnected } from '../config/postgres.js';
+import { envValidation } from '../config/env.js';
 
 const router = Router();
 
 /**
  * GET /api/health
- * Diagnostic health check — reports live DB connection states.
- * M-6 fix: Provides platform-wide visibility into DB endpoint health.
+ * Diagnostic health check — reports live DB connection states and environment configuration.
  */
 router.get('/health', (req, res) => {
   const mongoState = mongoose.connection.readyState;
@@ -31,6 +31,10 @@ router.get('/health', (req, res) => {
         healthy: isPostgresConnected(),
         note: 'Pool-based; check logs for query-level errors',
       },
+    },
+    environment: {
+      valid: envValidation.isValid,
+      warnings: envValidation.issues.length > 0 ? envValidation.issues : undefined,
     },
     memory_mb: {
       rss: Math.round(process.memoryUsage().rss / 1024 / 1024),

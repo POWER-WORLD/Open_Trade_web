@@ -8,4 +8,4 @@ export const storageConfig = {
   },
 };
 
-export type StorageConfig = typeof storageConfig;
+export default storageConfig;

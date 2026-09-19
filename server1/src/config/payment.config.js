@@ -7,4 +7,4 @@ export const paymentConfig = {
   },
 };
 
-export type PaymentConfig = typeof paymentConfig;
+export default paymentConfig;

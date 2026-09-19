@@ -10,12 +10,24 @@ const { Pool } = pg;
 
 const connectionString = databaseConfig.postgres.url || '';
 
+const isLocalOrDisabled =
+  !connectionString ||
+  connectionString.includes('localhost') ||
+  connectionString.includes('127.0.0.1') ||
+  connectionString.includes('sslmode=disable');
+
+const sslConfig = isLocalOrDisabled ? false : { rejectUnauthorized: false };
+
 export const pgPool = new Pool({
-  connectionString,
-  ssl: { rejectUnauthorized: true },
-  connectionTimeoutMillis: 10000,
+  connectionString: connectionString || undefined,
+  ssl: sslConfig,
+  connectionTimeoutMillis: 5000,
   idleTimeoutMillis: 30000,
   max: 10,
+});
+
+pgPool.on('error', (err) => {
+  console.error('[PostgreSQL] Idle client pool error (non-fatal):', err.message);
 });
 
 let postgresConnectedState = false;
@@ -24,7 +36,13 @@ export function isPostgresConnected() {
   return postgresConnectedState;
 }
 
-export const connectPostgresWithRetry = async (maxRetries = 3, initialDelayMs = 1500) => {
+export const connectPostgresWithRetry = async (maxRetries = 2, initialDelayMs = 1000) => {
+  if (!connectionString) {
+    console.warn('[PostgreSQL] Warning: SELLER_NEON_DATABASE_URL is not configured.');
+    postgresConnectedState = false;
+    return false;
+  }
+
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       const client = await pgPool.connect();
@@ -43,7 +61,7 @@ export const connectPostgresWithRetry = async (maxRetries = 3, initialDelayMs = 
         );
         await new Promise((resolve) => setTimeout(resolve, initialDelayMs * attempt));
       } else {
-        console.error('[PostgreSQL] Connection failed after retries:', error?.message || error);
+        console.warn('[PostgreSQL] Connection failed after retries:', error?.message || error);
         throw error;
       }
     }
@@ -53,3 +71,4 @@ export const connectPostgresWithRetry = async (maxRetries = 3, initialDelayMs = 
 
 export const testPostgresConnection = connectPostgresWithRetry;
 
+export default pgPool;

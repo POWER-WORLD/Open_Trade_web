@@ -14,4 +14,4 @@ export const databaseConfig = {
   },
 };
 
-export type DatabaseConfig = typeof databaseConfig;
+export default databaseConfig;

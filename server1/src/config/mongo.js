@@ -1,15 +1,35 @@
 import mongoose from 'mongoose';
 import { databaseConfig } from './database.config.js';
 
+let cachedPromise = null;
+
 export const connectMongo = async () => {
   if (mongoose.connection.readyState === 1) {
-    return;
+    return mongoose.connection;
   }
+
+  if (!databaseConfig.mongo.url) {
+    console.warn('[MongoDB] Warning: SELLER_MONGO_DATABASE_URL is not configured.');
+    return null;
+  }
+
+  if (cachedPromise) {
+    return cachedPromise;
+  }
+
   try {
-    await mongoose.connect(databaseConfig.mongo.url, {
-      dbName: databaseConfig.mongo.databaseName
+    cachedPromise = mongoose.connect(databaseConfig.mongo.url, {
+      dbName: databaseConfig.mongo.databaseName,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
     });
+
+    const conn = await cachedPromise;
+    return conn;
   } catch (error) {
+    cachedPromise = null;
     throw new Error(`MongoDB connection failed: ${error.message}`);
   }
 };
+
+export default connectMongo;
