@@ -101,10 +101,16 @@ const envSchema = z.object({
 
 const parsed = envSchema.safeParse(process.env);
 
+export const envValidation = {
+  isValid: parsed.success,
+  issues: parsed.success ? [] : parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+};
+
 if (!parsed.success) {
-
-
-  throw new Error('Invalid environment variables. Buyer backend cannot start.');
+  const issues = envValidation.issues.map((i) => `  • ${i}`).join('\n');
+  const message = `[env] Invalid environment variables:\n${issues}`;
+  console.error(message);
+  throw new Error(message);
 }
 
 export const rawEnv = parsed.data;

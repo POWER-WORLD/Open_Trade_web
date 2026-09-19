@@ -1,12 +1,12 @@
 import cors, { type CorsOptions } from 'cors';
 import express from 'express';
 import helmet from 'helmet';
-import mongoose from 'mongoose';
 
 import { env } from './config/env';
 
 import { connectDatabase, isMongoConnected, isPostgresConnected, connectMongoWithRetry, connectPostgresWithRetry } from './config/db';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
+import healthRoutes from './routes/healthRoutes';
 import { authRouter } from './modules/auth/auth.routes';
 import { buyerRouter } from './modules/buyer/buyer.routes';
 import { marketplaceRouter } from './modules/marketplace/marketplace.routes';
@@ -55,53 +55,34 @@ app.use(helmet());
 app.use(cors(corsConfig));
 app.use(express.json({ limit: '10kb' }));
 
-app.get('/health', (_req, res) => {
-  const mongoState = mongoose.connection.readyState;
-  const mongoStateMap: Record<number, string> = {
-    0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting',
-  };
-  const mongoOk = mongoState === 1;
-  const postgresOk = isPostgresConnected();
-
-  const health = {
-    status: mongoOk && postgresOk ? 'healthy' : 'degraded',
-    service: 'server2-buyer',
-    timestamp: new Date().toISOString(),
-    uptime_seconds: Math.floor(process.uptime()),
-    databases: {
-      buyer_mongodb: {
-        status: mongoStateMap[mongoState] ?? 'unknown',
-        healthy: mongoOk,
-        cluster: 'openedtrade-buyer',
-        database: 'opentrade_buyer_db',
-      },
-      buyer_neon_postgres: {
-        status: postgresOk ? 'connected' : 'disconnected',
-        healthy: postgresOk,
-        note: 'Prisma-managed connection pool',
-      },
-    },
-    memory_mb: {
-      rss: Math.round(process.memoryUsage().rss / 1024 / 1024),
-      heap_used: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
-    },
-  };
-
-  const httpStatus = health.status === 'healthy' ? 200 : 503;
-  res.status(httpStatus).json(health);
-});
-
-
+// routes to check health
 app.get('/', (_req, res) => {
   res.status(200).json({
-    success: true,
-    message: 'Server is running.'
+    status: 'online',
+    service: 'openedtrade-buyer-backend',
+    version: '1.0.0',
+    env: env.nodeEnv,
+    timestamp: new Date().toISOString(),
   });
 });
 
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    status: 'healthy',
+    service: 'openedtrade-buyer-backend',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.use('/api', healthRoutes);
+
 // Lazy database reconnect — MongoDB and PostgreSQL tracked independently.
 // A failing Neon Postgres cold-start MUST NOT block the MongoDB marketplace catalog.
-app.use(async (_req, _res, next) => {
+app.use(async (req, _res, next) => {
+  if (req.path === '/' || req.path === '/health' || req.path === '/api/health') {
+    return next();
+  }
+
   // MongoDB: drives the marketplace catalog — always attempt reconnect independently
   if (!isMongoConnected()) {
     try {

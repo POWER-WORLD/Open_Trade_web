@@ -91,6 +91,11 @@ const envSchema = z.object({
 
 const parsed = envSchema.safeParse(process.env);
 
+export const envValidation = {
+  isValid: parsed.success,
+  issues: parsed.success ? [] : parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+};
+
 if (!parsed.success) {
   console.error('❌ Environment validation failed in Admin backend:');
   parsed.error.issues.forEach((issue) => {

@@ -16,6 +16,10 @@ export const pool = new Pool({
   ssl: connStr.includes('neon.tech') ? { rejectUnauthorized: false } : undefined,
 });
 
+pool.on('error', (err) => {
+  console.error('[Delivery Pool] Idle client pool error (non-fatal):', err.message);
+});
+
 export async function query<T>(text: string, params?: unknown[], retries = 1, delayMs = 500): Promise<T[]> {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
