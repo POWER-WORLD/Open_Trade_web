@@ -212,7 +212,7 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
         const resolvedShopId = String(shopId || '').trim();
         setTargetOptions(
           resolvedShopId
-            ? [{ value: resolvedShopId, label: (currentUser as any)?.spaceName || (currentUser as any)?.business_info?.business_name || 'Current Shop' }]
+            ? [{ value: resolvedShopId, label: (currentUser as any)?.shop_name || (currentUser as any)?.business_info?.business_name || 'Current Shop' }]
             : []
         );
         return;
@@ -222,7 +222,7 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
         const resolvedProviderId = String(shopId || '').trim();
         setTargetOptions(
           resolvedProviderId
-            ? [{ value: resolvedProviderId, label: (currentUser as any)?.spaceName || (currentUser as any)?.business_info?.business_name || 'Current Provider' }]
+            ? [{ value: resolvedProviderId, label: (currentUser as any)?.shop_name || (currentUser as any)?.business_info?.business_name || 'Current Provider' }]
             : []
         );
         return;

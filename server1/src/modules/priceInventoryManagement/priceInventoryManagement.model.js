@@ -2,17 +2,19 @@ import mongoose from 'mongoose';
 
 const priceInventoryManagementSchema = new mongoose.Schema(
   {
-    shopId: {
+    shop_id: {
       type: String,
       required: true,
       index: true,
-      trim: true
+      trim: true,
+      alias: 'shopId'
     },
-    productId: {
+    product_id: {
       type: String,
       required: true,
       index: true,
-      trim: true
+      trim: true,
+      alias: 'productId'
     },
     pricing: {
       currency: {
@@ -51,25 +53,28 @@ const priceInventoryManagementSchema = new mongoose.Schema(
       }
     },
     inventory: {
-      availableStock: {
+      inventory_available_quantity: {
         type: Number,
         default: 0,
-        min: 0
+        min: 0,
+        alias: 'availableStock'
       },
-      reservedStock: {
+      inventory_reserved_quantity: {
         type: Number,
         default: 0,
-        min: 0
+        min: 0,
+        alias: 'reservedStock'
       },
       incomingStock: {
         type: Number,
         default: 0,
         min: 0
       },
-      reorderLevel: {
+      inventory_reorder_level: {
         type: Number,
         default: 0,
-        min: 0
+        min: 0,
+        alias: 'reorderLevel'
       },
       safetyStock: {
         type: Number,
@@ -111,15 +116,7 @@ const priceInventoryManagementSchema = new mongoose.Schema(
   }
 );
 
-priceInventoryManagementSchema.virtual('product_id')
-  .get(function () {
-    return this.productId;
-  })
-  .set(function (val) {
-    this.productId = val;
-  });
-
-priceInventoryManagementSchema.index({ shopId: 1, productId: 1 }, { unique: true });
+priceInventoryManagementSchema.index({ shop_id: 1, product_id: 1 }, { unique: true });
 
 export const PriceInventoryManagement =
   mongoose.models.PriceInventoryManagement ||

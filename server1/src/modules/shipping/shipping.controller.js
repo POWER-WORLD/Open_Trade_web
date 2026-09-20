@@ -46,10 +46,10 @@ export class ShippingController {
   // ==========================================
   getShipments = async (req, res) => {
     const sellerId = req.auth.seller_id || req.auth.user_id;
-    const { orderId, search, status } = req.query;
+    const { orderId, order_id, search, status } = req.query;
     const result = await this.shippingService.getShipments({
       sellerId,
-      orderId,
+      orderId: order_id || orderId,
       search,
       status
     });
@@ -81,10 +81,10 @@ export class ShippingController {
   // ==========================================
   getReturns = async (req, res) => {
     const sellerId = req.auth.seller_id || req.auth.user_id;
-    const { orderId, status } = req.query;
+    const { orderId, order_id, status } = req.query;
     const result = await this.shippingService.getReturns({
       sellerId,
-      orderId,
+      orderId: order_id || orderId,
       status
     });
     return res.json(result);

@@ -321,7 +321,7 @@ const BusinessDetailsPage: React.FC = () => {
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
                   <p className="mb-1 text-xs text-slate-500">Full Name</p>
-                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.fullName || '—'}</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.seller_full_name || businessSharedData?.fullName || '—'}</p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
                   <p className="mb-1 text-xs text-slate-500">Business Legal Name</p>
@@ -337,7 +337,7 @@ const BusinessDetailsPage: React.FC = () => {
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
                   <p className="mb-1 text-xs text-slate-500">Date of Birth</p>
-                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.dateOfBirth || '—'}</p>
+                  <p className="text-sm font-medium text-slate-900">{businessSharedData?.seller_date_of_birth || businessSharedData?.dateOfBirth || '—'}</p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 lg:col-span-2 shadow-sm">
                   <p className="mb-1 text-xs text-slate-500">Residential Address</p>

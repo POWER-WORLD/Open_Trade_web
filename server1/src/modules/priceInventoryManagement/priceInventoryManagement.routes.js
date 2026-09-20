@@ -18,10 +18,10 @@ const upsertSchema = z.object({
     .optional(),
   inventory: z
     .object({
-      availableStock: z.coerce.number().int().min(0).optional(),
-      reservedStock: z.coerce.number().int().min(0).optional(),
+      inventory_available_quantity: z.coerce.number().int().min(0).optional(),
+      inventory_reserved_quantity: z.coerce.number().int().min(0).optional(),
       incomingStock: z.coerce.number().int().min(0).optional(),
-      reorderLevel: z.coerce.number().int().min(0).optional(),
+      inventory_reorder_level: z.coerce.number().int().min(0).optional(),
       safetyStock: z.coerce.number().int().min(0).optional(),
       allowBackorder: z.boolean().optional(),
       minOrderQty: z.coerce.number().int().min(1).optional(),

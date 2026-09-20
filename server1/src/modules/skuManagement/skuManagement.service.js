@@ -6,62 +6,65 @@ import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 
 const normalizeText = (value) => String(value || '').trim();
 
-const buildFallbackSku = (productId) => `SKU-${normalizeText(productId)}`;
+const buildFallbackSkuCode = (product_id) => `SKU-${normalizeText(product_id)}`;
 
-const getLegacySku = (product) => {
+const getLegacySkuCode = (product) => {
   const attributes = product?.attributes && typeof product.attributes === 'object' ? product.attributes : {};
   return normalizeText(attributes.sku);
 };
 
 const buildRow = (product, record) => {
-  const legacySku = getLegacySku(product);
+  const legacy_sku_code = getLegacySkuCode(product);
 
   return {
-    productId: product.product_id,
-    productName: product.productName,
-    productStatus: product.status,
-    skuCode: normalizeText(record?.skuCode) || legacySku || buildFallbackSku(product.product_id),
+    product_id: product.product_id,
+    product_name: product.product_name,
+    product_status: product.product_status || 'active',
+    sku_code: normalizeText(record?.sku_code) || legacy_sku_code || buildFallbackSkuCode(product.product_id),
     barcode: normalizeText(record?.barcode),
-    hsnCode: normalizeText(record?.hsnCode),
+    hsn_code: normalizeText(record?.hsn_code),
     gtin: normalizeText(record?.gtin),
-    internalReference: normalizeText(record?.internalReference),
+    internal_reference: normalizeText(record?.internal_reference),
     status: normalizeText(record?.status) || 'active',
-    updatedBy: normalizeText(record?.updatedBy),
+    updated_by: normalizeText(record?.updated_by),
     updatedAt: record?.updatedAt || product.updatedAt,
     createdAt: record?.createdAt || product.createdAt
   };
 };
 
 export class SkuManagementService {
-  async getRows({ shopId, filters = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getRows({ shop_id, filters = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const search = normalizeText(filters.search);
     const statusFilter = normalizeText(filters.status);
 
-    const productQuery = { shopId };
+    const productQuery = { shop_id };
     if (search) {
       const escaped = escapeRegex(search);
       productQuery.$or = [
         { product_id: { $regex: escaped, $options: 'i' } },
-        { productName: { $regex: escaped, $options: 'i' } }
+        { product_name: { $regex: escaped, $options: 'i' } }
       ];
     }
 
     const products = await Product.find(productQuery)
-      .select('product_id productName status attributes updatedAt createdAt')
+      .select('product_id product_name product_status attributes updatedAt createdAt')
       .sort({ updatedAt: -1 })
       .lean();
 
-    const productIds = products.map((item) => item.product_id).filter(Boolean);
+    const product_ids = products.map((item) => item.product_id).filter(Boolean);
 
-    const records = productIds.length
-      ? await SkuManagement.find({ shopId, productId: { $in: productIds } }).lean()
+    const records = product_ids.length
+      ? await SkuManagement.find({
+          shop_id,
+          product_id: { $in: product_ids }
+        }).lean()
       : [];
 
-    const recordMap = new Map(records.map((item) => [item.productId, item]));
+    const recordMap = new Map(records.map((item) => [item.product_id, item]));
 
     let rows = products.map((product) => buildRow(product, recordMap.get(product.product_id)));
 
@@ -73,9 +76,9 @@ export class SkuManagementService {
       const loweredSearch = search.toLowerCase();
       rows = rows.filter((row) => {
         return (
-          row.productId.toLowerCase().includes(loweredSearch) ||
-          row.productName.toLowerCase().includes(loweredSearch) ||
-          row.skuCode.toLowerCase().includes(loweredSearch) ||
+          row.product_id.toLowerCase().includes(loweredSearch) ||
+          row.product_name.toLowerCase().includes(loweredSearch) ||
+          row.sku_code.toLowerCase().includes(loweredSearch) ||
           row.barcode.toLowerCase().includes(loweredSearch)
         );
       });
@@ -87,52 +90,55 @@ export class SkuManagementService {
     };
   }
 
-  async upsertByProductId({ shopId, sellerId, productId, payload = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async upsertByProductId({ shop_id, seller_id, product_id, payload = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const normalizedProductId = normalizeText(productId);
-    if (!normalizedProductId) {
-      throw new AppError(400, 'productId is required');
+    const normalized_product_id = normalizeText(product_id);
+    if (!normalized_product_id) {
+      throw new AppError(400, 'product_id is required');
     }
 
-    const product = await Product.findOne({ shopId, product_id: normalizedProductId }).lean();
+    const product = await Product.findOne({
+      shop_id,
+      product_id: normalized_product_id
+    }).lean();
     if (!product) {
       throw new AppError(404, 'Product not found for this shop');
     }
 
     const existingRecord = await SkuManagement.findOne({
-      shopId,
-      productId: normalizedProductId
+      shop_id,
+      product_id: normalized_product_id
     }).lean();
 
-    const skuCode =
-      normalizeText(payload.skuCode) ||
-      normalizeText(existingRecord?.skuCode) ||
-      getLegacySku(product) ||
-      buildFallbackSku(normalizedProductId);
+    const sku_code =
+      normalizeText(payload.sku_code) ||
+      normalizeText(existingRecord?.sku_code) ||
+      getLegacySkuCode(product) ||
+      buildFallbackSkuCode(normalized_product_id);
 
     const nextStatus = normalizeText(payload.status) || normalizeText(existingRecord?.status) || 'active';
 
     try {
       const updatedRecord = await SkuManagement.findOneAndUpdate(
-        { shopId, productId: normalizedProductId },
+        { shop_id, product_id: normalized_product_id },
         {
           $set: {
-            skuCode,
+            sku_code,
             barcode: normalizeText(payload.barcode ?? existingRecord?.barcode),
-            hsnCode: normalizeText(payload.hsnCode ?? existingRecord?.hsnCode),
+            hsn_code: normalizeText(payload.hsn_code ?? existingRecord?.hsn_code),
             gtin: normalizeText(payload.gtin ?? existingRecord?.gtin),
-            internalReference: normalizeText(payload.internalReference ?? existingRecord?.internalReference),
+            internal_reference: normalizeText(payload.internal_reference ?? existingRecord?.internal_reference),
             status: nextStatus === 'inactive' ? 'inactive' : 'active',
-            updatedBy: normalizeText(sellerId)
+            updated_by: normalizeText(seller_id)
           }
         },
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
       ).lean();
 
-      dispatchSyncEvent('ProductUpdated', normalizedProductId);
+      dispatchSyncEvent('ProductUpdated', normalized_product_id);
 
       return {
         message: 'SKU updated successfully',
@@ -147,4 +153,3 @@ export class SkuManagementService {
     }
   }
 }
-

@@ -85,18 +85,10 @@ const productSchema = new mongoose.Schema(
       type: [String],
       default: []
     },
-
-    // Legacy schema compatibility fields
-    shopId: { type: String, trim: true },
-    sellerId: { type: String, trim: true },
-    sellerUserId: { type: String, default: null, trim: true },
-    productName: { type: String, trim: true },
-    description: { type: String, default: '' },
-    slug: { type: String, default: null, trim: true },
-    images: { type: [String], default: [] },
-    status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-    visibility: { type: String, enum: ['public', 'private'], default: 'public' },
-    attributes: { type: mongoose.Schema.Types.Mixed, default: {} }
+    attributes: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    }
   },
   {
     timestamps: true,

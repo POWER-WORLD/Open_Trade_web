@@ -19,8 +19,8 @@ export const getSkuRows = async ({ token, searchParams = {} }) => {
   });
 };
 
-export const upsertSkuByProductId = async ({ token, productId, payload }) => {
-  const result = await apiRequest(`/api/sku-management/rows/${productId}`, {
+export const upsertSkuByProductId = async ({ token, product_id, payload }) => {
+  const result = await apiRequest(`/api/sku-management/rows/${product_id}`, {
     method: 'PUT',
     token,
     body: payload

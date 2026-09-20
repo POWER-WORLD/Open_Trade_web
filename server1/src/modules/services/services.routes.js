@@ -21,42 +21,56 @@ const validateServiceImages = (images, ctx) => {
     if (!isValidHttpUrl(image)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['images', index],
+        path: ['service_images', index],
         message: 'Images must be valid URLs'
       });
     }
   });
 };
 
-const baseServiceSchema = z.object({
-  serviceName: z.string().trim().min(1, 'serviceName is required'),
-  description: z.string().optional().default(''),
-  category: z.string().trim().min(1, 'category is required'),
-  subcategory: z.string().trim().min(1, 'subcategory is required'),
-  price: z.number().min(0, 'price must be greater than or equal to 0'),
-  location: z.any().optional(),
-  images: z.array(z.string().trim()).optional().default([]),
-  status: z.enum(['active', 'inactive']).optional().default('active'),
-  attributes: z.record(z.any()).optional().default({})
-});
+const createServiceSchema = z
+  .object({
+    service_name: z.string().trim().min(1, 'service_name is required'),
+    service_description: z.string().optional().default(''),
+    service_category_id: z.string().trim().min(1, 'service_category_id is required'),
+    service_subcategory_id: z.string().trim().min(1, 'service_subcategory_id is required'),
+    service_price: z.coerce.number().min(0, 'service_price must be greater than or equal to 0'),
+    service_images: z.array(z.string().trim()).optional().default([]),
+    service_status: z.enum(['active', 'inactive']).optional().default('active'),
+    service_visibility: z.enum(['public', 'private']).optional().default('public'),
+    attributes: z.record(z.any()).optional().default({})
+  })
+  .superRefine((data, ctx) => {
+    validateServiceImages(data.service_images, ctx);
+  });
 
-const createServiceSchema = baseServiceSchema.superRefine((payload, ctx) => {
-  validateServiceImages(payload.images, ctx);
-});
+const updateServiceSchema = z
+  .object({
+    service_name: z.string().trim().min(1).optional(),
+    service_description: z.string().optional(),
+    service_category_id: z.string().trim().optional(),
+    service_subcategory_id: z.string().trim().optional(),
+    service_price: z.coerce.number().min(0).optional(),
+    service_images: z.array(z.string().trim()).optional(),
+    service_status: z.enum(['active', 'inactive']).optional(),
+    service_visibility: z.enum(['public', 'private']).optional(),
+    attributes: z.record(z.any()).optional()
+  })
+  .superRefine((data, ctx) => {
+    if (data.service_images) {
+      validateServiceImages(data.service_images, ctx);
+    }
+  });
 
-const updateServiceSchema = baseServiceSchema.partial().superRefine((payload, ctx) => {
-  if (payload.images === undefined) return;
-  validateServiceImages(payload.images, ctx);
-});
 const updateStatusSchema = z.object({
-  status: z.enum(['active', 'inactive'])
+  service_status: z.enum(['active', 'inactive'])
 });
 
 router.post('/', requireAuth, validateBody(createServiceSchema), asyncHandler(servicesController.addService));
 router.get('/', requireAuth, asyncHandler(servicesController.getServices));
-router.get('/:serviceId', requireAuth, asyncHandler(servicesController.getSingleService));
-router.put('/:serviceId', requireAuth, validateBody(updateServiceSchema), asyncHandler(servicesController.updateService));
-router.delete('/:serviceId', requireAuth, asyncHandler(servicesController.deleteService));
-router.patch('/:serviceId/status', requireAuth, validateBody(updateStatusSchema), asyncHandler(servicesController.changeServiceStatus));
+router.get('/:service_id', requireAuth, asyncHandler(servicesController.getSingleService));
+router.put('/:service_id', requireAuth, validateBody(updateServiceSchema), asyncHandler(servicesController.updateService));
+router.delete('/:service_id', requireAuth, asyncHandler(servicesController.deleteService));
+router.patch('/:service_id/status', requireAuth, validateBody(updateStatusSchema), asyncHandler(servicesController.changeServiceStatus));
 
 export default router;

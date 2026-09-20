@@ -13,25 +13,29 @@ export class PromotionsService {
       throw new AppError(400, 'shopId is required');
     }
 
-    const resolvedCode = (payload.coupon_code || payload.code || '').trim().toUpperCase();
-    const resolvedDescription = payload.coupon_description ?? payload.description ?? '';
-    const resolvedDiscountType = payload.coupon_discount_type || payload.discountType;
-    const resolvedDiscountValue = payload.coupon_discount_value !== undefined ? payload.coupon_discount_value : payload.discountValue;
-    const resolvedMinOrder = payload.coupon_min_order_amount !== undefined ? payload.coupon_min_order_amount : payload.minOrderAmount;
-    const resolvedMaxDiscount = payload.coupon_max_discount_amount !== undefined ? payload.coupon_max_discount_amount : payload.maxDiscountAmount;
-    const resolvedUsageLimit = payload.coupon_usage_limit !== undefined ? payload.coupon_usage_limit : payload.usageLimit;
-    const resolvedValidFrom = payload.coupon_valid_from !== undefined ? payload.coupon_valid_from : payload.validFrom;
-    const resolvedValidUntil = payload.coupon_valid_until !== undefined ? payload.coupon_valid_until : payload.validUntil;
-    const resolvedStatus = payload.coupon_status || payload.status || 'active';
+    const {
+      coupon_code,
+      coupon_description = '',
+      coupon_discount_type,
+      coupon_discount_value,
+      coupon_min_order_amount = 0,
+      coupon_max_discount_amount = null,
+      coupon_usage_limit = null,
+      coupon_valid_from = null,
+      coupon_valid_until = null,
+      coupon_status = 'active'
+    } = payload;
 
-    if (!resolvedCode || !resolvedDiscountType || resolvedDiscountValue === undefined) {
+    if (!coupon_code || !coupon_discount_type || coupon_discount_value === undefined) {
       throw new AppError(400, 'coupon_code, coupon_discount_type, and coupon_discount_value are required');
     }
+
+    const resolvedCode = coupon_code.trim().toUpperCase();
 
     // Check if code already exists for this shop
     const existing = await Coupon.findOne({
       shop_id: shopId,
-      $or: [{ code: resolvedCode }, { coupon_code: resolvedCode }],
+      coupon_code: resolvedCode,
       is_deleted: { $ne: true }
     });
     if (existing) {
@@ -42,25 +46,15 @@ export class PromotionsService {
       coupon_id: createCouponId(),
       shop_id: shopId,
       coupon_code: resolvedCode,
-      code: resolvedCode,
-      coupon_description: resolvedDescription,
-      description: resolvedDescription,
-      coupon_discount_type: resolvedDiscountType,
-      discountType: resolvedDiscountType,
-      coupon_discount_value: resolvedDiscountValue,
-      discountValue: resolvedDiscountValue,
-      coupon_min_order_amount: resolvedMinOrder || 0,
-      minOrderAmount: resolvedMinOrder || 0,
-      coupon_max_discount_amount: resolvedMaxDiscount || null,
-      maxDiscountAmount: resolvedMaxDiscount || null,
-      coupon_usage_limit: resolvedUsageLimit || null,
-      usageLimit: resolvedUsageLimit || null,
-      coupon_valid_from: resolvedValidFrom ? new Date(resolvedValidFrom) : null,
-      validFrom: resolvedValidFrom ? new Date(resolvedValidFrom) : null,
-      coupon_valid_until: resolvedValidUntil ? new Date(resolvedValidUntil) : null,
-      validUntil: resolvedValidUntil ? new Date(resolvedValidUntil) : null,
-      coupon_status: resolvedStatus,
-      status: resolvedStatus,
+      coupon_description,
+      coupon_discount_type,
+      coupon_discount_value,
+      coupon_min_order_amount: coupon_min_order_amount || 0,
+      coupon_max_discount_amount: coupon_max_discount_amount || null,
+      coupon_usage_limit: coupon_usage_limit || null,
+      coupon_valid_from: coupon_valid_from ? new Date(coupon_valid_from) : null,
+      coupon_valid_until: coupon_valid_until ? new Date(coupon_valid_until) : null,
+      coupon_status,
       created_by: sellerId || ''
     });
 
@@ -78,15 +72,13 @@ export class PromotionsService {
     const query = { shop_id: shopId, is_deleted: { $ne: true } };
 
     if (filters.status) {
-      query.$or = [{ status: filters.status }, { coupon_status: filters.status }];
+      query.coupon_status = filters.status;
     }
 
     if (filters.search) {
       const escaped = escapeRegex(filters.search);
       query.$or = [
-        { code: { $regex: escaped, $options: 'i' } },
         { coupon_code: { $regex: escaped, $options: 'i' } },
-        { description: { $regex: escaped, $options: 'i' } },
         { coupon_description: { $regex: escaped, $options: 'i' } }
       ];
     }
@@ -109,71 +101,61 @@ export class PromotionsService {
       throw new AppError(404, 'Coupon not found');
     }
 
-    const resolvedCode = payload.coupon_code !== undefined ? payload.coupon_code : payload.code;
-    const resolvedDescription = payload.coupon_description !== undefined ? payload.coupon_description : payload.description;
-    const resolvedDiscountType = payload.coupon_discount_type !== undefined ? payload.coupon_discount_type : payload.discountType;
-    const resolvedDiscountValue = payload.coupon_discount_value !== undefined ? payload.coupon_discount_value : payload.discountValue;
-    const resolvedMinOrder = payload.coupon_min_order_amount !== undefined ? payload.coupon_min_order_amount : payload.minOrderAmount;
-    const resolvedMaxDiscount = payload.coupon_max_discount_amount !== undefined ? payload.coupon_max_discount_amount : payload.maxDiscountAmount;
-    const resolvedUsageLimit = payload.coupon_usage_limit !== undefined ? payload.coupon_usage_limit : payload.usageLimit;
-    const resolvedValidFrom = payload.coupon_valid_from !== undefined ? payload.coupon_valid_from : payload.validFrom;
-    const resolvedValidUntil = payload.coupon_valid_until !== undefined ? payload.coupon_valid_until : payload.validUntil;
-    const resolvedStatus = payload.coupon_status !== undefined ? payload.coupon_status : payload.status;
+    const {
+      coupon_code,
+      coupon_description,
+      coupon_discount_type,
+      coupon_discount_value,
+      coupon_min_order_amount,
+      coupon_max_discount_amount,
+      coupon_usage_limit,
+      coupon_valid_from,
+      coupon_valid_until,
+      coupon_status
+    } = payload;
 
-    if (resolvedCode !== undefined) {
-      const uppercaseCode = resolvedCode.trim().toUpperCase();
-      if (uppercaseCode !== coupon.code && uppercaseCode !== coupon.coupon_code) {
+    if (coupon_code !== undefined) {
+      const uppercaseCode = coupon_code.trim().toUpperCase();
+      if (uppercaseCode !== coupon.coupon_code) {
         // Ensure new code doesn't duplicate
         const existing = await Coupon.findOne({
           shop_id: shopId,
-          $or: [{ code: uppercaseCode }, { coupon_code: uppercaseCode }],
+          coupon_code: uppercaseCode,
           is_deleted: { $ne: true }
         });
         if (existing) {
           throw new AppError(400, `Coupon code '${uppercaseCode}' already exists for this shop`);
         }
-        coupon.code = uppercaseCode;
         coupon.coupon_code = uppercaseCode;
       }
     }
 
-    if (resolvedDescription !== undefined) {
-      coupon.description = resolvedDescription;
-      coupon.coupon_description = resolvedDescription;
+    if (coupon_description !== undefined) {
+      coupon.coupon_description = coupon_description;
     }
-    if (resolvedDiscountType !== undefined) {
-      coupon.discountType = resolvedDiscountType;
-      coupon.coupon_discount_type = resolvedDiscountType;
+    if (coupon_discount_type !== undefined) {
+      coupon.coupon_discount_type = coupon_discount_type;
     }
-    if (resolvedDiscountValue !== undefined) {
-      coupon.discountValue = resolvedDiscountValue;
-      coupon.coupon_discount_value = resolvedDiscountValue;
+    if (coupon_discount_value !== undefined) {
+      coupon.coupon_discount_value = coupon_discount_value;
     }
-    if (resolvedMinOrder !== undefined) {
-      coupon.minOrderAmount = resolvedMinOrder;
-      coupon.coupon_min_order_amount = resolvedMinOrder;
+    if (coupon_min_order_amount !== undefined) {
+      coupon.coupon_min_order_amount = coupon_min_order_amount;
     }
-    if (resolvedMaxDiscount !== undefined) {
-      coupon.maxDiscountAmount = resolvedMaxDiscount;
-      coupon.coupon_max_discount_amount = resolvedMaxDiscount;
+    if (coupon_max_discount_amount !== undefined) {
+      coupon.coupon_max_discount_amount = coupon_max_discount_amount;
     }
-    if (resolvedUsageLimit !== undefined) {
-      coupon.usageLimit = resolvedUsageLimit;
-      coupon.coupon_usage_limit = resolvedUsageLimit;
+    if (coupon_usage_limit !== undefined) {
+      coupon.coupon_usage_limit = coupon_usage_limit;
     }
-    if (resolvedValidFrom !== undefined) {
-      const parsed = resolvedValidFrom ? new Date(resolvedValidFrom) : null;
-      coupon.validFrom = parsed;
-      coupon.coupon_valid_from = parsed;
+    if (coupon_valid_from !== undefined) {
+      coupon.coupon_valid_from = coupon_valid_from ? new Date(coupon_valid_from) : null;
     }
-    if (resolvedValidUntil !== undefined) {
-      const parsed = resolvedValidUntil ? new Date(resolvedValidUntil) : null;
-      coupon.validUntil = parsed;
-      coupon.coupon_valid_until = parsed;
+    if (coupon_valid_until !== undefined) {
+      coupon.coupon_valid_until = coupon_valid_until ? new Date(coupon_valid_until) : null;
     }
-    if (resolvedStatus !== undefined) {
-      coupon.status = resolvedStatus;
-      coupon.coupon_status = resolvedStatus;
+    if (coupon_status !== undefined) {
+      coupon.coupon_status = coupon_status;
     }
     coupon.updated_by = sellerId || '';
 
@@ -215,7 +197,7 @@ export class PromotionsService {
       throw new AppError(404, 'Coupon not found');
     }
 
-    coupon.status = status;
+    coupon.coupon_status = status;
     coupon.updated_by = sellerId || '';
     await coupon.save();
 
@@ -235,39 +217,34 @@ export class PromotionsService {
       throw new AppError(400, 'shopId is required');
     }
 
-    const title = payload.offer_title || payload.title;
-    const description = payload.offer_description !== undefined ? payload.offer_description : (payload.description || '');
-    const discountType = payload.offer_discount_type || payload.discountType;
-    const discountValue = payload.offer_discount_value !== undefined ? payload.offer_discount_value : payload.discountValue;
-    const applicableTo = payload.applicableTo || 'all';
-    const targetIds = Array.isArray(payload.targetIds) ? payload.targetIds : [];
-    const validFrom = payload.offer_valid_from !== undefined ? payload.offer_valid_from : payload.validFrom;
-    const validUntil = payload.offer_valid_until !== undefined ? payload.offer_valid_until : payload.validUntil;
-    const status = payload.offer_status || payload.status || 'active';
+    const {
+      offer_title,
+      offer_description = '',
+      offer_discount_type,
+      offer_discount_value,
+      applicableTo = 'all',
+      targetIds = [],
+      offer_valid_from = null,
+      offer_valid_until = null,
+      offer_status = 'active'
+    } = payload;
 
-    if (!title || !discountType || discountValue === undefined) {
-      throw new AppError(400, 'title, discountType, and discountValue are required');
+    if (!offer_title || !offer_discount_type || offer_discount_value === undefined) {
+      throw new AppError(400, 'offer_title, offer_discount_type, and offer_discount_value are required');
     }
 
     const offer = await Offer.create({
       offer_id: createOfferId(),
       shop_id: shopId,
-      title,
-      offer_title: title,
-      description,
-      offer_description: description,
-      discountType,
-      offer_discount_type: discountType,
-      discountValue,
-      offer_discount_value: discountValue,
+      offer_title,
+      offer_description,
+      offer_discount_type,
+      offer_discount_value,
       applicableTo,
-      targetIds,
-      validFrom: validFrom ? new Date(validFrom) : null,
-      offer_valid_from: validFrom ? new Date(validFrom) : null,
-      validUntil: validUntil ? new Date(validUntil) : null,
-      offer_valid_until: validUntil ? new Date(validUntil) : null,
-      status,
-      offer_status: status,
+      targetIds: Array.isArray(targetIds) ? targetIds : [],
+      offer_valid_from: offer_valid_from ? new Date(offer_valid_from) : null,
+      offer_valid_until: offer_valid_until ? new Date(offer_valid_until) : null,
+      offer_status,
       created_by: sellerId || ''
     });
 
@@ -285,35 +262,22 @@ export class PromotionsService {
     const query = { shop_id: shopId, is_deleted: { $ne: true } };
 
     if (filters.status) {
-      query.$or = [{ status: filters.status }, { offer_status: filters.status }];
+      query.offer_status = filters.status;
     }
 
     if (filters.search) {
       const escaped = escapeRegex(filters.search);
       query.$or = [
-        { title: { $regex: escaped, $options: 'i' } },
         { offer_title: { $regex: escaped, $options: 'i' } },
-        { description: { $regex: escaped, $options: 'i' } },
         { offer_description: { $regex: escaped, $options: 'i' } }
       ];
     }
 
     const offers = await Offer.find(query).sort({ createdAt: -1 }).lean().exec();
 
-    const normalizedOffers = offers.map(offer => ({
-      ...offer,
-      offer_title: offer.offer_title || offer.title,
-      offer_description: offer.offer_description !== undefined ? offer.offer_description : offer.description,
-      offer_discount_type: offer.offer_discount_type || offer.discountType,
-      offer_discount_value: offer.offer_discount_value !== undefined ? offer.offer_discount_value : offer.discountValue,
-      offer_valid_from: offer.offer_valid_from || offer.validFrom,
-      offer_valid_until: offer.offer_valid_until || offer.validUntil,
-      offer_status: offer.offer_status || offer.status
-    }));
-
     return {
-      offers: normalizedOffers,
-      total: normalizedOffers.length
+      offers,
+      total: offers.length
     };
   }
 
@@ -327,45 +291,40 @@ export class PromotionsService {
       throw new AppError(404, 'Offer not found');
     }
 
-    const title = payload.offer_title !== undefined ? payload.offer_title : payload.title;
-    const description = payload.offer_description !== undefined ? payload.offer_description : payload.description;
-    const discountType = payload.offer_discount_type !== undefined ? payload.offer_discount_type : payload.discountType;
-    const discountValue = payload.offer_discount_value !== undefined ? payload.offer_discount_value : payload.discountValue;
-    const validFrom = payload.offer_valid_from !== undefined ? payload.offer_valid_from : payload.validFrom;
-    const validUntil = payload.offer_valid_until !== undefined ? payload.offer_valid_until : payload.validUntil;
-    const status = payload.offer_status !== undefined ? payload.offer_status : payload.status;
+    const {
+      offer_title,
+      offer_description,
+      offer_discount_type,
+      offer_discount_value,
+      applicableTo,
+      targetIds,
+      offer_valid_from,
+      offer_valid_until,
+      offer_status
+    } = payload;
 
-    if (title !== undefined) {
-      offer.title = title;
-      offer.offer_title = title;
+    if (offer_title !== undefined) {
+      offer.offer_title = offer_title;
     }
-    if (description !== undefined) {
-      offer.description = description;
-      offer.offer_description = description;
+    if (offer_description !== undefined) {
+      offer.offer_description = offer_description;
     }
-    if (discountType !== undefined) {
-      offer.discountType = discountType;
-      offer.offer_discount_type = discountType;
+    if (offer_discount_type !== undefined) {
+      offer.offer_discount_type = offer_discount_type;
     }
-    if (discountValue !== undefined) {
-      offer.discountValue = discountValue;
-      offer.offer_discount_value = discountValue;
+    if (offer_discount_value !== undefined) {
+      offer.offer_discount_value = offer_discount_value;
     }
-    if (payload.applicableTo !== undefined) offer.applicableTo = payload.applicableTo;
-    if (payload.targetIds !== undefined) offer.targetIds = Array.isArray(payload.targetIds) ? payload.targetIds : [];
-    if (validFrom !== undefined) {
-      const parsed = validFrom ? new Date(validFrom) : null;
-      offer.validFrom = parsed;
-      offer.offer_valid_from = parsed;
+    if (applicableTo !== undefined) offer.applicableTo = applicableTo;
+    if (targetIds !== undefined) offer.targetIds = Array.isArray(targetIds) ? targetIds : [];
+    if (offer_valid_from !== undefined) {
+      offer.offer_valid_from = offer_valid_from ? new Date(offer_valid_from) : null;
     }
-    if (validUntil !== undefined) {
-      const parsed = validUntil ? new Date(validUntil) : null;
-      offer.validUntil = parsed;
-      offer.offer_valid_until = parsed;
+    if (offer_valid_until !== undefined) {
+      offer.offer_valid_until = offer_valid_until ? new Date(offer_valid_until) : null;
     }
-    if (status !== undefined) {
-      offer.status = status;
-      offer.offer_status = status;
+    if (offer_status !== undefined) {
+      offer.offer_status = offer_status;
     }
     offer.updated_by = sellerId || '';
 
@@ -407,7 +366,6 @@ export class PromotionsService {
       throw new AppError(404, 'Offer not found');
     }
 
-    offer.status = status;
     offer.offer_status = status;
     offer.updated_by = sellerId || '';
     await offer.save();

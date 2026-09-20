@@ -89,7 +89,7 @@ const RateCalculator: React.FC<RateCalculatorProps> = ({ partners }) => {
         </div>
         <div>
           <CardTitle className="text-base font-bold text-slate-800">Live Logistics Quotation Calculator</CardTitle>
-          <p className="text-xs text-slate-500 mt-1">Test carrier configurations by querying mock live shipment cost routes</p>
+          <p className="text-xs text-slate-500 mt-1">Calculate and verify shipment costs across your configured shipping partners</p>
         </div>
       </CardHeader>
 
@@ -402,7 +402,7 @@ const ShippingPartnersPage: React.FC = () => {
                     <div className="relative">
                       <input
                         type="password"
-                        placeholder="mock_api_key_*****"
+                        placeholder="carrier_api_key_*****"
                         value={partnerForm.api_key}
                         onChange={(e) => setPartnerForm({ ...partnerForm, api_key: e.target.value })}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-sm outline-none focus:border-indigo-400 focus:bg-white font-mono"

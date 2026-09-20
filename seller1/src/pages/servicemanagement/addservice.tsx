@@ -25,16 +25,14 @@ interface SubcategoryPageEntry {
 }
 
 interface EditPayload {
-	sellerType: string;
-	sellerSubType: string;
-	category: string;
-	subcategory: string;
-	serviceName: string;
-	description: string;
-	status: string;
-	price: number;
+	service_category_id: string;
+	service_subcategory_id: string;
+	service_name: string;
+	service_description: string;
+	service_status: string;
+	service_price: number;
 	location: string;
-	images: any[];
+	service_images: any[];
 	[key: string]: any;
 }
 
@@ -190,19 +188,16 @@ const getSubcategoryLabel = (value: string): string => SUBCATEGORY_LABEL_MAP[val
 
 const buildEditPayload = (service: any): EditPayload => {
 	const attributes = service?.attributes && typeof service.attributes === 'object' ? service.attributes : {};
-	const basePrice = Number(service?.price ?? 0);
 
 	return {
-		sellerType: service?.category || '',
-		sellerSubType: service?.subcategory || '',
-		category: service?.category || '',
-		subcategory: service?.subcategory || '',
-		serviceName: service?.serviceName || '',
-		description: service?.description || '',
-		status: service?.status || 'active',
-		price: basePrice,
+		service_category_id: service?.service_category_id || '',
+		service_subcategory_id: service?.service_subcategory_id || '',
+		service_name: service?.service_name || '',
+		service_description: service?.service_description || '',
+		service_status: service?.service_status || 'active',
+		service_price: Number(service?.service_price ?? 0),
 		location: service?.location || '',
-		images: Array.isArray(service?.images) ? service.images : [],
+		service_images: Array.isArray(service?.service_images) ? service.service_images : [],
 		...attributes
 	};
 };
@@ -248,9 +243,9 @@ const AddServicePage: React.FC = () => {
 	}, [subcategoryEntries, activeSubcategory]);
 
 	useEffect(() => {
-		if (!isEditMode || !editPayload?.sellerSubType || !subcategoryEntries.length) return;
+		if (!isEditMode || !editPayload?.service_subcategory_id || !subcategoryEntries.length) return;
 
-		const normalizedEditSubcategory = normalizeSubcategory(editPayload.sellerSubType);
+		const normalizedEditSubcategory = normalizeSubcategory(editPayload.service_subcategory_id);
 		if (subcategoryEntries.some((entry: SubcategoryPageEntry) => entry.subcategory === normalizedEditSubcategory)) {
 			setActiveSubcategory(normalizedEditSubcategory);
 		}
@@ -266,16 +261,14 @@ const AddServicePage: React.FC = () => {
 
 			const payloadWithShop = {
 				...rawPayload,
-				...(currentUser?.shop_id || currentUser?.shopId
-					? { shopId: currentUser?.shop_id || currentUser?.shopId }
-					: {})
+				...(currentUser?.shop_id ? { shop_id: currentUser.shop_id } : {})
 			};
 
 			if (isEditMode && routeServiceId) {
 				const normalizedPayload = mapDynamicPayloadToService(payloadWithShop);
 				return updateService({
 					token,
-					serviceId: routeServiceId,
+					service_id: routeServiceId,
 					payload: normalizedPayload
 				});
 			}
@@ -294,19 +287,19 @@ const AddServicePage: React.FC = () => {
 			delete (window as any).__serviceEditMode;
 			delete (window as any).__serviceEditPayload;
 		};
-	}, [token, isEditMode, routeServiceId, editPayload, currentUser?.shop_id, currentUser?.shopId]);
+	}, [token, isEditMode, routeServiceId, editPayload, currentUser?.shop_id]);
 
 	useEffect(() => {
 		if (typeof window === 'undefined') return;
 		if (!isEditMode || !editPayload || !activeSubcategory) return;
 
-		const editSubcategory = normalizeSubcategory(editPayload.sellerSubType || editPayload.subcategory);
+		const editSubcategory = normalizeSubcategory(editPayload.service_subcategory_id || '');
 		if (!editSubcategory || editSubcategory !== activeSubcategory) return;
 
 		const formData = {
 			...editPayload,
-			sellerSubType: editSubcategory,
-			sellerType: editPayload.sellerType || editPayload.category
+			service_subcategory_id: editSubcategory,
+			service_category_id: editPayload.service_category_id
 		};
 
 		const applyValue = (field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, value: string) => {
@@ -462,8 +455,8 @@ const AddServicePage: React.FC = () => {
 			<section ref={formSectionRef}>
 				{activeSubcategory ? (
 					<DynamicServiceCategoryForm
-						sellerType={currentUser?.sellerType || currentUser?.category || ''}
-						sellerSubType={activeSubcategory}
+						service_category_id={currentUser?.service_category_id || currentUser?.category || ''}
+						service_subcategory_id={activeSubcategory}
 						editPayload={editPayload}
 						config={activeConfig}
 					/>

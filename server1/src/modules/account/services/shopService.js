@@ -37,8 +37,8 @@ export class ShopService {
             .filter(Boolean)
         : undefined;
 
-    const hasShopImagesField = Array.isArray(payload.shop_images) || Array.isArray(payload.shopImages);
-    const imagesInput = payload.shop_images || payload.shopImages;
+    const hasShopImagesField = Array.isArray(payload.shop_images);
+    const imagesInput = payload.shop_images;
     const normalizedShopImages = hasShopImagesField && Array.isArray(imagesInput)
       ? [...new Set(imagesInput.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, 12)
       : undefined;
@@ -47,7 +47,7 @@ export class ShopService {
       ...payload,
       ...(hasCategoriesField ? { categories: normalizedCategories || [] } : {}),
       ...(hasSubcategoriesField ? { subcategories: normalizedSubcategories || [] } : {}),
-      ...(hasShopImagesField ? { shop_images: normalizedShopImages, shopImages: normalizedShopImages } : {})
+      ...(hasShopImagesField ? { shop_images: normalizedShopImages } : {})
     });
 
     if (!updatedShop) {

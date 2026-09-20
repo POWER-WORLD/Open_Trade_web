@@ -75,20 +75,20 @@ const normalizePersonalSocialMediaLinks = (links: unknown): SocialMediaLink[] =>
 };
 
 interface ProfileFormData {
-  fullName: string;
-  userId: string;
-  profilePhoto: string | File | null;
-  emailAddress: string;
-  phoneNumber: string;
-  dateOfBirth: string;
+  seller_full_name: string;
+  seller_id: string;
+  seller_profile_image: string | File | null;
+  seller_email: string;
+  seller_phone_number: string;
+  seller_date_of_birth: string;
   gender: string;
   nationality: string;
   alternateContactNumber: string;
   addressCountry: string;
   addressState: string;
   addressCity: string;
-  addressPostalCode: string;
-  addressFullLine: string;
+  address_pin_code: string;
+  address_line_1: string;
   addressLatitude: string;
   addressLongitude: string;
   addressAltitude: string;
@@ -118,20 +118,20 @@ const Profileinfo: React.FC = () => {
   const [savingSections, setSavingSections] = useState({ personal: false, address: false, optional: false });
   const [locatingAddress, setLocatingAddress] = useState(false);
   const [formData, setFormData] = useState<ProfileFormData>({
-    fullName: '',
-    userId: '',
-    profilePhoto: null,
-    emailAddress: '',
-    phoneNumber: '',
-    dateOfBirth: '',
+    seller_full_name: '',
+    seller_id: '',
+    seller_profile_image: null,
+    seller_email: '',
+    seller_phone_number: '',
+    seller_date_of_birth: '',
     gender: '',
     nationality: '',
     alternateContactNumber: '',
     addressCountry: '',
     addressState: '',
     addressCity: '',
-    addressPostalCode: '',
-    addressFullLine: '',
+    address_pin_code: '',
+    address_line_1: '',
     addressLatitude: '',
     addressLongitude: '',
     addressAltitude: '',
@@ -252,8 +252,8 @@ const Profileinfo: React.FC = () => {
         addressCountry: geocoded.country,
         addressState: geocoded.state,
         addressCity: geocoded.city,
-        addressPostalCode: geocoded.postalCode,
-        addressFullLine: geocoded.displayName,
+        address_pin_code: geocoded.postalCode,
+        address_line_1: geocoded.displayName,
         addressLatitude: String(latitude),
         addressLongitude: String(longitude)
       }));
@@ -274,37 +274,37 @@ const Profileinfo: React.FC = () => {
       const profile = response?.profile || {};
 
       const newFormData: ProfileFormData = {
-        fullName: profile.seller_full_name || '',
-        userId: profile.seller_id || profile.user_id || '',
-        profilePhoto: profile.seller_profile_image || null,
-        emailAddress: profile.seller_email || '',
-        phoneNumber: profile.seller_phone_number || '',
-        dateOfBirth: profile.dateOfBirth || '',
+        seller_full_name: profile.seller_full_name || '',
+        seller_id: profile.seller_id || profile.user_id || '',
+        seller_profile_image: profile.seller_profile_image || null,
+        seller_email: profile.seller_email || '',
+        seller_phone_number: profile.seller_phone_number || '',
+        seller_date_of_birth: profile.seller_date_of_birth || profile.date_of_birth || '',
         gender: profile.gender || '',
         nationality: profile.nationality || '',
-        alternateContactNumber: profile.alternateContactNumber || '',
-        addressCountry: profile.address?.country || '',
-        addressState: profile.address?.state || '',
-        addressCity: profile.address?.city || '',
-        addressPostalCode: profile.address?.postalCode || '',
-        addressFullLine: profile.address?.fullLine || '',
-        addressLatitude: profile.address?.latitude ? String(profile.address.latitude) : '',
-        addressLongitude: profile.address?.longitude ? String(profile.address.longitude) : '',
-        addressAltitude: profile.address?.altitude ? String(profile.address.altitude) : '',
-        shortBio: profile.shortBio || '',
-        personalSocialMediaLinks: normalizePersonalSocialMediaLinks(profile.personalSocialMediaLinks)
+        alternateContactNumber: profile.seller_alternate_contact_number || profile.alternate_contact_number || '',
+        addressCountry: profile.seller_personal_address?.address_country || profile.personal_address?.address_country || profile.address?.country || '',
+        addressState: profile.seller_personal_address?.address_state || profile.personal_address?.address_state || profile.address?.state || '',
+        addressCity: profile.seller_personal_address?.address_city || profile.personal_address?.address_city || profile.address?.city || '',
+        address_pin_code: profile.seller_personal_address?.address_pin_code || profile.personal_address?.address_pin_code || profile.address?.postalCode || '',
+        address_line_1: profile.seller_personal_address?.address_line_1 || profile.personal_address?.address_line_1 || profile.address?.fullAddressLine || profile.address?.fullLine || '',
+        addressLatitude: profile.seller_personal_address?.latitude ? String(profile.seller_personal_address.latitude) : profile.personal_address?.latitude ? String(profile.personal_address.latitude) : '',
+        addressLongitude: profile.seller_personal_address?.longitude ? String(profile.seller_personal_address.longitude) : profile.personal_address?.longitude ? String(profile.personal_address.longitude) : '',
+        addressAltitude: profile.seller_personal_address?.altitude ? String(profile.seller_personal_address.altitude) : profile.personal_address?.altitude ? String(profile.personal_address.altitude) : '',
+        shortBio: profile.seller_short_bio || profile.short_bio || '',
+        personalSocialMediaLinks: normalizePersonalSocialMediaLinks(profile.seller_social_media_links || profile.social_media_links || profile.personalSocialMediaLinks)
       };
 
       setFormData(newFormData);
       setInitialFormData(newFormData);
-      if (profile.profilePhoto) {
-        setProfilePhotoPreview(profile.profilePhoto);
+      if (profile.seller_profile_image) {
+        setProfilePhotoPreview(profile.seller_profile_image);
       }
 
-      setOriginalEmail(profile.emailAddress || '');
-      setOriginalPhone(profile.phoneNumber || '');
-      setEmailVerified(profile.emailVerified !== false);
-      setPhoneVerified(profile.phoneVerified !== false);
+      setOriginalEmail(profile.seller_email || '');
+      setOriginalPhone(profile.seller_phone_number || '');
+      setEmailVerified(profile.email_verified !== false && profile.emailVerified !== false);
+      setPhoneVerified(profile.phone_verified !== false && profile.phoneVerified !== false);
     } catch (error) {
       toast({ title: 'Load failed', description: (error as Error).message, variant: 'destructive' });
     } finally {
@@ -321,7 +321,7 @@ const Profileinfo: React.FC = () => {
     
     // Validation
     const errors: Record<string, string> = {};
-    if (!formData.fullName.trim()) errors.fullName = 'Full name is required';
+    if (!formData.seller_full_name.trim()) errors.seller_full_name = 'Full name is required';
     
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors);
@@ -336,14 +336,12 @@ const Profileinfo: React.FC = () => {
         method: 'PUT',
         token,
         body: {
-          seller_full_name: formData.fullName,
-          fullName: formData.fullName,
-          seller_profile_image: formData.profilePhoto,
-          profilePhoto: formData.profilePhoto,
-          dateOfBirth: formData.dateOfBirth,
-          gender: formData.gender,
-          nationality: formData.nationality,
-          alternateContactNumber: formData.alternateContactNumber
+          seller_full_name: formData.seller_full_name,
+          seller_profile_image: typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : undefined,
+          seller_date_of_birth: formData.seller_date_of_birth,
+          seller_gender: formData.gender || undefined,
+          seller_nationality: formData.nationality || undefined,
+          seller_alternate_contact_number: formData.alternateContactNumber || undefined
         }
       });
       
@@ -364,15 +362,15 @@ const Profileinfo: React.FC = () => {
         method: 'PUT',
         token,
         body: {
-          address: {
-            country: formData.addressCountry,
-            state: formData.addressState,
-            city: formData.addressCity,
-            postalCode: formData.addressPostalCode,
-            fullLine: formData.addressFullLine,
-            latitude: formData.addressLatitude ? Number(formData.addressLatitude) : null,
-            longitude: formData.addressLongitude ? Number(formData.addressLongitude) : null,
-            altitude: formData.addressAltitude ? Number(formData.addressAltitude) : null
+          seller_personal_address: {
+            address_country: formData.addressCountry,
+            address_state: formData.addressState,
+            address_city: formData.addressCity,
+            address_pin_code: formData.address_pin_code,
+            address_line_1: formData.address_line_1,
+            latitude: formData.addressLatitude ? Number(formData.addressLatitude) : undefined,
+            longitude: formData.addressLongitude ? Number(formData.addressLongitude) : undefined,
+            altitude: formData.addressAltitude ? Number(formData.addressAltitude) : undefined
           }
         }
       });
@@ -408,8 +406,8 @@ const Profileinfo: React.FC = () => {
         method: 'PUT',
         token,
         body: {
-          shortBio: formData.shortBio,
-          personalSocialMediaLinks: formData.personalSocialMediaLinks.filter((l) => l.url || l.name)
+          seller_short_bio: formData.shortBio,
+          seller_social_media_links: formData.personalSocialMediaLinks.filter((l) => l.url || l.name)
         }
       });
       setInitialFormData(formData);
@@ -479,7 +477,7 @@ const Profileinfo: React.FC = () => {
       }
 
       setOriginalEmail(newEmailVal.trim());
-      setFormData((prev) => ({ ...prev, emailAddress: newEmailVal.trim() }));
+      setFormData((prev) => ({ ...prev, seller_email: newEmailVal.trim() }));
       setEmailVerified(true);
       setEmailUpdateModalOpen(false);
       setNewEmailVal('');
@@ -551,7 +549,7 @@ const Profileinfo: React.FC = () => {
       }
 
       setOriginalPhone(newPhoneVal.trim());
-      setFormData((prev) => ({ ...prev, phoneNumber: newPhoneVal.trim() }));
+      setFormData((prev) => ({ ...prev, seller_phone_number: newPhoneVal.trim() }));
       setPhoneVerified(true);
       setPhoneUpdateModalOpen(false);
       setNewPhoneVal('');
@@ -588,30 +586,30 @@ const Profileinfo: React.FC = () => {
   };
 
   const mapProfileDataToForm = (profile: any) => {
-    const normalizedLinks = normalizePersonalSocialMediaLinks(profile?.personalSocialMediaLinks);
+    const normalizedLinks = normalizePersonalSocialMediaLinks(profile?.seller_social_media_links || profile?.social_media_links);
     setFormData({
-      fullName: profile?.fullName || '',
-      userId: profile?.userId || '',
-      profilePhoto: profile?.profilePhoto || null,
-      emailAddress: profile?.emailAddress || '',
-      phoneNumber: profile?.phoneNumber || '',
-      dateOfBirth: profile?.dateOfBirth || '',
+      seller_full_name: profile?.seller_full_name || '',
+      seller_id: profile?.seller_id || profile?.user_id || '',
+      seller_profile_image: profile?.seller_profile_image || null,
+      seller_email: profile?.seller_email || '',
+      seller_phone_number: profile?.seller_phone_number || '',
+      seller_date_of_birth: profile?.seller_date_of_birth || profile?.date_of_birth || '',
       gender: profile?.gender || '',
       nationality: profile?.nationality || '',
-      alternateContactNumber: profile?.alternateContactNumber || '',
-      addressCountry: profile?.address?.country || '',
-      addressState: profile?.address?.state || '',
-      addressCity: profile?.address?.city || '',
-      addressPostalCode: profile?.address?.postalCode || '',
-      addressFullLine: profile?.address?.fullAddressLine || '',
-      addressLatitude: profile?.address?.latitude?.toString() || '',
-      addressLongitude: profile?.address?.longitude?.toString() || '',
-      addressAltitude: profile?.address?.altitude?.toString() || '',
-      shortBio: profile?.shortBio || '',
+      alternateContactNumber: profile?.seller_alternate_contact_number || profile?.alternate_contact_number || '',
+      addressCountry: profile?.seller_personal_address?.address_country || profile?.personal_address?.address_country || '',
+      addressState: profile?.seller_personal_address?.address_state || profile?.personal_address?.address_state || '',
+      addressCity: profile?.seller_personal_address?.address_city || profile?.personal_address?.address_city || '',
+      address_pin_code: profile?.seller_personal_address?.address_pin_code || profile?.personal_address?.address_pin_code || '',
+      address_line_1: profile?.seller_personal_address?.address_line_1 || profile?.personal_address?.address_line_1 || '',
+      addressLatitude: profile?.seller_personal_address?.latitude?.toString() || profile?.personal_address?.latitude?.toString() || '',
+      addressLongitude: profile?.seller_personal_address?.longitude?.toString() || profile?.personal_address?.longitude?.toString() || '',
+      addressAltitude: profile?.seller_personal_address?.altitude?.toString() || profile?.personal_address?.altitude?.toString() || '',
+      shortBio: profile?.seller_short_bio || profile?.short_bio || '',
       personalSocialMediaLinks: normalizedLinks
     });
-    setEmailVerified(profile?.emailVerified || false);
-    setPhoneVerified(profile?.phoneVerified || false);
+    setEmailVerified(profile?.email_verified !== false && profile?.emailVerified !== false);
+    setPhoneVerified(profile?.phone_verified !== false && profile?.phoneVerified !== false);
   };
 
   const handleRefreshData = async () => {
@@ -695,11 +693,11 @@ const Profileinfo: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <FormInput label="Full Name" value={formData.fullName} onChange={setField('fullName')} disabled={savingSections.personal} />
-              {validationErrors.fullName && <p className="text-red-600 text-xs mt-1 flex gap-1 items-center"><AlertCircle className="w-3 h-3" /> {validationErrors.fullName}</p>}
+              <FormInput label="Full Name" value={formData.seller_full_name} onChange={setField('seller_full_name')} disabled={savingSections.personal} />
+              {validationErrors.seller_full_name && <p className="text-red-600 text-xs mt-1 flex gap-1 items-center"><AlertCircle className="w-3 h-3" /> {validationErrors.seller_full_name}</p>}
             </div>
             <FormInput label="Alternate Contact" type="tel" value={formData.alternateContactNumber} onChange={setField('alternateContactNumber')} disabled={savingSections.personal} />
-            <FormInput label="Date of Birth" type="date" value={formData.dateOfBirth} onChange={setField('dateOfBirth')} disabled={savingSections.personal} />
+            <FormInput label="Date of Birth" type="date" value={formData.seller_date_of_birth} onChange={setField('seller_date_of_birth')} disabled={savingSections.personal} />
             <FormSelect
               label="Gender"
               value={formData.gender}
@@ -746,7 +744,7 @@ const Profileinfo: React.FC = () => {
               onFilesSelected={(files) => {
                 if (files?.[0]) {
                   const file = files[0];
-                  setFormData((prev) => ({ ...prev, profilePhoto: file }));
+                  setFormData((prev) => ({ ...prev, seller_profile_image: file }));
                   // Show preview
                   const reader = new FileReader();
                   reader.onload = (e) => {
@@ -894,9 +892,9 @@ const Profileinfo: React.FC = () => {
             <FormInput label="Country" value={formData.addressCountry} onChange={setField('addressCountry')} disabled={savingSections.address} />
             <FormInput label="State/Region" value={formData.addressState} onChange={setField('addressState')} disabled={savingSections.address} />
             <FormInput label="City" value={formData.addressCity} onChange={setField('addressCity')} disabled={savingSections.address} />
-            <FormInput label="Postal Code" value={formData.addressPostalCode} onChange={setField('addressPostalCode')} disabled={savingSections.address} />
+            <FormInput label="Postal Code" value={formData.address_pin_code} onChange={setField('address_pin_code')} disabled={savingSections.address} />
             <div className="md:col-span-2">
-              <FormInput label="Full Address" value={formData.addressFullLine} onChange={setField('addressFullLine')} disabled={savingSections.address} />
+              <FormInput label="Full Address" value={formData.address_line_1} onChange={setField('address_line_1')} disabled={savingSections.address} />
             </div>
             <FormInput label="Latitude" type="number" value={formData.addressLatitude} onChange={setField('addressLatitude')} disabled={savingSections.address} />
             <FormInput label="Longitude" type="number" value={formData.addressLongitude} onChange={setField('addressLongitude')} disabled={savingSections.address} />

@@ -60,23 +60,6 @@ const serviceProviderSchema = new mongoose.Schema(
       default: 'active',
       index: true
     },
-
-    // Legacy schema compatibility fields
-    spaceName: { type: String, trim: true },
-    spaceType: { type: String, trim: true },
-    categories: { type: [String], default: [] },
-    subcategories: { type: [String], default: [] },
-    shopLogoUrl: { type: String, default: null },
-    coverBannerImageUrl: { type: String, default: null },
-    shopDescription: { type: String, default: null },
-    establishedYear: { type: Number, default: null },
-    businessEmail: { type: String, default: null, trim: true },
-    businessPhone: { type: String, default: null, trim: true },
-    locationType: { type: String, enum: LOCATION_TYPES, default: 'online_only' },
-    serviceCapacity: { type: Number, default: 1, min: 1 },
-    operatingHours: { type: mongoose.Schema.Types.Mixed, default: {} },
-    holidayMode: { type: Boolean, default: false },
-    status: { type: String, enum: SERVICE_STATUSES, default: 'active', index: true },
     is_deleted: { type: Boolean, default: false },
     deleted_at: { type: Date, default: null },
     deleted_by: { type: String, default: null },

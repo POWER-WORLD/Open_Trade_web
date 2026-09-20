@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-export const useProductImages = (initialImages: string[] = []) => {
+export const useProductImages = (
+  initialImages: string[] = [],
+  fieldName: 'product_images' | 'service_images' = 'product_images'
+) => {
   const [images, setImages] = useState<string[]>([]);
   const [imagesTouched, setImagesTouched] = useState(false);
   const hasInitialized = useRef(false);
@@ -18,9 +21,11 @@ export const useProductImages = (initialImages: string[] = []) => {
     setImagesTouched(true);
   };
 
-  const getImagePayload = (): { images?: string[] } => {
-    if (imagesTouched) return { images };
-    return images.length ? { images } : {};
+  const getImagePayload = (): Record<string, string[]> => {
+    if (imagesTouched || images.length) {
+      return { [fieldName]: images, images };
+    }
+    return {};
   };
 
   return {

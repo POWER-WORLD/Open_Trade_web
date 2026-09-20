@@ -21,8 +21,8 @@ export const getPriceInventoryRows = async ({ token, searchParams = {} }) => {
   });
 };
 
-export const upsertPriceInventoryByProductId = async ({ token, productId, payload }) => {
-  const result = await apiRequest(`/api/price-inventory-management/rows/${productId}`, {
+export const upsertPriceInventoryByProductId = async ({ token, product_id, payload }) => {
+  const result = await apiRequest(`/api/price-inventory-management/rows/${product_id}`, {
     method: 'PUT',
     token,
     body: payload

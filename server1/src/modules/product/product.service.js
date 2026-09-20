@@ -16,34 +16,25 @@ const mapProductForResponse = (productLike) => {
   const source = typeof productLike?.toObject === 'function' ? productLike.toObject() : productLike;
   const attributes = source?.attributes && typeof source.attributes === 'object' ? source.attributes : {};
 
-  const productName = source?.product_name || source?.productName || '';
-  const description = source?.product_description || source?.description || '';
-  const images = Array.isArray(source?.product_images) && source.product_images.length > 0
-    ? source.product_images
-    : (Array.isArray(source?.images) ? source.images : []);
-  const status = source?.product_status || source?.status || 'active';
-  const price = source?.product_price !== undefined ? source.product_price : (source?.price ?? 99);
-  const stock = source?.product_stock_quantity !== undefined ? source.product_stock_quantity : (source?.stock ?? 100);
+  const productName = source?.product_name || '';
+  const description = source?.product_description || '';
+  const images = Array.isArray(source?.product_images) ? source.product_images : [];
+  const status = source?.product_status || 'active';
+  const price = source?.product_price !== undefined ? source.product_price : 0;
+  const stock = source?.product_stock_quantity !== undefined ? source.product_stock_quantity : 0;
 
   return {
     ...source,
-    // Canonical fields (SSOT)
     product_id: source?.product_id,
-    shop_id: source?.shop_id || source?.shopId,
+    shop_id: source?.shop_id,
     product_name: productName,
     product_description: description,
     product_images: images,
     product_price: price,
     product_stock_quantity: stock,
     product_status: status,
-
-    // Legacy fields for backward compatibility
-    productName,
-    description,
-    images,
-    status,
-    category: deriveCategory(attributes),
-    subcategory: deriveSubcategory(attributes)
+    product_category_id: source?.product_category_id || deriveCategory(attributes),
+    product_subcategory_id: source?.product_subcategory_id || deriveSubcategory(attributes)
   };
 };
 
@@ -138,9 +129,9 @@ const buildAttributes = (payload = {}) => {
 };
 
 export class ProductService {
-  async addProduct({ sellerId, shopId, payload }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async addProduct({ seller_id, shop_id, payload }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const attributes = buildAttributes(payload);
@@ -148,19 +139,19 @@ export class ProductService {
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
-        const productNameVal = payload.product_name ?? payload.productName ?? '';
-        const descriptionVal = payload.product_description ?? payload.description ?? '';
-        const imagesVal = Array.isArray(payload.product_images) ? payload.product_images : (Array.isArray(payload.images) ? payload.images : []);
-        const statusVal = payload.product_status || payload.status || 'active';
-        const priceVal = payload.product_price !== undefined ? Number(payload.product_price) : (Number(payload.price) || 99);
-        const stockVal = payload.product_stock_quantity !== undefined ? Number(payload.product_stock_quantity) : (Number(payload.stock) || 100);
-        const categoryVal = payload.product_category_id || payload.category || 'general';
-        const subcategoryVal = payload.product_subcategory_id || payload.subcategory || 'general';
+        const productNameVal = payload.product_name || '';
+        const descriptionVal = payload.product_description || '';
+        const imagesVal = Array.isArray(payload.product_images) ? payload.product_images : [];
+        const statusVal = payload.product_status || 'active';
+        const priceVal = payload.product_price !== undefined ? Number(payload.product_price) : 0;
+        const stockVal = payload.product_stock_quantity !== undefined ? Number(payload.product_stock_quantity) : 0;
+        const categoryVal = payload.product_category_id || 'general';
+        const subcategoryVal = payload.product_subcategory_id || 'general';
 
         product = await Product.create({
           product_id: createProductId(),
-          shop_id: shopId,
-          seller_id: sellerId || null,
+          shop_id,
+          seller_id: seller_id || null,
           product_name: productNameVal,
           product_description: descriptionVal,
           product_price: priceVal,
@@ -170,12 +161,6 @@ export class ProductService {
           product_images: imagesVal,
           product_status: statusVal,
           product_visibility: payload.product_visibility || 'public',
-          shopId,
-          sellerId: sellerId || null,
-          productName: productNameVal,
-          description: descriptionVal,
-          images: imagesVal,
-          status: statusVal,
           attributes
         });
         break;
@@ -189,14 +174,14 @@ export class ProductService {
     }
 
     // Automatically create a default price and inventory row so that the product is valid in the marketplace
-    const initialPrice = Number(payload.price || payload.pricing?.listPrice || payload.attributes?.price || 99) || 99;
-    const initialStock = Number(payload.stock || payload.inventory?.availableStock || payload.attributes?.stock || 100) || 100;
+    const initialPrice = Number(payload.product_price || 0);
+    const initialStock = Number(payload.product_stock_quantity || 0);
 
     await PriceInventoryManagement.create({
-      shopId,
-      productId: product.product_id,
+      shop_id,
+      product_id: product.product_id,
       pricing: {
-        currency: payload.currency || payload.pricing?.currency || 'INR',
+        currency: payload.currency || 'INR',
         listPrice: initialPrice,
         salePrice: initialPrice,
         costPrice: Math.round(initialPrice * 0.5),
@@ -205,17 +190,17 @@ export class ProductService {
         discountValue: 0
       },
       inventory: {
-        availableStock: initialStock,
-        reservedStock: 0,
+        inventory_available_quantity: initialStock,
+        inventory_reserved_quantity: 0,
         incomingStock: 0,
-        reorderLevel: 5,
+        inventory_reorder_level: 5,
         safetyStock: 2,
         allowBackorder: false,
         minOrderQty: 1,
         maxOrderQty: 0
       },
       status: 'active',
-      updatedBy: sellerId || ''
+      updatedBy: seller_id || ''
     });
 
     dispatchSyncEvent('ProductCreated', product.product_id);
@@ -226,15 +211,15 @@ export class ProductService {
     };
   }
 
-  async getProducts({ sellerId, shopId, filters }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getProducts({ seller_id, shop_id, filters }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     // Migrate legacy documents that were keyed by sellerId/category/subcategory.
-    if (sellerId) {
+    if (seller_id) {
       const legacyProducts = await Product.collection
-        .find({ shopId: { $exists: false }, sellerId })
+        .find({ shopId: { $exists: false }, sellerId: seller_id })
         .toArray();
 
       await Promise.all(
@@ -257,7 +242,7 @@ export class ProductService {
             { _id: item._id },
             {
               $set: {
-                shopId,
+                shop_id,
                 attributes: nextAttributes
               },
               $unset: {
@@ -271,16 +256,16 @@ export class ProductService {
       );
     }
 
-    const andFilters = [{ shopId }];
+    const andFilters = [{ shop_id }];
 
     if (filters?.status) {
-      andFilters.push({ status: filters.status });
+      andFilters.push({ product_status: filters.status });
     }
 
     if (filters?.category) {
       andFilters.push({
         $or: [
-          { 'attributes.sellerType': filters.category },
+          { product_category_id: filters.category },
           { 'attributes.category': filters.category }
         ]
       });
@@ -289,7 +274,7 @@ export class ProductService {
     if (filters?.subcategory) {
       andFilters.push({
         $or: [
-          { 'attributes.sellerSubType': filters.subcategory },
+          { product_subcategory_id: filters.subcategory },
           { 'attributes.subcategory': filters.subcategory }
         ]
       });
@@ -300,22 +285,28 @@ export class ProductService {
       andFilters.push({
         $or: [
           { product_id: { $regex: escaped, $options: 'i' } },
-          { productName: { $regex: escaped, $options: 'i' } },
-          { description: { $regex: escaped, $options: 'i' } }
+          { product_name: { $regex: escaped, $options: 'i' } },
+          { product_description: { $regex: escaped, $options: 'i' } }
         ]
       });
     }
 
     const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
 
-        const products = await Product.aggregate([
+    const products = await Product.aggregate([
       { $match: query },
       { $sort: { createdAt: -1 } },
       {
         $lookup: {
           from: 'price_inventory_management',
-          localField: 'product_id',
-          foreignField: 'productId',
+          let: { pid: '$product_id' },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $eq: ['$product_id', '$$pid'] }
+              }
+            }
+          ],
           as: 'priceInventory'
         }
       },
@@ -334,107 +325,62 @@ export class ProductService {
     };
   }
 
-  async updateProduct({ sellerId, shopId, productId, payload }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async updateProduct({ seller_id, shop_id, product_id, payload }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const product = await Product.findOne({
-      shopId,
-      ...buildIdentifierFilter(productId)
-    });
-
-    if (!product && sellerId) {
-      const legacy = await Product.collection.findOne({
-        sellerId,
-        ...buildLegacyIdentifierFilter(productId)
-      });
-
-      if (legacy) {
-        const nextAttributes = legacy.attributes && typeof legacy.attributes === 'object'
-          ? { ...legacy.attributes }
-          : {};
-
-        if (normalizeText(legacy.category)) {
-          nextAttributes.sellerType = normalizeText(legacy.category);
-          nextAttributes.category = normalizeText(legacy.category);
-        }
-
-        if (normalizeText(legacy.subcategory)) {
-          nextAttributes.sellerSubType = normalizeText(legacy.subcategory);
-          nextAttributes.subcategory = normalizeText(legacy.subcategory);
-        }
-
-        await Product.collection.updateOne(
-          { _id: legacy._id },
-          {
-            $set: {
-              shopId,
-              attributes: nextAttributes
-            },
-            $unset: {
-              sellerId: '',
-              category: '',
-              subcategory: ''
-            }
-          }
-        );
-      }
-    }
-
-    const resolvedProduct = product || await Product.findOne({
-      shopId,
-      ...buildIdentifierFilter(productId)
+    const resolvedProduct = await Product.findOne({
+      shop_id,
+      ...buildIdentifierFilter(product_id)
     });
 
     if (!resolvedProduct) {
       throw new AppError(404, 'Product not found');
     }
 
-    const nextAttributes = buildAttributes({
-      ...payload,
-      attributes: payload.attributes ?? resolvedProduct.attributes
-    });
+    const {
+      product_name,
+      product_description,
+      product_images,
+      product_status,
+      product_price,
+      product_stock_quantity,
+      product_category_id,
+      product_subcategory_id,
+      product_visibility,
+      attributes
+    } = payload;
 
-    const productNameVal = payload.product_name !== undefined ? payload.product_name : payload.productName;
-    if (productNameVal !== undefined) {
-      resolvedProduct.product_name = productNameVal;
-      resolvedProduct.productName = productNameVal;
+    if (product_name !== undefined) {
+      resolvedProduct.product_name = product_name;
     }
-
-    const descVal = payload.product_description !== undefined ? payload.product_description : payload.description;
-    if (descVal !== undefined) {
-      resolvedProduct.product_description = descVal;
-      resolvedProduct.description = descVal;
+    if (product_description !== undefined) {
+      resolvedProduct.product_description = product_description;
     }
-
-    const imagesVal = payload.product_images !== undefined ? payload.product_images : payload.images;
-    if (imagesVal !== undefined) {
-      const arr = Array.isArray(imagesVal) ? imagesVal : [];
-      resolvedProduct.product_images = arr;
-      resolvedProduct.images = arr;
+    if (product_images !== undefined) {
+      resolvedProduct.product_images = Array.isArray(product_images) ? product_images : [];
     }
-
-    const statusVal = payload.product_status !== undefined ? payload.product_status : payload.status;
-    if (statusVal !== undefined) {
-      resolvedProduct.product_status = statusVal;
-      resolvedProduct.status = statusVal;
+    if (product_status !== undefined) {
+      resolvedProduct.product_status = product_status;
     }
-
-    const priceVal = payload.product_price !== undefined ? payload.product_price : payload.price;
-    if (priceVal !== undefined) {
-      resolvedProduct.product_price = priceVal;
-      resolvedProduct.price = priceVal;
+    if (product_price !== undefined) {
+      resolvedProduct.product_price = Number(product_price);
     }
-
-    const stockVal = payload.product_stock_quantity !== undefined ? payload.product_stock_quantity : payload.stock;
-    if (stockVal !== undefined) {
-      resolvedProduct.product_stock_quantity = stockVal;
-      resolvedProduct.stock = stockVal;
+    if (product_stock_quantity !== undefined) {
+      resolvedProduct.product_stock_quantity = Number(product_stock_quantity);
     }
-
-    if (payload.attributes !== undefined || payload.category !== undefined || payload.subcategory !== undefined) {
-      resolvedProduct.attributes = nextAttributes;
+    if (product_category_id !== undefined) {
+      resolvedProduct.product_category_id = product_category_id;
+    }
+    if (product_subcategory_id !== undefined) {
+      resolvedProduct.product_subcategory_id = product_subcategory_id;
+    }
+    if (product_visibility !== undefined) {
+      resolvedProduct.product_visibility = product_visibility;
+    }
+    if (attributes !== undefined) {
+      resolvedProduct.attributes = buildAttributes({ attributes });
     }
 
     await resolvedProduct.save();
@@ -447,105 +393,45 @@ export class ProductService {
     };
   }
 
-  async deleteProduct({ sellerId, shopId, productId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async deleteProduct({ seller_id, shop_id, product_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    let product = await Product.findOneAndDelete({
-      shopId,
-      ...buildIdentifierFilter(productId)
+    const product = await Product.findOneAndDelete({
+      shop_id,
+      ...buildIdentifierFilter(product_id)
     });
-
-    if (!product) {
-      if (sellerId) {
-        const legacy = await Product.collection.findOne({
-          sellerId,
-          ...buildLegacyIdentifierFilter(productId)
-        });
-
-        if (legacy) {
-          await Product.collection.deleteOne({ _id: legacy._id });
-          product = legacy;
-        }
-      }
-    }
 
     if (!product) {
       throw new AppError(404, 'Product not found');
     }
 
-    dispatchSyncEvent('ProductDeleted', productId);
+    dispatchSyncEvent('ProductDeleted', product_id);
 
     return {
       message: 'Product deleted successfully'
     };
   }
 
-  async changeProductStatus({ sellerId, shopId, productId, status }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async changeProductStatus({ seller_id, shop_id, product_id, product_status }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const product = await Product.findOne({
-      shopId,
-      ...buildIdentifierFilter(productId)
+      shop_id,
+      ...buildIdentifierFilter(product_id)
     });
-
-    if (!product && sellerId) {
-      const legacy = await Product.collection.findOne({
-        sellerId,
-        ...buildLegacyIdentifierFilter(productId)
-      });
-
-      if (legacy) {
-        const nextAttributes = legacy.attributes && typeof legacy.attributes === 'object'
-          ? { ...legacy.attributes }
-          : {};
-
-        if (normalizeText(legacy.category)) {
-          nextAttributes.sellerType = normalizeText(legacy.category);
-          nextAttributes.category = normalizeText(legacy.category);
-        }
-
-        if (normalizeText(legacy.subcategory)) {
-          nextAttributes.sellerSubType = normalizeText(legacy.subcategory);
-          nextAttributes.subcategory = normalizeText(legacy.subcategory);
-        }
-
-        await Product.collection.updateOne(
-          { _id: legacy._id },
-          {
-            $set: {
-              shopId,
-              status,
-              attributes: nextAttributes,
-              updatedAt: new Date()
-            },
-            $unset: {
-              sellerId: '',
-              category: '',
-              subcategory: ''
-            }
-          }
-        );
-
-        const migrated = await Product.findOne({ _id: legacy._id });
-        return {
-          message: 'Product status updated successfully',
-          product: mapProductForResponse(migrated)
-        };
-      }
-    }
 
     if (!product) {
       throw new AppError(404, 'Product not found');
     }
 
-    product.status = status;
+    product.product_status = product_status;
     await product.save();
 
-    dispatchSyncEvent('ProductUpdated', productId);
+    dispatchSyncEvent('ProductUpdated', product_id);
 
     return {
       message: 'Product status updated successfully',

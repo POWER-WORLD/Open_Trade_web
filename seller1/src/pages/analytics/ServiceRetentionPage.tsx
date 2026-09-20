@@ -1,51 +1,124 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import MetricCard from '@/components/common/MetricCard';
-import { getLoyalClients } from '@/utils/analyticsMockData';
+import { useAuth } from '@/contexts/AuthContext';
+import { bookingService } from '@/services/bookingService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { 
-  Users, UserCheck, Heart, Award, TrendingUp, Sparkles 
+  Users, UserCheck, Heart, TrendingUp, RefreshCw
 } from 'lucide-react';
 import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
-  PieChart, Pie, Cell
+  PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend
 } from 'recharts';
-import { formatCurrency } from '@/utils/formatters';
+import { formatCurrency, formatDateTime } from '@/utils/formatters';
 
 const RETENTION_COLORS = ['#10b981', '#6366f1'];
 
+interface ClientRecord {
+  id: string;
+  name: string;
+  contact: string;
+  totalBookings: number;
+  totalSpent: number;
+  lastBookingDate: string;
+  isRepeat: boolean;
+}
+
 const ServiceRetentionPage: React.FC = () => {
-  const clients = useMemo(() => getLoyalClients(), []);
+  const { token } = useAuth() as any;
+  const [loading, setLoading] = useState(false);
+  const [bookingList, setBookingList] = useState<any[]>([]);
 
-  // Client split data
-  const clientSplitData = [
-    { name: 'Returning Clients', value: 64.8 },
-    { name: 'New Clients', value: 35.2 }
-  ];
+  const fetchBookings = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const res = await bookingService.getBookings({ token, limit: 100 });
+      const raw = Array.isArray(res?.data?.bookings)
+        ? res.data.bookings
+        : Array.isArray(res?.bookings)
+        ? res.bookings
+        : Array.isArray(res?.data)
+        ? res.data
+        : [];
+      setBookingList(raw);
+    } catch (err) {
+      console.error('Failed to load bookings for client retention:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
 
-  // Monthly retention cohort trends
-  const cohortData = [
-    { month: 'Jan', rate: 84 },
-    { month: 'Feb', rate: 82 },
-    { month: 'Mar', rate: 86 },
-    { month: 'Apr', rate: 89 },
-    { month: 'May', rate: 91 },
-    { month: 'Jun', rate: 93 }
-  ];
+  useEffect(() => {
+    fetchBookings();
+  }, [fetchBookings]);
+
+  // Aggregate clients by buyer identifier
+  const clients: ClientRecord[] = useMemo(() => {
+    const map: Record<string, ClientRecord> = {};
+
+    bookingList.forEach((b: any, idx: number) => {
+      const buyerId = String(b.buyer_id || b.buyerId || b.buyer_name || b.buyerName || `client_${idx + 1}`);
+      const name = String(b.buyer_name || b.buyerName || 'Client');
+      const contact = String(b.buyer_phone || b.buyerPhone || b.buyer_email || b.buyerEmail || '—');
+      const price = Number(b.price || b.total_amount || b.totalAmount || 0);
+      const date = b.booking_date || b.createdAt || new Date().toISOString();
+
+      if (!map[buyerId]) {
+        map[buyerId] = {
+          id: buyerId,
+          name,
+          contact,
+          totalBookings: 0,
+          totalSpent: 0,
+          lastBookingDate: date,
+          isRepeat: false
+        };
+      }
+
+      map[buyerId].totalBookings += 1;
+      map[buyerId].totalSpent += price;
+      if (new Date(date) > new Date(map[buyerId].lastBookingDate)) {
+        map[buyerId].lastBookingDate = date;
+      }
+      if (map[buyerId].totalBookings > 1) {
+        map[buyerId].isRepeat = true;
+      }
+    });
+
+    return Object.values(map).sort((a, b) => b.totalSpent - a.totalSpent || b.totalBookings - a.totalBookings);
+  }, [bookingList]);
+
+  const stats = useMemo(() => {
+    const totalClients = clients.length;
+    const repeatClients = clients.filter((c) => c.isRepeat).length;
+    const repeatRate = totalClients > 0 ? Math.round((repeatClients / totalClients) * 100) : 0;
+    const totalSpend = clients.reduce((sum, c) => sum + c.totalSpent, 0);
+    const avgLtv = totalClients > 0 ? totalSpend / totalClients : 0;
+
+    return {
+      totalClients,
+      repeatClients,
+      repeatRate,
+      totalSpend,
+      avgLtv
+    };
+  }, [clients]);
+
+  // Client split chart data
+  const clientSplitData = useMemo(() => {
+    if (clients.length === 0) return [];
+    return [
+      { name: 'Repeat Clients', value: stats.repeatClients },
+      { name: 'One-Time Clients', value: stats.totalClients - stats.repeatClients }
+    ];
+  }, [clients, stats]);
 
   const columns = [
     { key: 'name', label: 'Client Name', sortable: true },
-    { 
-      key: 'contact', 
-      label: 'Contact Info',
-      render: (row: any) => (
-        <div className="flex flex-col text-xs text-slate-500">
-          <span>{row.email}</span>
-          <span>{row.phone}</span>
-        </div>
-      )
-    },
+    { key: 'contact', label: 'Contact Info' },
     { key: 'totalBookings', label: 'Total Bookings', sortable: true },
     { 
       key: 'totalSpent', 
@@ -53,22 +126,25 @@ const ServiceRetentionPage: React.FC = () => {
       sortable: true,
       render: (row: any) => <span className="font-semibold text-slate-900">{formatCurrency(row.totalSpent)}</span>
     },
-    { key: 'lastBookingDate', label: 'Last Booking' },
     { 
-      key: 'retentionScore', 
-      label: 'Loyalty Score', 
-      sortable: true,
-      render: (row: any) => {
-        let badgeStyle = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        if (row.retentionScore < 85) badgeStyle = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-        return (
-          <div className="flex items-center gap-2">
-            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold border ${badgeStyle}`}>
-              {row.retentionScore}%
-            </span>
-          </div>
-        );
-      }
+      key: 'lastBookingDate', 
+      label: 'Last Booking Date',
+      render: (row: any) => <span>{formatDateTime(row.lastBookingDate)}</span>
+    },
+    { 
+      key: 'isRepeat', 
+      label: 'Client Type', 
+      render: (row: any) => (
+        <span
+          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+            row.isRepeat
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : 'bg-slate-50 text-slate-600 border-slate-200'
+          }`}
+        >
+          {row.isRepeat ? 'Repeat Client' : 'New Client'}
+        </span>
+      )
     }
   ];
 
@@ -83,109 +159,114 @@ const ServiceRetentionPage: React.FC = () => {
           { label: 'Analytics', href: '/seller/analytics/services' },
           { label: 'Client Retention' }
         ]}
+        actions={
+          <Button
+            onClick={fetchBookings}
+            variant="outline"
+            disabled={loading}
+            className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        }
       />
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <MetricCard
-          label="Repeat Client Rate"
-          value="64.8%"
-          icon={UserCheck}
-          colorClass="bg-gradient-to-br from-indigo-50/50 to-indigo-100/50 border-indigo-200/60"
-          helper="Returning client bookings ratio"
-        />
-        <MetricCard
-          label="Avg Client Lifetime Value (LTV)"
-          value="$425.00"
-          icon={TrendingUp}
-          colorClass="bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 border-emerald-200/60"
-          helper="Revenue expected per customer"
-        />
-        <MetricCard
-          label="Active Loyalty Members"
-          value="142 Clients"
+          label="Total Unique Clients"
+          value={stats.totalClients}
           icon={Users}
-          colorClass="bg-gradient-to-br from-blue-50/50 to-blue-100/50 border-blue-200/60"
-          helper="Clients with 5+ completed bookings"
+          colorClass="bg-gradient-to-br from-indigo-50/50 to-indigo-100/50 border-indigo-200/60"
+          helper="Clients who booked services"
         />
         <MetricCard
-          label="Net Promoter Score (NPS)"
-          value="74"
-          icon={Sparkles}
+          label="Repeat Client Rate"
+          value={`${stats.repeatRate}%`}
+          icon={UserCheck}
+          colorClass="bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 border-emerald-200/60"
+          helper={`${stats.repeatClients} repeat buyers`}
+        />
+        <MetricCard
+          label="Average Client LTV"
+          value={formatCurrency(stats.avgLtv)}
+          icon={TrendingUp}
+          colorClass="bg-gradient-to-br from-purple-50/50 to-purple-100/50 border-purple-200/60"
+          helper="Average lifetime spend per client"
+        />
+        <MetricCard
+          label="Total Gross Spend"
+          value={formatCurrency(stats.totalSpend)}
+          icon={Heart}
           colorClass="bg-gradient-to-br from-amber-50/50 to-amber-100/50 border-amber-200/60"
-          helper="User recommendation index"
+          helper="Total bookings billings"
         />
       </div>
 
-      {/* Charts section */}
+      {/* Chart & Table */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Retention Cohort Bar Chart */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle>Monthly Cohort Retention Rate (%)</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Percentage of clients booking repeat jobs over continuous 6-month timelines.</p>
+            <CardTitle>Client Cohort Composition</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Ratio between new and returning clients.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={cohortData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
-                <Tooltip formatter={(value: any) => [`${value}%`, 'Retention Rate']} />
-                <Bar dataKey="rate" fill="#6366f1" radius={[4, 4, 0, 0]} barSize={40} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Client mix Pie Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Client Mix Breakdown</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Ratio of new clients versus repeat accounts.</p>
-          </CardHeader>
-          <CardContent className="h-[280px] flex flex-col items-center justify-center">
-            <div className="w-full h-[180px]">
+            {clientSplitData.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                <Users className="w-8 h-8 mb-2 stroke-1" />
+                No client booking data recorded yet.
+              </div>
+            ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={clientSplitData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={50}
-                    outerRadius={70}
-                    paddingAngle={3}
+                    innerRadius={60}
+                    outerRadius={85}
+                    paddingAngle={4}
                     dataKey="value"
                   >
-                    {clientSplitData.map((entry, index) => (
+                    {clientSplitData.map((_, index) => (
                       <Cell key={`cell-${index}`} fill={RETENTION_COLORS[index % RETENTION_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value: any) => [`${value}%`, 'Share']} />
+                  <Tooltip formatter={(val: any) => [`${val} clients`, 'Count']} />
                   <Legend />
                 </PieChart>
               </ResponsiveContainer>
-            </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Client Accounts Directory</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Directory of clients and lifetime booking statistics.</p>
+          </CardHeader>
+          <CardContent>
+            {clients.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 text-sm">
+                <Users className="w-8 h-8 mx-auto mb-2 stroke-1" />
+                No client records logged yet.
+              </div>
+            ) : (
+              <DataTable
+                columns={columns}
+                data={clients}
+                pagination={{
+                  page: 1,
+                  limit: 8,
+                  total: clients.length
+                }}
+                onPageChange={() => {}}
+              />
+            )}
           </CardContent>
         </Card>
       </div>
-
-      {/* Top Loyal Clients Table */}
-      <Card>
-        <CardHeader className="flex flex-row items-center gap-2.5 pb-4">
-          <Award className="w-5 h-5 text-indigo-600 animate-pulse" />
-          <div>
-            <CardTitle>Loyal Customer Registry</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Registry of highest-LTV repeat clients. Reward them with promotional offerings to keep them returning.</p>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={columns}
-            data={clients}
-          />
-        </CardContent>
-      </Card>
     </div>
   );
 };

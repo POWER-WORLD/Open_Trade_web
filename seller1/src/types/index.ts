@@ -14,56 +14,37 @@ export type OrderStatus =
 export type OrderFilterStatus = OrderStatus | 'all';
 
 export interface OrderItem {
-  // Canonical fields (SSOT)
-  product_id?: string;
-  product_name?: string;
-  product_price?: number;
-  order_id?: string;
-
-  // Legacy fields
-  id: string;
-  productId: string;
-  title: string;
+  product_id: string;
+  product_name: string;
+  product_price: number;
+  order_id: string;
   sku: string;
   quantity: number;
-  price: number;
-  totalPrice: number;
+  total_price: number;
   thumbnail?: string;
   currency?: string;
 }
 
 export interface Order {
-  // Canonical fields (SSOT)
-  order_id?: string;
-  buyer_id?: string;
-  seller_id?: string;
-  shop_id?: string;
+  order_id: string;
+  buyer_id: string;
+  seller_id: string;
+  shop_id: string;
   delivery_id?: string;
-  order_status?: OrderStatus;
-  order_total_amount?: number;
-  order_payment_status?: string;
-  order_payment_method?: string;
-  order_shipping_status?: string;
-  order_created_at?: string;
-
-  // Legacy fields
-  id: string;
-  invoiceId: string;
-  trackingId: string;
-  buyerId: string;
-  buyerName: string;
-  buyerPhone: string;
-  status: OrderStatus;
-  paymentMethod: string;
-  paymentStatus: string;
-  deliveryStatus: string;
-  shippingProvider: string;
-  trackingNumber: string;
-  expectedDeliveryAt: string;
-  returnStatus: string;
-  totalAmount: number;
-  createdAt: string;
-  updatedAt: string;
+  order_status: OrderStatus;
+  order_total_amount: number;
+  order_payment_status: string;
+  order_payment_method: string;
+  order_shipping_status: string;
+  order_tracking_id?: string;
+  order_tracking_number?: string;
+  order_shipping_provider?: string;
+  order_expected_delivery_at?: string;
+  order_return_status?: string;
+  order_created_at: string;
+  order_updated_at?: string;
+  buyer_name?: string;
+  buyer_phone?: string;
   address: Record<string, unknown> | null;
   items: OrderItem[];
 }
@@ -81,35 +62,27 @@ export type BookingStatus =
 export type BookingFilterStatus = BookingStatus | 'all';
 
 export interface Booking {
-  // Canonical fields (SSOT)
-  booking_id?: string;
-  buyer_id?: string;
-  service_id?: string;
-  service_name?: string;
-  provider_id?: string;
-
-  // Legacy fields
-  id: string;
-  buyerId: string;
-  serviceId: string;
-  buyerName: string;
-  buyerPhone: string;
-  serviceName: string;
-  serviceImage: string;
-  serviceCategory: string;
-  executorId: string;
-  executorName: string;
-  executorPhone: string;
-  status: BookingStatus;
-  notes: string;
-  bookingDate: string;
-  timeSlot: string;
-  location: string;
-  paymentStatus: string;
+  booking_id: string;
+  buyer_id: string;
+  service_id: string;
+  service_name: string;
+  provider_id: string;
+  buyer_name?: string;
+  buyer_phone?: string;
+  service_image?: string;
+  service_category?: string;
+  executor_id?: string;
+  executor_name?: string;
+  executor_phone?: string;
+  booking_status: BookingStatus;
+  notes?: string;
+  booking_date?: string;
+  time_slot?: string;
+  location?: string;
+  payment_status?: string;
 }
 
 export interface User {
-  // Canonical fields (SSOT)
   seller_id?: string;
   seller_full_name?: string;
   seller_email?: string;
@@ -117,11 +90,6 @@ export interface User {
   seller_profile_image?: string;
   shop_id?: string;
   shop_name?: string;
-
-  // Legacy fields
-  id?: string;
-  email?: string;
-  shopId?: string;
   subcategories?: string[];
   [key: string]: any;
 }

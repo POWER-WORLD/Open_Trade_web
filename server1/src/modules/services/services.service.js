@@ -6,45 +6,32 @@ import { createServiceId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
 
-const buildIdentifierFilter = (serviceId) => {
-  if (mongoose.Types.ObjectId.isValid(serviceId)) {
-    return {
-      $or: [
-        { _id: serviceId },
-        { service_id: serviceId }
-      ]
-    };
-  }
-
-  return { service_id: serviceId };
-};
-
-const buildLegacyIdentifierFilter = (serviceId) => {
-  if (mongoose.Types.ObjectId.isValid(serviceId)) {
-    return {
-      $or: [
-        { _id: new mongoose.Types.ObjectId(serviceId) },
-        { service_id: serviceId }
-      ]
-    };
-  }
-
-  return { service_id: serviceId };
-};
-
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
 
-const ensureServiceId = (serviceLike = {}) => {
-  const currentServiceId = normalizeText(serviceLike.service_id);
-  return currentServiceId || createServiceId();
+const buildIdentifierFilter = (service_id) => {
+  if (mongoose.Types.ObjectId.isValid(service_id)) {
+    return {
+      $or: [
+        { _id: service_id },
+        { service_id }
+      ]
+    };
+  }
+
+  return { service_id };
 };
 
-const migrateLegacyServiceDocument = async ({ serviceDocument, shopId }) => {
-  if (!serviceDocument?._id || !shopId) {
+const ensureServiceId = (serviceLike = {}) => {
+  const current_service_id = normalizeText(serviceLike.service_id);
+  return current_service_id || createServiceId();
+};
+
+const migrateLegacyServiceDocument = async ({ serviceDocument, provider_id }) => {
+  if (!serviceDocument?._id || !provider_id) {
     return;
   }
 
-  let nextServiceId = ensureServiceId(serviceDocument);
+  let next_service_id = ensureServiceId(serviceDocument);
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
@@ -52,11 +39,21 @@ const migrateLegacyServiceDocument = async ({ serviceDocument, shopId }) => {
         { _id: serviceDocument._id },
         {
           $set: {
-            shopId,
-            service_id: nextServiceId
+            provider_id,
+            service_id: next_service_id
           },
           $unset: {
-            sellerId: ''
+            shopId: '',
+            sellerId: '',
+            serviceName: '',
+            description: '',
+            category: '',
+            subcategory: '',
+            price: '',
+            images: '',
+            status: '',
+            slug: '',
+            visibility: ''
           }
         }
       );
@@ -64,7 +61,7 @@ const migrateLegacyServiceDocument = async ({ serviceDocument, shopId }) => {
       return;
     } catch (error) {
       if (error?.code === 11000 && attempt < 3) {
-        nextServiceId = createServiceId();
+        next_service_id = createServiceId();
         continue;
       }
 
@@ -74,45 +71,42 @@ const migrateLegacyServiceDocument = async ({ serviceDocument, shopId }) => {
 };
 
 export class ServicesService {
-  async addService({ shopId, payload }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async addService({ provider_id, payload }) {
+    if (!provider_id) {
+      throw new AppError(400, 'provider_id is required');
     }
 
     let service = null;
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
-        const serviceNameVal = payload.service_name ?? payload.serviceName ?? '';
-        const descriptionVal = payload.service_description ?? payload.description ?? '';
-        const categoryVal = payload.service_category_id || payload.category || 'general';
-        const subcategoryVal = payload.service_subcategory_id || payload.subcategory || 'general';
-        const priceVal = payload.service_price !== undefined ? Number(payload.service_price) : (Number(payload.price) || 99);
-        const imagesVal = Array.isArray(payload.service_images) ? payload.service_images : (Array.isArray(payload.images) ? payload.images : []);
-        const statusVal = payload.service_status || payload.status || 'active';
+        const {
+          service_name = '',
+          service_description = '',
+          service_category_id = 'general',
+          service_subcategory_id = 'general',
+          service_price = 99,
+          service_images = [],
+          service_status = 'active',
+          service_visibility = 'public',
+          location = '',
+          attributes = {}
+        } = payload;
 
         service = await Service.create({
           service_id: createServiceId(),
-          provider_id: shopId,
+          provider_id,
           seller_id: payload.seller_id || null,
-          service_name: serviceNameVal,
-          service_description: descriptionVal,
-          service_category_id: categoryVal,
-          service_subcategory_id: subcategoryVal,
-          service_price: priceVal,
-          service_images: imagesVal,
-          service_status: statusVal,
-          service_visibility: payload.service_visibility || 'public',
-          shopId,
-          serviceName: serviceNameVal,
-          description: descriptionVal,
-          category: categoryVal,
-          subcategory: subcategoryVal,
-          price: priceVal,
-          location: payload.location ?? '',
-          images: imagesVal,
-          status: statusVal,
-          attributes: payload.attributes && typeof payload.attributes === 'object' ? payload.attributes : {}
+          service_name,
+          service_description,
+          service_category_id,
+          service_subcategory_id,
+          service_price: Number(service_price),
+          service_images: Array.isArray(service_images) ? service_images : [],
+          service_status,
+          service_visibility,
+          location,
+          attributes: typeof attributes === 'object' ? attributes : {}
         });
         break;
       } catch (error) {
@@ -126,7 +120,7 @@ export class ServicesService {
 
     // Automatically create a default price policy so that the service is valid in the marketplace
     await PricePoliciesManagement.create({
-      shopId,
+      shopId: provider_id,
       serviceId: service.service_id,
       pricing: {
         currency: 'INR',
@@ -158,34 +152,34 @@ export class ServicesService {
     };
   }
 
-  async getServices({ sellerId, shopId, filters }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getServices({ seller_id, provider_id, filters }) {
+    if (!provider_id) {
+      throw new AppError(400, 'provider_id is required');
     }
 
-    if (sellerId) {
+    if (seller_id) {
       const legacyServices = await Service.collection
-        .find({ shopId: { $exists: false }, sellerId })
+        .find({ shopId: { $exists: true }, sellerId: seller_id, provider_id: { $exists: false } })
         .toArray();
 
       await Promise.all(
-        legacyServices.map((item) => migrateLegacyServiceDocument({ serviceDocument: item, shopId }))
+        legacyServices.map((item) => migrateLegacyServiceDocument({ serviceDocument: item, provider_id }))
       );
     }
 
-    const andFilters = [{ shopId }];
+    const andFilters = [{ provider_id }];
 
-    if (filters?.status) andFilters.push({ status: filters.status });
-    if (filters?.category) andFilters.push({ category: filters.category });
-    if (filters?.subcategory) andFilters.push({ subcategory: filters.subcategory });
+    if (filters?.status) andFilters.push({ service_status: filters.status });
+    if (filters?.category) andFilters.push({ service_category_id: filters.category });
+    if (filters?.subcategory) andFilters.push({ service_subcategory_id: filters.subcategory });
 
     if (filters?.search) {
       const escaped = escapeRegex(filters.search);
       andFilters.push({
         $or: [
           { service_id: { $regex: escaped, $options: 'i' } },
-          { serviceName: { $regex: escaped, $options: 'i' } },
-          { description: { $regex: escaped, $options: 'i' } }
+          { service_name: { $regex: escaped, $options: 'i' } },
+          { service_description: { $regex: escaped, $options: 'i' } }
         ]
       });
     }
@@ -216,7 +210,7 @@ export class ServicesService {
     const missingServiceIds = services.filter((item) => !normalizeText(item.service_id));
     if (missingServiceIds.length > 0) {
       await Promise.all(
-        missingServiceIds.map((item) => migrateLegacyServiceDocument({ serviceDocument: item, shopId }))
+        missingServiceIds.map((item) => migrateLegacyServiceDocument({ serviceDocument: item, provider_id }))
       );
 
       const refreshedServices = await Service.aggregate([
@@ -251,30 +245,30 @@ export class ServicesService {
     };
   }
 
-  async getSingleService({ sellerId, shopId, serviceId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getSingleService({ seller_id, provider_id, service_id }) {
+    if (!provider_id) {
+      throw new AppError(400, 'provider_id is required');
     }
 
     const service = await Service.findOne({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
+      provider_id,
+      ...buildIdentifierFilter(service_id)
     });
 
-    if (!service && sellerId) {
+    if (!service && seller_id) {
       const legacyService = await Service.collection.findOne({
-        sellerId,
-        ...buildLegacyIdentifierFilter(serviceId)
+        sellerId: seller_id,
+        ...buildIdentifierFilter(service_id)
       });
 
       if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, shopId });
+        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
       }
     }
 
     const resolvedService = service || await Service.findOne({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
+      provider_id,
+      ...buildIdentifierFilter(service_id)
     });
 
     if (!resolvedService) {
@@ -286,9 +280,9 @@ export class ServicesService {
       await resolvedService.save();
     }
 
-        const pricePolicy = await PricePoliciesManagement.findOne({ serviceId: resolvedService.service_id });
+    const pricePolicy = await PricePoliciesManagement.findOne({ serviceId: resolvedService.service_id });
     const serviceObj = typeof resolvedService.toObject === 'function' ? resolvedService.toObject() : resolvedService;
-    
+
     if (pricePolicy) {
       serviceObj.pricing = pricePolicy.pricing;
       serviceObj.policies = pricePolicy.policies;
@@ -297,81 +291,59 @@ export class ServicesService {
     return { service: serviceObj };
   }
 
-  async updateService({ sellerId, shopId, serviceId, payload }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async updateService({ seller_id, provider_id, service_id, payload }) {
+    if (!provider_id) {
+      throw new AppError(400, 'provider_id is required');
     }
 
     const service = await Service.findOne({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
+      provider_id,
+      ...buildIdentifierFilter(service_id)
     });
 
-    if (!service && sellerId) {
+    if (!service && seller_id) {
       const legacyService = await Service.collection.findOne({
-        sellerId,
-        ...buildLegacyIdentifierFilter(serviceId)
+        sellerId: seller_id,
+        ...buildIdentifierFilter(service_id)
       });
 
       if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, shopId });
+        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
       }
     }
 
     const resolvedService = service || await Service.findOne({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
+      provider_id,
+      ...buildIdentifierFilter(service_id)
     });
 
     if (!resolvedService) {
       throw new AppError(404, 'Service not found');
     }
 
-    const serviceNameVal = payload.service_name !== undefined ? payload.service_name : payload.serviceName;
-    if (serviceNameVal !== undefined) {
-      resolvedService.service_name = serviceNameVal;
-      resolvedService.serviceName = serviceNameVal;
-    }
+    const {
+      service_name,
+      service_description,
+      service_category_id,
+      service_subcategory_id,
+      service_price,
+      service_images,
+      service_status,
+      service_visibility,
+      location,
+      attributes
+    } = payload;
 
-    const descVal = payload.service_description !== undefined ? payload.service_description : payload.description;
-    if (descVal !== undefined) {
-      resolvedService.service_description = descVal;
-      resolvedService.description = descVal;
-    }
-
-    const catVal = payload.service_category_id !== undefined ? payload.service_category_id : payload.category;
-    if (catVal !== undefined) {
-      resolvedService.service_category_id = catVal;
-      resolvedService.category = catVal;
-    }
-
-    const subcatVal = payload.service_subcategory_id !== undefined ? payload.service_subcategory_id : payload.subcategory;
-    if (subcatVal !== undefined) {
-      resolvedService.service_subcategory_id = subcatVal;
-      resolvedService.subcategory = subcatVal;
-    }
-
-    const priceVal = payload.service_price !== undefined ? payload.service_price : payload.price;
-    if (priceVal !== undefined) {
-      resolvedService.service_price = priceVal;
-      resolvedService.price = priceVal;
-    }
-
-    const imagesVal = payload.service_images !== undefined ? payload.service_images : payload.images;
-    if (imagesVal !== undefined) {
-      const arr = Array.isArray(imagesVal) ? imagesVal : [];
-      resolvedService.service_images = arr;
-      resolvedService.images = arr;
-    }
-
-    const statusVal = payload.service_status !== undefined ? payload.service_status : payload.status;
-    if (statusVal !== undefined) {
-      resolvedService.service_status = statusVal;
-      resolvedService.status = statusVal;
-    }
-
-    if (payload.location !== undefined) resolvedService.location = payload.location;
-    if (payload.attributes !== undefined) resolvedService.attributes = payload.attributes;
+    if (service_name !== undefined) resolvedService.service_name = service_name;
+    if (service_description !== undefined) resolvedService.service_description = service_description;
+    if (service_category_id !== undefined) resolvedService.service_category_id = service_category_id;
+    if (service_subcategory_id !== undefined) resolvedService.service_subcategory_id = service_subcategory_id;
+    if (service_price !== undefined) resolvedService.service_price = Number(service_price);
+    if (service_images !== undefined) resolvedService.service_images = Array.isArray(service_images) ? service_images : [];
+    if (service_status !== undefined) resolvedService.service_status = service_status;
+    if (service_visibility !== undefined) resolvedService.service_visibility = service_visibility;
+    if (location !== undefined) resolvedService.location = location;
+    if (attributes !== undefined) resolvedService.attributes = attributes;
     if (!resolvedService.service_id) resolvedService.service_id = createServiceId();
 
     await resolvedService.save();
@@ -384,80 +356,79 @@ export class ServicesService {
     };
   }
 
-  async deleteService({ sellerId, shopId, serviceId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async deleteService({ seller_id, provider_id, service_id }) {
+    if (!provider_id) {
+      throw new AppError(400, 'provider_id is required');
     }
 
     const service = await Service.findOneAndDelete({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
+      provider_id,
+      ...buildIdentifierFilter(service_id)
     });
 
-    if (!service && sellerId) {
+    if (!service && seller_id) {
       const legacyService = await Service.collection.findOne({
-        sellerId,
-        ...buildLegacyIdentifierFilter(serviceId)
+        sellerId: seller_id,
+        ...buildIdentifierFilter(service_id)
       });
 
       if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, shopId });
+        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
+        await Service.findOneAndDelete({
+          provider_id,
+          ...buildIdentifierFilter(service_id)
+        });
       }
     }
 
-    const resolvedService = service || await Service.findOneAndDelete({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
-    });
-
-    if (!resolvedService) {
+    if (!service) {
       throw new AppError(404, 'Service not found');
     }
 
-    dispatchSyncEvent('ServiceDeleted', serviceId);
+    dispatchSyncEvent('ServiceDeleted', service_id);
 
     return {
       message: 'Service deleted successfully'
     };
   }
 
-  async changeServiceStatus({ sellerId, shopId, serviceId, status }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async changeServiceStatus({ seller_id, provider_id, service_id, service_status }) {
+    if (!provider_id) {
+      throw new AppError(400, 'provider_id is required');
     }
 
     const service = await Service.findOne({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
+      provider_id,
+      ...buildIdentifierFilter(service_id)
     });
 
-    if (!service && sellerId) {
+    if (!service && seller_id) {
       const legacyService = await Service.collection.findOne({
-        sellerId,
-        ...buildLegacyIdentifierFilter(serviceId)
+        sellerId: seller_id,
+        ...buildIdentifierFilter(service_id)
       });
 
       if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, shopId });
+        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
       }
     }
 
     const resolvedService = service || await Service.findOne({
-      shopId,
-      ...buildIdentifierFilter(serviceId)
+      provider_id,
+      ...buildIdentifierFilter(service_id)
     });
 
     if (!resolvedService) {
       throw new AppError(404, 'Service not found');
     }
 
-    resolvedService.status = status;
+    resolvedService.service_status = service_status;
     if (!resolvedService.service_id) {
       resolvedService.service_id = createServiceId();
     }
     await resolvedService.save();
 
-    dispatchSyncEvent('ServiceUpdated', serviceId);
+    dispatchSyncEvent('ServiceUpdated', service_id);
 
     return {
       message: 'Service status updated successfully',

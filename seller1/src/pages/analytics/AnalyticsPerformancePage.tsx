@@ -1,79 +1,82 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
-import { getPerformanceMetrics } from '@/utils/analyticsMockData';
-import { 
-  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, Legend, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar
-} from 'recharts';
+import { useAuth } from '@/contexts/AuthContext';
+import { dashboardService } from '@/services/dashboardService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { 
-  Activity, Users, Award, DollarSign, ArrowUpRight, ArrowDownRight, Compass, MousePointerClick
+  Activity, Users, Award, DollarSign, Star, ShoppingCart, RefreshCw
 } from 'lucide-react';
+import { formatCurrency } from '@/utils/formatters';
 
 const AnalyticsPerformancePage: React.FC = () => {
-  const [timeframe, setTimeframe] = useState<'7d' | '30d' | '90d'>('30d');
-  
-  const performanceData = useMemo(() => {
-    return getPerformanceMetrics(timeframe);
-  }, [timeframe]);
+  const { token, currentUser } = useAuth() as any;
+  const isServices = currentUser?.spaceType === 'services';
 
-  // Overall performance calculations
+  const [loading, setLoading] = useState(false);
+  const [dashboardData, setDashboardData] = useState<any>(null);
+
+  const fetchStats = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const res = await dashboardService.getDashboardStats({ token });
+      if (res?.status === 'success') {
+        setDashboardData(res.data);
+      }
+    } catch (err) {
+      console.error('Failed to load performance metrics:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
+
   const summary = useMemo(() => {
-    if (performanceData.length === 0) return { avgConversion: 0, totalVisitors: 0, avgCac: 0, avgCsat: 0 };
-    const totalVisitors = performanceData.reduce((sum, item) => sum + item.visitors, 0);
-    const avgConversion = performanceData.reduce((sum, item) => sum + item.conversionRate, 0) / performanceData.length;
-    const avgCac = performanceData.reduce((sum, item) => sum + item.cac, 0) / performanceData.length;
-    const avgCsat = performanceData.reduce((sum, item) => sum + item.satisfaction, 0) / performanceData.length;
+    const totalRev = Number(dashboardData?.financials?.totalEarnings || 0);
+    const totalTransactions = isServices
+      ? Number(dashboardData?.bookings?.totalBookings || 0)
+      : Number(dashboardData?.orders?.totalOrders || 0);
+    const avgCsat = Number(dashboardData?.reviews?.averageRating || 0);
+    const totalReviews = Number(dashboardData?.reviews?.totalReviews || 0);
 
     return {
-      totalVisitors,
-      avgConversion: Math.round(avgConversion * 100) / 100,
-      avgCac: Math.round(avgCac * 100) / 100,
-      avgCsat: Math.round(avgCsat * 10) / 10
+      totalRev,
+      totalTransactions,
+      avgCsat: Math.round(avgCsat * 10) / 10,
+      totalReviews
     };
-  }, [performanceData]);
+  }, [dashboardData, isServices]);
 
-  // Channel Acquisition Distribution
-  const channelData = [
-    { channel: 'Search Engine', visitors: 14200, conversion: 2.8, color: '#6366f1' },
-    { channel: 'Social Media', visitors: 9800, conversion: 3.4, color: '#3b82f6' },
-    { channel: 'Direct Traffic', visitors: 7100, conversion: 4.1, color: '#10b981' },
-    { channel: 'Referral sites', visitors: 4500, conversion: 1.9, color: '#f59e0b' },
-    { channel: 'Email Campaign', visitors: 3200, conversion: 5.6, color: '#ec4899' }
-  ];
+  const performanceRows = useMemo(() => {
+    const list = dashboardData?.financials?.chartData;
+    if (!Array.isArray(list) || list.length === 0) return [];
+
+    return list.map((item: any, idx: number) => ({
+      id: idx + 1,
+      date: item.date || '—',
+      revenue: Number(item.earnings || item.amount || 0),
+      count: Number(item.count || 1)
+    }));
+  }, [dashboardData]);
 
   const columns = [
-    { key: 'date', label: 'Date', sortable: true },
+    { key: 'date', label: 'Timeline Date', sortable: true },
     { 
-      key: 'visitors', 
-      label: 'Unique Visitors', 
+      key: 'revenue', 
+      label: 'Collected Gross', 
       sortable: true,
-      render: (row: any) => <span>{row.visitors.toLocaleString()}</span>
+      render: (row: any) => <span className="font-semibold text-slate-800">{formatCurrency(row.revenue)}</span>
     },
     { 
-      key: 'conversionRate', 
-      label: 'Shop Conversion Rate', 
-      sortable: true,
-      render: (row: any) => <span className="font-semibold text-slate-800">{row.conversionRate}%</span>
-    },
-    { 
-      key: 'cac', 
-      label: 'Acquisition Cost (CAC)', 
-      sortable: true,
-      render: (row: any) => <span>${row.cac.toFixed(2)}</span>
-    },
-    { 
-      key: 'satisfaction', 
-      label: 'Satisfaction (CSAT)', 
-      sortable: true,
-      render: (row: any) => (
-        <div className="flex items-center gap-1">
-          <span className="font-medium text-slate-900">{row.satisfaction}</span>
-          <span className="text-amber-400">★</span>
-        </div>
-      )
+      key: 'count', 
+      label: isServices ? 'Bookings Completed' : 'Orders Fulfilled', 
+      sortable: true 
     }
   ];
 
@@ -81,121 +84,81 @@ const AnalyticsPerformancePage: React.FC = () => {
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8 animate-in fade-in duration-500">
       <PageHeader
         title="Performance Metrics"
-        subtitle="Analyze digital storefront conversions, unique visitor traffic sources, customer satisfaction scores, and customer acquisition costs."
+        subtitle="Analyze digital storefront conversions, customer satisfaction scores, and operational performance metrics."
         badgeText="Fulfillment & Operations KPIs"
         badgeIcon={<Activity className="h-3.5 w-3.5" />}
         actions={
-          <div className="flex bg-white/70 p-1 rounded-xl border border-slate-200 backdrop-blur">
-            {(['7d', '30d', '90d'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTimeframe(t)}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  timeframe === t 
-                    ? 'bg-slate-950 text-white shadow-sm' 
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                {t === '7d' ? '7 Days' : t === '30d' ? '30 Days' : '90 Days'}
-              </button>
-            ))}
-          </div>
+          <Button
+            onClick={fetchStats}
+            variant="outline"
+            disabled={loading}
+            className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
         }
       />
 
-      {/* KPI Stats Grid */}
+      {/* KPI Cards Row */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <MetricCard
-          label="Avg Conversion Rate"
-          value={`${summary.avgConversion}%`}
-          icon={MousePointerClick}
-          colorClass="bg-gradient-to-br from-indigo-50/50 to-indigo-100/50 border-indigo-200/60"
-          helper="+0.4% vs last period"
-        />
-        <MetricCard
-          label="Total Visitors"
-          value={summary.totalVisitors.toLocaleString()}
-          icon={Users}
-          colorClass="bg-gradient-to-br from-blue-50/50 to-blue-100/50 border-blue-200/60"
-          helper="+8.7% vs last period"
-        />
-        <MetricCard
-          label="Acquisition Cost (CAC)"
-          value={`$${summary.avgCac}`}
+          label="Total Gross Collections"
+          value={formatCurrency(summary.totalRev)}
           icon={DollarSign}
-          colorClass="bg-gradient-to-br from-rose-50/50 to-rose-100/50 border-rose-200/60"
-          helper="-3.2% vs last period"
+          colorClass="bg-gradient-to-br from-indigo-50/50 to-indigo-100/50 border-indigo-200/60"
+          helper="All-time fulfilled transaction revenue"
         />
         <MetricCard
-          label="Customer Rating (CSAT)"
-          value={`${summary.avgCsat} / 5.0`}
-          icon={Award}
+          label={isServices ? 'Bookings Completed' : 'Orders Fulfilled'}
+          value={summary.totalTransactions}
+          icon={ShoppingCart}
+          colorClass="bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 border-emerald-200/60"
+          helper="Total completed client checkouts"
+        />
+        <MetricCard
+          label="Satisfaction (CSAT)"
+          value={summary.avgCsat > 0 ? `${summary.avgCsat} ★` : 'N/A'}
+          icon={Star}
           colorClass="bg-gradient-to-br from-amber-50/50 to-amber-100/50 border-amber-200/60"
-          helper="+0.1 vs last period"
+          helper={`${summary.totalReviews} customer reviews`}
+        />
+        <MetricCard
+          label="Review Sentiment"
+          value={summary.avgCsat >= 4 ? 'Positive' : summary.avgCsat > 0 ? 'Moderate' : 'No Feedback'}
+          icon={Award}
+          colorClass="bg-gradient-to-br from-purple-50/50 to-purple-100/50 border-purple-200/60"
+          helper="Based on genuine client ratings"
         />
       </div>
 
-      {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Visitors vs Conversion Line Chart */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Conversion Rate & Visitors Timeline</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Cross-referencing unique page hits with purchasing actions.</p>
-          </CardHeader>
-          <CardContent className="h-[320px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={performanceData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis yAxisId="left" stroke="#6366f1" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(val) => `${val}%`} />
-                <YAxis yAxisId="right" orientation="right" stroke="#0ea5e9" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(val) => `${val}`} />
-                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0' }} />
-                <Legend verticalAlign="top" height={36} iconType="circle" />
-                <Line yAxisId="left" type="monotone" dataKey="conversionRate" name="Conversion Rate" stroke="#6366f1" strokeWidth={2.5} activeDot={{ r: 6 }} dot={false} />
-                <Line yAxisId="right" type="monotone" dataKey="visitors" name="Unique Visitors" stroke="#0ea5e9" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Traffic Channels Radar Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Traffic Channels</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Visitor acquisition and conversion per channel.</p>
-          </CardHeader>
-          <CardContent className="h-[320px] flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="70%" data={channelData}>
-                <PolarGrid stroke="#e2e8f0" />
-                <PolarAngleAxis dataKey="channel" stroke="#64748b" fontSize={10} />
-                <PolarRadiusAxis stroke="#cbd5e1" fontSize={9} />
-                <Radar name="Visitors" dataKey="visitors" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.2} />
-                <Tooltip />
-              </RadarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Tabular Performance Indicators */}
+      {/* Daily Performance Log Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Daily Optimization Log</CardTitle>
-          <p className="text-xs text-slate-500 mt-1">Granular log of visitor sessions, conversion success, and daily support ratings.</p>
+          <CardTitle>Daily Performance Ledger</CardTitle>
+          <p className="text-xs text-slate-500 mt-1">Daily records of fulfilled customer purchases and revenue collection.</p>
         </CardHeader>
         <CardContent>
-          <DataTable
-            columns={columns}
-            data={performanceData}
-            pagination={{
-              page: 1,
-              limit: 8,
-              total: performanceData.length
-            }}
-            onPageChange={() => {}}
-          />
+          {performanceRows.length === 0 ? (
+            <div className="py-16 text-center text-slate-400 text-sm">
+              <Activity className="w-10 h-10 mx-auto mb-3 stroke-1 text-slate-300" />
+              <h4 className="font-bold text-slate-700 text-sm">No performance records logged yet</h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
+                Completed orders and client bookings will automatically generate timeline performance entries here.
+              </p>
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={performanceRows}
+              pagination={{
+                page: 1,
+                limit: 10,
+                total: performanceRows.length
+              }}
+              onPageChange={() => {}}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

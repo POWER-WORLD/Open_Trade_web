@@ -30,21 +30,16 @@ import {
 interface Service {
   service_id?: string | number;
   _id?: string;
-  serviceName: string;
-  description?: string;
-  status: 'active' | 'inactive';
-  category?: string;
-  subcategory?: string;
+  service_name: string;
+  service_description?: string;
+  service_status: 'active' | 'inactive';
+  service_category_id?: string;
+  service_subcategory_id?: string;
+  service_price?: number;
   location?: string;
-  price?: number;
-  basePrice?: number;
-  baseConsultationFee?: number;
-  packageFee?: number;
-  hourlyRate?: number;
+  service_images?: any[];
   createdAt?: string;
   updatedAt?: string;
-  images?: any[];
-  imageUrls?: any[];
   [key: string]: any;
 }
 
@@ -294,10 +289,10 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
 
     setLoading(true);
     try {
-      const shopId = currentUser?.shop_id || currentUser?.shopId;
+      const shop_id = currentUser?.shop_id;
       const response = await getServices({
         token,
-        searchParams: shopId ? { shopId } : {}
+        searchParams: shop_id ? { shop_id } : {}
       });
       setServices(response.services || []);
     } catch (error: any) {
@@ -309,7 +304,7 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
 
   useEffect(() => {
     loadServices();
-  }, [token, currentUser?.shop_id, currentUser?.shopId]);
+  }, [token, currentUser?.shop_id]);
 
   const onDeleteService = async (serviceId: string | number) => {
     if (!token) return;
@@ -318,7 +313,7 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
     if (!confirmed) return;
 
     try {
-      await deleteService({ token, serviceId });
+      await deleteService({ token, service_id: String(serviceId) });
       setServices((previous) =>
         previous.filter((item) => (item.service_id || item._id) !== serviceId)
       );
@@ -332,7 +327,7 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
     if (!token) return;
 
     try {
-      const response: any = await changeServiceStatus({ token, serviceId, status });
+      const response: any = await changeServiceStatus({ token, service_id: String(serviceId), service_status: status });
       setServices((previous) =>
         previous.map((item) => ((item.service_id || item._id) === serviceId ? response.service : item))
       );

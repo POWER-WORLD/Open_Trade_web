@@ -4,12 +4,12 @@ export class ProductController {
   }
 
   addProduct = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.productService.addProduct({
-      sellerId,
-      shopId,
+      seller_id,
+      shop_id,
       payload: req.body
     });
 
@@ -17,16 +17,16 @@ export class ProductController {
   };
 
   getProducts = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.productService.getProducts({
-      sellerId,
-      shopId,
+      seller_id,
+      shop_id,
       filters: {
-        status: req.query.status,
-        category: req.query.category,
-        subcategory: req.query.subcategory,
+        status: req.query.product_status,
+        category: req.query.product_category_id,
+        subcategory: req.query.product_subcategory_id,
         search: req.query.search
       }
     });
@@ -35,13 +35,13 @@ export class ProductController {
   };
 
   updateProduct = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.productService.updateProduct({
-      sellerId,
-      shopId,
-      productId: req.params.productId,
+      seller_id,
+      shop_id,
+      product_id: req.params.product_id,
       payload: req.body
     });
 
@@ -49,27 +49,27 @@ export class ProductController {
   };
 
   deleteProduct = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.productService.deleteProduct({
-      sellerId,
-      shopId,
-      productId: req.params.productId
+      seller_id,
+      shop_id,
+      product_id: req.params.product_id
     });
 
     return res.json(result);
   };
 
   changeProductStatus = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.productService.changeProductStatus({
-      sellerId,
-      shopId,
-      productId: req.params.productId,
-      status: req.body.status
+      seller_id,
+      shop_id,
+      product_id: req.params.product_id,
+      product_status: req.body.product_status
     });
 
     return res.json(result);

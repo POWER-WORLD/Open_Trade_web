@@ -61,31 +61,30 @@ interface SocialMediaLink {
 }
 
 interface ProfileData {
-  fullName?: string;
-  emailAddress?: string;
-  phoneNumber?: string;
-  dateOfBirth?: string;
+  seller_full_name?: string;
+  seller_email?: string;
+  seller_phone_number?: string;
+  seller_date_of_birth?: string;
   gender?: string;
   nationality?: string;
   alternateContactNumber?: string;
-  address?: AddressData | null;
-  personalSocialMediaLinks?: SocialMediaLink[] | string[];
-  socialMediaLinks?: SocialMediaLink[] | string[];
+  seller_personal_address?: AddressData | null;
+  seller_social_media_links?: SocialMediaLink[] | string[];
   emailVerified?: boolean;
   phoneVerified?: boolean;
   [key: string]: unknown;
 }
 
 interface ShopData {
-  spaceName?: string;
-  spaceType?: string;
+  shop_name?: string;
+  shop_type?: string;
   categories?: string | string[];
   subcategories?: string | string[];
-  establishedYear?: string;
-  businessEmail?: string;
-  businessPhone?: string;
-  customerSupportNumber?: string;
-  locationType?: string;
+  established_year?: string;
+  business_email?: string;
+  business_phone?: string;
+  customer_support_number?: string;
+  location_type?: string;
   storeAddress?: AddressData | null;
   operatingHours?: OperatingHoursData | null;
   holidayMode?: boolean;
@@ -95,8 +94,10 @@ interface ShopData {
 interface BusinessSharedData {
   country?: string;
   sellerCategory?: string | string[];
+  seller_full_name?: string;
   fullName?: string;
   legalFullName?: string;
+  seller_date_of_birth?: string;
   dateOfBirth?: string;
   businessLegalName?: string;
   businessContactEmail?: string;
@@ -328,18 +329,18 @@ const AccReviewPage: React.FC = () => {
             </CardHeader>
             <CardContent className="pt-0">
               <div className="bg-gray-50 rounded-lg p-4 space-y-1">
-                <InfoRow icon={User} label="Full Name" value={profile?.fullName} />
-                <InfoRow icon={Mail} label="Email Address" value={profile?.emailAddress} />
-                <InfoRow icon={Phone} label="Phone Number" value={profile?.phoneNumber} />
-                <InfoRow icon={Calendar} label="Date of Birth" value={profile?.dateOfBirth} />
+                <InfoRow icon={User} label="Full Name" value={profile?.seller_full_name} />
+                <InfoRow icon={Mail} label="Email Address" value={profile?.seller_email} />
+                <InfoRow icon={Phone} label="Phone Number" value={profile?.seller_phone_number} />
+                <InfoRow icon={Calendar} label="Date of Birth" value={profile?.seller_date_of_birth} />
                 <InfoRow icon={User} label="Gender" value={profile?.gender} />
                 <InfoRow icon={Building} label="Nationality" value={profile?.nationality} />
                 <InfoRow icon={Phone} label="Alternate Contact" value={profile?.alternateContactNumber} />
-                <InfoRow icon={MapPin} label="Address" value={formatAddress(profile?.address, [profile?.address?.city, profile?.address?.state, profile?.address?.country, profile?.address?.postalCode])} />
+                <InfoRow icon={MapPin} label="Address" value={formatAddress(profile?.seller_personal_address, [profile?.seller_personal_address?.city, profile?.seller_personal_address?.state, profile?.seller_personal_address?.country, profile?.seller_personal_address?.postalCode])} />
                 <InfoRow
                   icon={Link}
                   label="Personal Social Media Links"
-                  value={formatPersonalSocialMediaLinks(profile?.personalSocialMediaLinks || profile?.socialMediaLinks)}
+                  value={formatPersonalSocialMediaLinks(profile?.seller_social_media_links)}
                   isLast
                 />
               </div>
@@ -368,23 +369,23 @@ const AccReviewPage: React.FC = () => {
             <CardHeader className="pb-2">
               <SectionNumber 
                 number="2" 
-                title="Shop / Space Information" 
+                title="Shop Information" 
                 icon={Store}
-                badge={shop?.spaceName ? { text: shop.spaceType || 'Active', variant: 'success' } : { text: 'Not Set', variant: 'warning' }}
+                badge={shop?.shop_name ? { text: shop?.shop_type || 'Active', variant: 'success' } : { text: 'Not Set', variant: 'warning' }}
               />
             </CardHeader>
             <CardContent className="pt-0">
               <div className="bg-gray-50 rounded-lg p-4 space-y-1">
-                <InfoRow icon={Store} label="Space Name" value={shop?.spaceName} />
-                <InfoRow icon={Building2} label="Space Type" value={shop?.spaceType} />
+                <InfoRow icon={Store} label="Shop Name" value={shop?.shop_name} />
+                <InfoRow icon={Building2} label="Shop Type" value={shop?.shop_type} />
                 <InfoRow icon={Building2} label="Categories" value={shop?.categories} />
                 <InfoRow icon={Building2} label="Subcategories" value={shop?.subcategories} />
-                <InfoRow icon={Calendar} label="Established Year" value={shop?.establishedYear} />
-                <InfoRow icon={Mail} label="Business Email" value={shop?.businessEmail} />
-                <InfoRow icon={Phone} label="Business Phone" value={shop?.businessPhone} />
-                <InfoRow icon={Phone} label="Support Number" value={shop?.customerSupportNumber} />
-                <InfoRow icon={MapPin} label="Location Type" value={shop?.locationType} />
-                <InfoRow icon={MapPin} label="Store Address" value={formatAddress(shop?.storeAddress, [shop?.storeAddress?.city, shop?.storeAddress?.state, shop?.storeAddress?.country, shop?.storeAddress?.pincode])} isLast />
+                <InfoRow icon={Calendar} label="Established Year" value={shop?.established_year} />
+                <InfoRow icon={Mail} label="Business Email" value={shop?.business_email} />
+                <InfoRow icon={Phone} label="Business Phone" value={shop?.business_phone} />
+                <InfoRow icon={Phone} label="Support Number" value={shop?.customer_support_number} />
+                <InfoRow icon={MapPin} label="Location Type" value={shop?.location_type} />
+                <InfoRow icon={MapPin} label="Store Address" value={formatAddress(shop?.storeAddress, [shop?.storeAddress?.city, shop?.storeAddress?.state, shop?.storeAddress?.country, (shop?.storeAddress as any)?.shop_pin_code || shop?.storeAddress?.pincode])} isLast />
               </div>
 
               {/* Operating Hours */}
@@ -432,10 +433,10 @@ const AccReviewPage: React.FC = () => {
                   <InfoRow icon={Building2} label="Seller Category" value={businessSharedData?.sellerCategory} isLast />
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4">
-                  <InfoRow icon={User} label="Legal Full Name" value={businessSharedData?.fullName || businessSharedData?.legalFullName} isLast />
+                  <InfoRow icon={User} label="Legal Full Name" value={businessSharedData?.seller_full_name || businessSharedData?.fullName || businessSharedData?.legalFullName} isLast />
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4">
-                  <InfoRow icon={Calendar} label="Date of Birth" value={businessSharedData?.dateOfBirth} isLast />
+                  <InfoRow icon={Calendar} label="Date of Birth" value={businessSharedData?.seller_date_of_birth || businessSharedData?.dateOfBirth} isLast />
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4">
                   <InfoRow icon={Building2} label="Business Legal Name" value={businessSharedData?.businessLegalName} isLast />

@@ -103,23 +103,14 @@ const getSubcategoryLabel = (value: string): string => SUBCATEGORY_LABEL_MAP[val
 
 const buildEditPayload = (product: any): Record<string, any> => {
   const attributes = product?.attributes && typeof product.attributes === 'object' ? product.attributes : {};
-  const resolvedCategory = product?.category || attributes?.sellerType || attributes?.category || '';
-  const resolvedSubcategory = product?.subcategory || attributes?.sellerSubType || attributes?.subcategory || '';
-  const resolvedImages = Array.isArray(product?.images)
-    ? product.images
-    : Array.isArray(product?.imageUrls)
-      ? product.imageUrls
-      : [];
 
   return {
-    sellerType: resolvedCategory,
-    sellerSubType: resolvedSubcategory,
-    category: resolvedCategory,
-    subcategory: resolvedSubcategory,
-    productName: product?.productName || '',
-    description: product?.description || '',
-    status: product?.status || 'active',
-    images: resolvedImages,
+    product_category_id: product?.product_category_id || '',
+    product_subcategory_id: product?.product_subcategory_id || '',
+    product_name: product?.product_name || '',
+    product_description: product?.product_description || '',
+    product_status: product?.product_status || 'active',
+    product_images: Array.isArray(product?.product_images) ? product.product_images : [],
     ...attributes
   };
 };
@@ -263,7 +254,7 @@ const AddProductPage: FC = () => {
   const { id: routeProductId } = useParams();
   const location = useLocation();
   const { currentUser, token } = useAuth() as any;
-  const currentShopId = currentUser?.shop_id || currentUser?.shopId || '';
+  const currentShopId = currentUser?.shop_id || '';
   const editProduct = (location as any).state?.product;
   const isEditMode = Boolean(routeProductId && editProduct);
   const sellerSubcategories = useMemo(() => getSellerSubcategories(currentUser), [currentUser]);
@@ -293,9 +284,9 @@ const AddProductPage: FC = () => {
   }, [subcategoryEntries, activeSubcategory]);
 
   useEffect(() => {
-    if (!isEditMode || !editPayload?.sellerSubType || !subcategoryEntries.length) return;
+    if (!isEditMode || !editPayload?.product_subcategory_id || !subcategoryEntries.length) return;
 
-    const normalizedEditSubcategory = normalizeSubcategory(editPayload.sellerSubType);
+    const normalizedEditSubcategory = normalizeSubcategory(editPayload.product_subcategory_id);
     if (subcategoryEntries.some((entry) => entry.subcategory === normalizedEditSubcategory)) {
       setActiveSubcategory(normalizedEditSubcategory);
     }
@@ -311,16 +302,16 @@ const AddProductPage: FC = () => {
 
       const payloadWithShop = {
         ...sanitizeCatalogPayload(rawPayload),
-        ...(currentShopId ? { shopId: currentShopId } : {})
+        ...(currentShopId ? { shop_id: currentShopId } : {})
       };
 
       if (isEditMode && routeProductId) {
         const normalizedPayload = mapDynamicPayloadToProduct(payloadWithShop);
         const result = await updateProduct({
           token,
-          productId: routeProductId,
+          product_id: routeProductId,
           payload: normalizedPayload
-        } as any);
+        });
         return result;
       }
 
@@ -344,13 +335,13 @@ const AddProductPage: FC = () => {
     if (typeof window === 'undefined') return;
     if (!isEditMode || !editPayload || !activeSubcategory) return;
 
-    const editSubcategory = normalizeSubcategory(editPayload.sellerSubType || editPayload.subcategory);
+    const editSubcategory = normalizeSubcategory(editPayload.product_subcategory_id || '');
     if (!editSubcategory || editSubcategory !== activeSubcategory) return;
 
     const formData: any = {
       ...editPayload,
-      sellerSubType: editSubcategory,
-      sellerType: editPayload.sellerType || editPayload.category
+      product_subcategory_id: editSubcategory,
+      product_category_id: editPayload.product_category_id
     };
 
     const applyValue = (field: any, value: string) => {

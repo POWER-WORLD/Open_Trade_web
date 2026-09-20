@@ -31,25 +31,31 @@ export function dispatchSyncEvent(eventType, entityId) {
       if (eventType === 'ProductCreated' || eventType === 'ProductUpdated') {
         const productDoc = await Product.findOne({ product_id: entityId }).lean().exec();
         if (productDoc) {
-          const inventoryDoc = await PriceInventoryManagement.findOne({ productId: entityId }).lean().exec();
-          const shopDoc = await SellerShop.findOne({ shopId: productDoc.shopId }).lean().exec();
+          const inventoryDoc = await PriceInventoryManagement.findOne({
+            $or: [{ product_id: entityId }, { productId: entityId }]
+          }).lean().exec();
+          const shopDoc = await SellerShop.findOne({
+            $or: [{ shop_id: productDoc.shop_id || productDoc.shopId }, { shopId: productDoc.shop_id || productDoc.shopId }]
+          }).lean().exec();
           payload = { productDoc, inventoryDoc, shopDoc };
         }
       } else if (eventType === 'ServiceCreated' || eventType === 'ServiceUpdated') {
         const serviceDoc = await Service.findOne({ service_id: entityId }).lean().exec();
         if (serviceDoc) {
           const policyDoc = await PricePoliciesManagement.findOne({ serviceId: entityId }).lean().exec();
-          const providerDoc = await SellerShop.findOne({ shopId: serviceDoc.shopId }).lean().exec();
+          const providerDoc = await SellerShop.findOne({
+            $or: [{ shop_id: serviceDoc.shopId || serviceDoc.shop_id }, { shopId: serviceDoc.shopId || serviceDoc.shop_id }]
+          }).lean().exec();
           payload = { serviceDoc, policyDoc, providerDoc };
         }
       } else if (eventType === 'ShopUpdated' || eventType === 'ProviderUpdated') {
         const shopDoc = await SellerShop.findOne({
-          $or: [{ shopId: entityId }, { slug: entityId }]
+          $or: [{ shop_id: entityId }, { shopId: entityId }, { slug: entityId }]
         }).lean().exec();
         if (shopDoc) {
           const userResult = await pgPool.query(
-            'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
-            [shopDoc.sellerId]
+            'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
+            [shopDoc.seller_id || shopDoc.sellerId]
           );
           const sellerUser = userResult.rows[0] || null;
           payload = { shopDoc, sellerUser };

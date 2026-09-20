@@ -19,14 +19,16 @@ export class ProfileService {
       throw new AppError(404, 'User not found');
     }
 
-    if (payload.emailAddress && payload.emailAddress !== user.email) {
+    const emailInput = payload.seller_email;
+    if (emailInput && emailInput !== (user.seller_email || user.email)) {
       throw new AppError(
         400,
         'Email change requires OTP verification. Use /api/auth/request-contact-change-otp and /api/auth/verify-contact-change-otp.'
       );
     }
 
-    if (payload.phoneNumber && payload.phoneNumber !== user.phone) {
+    const phoneInput = payload.seller_phone_number;
+    if (phoneInput && phoneInput !== (user.seller_phone_number || user.phone)) {
       throw new AppError(
         400,
         'Phone change requires OTP verification. Use /api/auth/request-contact-change-otp and /api/auth/verify-contact-change-otp.'
@@ -38,11 +40,9 @@ export class ProfileService {
       const { SellerShop } = await import('../entities/SellerShopEntity.js');
       const { dispatchSyncEvent } = await import('../../../shared/utils/eventDispatcher.js');
       const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
-      const shop = await SellerShop.findOne({
-        $or: [{ sellerId: resolvedSellerId }, { sellerUserId: userId }, { sellerId: userId }]
-      }).lean();
-      if (shop?.shopId) {
-        dispatchSyncEvent('ShopUpdated', shop.shopId);
+      const shop = await SellerShop.findOne({ seller_id: resolvedSellerId }).lean();
+      if (shop?.shop_id) {
+        dispatchSyncEvent('ShopUpdated', shop.shop_id);
       }
     } catch (_) {}
 

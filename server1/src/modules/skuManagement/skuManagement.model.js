@@ -2,19 +2,19 @@ import mongoose from 'mongoose';
 
 const skuManagementSchema = new mongoose.Schema(
   {
-    shopId: {
+    shop_id: {
       type: String,
       required: true,
       index: true,
       trim: true
     },
-    productId: {
+    product_id: {
       type: String,
       required: true,
       index: true,
       trim: true
     },
-    skuCode: {
+    sku_code: {
       type: String,
       required: true,
       trim: true,
@@ -25,7 +25,7 @@ const skuManagementSchema = new mongoose.Schema(
       default: '',
       trim: true
     },
-    hsnCode: {
+    hsn_code: {
       type: String,
       default: '',
       trim: true
@@ -35,7 +35,7 @@ const skuManagementSchema = new mongoose.Schema(
       default: '',
       trim: true
     },
-    internalReference: {
+    internal_reference: {
       type: String,
       default: '',
       trim: true
@@ -46,7 +46,7 @@ const skuManagementSchema = new mongoose.Schema(
       default: 'active',
       index: true
     },
-    updatedBy: {
+    updated_by: {
       type: String,
       default: ''
     }
@@ -58,7 +58,7 @@ const skuManagementSchema = new mongoose.Schema(
   }
 );
 
-skuManagementSchema.index({ shopId: 1, productId: 1 }, { unique: true });
-skuManagementSchema.index({ shopId: 1, skuCode: 1 }, { unique: true });
+skuManagementSchema.index({ shop_id: 1, product_id: 1 }, { unique: true });
+skuManagementSchema.index({ shop_id: 1, sku_code: 1 }, { unique: true });
 
 export const SkuManagement = mongoose.models.SkuManagement || mongoose.model('SkuManagement', skuManagementSchema);

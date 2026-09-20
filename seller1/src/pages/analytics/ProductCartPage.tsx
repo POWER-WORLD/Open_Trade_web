@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import MetricCard from '@/components/common/MetricCard';
-import { getAbandonedCarts } from '@/utils/analyticsMockData';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { 
   ShoppingCart, RefreshCw, Mail, CheckCircle2, AlertTriangle, ArrowUpRight
 } from 'lucide-react';
@@ -15,40 +15,44 @@ import { toast } from 'react-hot-toast';
 
 const FUNNEL_COLORS = ['#3b82f6', '#6366f1', '#a855f7', '#ec4899'];
 
-const ProductCartPage: React.FC = () => {
-  const [carts, setCarts] = useState(useMemo(() => getAbandonedCarts(), []));
+interface AbandonedCartItem {
+  id: string;
+  customerEmail: string;
+  itemsCount: number;
+  totalValue: number;
+  abandonedAt: string;
+  recoveryStatus: 'Pending' | 'Email Sent' | 'Recovered';
+  items: string[];
+}
 
-  // Simulated metrics
+const ProductCartPage: React.FC = () => {
+  const [carts, setCarts] = useState<AbandonedCartItem[]>([]);
+
+  // Computed metrics from real cart records
   const stats = useMemo(() => {
     const totalAbandonedValue = carts.reduce((sum, c) => sum + (c.recoveryStatus !== 'Recovered' ? c.totalValue : 0), 0);
     const totalRecoveredValue = carts.reduce((sum, c) => sum + (c.recoveryStatus === 'Recovered' ? c.totalValue : 0), 0);
+    const totalCarts = carts.length;
+    const recoveredCount = carts.filter((c) => c.recoveryStatus === 'Recovered').length;
     
     return {
-      abandonRate: 68.4,
-      recoveryRate: 25.0,
+      abandonRate: totalCarts > 0 ? Math.round(((totalCarts - recoveredCount) / totalCarts) * 100) : 0,
+      recoveryRate: totalCarts > 0 ? Math.round((recoveredCount / totalCarts) * 100) : 0,
       recoveredRev: totalRecoveredValue,
       revenueLoss: totalAbandonedValue
     };
   }, [carts]);
 
-  // Checkout conversion steps data
-  const funnelData = [
-    { step: 'Added to Cart', count: 1250 },
-    { step: 'Entered Checkout', count: 860 },
-    { step: 'Entered Shipping', count: 540 },
-    { step: 'Completed Purchase', count: 395 }
-  ];
-
   const handleSendEmail = (id: string, email: string) => {
-    setCarts(current => 
-      current.map(c => c.id === id ? { ...c, recoveryStatus: 'Email Sent' as const } : c)
+    setCarts((current) => 
+      current.map((c) => (c.id === id ? { ...c, recoveryStatus: 'Email Sent' as const } : c))
     );
     toast.success(`Recovery coupon email dispatched to ${email}`);
   };
 
   const handleManualRecover = (id: string) => {
-    setCarts(current => 
-      current.map(c => c.id === id ? { ...c, recoveryStatus: 'Recovered' as const } : c)
+    setCarts((current) => 
+      current.map((c) => (c.id === id ? { ...c, recoveryStatus: 'Recovered' as const } : c))
     );
     toast.success(`Cart ${id} marked manually as Recovered!`);
   };
@@ -90,7 +94,7 @@ const ProductCartPage: React.FC = () => {
           <div className="flex gap-2">
             <button
               onClick={() => handleSendEmail(row.id, row.customerEmail)}
-              className="inline-flex items-center gap-1 px-2 py-1 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-lg text-[10px] font-semibold transition"
+              className="inline-flex items-center gap-1 px-2 py-1 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-lg text-[10px] font-semibold transition cursor-pointer"
               title="Send recovery discount email"
             >
               <Mail className="w-3.5 h-3.5" />
@@ -98,10 +102,9 @@ const ProductCartPage: React.FC = () => {
             </button>
             <button
               onClick={() => handleManualRecover(row.id)}
-              className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[10px] font-semibold transition"
-              title="Mark as recovered"
+              className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-semibold transition cursor-pointer"
             >
-              Recover
+              Mark Recovered
             </button>
           </div>
         );
@@ -112,9 +115,9 @@ const ProductCartPage: React.FC = () => {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8 animate-in fade-in duration-500">
       <PageHeader
-        title="Abandoned Carts"
-        subtitle="Track friction points in the checkout journey, monitor revenue loss, and initiate targeted discounts to recover abandoned purchases."
-        badgeText="Funnels & Checkout Leaks"
+        title="Abandoned Carts Analysis"
+        subtitle="Track incomplete checkouts, identify shopping pipeline drop-offs, and trigger recovery campaigns."
+        badgeText="Conversion Diagnostics"
         badgeIcon={<ShoppingCart className="h-3.5 w-3.5" />}
         breadcrumbs={[
           { label: 'Analytics', href: '/seller/analytics/products' },
@@ -122,78 +125,67 @@ const ProductCartPage: React.FC = () => {
         ]}
       />
 
-      {/* KPI Stats */}
+      {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <MetricCard
-          label="Cart Abandonment Rate"
+          label="Abandonment Rate"
           value={`${stats.abandonRate}%`}
           icon={AlertTriangle}
           colorClass="bg-gradient-to-br from-rose-50/50 to-rose-100/50 border-rose-200/60"
-          helper="Customers leaving before purchasing"
+          helper="Uncompleted checkout sessions"
+        />
+        <MetricCard
+          label="Recovery Success Rate"
+          value={`${stats.recoveryRate}%`}
+          icon={CheckCircle2}
+          colorClass="bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 border-emerald-200/60"
+          helper="Carts recovered via follow-up"
         />
         <MetricCard
           label="Recovered Revenue"
           value={formatCurrency(stats.recoveredRev)}
-          icon={CheckCircle2}
-          colorClass="bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 border-emerald-200/60"
-          helper={`+${stats.recoveryRate}% success rate`}
-        />
-        <MetricCard
-          label="Potential Revenue Lost"
-          value={formatCurrency(stats.revenueLoss)}
           icon={ShoppingCart}
-          colorClass="bg-gradient-to-br from-amber-50/50 to-amber-100/50 border-amber-200/60"
-          helper="Total value in unrecovered carts"
+          colorClass="bg-gradient-to-br from-indigo-50/50 to-indigo-100/50 border-indigo-200/60"
+          helper="Recovered checkout value"
         />
         <MetricCard
-          label="Recovery Campaigns"
-          value="Active"
-          icon={RefreshCw}
-          colorClass="bg-gradient-to-br from-blue-50/50 to-blue-100/50 border-blue-200/60"
-          helper="Auto-reminders running"
+          label="Estimated Revenue at Risk"
+          value={formatCurrency(stats.revenueLoss)}
+          icon={AlertTriangle}
+          colorClass="bg-gradient-to-br from-amber-50/50 to-amber-100/50 border-amber-200/60"
+          helper="Potential sales unfulfilled"
         />
       </div>
 
-      {/* Checkout Conversion Funnel Chart */}
+      {/* Abandoned Cart Records Table */}
       <Card>
-        <CardHeader>
-          <CardTitle>Checkout Funnel Drop-off</CardTitle>
-          <p className="text-xs text-slate-500 mt-1">Timeline steps indicating user conversions from item inclusion to checkout completion.</p>
-        </CardHeader>
-        <CardContent className="h-[280px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={funnelData} margin={{ top: 10, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="step" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-              <Tooltip formatter={(value: any) => [`${value} sessions`, 'Count']} />
-              <Bar dataKey="count" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={50}>
-                {funnelData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={FUNNEL_COLORS[index % FUNNEL_COLORS.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
-
-      {/* Abandoned Carts Log */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Unfinished Checkout Sessions</CardTitle>
-          <p className="text-xs text-slate-500 mt-1">Detailed log of shopper carts left unfinished. Target them with customized coupons.</p>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <CardTitle>Incomplete Checkout Sessions</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Direct log of shoppers who initiated checkout without finalizing payment.</p>
+          </div>
         </CardHeader>
         <CardContent>
-          <DataTable
-            columns={columns}
-            data={carts}
-            pagination={{
-              page: 1,
-              limit: 5,
-              total: carts.length
-            }}
-            onPageChange={() => {}}
-          />
+          {carts.length === 0 ? (
+            <div className="py-16 text-center text-slate-400 text-sm">
+              <ShoppingCart className="w-10 h-10 mx-auto mb-3 stroke-1 text-slate-300" />
+              <h4 className="font-bold text-slate-700 text-sm">No abandoned carts recorded</h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
+                When shoppers add products to their cart and abandon the session before checkout, recovery sessions will appear here.
+              </p>
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={carts}
+              pagination={{
+                page: 1,
+                limit: 10,
+                total: carts.length
+              }}
+              onPageChange={() => {}}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

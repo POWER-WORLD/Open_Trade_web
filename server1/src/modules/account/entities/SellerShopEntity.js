@@ -140,41 +140,22 @@ const sellerShopSchema = new mongoose.Schema(
       default: 'public',
       index: true
     },
-
-    // Legacy schema compatibility fields (stored in MongoDB for backward-compat)
-    shopId: { type: String, trim: true },
-    sellerId: { type: String, trim: true },
-    spaceName: { type: String, trim: true },
-    spaceType: {
+    shop_type: {
       type: String,
       default: 'goods',
       trim: true,
       enum: {
         values: SPACE_TYPES,
-        message: 'spaceType must be one of: goods | services | hybrid_seller. Got "{VALUE}".'
+        message: 'shop_type must be one of: goods | services | hybrid_seller. Got "{VALUE}".'
       }
     },
-    sellerUserId: { type: String, default: null, trim: true, index: true },
-    slug: { type: String, default: null, trim: true },
-    visibility: { type: String, enum: ['public', 'private'], default: 'public' },
-    isVerified: { type: Boolean, default: false },
     categories: { type: [String], default: [] },
     subcategories: { type: [String], default: [] },
-    shopLogoUrl: { type: String, default: null },
-    coverBannerImageUrl: { type: String, default: null },
-    ownerPhotoUrl: { type: String, default: null },
-    ownerName: { type: String, default: null, trim: true },
-    shopImages: { type: [String], default: [] },
-    shopDescription: { type: String, default: null },
-    establishedYear: { type: Number, default: null },
-    businessEmail: { type: String, default: null, trim: true },
-    businessPhone: { type: String, default: null, trim: true },
-    customerSupportNumber: { type: String, default: null, trim: true },
-    locationType: { type: String, enum: LOCATION_TYPES, default: 'online_only' },
-    storeAddress: { type: Object, default: {} },
-    operatingHours: { type: Object, default: {} },
-    holidayMode: { type: Boolean, default: false },
-    status: { type: String, enum: SHOP_STATUSES, default: 'active' }
+    shop_images: { type: [String], default: [] },
+    shop_email: { type: String, default: null, trim: true },
+    shop_phone_number: { type: String, default: null, trim: true },
+    shop_operating_hours: { type: Object, default: {} },
+    shop_holiday_mode: { type: Boolean, default: false }
   },
   {
     timestamps: true,

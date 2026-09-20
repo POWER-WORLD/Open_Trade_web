@@ -6,74 +6,62 @@ import { validateBody } from '../../shared/middleware/validate.js';
 
 // Coupon schemas
 const createCouponSchema = z.object({
-  code: z.string().trim().min(1, 'code is required').max(40),
-  description: z.string().optional().default(''),
-  discountType: z.enum(['percentage', 'flat']),
-  discountValue: z.number().min(0, 'discountValue cannot be negative'),
-  minOrderAmount: z.number().min(0).optional(),
-  maxDiscountAmount: z.number().min(0).nullable().optional(),
-  usageLimit: z.number().int().min(1).nullable().optional(),
-  validFrom: z.string().trim().optional().nullable(),
-  validUntil: z.string().trim().optional().nullable(),
-  status: z.enum(['active', 'inactive', 'expired']).optional().default('active')
+  coupon_code: z.string().trim().min(1, 'coupon_code is required').max(40),
+  coupon_description: z.string().optional().default(''),
+  coupon_discount_type: z.enum(['percentage', 'flat']),
+  coupon_discount_value: z.number().min(0, 'coupon_discount_value cannot be negative'),
+  coupon_min_order_amount: z.number().min(0).optional().default(0),
+  coupon_max_discount_amount: z.number().min(0).nullable().optional(),
+  coupon_usage_limit: z.number().int().min(1).nullable().optional(),
+  coupon_valid_from: z.string().trim().optional().nullable(),
+  coupon_valid_until: z.string().trim().optional().nullable(),
+  coupon_status: z.enum(['active', 'inactive', 'expired']).optional().default('active')
 });
 
-const updateCouponSchema = createCouponSchema.partial();
+const updateCouponSchema = z.object({
+  coupon_code: z.string().trim().min(1).max(40).optional(),
+  coupon_description: z.string().optional(),
+  coupon_discount_type: z.enum(['percentage', 'flat']).optional(),
+  coupon_discount_value: z.number().min(0).optional(),
+  coupon_min_order_amount: z.number().min(0).optional(),
+  coupon_max_discount_amount: z.number().min(0).nullable().optional(),
+  coupon_usage_limit: z.number().int().min(1).nullable().optional(),
+  coupon_valid_from: z.string().trim().optional().nullable(),
+  coupon_valid_until: z.string().trim().optional().nullable(),
+  coupon_status: z.enum(['active', 'inactive', 'expired']).optional()
+});
 
 const changeCouponStatusSchema = z.object({
-  status: z.enum(['active', 'inactive', 'expired'])
+  coupon_status: z.enum(['active', 'inactive', 'expired'])
 });
 
 // Offer schemas
 const createOfferSchema = z.object({
-  title: z.string().trim().min(1).max(180).optional(),
-  offer_title: z.string().trim().min(1).max(180).optional(),
-  description: z.string().optional().default(''),
-  offer_description: z.string().optional(),
-  discountType: z.enum(['percentage', 'flat', 'buy_x_get_y']).optional(),
-  offer_discount_type: z.enum(['percentage', 'flat', 'buy_x_get_y']).optional(),
-  discountValue: z.number().min(0, 'discountValue cannot be negative').optional(),
-  offer_discount_value: z.number().min(0, 'offer_discount_value cannot be negative').optional(),
+  offer_title: z.string().trim().min(1, 'offer_title is required').max(180),
+  offer_description: z.string().optional().default(''),
+  offer_discount_type: z.enum(['percentage', 'flat', 'buy_x_get_y']),
+  offer_discount_value: z.number().min(0, 'offer_discount_value cannot be negative'),
   applicableTo: z.enum(['all', 'products', 'services', 'categories']).optional().default('all'),
   targetIds: z.array(z.string().trim()).optional().default([]),
-  validFrom: z.string().trim().optional().nullable(),
   offer_valid_from: z.string().trim().optional().nullable(),
-  validUntil: z.string().trim().optional().nullable(),
   offer_valid_until: z.string().trim().optional().nullable(),
-  status: z.enum(['active', 'inactive', 'expired']).optional().default('active'),
-  offer_status: z.enum(['active', 'inactive', 'expired']).optional()
-}).refine((data) => Boolean(data.title || data.offer_title), {
-  message: 'title or offer_title is required'
-}).refine((data) => Boolean(data.discountType || data.offer_discount_type), {
-  message: 'discountType or offer_discount_type is required'
-}).refine((data) => data.discountValue !== undefined || data.offer_discount_value !== undefined, {
-  message: 'discountValue or offer_discount_value is required'
+  offer_status: z.enum(['active', 'inactive', 'expired']).optional().default('active')
 });
 
 const updateOfferSchema = z.object({
-  title: z.string().trim().min(1).max(180).optional(),
   offer_title: z.string().trim().min(1).max(180).optional(),
-  description: z.string().optional(),
   offer_description: z.string().optional(),
-  discountType: z.enum(['percentage', 'flat', 'buy_x_get_y']).optional(),
   offer_discount_type: z.enum(['percentage', 'flat', 'buy_x_get_y']).optional(),
-  discountValue: z.number().min(0).optional(),
   offer_discount_value: z.number().min(0).optional(),
   applicableTo: z.enum(['all', 'products', 'services', 'categories']).optional(),
   targetIds: z.array(z.string().trim()).optional(),
-  validFrom: z.string().trim().optional().nullable(),
   offer_valid_from: z.string().trim().optional().nullable(),
-  validUntil: z.string().trim().optional().nullable(),
   offer_valid_until: z.string().trim().optional().nullable(),
-  status: z.enum(['active', 'inactive', 'expired']).optional(),
   offer_status: z.enum(['active', 'inactive', 'expired']).optional()
 });
 
 const changeOfferStatusSchema = z.object({
-  status: z.enum(['active', 'inactive', 'expired']).optional(),
-  offer_status: z.enum(['active', 'inactive', 'expired']).optional()
-}).refine((data) => Boolean(data.status || data.offer_status), {
-  message: 'status or offer_status is required'
+  offer_status: z.enum(['active', 'inactive', 'expired'])
 });
 
 export function createPromotionsRouter({ controller }) {

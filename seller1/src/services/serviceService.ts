@@ -1,12 +1,7 @@
 import { apiRequest } from './apiClient';
 import { notifyBuyerRevalidation } from './revalidationNotifier';
 
-const toNumber = (value: unknown, fallback = 0) => {
-  const next = Number(value);
-  return Number.isFinite(next) ? next : fallback;
-};
-
-const normalizeImages = (images: unknown) => {
+const normalizeImages = (images: unknown): string[] => {
   if (!Array.isArray(images)) return [];
   return images
     .map((item) => String(item || '').trim())
@@ -15,65 +10,28 @@ const normalizeImages = (images: unknown) => {
 
 export const mapDynamicPayloadToService = (payload: Record<string, any> = {}) => {
   const {
-    shopId,
     shop_id,
-    sellerType,
-    sellerSubType,
-    serviceName,
-    name,
-    title,
-    description,
-    category,
-    subcategory,
-    price,
-    basePrice,
-    baseConsultationFee,
-    packageFee,
-    hourlyRate,
+    service_name,
+    service_description,
+    service_category_id,
+    service_subcategory_id,
+    service_price,
     location,
-    serviceCoverage,
-    serviceArea,
-    serviceAreaType,
-    images,
-    imageUrls,
-    status,
+    service_images,
+    service_status,
     ...attributes
   } = payload;
 
-  const normalizedServiceName = String(serviceName || name || title || '').trim();
-  const normalizedCategory = String(category || sellerType || 'general_service').trim();
-  const normalizedSubcategory = String(subcategory || sellerSubType || 'general').trim();
-
-  const normalizedPrice =
-    price !== undefined
-      ? toNumber(price, 0)
-      : basePrice !== undefined
-        ? toNumber(basePrice, 0)
-        : baseConsultationFee !== undefined
-          ? toNumber(baseConsultationFee, 0)
-          : packageFee !== undefined
-            ? toNumber(packageFee, 0)
-            : toNumber(hourlyRate, 0);
-
-  const normalizedLocation = location || serviceCoverage || serviceArea || serviceAreaType || '';
-
   return {
-    ...(String(shopId || shop_id || '').trim() ? { shop_id: String(shopId || shop_id).trim(), shopId: String(shopId || shop_id).trim() } : {}),
-    service_name: normalizedServiceName,
-    service_description: String(description || '').trim(),
-    service_category_id: normalizedCategory,
-    service_subcategory_id: normalizedSubcategory,
-    service_price: normalizedPrice,
-    service_images: normalizeImages(images || imageUrls),
-    service_status: status === 'inactive' ? 'inactive' : 'active',
-    serviceName: normalizedServiceName,
-    description: String(description || '').trim(),
-    category: normalizedCategory,
-    subcategory: normalizedSubcategory,
-    price: normalizedPrice,
-    location: normalizedLocation,
-    images: normalizeImages(images || imageUrls),
-    status: status === 'inactive' ? 'inactive' : 'active',
+    ...(String(shop_id || '').trim() ? { shop_id: String(shop_id).trim() } : {}),
+    service_name: String(service_name || '').trim(),
+    service_description: String(service_description || '').trim(),
+    service_category_id: String(service_category_id || 'general_service').trim(),
+    service_subcategory_id: String(service_subcategory_id || 'general').trim(),
+    service_price: Number.isFinite(Number(service_price)) ? Number(service_price) : 0,
+    service_images: normalizeImages(service_images),
+    service_status: service_status === 'inactive' ? 'inactive' : 'active',
+    location: location || '',
     attributes
   };
 };
@@ -110,15 +68,15 @@ export const getServices = async ({ token, searchParams = {} }) => {
   });
 };
 
-export const getSingleService = async ({ token, serviceId }) => {
-  return apiRequest(`/api/services/${serviceId}`, {
+export const getSingleService = async ({ token, service_id }) => {
+  return apiRequest(`/api/services/${service_id}`, {
     method: 'GET',
     token
   });
 };
 
-export const updateService = async ({ token, serviceId, payload }) => {
-  const result = await apiRequest(`/api/services/${serviceId}`, {
+export const updateService = async ({ token, service_id, payload }) => {
+  const result = await apiRequest(`/api/services/${service_id}`, {
     method: 'PUT',
     token,
     body: payload
@@ -127,8 +85,8 @@ export const updateService = async ({ token, serviceId, payload }) => {
   return result;
 };
 
-export const deleteService = async ({ token, serviceId }) => {
-  const result = await apiRequest(`/api/services/${serviceId}`, {
+export const deleteService = async ({ token, service_id }) => {
+  const result = await apiRequest(`/api/services/${service_id}`, {
     method: 'DELETE',
     token
   });
@@ -136,11 +94,11 @@ export const deleteService = async ({ token, serviceId }) => {
   return result;
 };
 
-export const changeServiceStatus = async ({ token, serviceId, status }) => {
-  const result = await apiRequest(`/api/services/${serviceId}/status`, {
+export const changeServiceStatus = async ({ token, service_id, service_status }) => {
+  const result = await apiRequest(`/api/services/${service_id}/status`, {
     method: 'PATCH',
     token,
-    body: { status }
+    body: { service_status }
   });
   notifyBuyerRevalidation('services');
   return result;

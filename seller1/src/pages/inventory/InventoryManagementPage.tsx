@@ -18,12 +18,9 @@ const DEFAULT_FORM_STATE = {
   costPrice: 0,
   taxRate: 0,
   inventory_available_quantity: 0,
-  availableStock: 0,
   inventory_reserved_quantity: 0,
-  reservedStock: 0,
   incomingStock: 0,
   inventory_reorder_level: 0,
-  reorderLevel: 0,
   safetyStock: 0,
   minOrderQty: 1,
   maxOrderQty: 0,
@@ -47,12 +44,9 @@ interface Pricing {
 
 interface Inventory {
   inventory_available_quantity?: number;
-  availableStock?: number;
   inventory_reserved_quantity?: number;
-  reservedStock?: number;
   incomingStock?: number;
   inventory_reorder_level?: number;
-  reorderLevel?: number;
   safetyStock?: number;
   minOrderQty?: number;
   maxOrderQty?: number;
@@ -60,8 +54,8 @@ interface Inventory {
 }
 
 interface PriceInventoryRow {
-  productId: string;
-  productName?: string;
+  product_id: string;
+  product_name?: string;
   pricing?: Pricing;
   inventory?: Inventory;
   status?: string;
@@ -82,7 +76,7 @@ const InventoryManagementPage: React.FC = () => {
 
   const routeProductIds = useMemo(() => {
     const query = new URLSearchParams(location.search);
-    return [query.get('productId'), query.get('altProductId')]
+    return [query.get('product_id'), query.get('alt_product_id')]
       .map((item) => String(item || '').trim())
       .filter(Boolean);
   }, [location.search]);
@@ -114,7 +108,7 @@ const InventoryManagementPage: React.FC = () => {
   const preselectedProductId = preselectedProductIds[0] || '';
 
   const activeRow = useMemo(
-    () => rows.find((item) => item.productId === editingProductId) || null,
+    () => rows.find((item) => item.product_id === editingProductId) || null,
     [rows, editingProductId]
   );
 
@@ -158,19 +152,16 @@ const InventoryManagementPage: React.FC = () => {
   };
 
   const onStartEdit = (row: PriceInventoryRow) => {
-    setEditingProductId(row.productId);
+    setEditingProductId(row.product_id);
     setFormState({
       listPrice: toNumber(row?.pricing?.listPrice, 0),
       salePrice: toNumber(row?.pricing?.salePrice, 0),
       costPrice: toNumber(row?.pricing?.costPrice, 0),
       taxRate: toNumber(row?.pricing?.taxRate, 0),
-      inventory_available_quantity: toNumber(row?.inventory?.inventory_available_quantity ?? row?.inventory?.availableStock, 0),
-      availableStock: toNumber(row?.inventory?.inventory_available_quantity ?? row?.inventory?.availableStock, 0),
-      inventory_reserved_quantity: toNumber(row?.inventory?.inventory_reserved_quantity ?? row?.inventory?.reservedStock, 0),
-      reservedStock: toNumber(row?.inventory?.inventory_reserved_quantity ?? row?.inventory?.reservedStock, 0),
+      inventory_available_quantity: toNumber(row?.inventory?.inventory_available_quantity, 0),
+      inventory_reserved_quantity: toNumber(row?.inventory?.inventory_reserved_quantity, 0),
       incomingStock: toNumber(row?.inventory?.incomingStock, 0),
-      inventory_reorder_level: toNumber(row?.inventory?.inventory_reorder_level ?? row?.inventory?.reorderLevel, 0),
-      reorderLevel: toNumber(row?.inventory?.inventory_reorder_level ?? row?.inventory?.reorderLevel, 0),
+      inventory_reorder_level: toNumber(row?.inventory?.inventory_reorder_level, 0),
       safetyStock: toNumber(row?.inventory?.safetyStock, 0),
       minOrderQty: toNumber(row?.inventory?.minOrderQty, 1),
       maxOrderQty: toNumber(row?.inventory?.maxOrderQty, 0),
@@ -186,7 +177,7 @@ const InventoryManagementPage: React.FC = () => {
   useEffect(() => {
     if (!preselectedProductId || preselectHandled || !hasLoadedOnce || loading) return;
 
-    const matchedRow = rows.find((item) => preselectedProductIds.includes(item.productId));
+    const matchedRow = rows.find((item) => preselectedProductIds.includes(item.product_id));
 
     if (matchedRow) {
       onStartEdit(matchedRow);
@@ -204,16 +195,7 @@ const InventoryManagementPage: React.FC = () => {
   };
 
   const onFieldChange = (key: keyof typeof DEFAULT_FORM_STATE, value: any) => {
-    setFormState((prev) => {
-      const next = { ...prev, [key]: value };
-      if (key === 'availableStock') next.inventory_available_quantity = value;
-      if (key === 'inventory_available_quantity') next.availableStock = value;
-      if (key === 'reservedStock') next.inventory_reserved_quantity = value;
-      if (key === 'inventory_reserved_quantity') next.reservedStock = value;
-      if (key === 'reorderLevel') next.inventory_reorder_level = value;
-      if (key === 'inventory_reorder_level') next.reorderLevel = value;
-      return next;
-    });
+    setFormState((prev) => ({ ...prev, [key]: value }));
   };
 
   const onSave = async () => {
@@ -223,7 +205,7 @@ const InventoryManagementPage: React.FC = () => {
     try {
       await upsertPriceInventoryByProductId({
         token,
-        productId: editingProductId,
+        product_id: editingProductId,
         payload: {
           pricing: {
             listPrice: toNumber(formState.listPrice, 0),
@@ -232,13 +214,10 @@ const InventoryManagementPage: React.FC = () => {
             taxRate: toNumber(formState.taxRate, 0)
           },
           inventory: {
-            inventory_available_quantity: Math.max(0, Math.trunc(toNumber(formState.availableStock, 0))),
-            availableStock: Math.max(0, Math.trunc(toNumber(formState.availableStock, 0))),
-            inventory_reserved_quantity: Math.max(0, Math.trunc(toNumber(formState.reservedStock, 0))),
-            reservedStock: Math.max(0, Math.trunc(toNumber(formState.reservedStock, 0))),
+            inventory_available_quantity: Math.max(0, Math.trunc(toNumber(formState.inventory_available_quantity, 0))),
+            inventory_reserved_quantity: Math.max(0, Math.trunc(toNumber(formState.inventory_reserved_quantity, 0))),
             incomingStock: Math.max(0, Math.trunc(toNumber(formState.incomingStock, 0))),
-            inventory_reorder_level: Math.max(0, Math.trunc(toNumber(formState.reorderLevel, 0))),
-            reorderLevel: Math.max(0, Math.trunc(toNumber(formState.reorderLevel, 0))),
+            inventory_reorder_level: Math.max(0, Math.trunc(toNumber(formState.inventory_reorder_level, 0))),
             safetyStock: Math.max(0, Math.trunc(toNumber(formState.safetyStock, 0))),
             minOrderQty: Math.max(1, Math.trunc(toNumber(formState.minOrderQty, 1))),
             maxOrderQty: Math.max(0, Math.trunc(toNumber(formState.maxOrderQty, 0))),
@@ -328,14 +307,14 @@ const InventoryManagementPage: React.FC = () => {
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.productId} className="border-b last:border-0">
+                    <tr key={row.product_id} className="border-b last:border-0">
                       <td className="p-3">
-                        <p className="font-medium text-gray-900">{row.productName || '-'}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{row.productId}</p>
+                        <p className="font-medium text-gray-900">{row.product_name || '-'}</p>
+                        <p className="text-xs text-gray-500 mt-0.5">{row.product_id}</p>
                       </td>
                       <td className="p-3">{toDisplayNumber(row?.pricing?.listPrice)}</td>
                       <td className="p-3">{toDisplayNumber(row?.pricing?.salePrice)}</td>
-                      <td className="p-3">{toDisplayNumber(row?.inventory?.inventory_available_quantity ?? row?.inventory?.availableStock)}</td>
+                      <td className="p-3">{toDisplayNumber(row?.inventory?.inventory_available_quantity)}</td>
                       <td className="p-3">
                         <span className="inline-flex px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
                           {row.status || 'inactive'}
@@ -361,8 +340,8 @@ const InventoryManagementPage: React.FC = () => {
           <CardContent className="p-4 md:p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Edit: {activeRow.productName}</h2>
-                <p className="text-xs text-gray-500 mt-0.5">{activeRow.productId}</p>
+                <h2 className="text-lg font-semibold text-gray-900">Edit: {activeRow.product_name}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{activeRow.product_id}</p>
               </div>
               <Button type="button" variant="outline" onClick={onCancelEdit}>Cancel</Button>
             </div>
@@ -422,8 +401,8 @@ const InventoryManagementPage: React.FC = () => {
                   type="number"
                   min="0"
                   step="1"
-                  value={formState.availableStock}
-                  onChange={(event) => onFieldChange('availableStock', event.target.value)}
+                  value={formState.inventory_available_quantity}
+                  onChange={(event) => onFieldChange('inventory_available_quantity', event.target.value)}
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
                 />
               </label>
@@ -433,8 +412,8 @@ const InventoryManagementPage: React.FC = () => {
                   type="number"
                   min="0"
                   step="1"
-                  value={formState.reservedStock}
-                  onChange={(event) => onFieldChange('reservedStock', event.target.value)}
+                  value={formState.inventory_reserved_quantity}
+                  onChange={(event) => onFieldChange('inventory_reserved_quantity', event.target.value)}
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
                 />
               </label>
@@ -455,8 +434,8 @@ const InventoryManagementPage: React.FC = () => {
                   type="number"
                   min="0"
                   step="1"
-                  value={formState.reorderLevel}
-                  onChange={(event) => onFieldChange('reorderLevel', event.target.value)}
+                  value={formState.inventory_reorder_level}
+                  onChange={(event) => onFieldChange('inventory_reorder_level', event.target.value)}
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
                 />
               </label>

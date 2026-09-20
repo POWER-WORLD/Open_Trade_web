@@ -187,34 +187,26 @@ export class AccountRepository {
   async updateSellerUserProfile(userId, payload) {
     const {
       seller_full_name,
-      fullName = seller_full_name,
       seller_profile_image,
-      profilePhoto = seller_profile_image,
-      dateOfBirth,
-      gender,
-      nationality,
-      alternateContactNumber,
-      shortBio,
-      socialMediaLinks,
-      personalSocialMediaLinks,
-      address
+      seller_date_of_birth,
+      seller_gender,
+      seller_nationality,
+      seller_alternate_contact_number,
+      seller_short_bio,
+      seller_social_media_links,
+      seller_personal_address
     } = payload;
 
-    const hasProfilePhotoField = Object.prototype.hasOwnProperty.call(payload, 'profilePhoto') || Object.prototype.hasOwnProperty.call(payload, 'seller_profile_image');
-    const photoValue = seller_profile_image !== undefined ? seller_profile_image : profilePhoto;
-    const normalizedProfilePhoto =
-      hasProfilePhotoField && typeof photoValue === 'string'
-        ? photoValue.trim() || null
-        : hasProfilePhotoField
-          ? photoValue ?? null
+    const hasProfileImageField = Object.prototype.hasOwnProperty.call(payload, 'seller_profile_image');
+    const normalizedProfileImage =
+      hasProfileImageField && typeof seller_profile_image === 'string'
+        ? seller_profile_image.trim() || null
+        : hasProfileImageField
+          ? seller_profile_image ?? null
           : null;
 
-    const resolvedFullName = seller_full_name !== undefined ? seller_full_name : fullName;
-
-    const shouldUpdateSocialMediaLinks =
-      personalSocialMediaLinks !== undefined || socialMediaLinks !== undefined;
-    const normalizedPersonalSocialMediaLinks = shouldUpdateSocialMediaLinks
-      ? normalizePersonalSocialMediaLinks(personalSocialMediaLinks ?? socialMediaLinks)
+    const normalizedSocialMediaLinks = seller_social_media_links !== undefined
+      ? normalizePersonalSocialMediaLinks(seller_social_media_links)
       : null;
 
     const { rows } = await pgPool.query(
@@ -231,40 +223,39 @@ export class AccountRepository {
          short_bio = COALESCE($8, short_bio),
          social_media_links = COALESCE($9::jsonb, social_media_links),
          personal_address = COALESCE($10::jsonb, personal_address),
-         updated_at = NOW()
+         updated_at = NOW(),
+         seller_updated_at = NOW()
        WHERE user_id = $1
        RETURNING *`,
       [
         userId,
-        resolvedFullName ?? null,
-        normalizedProfilePhoto,
-        dateOfBirth ?? '',
-        gender ?? null,
-        nationality ?? null,
-        alternateContactNumber ?? null,
-        shortBio ?? null,
-        shouldUpdateSocialMediaLinks ? JSON.stringify(normalizedPersonalSocialMediaLinks) : null,
-        address ? JSON.stringify(address) : null,
-        hasProfilePhotoField
+        seller_full_name ?? null,
+        normalizedProfileImage,
+        seller_date_of_birth ?? '',
+        seller_gender ?? null,
+        seller_nationality ?? null,
+        seller_alternate_contact_number ?? null,
+        seller_short_bio ?? null,
+        seller_social_media_links !== undefined ? JSON.stringify(normalizedSocialMediaLinks) : null,
+        seller_personal_address ? JSON.stringify(seller_personal_address) : null,
+        hasProfileImageField
       ]
     );
 
     const updatedUser = rows[0] || null;
-    if (updatedUser && (hasProfilePhotoField || resolvedFullName !== undefined)) {
+    if (updatedUser && (hasProfileImageField || seller_full_name !== undefined)) {
       const syncDoc = {};
       const finalPhoto = updatedUser.seller_profile_image;
       const finalName = updatedUser.seller_full_name;
-      if (hasProfilePhotoField) {
+      if (hasProfileImageField) {
         syncDoc.seller_profile_image = finalPhoto;
-        syncDoc.ownerPhotoUrl = finalPhoto;
       }
-      if (resolvedFullName !== undefined && finalName) {
+      if (seller_full_name !== undefined && finalName) {
         syncDoc.seller_full_name = finalName;
-        syncDoc.ownerName = finalName;
       }
       if (Object.keys(syncDoc).length > 0) {
         SellerShop.updateMany(
-          { $or: [{ userId: updatedUser.user_id }, { sellerId: updatedUser.seller_id }] },
+          { $or: [{ seller_id: updatedUser.seller_id }, { seller_id: updatedUser.user_id }] },
           { $set: syncDoc }
         ).catch((err) => {
           console.warn('[Shop Sync] Could not sync owner profile to Mongo shops:', err.message);
@@ -395,145 +386,93 @@ export class AccountRepository {
     }
 
     const {
-      spaceName,
       shop_name,
-      shopLogo,
       shop_logo_url,
-      coverBannerImage,
       shop_banner_url,
-      ownerPhoto,
-      ownerPhotoUrl,
       seller_profile_image,
-      shopImages,
       shop_images,
-      shopDescription,
       shop_description,
-      establishedYear,
       established_year,
-      businessEmail,
       business_email,
-      businessPhone,
       business_phone,
-      customerSupportNumber,
       customer_support_number,
-      locationType,
       location_type,
-      category,
       categories,
-      subcategory,
       subcategories,
-      storeAddress,
       store_address,
-      operatingHours,
       operating_hours
     } = payload;
 
     const setPayload = {};
 
-    const resolvedShopName = shop_name || spaceName;
-    if (resolvedShopName !== undefined) {
-      setPayload.shop_name = resolvedShopName;
-      setPayload.spaceName = resolvedShopName;
+    if (shop_name !== undefined) {
+      setPayload.shop_name = shop_name;
     }
 
-    const resolvedShopLogo = shop_logo_url || shopLogo;
-    if (resolvedShopLogo !== undefined) {
-      setPayload.shop_logo_url = resolvedShopLogo;
-      setPayload.shopLogoUrl = resolvedShopLogo;
+    if (shop_logo_url !== undefined) {
+      setPayload.shop_logo_url = shop_logo_url;
     }
 
-    const resolvedShopBanner = shop_banner_url || coverBannerImage;
-    if (resolvedShopBanner !== undefined) {
-      setPayload.shop_banner_url = resolvedShopBanner;
-      setPayload.coverBannerImageUrl = resolvedShopBanner;
+    if (shop_banner_url !== undefined) {
+      setPayload.shop_banner_url = shop_banner_url;
     }
 
-    const resolvedOwnerPhoto = seller_profile_image || ownerPhotoUrl || ownerPhoto;
-    if (resolvedOwnerPhoto !== undefined) {
-      setPayload.seller_profile_image = resolvedOwnerPhoto;
-      setPayload.ownerPhotoUrl = resolvedOwnerPhoto;
+    if (seller_profile_image !== undefined) {
+      setPayload.seller_profile_image = seller_profile_image;
     }
 
-    const resolvedShopImages = shop_images || shopImages;
-    if (resolvedShopImages !== undefined) {
-      const uniqueImages = Array.isArray(resolvedShopImages) ? toUniqueStringArray(resolvedShopImages) : [];
-      setPayload.shop_images = uniqueImages;
-      setPayload.shopImages = uniqueImages;
+    if (shop_images !== undefined) {
+      setPayload.shop_images = Array.isArray(shop_images) ? toUniqueStringArray(shop_images) : [];
     }
 
-    const resolvedShopDescription = shop_description || shopDescription;
-    if (resolvedShopDescription !== undefined) {
-      setPayload.shop_description = resolvedShopDescription;
-      setPayload.shopDescription = resolvedShopDescription;
+    if (shop_description !== undefined) {
+      setPayload.shop_description = shop_description;
     }
 
-    const resolvedEstablishedYear = established_year !== undefined ? established_year : establishedYear;
-    if (resolvedEstablishedYear !== undefined) {
-      setPayload.established_year = toIntegerOrNull(resolvedEstablishedYear);
-      setPayload.establishedYear = toIntegerOrNull(resolvedEstablishedYear);
+    if (established_year !== undefined) {
+      setPayload.established_year = toIntegerOrNull(established_year);
     }
 
-    const resolvedBusinessEmail = business_email || businessEmail;
-    if (resolvedBusinessEmail !== undefined) {
-      setPayload.business_email = resolvedBusinessEmail;
-      setPayload.businessEmail = resolvedBusinessEmail;
+    if (business_email !== undefined) {
+      setPayload.business_email = business_email;
     }
 
-    const resolvedBusinessPhone = business_phone || businessPhone;
-    if (resolvedBusinessPhone !== undefined) {
-      setPayload.business_phone = resolvedBusinessPhone;
-      setPayload.businessPhone = resolvedBusinessPhone;
+    if (business_phone !== undefined) {
+      setPayload.business_phone = business_phone;
     }
 
-    const resolvedCustomerSupportNumber = customer_support_number || customerSupportNumber;
-    if (resolvedCustomerSupportNumber !== undefined) {
-      setPayload.customer_support_number = resolvedCustomerSupportNumber;
-      setPayload.customerSupportNumber = resolvedCustomerSupportNumber;
+    if (customer_support_number !== undefined) {
+      setPayload.customer_support_number = customer_support_number;
     }
 
-    const resolvedLocationType = location_type || locationType;
-    if (resolvedLocationType !== undefined) {
-      setPayload.location_type = resolvedLocationType;
-      setPayload.locationType = resolvedLocationType;
+    if (location_type !== undefined) {
+      setPayload.location_type = location_type;
     }
 
-    const resolvedStoreAddress = store_address || storeAddress;
-    if (resolvedStoreAddress !== undefined) {
-      setPayload.store_address = normalizeObject(resolvedStoreAddress);
-      setPayload.storeAddress = normalizeObject(resolvedStoreAddress);
+    if (store_address !== undefined) {
+      setPayload.store_address = normalizeObject(store_address);
     }
 
-    const resolvedOperatingHours = operating_hours || operatingHours;
-    if (resolvedOperatingHours !== undefined) {
-      setPayload.operating_hours = normalizeObject(resolvedOperatingHours);
-      setPayload.operatingHours = normalizeObject(resolvedOperatingHours);
+    if (operating_hours !== undefined) {
+      setPayload.operating_hours = normalizeObject(operating_hours);
     }
 
-    const hasCategoryUpdate = Object.prototype.hasOwnProperty.call(payload, 'categories') ||
-      Object.prototype.hasOwnProperty.call(payload, 'category');
-    const hasSubcategoryUpdate = Object.prototype.hasOwnProperty.call(payload, 'subcategories') ||
-      Object.prototype.hasOwnProperty.call(payload, 'subcategory');
-
-    if (hasCategoryUpdate || hasSubcategoryUpdate) {
+    if (categories !== undefined || subcategories !== undefined) {
       const normalizedTaxonomy = normalizeShopTaxonomyFields({
         categories,
-        category,
-        subcategories,
-        subcategory
+        subcategories
       });
 
-      if (hasCategoryUpdate) {
+      if (categories !== undefined) {
         setPayload.categories = normalizedTaxonomy.categories;
       }
-      if (hasSubcategoryUpdate) {
+      if (subcategories !== undefined) {
         setPayload.subcategories = normalizedTaxonomy.subcategories;
       }
     }
 
-    const holidayMode = operating_hours?.holiday_mode || operating_hours?.holidayMode || operatingHours?.holidayMode;
-    if (typeof holidayMode === 'boolean') {
-      setPayload.holiday_mode = holidayMode;
-      setPayload.holidayMode = holidayMode;
+    if (operating_hours?.holiday_mode !== undefined && typeof operating_hours.holiday_mode === 'boolean') {
+      setPayload.holiday_mode = operating_hours.holiday_mode;
     }
 
     setPayload.updatedAt = new Date();
@@ -544,16 +483,15 @@ export class AccountRepository {
       { returnDocument: 'after' }
     );
 
-    // If seller_profile_image / ownerPhotoUrl was updated on shop, sync it to Postgres seller_users
-    if (setPayload.seller_profile_image || setPayload.ownerPhotoUrl) {
-      const photoVal = setPayload.seller_profile_image || setPayload.ownerPhotoUrl;
+    // If seller_profile_image was updated on shop, sync it to Postgres seller_users
+    if (setPayload.seller_profile_image) {
       pgPool.query(
         `UPDATE seller_users
          SET seller_profile_image = $1, profile_photo_url = $1, updated_at = NOW(), seller_updated_at = NOW()
          WHERE user_id = $2 OR seller_id = $3`,
-        [photoVal, userId, resolvedSellerId]
+        [setPayload.seller_profile_image, userId, resolvedSellerId]
       ).catch((err) => {
-        console.warn('[User Sync] Could not sync ownerPhotoUrl to Postgres seller_users:', err.message);
+        console.warn('[User Sync] Could not sync seller_profile_image to Postgres seller_users:', err.message);
       });
     }
 
@@ -572,7 +510,6 @@ export class AccountRepository {
       {
         $set: {
           shop_status: status,
-          status,
           updatedAt: new Date()
         }
       },

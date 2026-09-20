@@ -47,7 +47,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Footwear Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'gender', label: 'Target Gender *', type: 'select', required: true, options: genderOptions },
           { name: 'material', label: 'Material *', type: 'text', required: true },
@@ -64,7 +64,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Apparel Attributes',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'gender', label: 'Target Gender *', type: 'select', required: true, options: genderOptions },
           { name: 'material', label: 'Fabric Material *', type: 'text', required: true },
@@ -82,7 +82,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Denim Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'gender', label: 'Target Gender *', type: 'select', required: true, options: genderOptions },
           { name: 'material', label: 'Denim Blend *', type: 'text', required: true },
@@ -100,7 +100,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Ethnic Apparel Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'gender', label: 'Target Gender *', type: 'select', required: true, options: genderOptions },
           { name: 'material', label: 'Fabric / Material *', type: 'text', required: true },
@@ -117,7 +117,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Accessory Attributes',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'gender', label: 'Gender Target *', type: 'select', required: true, options: genderOptions },
           { name: 'material', label: 'Material *', type: 'text', required: true },
@@ -136,7 +136,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Device Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'modelNumber', label: 'Model Number *', type: 'text', required: true },
           { name: 'ramSize', label: 'RAM *', type: 'text', required: true, placeholder: 'e.g. 8 GB' },
@@ -161,7 +161,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Computing Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'modelNumber', label: 'Model Number *', type: 'text', required: true },
           { name: 'processor', label: 'Processor *', type: 'text', required: true, placeholder: 'e.g. Intel i7, Apple M2' },
@@ -187,7 +187,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Audio Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'modelNumber', label: 'Model Number *', type: 'text', required: true }
         ]
@@ -209,7 +209,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Wearable Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'modelNumber', label: 'Model Number *', type: 'text', required: true },
           { name: 'displayType', label: 'Display Type', type: 'text', placeholder: 'e.g. AMOLED, LCD' }
@@ -235,7 +235,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Skincare Attributes',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           {
             name: 'skinType',
@@ -264,7 +264,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Cosmetics Specifications',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'shadeColor', label: 'Shade / Color *', type: 'text', required: true },
           { name: 'netQuantity', label: 'Net Quantity *', type: 'text', required: true, placeholder: 'e.g. 10 g, 5 ml' },
@@ -279,7 +279,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Fragrance Details',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'fragranceNotes', label: 'Fragrance Notes', type: 'text', placeholder: 'e.g. Citrus, Floral, Woody' },
           { name: 'netQuantity', label: 'Volume *', type: 'text', required: true, placeholder: 'e.g. 50 ml, 100 ml' }
@@ -293,7 +293,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Haircare Details',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'hairType', label: 'Target Hair Type', type: 'text', placeholder: 'e.g. Dry, Oily, Normal' },
           { name: 'netQuantity', label: 'Net Quantity *', type: 'text', required: true, placeholder: 'e.g. 200 ml' }
@@ -311,7 +311,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Milk Details',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           {
             name: 'milkType',
@@ -349,7 +349,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Produce Information',
         fields: [
-          { name: 'productName', label: 'Vegetable Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Vegetable Name *', type: 'text', required: true },
           { name: 'origin', label: 'Origin Farm / Source', type: 'text' },
           { name: 'netQuantity', label: 'Pack Weight *', type: 'text', required: true, placeholder: 'e.g. 500 g, 1 kg' },
           { name: 'expiryPeriodDays', label: 'Shelf Life (Days) *', type: 'number', required: true, valueAsNumber: true, defaultValue: 3 },
@@ -374,7 +374,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Beverage Details',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'netQuantity', label: 'Volume *', type: 'text', required: true, placeholder: 'e.g. 250 ml, 1 Litre' },
           { name: 'expiryPeriodDays', label: 'Best Before (Days) *', type: 'number', required: true, valueAsNumber: true, defaultValue: 180 },
@@ -389,7 +389,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Snack Details',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true },
           { name: 'netQuantity', label: 'Net Weight *', type: 'text', required: true, placeholder: 'e.g. 100 g' },
           { name: 'expiryPeriodDays', label: 'Best Before (Days) *', type: 'number', required: true, valueAsNumber: true, defaultValue: 90 },
@@ -420,7 +420,7 @@ export const productEntryFields: Record<string, ProductTypeConfig> = {
       {
         title: 'Basic Information',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true }
         ]
       }
@@ -445,7 +445,7 @@ export const getProductTypeConfig = (productKey: string): ProductTypeConfig => {
       {
         title: 'Product Details',
         fields: [
-          { name: 'productName', label: 'Product Name *', type: 'text', required: true },
+          { name: 'product_name', label: 'Product Name *', type: 'text', required: true },
           { name: 'brand', label: 'Brand *', type: 'text', required: true }
         ]
       }

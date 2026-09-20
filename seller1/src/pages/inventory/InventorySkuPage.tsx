@@ -12,22 +12,22 @@ import { PageHeader } from '@/components/common/PageHeader';
 type Status = 'active' | 'inactive';
 
 type InventorySkuRow = {
-	productId: string;
-	productName?: string;
-	skuCode?: string;
+	product_id: string;
+	product_name?: string;
+	sku_code?: string;
 	barcode?: string;
-	hsnCode?: string;
+	hsn_code?: string;
 	gtin?: string;
-	internalReference?: string;
+	internal_reference?: string;
 	status?: Status | string;
 };
 
 type InventorySkuFormState = {
-	skuCode: string;
+	sku_code: string;
 	barcode: string;
-	hsnCode: string;
+	hsn_code: string;
 	gtin: string;
-	internalReference: string;
+	internal_reference: string;
 	status: Status | string;
 };
 
@@ -37,11 +37,11 @@ type LoadRowsOverrides = Partial<{
 }>;
 
 const DEFAULT_FORM_STATE: InventorySkuFormState = {
-	skuCode: '',
+	sku_code: '',
 	barcode: '',
-	hsnCode: '',
+	hsn_code: '',
 	gtin: '',
-	internalReference: '',
+	internal_reference: '',
 	status: 'active'
 };
 
@@ -61,7 +61,7 @@ const InventorySkuPage = () => {
 
 	const routeProductIds = useMemo(() => {
 		const query = new URLSearchParams(location.search);
-		return [query.get('productId'), query.get('altProductId')]
+		return [query.get('product_id'), query.get('alt_product_id')]
 			.map((item) => String(item || '').trim())
 			.filter(Boolean);
 	}, [location.search]);
@@ -93,7 +93,7 @@ const InventorySkuPage = () => {
 	const preselectedProductId = preselectedProductIds[0] || '';
 
 	const activeRow = useMemo(
-		() => rows.find((item) => item.productId === editingProductId) || null,
+		() => rows.find((item) => item.product_id === editingProductId) || null,
 		[rows, editingProductId]
 	);
 
@@ -137,13 +137,13 @@ const InventorySkuPage = () => {
 	};
 
 	const onStartEdit = (row: InventorySkuRow) => {
-		setEditingProductId(row.productId);
+		setEditingProductId(row.product_id);
 		setFormState({
-			skuCode: row?.skuCode || `SKU-${row?.productId || ''}`,
+			sku_code: row?.sku_code || `SKU-${row?.product_id || ''}`,
 			barcode: row?.barcode || '',
-			hsnCode: row?.hsnCode || '',
+			hsn_code: row?.hsn_code || '',
 			gtin: row?.gtin || '',
-			internalReference: row?.internalReference || '',
+			internal_reference: row?.internal_reference || '',
 			status: row?.status || 'active'
 		});
 	};
@@ -155,7 +155,7 @@ const InventorySkuPage = () => {
 	useEffect(() => {
 		if (!preselectedProductId || preselectHandled || !hasLoadedOnce || loading) return;
 
-		const matchedRow = rows.find((item) => preselectedProductIds.includes(item.productId));
+		const matchedRow = rows.find((item) => preselectedProductIds.includes(item.product_id));
 
 		if (matchedRow) {
 			onStartEdit(matchedRow);
@@ -186,13 +186,13 @@ const InventorySkuPage = () => {
 		try {
 			await upsertSkuByProductId({
 				token,
-				productId: editingProductId,
+				product_id: editingProductId,
 				payload: {
-					skuCode: String(formState.skuCode || '').trim(),
+					sku_code: String(formState.sku_code || '').trim(),
 					barcode: String(formState.barcode || '').trim(),
-					hsnCode: String(formState.hsnCode || '').trim(),
+					hsn_code: String(formState.hsn_code || '').trim(),
 					gtin: String(formState.gtin || '').trim(),
-					internalReference: String(formState.internalReference || '').trim(),
+					internal_reference: String(formState.internal_reference || '').trim(),
 					status: formState.status === 'inactive' ? 'inactive' : 'active'
 				}
 			});
@@ -277,14 +277,14 @@ const InventorySkuPage = () => {
 								</thead>
 								<tbody>
 									{rows.map((row) => (
-										<tr key={row.productId} className="border-b last:border-0">
+										<tr key={row.product_id} className="border-b last:border-0">
 											<td className="p-3">
-												<p className="font-medium text-gray-900">{row.productName || '-'}</p>
-												<p className="text-xs text-gray-500 mt-0.5">{row.productId}</p>
+												<p className="font-medium text-gray-900">{row.product_name || '-'}</p>
+												<p className="text-xs text-gray-500 mt-0.5">{row.product_id}</p>
 											</td>
-											<td className="p-3 font-medium">{row.skuCode || '-'}</td>
+											<td className="p-3 font-medium">{row.sku_code || '-'}</td>
 											<td className="p-3">{row.barcode || '-'}</td>
-											<td className="p-3">{row.hsnCode || '-'}</td>
+											<td className="p-3">{row.hsn_code || '-'}</td>
 											<td className="p-3">
 												<span className="inline-flex px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
 													{row.status || 'active'}
@@ -310,8 +310,8 @@ const InventorySkuPage = () => {
 					<CardContent className="p-4 md:p-6 space-y-4">
 						<div className="flex items-start justify-between gap-3">
 							<div>
-								<h2 className="text-lg font-semibold text-gray-900">Edit SKU: {activeRow.productName}</h2>
-								<p className="text-xs text-gray-500 mt-0.5">{activeRow.productId}</p>
+								<h2 className="text-lg font-semibold text-gray-900">Edit SKU: {activeRow.product_name}</h2>
+								<p className="text-xs text-gray-500 mt-0.5">{activeRow.product_id}</p>
 							</div>
 							<Button type="button" variant="outline" onClick={onCancelEdit}>
 								Cancel
@@ -323,9 +323,9 @@ const InventorySkuPage = () => {
 								SKU Code
 								<input
 									type="text"
-									value={formState.skuCode}
+									value={formState.sku_code}
 									onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-										onFieldChange('skuCode', event.target.value)
+										onFieldChange('sku_code', event.target.value)
 									}
 									className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
 								/>
@@ -345,9 +345,9 @@ const InventorySkuPage = () => {
 								HSN Code
 								<input
 									type="text"
-									value={formState.hsnCode}
+									value={formState.hsn_code}
 									onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-										onFieldChange('hsnCode', event.target.value)
+										onFieldChange('hsn_code', event.target.value)
 									}
 									className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
 								/>
@@ -370,9 +370,9 @@ const InventorySkuPage = () => {
 								Internal Reference
 								<input
 									type="text"
-									value={formState.internalReference}
+									value={formState.internal_reference}
 									onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-										onFieldChange('internalReference', event.target.value)
+										onFieldChange('internal_reference', event.target.value)
 									}
 									className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
 								/>

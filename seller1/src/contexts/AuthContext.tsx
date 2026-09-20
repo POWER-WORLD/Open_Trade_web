@@ -291,9 +291,9 @@ const mapProfileShopToSeller = (
     subcategories: normalizedSubcategories,
     business_info: {
       business_name: resolvedShopName,
-      description: shop?.shopDescription,
-      business_email: shop?.businessEmail || '',
-      business_phone: shop?.businessPhone || ''
+      description: (shop?.shop_description as string) || shop?.shopDescription,
+      business_email: (shop?.business_email as string) || shop?.businessEmail || '',
+      business_phone: (shop?.business_phone as string) || shop?.businessPhone || ''
     },
     seller_account_status: 'approved',
     account_status: 'approved',
@@ -465,12 +465,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return apiRequest('/api/auth/register', {
       method: 'POST',
       body: {
-        fullName: data.fullName,
-        email: data.email,
-        ...(data.phone ? { phone: data.phone } : {}),
+        seller_full_name: data.seller_full_name || data.fullName,
+        seller_email: data.seller_email || data.email,
+        ...(data.seller_phone_number || data.phone ? {
+          seller_phone_number: data.seller_phone_number || data.phone
+        } : {}),
         password: data.password,
-        spaceName: data.spaceName,
-        spaceType: mapSpaceType(data.spaceType),
+        seller_password: data.password,
+        shop_name: data.shop_name || data.spaceName,
+        shop_type: mapSpaceType(data.shop_type || data.spaceType),
         categories: normalizedCategory,
         subcategories: normalizedSubcategory
       }

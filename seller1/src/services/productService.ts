@@ -64,48 +64,36 @@ const normalizeImages = (images: unknown): string[] => {
 
 export const mapDynamicPayloadToProduct = (payload: Record<string, any> = {}) => {
   const {
-    shopId,
     shop_id,
-    sellerType,
-    sellerSubType,
-    productName,
-    name,
-    title,
-    templateTitle,
-    courseTitle,
-    contentTitle,
-    description,
-    category,
-    subcategory,
-    images,
-    imageUrls,
-    status,
+    product_name,
+    product_description,
+    product_category_id,
+    product_subcategory_id,
+    product_images,
+    product_status,
+    product_price,
+    product_stock_quantity,
     ...attributes
   } = payload;
 
-  const normalizedProductName = String(
-    productName || name || title || templateTitle || courseTitle || contentTitle || ''
-  ).trim();
-  const normalizedCategory = String(category || sellerType || 'general').trim();
-  const normalizedSubcategory = String(subcategory || sellerSubType || 'general').trim();
+  const normalizedCategory = String(product_category_id || 'general').trim();
+  const normalizedSubcategory = String(product_subcategory_id || 'general').trim();
   const sanitizedAttributes = sanitizeAttributes(attributes);
 
   return {
-    ...(String(shopId || shop_id || '').trim() ? { shop_id: String(shopId || shop_id).trim(), shopId: String(shopId || shop_id).trim() } : {}),
-    product_name: normalizedProductName,
-    product_description: String(description || '').trim(),
-    product_images: normalizeImages(images || imageUrls),
-    product_status: status === 'inactive' ? 'inactive' : 'active',
+    ...(String(shop_id || '').trim() ? { shop_id: String(shop_id).trim() } : {}),
+    product_name: String(product_name || '').trim(),
+    product_description: String(product_description || '').trim(),
+    product_images: normalizeImages(product_images),
+    product_status: product_status === 'inactive' ? 'inactive' : 'active',
     product_category_id: normalizedCategory,
     product_subcategory_id: normalizedSubcategory,
-    productName: normalizedProductName,
-    description: String(description || '').trim(),
-    images: normalizeImages(images || imageUrls),
-    status: status === 'inactive' ? 'inactive' : 'active',
+    ...(product_price !== undefined ? { product_price: Number(product_price) } : {}),
+    ...(product_stock_quantity !== undefined ? { product_stock_quantity: Number(product_stock_quantity) } : {}),
     attributes: {
       ...sanitizedAttributes,
-      ...(normalizedCategory ? { sellerType: normalizedCategory, category: normalizedCategory } : {}),
-      ...(normalizedSubcategory ? { sellerSubType: normalizedSubcategory, subcategory: normalizedSubcategory } : {})
+      ...(normalizedCategory ? { category: normalizedCategory } : {}),
+      ...(normalizedSubcategory ? { subcategory: normalizedSubcategory } : {})
     }
   };
 };
@@ -145,8 +133,8 @@ export const getProducts = async ({ token, searchParams = {} }: { token: string;
   });
 };
 
-export const updateProduct = async ({ token, productId, payload }: { token: string; productId: string; payload: any }) => {
-  const result = await apiRequest(`/api/products/${productId}`, {
+export const updateProduct = async ({ token, product_id, payload }: { token: string; product_id: string; payload: any }) => {
+  const result = await apiRequest(`/api/products/${product_id}`, {
     method: 'PUT',
     token,
     body: payload
@@ -155,8 +143,8 @@ export const updateProduct = async ({ token, productId, payload }: { token: stri
   return result;
 };
 
-export const deleteProduct = async ({ token, productId }: { token: string; productId: string }) => {
-  const result = await apiRequest(`/api/products/${productId}`, {
+export const deleteProduct = async ({ token, product_id }: { token: string; product_id: string }) => {
+  const result = await apiRequest(`/api/products/${product_id}`, {
     method: 'DELETE',
     token
   });
@@ -164,11 +152,11 @@ export const deleteProduct = async ({ token, productId }: { token: string; produ
   return result;
 };
 
-export const changeProductStatus = async ({ token, productId, status }: { token: string; productId: string; status: string }) => {
-  const result = await apiRequest(`/api/products/${productId}/status`, {
+export const changeProductStatus = async ({ token, product_id, product_status }: { token: string; product_id: string; product_status: string }) => {
+  const result = await apiRequest(`/api/products/${product_id}/status`, {
     method: 'PATCH',
     token,
-    body: { status }
+    body: { product_status }
   });
   notifyBuyerRevalidation('products');
   return result;

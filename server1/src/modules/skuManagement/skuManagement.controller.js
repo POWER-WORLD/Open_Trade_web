@@ -4,11 +4,10 @@ export class SkuManagementController {
   }
 
   getRows = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.skuManagementService.getRows({
-      shopId,
+      shop_id,
       filters: {
         search: req.query.search,
         status: req.query.status
@@ -19,13 +18,13 @@ export class SkuManagementController {
   };
 
   upsertByProductId = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.skuManagementService.upsertByProductId({
-      shopId,
-      sellerId,
-      productId: req.params.productId,
+      shop_id,
+      seller_id,
+      product_id: req.params.product_id,
       payload: req.body
     });
 

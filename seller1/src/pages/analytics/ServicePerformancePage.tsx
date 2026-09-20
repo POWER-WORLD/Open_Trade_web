@@ -1,14 +1,16 @@
-import React, { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
 import { formatCurrency } from '@/utils/formatters';
-import { getBestsellersData } from '@/utils/analyticsMockData';
+import { useAuth } from '@/contexts/AuthContext';
+import { getServices } from '@/services/serviceService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { 
   Briefcase, Calendar, TrendingUp, Star, Users, Award, 
-  Clock, ArrowRight, ClipboardCheck
+  ArrowRight, ClipboardCheck, RefreshCw, Plus
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -19,12 +21,61 @@ const COLORS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
 
 const ServicePerformancePage: React.FC = () => {
   const navigate = useNavigate();
-  const services = useMemo(() => getBestsellersData(true), []);
+  const { token } = useAuth() as any;
+  const [loading, setLoading] = useState(false);
+  const [serviceList, setServiceList] = useState<any[]>([]);
+
+  const fetchServices = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const res = await getServices({ token });
+      const raw = Array.isArray(res?.services)
+        ? res.services
+        : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+        ? res
+        : [];
+      setServiceList(raw);
+    } catch (err) {
+      console.error('Failed to load services for performance page:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    fetchServices();
+  }, [fetchServices]);
+
+  const services = useMemo(() => {
+    return serviceList.map((s: any, idx: number) => {
+      const id = String(s.service_id || s._id || s.id || `srv_${idx + 1}`);
+      const name = String(s.service_name || s.name || s.title || 'Service Offering');
+      const cat = String(s.service_category_id || s.category || 'General Service');
+      const price = Number(s.service_price || s.price || s.basePrice || 0);
+      const bookingsCount = Number(s.bookingsCount || s.totalBookings || 0);
+      const totalRev = Number(s.totalRevenue || bookingsCount * price);
+      const rating = Number(s.ratings || s.rating || 5);
+
+      return {
+        id,
+        name,
+        sku: String(s.serviceCode || s.code || id.toUpperCase()),
+        category: cat,
+        price,
+        quantitySold: bookingsCount,
+        totalRevenue: totalRev,
+        rating
+      };
+    });
+  }, [serviceList]);
 
   const stats = useMemo(() => {
     const totalBillings = services.reduce((sum, s) => sum + s.totalRevenue, 0);
     const totalBookings = services.reduce((sum, s) => sum + s.quantitySold, 0);
-    const avgRating = services.reduce((sum, s) => sum + s.rating, 0) / services.length;
+    const avgRating = services.length > 0 ? services.reduce((sum, s) => sum + s.rating, 0) / services.length : 0;
 
     return {
       totalBillings,
@@ -36,8 +87,8 @@ const ServicePerformancePage: React.FC = () => {
 
   // Aggregate category data
   const categoryChartData = useMemo(() => {
-    const map: Record<string, { name: string, bookings: number, billings: number }> = {};
-    services.forEach(s => {
+    const map: Record<string, { name: string; bookings: number; billings: number }> = {};
+    services.forEach((s) => {
       if (!map[s.category]) {
         map[s.category] = { name: s.category, bookings: 0, billings: 0 };
       }
@@ -65,7 +116,7 @@ const ServicePerformancePage: React.FC = () => {
     },
     { 
       key: 'rating', 
-      label: 'CSAT Rating',
+      label: 'CSAT Rating', 
       render: (row: any) => (
         <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
           {row.rating}
@@ -82,6 +133,25 @@ const ServicePerformancePage: React.FC = () => {
         subtitle="Track service contracts, schedule bookings velocity, check category distributions, and monitor customer reviews ratings."
         badgeText="Services Operations Hub"
         badgeIcon={<Briefcase className="h-3.5 w-3.5" />}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={fetchServices}
+              variant="outline"
+              disabled={loading}
+              className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Link to="/seller/servicemanagement/addservice">
+              <Button className="cursor-pointer bg-slate-950 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1.5">
+                <Plus className="w-4 h-4" />
+                Add Service
+              </Button>
+            </Link>
+          </div>
+        }
       />
 
       {/* KPI Cards */}
@@ -98,125 +168,146 @@ const ServicePerformancePage: React.FC = () => {
           value={stats.totalBookings.toLocaleString()}
           icon={Calendar}
           colorClass="bg-gradient-to-br from-emerald-50/50 to-emerald-100/50 border-emerald-200/60"
-          helper="Total schedules completed"
+          helper="Completed appointments and tasks"
         />
         <MetricCard
-          label="Active Service Packages"
+          label="Active Services"
           value={stats.activeServicesCount}
           icon={Briefcase}
           colorClass="bg-gradient-to-br from-blue-50/50 to-blue-100/50 border-blue-200/60"
-          helper="Offerings live in service book"
+          helper="Published packages in storefront"
         />
         <MetricCard
-          label="Average Client Rating"
-          value={`${stats.avgRating} / 5.0`}
+          label="Avg Rating (CSAT)"
+          value={stats.avgRating > 0 ? `${stats.avgRating} / 5.0` : 'N/A'}
           icon={Star}
           colorClass="bg-gradient-to-br from-amber-50/50 to-amber-100/50 border-amber-200/60"
-          helper="Client feedback average"
+          helper="Client feedback satisfaction score"
         />
       </div>
 
-      {/* Sub-menu Direct Links */}
+      {/* Sub-routes Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div 
           onClick={() => navigate('/seller/analytics/services/completion')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
+          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
-            <div className="p-2.5 w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition duration-300">
+            <div className="p-2 w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition duration-300">
               <ClipboardCheck className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm mt-3">Job Completion Rates</h3>
-            <p className="text-xs text-slate-500">Track on-time arrivals, completions, and scheduling conflicts.</p>
+            <h3 className="font-bold text-slate-800 text-sm mt-3">Completion & Cancellation</h3>
+            <p className="text-xs text-slate-500">Track fulfillment velocity and reason breakdowns.</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-indigo-600 transition group-hover:translate-x-1" />
+          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-600 transition group-hover:translate-x-1" />
         </div>
 
         <div 
           onClick={() => navigate('/seller/analytics/services/retention')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
+          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
-            <div className="p-2.5 w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition duration-300">
+            <div className="p-2 w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition duration-300">
               <Users className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-slate-800 text-sm mt-3">Client Retention Cohorts</h3>
-            <p className="text-xs text-slate-500">Analyze repeat customer return ratios and client lifetime value.</p>
+            <p className="text-xs text-slate-500">Measure client loyalty, re-bookings, and customer lifetime spend.</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-600 transition group-hover:translate-x-1" />
+          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-indigo-600 transition group-hover:translate-x-1" />
         </div>
       </div>
 
-      {/* Charts section */}
+      {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Billings by Service Area</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Invoice earnings collected grouped by service sectors.</p>
+            <CardTitle>Billings Distribution by Category</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Total revenue collected grouped by service sectors.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryChartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `$${v}`} />
-                <Tooltip formatter={(value: any) => [formatCurrency(value), 'Billings']} />
-                <Bar dataKey="billings" fill="#6366f1" radius={[6, 6, 0, 0]}>
-                  {categoryChartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            {categoryChartData.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                <Briefcase className="w-8 h-8 mb-2 stroke-1" />
+                No service billing records found.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={categoryChartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${v}`} />
+                  <Tooltip formatter={(value: any) => [formatCurrency(Number(value)), 'Billings']} />
+                  <Bar dataKey="billings" fill="#6366f1" radius={[6, 6, 0, 0]}>
+                    {categoryChartData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Bookings Count by Category</CardTitle>
-            <p className="text-xs text-slate-500 mt-1">Total scheduled slots grouped by service categories.</p>
+            <CardTitle>Bookings by Category</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Volume of fulfilled service appointments grouped by category.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={categoryChartData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={80}
-                  paddingAngle={3}
-                  dataKey="bookings"
-                >
-                  {categoryChartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value: any) => [`${value} bookings`, 'Bookings']} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+            {categoryChartData.length === 0 || categoryChartData.every((c) => c.bookings === 0) ? (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                <Calendar className="w-8 h-8 mb-2 stroke-1" />
+                No bookings recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryChartData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={80}
+                    paddingAngle={3}
+                    dataKey="bookings"
+                  >
+                    {categoryChartData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value: any) => [`${value} bookings`, 'Bookings']} />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Services Table */}
+      {/* Services Summary Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Catalog Performance Log</CardTitle>
-          <p className="text-xs text-slate-500 mt-1">Detailed analysis of booking volumes, listing pricing, and user ratings for all services.</p>
+          <CardTitle>Service Performance Directory</CardTitle>
+          <p className="text-xs text-slate-500 mt-1">Comprehensive breakdown of active service offerings, pricing, and ratings.</p>
         </CardHeader>
         <CardContent>
-          <DataTable
-            columns={columns}
-            data={services}
-            pagination={{
-              page: 1,
-              limit: 5,
-              total: services.length
-            }}
-            onPageChange={() => {}}
-          />
+          {services.length === 0 ? (
+            <div className="py-12 text-center text-slate-400 text-sm">
+              <Briefcase className="w-8 h-8 mx-auto mb-2 stroke-1" />
+              No service offerings found.
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={services}
+              pagination={{
+                page: 1,
+                limit: 5,
+                total: services.length
+              }}
+              onPageChange={() => {}}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

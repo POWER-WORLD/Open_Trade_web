@@ -167,7 +167,7 @@ export const DynamicCategoryForm: React.FC<DynamicCategoryFormProps> = ({
     defaultValues,
   });
 
-  const { images, handleImagesChange, getImagePayload } = useProductImages(editPayload?.images);
+  const { images, handleImagesChange, getImagePayload } = useProductImages(editPayload?.product_images || editPayload?.images, 'product_images');
 
   // Fill in values if editPayload is provided (edit mode)
   useEffect(() => {
@@ -178,8 +178,10 @@ export const DynamicCategoryForm: React.FC<DynamicCategoryFormProps> = ({
           dataToReset[key] = editPayload[key];
         }
       });
-      if (editPayload.productName) dataToReset.productName = editPayload.productName;
-      if (editPayload.description) dataToReset.description = editPayload.description;
+      const resolvedName = editPayload.product_name || editPayload.productName;
+      const resolvedDesc = editPayload.product_description || editPayload.description;
+      if (resolvedName) dataToReset.productName = resolvedName;
+      if (resolvedDesc) dataToReset.description = resolvedDesc;
       if (editPayload.productType) dataToReset.productType = editPayload.productType;
 
       reset(dataToReset);
@@ -210,7 +212,11 @@ export const DynamicCategoryForm: React.FC<DynamicCategoryFormProps> = ({
       const payload = {
         sellerType,
         sellerSubType,
+        product_category_id: sellerType,
+        product_subcategory_id: sellerSubType,
         productType: selectedProductType,
+        product_name: data.productName,
+        product_description: data.description,
         ...data,
         ...getImagePayload(),
       };

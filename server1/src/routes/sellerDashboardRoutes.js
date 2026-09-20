@@ -31,18 +31,20 @@ const resolveSellerIdentifiers = async (auth = {}) => {
   const shops = await SellerShop.find(
     {
       $or: [
+        { seller_id: { $in: baseIdentifiers } },
         { sellerId: { $in: baseIdentifiers } },
+        { shop_id: { $in: baseIdentifiers } },
         { shopId: { $in: baseIdentifiers } }
       ]
     },
-    { sellerId: 1, shopId: 1 }
+    { seller_id: 1, sellerId: 1, shop_id: 1, shopId: 1 }
   )
     .lean()
     .exec();
 
   const expandedIdentifiers = [
     ...baseIdentifiers,
-    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId])
+    ...shops.flatMap((shop) => [shop?.seller_id, shop?.sellerId, shop?.shop_id, shop?.shopId])
   ];
 
   return normalizeIdentifiers(expandedIdentifiers);
@@ -57,13 +59,15 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     // 1. Fetch shop profile info to identify commercial type (goods/services/hybrid)
     const shop = await SellerShop.findOne({
       $or: [
+        { seller_id: sellerId },
         { sellerId },
+        { shop_id: req.auth.shop_id },
         { shopId: req.auth.shop_id }
       ]
     }).lean().exec();
 
-    const shopId = shop ? shop.shopId : null;
-    const spaceType = shop ? shop.spaceType : 'goods';
+    const shopId = shop ? (shop.shop_id || shop.shopId) : null;
+    const spaceType = shop ? (shop.space_type || shop.spaceType || 'goods') : 'goods';
 
     // 2. Prepare parallel queries
     const queries = [];
@@ -72,8 +76,8 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     let productsPromise = Promise.resolve({ total: 0, active: 0, inactive: 0 });
     if (shopId && (spaceType === 'goods' || spaceType === 'hybrid_seller')) {
       productsPromise = Promise.all([
-        Product.countDocuments({ shopId }),
-        Product.countDocuments({ shopId, status: 'active' })
+        Product.countDocuments({ $or: [{ shop_id: shopId }, { shopId }] }),
+        Product.countDocuments({ $or: [{ shop_id: shopId }, { shopId }], $or: [{ product_status: 'active' }, { status: 'active' }] })
       ]).then(([total, active]) => ({
         total,
         active,
@@ -231,9 +235,9 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     const availableBalance = Math.max(0, totalEarnings - totalDebits);
 
     // 4. Send combined dashboard payload
-    const resolvedShopName = shop ? (shop.shop_name || shop.spaceName) : 'My Shop';
-    const resolvedShopId = shop ? (shop.shop_id || shop.shopId) : null;
-    const resolvedSellerId = req.user?.seller_id || req.user?.userId || sellerId;
+    const resolvedShopName = shop ? (shop.shop_name || 'My Shop') : 'My Shop';
+    const resolvedShopId = shop ? shop.shop_id : null;
+    const resolvedSellerId = req.auth?.seller_id || req.auth?.user_id || sellerId;
 
     res.json({
       status: 'success',

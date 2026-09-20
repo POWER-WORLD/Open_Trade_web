@@ -35,29 +35,26 @@ const normalizeInventory = (payload = {}, existing = {}) => {
   const minOrderQty = clampNumber(payload.minOrderQty ?? existing.minOrderQty, 1, 1);
   const maxOrderQty = clampNumber(payload.maxOrderQty ?? existing.maxOrderQty, 0, 0);
   const available = clampNumber(
-    payload.inventory_available_quantity ?? payload.availableStock ?? existing.inventory_available_quantity ?? existing.availableStock,
+    payload.inventory_available_quantity ?? existing.inventory_available_quantity,
     0,
     0
   );
   const reserved = clampNumber(
-    payload.inventory_reserved_quantity ?? payload.reservedStock ?? existing.inventory_reserved_quantity ?? existing.reservedStock,
+    payload.inventory_reserved_quantity ?? existing.inventory_reserved_quantity,
     0,
     0
   );
   const reorder = clampNumber(
-    payload.inventory_reorder_level ?? payload.reorderLevel ?? existing.inventory_reorder_level ?? existing.reorderLevel,
+    payload.inventory_reorder_level ?? existing.inventory_reorder_level,
     0,
     0
   );
 
   return {
     inventory_available_quantity: available,
-    availableStock: available,
     inventory_reserved_quantity: reserved,
-    reservedStock: reserved,
     incomingStock: clampNumber(payload.incomingStock ?? existing.incomingStock, 0, 0),
     inventory_reorder_level: reorder,
-    reorderLevel: reorder,
     safetyStock: clampNumber(payload.safetyStock ?? existing.safetyStock, 0, 0),
     allowBackorder: typeof payload.allowBackorder === 'boolean'
       ? payload.allowBackorder
@@ -72,7 +69,7 @@ const deriveStatus = ({ explicitStatus, inventory }) => {
     return explicitStatus;
   }
 
-  if (inventory.availableStock <= 0) {
+  if (inventory.inventory_available_quantity <= 0) {
     return 'out_of_stock';
   }
 
@@ -82,16 +79,17 @@ const deriveStatus = ({ explicitStatus, inventory }) => {
 const buildRow = (product, record) => {
   const pricing = record?.pricing || {};
   const inventory = record?.inventory || {};
+  const normalizedInventory = normalizeInventory(inventory);
 
   return {
-    productId: product.product_id,
-    productName: product.productName,
-    productStatus: product.status,
-    productImages: Array.isArray(product.images) ? product.images : [],
-    productUpdatedAt: product.updatedAt,
+    product_id: product.product_id,
+    product_name: product.product_name || '',
+    product_status: product.product_status || 'active',
+    product_images: Array.isArray(product.product_images) ? product.product_images : [],
+    product_updated_at: product.updatedAt,
     pricing: normalizePricing(pricing),
-    inventory: normalizeInventory(inventory),
-    status: record?.status || (toNumber(inventory.availableStock, 0) <= 0 ? 'out_of_stock' : 'inactive'),
+    inventory: normalizedInventory,
+    status: record?.status || (toNumber(normalizedInventory.inventory_available_quantity, 0) <= 0 ? 'out_of_stock' : 'inactive'),
     updatedBy: record?.updatedBy || '',
     updatedAt: record?.updatedAt || product.updatedAt,
     createdAt: record?.createdAt || product.createdAt
@@ -107,27 +105,34 @@ export class PriceInventoryManagementService {
     const search = String(filters.search || '').trim();
     const statusFilter = String(filters.status || '').trim();
 
-    const productQuery = { shopId };
+    const productQuery = { shop_id: shopId };
     if (search) {
       const escaped = escapeRegex(search);
-      productQuery.$or = [
-        { product_id: { $regex: escaped, $options: 'i' } },
-        { productName: { $regex: escaped, $options: 'i' } }
+      productQuery.$and = [
+        {
+          $or: [
+            { product_id: { $regex: escaped, $options: 'i' } },
+            { product_name: { $regex: escaped, $options: 'i' } }
+          ]
+        }
       ];
     }
 
     const products = await Product.find(productQuery)
-      .select('product_id productName status images updatedAt createdAt')
+      .select('product_id product_name product_status product_images updatedAt createdAt')
       .sort({ updatedAt: -1 })
       .lean();
 
     const productIds = products.map((item) => item.product_id).filter(Boolean);
 
     const records = productIds.length > 0
-      ? await PriceInventoryManagement.find({ shopId, productId: { $in: productIds } }).lean()
+      ? await PriceInventoryManagement.find({
+          shop_id: shopId,
+          product_id: { $in: productIds }
+        }).lean()
       : [];
 
-    const recordMap = new Map(records.map((item) => [item.productId, item]));
+    const recordMap = new Map(records.map((item) => [item.product_id, item]));
 
     let rows = products.map((product) => buildRow(product, recordMap.get(product.product_id)));
 
@@ -151,14 +156,17 @@ export class PriceInventoryManagementService {
       throw new AppError(400, 'productId is required');
     }
 
-    const product = await Product.findOne({ shopId, product_id: normalizedProductId }).lean();
+    const product = await Product.findOne({
+      shop_id: shopId,
+      product_id: normalizedProductId
+    }).lean();
     if (!product) {
       throw new AppError(404, 'Product not found for this shop');
     }
 
     const existingRecord = await PriceInventoryManagement.findOne({
-      shopId,
-      productId: normalizedProductId
+      shop_id: shopId,
+      product_id: normalizedProductId
     }).lean();
 
     const pricing = normalizePricing(payload.pricing, existingRecord?.pricing);
@@ -166,9 +174,14 @@ export class PriceInventoryManagementService {
     const status = deriveStatus({ explicitStatus: payload.status, inventory });
 
     const updatedRecord = await PriceInventoryManagement.findOneAndUpdate(
-      { shopId, productId: normalizedProductId },
+      {
+        shop_id: shopId,
+        product_id: normalizedProductId
+      },
       {
         $set: {
+          shop_id: shopId,
+          product_id: normalizedProductId,
           pricing,
           inventory,
           status,

@@ -1,14 +1,16 @@
-import React, { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
 import { formatCurrency } from '@/utils/formatters';
-import { getBestsellersData } from '@/utils/analyticsMockData';
+import { useAuth } from '@/contexts/AuthContext';
+import { getProducts } from '@/services/productService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { 
-  Package, ShoppingCart, AlertTriangle, TrendingUp, BarChart3, 
-  ArrowRight, Award, Compass, RefreshCw
+  Package, ShoppingCart, AlertTriangle, TrendingUp,
+  ArrowRight, Award, Compass, RefreshCw, Plus
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -19,13 +21,63 @@ const COLORS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
 
 const ProductPerformancePage: React.FC = () => {
   const navigate = useNavigate();
-  const products = useMemo(() => getBestsellersData(false), []);
+  const { token } = useAuth() as any;
+  const [loading, setLoading] = useState(false);
+  const [productList, setProductList] = useState<any[]>([]);
+
+  const fetchCatalogProducts = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const res = await getProducts({ token });
+      const rawProducts = Array.isArray(res?.products)
+        ? res.products
+        : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+        ? res
+        : [];
+      setProductList(rawProducts);
+    } catch (err) {
+      console.error('Failed to load products for performance page:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    fetchCatalogProducts();
+  }, [fetchCatalogProducts]);
+
+  const products = useMemo(() => {
+    return productList.map((p: any, idx: number) => {
+      const id = String(p.product_id || p._id || p.id || `prd_${idx + 1}`);
+      const name = String(p.product_name || p.name || p.title || 'Product Item');
+      const cat = String(p.product_category_id || p.category || p.attributes?.category || 'General');
+      const price = Number(p.price || p.sellingPrice || p.attributes?.price || p.pricing?.salePrice || 0);
+      const stock = Number(p.stockQuantity || p.attributes?.stockQuantity || p.inventory?.inventory_available_quantity || 0);
+      const qtySold = Number(p.quantitySold || p.salesCount || 0);
+      const totalRev = Number(p.totalRevenue || qtySold * price);
+      const stockStatus = stock <= 0 ? 'Out of Stock' : stock < 10 ? 'Low Stock' : 'In Stock';
+
+      return {
+        id,
+        name,
+        sku: String(p.sku || p.attributes?.sku || id.toUpperCase()),
+        category: cat,
+        price,
+        quantitySold: qtySold,
+        totalRevenue: totalRev,
+        stockStatus
+      };
+    });
+  }, [productList]);
 
   const stats = useMemo(() => {
     const totalRev = products.reduce((sum, p) => sum + p.totalRevenue, 0);
     const totalSold = products.reduce((sum, p) => sum + p.quantitySold, 0);
-    const lowStock = products.filter(p => p.stockStatus === 'Low Stock').length;
-    const outOfStock = products.filter(p => p.stockStatus === 'Out of Stock').length;
+    const lowStock = products.filter((p) => p.stockStatus === 'Low Stock').length;
+    const outOfStock = products.filter((p) => p.stockStatus === 'Out of Stock').length;
 
     return {
       totalRev,
@@ -37,8 +89,8 @@ const ProductPerformancePage: React.FC = () => {
 
   // Aggregate category data for charts
   const categoryChartData = useMemo(() => {
-    const map: Record<string, { name: string, sales: number, revenue: number }> = {};
-    products.forEach(p => {
+    const map: Record<string, { name: string; sales: number; revenue: number }> = {};
+    products.forEach((p) => {
       if (!map[p.category]) {
         map[p.category] = { name: p.category, sales: 0, revenue: 0 };
       }
@@ -66,7 +118,7 @@ const ProductPerformancePage: React.FC = () => {
     },
     { 
       key: 'stockStatus', 
-      label: 'Status',
+      label: 'Status', 
       render: (row: any) => {
         let badgeStyle = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
         if (row.stockStatus === 'Low Stock') badgeStyle = 'bg-amber-50 text-amber-700 border border-amber-200';
@@ -83,6 +135,25 @@ const ProductPerformancePage: React.FC = () => {
         subtitle="Review physical inventory movement, monitor SKU health and catalog trends, and drill down into checkout conversion levels."
         badgeText="Catalog Analytics"
         badgeIcon={<Package className="h-3.5 w-3.5" />}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={fetchCatalogProducts}
+              variant="outline"
+              disabled={loading}
+              className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Link to="/seller/productmanagement/addproduct">
+              <Button className="cursor-pointer bg-slate-950 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1.5">
+                <Plus className="w-4 h-4" />
+                Add Product
+              </Button>
+            </Link>
+          </div>
+        }
       />
 
       {/* KPI Cards */}
@@ -170,19 +241,26 @@ const ProductPerformancePage: React.FC = () => {
             <p className="text-xs text-slate-500 mt-1">Total revenue collected grouped by shop divisions.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryChartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `$${v}`} />
-                <Tooltip formatter={(value: any) => [formatCurrency(value), 'Revenue']} />
-                <Bar dataKey="revenue" fill="#6366f1" radius={[6, 6, 0, 0]}>
-                  {categoryChartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            {categoryChartData.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                <Package className="w-8 h-8 mb-2 stroke-1" />
+                No sales or catalog categories recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={categoryChartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${v}`} />
+                  <Tooltip formatter={(value: any) => [formatCurrency(Number(value)), 'Revenue']} />
+                  <Bar dataKey="revenue" fill="#6366f1" radius={[6, 6, 0, 0]}>
+                    {categoryChartData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
@@ -192,25 +270,32 @@ const ProductPerformancePage: React.FC = () => {
             <p className="text-xs text-slate-500 mt-1">Quantity of items purchased grouped by category.</p>
           </CardHeader>
           <CardContent className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={categoryChartData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={80}
-                  paddingAngle={3}
-                  dataKey="sales"
-                >
-                  {categoryChartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value: any) => [`${value} units`, 'Quantity Sold']} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+            {categoryChartData.length === 0 || categoryChartData.every((c) => c.sales === 0) ? (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                <ShoppingCart className="w-8 h-8 mb-2 stroke-1" />
+                No units sold yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryChartData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={80}
+                    paddingAngle={3}
+                    dataKey="sales"
+                  >
+                    {categoryChartData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value: any) => [`${value} units`, 'Quantity Sold']} />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -219,19 +304,26 @@ const ProductPerformancePage: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle>Catalog Performance Log</CardTitle>
-          <p className="text-xs text-slate-500 mt-1">Comprehensive breakdown of sales stats, stock levels, and ratings for all products.</p>
+          <p className="text-xs text-slate-500 mt-1">Comprehensive breakdown of sales stats and stock levels for all products.</p>
         </CardHeader>
         <CardContent>
-          <DataTable
-            columns={columns}
-            data={products}
-            pagination={{
-              page: 1,
-              limit: 5,
-              total: products.length
-            }}
-            onPageChange={() => {}}
-          />
+          {products.length === 0 ? (
+            <div className="py-12 text-center text-slate-400 text-sm">
+              <Package className="w-8 h-8 mx-auto mb-2 stroke-1" />
+              No products found in catalog.
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={products}
+              pagination={{
+                page: 1,
+                limit: 5,
+                total: products.length
+              }}
+              onPageChange={() => {}}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

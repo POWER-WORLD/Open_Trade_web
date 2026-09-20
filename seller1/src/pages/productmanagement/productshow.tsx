@@ -35,11 +35,13 @@ const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onMan
   const productIdentifier = product.product_id || product._id;
   const imageList = getImageList(product);
   const details = buildAtoZDetails(product, {
-    excludeKeys: ['images', 'imageUrls', '__v']
+    excludeKeys: ['images', 'imageUrls', 'product_images', '__v']
   });
   const priceSnapshot = findFirstValue(product, [
     'pricing.salePrice',
     'pricing.listPrice',
+    'product_price',
+    'product_discount_price',
     'salePrice',
     'listPrice',
     'sellingPrice',
@@ -50,12 +52,20 @@ const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onMan
     'annualPlanPrice'
   ]);
   const inventorySnapshot = findFirstValue(product, [
+    'inventory.inventory_available_quantity',
     'inventory.availableStock',
+    'product_stock_quantity',
     'availableStock',
     'stockQuantity',
     'stock',
     'quantity'
   ]);
+
+  const productName = product.product_name || product.productName;
+  const productStatus = product.product_status || product.status;
+  const productCategory = product.product_category_id || product.category;
+  const productSubcategory = product.product_subcategory_id || product.subcategory;
+  const productDescription = product.product_description || product.description;
 
   return (
     <Card className="hover:shadow-lg transition-all duration-300 border-l-4 border-l-emerald-500">
@@ -65,20 +75,20 @@ const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onMan
             <div className="flex items-start justify-between gap-3 mb-3">
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg font-semibold text-gray-900 break-words line-clamp-2">
-                  {product.productName}
+                  {productName}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-2">
-                  <StatusBadge status={product.status} className="" />
+                  <StatusBadge status={productStatus} className="" />
                   <span className="flex items-center gap-1 text-xs text-gray-500">
                     <Tag className="w-3 h-3" />
-                    {product.category || 'Uncategorized'}
+                    {productCategory || 'Uncategorized'}
                   </span>
                 </div>
               </div>
             </div>
 
             <p className="text-sm text-gray-600 break-words line-clamp-2 mb-3">
-              {product.description || 'No description provided'}
+              {productDescription || 'No description provided'}
             </p>
 
             <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -93,15 +103,15 @@ const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onMan
             </div>
 
             <div className="flex flex-wrap gap-2 mb-4">
-              {product.category && (
+              {productCategory && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">
                   <Package className="w-3 h-3" />
-                  {product.category}
+                  {productCategory}
                 </span>
               )}
-              {product.subcategory && (
+              {productSubcategory && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-violet-50 text-violet-700 text-xs font-medium">
-                  {product.subcategory}
+                  {productSubcategory}
                 </span>
               )}
             </div>
@@ -234,7 +244,7 @@ const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onMan
             <div className="pt-2 mt-auto">
               <FormSelectAny
                 label="Change Status"
-                value={product.status}
+                value={product.product_status || product.status}
                 onChange={(event: any) => onChangeStatus(productIdentifier, event.target.value)}
                 options={[
                   { value: 'active', label: 'Active' },
@@ -263,11 +273,11 @@ const ProductShowPage: FC = () => {
 
     setLoading(true);
     try {
-      const shopId = (currentUser as any)?.shop_id || (currentUser as any)?.shopId;
+      const shop_id = (currentUser as any)?.shop_id;
       const response = await getProducts({
         token,
-        searchParams: shopId ? { shopId } : {}
-      } as any);
+        searchParams: shop_id ? { shop_id } : {}
+      });
       setProducts(response.products || []);
     } catch (error: any) {
       toast.error(error?.message || 'Failed to load products');
@@ -278,7 +288,7 @@ const ProductShowPage: FC = () => {
 
   useEffect(() => {
     loadProducts();
-  }, [token, (currentUser as any)?.shop_id, (currentUser as any)?.shopId]);
+  }, [token, (currentUser as any)?.shop_id]);
 
   const onDeleteProduct = async (productId: string) => {
     if (!token) return;
@@ -287,7 +297,7 @@ const ProductShowPage: FC = () => {
     if (!confirmed) return;
 
     try {
-      await deleteProduct({ token, productId } as any);
+      await deleteProduct({ token, product_id: productId });
       setProducts((previous) => previous.filter((item: any) => (item.product_id || item._id) !== productId));
       toast.success('Product deleted successfully');
     } catch (error: any) {
@@ -299,7 +309,7 @@ const ProductShowPage: FC = () => {
     if (!token) return;
 
     try {
-      const response = await changeProductStatus({ token, productId, status } as any);
+      const response = await changeProductStatus({ token, product_id: productId, product_status: status });
       setProducts((previous) =>
         previous.map((item: any) => ((item.product_id || item._id) === productId ? response.product : item))
       );
@@ -327,9 +337,9 @@ const ProductShowPage: FC = () => {
     }
 
     const queryParams = new URLSearchParams();
-    queryParams.set('productId', productIdentifier);
+    queryParams.set('product_id', productIdentifier);
     if (alternateProductId && alternateProductId !== productIdentifier) {
-      queryParams.set('altProductId', alternateProductId);
+      queryParams.set('alt_product_id', alternateProductId);
     }
 
     navigate(`/seller/inventory?${queryParams.toString()}`, {
@@ -337,7 +347,7 @@ const ProductShowPage: FC = () => {
         highlightProductId: productIdentifier,
         highlightProductAltId: alternateProductId || undefined,
         highlightProductIds: [productIdentifier, alternateProductId].filter(Boolean),
-        highlightProductName: product?.productName || ''
+        highlightProductName: product?.product_name || product?.productName || ''
       }
     });
   };
@@ -353,9 +363,9 @@ const ProductShowPage: FC = () => {
     }
 
     const queryParams = new URLSearchParams();
-    queryParams.set('productId', productIdentifier);
+    queryParams.set('product_id', productIdentifier);
     if (alternateProductId && alternateProductId !== productIdentifier) {
-      queryParams.set('altProductId', alternateProductId);
+      queryParams.set('alt_product_id', alternateProductId);
     }
 
     navigate(`/seller/inventory/sku?${queryParams.toString()}`, {
@@ -363,13 +373,13 @@ const ProductShowPage: FC = () => {
         highlightProductId: productIdentifier,
         highlightProductAltId: alternateProductId || undefined,
         highlightProductIds: [productIdentifier, alternateProductId].filter(Boolean),
-        highlightProductName: product?.productName || ''
+        highlightProductName: product?.product_name || product?.productName || ''
       }
     });
   };
 
-  const activeCount = products.filter((item: any) => item.status === 'active').length;
-  const inactiveCount = products.filter((item: any) => item.status === 'inactive').length;
+  const activeCount = products.filter((item: any) => (item.product_status || item.status) === 'active').length;
+  const inactiveCount = products.filter((item: any) => (item.product_status || item.status) === 'inactive').length;
 
   return (
     <div className="p-6 space-y-6">

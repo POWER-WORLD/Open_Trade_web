@@ -5,27 +5,24 @@ import DataTable from '@/components/common/DataTable';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  FileText, Download, Calendar, Play, FileSpreadsheet, CheckCircle2 
+  FileText, Download, Calendar, Play, FileSpreadsheet, CheckCircle2, RefreshCw
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
-
-// Fetch lists of mock data for reports
-import { 
-  getRevenueData, 
-  getBestsellersData, 
-  getLoyalClients, 
-  getRestockPlanner 
-} from '@/utils/analyticsMockData';
+import { dashboardService } from '@/services/dashboardService';
+import { getProducts } from '@/services/productService';
+import { getServices } from '@/services/serviceService';
+import { bookingService } from '@/services/bookingService';
+import { formatCurrency, formatDateTime } from '@/utils/formatters';
 
 type ReportType = 'sales' | 'inventory' | 'services' | 'retention';
 type DateRange = '7d' | '30d' | '90d' | 'custom';
 type ExportFormat = 'csv' | 'xlsx' | 'pdf';
 
 const ReportsPage: React.FC = () => {
-  const { currentUser } = useAuth();
+  const { token, currentUser } = useAuth() as any;
   const isServices = currentUser?.spaceType === 'services';
 
   const [reportType, setReportType] = useState<ReportType>('sales');
@@ -33,87 +30,87 @@ const ReportsPage: React.FC = () => {
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
   const [format, setFormat] = useState<ExportFormat>('csv');
+  const [reportData, setReportData] = useState<any[]>([]);
   const [generated, setGenerated] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
 
-  // Generate data based on report configuration
-  const reportData = useMemo(() => {
-    if (!generated) return [];
-
-    if (reportType === 'sales') {
-      const rev = getRevenueData(dateRange, dateFrom, dateTo);
-      return rev.map((item, idx) => ({
-        'Date': item.date,
-        'Revenue ($)': item.revenue,
-        'Transactions': isServices ? item.bookings : item.orders,
-        'Avg Value ($)': item.averageValue,
-        'Payment Method': idx % 3 === 0 ? 'Credit Card' : idx % 3 === 1 ? 'PayPal' : 'Bank Transfer',
-        'Fulfillment Status': 'Completed'
-      }));
-    }
-
-    if (reportType === 'inventory') {
-      const planner = getRestockPlanner();
-      const best = getBestsellersData(false);
-      return best.map((item, idx) => {
-        const matchingPlanner = planner.find(p => p.name === item.name);
-        return {
-          'Product Name': item.name,
-          'SKU': item.sku,
-          'Category': item.category,
-          'Price ($)': item.price,
-          'Current Stock': matchingPlanner ? matchingPlanner.currentStock : item.stockStatus === 'Out of Stock' ? 0 : 45,
-          'Units Sold': item.quantitySold,
-          'Total Earnings ($)': item.totalRevenue,
-          'Rating': item.rating,
-          'Stock Status': item.stockStatus
-        };
-      });
-    }
-
-    if (reportType === 'services') {
-      const best = getBestsellersData(true);
-      return best.map((item, idx) => ({
-        'Service Name': item.name,
-        'SKU/Service Code': item.sku,
-        'Category': item.category,
-        'Unit Booking Cost ($)': item.price,
-        'Bookings Count': item.quantitySold,
-        'Total Billings ($)': item.totalRevenue,
-        'Customer Satisfaction': item.rating,
-        'Availability Status': item.stockStatus === 'Out of Stock' ? 'Unavailable' : 'Available'
-      }));
-    }
-
-    if (reportType === 'retention') {
-      const loyal = getLoyalClients();
-      return loyal.map(item => ({
-        'Client Name': item.name,
-        'Email Address': item.email,
-        'Phone Number': item.phone,
-        'Total Bookings': item.totalBookings,
-        'Total Spent ($)': item.totalSpent,
-        'Last Active Date': item.lastBookingDate,
-        'Retention Score (%)': item.retentionScore
-      }));
-    }
-
-    return [];
-  }, [generated, reportType, dateRange, dateFrom, dateTo, isServices]);
-
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
+    if (!token) return;
     setLoading(true);
     setGenerated(false);
-    setTimeout(() => {
+
+    try {
+      let rows: any[] = [];
+
+      if (reportType === 'sales') {
+        const res = await dashboardService.getDashboardStats({ token }).catch(() => null);
+        const txns = res?.data?.financials?.recentTransactions || [];
+        rows = txns.map((t: any, idx: number) => ({
+          'Transaction ID': t.transaction_id || `TXN-${idx + 1}`,
+          'Date': t.created_at ? formatDateTime(t.created_at) : '—',
+          'Amount': formatCurrency(t.amount || 0),
+          'Type': t.type || 'order_earnings',
+          'Reference ID': t.reference_id || '—',
+          'Payment Gateway': t.payment_method || 'Internal',
+          'Status': t.status || 'completed'
+        }));
+      } else if (reportType === 'inventory') {
+        const res = await getProducts({ token }).catch(() => null);
+        const products = Array.isArray(res?.products) ? res.products : Array.isArray(res?.data) ? res.data : [];
+        rows = products.map((p: any) => ({
+          'Product Name': p.product_name || p.name || 'Product',
+          'SKU': p.sku || p.attributes?.sku || p.product_id,
+          'Category': p.product_category_id || p.category || 'General',
+          'Price': formatCurrency(p.price || p.sellingPrice || 0),
+          'Available Stock': p.stockQuantity || p.attributes?.stockQuantity || 0,
+          'Status': p.product_status || p.status || 'active'
+        }));
+      } else if (reportType === 'services') {
+        const res = await getServices({ token }).catch(() => null);
+        const services = Array.isArray(res?.services) ? res.services : Array.isArray(res?.data) ? res.data : [];
+        rows = services.map((s: any) => ({
+          'Service Name': s.service_name || s.name || 'Service',
+          'Service Code': s.serviceCode || s.code || s.service_id,
+          'Category': s.service_category_id || s.category || 'General',
+          'Unit Price': formatCurrency(s.service_price || s.price || 0),
+          'Status': s.service_status || s.status || 'active'
+        }));
+      } else if (reportType === 'retention') {
+        const res = await bookingService.getBookings({ token, limit: 100 }).catch(() => null);
+        const bookings = Array.isArray(res?.data?.bookings)
+          ? res.data.bookings
+          : Array.isArray(res?.bookings)
+          ? res.bookings
+          : [];
+        rows = bookings.map((b: any, idx: number) => ({
+          'Booking ID': b.booking_id || b.bookingId || `BK-${idx + 1}`,
+          'Client Name': b.buyer_name || b.buyerName || 'Client',
+          'Contact Info': b.buyer_phone || b.buyerPhone || b.buyer_email || '—',
+          'Service': b.service_name || b.serviceName || 'Service',
+          'Amount': formatCurrency(b.price || b.total_amount || 0),
+          'Date': formatDateTime(b.booking_date || b.createdAt),
+          'Status': b.status || 'pending'
+        }));
+      }
+
+      setReportData(rows);
       setGenerated(true);
+      if (rows.length === 0) {
+        toast('No active records found for the selected report criteria.');
+      } else {
+        toast.success(`Generated ${rows.length} report records successfully.`);
+      }
+    } catch (err) {
+      console.error('Failed to generate report:', err);
+      toast.error('Failed to generate report data.');
+    } finally {
       setLoading(false);
-      toast.success('Report data generated successfully. Preview is available below.');
-    }, 800);
+    }
   };
 
   const handleDownload = () => {
     if (reportData.length === 0) {
-      toast.error('Please generate report data first.');
+      toast.error('No report records to export.');
       return;
     }
 
@@ -130,43 +127,37 @@ const ReportsPage: React.FC = () => {
       link.click();
       document.body.removeChild(link);
       toast.success('CSV Report Downloaded.');
-    } 
-    else if (format === 'xlsx') {
+    } else if (format === 'xlsx') {
       const worksheet = XLSX.utils.json_to_sheet(reportData);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Report Summary');
       XLSX.writeFile(workbook, `${reportTitle}.xlsx`);
       toast.success('Excel Report Downloaded.');
-    } 
-    else if (format === 'pdf') {
+    } else if (format === 'pdf') {
       const doc = new jsPDF();
       doc.setFont('Helvetica', 'bold');
-      doc.setFontSize(20);
+      doc.setFontSize(18);
       doc.setTextColor(30, 41, 59);
       doc.text(`${reportType.toUpperCase()} REPORT SUMMARY`, 14, 20);
-      
+
       doc.setFont('Helvetica', 'normal');
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Generated by: ${currentUser?.fullName || 'Seller Dashboard'}`, 14, 28);
-      doc.text(`Date Range: ${dateRange === 'custom' ? `${dateFrom} to ${dateTo}` : dateRange}`, 14, 34);
-      doc.text(`Exported On: ${new Date().toLocaleDateString()}`, 14, 40);
-      
-      doc.setDrawColor(226, 232, 240);
-      doc.line(14, 45, 196, 45);
+      doc.text(`Generated by: ${currentUser?.seller_full_name || currentUser?.fullName || 'Seller Dashboard'}`, 14, 28);
+      doc.text(`Exported On: ${new Date().toLocaleDateString()}`, 14, 34);
 
-      // Simple Table layout
-      doc.setFont('Helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.setTextColor(71, 85, 105);
-      
+      doc.setDrawColor(226, 232, 240);
+      doc.line(14, 40, 196, 40);
+
       const keys = Object.keys(reportData[0]);
-      // Print headers
-      let y = 55;
+      let y = 50;
       const colWidth = 180 / keys.length;
+
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
       keys.forEach((key, index) => {
-        // truncate if long
-        const txt = key.length > 18 ? key.slice(0, 15) + '..' : key;
+        const txt = key.length > 16 ? key.slice(0, 14) + '..' : key;
         doc.text(txt, 14 + index * colWidth, y);
       });
 
@@ -176,29 +167,28 @@ const ReportsPage: React.FC = () => {
       doc.setFont('Helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(51, 65, 85);
-      
-      reportData.slice(0, 25).forEach((row: any, rIdx) => {
+
+      reportData.slice(0, 25).forEach((row: any) => {
         y += 7;
-        // Check page overflow
         if (y > 280) {
           doc.addPage();
           y = 20;
         }
         keys.forEach((key, cIdx) => {
-          const val = String(row[key]);
-          const txt = val.length > 20 ? val.slice(0, 18) + '..' : val;
+          const val = String(row[key] || '');
+          const txt = val.length > 18 ? val.slice(0, 16) + '..' : val;
           doc.text(txt, 14 + cIdx * colWidth, y);
         });
       });
 
       doc.save(`${reportTitle}.pdf`);
-      toast.success('PDF Report Downloaded (Preview limits to first 25 rows).');
+      toast.success('PDF Report Downloaded.');
     }
   };
 
   const columns = useMemo(() => {
     if (reportData.length === 0) return [];
-    return Object.keys(reportData[0]).map(key => ({
+    return Object.keys(reportData[0]).map((key) => ({
       key,
       label: key,
       sortable: true
@@ -219,155 +209,107 @@ const ReportsPage: React.FC = () => {
         <Card className="lg:col-span-1 shadow-md">
           <CardHeader className="bg-slate-50/50 border-b">
             <CardTitle>Report Configurations</CardTitle>
+            <p className="text-xs text-slate-500 mt-1">Select scope and file format.</p>
           </CardHeader>
-          <CardContent className="space-y-5 pt-5">
-            {/* Report Type */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Report Type</label>
+          <CardContent className="space-y-4 pt-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                Report Type
+              </label>
               <select
                 value={reportType}
-                onChange={(e) => {
-                  setReportType(e.target.value as ReportType);
-                  setGenerated(false);
-                }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs outline-none focus:border-slate-400 focus:bg-white"
+                onChange={(e) => setReportType(e.target.value as ReportType)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs font-medium text-slate-800 outline-none cursor-pointer"
               >
-                <option value="sales">Sales & Revenue Report</option>
-                {isServices ? (
-                  <option value="services">Service Booking Analysis</option>
-                ) : (
-                  <option value="inventory">Inventory Health & Movement</option>
-                )}
-                <option value="retention">Customer Retention Cohort</option>
+                <option value="sales">Financial & Sales Audit</option>
+                <option value="inventory">Products & Inventory Report</option>
+                <option value="services">Service Catalog Report</option>
+                <option value="retention">Client Engagements & Bookings</option>
               </select>
             </div>
 
-            {/* Date Range Selector */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Date Range</label>
-              <select
-                value={dateRange}
-                onChange={(e) => {
-                  setDateRange(e.target.value as DateRange);
-                  setGenerated(false);
-                }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs outline-none focus:border-slate-400 focus:bg-white"
-              >
-                <option value="7d">Last 7 Days</option>
-                <option value="30d">Last 30 Days</option>
-                <option value="90d">Last 90 Days</option>
-                <option value="custom">Custom Date Range</option>
-              </select>
-            </div>
-
-            {/* Custom Dates */}
-            {dateRange === 'custom' && (
-              <div className="grid grid-cols-2 gap-3 animate-in slide-in-from-top-2 duration-300">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-semibold text-slate-500">From</label>
-                  <input
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => {
-                      setDateFrom(e.target.value);
-                      setGenerated(false);
-                    }}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-2.5 text-xs outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-semibold text-slate-500">To</label>
-                  <input
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => {
-                      setDateTo(e.target.value);
-                      setGenerated(false);
-                    }}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-2.5 text-xs outline-none"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Export Format */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Export File Format</label>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                Export File Format
+              </label>
               <div className="grid grid-cols-3 gap-2">
-                {(['csv', 'xlsx', 'pdf'] as const).map((f) => (
+                {(['csv', 'xlsx', 'pdf'] as const).map((fmt) => (
                   <button
-                    key={f}
-                    onClick={() => setFormat(f)}
-                    className={`py-2 border rounded-xl text-xs font-medium uppercase transition ${
-                      format === f
-                        ? 'bg-slate-950 border-slate-950 text-white shadow-sm'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    key={fmt}
+                    type="button"
+                    onClick={() => setFormat(fmt)}
+                    className={`py-2 text-xs font-bold uppercase rounded-xl border transition-all cursor-pointer ${
+                      format === fmt
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    {f}
+                    .{fmt}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="pt-2 space-y-2">
+            <div className="pt-2 flex flex-col gap-2">
               <Button
                 onClick={handleGenerate}
                 disabled={loading}
-                className="w-full rounded-xl py-3 text-xs font-semibold justify-center gap-2"
+                className="w-full bg-slate-950 hover:bg-slate-800 text-white rounded-xl py-2.5 flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5" />
-                {loading ? 'Compiling Report...' : 'Compile & Preview Data'}
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                {loading ? 'Compiling Real Data...' : 'Generate Live Report'}
               </Button>
 
               {generated && (
-                <button
+                <Button
                   onClick={handleDownload}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 text-xs font-semibold shadow-md transition"
+                  disabled={reportData.length === 0}
+                  variant="outline"
+                  className="w-full border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl py-2.5 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  Download Export File
-                </button>
+                  <Download className="w-4 h-4" />
+                  Download File (.{format.toUpperCase()})
+                </Button>
               )}
             </div>
           </CardContent>
         </Card>
 
-        {/* Data Preview Panel */}
+        {/* Report Preview Panel */}
         <Card className="lg:col-span-2 shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between pb-4 border-b">
+          <CardHeader className="bg-slate-50/50 border-b flex flex-row items-center justify-between">
             <div>
-              <CardTitle>Data Preview Panel</CardTitle>
-              <p className="text-xs text-slate-500 mt-1">Live data sample matching selected criteria prior to document download.</p>
+              <CardTitle>Report Output Preview</CardTitle>
+              <p className="text-xs text-slate-500 mt-1">Live data preview matching selected criteria.</p>
             </div>
+            {generated && reportData.length > 0 && (
+              <span className="text-xs font-semibold px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">
+                {reportData.length} records compiled
+              </span>
+            )}
           </CardHeader>
-          <CardContent className="pt-5 min-h-[300px] flex flex-col justify-center">
-            {generated ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                  <span>Found {reportData.length} records. Displaying generated preview below:</span>
-                </div>
-                <div className="max-h-[320px] overflow-y-auto">
-                  <DataTable
-                    columns={columns}
-                    data={reportData.map((item, idx) => ({ ...item, id: idx }))}
-                    pagination={{
-                      page: 1,
-                      limit: 6,
-                      total: reportData.length
-                    }}
-                    onPageChange={() => {}}
-                  />
-                </div>
+          <CardContent className="pt-4">
+            {!generated ? (
+              <div className="py-24 text-center text-slate-400 text-sm">
+                <FileSpreadsheet className="w-12 h-12 mx-auto mb-3 stroke-1 text-slate-300" />
+                Select report parameters and click &ldquo;Generate Live Report&rdquo; to preview actual records.
+              </div>
+            ) : reportData.length === 0 ? (
+              <div className="py-24 text-center text-slate-400 text-sm">
+                <FileText className="w-10 h-10 mx-auto mb-3 stroke-1 text-slate-300" />
+                No records found in database matching this criteria.
               </div>
             ) : (
-              <div className="text-center py-12 text-slate-400 space-y-3">
-                <FileText className="w-12 h-12 mx-auto stroke-1" />
-                <p className="text-sm font-medium">No Report Compiled Yet</p>
-                <p className="text-xs max-w-md mx-auto">Configure report types and date criteria on the configuration panel, then click "Compile & Preview Data" to preview and export files.</p>
-              </div>
+              <DataTable
+                columns={columns}
+                data={reportData}
+                pagination={{
+                  page: 1,
+                  limit: 8,
+                  total: reportData.length
+                }}
+                onPageChange={() => {}}
+              />
             )}
           </CardContent>
         </Card>

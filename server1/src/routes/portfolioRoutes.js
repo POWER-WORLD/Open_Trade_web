@@ -6,7 +6,13 @@ import { SellerPortfolio } from '../modules/account/entities/SellerPortfolioEnti
 const router = Router();
 
 const getSellerId = (req) => {
-  return req.auth?.seller_id || req.auth?.user_id || 'default_seller';
+  const sellerId = req.auth?.seller_id || req.auth?.user_id;
+  if (!sellerId) {
+    const error = new Error('Authentication required: seller identity not found');
+    error.statusCode = 401;
+    throw error;
+  }
+  return String(sellerId);
 };
 
 // GET /api/portfolio - Get full portfolio data for logged-in seller

@@ -124,8 +124,8 @@ const DashboardOverviewPage: React.FC = () => {
     return 'text-slate-600';
   };
 
-  const spaceType = stats?.spaceType || currentUser?.spaceType || 'goods';
-  const shopName = currentUser?.shop_name || stats?.shop_name || stats?.shopName || currentUser?.spaceName || 'My Shop';
+  const spaceType = stats?.shop_type || stats?.spaceType || currentUser?.shop_type || currentUser?.spaceType || 'goods';
+  const shopName = currentUser?.shop_name || stats?.shop_name || 'My Shop';
 
   return (
     <>

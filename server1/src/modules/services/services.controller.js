@@ -4,29 +4,28 @@ export class ServicesController {
   }
 
   addService = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const provider_id = req.auth.shop_id;
 
     const result = await this.servicesService.addService({
-      sellerId,
-      shopId,
-      payload: req.body
+      provider_id,
+      payload: { ...req.body, seller_id }
     });
 
     return res.status(201).json(result);
   };
 
   getServices = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const provider_id = req.auth.shop_id;
 
     const result = await this.servicesService.getServices({
-      sellerId,
-      shopId,
+      seller_id,
+      provider_id,
       filters: {
-        status: req.query.status,
-        category: req.query.category,
-        subcategory: req.query.subcategory,
+        status: req.query.service_status,
+        category: req.query.service_category_id,
+        subcategory: req.query.service_subcategory_id,
         search: req.query.search
       }
     });
@@ -35,26 +34,26 @@ export class ServicesController {
   };
 
   getSingleService = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const provider_id = req.auth.shop_id;
 
     const result = await this.servicesService.getSingleService({
-      sellerId,
-      shopId,
-      serviceId: req.params.serviceId
+      seller_id,
+      provider_id,
+      service_id: req.params.service_id
     });
 
     return res.json(result);
   };
 
   updateService = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const provider_id = req.auth.shop_id;
 
     const result = await this.servicesService.updateService({
-      sellerId,
-      shopId,
-      serviceId: req.params.serviceId,
+      seller_id,
+      provider_id,
+      service_id: req.params.service_id,
       payload: req.body
     });
 
@@ -62,27 +61,27 @@ export class ServicesController {
   };
 
   deleteService = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const provider_id = req.auth.shop_id;
 
     const result = await this.servicesService.deleteService({
-      sellerId,
-      shopId,
-      serviceId: req.params.serviceId
+      seller_id,
+      provider_id,
+      service_id: req.params.service_id
     });
 
     return res.json(result);
   };
 
   changeServiceStatus = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const provider_id = req.auth.shop_id;
 
     const result = await this.servicesService.changeServiceStatus({
-      sellerId,
-      shopId,
-      serviceId: req.params.serviceId,
-      status: req.body.status
+      seller_id,
+      provider_id,
+      service_id: req.params.service_id,
+      service_status: req.body.service_status
     });
 
     return res.json(result);

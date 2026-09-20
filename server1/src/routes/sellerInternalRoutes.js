@@ -85,7 +85,7 @@ router.get('/marketplace/export', async (req, res, next) => {
 
     // 6. Fetch seller users from Postgres with fast timeout
     const users = await queryPgWithTimeout(
-      `SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users`
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users`
     );
 
     res.json({
@@ -108,7 +108,7 @@ router.get('/marketplace/export', async (req, res, next) => {
 router.get('/sellers', async (req, res, next) => {
   try {
     const users = await queryPgWithTimeout(
-      `SELECT user_id AS "userId", user_id, seller_id AS "sellerId", seller_id, seller_full_name, full_name AS "fullName", full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url AS "profilePhotoUrl", profile_photo_url, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users ORDER BY created_at DESC LIMIT 200`
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url, created_at, updated_at, seller_created_at, seller_updated_at FROM seller_users ORDER BY created_at DESC LIMIT 200`
     );
     const shops = await SellerShop.find({}).lean().exec();
     res.json({
@@ -130,7 +130,7 @@ router.get('/shops', async (req, res, next) => {
     const products = await Product.find({}).lean().exec();
     const services = await Service.find({}).lean().exec();
     const users = await queryPgWithTimeout(
-      `SELECT user_id AS "userId", user_id, seller_id AS "sellerId", seller_id, seller_full_name, full_name AS "fullName", full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url AS "profilePhotoUrl", profile_photo_url, created_at AS "createdAt", updated_at AS "updatedAt" FROM seller_users`
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url, created_at, updated_at, seller_created_at, seller_updated_at FROM seller_users`
     );
     res.json({
       status: 'success',
@@ -179,6 +179,7 @@ router.get('/marketplace/products/:idOrSlug', async (req, res, next) => {
     const product = await Product.findOne({
       $or: [
         { product_id: idOrSlug },
+        { product_name: new RegExp(`^${idOrSlug}$`, 'i') },
         { productName: new RegExp(`^${idOrSlug}$`, 'i') }
       ]
     }).lean().exec();
@@ -187,13 +188,23 @@ router.get('/marketplace/products/:idOrSlug', async (req, res, next) => {
       return res.status(404).json({ status: 'error', message: 'Product not found' });
     }
 
-    const inventory = await PriceInventoryManagement.findOne({ productId: product.product_id }).lean().exec();
-    const shop = await SellerShop.findOne({ shopId: product.shopId }).lean().exec();
+    const inventory = await PriceInventoryManagement.findOne({
+      $or: [
+        { product_id: product.product_id },
+        { productId: product.product_id }
+      ]
+    }).lean().exec();
+    const shop = await SellerShop.findOne({
+      $or: [
+        { shop_id: product.shop_id || product.shopId },
+        { shopId: product.shop_id || product.shopId }
+      ]
+    }).lean().exec();
     let sellerUser = null;
-    if (shop?.sellerId) {
+    if (shop?.seller_id || shop?.sellerId) {
       const userResult = await pgPool.query(
-        'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
-        [shop.sellerId]
+        'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
+        [shop.seller_id || shop.sellerId]
       );
       sellerUser = userResult.rows[0] || null;
     }
@@ -218,6 +229,7 @@ router.get('/marketplace/shops/:idOrSlug', async (req, res, next) => {
     const { idOrSlug } = req.params;
     const shop = await SellerShop.findOne({
       $or: [
+        { shop_id: idOrSlug },
         { shopId: idOrSlug },
         { slug: idOrSlug }
       ]
@@ -228,8 +240,8 @@ router.get('/marketplace/shops/:idOrSlug', async (req, res, next) => {
     }
 
     const userResult = await pgPool.query(
-      'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
-      [shop.sellerId]
+      'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
+      [shop.seller_id || shop.sellerId]
     );
 
     res.json({
@@ -297,17 +309,21 @@ router.post('/inventory/deduct', async (req, res, next) => {
 
     const results = [];
     for (const item of items) {
-      const productId = String(item.productId || item.itemId || '').trim();
+      const productId = String(item.product_id || item.productId || item.itemId || '').trim();
       const qty = Math.max(1, Number(item.quantity) || 1);
       if (!productId) continue;
 
       // Atomic decrement with condition availableStock >= qty
       const updatedInv = await PriceInventoryManagement.findOneAndUpdate(
         {
-          productId,
-          $or: [
-            { 'inventory.inventory_available_quantity': { $gte: qty } },
-            { 'inventory.availableStock': { $gte: qty } }
+          $or: [{ product_id: productId }, { productId }],
+          $and: [
+            {
+              $or: [
+                { 'inventory.inventory_available_quantity': { $gte: qty } },
+                { 'inventory.availableStock': { $gte: qty } }
+              ]
+            }
           ]
         },
         {
@@ -321,9 +337,10 @@ router.post('/inventory/deduct', async (req, res, next) => {
       );
 
       if (!updatedInv) {
-        const currentInv = await PriceInventoryManagement.findOne({ productId }).lean();
+        const currentInv = await PriceInventoryManagement.findOne({ $or: [{ product_id: productId }, { productId }] }).lean();
         const availableStock = currentInv?.inventory?.inventory_available_quantity ?? currentInv?.inventory?.availableStock ?? 0;
         results.push({
+          product_id: productId,
           productId,
           requested: qty,
           success: false,
@@ -338,7 +355,7 @@ router.post('/inventory/deduct', async (req, res, next) => {
       // Check if stock reached 0, transition status if needed
       if (remainingStock <= 0) {
         await PriceInventoryManagement.updateOne(
-          { productId },
+          { $or: [{ product_id: productId }, { productId }] },
           { $set: { status: 'out_of_stock' } }
         );
       }
@@ -347,6 +364,7 @@ router.post('/inventory/deduct', async (req, res, next) => {
       void dispatchSyncEvent('ProductUpdated', productId);
 
       results.push({
+        product_id: productId,
         productId,
         requested: qty,
         success: true,
@@ -710,11 +728,11 @@ router.post('/orders/cancelled', async (req, res, next) => {
     // 2. Restore inventory for cancelled items
     if (Array.isArray(items)) {
       for (const item of items) {
-        const productId = String(item.productId || item.item_id || item.itemId || '').trim();
+        const productId = String(item.product_id || item.productId || item.item_id || item.itemId || '').trim();
         const qty = Math.max(1, Number(item.quantity) || 1);
         if (productId) {
           await PriceInventoryManagement.updateOne(
-            { productId },
+            { $or: [{ product_id: productId }, { productId }] },
             {
               $inc: {
                 'inventory.inventory_available_quantity': qty,

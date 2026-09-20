@@ -30,30 +30,29 @@ const personalSocialMediaLinkSchema = z.object({
 });
 
 export const updateProfileSchema = z.object({
-  fullName: z.string().min(2).optional(),
-  profilePhoto: profilePhotoSchema.nullable().optional(),
-  emailAddress: z.string().email().optional(),
-  phoneNumber: z.string().min(8).optional(),
-  dateOfBirth: z.string().optional(),
-  gender: z.enum(['male', 'female', 'non_binary', 'prefer_not_to_say']).optional(),
-  nationality: z.string().optional(),
-  alternateContactNumber: z.string().optional(),
-  address: z
+  seller_full_name: z.string().min(2).optional(),
+  seller_profile_image: profilePhotoSchema.nullable().optional(),
+  seller_email: z.string().email().optional(),
+  seller_phone_number: z.string().min(8).optional(),
+  seller_date_of_birth: z.string().optional(),
+  seller_gender: z.enum(['male', 'female', 'non_binary', 'prefer_not_to_say']).optional(),
+  seller_nationality: z.string().optional(),
+  seller_alternate_contact_number: z.string().optional(),
+  seller_short_bio: z.string().optional(),
+  seller_social_media_links: z.array(personalSocialMediaLinkSchema).max(MAX_PERSONAL_SOCIAL_MEDIA_LINKS).optional(),
+  seller_personal_address: z
     .object({
-      country: z.string().optional(),
-      state: z.string().optional(),
-      city: z.string().optional(),
-      postalCode: z.string().optional(),
-      fullAddressLine: z.string().optional(),
+      address_country: z.string().optional(),
+      address_state: z.string().optional(),
+      address_city: z.string().optional(),
+      address_pin_code: z.string().optional(),
+      address_line_1: z.string().optional(),
+      address_line_2: z.string().optional(),
       latitude: z.number().optional(),
       longitude: z.number().optional(),
       altitude: z.number().optional()
     })
-    .optional(),
-  shortBio: z.string().optional(),
-  // Legacy support for old clients that send array of URL strings.
-  socialMediaLinks: z.array(httpUrlSchema).max(MAX_PERSONAL_SOCIAL_MEDIA_LINKS).optional(),
-  personalSocialMediaLinks: z.array(personalSocialMediaLinkSchema).max(MAX_PERSONAL_SOCIAL_MEDIA_LINKS).optional()
+    .optional()
 });
 
 const bankAccountSchema = z.object({

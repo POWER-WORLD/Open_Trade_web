@@ -869,5 +869,24 @@ CREATE INDEX IF NOT EXISTS idx_seller_transactions_seller_id ON seller_transacti
 `;
 
 export const initializeSchema = async () => {
-  await pgPool.query(schemaSql);
+  const client = await pgPool.connect();
+  try {
+    // Use an advisory lock so concurrent processes (e.g. nodemon restarts)
+    // don't race on DDL statements and produce "tuple concurrently updated".
+    const lockResult = await client.query('SELECT pg_try_advisory_lock(987654321) AS acquired');
+    const acquired = lockResult.rows[0]?.acquired;
+
+    if (!acquired) {
+      // Another instance is already running the migration — skip safely.
+      return;
+    }
+
+    try {
+      await client.query(schemaSql);
+    } finally {
+      await client.query('SELECT pg_advisory_unlock(987654321)');
+    }
+  } finally {
+    client.release();
+  }
 };

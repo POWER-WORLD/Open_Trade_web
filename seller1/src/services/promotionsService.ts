@@ -54,7 +54,7 @@ export const changeCouponStatus = async ({ token, couponId, status }) => {
   return apiRequest(`/api/promotions/coupons/${couponId}/status`, {
     method: 'PATCH',
     token,
-    body: { status }
+    body: { coupon_status: status }
   });
 };
 
@@ -96,6 +96,6 @@ export const changeOfferStatus = async ({ token, offerId, status }) => {
   return apiRequest(`/api/promotions/offers/${offerId}/status`, {
     method: 'PATCH',
     token,
-    body: { status }
+    body: { offer_status: status }
   });
 };

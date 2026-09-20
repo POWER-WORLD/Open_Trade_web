@@ -12,137 +12,14 @@ import {
 
 const LOCAL_STORAGE_KEY = 'seller1_portfolio_data';
 
-const INITIAL_MOCK_PORTFOLIO: PortfolioData = {
-  workSamples: [
-    {
-      id: 'sample_1',
-      title: 'Enterprise ERP Modernization & Migration',
-      description: 'Led full-stack architecture overhaul migrating legacy monolith to microservices on AWS.',
-      category: 'Software Engineering',
-      clientName: 'Global Logistics Corp',
-      completionDate: '2025-11-15',
-      projectUrl: 'https://example.com/case-study/erp',
-      coverImage: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=800&q=80',
-      galleryImages: ['https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=800&q=80'],
-      tags: ['React', 'Node.js', 'PostgreSQL', 'Docker', 'AWS'],
-      isFeatured: true,
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: 'sample_2',
-      title: 'E-Commerce Marketplace Design & Mobile App',
-      description: 'UI/UX Design system and React Native mobile application for multi-vendor retail store.',
-      category: 'UI/UX & Mobile App',
-      clientName: 'Nova Retail Inc',
-      completionDate: '2025-08-20',
-      projectUrl: 'https://example.com/case-study/ecommerce',
-      coverImage: 'https://images.unsplash.com/photo-1522542550221-31fd19575a2d?auto=format&fit=crop&w=800&q=80',
-      galleryImages: [],
-      tags: ['Figma', 'React Native', 'TailwindCSS', 'Redux'],
-      isFeatured: true,
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: 'sample_3',
-      title: 'Financial Planning & Wealth Audit System',
-      description: 'Custom financial modeling platform for high-net-worth portfolio management.',
-      category: 'Financial Advisory',
-      clientName: 'Apex Capital',
-      completionDate: '2024-12-10',
-      projectUrl: 'https://example.com/case-study/wealth',
-      coverImage: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80',
-      galleryImages: [],
-      tags: ['Financial Analysis', 'Python', 'Risk Management'],
-      isFeatured: false,
-      createdAt: new Date().toISOString()
-    }
-  ],
-  certifications: [
-    {
-      id: 'cert_1',
-      name: 'AWS Certified Solutions Architect – Professional',
-      issuingOrganization: 'Amazon Web Services',
-      issueDate: '2024-03',
-      expirationDate: '2027-03',
-      hasNoExpiration: false,
-      credentialId: 'AWS-PSA-882910',
-      credentialUrl: 'https://aws.amazon.com/verification',
-      certificateImage: 'https://images.unsplash.com/photo-1589330694653-ded6df03f754?auto=format&fit=crop&w=800&q=80',
-      verificationStatus: 'verified',
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: 'cert_2',
-      name: 'Certified Information Systems Security Professional (CISSP)',
-      issuingOrganization: '(ISC)²',
-      issueDate: '2023-06',
-      expirationDate: '2026-06',
-      hasNoExpiration: false,
-      credentialId: 'ISC2-99381',
-      credentialUrl: 'https://www.isc2.org/verification',
-      certificateImage: '',
-      verificationStatus: 'verified',
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: 'cert_3',
-      name: 'Certified ScrumMaster (CSM)',
-      issuingOrganization: 'Scrum Alliance',
-      issueDate: '2022-01',
-      expirationDate: null,
-      hasNoExpiration: true,
-      credentialId: 'CSM-77124',
-      credentialUrl: '',
-      certificateImage: '',
-      verificationStatus: 'verified',
-      createdAt: new Date().toISOString()
-    }
-  ],
-  experiences: [
-    {
-      id: 'exp_1',
-      title: 'Principal Solutions Architect & Consultant',
-      company: 'Apex Tech Solutions',
-      employmentType: 'Full-time',
-      location: 'New York, NY (Hybrid)',
-      startDate: '2022-04',
-      endDate: null,
-      isCurrent: true,
-      description: 'Lead technical design and digital transformation initiatives for enterprise clients.',
-      skills: ['System Architecture', 'Cloud Infrastructure', 'Team Leadership', 'Microservices'],
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: 'exp_2',
-      title: 'Senior Software Engineer & Tech Lead',
-      company: 'NexGen Digital',
-      employmentType: 'Full-time',
-      location: 'San Francisco, CA',
-      startDate: '2019-02',
-      endDate: '2022-03',
-      isCurrent: false,
-      description: 'Architected and built real-time analytics engine processing 50M daily events.',
-      skills: ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Redis'],
-      createdAt: new Date().toISOString()
-    },
-    {
-      id: 'exp_3',
-      title: 'Full Stack Developer',
-      company: 'Creative Labs',
-      employmentType: 'Contract',
-      location: 'Remote',
-      startDate: '2016-08',
-      endDate: '2019-01',
-      isCurrent: false,
-      description: 'Developed scalable web and mobile applications for fintech and healthcare clients.',
-      skills: ['JavaScript', 'Python', 'MongoDB', 'REST APIs'],
-      createdAt: new Date().toISOString()
-    }
-  ]
+const EMPTY_PORTFOLIO: PortfolioData = {
+  workSamples: [],
+  certifications: [],
+  experiences: []
 };
 
 const getLocalPortfolio = (): PortfolioData => {
-  if (typeof window === 'undefined') return INITIAL_MOCK_PORTFOLIO;
+  if (typeof window === 'undefined') return EMPTY_PORTFOLIO;
   try {
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (saved) {
@@ -156,8 +33,7 @@ const getLocalPortfolio = (): PortfolioData => {
   } catch (e) {
     console.error('Failed to parse portfolio from localStorage:', e);
   }
-  saveLocalPortfolio(INITIAL_MOCK_PORTFOLIO);
-  return INITIAL_MOCK_PORTFOLIO;
+  return EMPTY_PORTFOLIO;
 };
 
 const saveLocalPortfolio = (data: PortfolioData): void => {
@@ -184,7 +60,7 @@ export const computePortfolioSummary = (portfolio: PortfolioData): PortfolioSumm
     totalCertifications: portfolio.certifications.length,
     verifiedCertifications: portfolio.certifications.filter((c) => c.verificationStatus === 'verified').length,
     totalExperiences: portfolio.experiences.length,
-    yearsOfExperience: Math.max(years, 1)
+    yearsOfExperience: years
   };
 };
 

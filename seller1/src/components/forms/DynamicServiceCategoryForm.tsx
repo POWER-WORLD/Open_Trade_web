@@ -167,7 +167,7 @@ export const DynamicServiceCategoryForm: React.FC<DynamicServiceCategoryFormProp
     defaultValues,
   });
 
-  const { images, handleImagesChange, getImagePayload } = useProductImages(editPayload?.images);
+  const { images, handleImagesChange, getImagePayload } = useProductImages(editPayload?.service_images || editPayload?.images, 'service_images');
 
   // Fill in values if editPayload is provided (edit mode)
   useEffect(() => {
@@ -178,8 +178,8 @@ export const DynamicServiceCategoryForm: React.FC<DynamicServiceCategoryFormProp
           dataToReset[key] = editPayload[key];
         }
       });
-      if (editPayload.serviceName) dataToReset.serviceName = editPayload.serviceName;
-      if (editPayload.description) dataToReset.description = editPayload.description;
+      if (editPayload.service_name || editPayload.serviceName) dataToReset.serviceName = editPayload.service_name || editPayload.serviceName;
+      if (editPayload.service_description || editPayload.description) dataToReset.description = editPayload.service_description || editPayload.description;
       if (editPayload.productType) dataToReset.productType = editPayload.productType;
 
       reset(dataToReset);
@@ -210,6 +210,10 @@ export const DynamicServiceCategoryForm: React.FC<DynamicServiceCategoryFormProp
       const payload = {
         sellerType,
         sellerSubType,
+        service_category_id: sellerType,
+        service_subcategory_id: sellerSubType,
+        service_name: data.serviceName,
+        service_description: data.description,
         productType: selectedServiceType, // Keep attribute field name as productType for backend alignment
         ...data,
         ...getImagePayload(),

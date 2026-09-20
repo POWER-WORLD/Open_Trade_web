@@ -58,11 +58,11 @@ export class ShippingService {
     // Seed default partners if none exist
     if (partners.length === 0) {
       const defaultPartners = [
-        { partner_id: 'dp_dhl', seller_id: sellerId, name: 'DHL Express', status: 'active', api_key: 'dhl_mock_key_abc123', base_charge: 350, rate_per_kg: 50, is_custom: false },
-        { partner_id: 'dp_fedex', seller_id: sellerId, name: 'FedEx B2B', status: 'active', api_key: 'fedex_mock_key_xyz987', base_charge: 300, rate_per_kg: 40, is_custom: false },
+        { partner_id: 'dp_dhl', seller_id: sellerId, name: 'DHL Express', status: 'active', api_key: '', base_charge: 350, rate_per_kg: 50, is_custom: false },
+        { partner_id: 'dp_fedex', seller_id: sellerId, name: 'FedEx B2B', status: 'active', api_key: '', base_charge: 300, rate_per_kg: 40, is_custom: false },
         { partner_id: 'dp_bluedart', seller_id: sellerId, name: 'BlueDart Ground', status: 'inactive', api_key: '', base_charge: 200, rate_per_kg: 30, is_custom: false },
         { partner_id: 'dp_delhivery', seller_id: sellerId, name: 'Delhivery Express', status: 'inactive', api_key: '', base_charge: 150, rate_per_kg: 25, is_custom: false },
-        { partner_id: 'dp_custom', seller_id: sellerId, name: 'Local Self-Delivery', status: 'active', api_key: 'local_courier', base_charge: 80, rate_per_kg: 10, is_custom: true }
+        { partner_id: 'dp_custom', seller_id: sellerId, name: 'Local Self-Delivery', status: 'active', api_key: '', base_charge: 80, rate_per_kg: 10, is_custom: true }
       ];
       partners = await DeliveryPartner.insertMany(defaultPartners);
     }
@@ -99,48 +99,7 @@ export class ShippingService {
       ];
     }
 
-    let shipments = await Shipment.find(query).sort({ createdAt: -1 });
-
-    // Seed mock shipments if none exist to let user interact with Tracking page immediately
-    if (shipments.length === 0 && !orderId && !search && (!status || status === 'all')) {
-      const mockShipments = [
-        {
-          shipment_id: 'sh_908123',
-          seller_id: sellerId,
-          order_id: 'ord_749302',
-          carrier_id: 'dp_dhl',
-          carrier_name: 'DHL Express',
-          tracking_number: 'DHL-89730219-IN',
-          status: 'in_transit',
-          estimated_delivery: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-          tracking_history: [
-            { status: 'pending', location: 'Mumbai Warehouse', description: 'Shipment info registered by seller', timestamp: new Date(Date.now() - 36 * 3600000) },
-            { status: 'pickup_requested', location: 'Mumbai Warehouse', description: 'Courier pickup scheduled and package received', timestamp: new Date(Date.now() - 24 * 3600000) },
-            { status: 'in_transit', location: 'DHL Hub Mumbai', description: 'Departed sorting facility', timestamp: new Date(Date.now() - 12 * 3600000) }
-          ]
-        },
-        {
-          shipment_id: 'sh_384029',
-          seller_id: sellerId,
-          order_id: 'ord_104829',
-          carrier_id: 'dp_fedex',
-          carrier_name: 'FedEx B2B',
-          tracking_number: 'FDX-74029312-IN',
-          status: 'delivered',
-          estimated_delivery: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-          tracking_history: [
-            { status: 'pending', location: 'Mumbai Warehouse', description: 'Shipment created', timestamp: new Date(Date.now() - 5 * 24 * 3600000) },
-            { status: 'pickup_requested', location: 'Mumbai Warehouse', description: 'FedEx picked up shipment', timestamp: new Date(Date.now() - 4 * 24 * 3600000) },
-            { status: 'in_transit', location: 'FedEx Hub Pune', description: 'Arrived at destination hub', timestamp: new Date(Date.now() - 3 * 24 * 3600000) },
-            { status: 'out_for_delivery', location: 'Pune City Office', description: 'Out for delivery to buyer', timestamp: new Date(Date.now() - 2 * 24 * 3600000) },
-            { status: 'delivered', location: 'Pune Sector 4', description: 'Delivered. Signed by Ramesh Kumar', timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000) }
-          ]
-        }
-      ];
-      await Shipment.insertMany(mockShipments);
-      shipments = await Shipment.find(query).sort({ createdAt: -1 });
-    }
-
+    const shipments = await Shipment.find(query).sort({ createdAt: -1 });
     return { status: 'success', data: shipments };
   }
 
@@ -238,48 +197,7 @@ export class ShippingService {
       query.status = status;
     }
 
-    let returns = await ReturnRequest.find(query).sort({ createdAt: -1 });
-
-    // Seed mock returns if none exist to enable immediate Return Management testing
-    if (returns.length === 0 && !orderId && (!status || status === 'all')) {
-      const mockReturns = [
-        {
-          return_id: 'ret_472891',
-          seller_id: sellerId,
-          order_id: 'ord_104829',
-          customer_name: 'Anjali Sharma',
-          items: [
-            { product_id: 'p_8402', product_name: 'Wireless Ergonomic Keyboard', quantity: 2, price: 1200 }
-          ],
-          reason: 'Defective keys on the left side of the keyboard',
-          status: 'requested',
-          refund_amount: 2400,
-          return_tracking_number: '',
-          return_carrier: '',
-          restocking_fee: 0,
-          notes: 'Customer uploaded photo showing cosmetic keyboard damage.'
-        },
-        {
-          return_id: 'ret_927182',
-          seller_id: sellerId,
-          order_id: 'ord_994029',
-          customer_name: 'Karan Malhotra',
-          items: [
-            { product_id: 'p_2931', product_name: 'Industrial Safety Goggles (Pack of 5)', quantity: 1, price: 850 }
-          ],
-          reason: 'Ordered wrong item. Needed anti-fog variant.',
-          status: 'refunded',
-          refund_amount: 765, // 850 - 10% restocking fee (85)
-          return_tracking_number: 'RET-DLV-392019-IN',
-          return_carrier: 'Delhivery Express',
-          restocking_fee: 10,
-          notes: 'Return received in original sealed packing. Refund issued minus 10% restocking fee.'
-        }
-      ];
-      await ReturnRequest.insertMany(mockReturns);
-      returns = await ReturnRequest.find(query).sort({ createdAt: -1 });
-    }
-
+    const returns = await ReturnRequest.find(query).sort({ createdAt: -1 });
     return { status: 'success', data: returns };
   }
 
@@ -394,7 +312,9 @@ export class ShippingService {
               'x-internal-service-key': internalKey
             },
             body: JSON.stringify({
+              order_status: 'returned',
               status: 'returned',
+              order_payment_status: 'refunded',
               paymentStatus: 'refunded'
             }),
             signal: AbortSignal.timeout(5000)
@@ -408,9 +328,9 @@ export class ShippingService {
               const qty = Math.max(1, Number(item.quantity) || 1);
               if (productId) {
                 await PriceInventoryManagement.updateOne(
-                  { productId },
+                  { $or: [{ product_id: productId }, { productId }] },
                   {
-                    $inc: { 'inventory.availableStock': qty },
+                    $inc: { 'inventory.inventory_available_quantity': qty, 'inventory.availableStock': qty },
                     $set: { updatedAt: new Date() }
                   }
                 );

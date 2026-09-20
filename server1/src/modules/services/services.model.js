@@ -2,7 +2,6 @@ import mongoose from 'mongoose';
 
 const servicesSchema = new mongoose.Schema(
   {
-    // Canonical fields (SSOT)
     service_id: {
       type: String,
       required: true,
@@ -64,22 +63,14 @@ const servicesSchema = new mongoose.Schema(
       type: [String],
       default: []
     },
-
-    // Legacy schema compatibility fields
-    shopId: { type: String, trim: true },
-    sellerId: { type: String, trim: true },
-    sellerUserId: { type: String, default: null, trim: true },
-    serviceName: { type: String, trim: true },
-    description: { type: String, default: '' },
-    category: { type: String, trim: true },
-    subcategory: { type: String, trim: true },
-    price: { type: Number },
-    location: { type: mongoose.Schema.Types.Mixed, default: '' },
-    images: { type: [String], default: [] },
-    status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-    slug: { type: String, default: null, trim: true },
-    visibility: { type: String, enum: ['public', 'private'], default: 'public' },
-    attributes: { type: mongoose.Schema.Types.Mixed, default: {} }
+    location: {
+      type: mongoose.Schema.Types.Mixed,
+      default: ''
+    },
+    attributes: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    }
   },
   {
     timestamps: true,
@@ -110,4 +101,3 @@ export const Service =
 export const Services = Service;
 
 export default Service;
-

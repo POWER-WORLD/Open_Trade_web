@@ -68,7 +68,7 @@ export class PromotionsController {
     const result = await this.promotionsService.changeCouponStatus({
       shopId,
       couponId: req.params.couponId,
-      status: req.body.status,
+      status: req.body.coupon_status,
       sellerId
     });
 
@@ -140,7 +140,7 @@ export class PromotionsController {
     const result = await this.promotionsService.changeOfferStatus({
       shopId,
       offerId: req.params.offerId,
-      status: req.body.status,
+      status: req.body.offer_status,
       sellerId
     });
 

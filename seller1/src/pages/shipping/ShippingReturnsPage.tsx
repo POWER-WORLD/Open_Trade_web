@@ -59,7 +59,10 @@ const ShippingReturnsPage: React.FC = () => {
     try {
       const filters: Record<string, string> = {};
       if (statusFilter !== 'all') filters.status = statusFilter;
-      if (search.trim()) filters.orderId = search.trim(); // Search by Order ID
+      if (search.trim()) {
+        filters.order_id = search.trim();
+        filters.orderId = search.trim();
+      }
 
       const response = await getReturns({ token, searchParams: filters });
       setReturns(response?.data || []);
@@ -128,7 +131,7 @@ const ShippingReturnsPage: React.FC = () => {
     }
   };
 
-  const handleCreateMockReturn = async (e: React.FormEvent) => {
+  const handleCreateReturn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
     if (!createForm.order_id.trim()) {
@@ -139,23 +142,23 @@ const ShippingReturnsPage: React.FC = () => {
     try {
       const payload = {
         order_id: createForm.order_id.trim(),
-        customer_name: createForm.customer_name.trim() || 'John Doe Client',
+        customer_name: createForm.customer_name.trim() || 'Customer',
         items: [
           {
-            product_id: 'p_mock_' + Math.floor(1000 + Math.random() * 9000),
-            product_name: createForm.product_name.trim() || 'Premium Industrial Valve',
-            quantity: Number(createForm.quantity),
-            price: Number(createForm.price)
+            product_id: 'prod_' + Math.floor(1000 + Math.random() * 9000),
+            product_name: createForm.product_name.trim() || 'Returned Item',
+            quantity: Number(createForm.quantity) || 1,
+            price: Number(createForm.price) || 0
           }
         ],
         reason: createForm.reason,
         refund_amount: Number(createForm.price) * Number(createForm.quantity),
-        restocking_fee: Number(createForm.restocking_fee),
+        restocking_fee: Number(createForm.restocking_fee) || 0,
         notes: createForm.notes
       };
 
       await createReturnRequest({ token, payload });
-      toast.success('Mock return request added successfully');
+      toast.success('Return request created successfully');
       setCreateModalOpen(false);
       fetchReturns();
     } catch (error: any) {
@@ -272,7 +275,7 @@ const ShippingReturnsPage: React.FC = () => {
             className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 flex items-center gap-1.5 rounded-xl py-2 px-4 shadow-sm"
           >
             <Plus className="w-4 h-4" />
-            File Mock Return
+            File Return Request
           </Button>
         }
       />
@@ -558,17 +561,17 @@ const ShippingReturnsPage: React.FC = () => {
         </div>
       )}
 
-      {/* CREATE MOCK RETURN MODAL */}
+      {/* CREATE RETURN MODAL */}
       {createModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
           <form
-            onSubmit={handleCreateMockReturn}
+            onSubmit={handleCreateReturn}
             className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative"
           >
             <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-orange-400 to-amber-500" />
             <div className="p-6 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">File Mock Return Request</h3>
-              <p className="text-xs text-slate-500 mt-1">Initiate a return request directly to test processing.</p>
+              <h3 className="text-lg font-bold text-slate-900">File Return Request</h3>
+              <p className="text-xs text-slate-500 mt-1">Initiate and record a return request for an order.</p>
             </div>
             <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-4">

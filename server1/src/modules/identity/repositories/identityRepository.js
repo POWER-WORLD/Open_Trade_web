@@ -74,31 +74,23 @@ export class IdentityRepository {
   async createSellerUser(userData) {
     const {
       user_id,
-      userId = user_id,
-      seller_id,
-      sellerId = seller_id || userId,
+      seller_id = user_id,
       seller_full_name,
-      fullName = seller_full_name,
       seller_email,
-      email = seller_email,
       seller_phone_number,
-      phone = seller_phone_number,
       seller_password_hash,
-      passwordHash = seller_password_hash,
-      email_verified,
-      emailVerified = email_verified ?? false,
-      phone_verified,
-      phoneVerified = phone_verified ?? false
+      email_verified = false,
+      phone_verified = false
     } = userData;
 
-    const resolvedUserId = user_id || userId;
-    const resolvedSellerId = seller_id || sellerId || resolvedUserId;
-    const resolvedFullName = seller_full_name || fullName;
-    const resolvedEmail = seller_email || email;
-    const resolvedPhone = seller_phone_number || phone;
-    const resolvedPasswordHash = seller_password_hash || passwordHash;
-    const resolvedEmailVerified = email_verified !== undefined ? email_verified : emailVerified;
-    const resolvedPhoneVerified = phone_verified !== undefined ? phone_verified : phoneVerified;
+    const resolvedUserId = user_id;
+    const resolvedSellerId = seller_id || resolvedUserId;
+    const resolvedFullName = seller_full_name;
+    const resolvedEmail = seller_email;
+    const resolvedPhone = seller_phone_number;
+    const resolvedPasswordHash = seller_password_hash;
+    const resolvedEmailVerified = Boolean(email_verified);
+    const resolvedPhoneVerified = Boolean(phone_verified);
 
     const { rows } = await pgPool.query(
       `INSERT INTO seller_users (
@@ -127,52 +119,39 @@ export class IdentityRepository {
   async createSellerShop(shopData) {
     const {
       shop_id,
-      shopId = shop_id,
       user_id,
-      userId = user_id,
       seller_id,
-      sellerId = seller_id,
       shop_name,
-      spaceName = shop_name,
       shop_type,
-      spaceType = shop_type,
       categories,
       subcategories,
       business_email,
-      businessEmail = business_email,
-      business_phone,
-      businessPhone = business_phone
+      business_phone
     } = shopData;
 
-    const resolvedShopId = shop_id || shopId;
-    const resolvedUserId = user_id || userId;
-    const resolvedSellerId = await this.resolveSellerIdByUserId(resolvedUserId, seller_id || sellerId || resolvedUserId);
-    const resolvedShopName = shop_name || spaceName;
-    const resolvedShopType = shop_type || spaceType;
+    const resolvedShopId = shop_id;
+    const resolvedUserId = user_id;
+    const resolvedSellerId = await this.resolveSellerIdByUserId(resolvedUserId, seller_id || resolvedUserId);
+    const resolvedShopName = shop_name;
+    const resolvedShopType = shop_type;
+    const resolvedBusinessEmail = business_email;
+    const resolvedBusinessPhone = business_phone;
     const taxonomy = normalizeShopTaxonomyFields({ categories, subcategories });
 
     const createdShop = await SellerShop.findOneAndUpdate(
-      { $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }] },
+      { seller_id: resolvedSellerId },
       {
         $set: {
-          // Canonical fields
           shop_id: resolvedShopId,
           seller_id: resolvedSellerId,
           shop_name: resolvedShopName,
           shop_type: resolvedShopType,
           shop_status: 'active',
           shop_visibility: 'public',
-          business_email: business_email || businessEmail || null,
-          business_phone: business_phone || businessPhone || null,
-          // Legacy fields for compat
-          sellerId: resolvedSellerId,
-          shopId: resolvedShopId,
-          spaceName: resolvedShopName,
-          spaceType: resolvedShopType,
+          business_email: resolvedBusinessEmail || null,
+          business_phone: resolvedBusinessPhone || null,
           categories: taxonomy.categories,
-          subcategories: taxonomy.subcategories,
-          businessEmail: business_email || businessEmail || null,
-          businessPhone: business_phone || businessPhone || null
+          subcategories: taxonomy.subcategories
         }
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
