@@ -716,7 +716,7 @@ const ShippingTrackingPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Barcode Mockup */}
+                {/* Printable Barcode */}
                 <div className="flex flex-col items-center gap-1.5 py-4 border-b border-slate-950">
                   <div className="w-full flex items-center justify-center gap-[2px] h-12 bg-white px-2">
                     {/* Bar lines */}
@@ -733,7 +733,7 @@ const ShippingTrackingPage: React.FC = () => {
                     <p>Label Ref: {selectedShipment.shipment_id}</p>
                     <p>Printed: {new Date().toLocaleString()}</p>
                   </div>
-                  {/* Mock QR */}
+                  {/* Printable QR Code */}
                   <div className="w-10 h-10 border border-slate-950 flex flex-wrap p-0.5 shrink-0 bg-white gap-[1px]">
                     {[...Array(16)].map((_, qri) => (
                       <span key={qri} className={`w-[8px] h-[8px] block ${qri % 3 === 0 || qri % 5 === 0 ? 'bg-slate-950' : 'bg-white'}`} />

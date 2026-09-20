@@ -34,7 +34,7 @@ const ProductMovementPage: React.FC = () => {
     setLoading(true);
     try {
       if (shopId) {
-        const res = await getPriceInventoryRows({ shopId, token }).catch(() => null);
+        const res = await getPriceInventoryRows({ token, searchParams: { shop_id: shopId } }).catch(() => null);
         if (res?.data && Array.isArray(res.data)) {
           setInventoryRows(res.data);
           return;

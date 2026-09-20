@@ -18,8 +18,10 @@ const ButtonAny: any = Button as any;
 const RichTextEditorAny: any = RichTextEditor as any;
 
 interface DynamicServiceCategoryFormProps {
-  sellerType: string;
-  sellerSubType: string;
+  sellerType?: string;
+  sellerSubType?: string;
+  service_category_id?: string;
+  service_subcategory_id?: string;
   editPayload?: any;
   config: CategoryFormConfig;
 }
@@ -96,6 +98,8 @@ const inferServiceType = (payload: any, underProducts: string[]) => {
 export const DynamicServiceCategoryForm: React.FC<DynamicServiceCategoryFormProps> = ({
   sellerType,
   sellerSubType,
+  service_category_id,
+  service_subcategory_id,
   editPayload,
   config,
 }) => {
@@ -207,11 +211,13 @@ export const DynamicServiceCategoryForm: React.FC<DynamicServiceCategoryFormProp
     setSubmitting(true);
 
     try {
+      const resolvedCategory = service_category_id || sellerType || '';
+      const resolvedSubcategory = service_subcategory_id || sellerSubType || '';
       const payload = {
-        sellerType,
-        sellerSubType,
-        service_category_id: sellerType,
-        service_subcategory_id: sellerSubType,
+        sellerType: resolvedCategory,
+        sellerSubType: resolvedSubcategory,
+        service_category_id: resolvedCategory,
+        service_subcategory_id: resolvedSubcategory,
         service_name: data.serviceName,
         service_description: data.description,
         productType: selectedServiceType, // Keep attribute field name as productType for backend alignment

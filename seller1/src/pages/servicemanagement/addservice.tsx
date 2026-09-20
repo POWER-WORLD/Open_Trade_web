@@ -331,8 +331,9 @@ const AddServicePage: React.FC = () => {
 			});
 
 			const editor = form.querySelector('[contenteditable="true"]') as any;
-			if (editor && typeof formData.description === 'string') {
-				editor.innerHTML = formData.description;
+			const descriptionValue = (formData as any).service_description || (formData as any).description;
+			if (editor && typeof descriptionValue === 'string') {
+				editor.innerHTML = descriptionValue;
 				editor.dispatchEvent(new Event('input', { bubbles: true }));
 			}
 		}, 0);
