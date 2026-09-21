@@ -3,113 +3,113 @@ import type { BuyerUser } from '@prisma/client';
 import { prisma } from '../../config/db';
 
 type CreateBuyerUserInput = {
-  userId: string;
-  buyerId: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  passwordHash: string;
+  buyer_id: string;
+  user_id: string;
+  buyer_full_name: string;
+  buyer_email: string;
+  buyer_phone_number: string;
+  buyer_password_hash: string;
 };
 
 type UpdateBuyerProfileInput = {
-  fullName: string;
-  email: string;
-  phone: string;
+  buyer_full_name: string;
+  buyer_email: string;
+  buyer_phone_number: string;
 };
 
 export const authRepository = {
-  async findByEmail(email: string): Promise<BuyerUser | null> {
+  async findByEmail(buyer_email: string): Promise<BuyerUser | null> {
     return prisma.buyerUser.findFirst({
       where: {
-        email: {
-          equals: email,
+        buyer_email: {
+          equals: buyer_email,
           mode: 'insensitive',
         },
       },
     });
   },
 
-  async findByPhone(phone: string): Promise<BuyerUser | null> {
+  async findByPhone(buyer_phone_number: string): Promise<BuyerUser | null> {
     return prisma.buyerUser.findUnique({
       where: {
-        phone,
+        buyer_phone_number,
       },
     });
   },
 
   async findByIdentifier(identifier: string): Promise<BuyerUser | null> {
-    const normalized = identifier.trim();
+    const trimmed_identifier = identifier.trim();
 
-    if (normalized.includes('@')) {
-      return this.findByEmail(normalized);
+    if (trimmed_identifier.includes('@')) {
+      return this.findByEmail(trimmed_identifier);
     }
 
-    return this.findByPhone(normalized);
+    return this.findByPhone(trimmed_identifier);
   },
 
-  async findByEmailOrPhone(email: string, phone: string): Promise<BuyerUser | null> {
+  async findByEmailOrPhone(buyer_email: string, buyer_phone_number: string): Promise<BuyerUser | null> {
     return prisma.buyerUser.findFirst({
       where: {
         OR: [
           {
-            email: {
-              equals: email,
+            buyer_email: {
+              equals: buyer_email,
               mode: 'insensitive',
             },
           },
           {
-            phone,
+            buyer_phone_number,
           },
         ],
       },
     });
   },
 
-  async findByEmailOrPhoneExcludingUserId(
-    email: string,
-    phone: string,
-    userId: string,
+  async findByEmailOrPhoneExcludingBuyerId(
+    buyer_email: string,
+    buyer_phone_number: string,
+    buyer_id: string,
   ): Promise<BuyerUser | null> {
     return prisma.buyerUser.findFirst({
       where: {
-        userId: {
-          not: userId,
+        buyer_id: {
+          not: buyer_id,
         },
         OR: [
           {
-            email: {
-              equals: email,
+            buyer_email: {
+              equals: buyer_email,
               mode: 'insensitive',
             },
           },
           {
-            phone,
+            buyer_phone_number,
           },
         ],
       },
     });
   },
 
-  async findByUserId(userId: string): Promise<BuyerUser | null> {
+  async findByUserId(user_id: string): Promise<BuyerUser | null> {
     return prisma.buyerUser.findUnique({
       where: {
-        userId,
+        user_id,
       },
     });
   },
 
-  async findByBuyerId(buyerId: string): Promise<BuyerUser | null> {
+  async findByBuyerId(buyer_id: string): Promise<BuyerUser | null> {
     return prisma.buyerUser.findUnique({
       where: {
-        buyerId,
+        buyer_id,
       },
     });
   },
 
-  async existsByUserIdOrBuyerId(userId: string, buyerId: string): Promise<boolean> {
+  async existsByUserIdOrBuyerId(user_id: string, buyer_id: string): Promise<boolean> {
     const count = await prisma.buyerUser.count({
       where: {
-        OR: [{ userId }, { buyerId }],
+        OR: [{ user_id }, { buyer_id }],
       },
     });
 
@@ -119,77 +119,38 @@ export const authRepository = {
   async createBuyerUser(input: CreateBuyerUserInput): Promise<BuyerUser> {
     return prisma.buyerUser.create({
       data: {
-        userId: input.userId,
-        buyerId: input.buyerId,
-        buyer_full_name: input.fullName,
-        fullName: input.fullName,
-        buyer_email: input.email.toLowerCase(),
-        email: input.email.toLowerCase(),
-        buyer_phone_number: input.phone,
-        phone: input.phone,
-        buyer_password_hash: input.passwordHash,
-        password: input.passwordHash,
-        emailVerified: false,
-        phoneVerified: false,
+        buyer_id: input.buyer_id,
+        user_id: input.user_id,
+        buyer_full_name: input.buyer_full_name,
+        buyer_email: input.buyer_email.toLowerCase(),
+        buyer_phone_number: input.buyer_phone_number,
+        buyer_password_hash: input.buyer_password_hash,
+        buyer_email_verified: false,
+        buyer_phone_verified: false,
       },
     });
   },
 
-  async updateBuyerProfile(userId: string, input: UpdateBuyerProfileInput): Promise<BuyerUser> {
+  async updateBuyerProfile(buyer_id: string, input: UpdateBuyerProfileInput): Promise<BuyerUser> {
     return prisma.buyerUser.update({
       where: {
-        userId,
+        buyer_id,
       },
       data: {
-        buyer_full_name: input.fullName,
-        fullName: input.fullName,
-        buyer_email: input.email.toLowerCase(),
-        email: input.email.toLowerCase(),
-        buyer_phone_number: input.phone,
-        phone: input.phone,
+        buyer_full_name: input.buyer_full_name,
+        buyer_email: input.buyer_email.toLowerCase(),
+        buyer_phone_number: input.buyer_phone_number,
       },
     });
   },
 
-  async updateBuyerProfileByBuyerId(
-    buyerId: string,
-    input: UpdateBuyerProfileInput,
-  ): Promise<BuyerUser> {
+  async updateBuyerPassword(buyer_id: string, buyer_password_hash: string): Promise<BuyerUser> {
     return prisma.buyerUser.update({
       where: {
-        buyerId,
+        buyer_id,
       },
       data: {
-        buyer_full_name: input.fullName,
-        fullName: input.fullName,
-        buyer_email: input.email.toLowerCase(),
-        email: input.email.toLowerCase(),
-        buyer_phone_number: input.phone,
-        phone: input.phone,
-      },
-    });
-  },
-
-  async updateBuyerPassword(userId: string, passwordHash: string): Promise<BuyerUser> {
-    return prisma.buyerUser.update({
-      where: {
-        userId,
-      },
-      data: {
-        buyer_password_hash: passwordHash,
-        password: passwordHash,
-      },
-    });
-  },
-
-  async updateBuyerPasswordByBuyerId(buyerId: string, passwordHash: string): Promise<BuyerUser> {
-    return prisma.buyerUser.update({
-      where: {
-        buyerId,
-      },
-      data: {
-        buyer_password_hash: passwordHash,
-        password: passwordHash,
+        buyer_password_hash,
       },
     });
   },

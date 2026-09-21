@@ -60,39 +60,43 @@ function ensureMongoReady(): void {
   }
 }
 
-export function normalizeIdentity(value: unknown): string {
+export function formatIdentity(value: unknown): string {
   return String(value ?? '')
     .trim()
     .toUpperCase();
 }
 
-function normalizeMessageType(value: unknown): string {
+export function formatMessageType(value: unknown): string {
   return String(value ?? '')
     .trim()
     .toLowerCase();
 }
 
-export function uniqueNormalizedIds(values: Array<string | null | undefined>): string[] {
+export function uniqueIdentifiers(values: Array<string | null | undefined>): string[] {
   const uniqueIds = new Set<string>();
 
   for (const value of values) {
-    const normalized = normalizeIdentity(value);
-    if (normalized.length > 0) {
-      uniqueIds.add(normalized);
+    const formatted = formatIdentity(value);
+    if (formatted.length > 0) {
+      uniqueIds.add(formatted);
     }
   }
 
   return [...uniqueIds];
 }
 
+export const normalizeIdentity = formatIdentity;
+export const normalizeMessageType = formatMessageType;
+export const uniqueNormalizedIds = uniqueIdentifiers;
+
 export function buildParticipantsKey(left: string, right: string): string {
-  const a = normalizeIdentity(left);
-  const b = normalizeIdentity(right);
+  const a = formatIdentity(left);
+  const b = formatIdentity(right);
   return a <= b ? `${a}::${b}` : `${b}::${a}`;
 }
 
 export async function getSellerIdentityAliases(rawId: string): Promise<string[]> {
-  const norm = normalizeIdentity(rawId);
+  const norm = formatIdentity(rawId);
   if (!norm) return [];
   const aliases = new Set<string>([norm]);
 
@@ -100,17 +104,13 @@ export async function getSellerIdentityAliases(rawId: string): Promise<string[]>
     const shops = await marketplaceService.getShops();
     const shop = shops.find(
       (s) =>
-        normalizeIdentity(s.sellerId) === norm ||
-        normalizeIdentity(s.sellerUserId) === norm ||
-        normalizeIdentity(s.seller?.userId) === norm ||
-        normalizeIdentity(s.id) === norm
+        formatIdentity(s.seller_id) === norm ||
+        formatIdentity(s.shop_id) === norm
     );
 
     if (shop) {
-      if (shop.sellerId) aliases.add(normalizeIdentity(shop.sellerId));
-      if (shop.sellerUserId) aliases.add(normalizeIdentity(shop.sellerUserId));
-      if (shop.seller?.userId) aliases.add(normalizeIdentity(shop.seller.userId));
-      if (shop.id) aliases.add(normalizeIdentity(shop.id));
+      if (shop.seller_id) aliases.add(formatIdentity(shop.seller_id));
+      if (shop.shop_id) aliases.add(formatIdentity(shop.shop_id));
     }
   } catch {
     // ignore
@@ -120,13 +120,13 @@ export async function getSellerIdentityAliases(rawId: string): Promise<string[]>
     const providers = await marketplaceService.getProviders();
     const provider = providers.find(
       (p) =>
-        normalizeIdentity(p.id) === norm ||
-        normalizeIdentity(p.provider?.userId) === norm
+        formatIdentity(p.provider_id) === norm ||
+        formatIdentity(p.seller_id) === norm
     );
 
     if (provider) {
-      if (provider.id) aliases.add(normalizeIdentity(provider.id));
-      if (provider.provider?.userId) aliases.add(normalizeIdentity(provider.provider.userId));
+      if (provider.provider_id) aliases.add(formatIdentity(provider.provider_id));
+      if (provider.seller_id) aliases.add(formatIdentity(provider.seller_id));
     }
   } catch {
     // ignore
@@ -136,7 +136,7 @@ export async function getSellerIdentityAliases(rawId: string): Promise<string[]>
 }
 
 function ensureActorAliases(actorAliases: string[]): string[] {
-  const aliases = uniqueNormalizedIds(actorAliases);
+  const aliases = uniqueIdentifiers(actorAliases);
 
   if (aliases.length === 0) {
     throw new AppError(401, 'Authorization required.');
@@ -159,10 +159,10 @@ function buildRegex(search: string): RegExp {
 }
 
 function resolvePairKey(input: string): string | null {
-  const normalizedInput = normalizeIdentity(input);
-  const pairCandidate = normalizedInput.startsWith('PAIR:')
-    ? normalizedInput.slice('PAIR:'.length)
-    : normalizedInput;
+  const pair_input = formatIdentity(input);
+  const pairCandidate = pair_input.startsWith('PAIR:')
+    ? pair_input.slice('PAIR:'.length)
+    : pair_input;
 
   if (!pairCandidate.includes('::')) {
     return null;
@@ -170,7 +170,7 @@ function resolvePairKey(input: string): string | null {
 
   const parts = pairCandidate
     .split('::')
-    .map((part) => normalizeIdentity(part))
+    .map((part) => formatIdentity(part))
     .filter((part) => part.length > 0);
 
   if (parts.length !== 2) {
@@ -188,41 +188,41 @@ function resolvePairKey(input: string): string | null {
 }
 
 function buildPairMessageQuery(participantsKey: string): {
-  $or: Array<{ senderId: string; receiverId: string }>;
+  $or: Array<{ message_sender_id: string; message_receiver_id: string }>;
 } {
   const [left = '', right = ''] = participantsKey.split('::');
 
   return {
     $or: [
       {
-        senderId: left,
-        receiverId: right,
+        message_sender_id: left,
+        message_receiver_id: right,
       },
       {
-        senderId: right,
-        receiverId: left,
+        message_sender_id: right,
+        message_receiver_id: left,
       },
     ],
   };
 }
 
 function buildMessagePreview(messageType: string, messageText: string): string {
-  const normalizedType = normalizeMessageType(messageType);
+  const formatted_type = formatMessageType(messageType);
   const trimmedText = messageText.trim();
 
   if (trimmedText.length > 0) {
     return trimmedText;
   }
 
-  if (normalizedType === 'image') {
+  if (formatted_type === 'image') {
     return '[Image]';
   }
 
-  if (normalizedType === 'file') {
+  if (formatted_type === 'file') {
     return '[File]';
   }
 
-  if (normalizedType === 'system') {
+  if (formatted_type === 'system') {
     return '[System message]';
   }
 
@@ -230,12 +230,12 @@ function buildMessagePreview(messageType: string, messageText: string): string {
 }
 
 function isParticipant(conversation: ConversationDocument, actorAliases: Set<string>): boolean {
-  return conversation.participants.some((participant) => actorAliases.has(normalizeIdentity(participant)));
+  return conversation.participants.some((participant) => actorAliases.has(formatIdentity(participant)));
 }
 
 function getCounterpartId(conversation: ConversationDocument, actorAliases: Set<string>): string {
   const counterpart = conversation.participants.find(
-    (participant) => !actorAliases.has(normalizeIdentity(participant)),
+    (participant) => !actorAliases.has(formatIdentity(participant)),
   );
 
   return counterpart ?? conversation.participants[0] ?? '';
@@ -245,18 +245,23 @@ function getParticipantSetting(conversation: ConversationDocument, participantId
   pinned: boolean;
   muted: boolean;
   archived: boolean;
-  lastReadAt: string | null;
+  last_read_at: string | null;
 } {
   const settingsEntry =
-    (conversation.participantSettings as Map<string, { pinned?: boolean; muted?: boolean; archived?: boolean; lastReadAt?: Date }>).get(
-      participantId,
-    ) ?? {};
+    conversation.participant_settings instanceof Map
+      ? (conversation.participant_settings.get(participantId) as
+          | { pinned?: boolean; muted?: boolean; archived?: boolean; last_read_at?: Date | null }
+          | undefined)
+      : (conversation.participant_settings as Record<
+          string,
+          { pinned?: boolean; muted?: boolean; archived?: boolean; last_read_at?: Date | null }
+        > | undefined)?.[participantId];
 
   return {
-    pinned: Boolean(settingsEntry.pinned),
-    muted: Boolean(settingsEntry.muted),
-    archived: Boolean(settingsEntry.archived),
-    lastReadAt: toDateIso(settingsEntry.lastReadAt),
+    pinned: settingsEntry?.pinned ?? false,
+    muted: settingsEntry?.muted ?? false,
+    archived: settingsEntry?.archived ?? false,
+    last_read_at: toDateIso(settingsEntry?.last_read_at),
   };
 }
 
@@ -265,158 +270,160 @@ function toConversationSummary(
   actorAliases: Set<string>,
   unreadCount: number,
 ): {
-  id: string;
+  conversation_id: string;
   participants: string[];
-  participantsKey: string;
-  counterpartId: string;
-  counterpartProfile: Record<string, unknown>;
-  participantProfiles: Record<string, unknown>;
+  participants_key: string;
+  counterpart_id: string;
+  counterpart_profile: Record<string, unknown>;
+  participant_profiles: Record<string, unknown>;
   preferences: {
     pinned: boolean;
     muted: boolean;
     archived: boolean;
-    lastReadAt: string | null;
+    last_read_at: string | null;
   };
-  lastMessage: string;
-  lastMessageType: string;
-  lastMessageSenderId: string;
-  lastMessageAt: string;
-  unreadCount: number;
+  message_content: string;
+  message_type: string;
+  message_sender_id: string;
+  message_created_at: string;
+  unread_count: number;
 } {
   const counterpartId = getCounterpartId(conversation, actorAliases);
-  const profileMap = Object.fromEntries(
-    (conversation.participantProfiles as Map<string, Record<string, unknown>>).entries(),
-  );
-  const selfId = conversation.participants.find((participant) => actorAliases.has(participant)) ?? '';
+  const profilesMap = (conversation.participant_profiles instanceof Map
+    ? Object.fromEntries(conversation.participant_profiles.entries())
+    : (conversation.participant_profiles as Record<string, unknown>)) ?? {};
+  const counterpartProfile = (profilesMap[counterpartId] as Record<string, unknown>) ?? {};
+
+  const preferences = getParticipantSetting(conversation, counterpartId);
 
   return {
-    id: conversation._id.toString(),
+    conversation_id: conversation._id.toString(),
     participants: conversation.participants,
-    participantsKey: conversation.participantsKey,
-    counterpartId,
-    counterpartProfile: profileMap[counterpartId] ?? {},
-    participantProfiles: profileMap,
-    preferences: getParticipantSetting(conversation, selfId),
-    lastMessage: conversation.lastMessage,
-    lastMessageType: conversation.lastMessageType,
-    lastMessageSenderId: conversation.lastMessageSenderId,
-    lastMessageAt: conversation.lastMessageAt.toISOString(),
-    unreadCount,
+    participants_key: conversation.participants_key,
+    counterpart_id: counterpartId,
+    counterpart_profile: counterpartProfile,
+    participant_profiles: profilesMap,
+    preferences,
+    message_content: conversation.message_content,
+    message_type: conversation.message_type,
+    message_sender_id: conversation.message_sender_id,
+    message_created_at: conversation.message_created_at.toISOString(),
+    unread_count: unreadCount,
   };
 }
 
 function toMessageRecord(message: BuyerMessageDocument): {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  receiverId: string;
-  clientMessageId: string | null;
-  messageText: string;
-  messageType: string;
-  media: Record<string, unknown> | null;
+  message_id: string;
+  message_conversation_id: string;
+  message_sender_id: string;
+  message_receiver_id: string;
+  client_message_id: string | null;
+  message_content: string;
+  message_type: string;
+  message_media: Record<string, unknown> | null;
   context: Record<string, unknown> | null;
-  isRead: boolean;
-  deliveryStatus: string;
-  deliveredAt: string | null;
-  seenAt: string | null;
-  createdAt: string;
-  updatedAt: string;
+  message_is_read: boolean;
+  delivery_status: string;
+  delivered_at: string | null;
+  seen_at: string | null;
+  message_created_at: string;
+  message_updated_at: string;
 } {
   return {
-    id: message._id.toString(),
-    conversationId: message.conversationId.toString(),
-    senderId: message.senderId,
-    receiverId: message.receiverId,
-    clientMessageId: message.clientMessageId ?? null,
-    messageText: message.messageText,
-    messageType: message.messageType,
-    media: (message.media as Record<string, unknown> | null) ?? null,
+    message_id: message._id.toString(),
+    message_conversation_id: message.message_conversation_id.toString(),
+    message_sender_id: message.message_sender_id,
+    message_receiver_id: message.message_receiver_id,
+    client_message_id: message.client_message_id ?? null,
+    message_content: message.message_content,
+    message_type: message.message_type,
+    message_media: (message.message_media as Record<string, unknown> | null) ?? null,
     context: (message.context as Record<string, unknown> | null) ?? null,
-    isRead: message.isRead,
-    deliveryStatus: message.deliveryStatus,
-    deliveredAt: toDateIso(message.deliveredAt),
-    seenAt: toDateIso(message.seenAt),
-    createdAt: message.createdAt.toISOString(),
-    updatedAt: message.updatedAt.toISOString(),
+    message_is_read: message.message_is_read,
+    delivery_status: message.delivery_status,
+    delivered_at: toDateIso(message.delivered_at),
+    seen_at: toDateIso(message.seen_at),
+    message_created_at: message.createdAt.toISOString(),
+    message_updated_at: message.updatedAt.toISOString(),
   };
 }
 
 function toNotificationRecord(notification: NotificationDocument): {
-  id: string;
-  recipientId: string;
-  actorId: string;
-  type: string;
-  title: string;
-  body: string;
-  entityType: string | null;
-  entityId: string | null;
-  isRead: boolean;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-  updatedAt: string;
+  notification_id: string;
+  notification_recipient_id: string;
+  actor_id: string;
+  notification_type: string;
+  notification_title: string;
+  notification_content: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  notification_is_read: boolean;
+  notification_metadata: Record<string, unknown>;
+  notification_created_at: string;
+  notification_updated_at: string;
 } {
   return {
-    id: notification._id.toString(),
-    recipientId: notification.recipientId,
-    actorId: notification.actorId,
-    type: notification.type,
-    title: notification.title,
-    body: notification.body,
-    entityType: notification.entityType ?? null,
-    entityId: notification.entityId ?? null,
-    isRead: notification.isRead,
-    metadata: (notification.metadata as Record<string, unknown>) ?? {},
-    createdAt: notification.createdAt.toISOString(),
-    updatedAt: notification.updatedAt.toISOString(),
+    notification_id: notification._id.toString(),
+    notification_recipient_id: notification.notification_recipient_id,
+    actor_id: notification.actor_id,
+    notification_type: notification.notification_type,
+    notification_title: notification.notification_title,
+    notification_content: notification.notification_content,
+    entity_type: notification.entity_type ?? null,
+    entity_id: notification.entity_id ?? null,
+    notification_is_read: notification.notification_is_read,
+    notification_metadata: (notification.notification_metadata as Record<string, unknown>) ?? {},
+    notification_created_at: notification.createdAt.toISOString(),
+    notification_updated_at: notification.updatedAt.toISOString(),
   };
 }
 
 function toInquiryRecord(inquiry: CustomerInquiryDocument): {
-  id: string;
-  customerId: string;
-  sellerId: string;
-  shopId: string | null;
-  targetType: string;
-  targetId: string | null;
+  inquiry_id: string;
+  buyer_id: string;
+  seller_id: string;
+  shop_id: string | null;
+  target_type: string;
+  target_id: string | null;
   subject: string;
   message: string;
   status: string;
   priority: string;
-  isReadBySeller: boolean;
-  isReadByCustomer: boolean;
-  customerProfile: Record<string, unknown>;
-  sellerProfile: Record<string, unknown>;
-  replies: Array<{ senderId: string; senderRole: string; message: string; createdAt: string }>;
-  lastMessageAt: string;
+  is_read_by_seller: boolean;
+  is_read_by_buyer: boolean;
+  buyer_profile: Record<string, unknown>;
+  seller_profile: Record<string, unknown>;
+  replies: Array<{ message_sender_id: string; sender_role: string; message_content: string; message_created_at: string }>;
+  message_created_at: string;
   metadata: Record<string, unknown>;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 } {
   return {
-    id: inquiry._id.toString(),
-    customerId: inquiry.customerId,
-    sellerId: inquiry.sellerId,
-    shopId: inquiry.shopId ?? null,
-    targetType: inquiry.targetType,
-    targetId: inquiry.targetId ?? null,
+    inquiry_id: inquiry._id.toString(),
+    buyer_id: inquiry.buyer_id,
+    seller_id: inquiry.seller_id,
+    shop_id: inquiry.shop_id ?? null,
+    target_type: inquiry.target_type,
+    target_id: inquiry.target_id ?? null,
     subject: inquiry.subject,
     message: inquiry.message,
     status: inquiry.status,
     priority: inquiry.priority,
-    isReadBySeller: inquiry.isReadBySeller,
-    isReadByCustomer: inquiry.isReadByCustomer,
-    customerProfile: (inquiry.customerProfile as Record<string, unknown>) ?? {},
-    sellerProfile: (inquiry.sellerProfile as Record<string, unknown>) ?? {},
+    is_read_by_seller: inquiry.is_read_by_seller,
+    is_read_by_buyer: inquiry.is_read_by_buyer,
+    buyer_profile: (inquiry.buyer_profile as Record<string, unknown>) ?? {},
+    seller_profile: (inquiry.seller_profile as Record<string, unknown>) ?? {},
     replies: inquiry.replies.map((reply) => ({
-      senderId: reply.senderId,
-      senderRole: reply.senderRole,
-      message: reply.message,
-      createdAt: reply.createdAt.toISOString(),
+      message_sender_id: reply.message_sender_id,
+      sender_role: reply.sender_role,
+      message_content: reply.message_content,
+      message_created_at: reply.message_created_at.toISOString(),
     })),
-    lastMessageAt: inquiry.lastMessageAt.toISOString(),
+    message_created_at: inquiry.message_created_at.toISOString(),
     metadata: (inquiry.metadata as Record<string, unknown>) ?? {},
-    createdAt: inquiry.createdAt.toISOString(),
-    updatedAt: inquiry.updatedAt.toISOString(),
+    created_at: inquiry.createdAt.toISOString(),
+    updated_at: inquiry.updatedAt.toISOString(),
   };
 }
 
@@ -426,19 +433,19 @@ async function resolveConversationOrThrow(
 ): Promise<ConversationDocument> {
   ensureMongoReady();
 
-  const normalizedConversationId = normalizeIdentity(conversationIdOrKey);
+  const conversation_id_key = formatIdentity(conversationIdOrKey);
 
   let conversation: ConversationDocument | null = null;
 
-  if (Types.ObjectId.isValid(normalizedConversationId)) {
-    conversation = await ConversationModel.findById(normalizedConversationId);
+  if (Types.ObjectId.isValid(conversation_id_key)) {
+    conversation = await ConversationModel.findById(conversation_id_key);
   }
 
   if (!conversation) {
-    const pairKey = resolvePairKey(normalizedConversationId);
+    const pairKey = resolvePairKey(conversation_id_key);
 
     if (pairKey) {
-      conversation = await ConversationModel.findOne({ participantsKey: pairKey });
+      conversation = await ConversationModel.findOne({ participants_key: pairKey });
     }
   }
 
@@ -467,31 +474,31 @@ function toFallbackConversationSummary(params: {
 }): ReturnType<typeof toConversationSummary> {
   const participants = params.participantsKey
     .split('::')
-    .map((participant) => normalizeIdentity(participant))
+    .map((participant) => formatIdentity(participant))
     .filter((participant) => participant.length > 0);
-  const actorAliasSet = new Set(params.actorAliases.map((alias) => normalizeIdentity(alias)));
+  const actorAliasSet = new Set(params.actorAliases.map((alias) => formatIdentity(alias)));
   const counterpartId = participants.find((participant) => !actorAliasSet.has(participant)) ?? participants[0] ?? '';
 
   const timestamp = params.lastMessageAt ? new Date(params.lastMessageAt) : new Date();
 
   return {
-    id: params.conversationId,
+    conversation_id: params.conversationId,
     participants,
-    participantsKey: params.participantsKey,
-    counterpartId,
-    counterpartProfile: {},
-    participantProfiles: {},
+    participants_key: params.participantsKey,
+    counterpart_id: counterpartId,
+    counterpart_profile: {},
+    participant_profiles: {},
     preferences: {
       pinned: false,
       muted: false,
       archived: false,
-      lastReadAt: null,
+      last_read_at: null,
     },
-    lastMessage: params.lastMessage ?? '',
-    lastMessageType: params.lastMessageType ?? 'text',
-    lastMessageSenderId: normalizeIdentity(params.lastMessageSenderId ?? ''),
-    lastMessageAt: timestamp.toISOString(),
-    unreadCount: Math.max(0, params.unreadCount),
+    message_content: params.lastMessage ?? '',
+    message_type: params.lastMessageType ?? 'text',
+    message_sender_id: formatIdentity(params.lastMessageSenderId ?? ''),
+    message_created_at: timestamp.toISOString(),
+    unread_count: Math.max(0, params.unreadCount),
   };
 }
 
@@ -502,34 +509,34 @@ function mergeParticipantProfiles(
   senderProfile?: Record<string, unknown>,
   receiverProfile?: Record<string, unknown>,
 ): void {
-  if (!(conversation.participantProfiles instanceof Map)) {
-    conversation.participantProfiles = new Map();
+  if (!(conversation.participant_profiles instanceof Map)) {
+    conversation.participant_profiles = new Map();
   }
 
   if (senderProfile && Object.keys(senderProfile).length > 0) {
-    (conversation.participantProfiles as Map<string, Record<string, unknown>>).set(senderId, senderProfile);
+    (conversation.participant_profiles as Map<string, Record<string, unknown>>).set(senderId, senderProfile as any);
   }
 
   if (receiverProfile && Object.keys(receiverProfile).length > 0) {
-    (conversation.participantProfiles as Map<string, Record<string, unknown>>).set(receiverId, receiverProfile);
+    (conversation.participant_profiles as Map<string, Record<string, unknown>>).set(receiverId, receiverProfile as any);
   }
 }
 
 function ensureParticipantSettings(conversation: ConversationDocument, participantIds: string[]): void {
-  if (!(conversation.participantSettings instanceof Map)) {
-    conversation.participantSettings = new Map();
+  if (!(conversation.participant_settings instanceof Map)) {
+    conversation.participant_settings = new Map();
   }
 
   for (const participantId of participantIds) {
-    if ((conversation.participantSettings as Map<string, unknown>).has(participantId)) {
+    if ((conversation.participant_settings as Map<string, unknown>).has(participantId)) {
       continue;
     }
 
-    (conversation.participantSettings as Map<string, Record<string, unknown>>).set(participantId, {
+    (conversation.participant_settings as Map<string, Record<string, unknown>>).set(participantId, {
       pinned: false,
       muted: false,
       archived: false,
-      lastReadAt: null,
+      last_read_at: null,
     });
   }
 }
@@ -546,7 +553,7 @@ export const messagesService = {
 
     const actorAliases = ensureActorAliases(params.actorAliases);
     const actorAliasSet = new Set(actorAliases);
-    const requestedUserId = normalizeIdentity(params.requestedUserId);
+    const requestedUserId = formatIdentity(params.requestedUserId);
 
     if (!actorAliasSet.has(requestedUserId)) {
       throw new AppError(403, 'You can only list your own conversations.');
@@ -556,7 +563,7 @@ export const messagesService = {
       participants: requestedUserId,
     };
 
-    const archivedPath = `participantSettings.${requestedUserId}.archived`;
+    const archivedPath = `participant_settings.${requestedUserId}.archived`;
 
     if (params.archived === true) {
       query[archivedPath] = true;
@@ -568,15 +575,15 @@ export const messagesService = {
       const searchRegex = buildRegex(params.search.trim());
       query.$or = [
         {
-          lastMessage: searchRegex,
+          message_content: searchRegex,
         },
         {
-          participantsKey: searchRegex,
+          participants_key: searchRegex,
         },
       ];
     }
 
-    const conversations = await ConversationModel.find(query).sort({ lastMessageAt: -1 });
+    const conversations = await ConversationModel.find(query).sort({ message_created_at: -1 });
 
     if (conversations.length === 0) {
       if (params.archived === true) {
@@ -594,36 +601,40 @@ export const messagesService = {
       }>([
         {
           $addFields: {
-            senderNormalized: { $toUpper: '$senderId' },
-            receiverNormalized: { $toUpper: '$receiverId' },
+            senderUpper: { $toUpper: '$message_sender_id' },
+            receiverUpper: { $toUpper: '$message_receiver_id' },
           },
         },
         {
           $match: {
-            $or: [
-              { senderNormalized: { $in: actorAliases } },
-              { receiverNormalized: { $in: actorAliases } },
-            ],
+            $or: [{ senderUpper: requestedUserId }, { receiverUpper: requestedUserId }],
           },
         },
         {
-          $addFields: {
+          $project: {
             participantsKey: {
               $cond: [
-                { $lt: ['$senderNormalized', '$receiverNormalized'] },
-                { $concat: ['$senderNormalized', '::', '$receiverNormalized'] },
-                { $concat: ['$receiverNormalized', '::', '$senderNormalized'] },
+                { $lte: ['$senderUpper', '$receiverUpper'] },
+                { $concat: ['$senderUpper', '::', '$receiverUpper'] },
+                { $concat: ['$receiverUpper', '::', '$senderUpper'] },
               ],
             },
-            participants: {
+            senderId: '$message_sender_id',
+            receiverId: '$message_receiver_id',
+            messageText: '$message_content',
+            messageType: '$message_type',
+            createdAt: '$createdAt',
+            isUnreadForUser: {
               $cond: [
-                { $lt: ['$senderNormalized', '$receiverNormalized'] },
-                ['$senderNormalized', '$receiverNormalized'],
-                ['$receiverNormalized', '$senderNormalized'],
+                {
+                  $and: [
+                    { $eq: ['$receiverUpper', requestedUserId] },
+                    { $eq: ['$message_is_read', false] },
+                  ],
+                },
+                1,
+                0,
               ],
-            },
-            isUnreadForActor: {
-              $and: [{ $in: ['$receiverNormalized', actorAliases] }, { $eq: ['$isRead', false] }],
             },
           },
         },
@@ -635,16 +646,11 @@ export const messagesService = {
         {
           $group: {
             _id: '$participantsKey',
-            participants: { $first: '$participants' },
             lastMessageText: { $first: '$messageText' },
             lastMessageType: { $first: '$messageType' },
-            lastMessageSenderId: { $first: '$senderNormalized' },
+            lastMessageSenderId: { $first: '$senderId' },
             lastMessageAt: { $first: '$createdAt' },
-            unreadCount: {
-              $sum: {
-                $cond: ['$isUnreadForActor', 1, 0],
-              },
-            },
+            unreadCount: { $sum: '$isUnreadForUser' },
           },
         },
         {
@@ -659,8 +665,8 @@ export const messagesService = {
       const fallbackItems = fallbackRows
         .map((row) => {
           const participants = Array.isArray(row.participants)
-            ? row.participants.map((participant) => normalizeIdentity(participant)).filter(Boolean)
-            : row._id.split('::').map((participant) => normalizeIdentity(participant)).filter(Boolean);
+            ? row.participants.map((participant) => formatIdentity(participant)).filter(Boolean)
+            : row._id.split('::').map((participant) => formatIdentity(participant)).filter(Boolean);
           const participantsKey = buildParticipantsKey(participants[0] ?? '', participants[1] ?? '');
           const lastMessage = buildMessagePreview(row.lastMessageType ?? 'text', row.lastMessageText ?? '');
 
@@ -670,23 +676,23 @@ export const messagesService = {
             actorAliases,
             unreadCount: Number(row.unreadCount) || 0,
             lastMessage,
-            lastMessageType: normalizeMessageType(row.lastMessageType ?? 'text') || 'text',
-            lastMessageSenderId: normalizeIdentity(row.lastMessageSenderId ?? ''),
+            lastMessageType: formatMessageType(row.lastMessageType ?? 'text') || 'text',
+            lastMessageSenderId: formatIdentity(row.lastMessageSenderId ?? ''),
             lastMessageAt: row.lastMessageAt,
           });
         })
         .filter((item) => {
-          if (searchRegex && !searchRegex.test(item.lastMessage) && !searchRegex.test(item.participantsKey)) {
+          if (searchRegex && !searchRegex.test(item.message_content) && !searchRegex.test(item.participants_key)) {
             return false;
           }
 
-          if (params.unreadOnly && item.unreadCount <= 0) {
+          if (params.unreadOnly && item.unread_count <= 0) {
             return false;
           }
 
           return true;
         })
-        .sort((left, right) => new Date(right.lastMessageAt).getTime() - new Date(left.lastMessageAt).getTime());
+        .sort((left, right) => new Date(right.message_created_at).getTime() - new Date(left.message_created_at).getTime());
 
       if (fallbackItems.length > 0) {
         return {
@@ -698,7 +704,7 @@ export const messagesService = {
       return { items: [], totalItems: 0 };
     }
 
-    // Consolidate any duplicate conversations that share seller aliases
+    // Consolidate duplicate conversations that share seller aliases
     const consolidatedConversations: ConversationDocument[] = [];
     const seenCounterpartAliases = new Set<string>();
 
@@ -714,21 +720,18 @@ export const messagesService = {
         });
 
         if (primary) {
-          // Re-parent messages to primary conversation
           BuyerMessageModel.updateMany(
-            { conversationId: conv._id },
-            { $set: { conversationId: primary._id } }
+            { message_conversation_id: conv._id },
+            { $set: { message_conversation_id: primary._id } }
           ).catch(() => {});
 
-          // Clean up duplicate conversation document
           ConversationModel.deleteOne({ _id: conv._id }).catch(() => {});
 
-          // Preserve latest message
-          if (new Date(conv.lastMessageAt).getTime() > new Date(primary.lastMessageAt).getTime()) {
-            primary.lastMessage = conv.lastMessage;
-            primary.lastMessageType = conv.lastMessageType;
-            primary.lastMessageSenderId = conv.lastMessageSenderId;
-            primary.lastMessageAt = conv.lastMessageAt;
+          if (new Date(conv.message_created_at).getTime() > new Date(primary.message_created_at).getTime()) {
+            primary.message_content = conv.message_content;
+            primary.message_type = conv.message_type;
+            primary.message_sender_id = conv.message_sender_id;
+            primary.message_created_at = conv.message_created_at;
             primary.save().catch(() => {});
           }
           continue;
@@ -747,14 +750,14 @@ export const messagesService = {
     }>([
       {
         $match: {
-          conversationId: { $in: conversationIds },
-          receiverId: { $in: actorAliases },
-          isRead: false,
+          message_conversation_id: { $in: conversationIds },
+          message_receiver_id: { $in: actorAliases },
+          message_is_read: false,
         },
       },
       {
         $group: {
-          _id: '$conversationId',
+          _id: '$message_conversation_id',
           count: { $sum: 1 },
         },
       },
@@ -772,14 +775,14 @@ export const messagesService = {
           return true;
         }
 
-        return item.unreadCount > 0;
+        return item.unread_count > 0;
       })
       .sort((left, right) => {
         if (left.preferences.pinned !== right.preferences.pinned) {
           return left.preferences.pinned ? -1 : 1;
         }
 
-        return new Date(right.lastMessageAt).getTime() - new Date(left.lastMessageAt).getTime();
+        return new Date(right.message_created_at).getTime() - new Date(left.message_created_at).getTime();
       });
 
     return {
@@ -803,26 +806,26 @@ export const messagesService = {
     hasMore: boolean;
   }> {
     const actorAliases = ensureActorAliases(params.actorAliases);
-    const normalizedConversationId = normalizeIdentity(params.conversationIdOrKey);
+    const conversation_id_key = formatIdentity(params.conversationIdOrKey);
     const actorAliasSet = new Set(actorAliases);
     let conversation: ConversationDocument | null = null;
 
-    if (Types.ObjectId.isValid(normalizedConversationId)) {
-      conversation = await ConversationModel.findById(normalizedConversationId);
+    if (Types.ObjectId.isValid(conversation_id_key)) {
+      conversation = await ConversationModel.findById(conversation_id_key);
     }
 
     if (!conversation) {
-      const pairKey = resolvePairKey(normalizedConversationId);
+      const pairKey = resolvePairKey(conversation_id_key);
 
       if (pairKey) {
-        conversation = await ConversationModel.findOne({ participantsKey: pairKey });
+        conversation = await ConversationModel.findOne({ participants_key: pairKey });
       }
     }
 
     const skip = (params.page - 1) * params.limit;
 
     if (!conversation) {
-      const pairKey = resolvePairKey(normalizedConversationId);
+      const pairKey = resolvePairKey(conversation_id_key);
 
       let query: any;
       let participantsKey = pairKey;
@@ -835,17 +838,17 @@ export const messagesService = {
         }
 
         query = buildPairMessageQuery(pairKey);
-      } else if (Types.ObjectId.isValid(normalizedConversationId)) {
-        const conversationObjectId = new Types.ObjectId(normalizedConversationId);
+      } else if (Types.ObjectId.isValid(conversation_id_key)) {
+        const conversationObjectId = new Types.ObjectId(conversation_id_key);
 
-        const latestById = await BuyerMessageModel.findOne({ conversationId: conversationObjectId })
+        const latestById = await BuyerMessageModel.findOne({ message_conversation_id: conversationObjectId })
           .sort({ createdAt: -1 });
 
         if (!latestById) {
           throw new AppError(404, 'Conversation not found.');
         }
 
-        const inferredParticipantsKey = buildParticipantsKey(latestById.senderId, latestById.receiverId);
+        const inferredParticipantsKey = buildParticipantsKey(latestById.message_sender_id, latestById.message_receiver_id);
         const inferredParticipants = inferredParticipantsKey.split('::');
 
         if (!inferredParticipants.some((participant) => actorAliasSet.has(participant))) {
@@ -854,14 +857,14 @@ export const messagesService = {
 
         participantsKey = inferredParticipantsKey;
         query = {
-          conversationId: conversationObjectId,
+          message_conversation_id: conversationObjectId,
         };
       } else {
         throw new AppError(400, 'Invalid conversation id.');
       }
 
       if (params.search && params.search.trim()) {
-        query.messageText = buildRegex(params.search.trim());
+        query.message_content = buildRegex(params.search.trim());
       }
 
       const [totalItems, rows, unreadCount, latestMessage] = await Promise.all([
@@ -872,22 +875,22 @@ export const messagesService = {
           .limit(params.limit),
         BuyerMessageModel.countDocuments({
           ...query,
-          receiverId: { $in: actorAliases },
-          isRead: false,
+          message_receiver_id: { $in: actorAliases },
+          message_is_read: false,
         }),
         BuyerMessageModel.findOne(query).sort({ createdAt: -1 }),
       ]);
 
       const summary = toFallbackConversationSummary({
-        conversationId: normalizedConversationId,
+        conversationId: conversation_id_key,
         participantsKey: participantsKey ?? '',
         actorAliases,
         unreadCount,
         lastMessage: latestMessage
-          ? buildMessagePreview(latestMessage.messageType, latestMessage.messageText)
+          ? buildMessagePreview(latestMessage.message_type, latestMessage.message_content)
           : '',
-        lastMessageType: latestMessage?.messageType ?? 'text',
-        lastMessageSenderId: latestMessage?.senderId ?? '',
+        lastMessageType: latestMessage?.message_type ?? 'text',
+        lastMessageSenderId: latestMessage?.message_sender_id ?? '',
         lastMessageAt: latestMessage?.createdAt ?? null,
       });
 
@@ -910,22 +913,22 @@ export const messagesService = {
 
     const query: any = {
       $or: [
-        { conversationId: conversation._id },
-        { senderId: { $in: actorAliases }, receiverId: { $in: counterpartAliases } },
-        { senderId: { $in: counterpartAliases }, receiverId: { $in: actorAliases } },
+        { message_conversation_id: conversation._id },
+        { message_sender_id: { $in: actorAliases }, message_receiver_id: { $in: counterpartAliases } },
+        { message_sender_id: { $in: counterpartAliases }, message_receiver_id: { $in: actorAliases } },
       ],
     };
 
     // Auto re-parent split messages and clean duplicates
     BuyerMessageModel.updateMany(
       {
-        conversationId: { $ne: conversation._id },
+        message_conversation_id: { $ne: conversation._id },
         $or: [
-          { senderId: { $in: actorAliases }, receiverId: { $in: counterpartAliases } },
-          { senderId: { $in: counterpartAliases }, receiverId: { $in: actorAliases } },
+          { message_sender_id: { $in: actorAliases }, message_receiver_id: { $in: counterpartAliases } },
+          { message_sender_id: { $in: counterpartAliases }, message_receiver_id: { $in: actorAliases } },
         ],
       },
-      { $set: { conversationId: conversation._id } },
+      { $set: { message_conversation_id: conversation._id } },
     ).catch(() => {});
 
     ConversationModel.deleteMany({
@@ -934,7 +937,7 @@ export const messagesService = {
       $or: [
         { participants: { $in: counterpartAliases } },
         {
-          participantsKey: {
+          participants_key: {
             $in: counterpartAliases.map((alias) => buildParticipantsKey(actorAliases[0] || '', alias)),
           },
         },
@@ -942,7 +945,7 @@ export const messagesService = {
     }).catch(() => {});
 
     if (params.search && params.search.trim()) {
-      query.messageText = buildRegex(params.search.trim());
+      query.message_content = buildRegex(params.search.trim());
     }
 
     const [totalItems, rows, unreadCount] = await Promise.all([
@@ -952,9 +955,9 @@ export const messagesService = {
         .skip(skip)
         .limit(params.limit),
       BuyerMessageModel.countDocuments({
-        conversationId: conversation._id,
-        receiverId: { $in: actorAliases },
-        isRead: false,
+        message_conversation_id: conversation._id,
+        message_receiver_id: { $in: actorAliases },
+        message_is_read: false,
       }),
     ]);
 
@@ -981,11 +984,11 @@ export const messagesService = {
 
     const actorAliases = ensureActorAliases(params.actorAliases);
     const actorAliasSet = new Set(actorAliases);
-    const senderId = normalizeIdentity(params.payload.senderId);
-    const receiverId = normalizeIdentity(params.payload.receiverId);
+    const senderId = formatIdentity(params.payload.message_sender_id);
+    const receiverId = formatIdentity(params.payload.message_receiver_id);
 
     if (!actorAliasSet.has(senderId)) {
-      throw new AppError(403, 'senderId must match your authenticated identity.');
+      throw new AppError(403, 'message_sender_id must match your authenticated identity.');
     }
 
     if (senderId === receiverId) {
@@ -997,13 +1000,13 @@ export const messagesService = {
 
     let conversation = await ConversationModel.findOne({
       $or: [
-        { participantsKey },
+        { participants_key: participantsKey },
         {
           participants: senderId,
           $or: [
             { participants: { $in: receiverAliases } },
             {
-              participantsKey: {
+              participants_key: {
                 $in: receiverAliases.map((alias) => buildParticipantsKey(senderId, alias)),
               },
             },
@@ -1015,10 +1018,10 @@ export const messagesService = {
     if (!conversation) {
       conversation = new ConversationModel({
         participants: participantsKey.split('::'),
-        participantsKey,
-        participantProfiles: new Map(),
-        participantSettings: new Map(),
-        lastMessageAt: new Date(),
+        participants_key: participantsKey,
+        participant_profiles: new Map(),
+        participant_settings: new Map(),
+        message_created_at: new Date(),
       });
     }
 
@@ -1026,25 +1029,25 @@ export const messagesService = {
       conversation,
       senderId,
       receiverId,
-      params.payload.senderProfile,
-      params.payload.receiverProfile,
+      params.payload.sender_profile,
+      params.payload.receiver_profile,
     );
     ensureParticipantSettings(conversation, conversation.participants);
 
-    const maybeClientMessageId = params.payload.clientMessageId?.trim();
+    const maybeClientMessageId = params.payload.client_message_id?.trim();
 
     if (maybeClientMessageId) {
       const existingMessage = await BuyerMessageModel.findOne({
-        conversationId: conversation._id,
-        senderId,
-        clientMessageId: maybeClientMessageId,
+        message_conversation_id: conversation._id,
+        message_sender_id: senderId,
+        client_message_id: maybeClientMessageId,
       });
 
       if (existingMessage) {
         const unreadCount = await BuyerMessageModel.countDocuments({
-          conversationId: conversation._id,
-          receiverId: { $in: actorAliases },
-          isRead: false,
+          message_conversation_id: conversation._id,
+          message_receiver_id: { $in: actorAliases },
+          message_is_read: false,
         });
 
         return {
@@ -1055,32 +1058,32 @@ export const messagesService = {
       }
     }
 
-    const trimmedText = params.payload.messageText.trim();
+    const trimmedText = params.payload.message_content.trim();
     const inferredType =
       params.payload.media && params.payload.media.mimeType?.startsWith('image/')
         ? 'image'
         : params.payload.media
           ? 'file'
-          : params.payload.messageType;
+          : params.payload.message_type;
 
     const recipientOnline = params.isRecipientOnline?.(receiverId) ?? false;
 
     const message = new BuyerMessageModel({
-      conversationId: conversation._id,
-      senderId,
-      receiverId,
-      clientMessageId: maybeClientMessageId,
-      messageText: trimmedText,
-      messageType: inferredType,
-      media: params.payload.media ?? null,
+      message_conversation_id: conversation._id,
+      message_sender_id: senderId,
+      message_receiver_id: receiverId,
+      client_message_id: maybeClientMessageId,
+      message_content: trimmedText,
+      message_type: inferredType,
+      message_media: params.payload.media ?? null,
       context: params.payload.context ?? null,
-      isRead: false,
-      deliveryStatus: recipientOnline ? 'delivered' : 'sent',
-      deliveredAt: recipientOnline ? new Date() : undefined,
+      message_is_read: false,
+      delivery_status: recipientOnline ? 'delivered' : 'sent',
+      delivered_at: recipientOnline ? new Date() : undefined,
     });
     await message.save();
 
-    conversation.lastMessage =
+    conversation.message_content =
       inferredType === 'text'
         ? trimmedText
         : inferredType === 'image'
@@ -1088,35 +1091,35 @@ export const messagesService = {
           : inferredType === 'file'
             ? '[File]'
             : '[System message]';
-    conversation.lastMessageType = inferredType;
-    conversation.lastMessageSenderId = senderId;
-    conversation.lastMessageAt = new Date();
+    conversation.message_type = inferredType;
+    conversation.message_sender_id = senderId;
+    conversation.message_created_at = new Date();
 
     const senderSettings =
-      (conversation.participantSettings as Map<string, Record<string, unknown>>).get(senderId) ?? {};
+      (conversation.participant_settings as Map<string, Record<string, unknown>>).get(senderId) ?? {};
     senderSettings.archived = false;
-    (conversation.participantSettings as Map<string, Record<string, unknown>>).set(senderId, senderSettings);
+    (conversation.participant_settings as Map<string, Record<string, unknown>>).set(senderId, senderSettings);
 
     await conversation.save();
 
     await NotificationModel.create({
-      recipientId: receiverId,
-      actorId: senderId,
-      type: 'message',
-      title: 'New message',
-      body: trimmedText || 'You received a new attachment.',
-      entityType: 'conversation',
-      entityId: conversation._id.toString(),
-      metadata: {
+      notification_recipient_id: receiverId,
+      actor_id: senderId,
+      notification_type: 'message',
+      notification_title: 'New message',
+      notification_content: trimmedText || 'You received a new attachment.',
+      entity_type: 'conversation',
+      entity_id: conversation._id.toString(),
+      notification_metadata: {
         conversationId: conversation._id.toString(),
         messageId: message._id.toString(),
       },
     });
 
     const unreadCount = await BuyerMessageModel.countDocuments({
-      conversationId: conversation._id,
-      receiverId: { $in: actorAliases },
-      isRead: false,
+      message_conversation_id: conversation._id,
+      message_receiver_id: { $in: actorAliases },
+      message_is_read: false,
     });
 
     const conversationSummary = toConversationSummary(conversation, actorAliasSet, unreadCount);
@@ -1147,23 +1150,23 @@ export const messagesService = {
     updatedAt: string;
   }> {
     const actorAliases = ensureActorAliases(params.actorAliases);
-    const normalizedConversationId = normalizeIdentity(params.conversationIdOrKey);
+    const conversation_id_key = formatIdentity(params.conversationIdOrKey);
     const actorAliasSet = new Set(actorAliases);
     let conversation: ConversationDocument | null = null;
 
-    if (Types.ObjectId.isValid(normalizedConversationId)) {
-      conversation = await ConversationModel.findById(normalizedConversationId);
+    if (Types.ObjectId.isValid(conversation_id_key)) {
+      conversation = await ConversationModel.findById(conversation_id_key);
     }
 
     if (!conversation) {
-      const pairKey = resolvePairKey(normalizedConversationId);
+      const pairKey = resolvePairKey(conversation_id_key);
 
       if (pairKey) {
-        conversation = await ConversationModel.findOne({ participantsKey: pairKey });
+        conversation = await ConversationModel.findOne({ participants_key: pairKey });
       }
     }
 
-    const readerId = normalizeIdentity(params.readerId ?? '') || (actorAliases[0] ?? '');
+    const readerId = formatIdentity(params.readerId ?? '') || (actorAliases[0] ?? '');
 
     if (!readerId) {
       throw new AppError(401, 'Authorization required.');
@@ -1184,14 +1187,14 @@ export const messagesService = {
       }
 
       messageReadQuery = {
-        conversationId: conversation._id,
-        receiverId: { $in: actorAliases },
-        isRead: false,
+        message_conversation_id: conversation._id,
+        message_receiver_id: { $in: actorAliases },
+        message_is_read: false,
       };
       participantIds = conversation.participants;
       notificationConversationId = conversation._id.toString();
     } else {
-      const pairKey = resolvePairKey(normalizedConversationId);
+      const pairKey = resolvePairKey(conversation_id_key);
 
       if (pairKey) {
         const participants = pairKey.split('::');
@@ -1203,22 +1206,22 @@ export const messagesService = {
         participantIds = participants;
         messageReadQuery = {
           ...buildPairMessageQuery(pairKey),
-          receiverId: { $in: actorAliases },
-          isRead: false,
+          message_receiver_id: { $in: actorAliases },
+          message_is_read: false,
         };
 
-        const resolvedConversation = await ConversationModel.findOne({ participantsKey: pairKey });
+        const resolvedConversation = await ConversationModel.findOne({ participants_key: pairKey });
         notificationConversationId = resolvedConversation?._id.toString() ?? null;
-      } else if (Types.ObjectId.isValid(normalizedConversationId)) {
-        const conversationObjectId = new Types.ObjectId(normalizedConversationId);
-        const latestMessage = await BuyerMessageModel.findOne({ conversationId: conversationObjectId })
+      } else if (Types.ObjectId.isValid(conversation_id_key)) {
+        const conversationObjectId = new Types.ObjectId(conversation_id_key);
+        const latestMessage = await BuyerMessageModel.findOne({ message_conversation_id: conversationObjectId })
           .sort({ createdAt: -1 });
 
         if (!latestMessage) {
           throw new AppError(404, 'Conversation not found.');
         }
 
-        const inferredParticipants = uniqueNormalizedIds([latestMessage.senderId, latestMessage.receiverId]);
+        const inferredParticipants = uniqueIdentifiers([latestMessage.message_sender_id, latestMessage.message_receiver_id]);
 
         if (!inferredParticipants.some((participant) => actorAliasSet.has(participant))) {
           throw new AppError(403, 'You are not allowed to access this conversation.');
@@ -1226,11 +1229,11 @@ export const messagesService = {
 
         participantIds = inferredParticipants;
         messageReadQuery = {
-          conversationId: conversationObjectId,
-          receiverId: { $in: actorAliases },
-          isRead: false,
+          message_conversation_id: conversationObjectId,
+          message_receiver_id: { $in: actorAliases },
+          message_is_read: false,
         };
-        notificationConversationId = normalizedConversationId;
+        notificationConversationId = conversation_id_key;
       } else {
         throw new AppError(400, 'Invalid conversation id.');
       }
@@ -1240,9 +1243,9 @@ export const messagesService = {
       messageReadQuery,
       {
         $set: {
-          isRead: true,
-          seenAt: updatedAt,
-          deliveryStatus: 'seen',
+          message_is_read: true,
+          seen_at: updatedAt,
+          delivery_status: 'seen',
         },
       },
     );
@@ -1250,14 +1253,14 @@ export const messagesService = {
     if (notificationConversationId) {
       await NotificationModel.updateMany(
         {
-          recipientId: { $in: actorAliases },
-          type: 'message',
-          isRead: false,
-          'metadata.conversationId': notificationConversationId,
+          notification_recipient_id: { $in: actorAliases },
+          notification_type: 'message',
+          notification_is_read: false,
+          'notification_metadata.conversationId': notificationConversationId,
         },
         {
           $set: {
-            isRead: true,
+            notification_is_read: true,
           },
         },
       );
@@ -1265,7 +1268,7 @@ export const messagesService = {
 
     if (conversation) {
       ensureParticipantSettings(conversation, conversation.participants);
-      const participantIdSet = new Set(conversation.participants.map((participant) => normalizeIdentity(participant)));
+      const participantIdSet = new Set(conversation.participants.map((participant) => formatIdentity(participant)));
 
       for (const alias of actorAliases) {
         if (!participantIdSet.has(alias)) {
@@ -1273,16 +1276,16 @@ export const messagesService = {
         }
 
         const existing =
-          (conversation.participantSettings as Map<string, Record<string, unknown>>).get(alias) ?? {};
-        existing.lastReadAt = updatedAt;
+          (conversation.participant_settings as Map<string, Record<string, unknown>>).get(alias) ?? {};
+        existing.last_read_at = updatedAt;
         existing.archived = false;
-        (conversation.participantSettings as Map<string, Record<string, unknown>>).set(alias, existing);
+        (conversation.participant_settings as Map<string, Record<string, unknown>>).set(alias, existing);
       }
 
       await conversation.save();
     }
 
-    const resolvedConversationId = conversation?._id.toString() ?? normalizedConversationId;
+    const resolvedConversationId = conversation?._id.toString() ?? conversation_id_key;
 
     void dispatchMessageSyncToSeller({
       event: 'message:read',
@@ -1305,19 +1308,19 @@ export const messagesService = {
   }): Promise<{ conversationId: string; deletedMessages: number; deletedNotifications: number }> {
     const actorAliases = ensureActorAliases(params.actorAliases);
     const actorAliasSet = new Set(actorAliases);
-    const normalizedConversationId = normalizeIdentity(params.conversationIdOrKey);
+    const conversation_id_key = formatIdentity(params.conversationIdOrKey);
 
     let conversation: ConversationDocument | null = null;
 
-    if (Types.ObjectId.isValid(normalizedConversationId)) {
-      conversation = await ConversationModel.findById(normalizedConversationId);
+    if (Types.ObjectId.isValid(conversation_id_key)) {
+      conversation = await ConversationModel.findById(conversation_id_key);
     }
 
     if (!conversation) {
-      const pairKey = resolvePairKey(normalizedConversationId);
+      const pairKey = resolvePairKey(conversation_id_key);
 
       if (pairKey) {
-        conversation = await ConversationModel.findOne({ participantsKey: pairKey });
+        conversation = await ConversationModel.findOne({ participants_key: pairKey });
       }
     }
 
@@ -1330,13 +1333,13 @@ export const messagesService = {
       }
 
       deleteMessagesQuery = {
-        conversationId: conversation._id,
+        message_conversation_id: conversation._id,
       };
       deleteNotificationsQuery = {
-        'metadata.conversationId': conversation._id.toString(),
+        'notification_metadata.conversationId': conversation._id.toString(),
       };
     } else {
-      const pairKey = resolvePairKey(normalizedConversationId);
+      const pairKey = resolvePairKey(conversation_id_key);
 
       if (pairKey) {
         const participants = pairKey.split('::');
@@ -1347,33 +1350,33 @@ export const messagesService = {
 
         deleteMessagesQuery = buildPairMessageQuery(pairKey);
 
-        const resolvedConversation = await ConversationModel.findOne({ participantsKey: pairKey });
+        const resolvedConversation = await ConversationModel.findOne({ participants_key: pairKey });
         if (resolvedConversation) {
           deleteNotificationsQuery = {
-            'metadata.conversationId': resolvedConversation._id.toString(),
+            'notification_metadata.conversationId': resolvedConversation._id.toString(),
           };
           conversation = resolvedConversation;
         }
-      } else if (Types.ObjectId.isValid(normalizedConversationId)) {
-        const conversationObjectId = new Types.ObjectId(normalizedConversationId);
-        const latestMessage = await BuyerMessageModel.findOne({ conversationId: conversationObjectId })
+      } else if (Types.ObjectId.isValid(conversation_id_key)) {
+        const conversationObjectId = new Types.ObjectId(conversation_id_key);
+        const latestMessage = await BuyerMessageModel.findOne({ message_conversation_id: conversationObjectId })
           .sort({ createdAt: -1 });
 
         if (!latestMessage) {
           throw new AppError(404, 'Conversation not found.');
         }
 
-        const inferredParticipants = uniqueNormalizedIds([latestMessage.senderId, latestMessage.receiverId]);
+        const inferredParticipants = uniqueIdentifiers([latestMessage.message_sender_id, latestMessage.message_receiver_id]);
 
         if (!inferredParticipants.some((participant) => actorAliasSet.has(participant))) {
           throw new AppError(403, 'You are not allowed to access this conversation.');
         }
 
         deleteMessagesQuery = {
-          conversationId: conversationObjectId,
+          message_conversation_id: conversationObjectId,
         };
         deleteNotificationsQuery = {
-          'metadata.conversationId': normalizedConversationId,
+          'notification_metadata.conversationId': conversation_id_key,
         };
       } else {
         throw new AppError(400, 'Invalid conversation id.');
@@ -1392,7 +1395,7 @@ export const messagesService = {
     }
 
     return {
-      conversationId: conversation?._id.toString() ?? normalizedConversationId,
+      conversationId: conversation?._id.toString() ?? conversation_id_key,
       deletedMessages: messageResult.deletedCount ?? 0,
       deletedNotifications: notificationResult.deletedCount ?? 0,
     };
@@ -1406,10 +1409,10 @@ export const messagesService = {
     const actorAliases = ensureActorAliases(params.actorAliases);
     const actorAliasSet = new Set(actorAliases);
     const conversation = await resolveConversationOrThrow(params.conversationIdOrKey, actorAliases);
-    const actorId = normalizeIdentity(params.payload.actorId);
+    const actorId = formatIdentity(params.payload.buyer_id);
 
     if (!actorAliasSet.has(actorId)) {
-      throw new AppError(403, 'actorId must match your authenticated identity.');
+      throw new AppError(403, 'buyer_id must match your authenticated identity.');
     }
 
     if (!conversation.participants.includes(actorId)) {
@@ -1419,7 +1422,7 @@ export const messagesService = {
     ensureParticipantSettings(conversation, conversation.participants);
 
     const existing =
-      (conversation.participantSettings as Map<string, Record<string, unknown>>).get(actorId) ?? {};
+      (conversation.participant_settings as Map<string, Record<string, unknown>>).get(actorId) ?? {};
 
     if (params.payload.pinned !== undefined) {
       existing.pinned = params.payload.pinned;
@@ -1433,7 +1436,7 @@ export const messagesService = {
       existing.archived = params.payload.archived;
     }
 
-    (conversation.participantSettings as Map<string, Record<string, unknown>>).set(actorId, existing);
+    (conversation.participant_settings as Map<string, Record<string, unknown>>).set(actorId, existing);
     await conversation.save();
 
     return {
@@ -1458,29 +1461,29 @@ export const messagesService = {
     const actorAliases = ensureActorAliases(params.actorAliases);
 
     const query: any = {
-      recipientId: {
+      notification_recipient_id: {
         $in: actorAliases,
       },
     };
 
-    if (params.query.type) {
-      query.type = params.query.type;
+    if (params.query.notification_type) {
+      query.notification_type = params.query.notification_type;
     }
 
-    if (params.query.isRead !== undefined) {
-      query.isRead = params.query.isRead;
+    if (params.query.notification_is_read !== undefined) {
+      query.notification_is_read = params.query.notification_is_read;
     }
 
     if (params.query.search) {
       const searchRegex = buildRegex(params.query.search);
-      query.$or = [{ title: searchRegex }, { body: searchRegex }];
+      query.$or = [{ notification_title: searchRegex }, { notification_content: searchRegex }];
     }
 
     const skip = (params.query.page - 1) * params.query.limit;
 
     const [totalItems, unreadCount, rows] = await Promise.all([
       NotificationModel.countDocuments(query),
-      NotificationModel.countDocuments({ recipientId: { $in: actorAliases }, isRead: false }),
+      NotificationModel.countDocuments({ notification_recipient_id: { $in: actorAliases }, notification_is_read: false }),
       NotificationModel.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -1507,11 +1510,11 @@ export const messagesService = {
     const notification = await NotificationModel.findOneAndUpdate(
       {
         _id: params.notificationId,
-        recipientId: { $in: actorAliases },
+        notification_recipient_id: { $in: actorAliases },
       },
       {
         $set: {
-          isRead: true,
+          notification_is_read: true,
         },
       },
       {
@@ -1525,7 +1528,7 @@ export const messagesService = {
 
     return {
       id: notification._id.toString(),
-      isRead: notification.isRead,
+      isRead: notification.notification_is_read,
     };
   },
 
@@ -1538,12 +1541,12 @@ export const messagesService = {
 
     const result = await NotificationModel.updateMany(
       {
-        recipientId: { $in: actorAliases },
-        isRead: false,
+        notification_recipient_id: { $in: actorAliases },
+        notification_is_read: false,
       },
       {
         $set: {
-          isRead: true,
+          notification_is_read: true,
         },
       },
     );
@@ -1569,11 +1572,11 @@ export const messagesService = {
     const query: any = {};
 
     if (params.query.scope === 'customer') {
-      query.customerId = { $in: actorAliases };
+      query.buyer_id = { $in: actorAliases };
     } else if (params.query.scope === 'seller') {
-      query.sellerId = { $in: actorAliases };
+      query.seller_id = { $in: actorAliases };
     } else {
-      query.$or = [{ customerId: { $in: actorAliases } }, { sellerId: { $in: actorAliases } }];
+      query.$or = [{ buyer_id: { $in: actorAliases } }, { seller_id: { $in: actorAliases } }];
     }
 
     if (params.query.status) {
@@ -1591,7 +1594,7 @@ export const messagesService = {
         ...existingOrConditions,
         { subject: searchRegex },
         { message: searchRegex },
-        { 'replies.message': searchRegex },
+        { 'replies.message_content': searchRegex },
       ];
     }
 
@@ -1600,7 +1603,7 @@ export const messagesService = {
     const [totalItems, rows] = await Promise.all([
       CustomerInquiryModel.countDocuments(query),
       CustomerInquiryModel.find(query)
-        .sort({ lastMessageAt: -1, updatedAt: -1 })
+        .sort({ message_created_at: -1, updatedAt: -1 })
         .skip(skip)
         .limit(params.query.limit),
     ]);
@@ -1621,57 +1624,57 @@ export const messagesService = {
 
     const actorAliases = ensureActorAliases(params.actorAliases);
     const actorAliasSet = new Set(actorAliases);
-    const customerId = normalizeIdentity(params.payload.customerId);
-    const sellerId = normalizeIdentity(params.payload.sellerId);
+    const buyerId = formatIdentity(params.payload.buyer_id);
+    const sellerId = formatIdentity(params.payload.seller_id);
 
-    if (!actorAliasSet.has(customerId)) {
-      throw new AppError(403, 'customerId must match your authenticated identity.');
+    if (!actorAliasSet.has(buyerId)) {
+      throw new AppError(403, 'buyer_id must match your authenticated identity.');
     }
 
-    if (customerId === sellerId) {
+    if (buyerId === sellerId) {
       throw new AppError(400, 'Inquiry customer and seller must be different identities.');
     }
 
     const inquiryPayload: Record<string, unknown> = {
-      customerId,
-      sellerId,
-      targetType: params.payload.targetType,
+      buyer_id: buyerId,
+      seller_id: sellerId,
+      target_type: params.payload.target_type,
       subject: params.payload.subject,
       message: params.payload.message,
       status: 'open',
       priority: params.payload.priority,
-      isReadBySeller: false,
-      isReadByCustomer: true,
-      customerProfile: params.payload.customerProfile ?? {},
-      sellerProfile: params.payload.sellerProfile ?? {},
+      is_read_by_seller: false,
+      is_read_by_buyer: true,
+      buyer_profile: params.payload.buyer_profile ?? {},
+      seller_profile: params.payload.seller_profile ?? {},
       replies: [],
-      lastMessageAt: new Date(),
+      message_created_at: new Date(),
       metadata: params.payload.metadata ?? {},
     };
 
-    if (params.payload.shopId) {
-      inquiryPayload.shopId = params.payload.shopId;
+    if (params.payload.shop_id) {
+      inquiryPayload.shop_id = params.payload.shop_id;
     }
 
-    if (params.payload.targetId) {
-      inquiryPayload.targetId = params.payload.targetId;
+    if (params.payload.target_id) {
+      inquiryPayload.target_id = params.payload.target_id;
     }
 
     const inquiry = new CustomerInquiryModel(inquiryPayload);
     await inquiry.save();
 
     await NotificationModel.create({
-      recipientId: sellerId,
-      actorId: customerId,
-      type: 'inquiry_new',
-      title: 'New inquiry',
-      body: params.payload.subject,
-      entityType: 'inquiry',
-      entityId: inquiry._id.toString(),
-      metadata: {
+      notification_recipient_id: sellerId,
+      actor_id: buyerId,
+      notification_type: 'inquiry_new',
+      notification_title: 'New inquiry',
+      notification_content: params.payload.subject,
+      entity_type: 'inquiry',
+      entity_id: inquiry._id.toString(),
+      notification_metadata: {
         inquiryId: inquiry._id.toString(),
-        targetType: params.payload.targetType,
-        targetId: params.payload.targetId,
+        target_type: params.payload.target_type,
+        target_id: params.payload.target_id,
       },
     });
 
@@ -1695,10 +1698,10 @@ export const messagesService = {
 
     const actorAliases = ensureActorAliases(params.actorAliases);
     const actorAliasSet = new Set(actorAliases);
-    const senderId = normalizeIdentity(params.payload.senderId);
+    const senderId = formatIdentity(params.payload.message_sender_id);
 
     if (!actorAliasSet.has(senderId)) {
-      throw new AppError(403, 'senderId must match your authenticated identity.');
+      throw new AppError(403, 'message_sender_id must match your authenticated identity.');
     }
 
     const inquiry = await CustomerInquiryModel.findById(params.inquiryId);
@@ -1707,8 +1710,8 @@ export const messagesService = {
       throw new AppError(404, 'Inquiry not found.');
     }
 
-    const isCustomer = inquiry.customerId === senderId;
-    const isSeller = inquiry.sellerId === senderId;
+    const isCustomer = inquiry.buyer_id === senderId;
+    const isSeller = inquiry.seller_id === senderId;
 
     if (!isCustomer && !isSeller) {
       throw new AppError(403, 'Only inquiry participants can reply.');
@@ -1716,19 +1719,19 @@ export const messagesService = {
 
     const senderRole = isSeller ? 'seller' : 'customer';
     inquiry.replies.push({
-      senderId,
-      senderRole,
-      message: params.payload.message,
-      createdAt: new Date(),
+      message_sender_id: senderId,
+      sender_role: senderRole,
+      message_content: params.payload.message,
+      message_created_at: new Date(),
     });
-    inquiry.lastMessageAt = new Date();
+    inquiry.message_created_at = new Date();
 
     if (senderRole === 'customer') {
-      inquiry.isReadBySeller = false;
-      inquiry.isReadByCustomer = true;
+      inquiry.is_read_by_seller = false;
+      inquiry.is_read_by_buyer = true;
     } else {
-      inquiry.isReadBySeller = true;
-      inquiry.isReadByCustomer = false;
+      inquiry.is_read_by_seller = true;
+      inquiry.is_read_by_buyer = false;
     }
 
     if (inquiry.status === 'open') {
@@ -1737,17 +1740,17 @@ export const messagesService = {
 
     await inquiry.save();
 
-    const recipientId = senderRole === 'customer' ? inquiry.sellerId : inquiry.customerId;
+    const recipientId = senderRole === 'customer' ? inquiry.seller_id : inquiry.buyer_id;
 
     await NotificationModel.create({
-      recipientId,
-      actorId: senderId,
-      type: 'inquiry_reply',
-      title: 'New inquiry reply',
-      body: params.payload.message,
-      entityType: 'inquiry',
-      entityId: inquiry._id.toString(),
-      metadata: {
+      notification_recipient_id: recipientId,
+      actor_id: senderId,
+      notification_type: 'inquiry_reply',
+      notification_title: 'New inquiry reply',
+      notification_content: params.payload.message,
+      entity_type: 'inquiry',
+      entity_id: inquiry._id.toString(),
+      notification_metadata: {
         inquiryId: inquiry._id.toString(),
       },
     });
@@ -1757,10 +1760,10 @@ export const messagesService = {
       event: 'inquiry:replied',
       inquiryId: inquiry._id.toString(),
       reply: {
-        senderId,
-        senderRole,
-        message: params.payload.message,
-        createdAt: new Date().toISOString(),
+        message_sender_id: senderId,
+        sender_role: senderRole,
+        message_content: params.payload.message,
+        message_created_at: new Date().toISOString(),
       },
       status: inquiry.status,
     });
@@ -1785,25 +1788,25 @@ export const messagesService = {
       throw new AppError(404, 'Inquiry not found.');
     }
 
-    if (!actorAliasSet.has(inquiry.sellerId)) {
+    if (!actorAliasSet.has(inquiry.seller_id)) {
       throw new AppError(403, 'Only seller can update inquiry status.');
     }
 
     inquiry.status = params.status;
-    inquiry.lastMessageAt = new Date();
-    inquiry.isReadByCustomer = false;
-    inquiry.isReadBySeller = true;
+    inquiry.message_created_at = new Date();
+    inquiry.is_read_by_buyer = false;
+    inquiry.is_read_by_seller = true;
     await inquiry.save();
 
     await NotificationModel.create({
-      recipientId: inquiry.customerId,
-      actorId: inquiry.sellerId,
-      type: 'inquiry_status',
-      title: 'Inquiry status updated',
-      body: `Status changed to ${params.status}.`,
-      entityType: 'inquiry',
-      entityId: inquiry._id.toString(),
-      metadata: {
+      notification_recipient_id: inquiry.buyer_id,
+      actor_id: inquiry.seller_id,
+      notification_type: 'inquiry_status',
+      notification_title: 'Inquiry status updated',
+      notification_content: `Status changed to ${params.status}.`,
+      entity_type: 'inquiry',
+      entity_id: inquiry._id.toString(),
+      notification_metadata: {
         inquiryId: inquiry._id.toString(),
         status: params.status,
       },
@@ -1835,19 +1838,19 @@ export const messagesService = {
       throw new AppError(404, 'Inquiry not found.');
     }
 
-    const isCustomer = actorAliasSet.has(inquiry.customerId);
-    const isSeller = actorAliasSet.has(inquiry.sellerId);
+    const isCustomer = actorAliasSet.has(inquiry.buyer_id);
+    const isSeller = actorAliasSet.has(inquiry.seller_id);
 
     if (!isCustomer && !isSeller) {
       throw new AppError(403, 'Only inquiry participants can update read state.');
     }
 
     if (isCustomer) {
-      inquiry.isReadByCustomer = true;
+      inquiry.is_read_by_buyer = true;
     }
 
     if (isSeller) {
-      inquiry.isReadBySeller = true;
+      inquiry.is_read_by_seller = true;
     }
 
     await inquiry.save();

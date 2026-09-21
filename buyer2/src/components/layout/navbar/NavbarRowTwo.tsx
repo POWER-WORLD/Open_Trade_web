@@ -69,11 +69,11 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
       if (addressesResult.status === "fulfilled") {
         const addresses = (addressesResult.value?.data?.items ?? []) as BuyerAddress[];
         const defaultAddress =
-          addresses.find((address) => Boolean(address.is_default)) ??
+          addresses.find((address) => Boolean(address.address_is_default)) ??
           addresses[0];
 
         if (defaultAddress) {
-          const city = defaultAddress.city?.trim();
+          const city = defaultAddress.address_city?.trim();
 
           setDeliveryLabel(city || "Set Address");
         } else {
@@ -88,11 +88,11 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
 
         const nextProductCount = cartItems
           .filter((item) => (item.product_or_service ?? item.item_type) === "product")
-          .reduce((total, item) => total + Number(item.quantity ?? 0), 0);
+          .reduce((total, item) => total + Number(item.order_item_quantity ?? 0), 0);
 
         const nextServiceCount = cartItems
           .filter((item) => (item.product_or_service ?? item.item_type) === "service")
-          .reduce((total, item) => total + Number(item.quantity ?? 0), 0);
+          .reduce((total, item) => total + Number(item.order_item_quantity ?? 0), 0);
 
         setProductCartCount(nextProductCount);
         setServiceCartCount(nextServiceCount);

@@ -8,56 +8,56 @@ const buyerSessionSchema = new Schema(
       unique: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
     buyer_id: {
       type: String,
       required: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
-    tokenHash: {
+    token_hash: {
       type: String,
-      required: true
+      required: true,
     },
-    ipAddress: {
-      type: String,
-      default: null,
-      maxlength: 80
-    },
-    userAgent: {
+    ip_address: {
       type: String,
       default: null,
-      maxlength: 500
+      maxlength: 80,
     },
-    deviceInfo: {
+    user_agent: {
+      type: String,
+      default: null,
+      maxlength: 500,
+    },
+    device_info: {
       type: Schema.Types.Mixed,
-      default: {}
+      default: {},
     },
-    isActive: {
+    is_active: {
       type: Boolean,
       default: true,
-      index: true
+      index: true,
     },
-    lastAccessedAt: {
+    last_accessed_at: {
       type: Date,
-      default: Date.now
+      default: Date.now,
     },
-    expiresAt: {
+    expires_at: {
       type: Date,
       required: true,
-      index: { expires: 0 }
-    }
+      index: { expires: 0 },
+    },
   },
   {
     timestamps: true,
     versionKey: false,
-    collection: 'buyer_sessions'
-  }
+    collection: 'buyer_sessions',
+  },
 );
 
-buyerSessionSchema.index({ buyer_id: 1, isActive: 1 });
+buyerSessionSchema.index({ buyer_id: 1, is_active: 1 });
 
 export type BuyerSession = InferSchemaType<typeof buyerSessionSchema>;
 export type BuyerSessionDocument = mongoose.HydratedDocument<BuyerSession>;

@@ -10,33 +10,9 @@ import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { getProductById } from "@/lib/productData";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
+import type { BuyerAddress, BuyerCartItem } from "@/types/account";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type Address = {
-  id: string;
-  full_name: string;
-  phone: string;
-  address_line_1?: string;
-  address_line: string;
-  city: string;
-  state: string;
-  address_pin_code?: string;
-  pincode: string;
-  country: string;
-  is_default: boolean;
-};
-
-type CartItem = {
-  item_id: string;
-  ref_id: string;
-  title: string;
-  quantity: number;
-  unit_price: number;
-  currency: string;
-  thumbnail?: string;
-  item_type: string;
-};
-
 type PaymentMethod = "card" | "upi" | "net_banking" | "wallet" | "cod";
 
 const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; icon: string; description: string }[] = [
@@ -50,8 +26,8 @@ const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; icon: string; descrip
 const BANKS = ["SBI", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Bank", "Bank of Baroda", "Punjab National Bank", "Canara Bank"];
 const WALLETS = ["Paytm Wallet", "Amazon Pay", "Mobikwik", "Freecharge", "Airtel Money"];
 
-async function resolveCartSellerId(items: CartItem[]): Promise<{ sellerId: string; shopId?: string }> {
-  const productItems = items.filter((item) => (item.item_type ?? "product") === "product");
+async function resolveCartSellerId(items: BuyerCartItem[]): Promise<{ sellerId: string; shopId?: string }> {
+  const productItems = items.filter((item) => (item.product_or_service ?? item.item_type ?? "product") === "product");
 
   if (productItems.length === 0) {
     return { sellerId: "" };
@@ -60,8 +36,8 @@ async function resolveCartSellerId(items: CartItem[]): Promise<{ sellerId: strin
   const resolved = await Promise.all(
     productItems.map(async (item) => {
       const product = await getProductById(item.item_id);
-      const sellerId = String(product?.sellerId || product?.sellerUserId || product?.shopId || "").trim();
-      const shopId = String(product?.shopId || "").trim();
+      const sellerId = String(product?.seller_id || product?.sellerId || product?.sellerUserId || product?.shop_id || product?.shopId || "").trim();
+      const shopId = String(product?.shop_id || product?.shopId || "").trim();
       return { sellerId, shopId };
     }),
   );
@@ -86,37 +62,37 @@ export default function CheckoutPage() {
 
   // Buy-Now params
   const isBuyNow = searchParams?.get("buyNow") === "true";
-  const buyNowProductId = searchParams?.get("productId") ?? "";
-  const buyNowTitle = searchParams?.get("title") ?? "";
+  const buyNowProductId = searchParams?.get("product_id") ?? searchParams?.get("productId") ?? "";
+  const buyNowTitle = searchParams?.get("product_name") ?? searchParams?.get("title") ?? "";
   const buyNowThumbnail = searchParams?.get("thumbnail") ?? "";
-  const buyNowPrice = parseFloat(searchParams?.get("price") ?? "0");
+  const buyNowPrice = parseFloat(searchParams?.get("product_price") ?? searchParams?.get("price") ?? "0");
   const buyNowCurrency = searchParams?.get("currency") ?? "USD";
-  const buyNowSellerId = searchParams?.get("sellerId") ?? "";
+  const buyNowSellerId = searchParams?.get("seller_id") ?? searchParams?.get("sellerId") ?? "";
 
   // Booking mode params (from Book Now modal or cart service checkout)
   const isBookingMode = searchParams?.get("bookingMode") === "true";
   const fromCart = searchParams?.get("fromCart") === "true";
   // When coming from cart Products section — only show/process product items
   const productsOnly = searchParams?.get("productsOnly") === "true";
-  const bServiceId = searchParams?.get("serviceId") ?? "";
-  const bProviderId = searchParams?.get("providerId") ?? "";
-  const bSellerId = searchParams?.get("sellerId") ?? "";
-  const bTitle = searchParams?.get("title") ?? "";
+  const bServiceId = searchParams?.get("service_id") ?? searchParams?.get("serviceId") ?? "";
+  const bProviderId = searchParams?.get("provider_id") ?? searchParams?.get("providerId") ?? "";
+  const bSellerId = searchParams?.get("seller_id") ?? searchParams?.get("sellerId") ?? "";
+  const bTitle = searchParams?.get("service_name") ?? searchParams?.get("title") ?? "";
   const bThumbnail = searchParams?.get("thumbnail") ?? "";
-  const bPrice = parseFloat(searchParams?.get("price") ?? "0");
+  const bPrice = parseFloat(searchParams?.get("service_price") ?? searchParams?.get("price") ?? "0");
   const bCurrency = searchParams?.get("currency") ?? "USD";
   const bPlanName = searchParams?.get("planName") ?? "";
-  const bBookingDate = searchParams?.get("bookingDate") ?? "";
-  const bTimeSlot = searchParams?.get("timeSlot") ?? "";
+  const bBookingDate = searchParams?.get("booking_date") ?? searchParams?.get("bookingDate") ?? "";
+  const bTimeSlot = searchParams?.get("time_slot") ?? searchParams?.get("timeSlot") ?? "";
   const bServiceType = searchParams?.get("serviceType") ?? "";
   const bServiceLocation = searchParams?.get("serviceLocation") ?? "";
   const bContactPhone = searchParams?.get("contactPhone") ?? "";
   const bSpecialInstructions = searchParams?.get("specialInstructions") ?? "";
-  const bCartItemId = searchParams?.get("cartItemId") ?? "";
+  const bCartItemId = searchParams?.get("cart_item_id") ?? searchParams?.get("cartItemId") ?? "";
 
-  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addresses, setAddresses] = useState<BuyerAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState("");
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartItems, setCartItems] = useState<BuyerCartItem[]>([]);
   const [cartTotal, setCartTotal] = useState(0);
   const [cartCurrency, setCartCurrency] = useState("USD");
 
@@ -141,21 +117,21 @@ export default function CheckoutPage() {
     const fetchData = async () => {
       try {
         const addrRes = await buyerApi.getAddresses();
-        const fetchedAddresses: Address[] = addrRes?.data?.items ?? [];
+        const fetchedAddresses: BuyerAddress[] = addrRes?.data?.items ?? [];
         setAddresses(fetchedAddresses);
-        const def = fetchedAddresses.find((a) => a.is_default) ?? fetchedAddresses[0];
-        if (def) setSelectedAddressId(def.id);
+        const def = fetchedAddresses.find((a) => a.address_is_default) ?? fetchedAddresses[0];
+        if (def) setSelectedAddressId(def.address_id);
 
         // Only load cart items for cart-based product checkout
         if (!isBuyNow && !isBookingMode) {
           const cartRes = await buyerApi.getCart();
           const cartData = cartRes?.data;
           // Filter to products only when coming from cart products section
-          const allItems: CartItem[] = cartData?.items ?? [];
+          const allItems: BuyerCartItem[] = cartData?.items ?? [];
           const filtered = productsOnly
-            ? allItems.filter((i) => (i.item_type === "product" || (i as Record<string, unknown>).product_or_service === "product"))
+            ? allItems.filter((i) => (i.item_type === "product" || i.product_or_service === "product"))
             : allItems;
-          const filteredTotal = filtered.reduce((sum, i) => sum + (i.unit_price ?? 0) * i.quantity, 0);
+          const filteredTotal = filtered.reduce((sum, i) => sum + (i.order_item_price ?? 0) * i.order_item_quantity, 0);
           setCartItems(filtered);
           setCartTotal(filteredTotal);
           setCartCurrency(cartData?.currency ?? "USD");
@@ -169,7 +145,7 @@ export default function CheckoutPage() {
     };
 
     void fetchData();
-  }, [isBuyNow, isBookingMode]);
+  }, [isBuyNow, isBookingMode, productsOnly]);
 
   // Items shown in the summary panel
   const displayItems: { title: string; thumbnail?: string; quantity: number; unit_price: number; currency: string; item_id: string }[] =
@@ -177,7 +153,14 @@ export default function CheckoutPage() {
       ? [{ title: bTitle, thumbnail: bThumbnail, quantity: 1, unit_price: bPrice, currency: bCurrency, item_id: bServiceId }]
       : isBuyNow
       ? [{ title: buyNowTitle, thumbnail: buyNowThumbnail, quantity: 1, unit_price: buyNowPrice, currency: buyNowCurrency, item_id: buyNowProductId }]
-      : cartItems.map((i) => ({ title: i.title, thumbnail: i.thumbnail, quantity: i.quantity, unit_price: i.unit_price, currency: i.currency, item_id: i.item_id }));
+      : cartItems.map((i) => ({
+          title: i.order_item_name,
+          thumbnail: i.order_item_thumbnail ?? undefined,
+          quantity: i.order_item_quantity,
+          unit_price: i.order_item_price ?? 0,
+          currency: i.order_item_currency ?? "USD",
+          item_id: i.item_id,
+        }));
 
   const orderTotal = isBookingMode ? bPrice : isBuyNow ? buyNowPrice : cartTotal;
   const orderCurrency = isBookingMode ? bCurrency : isBuyNow ? buyNowCurrency : cartCurrency;
@@ -226,9 +209,11 @@ export default function CheckoutPage() {
         }
 
         let resolvedProviderId = bProviderId;
-        if (!resolvedProviderId && bServiceId) {
+        let resolvedSellerId = bSellerId;
+        if ((!resolvedProviderId || !resolvedSellerId) && bServiceId) {
           const service = await getServiceById(bServiceId);
-          resolvedProviderId = service?.providerId ?? service?.sellerUserId ?? service?.sellerId ?? "";
+          if (!resolvedProviderId) resolvedProviderId = service?.provider_id ?? "";
+          if (!resolvedSellerId) resolvedSellerId = service?.seller_id ?? "";
         }
 
         if (!resolvedProviderId) {
@@ -238,6 +223,7 @@ export default function CheckoutPage() {
         await buyerApi.createBooking({
           provider_id: resolvedProviderId,
           service_id: bServiceId,
+          seller_id: resolvedSellerId || undefined,
           booking_date: bBookingDate,
           time_slot: bTimeSlot,
           price: bPrice,
@@ -276,7 +262,7 @@ export default function CheckoutPage() {
       const orderPayload: Record<string, unknown> = {
         address_id: selectedAddressId,
         seller_id: resolvedSellerId,
-        payment_method: paymentMethod,
+        order_payment_method: paymentMethod,
       };
 
       if (resolvedShopId) {
@@ -287,11 +273,11 @@ export default function CheckoutPage() {
         orderPayload.buy_now_item = {
           item_id: buyNowProductId,
           item_type: "product",
-          title: buyNowTitle,
-          thumbnail: buyNowThumbnail,
-          quantity: 1,
-          unit_price: buyNowPrice,
-          currency: buyNowCurrency,
+          order_item_name: buyNowTitle,
+          order_item_thumbnail: buyNowThumbnail,
+          order_item_quantity: 1,
+          order_item_price: buyNowPrice,
+          order_item_currency: buyNowCurrency,
         };
         if (buyNowSellerId) {
           orderPayload.seller_id = buyNowSellerId;
@@ -365,34 +351,34 @@ export default function CheckoutPage() {
                     <div className="space-y-3">
                       {addresses.map((addr) => (
                         <label
-                          key={addr.id}
-                          htmlFor={`addr-${addr.id}`}
+                          key={addr.address_id}
+                          htmlFor={`addr-${addr.address_id}`}
                           className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
-                            selectedAddressId === addr.id
+                            selectedAddressId === addr.address_id
                               ? "border-primary bg-orange-50 shadow-sm"
                               : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                           }`}
                         >
                           <input
-                            id={`addr-${addr.id}`}
+                            id={`addr-${addr.address_id}`}
                             type="radio"
                             name="address"
                             className="mt-1 accent-primary"
-                            checked={selectedAddressId === addr.id}
-                            onChange={() => setSelectedAddressId(addr.id)}
+                            checked={selectedAddressId === addr.address_id}
+                            onChange={() => setSelectedAddressId(addr.address_id)}
                           />
                           <div className="flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-semibold text-slate-900">{addr.full_name}</p>
-                              {addr.is_default && (
+                              <p className="text-sm font-semibold text-slate-900">{addr.address_recipient_name}</p>
+                              {addr.address_is_default && (
                                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
                                   Default
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 text-xs text-slate-500">{addr.phone}</p>
+                            <p className="mt-0.5 text-xs text-slate-500">{addr.address_phone_number}</p>
                             <p className="mt-1 text-xs text-slate-600">
-                              {addr.address_line_1 || addr.address_line}, {addr.city}, {addr.state} – {addr.address_pin_code || addr.pincode}, {addr.country}
+                              {addr.address_line_1}{addr.address_line_2 ? `, ${addr.address_line_2}` : ""}, {addr.address_city}, {addr.address_state} – {addr.address_pin_code}, {addr.address_country}
                             </p>
                           </div>
                         </label>
@@ -450,37 +436,26 @@ export default function CheckoutPage() {
                       <div className="space-y-3">
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Card Details</p>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-slate-700">Name on Card</label>
-                          <input
-                            type="text"
-                            placeholder="John Doe"
-                            value={cardName}
-                            onChange={(e) => setCardName(e.target.value)}
-                            disabled={isLoading || isSubmitting}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
-                          />
-                        </div>
-                        <div>
                           <label className="mb-1 block text-xs font-medium text-slate-700">Card Number</label>
                           <input
                             type="text"
                             placeholder="1234 5678 9012 3456"
+                            maxLength={19}
                             value={cardNumber}
                             onChange={(e) => setCardNumber(formatCard(e.target.value))}
-                            maxLength={19}
                             disabled={isLoading || isSubmitting}
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-700">Expiry Date</label>
+                            <label className="mb-1 block text-xs font-medium text-slate-700">Expiry (MM/YY)</label>
                             <input
                               type="text"
                               placeholder="MM/YY"
+                              maxLength={5}
                               value={cardExpiry}
                               onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
-                              maxLength={5}
                               disabled={isLoading || isSubmitting}
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                             />
@@ -490,13 +465,24 @@ export default function CheckoutPage() {
                             <input
                               type="password"
                               placeholder="•••"
+                              maxLength={4}
                               value={cardCvv}
                               onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                              maxLength={4}
                               disabled={isLoading || isSubmitting}
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                             />
                           </div>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700">Cardholder Name</label>
+                          <input
+                            type="text"
+                            placeholder="Name on card"
+                            value={cardName}
+                            onChange={(e) => setCardName(e.target.value)}
+                            disabled={isLoading || isSubmitting}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                          />
                         </div>
                         <div className="flex items-center gap-2 text-xs text-slate-500">
                           <i className="fa-solid fa-lock text-emerald-500" />
@@ -631,7 +617,7 @@ export default function CheckoutPage() {
                              {item.thumbnail ? (
                                <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
                                  <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="48px" unoptimized />
-                               </div>
+                                </div>
                              ) : (
                                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
                                  <i className={`${isBookingMode ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />

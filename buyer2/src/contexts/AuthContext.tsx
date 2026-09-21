@@ -14,7 +14,7 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | undefined>(undefined);
 
-function normalizeIdentity(value: unknown): string {
+function formatIdentity(value: unknown): string {
   return String(value ?? '')
     .trim()
     .toUpperCase();
@@ -25,10 +25,10 @@ function readActorIds(user: Record<string, unknown> | null): string[] {
     return [];
   }
 
-  const userId = normalizeIdentity(user.user_id);
-  const buyerId = normalizeIdentity(user.buyer_id);
+  const userId = formatIdentity(user.user_id);
+  const buyer_id = formatIdentity(user.buyer_id);
 
-  return [...new Set([userId, buyerId].filter(Boolean))];
+  return [...new Set([userId, buyer_id].filter(Boolean))];
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

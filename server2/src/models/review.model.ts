@@ -8,110 +8,106 @@ const reviewSchema = new Schema(
       unique: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
     order_id: {
       type: String,
       default: null,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
     booking_id: {
       type: String,
       default: null,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
     buyer_id: {
       type: String,
       required: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
-    target_id: {
+    shop_id: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 120,
+    },
+    product_id: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 120,
+    },
+    service_id: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 120,
+    },
+    review_entity_type: {
+      type: String,
+      required: true,
+      enum: ['shop', 'product', 'service', 'provider'],
+      index: true,
+    },
+    review_entity_id: {
       type: String,
       required: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
-    rating: {
+    review_rating: {
       type: Number,
       required: true,
       min: 1,
       max: 5,
-      index: true
-    },
-    comment: {
-      type: String,
-      default: '',
-      maxlength: 4000
-    },
-    images: {
-      type: [String],
-      default: []
-    },
-    // Canonical fields (SSOT)
-    review_rating: {
-      type: Number,
-      min: 1,
-      max: 5
+      index: true,
     },
     review_title: {
       type: String,
       default: '',
-      maxlength: 300
+      maxlength: 300,
     },
     review_description: {
       type: String,
       default: '',
-      maxlength: 4000
+      maxlength: 4000,
     },
     review_images: {
       type: [String],
-      default: []
+      default: [],
     },
     review_status: {
       type: String,
-      default: 'published'
+      default: 'published',
+      index: true,
     },
     is_deleted: {
       type: Boolean,
-      default: false
+      default: false,
     },
     deleted_at: {
       type: Date,
-      default: null
+      default: null,
     },
     deleted_by: {
       type: String,
-      default: null
-    }
+      default: null,
+    },
   },
   {
     timestamps: true,
     versionKey: false,
-    collection: 'reviews'
-  }
+    collection: 'reviews',
+  },
 );
 
-reviewSchema.pre('save', function () {
-  const doc = this as any;
-  if (doc.rating && !doc.review_rating) doc.review_rating = doc.rating;
-  if (doc.review_rating && !doc.rating) doc.rating = doc.review_rating;
-  if (doc.comment && !doc.review_description) doc.review_description = doc.comment;
-  if (doc.review_description && !doc.comment) doc.comment = doc.review_description;
-  if (doc.images && !doc.review_images) doc.review_images = doc.images;
-  if (doc.review_images && !doc.images) doc.images = doc.review_images;
-});
+reviewSchema.index({ buyer_id: 1, review_entity_type: 1, review_entity_id: 1 });
+reviewSchema.index({ review_entity_type: 1, review_entity_id: 1, review_status: 1, createdAt: -1 });
 
-reviewSchema.index({ buyer_id: 1, target_id: 1 });
-reviewSchema.index({ target_id: 1, rating: 1, createdAt: -1 });
-
-export type Review = InferSchemaType<typeof reviewSchema>;
-export type ReviewDocument = mongoose.HydratedDocument<Review>;
-
-export const BuyerReviewModel =
-  (mongoose.models.BuyerReview as mongoose.Model<Review>) ||
-  mongoose.model<Review>('BuyerReview', reviewSchema);
+export type ReviewDocument = InferSchemaType<typeof reviewSchema>;
+export const Review = mongoose.models.Review || mongoose.model('Review', reviewSchema);

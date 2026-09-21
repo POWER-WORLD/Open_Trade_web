@@ -13,13 +13,13 @@ import { marketplaceService } from './marketplace.service';
 import { logger } from '../../config/logger';
 
 function requireBuyerId(req: Request): string {
-  const buyerId = req.auth?.buyerId;
+  const buyer_id = req.auth?.buyer_id;
 
-  if (!buyerId) {
+  if (!buyer_id) {
     throw new AppError(401, 'Authorization required.');
   }
 
-  return buyerId;
+  return buyer_id;
 }
 
 export async function getShopsController(
@@ -182,13 +182,13 @@ export async function syncEventController(
       throw new AppError(400, 'eventType and entityId are required.');
     }
 
-    // Defensive entity ID resolution (handles strings or legacy { productId } objects)
-    const entityId = typeof rawEntityId === 'string'
+    // Entity ID resolution
+    const entity_id = typeof rawEntityId === 'string'
       ? rawEntityId.trim()
-      : String(rawEntityId.productId || rawEntityId.serviceId || rawEntityId.shopId || rawEntityId.id || '').trim();
+      : String(rawEntityId.entity_id || rawEntityId.product_id || rawEntityId.service_id || rawEntityId.shop_id || '').trim();
 
-    if (!entityId) {
-      throw new AppError(400, 'Invalid entityId provided.');
+    if (!entity_id) {
+      throw new AppError(400, 'Invalid entity_id provided.');
     }
 
     // Normalize eventType: e.g. "product:updated" -> "ProductUpdated", "product_deleted" -> "ProductDeleted"
@@ -196,29 +196,29 @@ export async function syncEventController(
       .replace(/[:_ -]+([a-zA-Z0-9])/g, (_, g) => g.toUpperCase())
       .replace(/^[a-z]/, (g) => g.toUpperCase());
 
-    logger.info(`Received sync event ${eventType} (raw: ${rawEventType}) for entity ${entityId}`);
+    logger.info(`Received sync event ${eventType} (raw: ${rawEventType}) for entity ${entity_id}`);
 
     switch (eventType) {
       case 'ProductCreated':
       case 'ProductUpdated':
       case 'ProductDeleted':
-        await marketplaceService.syncProduct(entityId, payload, eventType);
+        await marketplaceService.syncProduct(entity_id, payload, eventType);
         break;
       case 'ServiceCreated':
       case 'ServiceUpdated':
       case 'ServiceDeleted':
-        await marketplaceService.syncService(entityId, payload, eventType);
+        await marketplaceService.syncService(entity_id, payload, eventType);
         break;
       case 'ShopUpdated':
       case 'ProviderUpdated':
-        await marketplaceService.syncShopOrProvider(entityId, payload);
+        await marketplaceService.syncShopOrProvider(entity_id, payload);
         break;
       case 'ReviewCreated':
       case 'ReviewUpdated':
       case 'ReviewDeleted':
       case 'ReviewResponseUpdated':
       case 'ReviewStatusUpdated':
-        await marketplaceService.syncReview(entityId, payload);
+        await marketplaceService.syncReview(entity_id, payload);
         break;
       default:
         logger.warn(`Unknown sync event type: ${eventType} (raw: ${rawEventType})`);

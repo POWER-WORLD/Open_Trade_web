@@ -54,14 +54,14 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
 
   const categoryLabel = service.category.replace(/[_-]+/g, " ");
   const isBookable = service.status === "active";
-  const selectedPlanPrice = selectedPlan?.price ?? service.pricing.basePrice;
+  const selectedPlanPrice = selectedPlan?.price ?? service.service_price ?? service.pricing.basePrice;
 
   const ensureAuthenticated = () => {
     if (isAuthenticated()) {
       return true;
     }
 
-    const redirectPath = pathname || `/service/${service.id}`;
+    const redirectPath = pathname || `/service/${service.service_id}`;
     setActionError("Please login to continue");
     setAuthNotice("Please login to continue");
     setRedirectAfterLogin(redirectPath);
@@ -80,12 +80,12 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
     try {
       await buyerApi.addCartItem({
         item_type: "service",
-        item_id: service.id,
-        title: service.name,
+        item_id: service.service_id,
+        title: service.service_name,
         quantity: 1,
         unit_price: selectedPlanPrice,
         currency: service.pricing.currency,
-        thumbnail: service.media.thumbnail,
+        thumbnail: service.service_images?.[0] || service.media.thumbnail,
       });
 
       setActionSuccess("Service added to work cart.");
@@ -110,27 +110,28 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
   // Called when user confirms booking details in modal
   const handleBookingConfirm = (data: BookingFormData) => {
     setShowBookingModal(false);
-    const sellerId =
-      service.sellerUserId ??
-      detail.provider?.sellerUserId ??
-      detail.provider?.provider?.userId ??
-      detail.provider?.provider?.user_id ??
-      service.providerId ??
-      "";
+    const sellerId = service.seller_id || detail.provider?.seller_id || "";
 
     const params = new URLSearchParams({
       bookingMode: "true",
-      serviceId: service.id,
-      providerId: service.providerId,
+      serviceId: service.service_id,
+      service_id: service.service_id,
+      providerId: service.provider_id,
+      provider_id: service.provider_id,
       sellerId,
-      title: service.name,
-      thumbnail: service.media.thumbnail,
+      seller_id: sellerId,
+      title: service.service_name,
+      service_name: service.service_name,
+      thumbnail: service.service_images?.[0] || service.media.thumbnail,
       price: String(data.planPrice),
+      service_price: String(data.planPrice),
       currency: service.pricing.currency,
       planId: data.planId,
       planName: data.planName,
       bookingDate: data.bookingDate,
+      booking_date: data.bookingDate,
       timeSlot: data.timeSlot,
+      time_slot: data.timeSlot,
       serviceType: data.serviceType,
       serviceLocation: data.serviceLocation,
       contactPhone: data.contactPhone,
@@ -152,9 +153,9 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       try {
         await buyerApi.addWishlistItem({
           item_type: "service",
-          item_id: service.id,
-          title: service.name,
-          thumbnail: service.media.thumbnail,
+          item_id: service.service_id,
+          title: service.service_name,
+          thumbnail: service.service_images?.[0] || service.media.thumbnail,
         });
 
         setActionSuccess("Service saved to wishlist.");
@@ -173,15 +174,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       return;
     }
 
-    const receiverId =
-      service.sellerId ||
-      service.sellerUserId ||
-      service.providerId ||
-      detail.provider?.sellerId ||
-      detail.provider?.sellerUserId ||
-      detail.provider?.provider?.userId ||
-      detail.provider?.provider?.user_id ||
-      "";
+    const receiverId = service.seller_id || detail.provider?.seller_id || "";
 
     if (!receiverId) {
       setActionError("Provider identity is unavailable for direct chat.");
@@ -190,12 +183,16 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
 
     const params = new URLSearchParams({
       receiverId,
+      receiver_id: receiverId,
       contextType: "service",
-      contextId: service.id,
-      contextTitle: service.name,
+      context_type: "service",
+      contextId: service.service_id,
+      context_id: service.service_id,
+      contextTitle: service.service_name,
+      context_title: service.service_name,
       contextSubtitle: selectedPlan?.priceLabel ?? detail.basePriceLabel,
-      contextImage: service.media.thumbnail,
-      contextUrl: `/service/${service.id}`,
+      contextImage: service.service_images?.[0] || service.media.thumbnail,
+      contextUrl: `/service/${service.service_id}`,
     });
 
     router.push(`/messages?${params.toString()}`);
@@ -218,12 +215,12 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           <div className="md:col-span-1 lg:col-span-2">
-            <ServiceMedia images={detail.galleryImages} serviceName={service.name} />
+            <ServiceMedia images={detail.galleryImages} serviceName={service.service_name} />
           </div>
 
           <div className="space-y-3.5 md:col-span-1 lg:col-span-1 lg:space-y-4">
             <ServiceInfo
-              serviceName={service.name}
+              serviceName={service.service_name}
               shortDescription={detail.shortDescription}
               rating={service.rating}
               reviewsCount={service.reviewsCount}
@@ -260,12 +257,12 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
           </div>
         </div>
 
-        <ServiceProviderInfo provider={detail.provider} fallbackProviderId={service.providerId} onViewProvider={onViewProvider} />
+        <ServiceProviderInfo provider={detail.provider} fallbackProviderId={service.provider_id} onViewProvider={onViewProvider} />
 
         <ServicePackages plans={detail.plans} selectedPlanId={selectedPlanId} onSelectPlan={setSelectedPlanId} />
 
         <ServiceDetailsTabs
-          description={service.description}
+          description={service.service_description}
           includedItems={detail.includedItems}
           requirements={detail.requirements}
           processSteps={detail.processSteps}
@@ -280,9 +277,9 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
 
         <EntityReviewsSection
           entityType="service"
-          entityId={service.id}
-          shopId={service.providerId}
-          sellerId={detail.provider?.sellerId ?? service.sellerId ?? ""}
+          entityId={service.service_id}
+          shopId={service.provider_id}
+          sellerId={detail.provider?.seller_id ?? service.seller_id ?? ""}
         />
 
         <ResponseAlert message={actionError} variant="error" />
@@ -338,16 +335,16 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
             <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
               {detail.relatedServices.map((relatedService) => (
                 <button
-                  key={relatedService.id}
+                  key={relatedService.service_id}
                   type="button"
                   onClick={() => onSelectService?.(relatedService)}
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-slate-300"
                 >
                   <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                    <Image src={relatedService.media.thumbnail} alt={relatedService.name} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
+                    <Image src={relatedService.service_images?.[0] || relatedService.media.thumbnail} alt={relatedService.service_name} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
                   </div>
                   <div className="min-w-0">
-                    <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedService.name}</p>
+                    <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedService.service_name}</p>
                     <p className="line-clamp-1 text-xs text-slate-500">{relatedService.category}</p>
                   </div>
                 </button>
@@ -371,10 +368,10 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       {/* Booking Modal — full fields including package picker */}
       {showBookingModal && (
         <ServiceBookingModal
-          serviceName={service.name}
-          servicePrice={selectedPlan?.price ?? service.pricing.basePrice ?? 0}
+          serviceName={service.service_name}
+          servicePrice={selectedPlan?.price ?? service.service_price ?? service.pricing.basePrice ?? 0}
           serviceCurrency={service.pricing.currency}
-          serviceThumbnail={service.media.thumbnail}
+          serviceThumbnail={service.service_images?.[0] || service.media.thumbnail}
           plans={detail.plans}
           initialPlanId={selectedPlan?.id}
           availableTimeSlots={service.availability.timeSlots}
@@ -387,7 +384,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
 }
 
 export function IndividualServiceShell({ selectedServiceId, servicesData, providersData, onBackToListing, onSelectService, onViewProvider }: IndividualServiceShellProps) {
-  const selectedService = (servicesData ?? []).find((service) => service.id === selectedServiceId) ?? null;
+  const selectedService = (servicesData ?? []).find((service) => service.service_id === selectedServiceId || service.id === selectedServiceId) ?? null;
 
   if (!selectedService) {
     return (
@@ -409,7 +406,7 @@ export function IndividualServiceShell({ selectedServiceId, servicesData, provid
 
   return (
     <ServiceDetailContent
-      key={selectedService.id}
+      key={selectedService.service_id}
       service={selectedService}
       servicesData={servicesData}
       providersData={providersData}

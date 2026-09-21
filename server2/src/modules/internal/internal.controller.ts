@@ -3,11 +3,17 @@ import mongoose from 'mongoose';
 import { prisma, withPrismaRetry } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { sendSuccess } from '../../utils/response';
-import { BuyerMessageModel, ConversationModel, CustomerInquiryModel, NotificationModel } from '../messages/messages.model';
+import {
+  BuyerMessageModel,
+  ConversationModel,
+  CustomerInquiryModel,
+  NotificationModel,
+} from '../messages/messages.model';
 import { emitMessagesNew, emitMessagesRead } from '../messages/messages.socket';
 import { buildParticipantsKey, getSellerIdentityAliases } from '../messages/messages.service';
 
-const normalizeStatus = (value: any) => String(value || '').trim().toLowerCase();
+const formatStatus = (value: unknown) => String(value || '').trim().toLowerCase();
+const formatTextVal = (v: unknown) => String(v || '').trim().toLowerCase();
 
 export async function getInternalOrdersController(
   req: Request,
@@ -15,8 +21,8 @@ export async function getInternalOrdersController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const rawSellerId = typeof req.query.sellerId === 'string' ? req.query.sellerId : '';
-    const rawIdentifiers = typeof req.query.sellerIdentifiers === 'string' ? req.query.sellerIdentifiers : '';
+    const rawSellerId = typeof req.query.seller_id === 'string' ? req.query.seller_id : '';
+    const rawIdentifiers = typeof req.query.seller_identifiers === 'string' ? req.query.seller_identifiers : '';
 
     const identifierSet = new Set<string>();
     if (rawSellerId) {
@@ -34,7 +40,7 @@ export async function getInternalOrdersController(
 
     const sellerIdentifiers = Array.from(identifierSet);
     if (sellerIdentifiers.length === 0) {
-      throw new AppError(400, 'sellerId or sellerIdentifiers is required.');
+      throw new AppError(400, 'seller_id or seller_identifiers is required.');
     }
 
     const { status, search, page = 1, limit = 10 } = req.query;
@@ -43,22 +49,22 @@ export async function getInternalOrdersController(
       prisma.order.findMany({
         where: {
           OR: [
-            { sellerId: { in: sellerIdentifiers } },
-            { shopId: { in: sellerIdentifiers } },
+            { seller_id: { in: sellerIdentifiers } },
+            { shop_id: { in: sellerIdentifiers } },
           ],
         },
         include: {
-          items: true,
+          order_items: true,
           buyer: {
             select: {
-              fullName: true,
-              email: true,
-              phone: true,
+              buyer_full_name: true,
+              buyer_email: true,
+              buyer_phone_number: true,
             },
           },
         },
         orderBy: {
-          createdAt: 'desc',
+          order_created_at: 'desc',
         },
       }),
     );
@@ -76,10 +82,10 @@ export async function getInternalOrdersController(
     let delayedDeliveryCount = 0;
 
     for (const order of orders) {
-      totalRevenue += Number(order.totalAmount || 0);
-      const s = normalizeStatus(order.status);
-      const paymentStatus = normalizeStatus(order.paymentStatus);
-      const deliveryStatus = normalizeStatus(order.deliveryStatus);
+      totalRevenue += Number(order.order_total_amount || 0);
+      const s = formatStatus(order.order_status);
+      const paymentStatus = formatStatus(order.order_payment_status);
+      const deliveryStatus = formatStatus(order.order_shipping_status);
 
       if (s === 'pending') pendingCount++;
       if (s === 'processing') processingCount++;
@@ -108,29 +114,47 @@ export async function getInternalOrdersController(
       delayed_delivery_count: delayedDeliveryCount,
     };
 
-    let filteredOrders = orders.map((o: any) => {
-      const addr = (o.address && typeof o.address === 'object' ? o.address : {}) as Record<string, unknown>;
-      const buyerName = o.buyer?.fullName || addr.full_name || addr.fullName || 'Anonymous buyer';
-      const buyerEmail = o.buyer?.email || '';
-      const buyerPhone = o.buyer?.phone || addr.phone || '';
+    let filteredOrders = orders.map((o) => {
+      const addr = (o.order_shipping_address && typeof o.order_shipping_address === 'object' ? o.order_shipping_address : {}) as Record<string, unknown>;
+      const buyerName = o.buyer?.buyer_full_name || (addr.buyer_full_name as string) || (addr.full_name as string) || (addr.fullName as string) || 'Anonymous buyer';
+      const buyerEmail = o.buyer?.buyer_email || (addr.buyer_email as string) || (addr.email as string) || '';
+      const buyerPhone = o.buyer?.buyer_phone_number || (addr.buyer_phone_number as string) || (addr.phone as string) || '';
 
       return {
-        ...o,
-        buyerName,
-        buyerEmail,
-        buyerPhone,
-        totalAmount: Number(o.totalAmount),
-        items: o.items.map((i: any) => ({
-          ...i,
-          price: Number(i.price),
-          totalPrice: Number(i.totalPrice),
+        // Canonical fields
+        order_id: o.order_id,
+        buyer_id: o.buyer_id,
+        seller_id: o.seller_id,
+        shop_id: o.shop_id,
+        delivery_id: o.delivery_id,
+        order_total_amount: Number(o.order_total_amount),
+        order_status: o.order_status,
+        order_payment_method: o.order_payment_method,
+        order_payment_status: o.order_payment_status,
+        order_shipping_status: o.order_shipping_status,
+        order_shipping_address: o.order_shipping_address,
+        order_created_at: o.order_created_at,
+        order_updated_at: o.order_updated_at,
+        buyer_name: buyerName,
+        buyer_email: buyerEmail,
+        buyer_phone: buyerPhone,
+        items: o.order_items.map((i) => ({
+          order_item_id: i.order_item_id,
+          order_id: i.order_id,
+          product_id: i.product_id,
+          order_item_name: i.order_item_name,
+          order_item_quantity: i.order_item_quantity,
+          order_item_price: Number(i.order_item_price),
+          order_item_total_amount: Number(i.order_item_total_amount),
+          order_item_thumbnail: i.order_item_thumbnail,
+          order_item_currency: i.order_item_currency,
         })),
       };
     });
 
     if (status && status !== 'all') {
       filteredOrders = filteredOrders.filter(
-        (o) => normalizeStatus(o.status) === normalizeStatus(status),
+        (o) => formatStatus(o.order_status) === formatStatus(status),
       );
     }
 
@@ -138,14 +162,11 @@ export async function getInternalOrdersController(
       const term = String(search).toLowerCase();
       filteredOrders = filteredOrders.filter(
         (o) =>
-          (o.orderId && o.orderId.toLowerCase().includes(term)) ||
-          (o.buyerId && o.buyerId.toLowerCase().includes(term)) ||
-          (o.deliveryStatus && o.deliveryStatus.toLowerCase().includes(term)),
+          (o.order_id && o.order_id.toLowerCase().includes(term)) ||
+          (o.buyer_id && o.buyer_id.toLowerCase().includes(term)) ||
+          (o.order_shipping_status && o.order_shipping_status.toLowerCase().includes(term)),
       );
     }
-
-    // Server-side support for advanced filters to resolve client double-filtering bug
-    const normalizeTextVal = (v: any) => String(v || '').trim().toLowerCase();
 
     const {
       paymentStatus,
@@ -166,73 +187,73 @@ export async function getInternalOrdersController(
 
     if (paymentStatus && paymentStatus !== 'all') {
       filteredOrders = filteredOrders.filter(
-        (o) => normalizeTextVal(o.paymentStatus) === normalizeTextVal(paymentStatus),
+        (o) => formatTextVal(o.order_payment_status) === formatTextVal(paymentStatus),
       );
     }
 
     if (paymentType && paymentType !== 'all') {
       filteredOrders = filteredOrders.filter((o) => {
-        const type = normalizeTextVal(o.paymentMethod).includes('cod') ? 'cod' : 'prepaid';
-        return type === normalizeTextVal(paymentType);
+        const type = formatTextVal(o.order_payment_method).includes('cod') ? 'cod' : 'prepaid';
+        return type === formatTextVal(paymentType);
       });
     }
 
     if (deliveryStatus && deliveryStatus !== 'all') {
       filteredOrders = filteredOrders.filter(
-        (o) => normalizeTextVal(o.deliveryStatus) === normalizeTextVal(deliveryStatus),
+        (o) => formatTextVal(o.order_shipping_status) === formatTextVal(deliveryStatus),
       );
     }
 
     if (fulfillment && fulfillment !== 'all') {
       filteredOrders = filteredOrders.filter((o: any) => {
-        const type = o.shippingProvider ? 'platform' : 'merchant';
-        return type === normalizeTextVal(fulfillment);
+        const type = o.shippingProvider || o.delivery_id ? 'platform' : 'merchant';
+        return type === formatTextVal(fulfillment);
       });
     }
 
     if (channel && channel !== 'all') {
-      filteredOrders = filteredOrders.filter((o: any) => {
-        const method = normalizeTextVal(o.paymentMethod);
+      filteredOrders = filteredOrders.filter((o) => {
+        const method = formatTextVal(o.order_payment_method);
         const chan = method.includes('wholesale') ? 'wholesale' : method.includes('marketplace') ? 'marketplace' : 'direct';
-        return chan === normalizeTextVal(channel);
+        return chan === formatTextVal(channel);
       });
     }
 
     if (priority && priority !== 'all') {
-      filteredOrders = filteredOrders.filter((o: any) => {
-        const oStatus = normalizeTextVal(o.status);
-        const oDeliveryStatus = normalizeTextVal(o.deliveryStatus);
+      filteredOrders = filteredOrders.filter((o) => {
+        const oStatus = formatTextVal(o.order_status);
+        const oDeliveryStatus = formatTextVal(o.order_shipping_status);
         let prio = 'standard';
         if (['delayed', 'failed'].includes(oDeliveryStatus) || ['cancelled', 'returned', 'refunded'].includes(oStatus)) {
           prio = 'critical';
         } else if (['out_for_delivery', 'shipped', 'pickup_requested'].includes(oStatus) || oDeliveryStatus === 'near_destination') {
           prio = 'express';
         }
-        return prio === normalizeTextVal(priority);
+        return prio === formatTextVal(priority);
       });
     }
 
     if (returnStatus && returnStatus !== 'all') {
       filteredOrders = filteredOrders.filter((o: any) => {
-        const normalizedRet = normalizeTextVal(o.returnStatus).replace(/\s+/g, '_');
-        const retStatus = (!normalizedRet || normalizedRet === 'none' || normalizedRet === 'na' || normalizedRet === 'not_applicable') ? 'none' : normalizedRet;
-        return retStatus === normalizeTextVal(returnStatus);
+        const formatted_return_status = formatTextVal(o.return_status || o.returnStatus).replace(/\s+/g, '_');
+        const retStatus = (!formatted_return_status || formatted_return_status === 'none' || formatted_return_status === 'na' || formatted_return_status === 'not_applicable') ? 'none' : formatted_return_status;
+        return retStatus === formatTextVal(returnStatus);
       });
     }
 
     if (deliveryPartner) {
       const partner = String(deliveryPartner).toLowerCase();
       filteredOrders = filteredOrders.filter(
-        (o: any) => o.shippingProvider && String(o.shippingProvider).toLowerCase().includes(partner),
+        (o: any) => (o.shippingProvider && String(o.shippingProvider).toLowerCase().includes(partner)) || (o.delivery_id && String(o.delivery_id).toLowerCase().includes(partner)),
       );
     }
 
     if (region) {
       const reg = String(region).toLowerCase();
       filteredOrders = filteredOrders.filter((o) => {
-        if (!o.address || typeof o.address !== 'object') return false;
-        const addr = o.address as Record<string, unknown>;
-        const regionStr = String(addr.region ?? addr.state ?? addr.city ?? addr.country ?? '').toLowerCase();
+        if (!o.order_shipping_address || typeof o.order_shipping_address !== 'object') return false;
+        const addr = o.order_shipping_address as Record<string, unknown>;
+        const regionStr = String(addr.region ?? addr.state ?? addr.city ?? addr.country ?? addr.shop_city ?? addr.shop_state ?? '').toLowerCase();
         return regionStr.includes(reg);
       });
     }
@@ -258,7 +279,7 @@ export async function getInternalOrdersController(
 
       if (rangeFrom || rangeTo) {
         filteredOrders = filteredOrders.filter((o) => {
-          const created = new Date(o.createdAt);
+          const created = new Date(o.order_created_at);
           if (Number.isNaN(created.getTime())) return false;
           return (!rangeFrom || created >= rangeFrom) && (!rangeTo || created <= rangeTo);
         });
@@ -268,14 +289,14 @@ export async function getInternalOrdersController(
     if (minValue) {
       const minVal = Number(minValue);
       if (Number.isFinite(minVal)) {
-        filteredOrders = filteredOrders.filter((o) => Number(o.totalAmount) >= minVal);
+        filteredOrders = filteredOrders.filter((o) => Number(o.order_total_amount) >= minVal);
       }
     }
 
     if (maxValue) {
       const maxVal = Number(maxValue);
       if (Number.isFinite(maxVal)) {
-        filteredOrders = filteredOrders.filter((o) => Number(o.totalAmount) <= maxVal);
+        filteredOrders = filteredOrders.filter((o) => Number(o.order_total_amount) <= maxVal);
       }
     }
 
@@ -306,17 +327,17 @@ export async function getInternalOrderByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const orderId = String(req.params.orderId);
+    const order_id = String(req.params.order_id);
 
     const order = await prisma.order.findUnique({
-      where: { orderId },
+      where: { order_id },
       include: {
-        items: true,
+        order_items: true,
         buyer: {
           select: {
-            fullName: true,
-            email: true,
-            phone: true,
+            buyer_full_name: true,
+            buyer_email: true,
+            buyer_phone_number: true,
           },
         },
       },
@@ -326,21 +347,38 @@ export async function getInternalOrderByIdController(
       throw new AppError(404, 'Order not found.');
     }
 
-    const addr = (order.address && typeof order.address === 'object' ? order.address : {}) as Record<string, unknown>;
-    const buyerName = order.buyer?.fullName || addr.full_name || addr.fullName || 'Anonymous buyer';
-    const buyerEmail = order.buyer?.email || '';
-    const buyerPhone = order.buyer?.phone || addr.phone || '';
+    const addr = (order.order_shipping_address && typeof order.order_shipping_address === 'object' ? order.order_shipping_address : {}) as Record<string, unknown>;
+    const buyerName = order.buyer?.buyer_full_name || (addr.buyer_full_name as string) || (addr.full_name as string) || 'Anonymous buyer';
+    const buyerEmail = order.buyer?.buyer_email || (addr.buyer_email as string) || '';
+    const buyerPhone = order.buyer?.buyer_phone_number || (addr.buyer_phone_number as string) || '';
 
     const orderData = {
-      ...order,
-      buyerName,
-      buyerEmail,
-      buyerPhone,
-      totalAmount: Number(order.totalAmount),
-      items: order.items.map((i) => ({
-        ...i,
-        price: Number(i.price),
-        totalPrice: Number(i.totalPrice),
+      order_id: order.order_id,
+      buyer_id: order.buyer_id,
+      seller_id: order.seller_id,
+      shop_id: order.shop_id,
+      delivery_id: order.delivery_id,
+      order_total_amount: Number(order.order_total_amount),
+      order_status: order.order_status,
+      order_payment_method: order.order_payment_method,
+      order_payment_status: order.order_payment_status,
+      order_shipping_status: order.order_shipping_status,
+      order_shipping_address: order.order_shipping_address,
+      order_created_at: order.order_created_at,
+      order_updated_at: order.order_updated_at,
+      buyer_name: buyerName,
+      buyer_email: buyerEmail,
+      buyer_phone: buyerPhone,
+      items: order.order_items.map((i) => ({
+        order_item_id: i.order_item_id,
+        order_id: i.order_id,
+        product_id: i.product_id,
+        order_item_name: i.order_item_name,
+        order_item_quantity: i.order_item_quantity,
+        order_item_price: Number(i.order_item_price),
+        order_item_total_amount: Number(i.order_item_total_amount),
+        order_item_thumbnail: i.order_item_thumbnail,
+        order_item_currency: i.order_item_currency,
       })),
     };
 
@@ -358,90 +396,118 @@ export async function patchInternalOrderStatusController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const orderId = String(req.params.orderId);
-    const { status, deliveryStatus, paymentStatus, assignedDeliveryAgentId } = req.body;
+    const order_id = String(req.params.order_id);
+    const {
+      order_status,
+      order_shipping_status,
+      order_payment_status,
+      delivery_id,
+    } = req.body;
 
     const order = await prisma.order.findUnique({
-      where: { orderId },
+      where: { order_id },
     });
 
     if (!order) {
       throw new AppError(404, 'Order not found.');
     }
 
-    const normalizedStatus = String(status || '').trim().toLowerCase();
+    const targetStatus = order_status;
+    const targetShippingStatus = order_shipping_status;
+    const targetPaymentStatus = order_payment_status;
+    const targetDeliveryId = delivery_id;
+
+    const target_order_status = String(targetStatus || '').trim().toLowerCase();
     const updateData: Record<string, any> = {
-      updatedAt: new Date(),
+      order_updated_at: new Date(),
     };
 
-    if (assignedDeliveryAgentId !== undefined) {
-      updateData.assignedDeliveryAgentId = assignedDeliveryAgentId ? String(assignedDeliveryAgentId).trim() : null;
+    if (targetDeliveryId !== undefined) {
+      updateData.delivery_id = targetDeliveryId ? String(targetDeliveryId).trim() : null;
     }
 
-    if (normalizedStatus) {
-      updateData.status = normalizedStatus;
+    if (target_order_status) {
+      updateData.order_status = target_order_status;
 
-      // Smart synchronization of delivery status based on order status progression:
-      if (normalizedStatus === 'shipped') {
-        updateData.deliveryStatus = deliveryStatus || (order.deliveryStatus === 'pending' ? 'in_transit' : order.deliveryStatus);
-      } else if (normalizedStatus === 'out_for_delivery') {
-        updateData.deliveryStatus = deliveryStatus || 'near_destination';
-      } else if (normalizedStatus === 'delivered') {
-        updateData.deliveryStatus = 'delivered';
-        // When delivered, if payment is COD and still pending, mark as paid!
-        if (order.paymentMethod === 'cod' && order.paymentStatus !== 'paid') {
-          updateData.paymentStatus = 'paid';
+      if (target_order_status === 'shipped') {
+        updateData.order_shipping_status = targetShippingStatus || (order.order_shipping_status === 'pending' ? 'in_transit' : order.order_shipping_status);
+      } else if (target_order_status === 'out_for_delivery') {
+        updateData.order_shipping_status = targetShippingStatus || 'near_destination';
+      } else if (target_order_status === 'delivered') {
+        updateData.order_shipping_status = 'delivered';
+        if (order.order_payment_method === 'cod' && order.order_payment_status !== 'paid') {
+          updateData.order_payment_status = 'paid';
         }
-      } else if (normalizedStatus === 'cancelled') {
-        updateData.deliveryStatus = 'failed';
-        if (order.paymentStatus === 'paid') {
-          updateData.paymentStatus = 'refunded';
+      } else if (target_order_status === 'cancelled') {
+        updateData.order_shipping_status = 'failed';
+        if (order.order_payment_status === 'paid') {
+          updateData.order_payment_status = 'refunded';
         }
-      } else if (normalizedStatus === 'returned' || normalizedStatus === 'refunded') {
-        updateData.paymentStatus = 'refunded';
+      } else if (target_order_status === 'returned' || target_order_status === 'refunded') {
+        updateData.order_payment_status = 'refunded';
       }
     }
 
-    if (deliveryStatus && !updateData.deliveryStatus) {
-      const normDelivery = String(deliveryStatus).trim().toLowerCase();
-      updateData.deliveryStatus = normDelivery;
-      if (normDelivery === 'delivered' && !updateData.status) {
-        updateData.status = 'delivered';
-        if (order.paymentMethod === 'cod' && order.paymentStatus !== 'paid') {
-          updateData.paymentStatus = 'paid';
+    if (targetShippingStatus && !updateData.order_shipping_status) {
+      const normDelivery = String(targetShippingStatus).trim().toLowerCase();
+      updateData.order_shipping_status = normDelivery;
+      if (normDelivery === 'delivered' && !updateData.order_status) {
+        updateData.order_status = 'delivered';
+        if (order.order_payment_method === 'cod' && order.order_payment_status !== 'paid') {
+          updateData.order_payment_status = 'paid';
         }
-      } else if ((normDelivery === 'in_transit' || normDelivery === 'shipped') && !updateData.status && order.status === 'pending') {
-        updateData.status = 'shipped';
+      } else if ((normDelivery === 'in_transit' || normDelivery === 'shipped') && !updateData.order_status && order.order_status === 'pending') {
+        updateData.order_status = 'shipped';
       }
     }
-    if (paymentStatus && !updateData.paymentStatus) {
-      updateData.paymentStatus = String(paymentStatus).trim().toLowerCase();
+    if (targetPaymentStatus && !updateData.order_payment_status) {
+      updateData.order_payment_status = String(targetPaymentStatus).trim().toLowerCase();
     }
 
     const updated = await prisma.order.update({
-      where: { orderId },
+      where: { order_id },
       data: updateData,
       include: {
-        items: true,
+        order_items: true,
         buyer: {
-          select: { fullName: true, email: true, phone: true },
+          select: { buyer_full_name: true, buyer_email: true, buyer_phone_number: true },
         },
       },
     });
 
-    const addr = (updated.address && typeof updated.address === 'object' ? updated.address : {}) as Record<string, unknown>;
+    const addr = (updated.order_shipping_address && typeof updated.order_shipping_address === 'object' ? updated.order_shipping_address : {}) as Record<string, unknown>;
+    const buyerName = updated.buyer?.buyer_full_name || (addr.buyer_full_name as string) || (addr.full_name as string) || 'Anonymous buyer';
+    const buyerEmail = updated.buyer?.buyer_email || (addr.buyer_email as string) || '';
+    const buyerPhone = updated.buyer?.buyer_phone_number || (addr.buyer_phone_number as string) || '';
 
     sendSuccess(res, 200, 'Order status updated.', {
       order: {
-        ...updated,
-        buyerName: updated.buyer?.fullName || addr.full_name || addr.fullName || 'Anonymous buyer',
-        buyerEmail: updated.buyer?.email || '',
-        buyerPhone: updated.buyer?.phone || addr.phone || '',
-        totalAmount: Number(updated.totalAmount),
-        items: updated.items.map((i) => ({
-          ...i,
-          price: Number(i.price),
-          totalPrice: Number(i.totalPrice),
+        order_id: updated.order_id,
+        buyer_id: updated.buyer_id,
+        seller_id: updated.seller_id,
+        shop_id: updated.shop_id,
+        delivery_id: updated.delivery_id,
+        order_total_amount: Number(updated.order_total_amount),
+        order_status: updated.order_status,
+        order_payment_method: updated.order_payment_method,
+        order_payment_status: updated.order_payment_status,
+        order_shipping_status: updated.order_shipping_status,
+        order_shipping_address: updated.order_shipping_address,
+        order_created_at: updated.order_created_at,
+        order_updated_at: updated.order_updated_at,
+        buyer_name: buyerName,
+        buyer_email: buyerEmail,
+        buyer_phone: buyerPhone,
+        items: updated.order_items.map((i) => ({
+          order_item_id: i.order_item_id,
+          order_id: i.order_id,
+          product_id: i.product_id,
+          order_item_name: i.order_item_name,
+          order_item_quantity: i.order_item_quantity,
+          order_item_price: Number(i.order_item_price),
+          order_item_total_amount: Number(i.order_item_total_amount),
+          order_item_thumbnail: i.order_item_thumbnail,
+          order_item_currency: i.order_item_currency,
         })),
       },
     });
@@ -456,9 +522,9 @@ export async function getInternalBookingsController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const rawIdentifiers = typeof req.query.sellerIdentifiers === 'string' ? req.query.sellerIdentifiers : '';
+    const rawIdentifiers = typeof req.query.seller_identifiers === 'string' ? req.query.seller_identifiers : '';
     if (!rawIdentifiers) {
-      throw new AppError(400, 'sellerIdentifiers is required.');
+      throw new AppError(400, 'seller_identifiers is required.');
     }
     const sellerIdentifiers = rawIdentifiers.split(',').map((id) => id.trim()).filter(Boolean);
 
@@ -466,12 +532,12 @@ export async function getInternalBookingsController(
 
     const bookings = await prisma.booking.findMany({
       where: {
-        providerId: {
+        provider_id: {
           in: sellerIdentifiers,
         },
       },
       orderBy: {
-        createdAt: 'desc',
+        booking_created_at: 'desc',
       },
     });
 
@@ -485,7 +551,7 @@ export async function getInternalBookingsController(
     let failedCount = 0;
 
     for (const booking of bookings) {
-      const s = normalizeStatus(booking.status);
+      const s = formatStatus(booking.status);
       if (s === 'pending') pendingCount++;
       if (s === 'confirmed') confirmedCount++;
       if (s === 'executor_assigned') executorAssignedCount++;
@@ -509,13 +575,26 @@ export async function getInternalBookingsController(
     };
 
     let filteredBookings = bookings.map((b) => ({
-      ...b,
+      // Canonical fields
+      booking_id: b.booking_id,
+      buyer_id: b.buyer_id,
+      provider_id: b.provider_id,
+      service_id: b.service_id,
+      service_name: b.service_name,
+      booking_date: b.booking_date,
+      time_slot: b.time_slot,
       price: Number(b.price),
+      status: b.status,
+      payment_status: b.payment_status,
+      completion_status: b.completion_status,
+      notes: b.notes,
+      booking_created_at: b.booking_created_at,
+      booking_updated_at: b.booking_updated_at,
     }));
 
     if (status && status !== 'all') {
       filteredBookings = filteredBookings.filter(
-        (b) => normalizeStatus(b.status) === normalizeStatus(status),
+        (b) => formatStatus(b.status) === formatStatus(status),
       );
     }
 
@@ -523,10 +602,10 @@ export async function getInternalBookingsController(
       const term = String(search).toLowerCase();
       filteredBookings = filteredBookings.filter(
         (b) =>
-          (b.bookingId && b.bookingId.toLowerCase().includes(term)) ||
-          (b.buyerId && b.buyerId.toLowerCase().includes(term)) ||
-          (b.serviceId && b.serviceId.toLowerCase().includes(term)) ||
-          (b.timeSlot && b.timeSlot.toLowerCase().includes(term)),
+          (b.booking_id && b.booking_id.toLowerCase().includes(term)) ||
+          (b.buyer_id && b.buyer_id.toLowerCase().includes(term)) ||
+          (b.service_id && b.service_id.toLowerCase().includes(term)) ||
+          (b.time_slot && b.time_slot.toLowerCase().includes(term)),
       );
     }
 
@@ -557,11 +636,15 @@ export async function patchInternalBookingStatusController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const bookingId = String(req.params.bookingId);
-    const { status, completionStatus, paymentStatus, assignedOperatorId } = req.body;
+    const booking_id = String(req.params.booking_id);
+    const {
+      status,
+      completion_status,
+      payment_status,
+    } = req.body;
 
     const booking = await prisma.booking.findUnique({
-      where: { bookingId },
+      where: { booking_id },
     });
 
     if (!booking) {
@@ -569,34 +652,42 @@ export async function patchInternalBookingStatusController(
     }
 
     const updateData: Record<string, any> = {
-      updatedAt: new Date(),
+      booking_updated_at: new Date(),
     };
 
     if (status) {
       updateData.status = String(status).trim().toLowerCase();
     }
-    if (completionStatus) {
-      updateData.completionStatus = String(completionStatus).trim().toLowerCase();
+    const targetCompletion = completion_status;
+    if (targetCompletion) {
+      updateData.completion_status = String(targetCompletion).trim().toLowerCase();
     }
-    if (paymentStatus) {
-      updateData.paymentStatus = String(paymentStatus).trim().toLowerCase();
-    }
-    if (assignedOperatorId !== undefined) {
-      updateData.assignedOperatorId = assignedOperatorId ? String(assignedOperatorId).trim() : null;
-      if (!updateData.status && booking.status === 'pending') {
-        updateData.status = 'executor_assigned';
-      }
+    const targetPayment = payment_status;
+    if (targetPayment) {
+      updateData.payment_status = String(targetPayment).trim().toLowerCase();
     }
 
     const updated = await prisma.booking.update({
-      where: { bookingId },
+      where: { booking_id },
       data: updateData,
     });
 
     sendSuccess(res, 200, 'Booking status updated.', {
       booking: {
-        ...updated,
+        booking_id: updated.booking_id,
+        buyer_id: updated.buyer_id,
+        provider_id: updated.provider_id,
+        service_id: updated.service_id,
+        service_name: updated.service_name,
+        booking_date: updated.booking_date,
+        time_slot: updated.time_slot,
         price: Number(updated.price),
+        status: updated.status,
+        payment_status: updated.payment_status,
+        completion_status: updated.completion_status,
+        notes: updated.notes,
+        booking_created_at: updated.booking_created_at,
+        booking_updated_at: updated.booking_updated_at,
       },
     });
   } catch (error) {
@@ -610,10 +701,10 @@ export async function getInternalBookingByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const bookingId = String(req.params.bookingId);
+    const booking_id = String(req.params.booking_id);
 
     const booking = await prisma.booking.findUnique({
-      where: { bookingId },
+      where: { booking_id },
     });
 
     if (!booking) {
@@ -622,8 +713,20 @@ export async function getInternalBookingByIdController(
 
     sendSuccess(res, 200, 'Internal booking fetched.', {
       booking: {
-        ...booking,
+        booking_id: booking.booking_id,
+        buyer_id: booking.buyer_id,
+        provider_id: booking.provider_id,
+        service_id: booking.service_id,
+        service_name: booking.service_name,
+        booking_date: booking.booking_date,
+        time_slot: booking.time_slot,
         price: Number(booking.price),
+        status: booking.status,
+        payment_status: booking.payment_status,
+        completion_status: booking.completion_status,
+        notes: booking.notes,
+        booking_created_at: booking.booking_created_at,
+        booking_updated_at: booking.booking_updated_at,
       },
     });
   } catch (error) {
@@ -637,31 +740,31 @@ export async function getInternalFinancialsController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const rawIdentifiers = typeof req.query.sellerIdentifiers === 'string' ? req.query.sellerIdentifiers : '';
+    const rawIdentifiers = typeof req.query.seller_identifiers === 'string' ? req.query.seller_identifiers : '';
     if (!rawIdentifiers) {
-      throw new AppError(400, 'sellerIdentifiers is required.');
+      throw new AppError(400, 'seller_identifiers is required.');
     }
     const sellerIdentifiers = rawIdentifiers.split(',').map((id) => id.trim()).filter(Boolean);
 
     // 1. Pending Clearance calculations
     const pendingOrdersResult = await prisma.order.aggregate({
       where: {
-        sellerId: { in: sellerIdentifiers },
+        seller_id: { in: sellerIdentifiers },
         NOT: {
-          status: { in: ['delivered', 'cancelled', 'refunded'] },
+          order_status: { in: ['delivered', 'cancelled', 'refunded'] },
         },
       },
       _sum: {
-        totalAmount: true,
+        order_total_amount: true,
       },
     });
-    const pendingOrders = Number(pendingOrdersResult._sum.totalAmount || 0);
+    const pendingOrders = Number(pendingOrdersResult?._sum?.order_total_amount || 0);
 
     const pendingBookingsResult = await prisma.booking.aggregate({
       where: {
-        providerId: { in: sellerIdentifiers },
+        provider_id: { in: sellerIdentifiers },
         NOT: {
-          completionStatus: 'completed',
+          completion_status: 'completed',
           status: { in: ['cancelled', 'failed'] },
         },
       },
@@ -669,27 +772,27 @@ export async function getInternalFinancialsController(
         price: true,
       },
     });
-    const pendingBookings = Number(pendingBookingsResult._sum.price || 0);
+    const pendingBookings = Number(pendingBookingsResult?._sum?.price || 0);
 
     // 2. Query delivered orders for sync
     const deliveredOrders = await prisma.order.findMany({
       where: {
-        sellerId: { in: sellerIdentifiers },
-        status: 'delivered',
+        seller_id: { in: sellerIdentifiers },
+        order_status: 'delivered',
       },
       orderBy: {
-        createdAt: 'desc',
+        order_created_at: 'desc',
       },
     });
 
     // 3. Query completed bookings for sync
     const completedBookings = await prisma.booking.findMany({
       where: {
-        providerId: { in: sellerIdentifiers },
-        completionStatus: 'completed',
+        provider_id: { in: sellerIdentifiers },
+        completion_status: 'completed',
       },
       orderBy: {
-        createdAt: 'desc',
+        booking_created_at: 'desc',
       },
     });
 
@@ -697,15 +800,15 @@ export async function getInternalFinancialsController(
       pendingOrders,
       pendingBookings,
       deliveredOrders: deliveredOrders.map((o) => ({
-        order_id: o.orderId,
-        total_amount: Number(o.totalAmount),
-        created_at: o.createdAt,
-        status: o.status,
+        order_id: o.order_id,
+        total_amount: Number(o.order_total_amount),
+        created_at: o.order_created_at,
+        status: o.order_status,
       })),
       completedBookings: completedBookings.map((b) => ({
-        booking_id: b.bookingId,
+        booking_id: b.booking_id,
         price: Number(b.price),
-        created_at: b.createdAt,
+        created_at: b.booking_created_at,
         status: b.status,
       })),
     });
@@ -721,7 +824,7 @@ export async function getInternalBuyersController(
 ): Promise<void> {
   try {
     const buyers = await prisma.buyerUser.findMany({
-      orderBy: { createdAt: 'desc' },
+      orderBy: { buyer_created_at: 'desc' },
       take: 200,
     });
     sendSuccess(res, 200, 'Internal buyers fetched.', { buyers, count: buyers.length });
@@ -741,15 +844,15 @@ export async function getInternalStatsController(
       prisma.order.count(),
       prisma.booking.count(),
       prisma.order.aggregate({
-        _sum: { totalAmount: true },
-        where: { paymentStatus: 'paid' },
+        _sum: { order_total_amount: true },
+        where: { order_payment_status: 'paid' },
       }),
     ]);
     sendSuccess(res, 200, 'Internal stats fetched.', {
       totalBuyers,
       totalOrders,
       totalBookings,
-      totalRevenue: Number(ordersRevenue._sum.totalAmount || 0),
+      totalRevenue: Number(ordersRevenue?._sum?.order_total_amount || 0),
     });
   } catch (error) {
     next(error);
@@ -809,7 +912,7 @@ export async function putInternalCmsPageController(
     }
     const page = await prisma.cmsPage.upsert({
       where: { key },
-      update: { title, content, updatedAt: new Date() },
+      update: { title, content, updated_at: new Date() },
       create: { key, title, content },
     });
     sendSuccess(res, 200, 'CMS page upserted successfully.', { page });
@@ -824,29 +927,28 @@ export async function postInternalMessageSyncController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { event, message, conversation, conversationId, readerId } = req.body;
+    const { event, message, message_conversation_id, reader_id } = req.body;
     if (!event) {
       throw new AppError(400, 'event is required.');
     }
 
     if (event === 'message:created' && message) {
-      const senderId = String(message.senderId || '').trim().toUpperCase();
-      const receiverId = String(message.receiverId || '').trim().toUpperCase();
+      const senderId = String(message.message_sender_id || '').trim().toUpperCase();
+      const receiverId = String(message.message_receiver_id || '').trim().toUpperCase();
       const participants = [senderId, receiverId].filter(Boolean).sort();
       const participantsKey = participants.join('::');
 
-      // The sender is the seller replying to buyer (or vice versa)
       const sellerAliases = await getSellerIdentityAliases(senderId);
 
       let convDoc = await ConversationModel.findOne({
         $or: [
-          { participantsKey },
+          { participants_key: participantsKey },
           {
             participants: receiverId,
             $or: [
               { participants: { $in: sellerAliases } },
               {
-                participantsKey: {
+                participants_key: {
                   $in: sellerAliases.map((alias) => buildParticipantsKey(receiverId, alias)),
                 },
               },
@@ -855,88 +957,90 @@ export async function postInternalMessageSyncController(
         ],
       });
 
+      const messageContent = message.message_content || '';
+      const messageType = message.message_type || 'text';
+      const createdAtDate = message.message_created_at ? new Date(message.message_created_at) : new Date();
+
       if (!convDoc) {
         convDoc = await ConversationModel.create({
           participants,
-          participantsKey,
-          participantProfiles: new Map(),
-          participantSettings: new Map(),
-          lastMessage: message.messageText || (message.context?.title ? `[Inquiry: ${message.context.title}]` : ''),
-          lastMessageType: message.messageType || 'text',
-          lastMessageSenderId: senderId,
-          lastMessageAt: message.createdAt ? new Date(message.createdAt) : new Date(),
+          participants_key: participantsKey,
+          participant_profiles: new Map(),
+          participant_settings: new Map(),
+          message_content: messageContent,
+          message_type: messageType,
+          message_sender_id: senderId,
+          message_created_at: createdAtDate,
         });
       } else {
-        convDoc.lastMessage = message.messageText || convDoc.lastMessage;
-        convDoc.lastMessageType = message.messageType || convDoc.lastMessageType;
-        convDoc.lastMessageSenderId = senderId;
-        convDoc.lastMessageAt = message.createdAt ? new Date(message.createdAt) : new Date();
+        convDoc.message_content = messageContent || convDoc.message_content;
+        convDoc.message_type = messageType || convDoc.message_type;
+        convDoc.message_sender_id = senderId;
+        convDoc.message_created_at = createdAtDate;
         await convDoc.save();
       }
 
-      const clientMessageId = message.clientMessageId
-        ? String(message.clientMessageId).trim()
-        : (message.id ? `sync_${message.id}` : null);
+      const clientMessageId = message.client_message_id
+        ? String(message.client_message_id).trim()
+        : null;
+
       let existing = null;
-      if (message.id) {
-        existing = await BuyerMessageModel.findById(message.id);
-      }
-      if (!existing && clientMessageId && convDoc) {
+      if (clientMessageId && convDoc) {
         existing = await BuyerMessageModel.findOne({
-          conversationId: convDoc._id,
-          senderId,
-          clientMessageId,
+          message_conversation_id: convDoc._id,
+          message_sender_id: senderId,
+          client_message_id: clientMessageId,
         });
       }
 
       let savedMsg = existing;
       if (!savedMsg && convDoc) {
         savedMsg = await BuyerMessageModel.create({
-          conversationId: convDoc._id,
-          senderId,
-          receiverId,
-          clientMessageId: clientMessageId || null,
-          messageText: message.messageText || '',
-          messageType: message.messageType || 'text',
-          media: message.media || null,
+          message_conversation_id: convDoc._id,
+          message_sender_id: senderId,
+          message_receiver_id: receiverId,
+          client_message_id: clientMessageId || null,
+          message_content: messageContent,
+          message_type: messageType,
+          message_media: message.message_media || null,
           context: message.context || null,
-          isRead: Boolean(message.isRead),
-          deliveryStatus: message.deliveryStatus || 'delivered',
-          createdAt: message.createdAt ? new Date(message.createdAt) : new Date(),
-          updatedAt: message.updatedAt ? new Date(message.updatedAt) : new Date(),
+          message_is_read: Boolean(message.message_is_read),
+          delivery_status: message.delivery_status || 'delivered',
+          createdAt: createdAtDate,
+          updatedAt: message.message_updated_at ? new Date(message.message_updated_at) : new Date(),
         });
       }
 
       const messageItem = {
-        id: (savedMsg?._id?.toString()) || String(message.id),
-        conversationId: (convDoc?._id?.toString()) || String(message.conversationId),
-        senderId,
-        receiverId,
-        clientMessageId,
-        messageText: message.messageText || '',
-        messageType: message.messageType || 'text',
-        media: message.media || null,
+        message_id: (savedMsg?._id?.toString()) || String(message.message_id || ''),
+        message_conversation_id: (convDoc?._id?.toString()) || String(message_conversation_id || ''),
+        message_sender_id: senderId,
+        message_receiver_id: receiverId,
+        client_message_id: clientMessageId,
+        message_content: messageContent,
+        message_type: messageType,
+        message_media: message.message_media || null,
         context: message.context || null,
-        isRead: Boolean(message.isRead),
-        deliveryStatus: message.deliveryStatus || 'delivered',
-        deliveredAt: new Date().toISOString(),
-        seenAt: null,
-        createdAt: savedMsg?.createdAt ? savedMsg.createdAt.toISOString() : (message.createdAt || new Date().toISOString()),
-        updatedAt: savedMsg?.updatedAt ? savedMsg.updatedAt.toISOString() : (message.updatedAt || new Date().toISOString()),
+        message_is_read: Boolean(message.message_is_read),
+        delivery_status: message.delivery_status || 'delivered',
+        delivered_at: new Date().toISOString(),
+        seen_at: null,
+        created_at: savedMsg?.createdAt ? savedMsg.createdAt.toISOString() : new Date().toISOString(),
+        updated_at: savedMsg?.updatedAt ? savedMsg.updatedAt.toISOString() : new Date().toISOString(),
       };
 
       const conversationSummary = {
-        id: convDoc._id.toString(),
+        message_conversation_id: convDoc._id.toString(),
         participants: convDoc.participants,
-        participantsKey: convDoc.participantsKey,
-        counterpartId: senderId,
-        counterpartProfile: {},
-        preferences: { pinned: false, muted: false, archived: false, lastReadAt: null },
-        lastMessage: convDoc.lastMessage,
-        lastMessageType: convDoc.lastMessageType || 'text',
-        lastMessageSenderId: convDoc.lastMessageSenderId || senderId,
-        lastMessageAt: convDoc.lastMessageAt ? convDoc.lastMessageAt.toISOString() : new Date().toISOString(),
-        unreadCount: 1,
+        participants_key: convDoc.participants_key,
+        counterpart_id: senderId,
+        counterpart_profile: {},
+        preferences: { pinned: false, muted: false, archived: false, last_read_at: null },
+        message_content: convDoc.message_content,
+        message_type: convDoc.message_type || 'text',
+        message_sender_id: convDoc.message_sender_id || senderId,
+        message_created_at: convDoc.message_created_at ? convDoc.message_created_at.toISOString() : new Date().toISOString(),
+        unread_count: 1,
       };
 
       emitMessagesNew({
@@ -950,13 +1054,13 @@ export async function postInternalMessageSyncController(
     }
 
     if (event === 'message:read') {
-      const convId = String(conversationId || '').trim();
-      const reader = String(readerId || '').trim().toUpperCase();
+      const convId = String(message_conversation_id || '').trim();
+      const reader = String(reader_id || '').trim().toUpperCase();
 
       if (convId) {
         await BuyerMessageModel.updateMany(
-          { receiverId: reader, isRead: false },
-          { $set: { isRead: true, deliveryStatus: 'seen', seenAt: new Date(), updatedAt: new Date() } }
+          { message_receiver_id: reader, message_is_read: false },
+          { $set: { message_is_read: true, delivery_status: 'seen', seen_at: new Date(), updatedAt: new Date() } },
         );
       }
 
@@ -972,35 +1076,42 @@ export async function postInternalMessageSyncController(
       return;
     }
 
-    if (event === 'inquiry:replied' && req.body.inquiryId && req.body.reply) {
-      const { inquiryId, reply, status } = req.body;
+    if (event === 'inquiry:replied' && req.body.inquiry_id && req.body.reply) {
+      const inquiryId = req.body.inquiry_id;
+      const { reply, status } = req.body;
       const inq = await CustomerInquiryModel.findById(inquiryId);
       if (inq) {
+        const senderId = String(reply.message_sender_id || '').trim().toUpperCase();
+        const role = reply.sender_role || 'seller';
+        const msgText = String(reply.message_content || '');
+        const replyDate = reply.message_created_at ? new Date(reply.message_created_at) : new Date();
+
         inq.replies.push({
-          senderId: String(reply.senderId || '').trim().toUpperCase(),
-          senderRole: reply.senderRole || 'seller',
-          message: String(reply.message || ''),
-          createdAt: reply.createdAt ? new Date(reply.createdAt) : new Date(),
+          message_sender_id: senderId,
+          sender_role: role as 'customer' | 'seller',
+          message_content: msgText,
+          message_created_at: replyDate,
         });
-        if (reply.senderRole === 'seller') {
-          inq.isReadByCustomer = false;
+
+        if (role === 'seller') {
+          inq.is_read_by_buyer = false;
         }
         if (status) {
           inq.status = status;
         }
-        inq.lastMessageAt = new Date();
+        inq.message_created_at = new Date();
         await inq.save();
 
-        if (reply.senderRole === 'seller') {
+        if (role === 'seller') {
           await NotificationModel.create({
-            recipientId: inq.customerId,
-            actorId: reply.senderId,
-            type: 'inquiry_reply',
-            title: 'New reply from seller',
-            body: reply.message || 'Seller replied to your inquiry',
-            entityType: 'inquiry',
-            entityId: inq._id.toString(),
-            metadata: { inquiryId: inq._id.toString() },
+            notification_recipient_id: inq.buyer_id,
+            actor_id: senderId,
+            notification_type: 'inquiry_reply',
+            notification_title: 'New reply from seller',
+            notification_content: msgText || 'Seller replied to your inquiry',
+            entity_type: 'inquiry',
+            entity_id: inq._id.toString(),
+            notification_metadata: { inquiry_id: inq._id.toString() },
           });
         }
       }
@@ -1008,24 +1119,25 @@ export async function postInternalMessageSyncController(
       return;
     }
 
-    if (event === 'inquiry:status_updated' && req.body.inquiryId && req.body.status) {
-      const { inquiryId, status } = req.body;
+    if (event === 'inquiry:status_updated' && req.body.inquiry_id && req.body.status) {
+      const inquiryId = req.body.inquiry_id;
+      const { status } = req.body;
       const inq = await CustomerInquiryModel.findById(inquiryId);
       if (inq) {
         inq.status = status;
-        inq.isReadByCustomer = false;
-        inq.lastMessageAt = new Date();
+        inq.is_read_by_buyer = false;
+        inq.message_created_at = new Date();
         await inq.save();
 
         await NotificationModel.create({
-          recipientId: inq.customerId,
-          actorId: inq.sellerId,
-          type: 'inquiry_status',
-          title: 'Inquiry status updated',
-          body: `Your inquiry "${inq.subject}" status is now ${status.replace('_', ' ')}.`,
-          entityType: 'inquiry',
-          entityId: inq._id.toString(),
-          metadata: { inquiryId: inq._id.toString(), status },
+          notification_recipient_id: inq.buyer_id,
+          actor_id: inq.seller_id,
+          notification_type: 'inquiry_status',
+          notification_title: 'Inquiry status updated',
+          notification_content: `Your inquiry "${inq.subject}" status is now ${status.replace('_', ' ')}.`,
+          entity_type: 'inquiry',
+          entity_id: inq._id.toString(),
+          notification_metadata: { inquiry_id: inq._id.toString(), status },
         });
       }
       sendSuccess(res, 200, 'Inquiry status synced to buyer backend.', { ok: true });
@@ -1044,7 +1156,18 @@ export async function getInternalReviewsController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { shopId, sellerId, targetType, targetId, status, rating, hasResponse, search, page = 1, limit = 20 } = req.query;
+    const {
+      shop_id,
+      seller_id,
+      target_type,
+      target_id,
+      status,
+      rating,
+      has_response,
+      search,
+      page = 1,
+      limit = 20,
+    } = req.query;
 
     const db = mongoose.connection.db;
     if (!db) {
@@ -1055,34 +1178,41 @@ export async function getInternalReviewsController(
       return;
     }
 
-    const filter: any = {};
-    if (shopId) filter.shopId = String(shopId).trim();
-    if (sellerId && !filter.shopId) filter.sellerId = String(sellerId).trim();
-    if (targetType) filter.targetType = String(targetType).trim().toLowerCase();
-    if (targetId) filter.targetId = String(targetId).trim();
+    const filter: any = { is_deleted: { $ne: true } };
+    const resolvedShopId = String(shop_id || '').trim();
+    const resolvedSellerId = String(seller_id || '').trim();
+    const resolvedTargetType = String(target_type || '').trim().toLowerCase();
+    const resolvedTargetId = String(target_id || '').trim();
+
+    if (resolvedShopId) filter.shop_id = resolvedShopId;
+    if (resolvedSellerId && !filter.shop_id) filter.seller_id = resolvedSellerId;
+    if (resolvedTargetType) filter.review_entity_type = resolvedTargetType;
+    if (resolvedTargetId) filter.review_entity_id = resolvedTargetId;
+
     if (status && status !== 'all') {
-      filter.status = String(status).trim().toLowerCase();
+      filter.review_status = String(status).trim().toLowerCase();
     } else {
-      filter.status = { $ne: 'deleted' };
+      filter.review_status = { $ne: 'deleted' };
     }
+
     if (rating && Number(rating) >= 1 && Number(rating) <= 5) {
-      filter.rating = Number(rating);
+      filter.review_rating = Number(rating);
     }
-    if (String(hasResponse).toLowerCase() === 'true') {
+
+    if (String(has_response).toLowerCase() === 'true') {
       filter['response.text'] = { $exists: true, $ne: '' };
-    } else if (String(hasResponse).toLowerCase() === 'false') {
+    } else if (String(has_response).toLowerCase() === 'false') {
       filter.$or = [{ 'response.text': { $exists: false } }, { 'response.text': '' }];
     }
+
     if (search) {
       const term = String(search).trim();
       const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
         { review_id: { $regex: escaped, $options: 'i' } },
-        { targetId: { $regex: escaped, $options: 'i' } },
-        { targetName: { $regex: escaped, $options: 'i' } },
-        { reviewerName: { $regex: escaped, $options: 'i' } },
-        { title: { $regex: escaped, $options: 'i' } },
-        { comment: { $regex: escaped, $options: 'i' } },
+        { review_entity_id: { $regex: escaped, $options: 'i' } },
+        { review_title: { $regex: escaped, $options: 'i' } },
+        { review_description: { $regex: escaped, $options: 'i' } },
         { 'response.text': { $regex: escaped, $options: 'i' } },
       ];
     }
@@ -1117,7 +1247,7 @@ export async function getInternalReviewStatsController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { shopId, sellerId, targetType, targetId } = req.query;
+    const { shop_id, seller_id, target_type, target_id } = req.query;
     const db = mongoose.connection.db;
     if (!db) {
       sendSuccess(res, 200, 'Review stats fetched.', {
@@ -1132,11 +1262,16 @@ export async function getInternalReviewStatsController(
       return;
     }
 
-    const filter: any = { status: { $ne: 'deleted' } };
-    if (shopId) filter.shopId = String(shopId).trim();
-    if (sellerId && !filter.shopId) filter.sellerId = String(sellerId).trim();
-    if (targetType) filter.targetType = String(targetType).trim().toLowerCase();
-    if (targetId) filter.targetId = String(targetId).trim();
+    const filter: any = { review_status: { $ne: 'deleted' }, is_deleted: { $ne: true } };
+    const resolvedShopId = String(shop_id || '').trim();
+    const resolvedSellerId = String(seller_id || '').trim();
+    const resolvedTargetType = String(target_type || '').trim().toLowerCase();
+    const resolvedTargetId = String(target_id || '').trim();
+
+    if (resolvedShopId) filter.shop_id = resolvedShopId;
+    if (resolvedSellerId && !filter.shop_id) filter.seller_id = resolvedSellerId;
+    if (resolvedTargetType) filter.review_entity_type = resolvedTargetType;
+    if (resolvedTargetId) filter.review_entity_id = resolvedTargetId;
 
     const reviewsCol = db.collection('reviews');
     const reviews = await reviewsCol.find(filter).toArray();
@@ -1147,13 +1282,14 @@ export async function getInternalReviewStatsController(
     let respondedCount = 0;
 
     for (const r of reviews) {
-      const rounded = Math.round(Number(r.rating) || 0);
+      const ratingVal = Number(r.review_rating) || 0;
+      const rounded = Math.round(ratingVal);
       if (ratingBreakdown[rounded] !== undefined) ratingBreakdown[rounded]++;
-      totalRatingSum += Number(r.rating) || 0;
+      totalRatingSum += ratingVal;
       if (r.response && r.response.text && String(r.response.text).trim().length > 0) {
         respondedCount++;
       }
-      const st = String(r.status || 'published').toLowerCase();
+      const st = String(r.review_status || 'published').toLowerCase();
       if (statusCounts[st] !== undefined) statusCounts[st]++;
     }
 
@@ -1182,7 +1318,7 @@ export async function getInternalReviewByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const reviewId = String(req.params.reviewId);
+    const review_id = String(req.params.review_id);
     const db = mongoose.connection.db;
     if (!db) {
       throw new AppError(404, 'Review not found.');
@@ -1191,10 +1327,11 @@ export async function getInternalReviewByIdController(
     const reviewsCol = db.collection('reviews');
     const review = await reviewsCol.findOne({
       $or: [
-        { review_id: reviewId },
-        ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+        { review_id },
+        ...(mongoose.isValidObjectId(review_id) ? [{ _id: new mongoose.Types.ObjectId(review_id) }] : []),
       ],
-      status: { $ne: 'deleted' },
+      review_status: { $ne: 'deleted' },
+      is_deleted: { $ne: true },
     });
 
     if (!review) {
@@ -1213,7 +1350,7 @@ export async function postInternalReviewResponseController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const reviewId = String(req.params.reviewId);
+    const review_id = String(req.params.review_id);
     const { text, respondedBy, clearResponse } = req.body;
 
     if (!clearResponse && (!text || !String(text).trim())) {
@@ -1241,8 +1378,8 @@ export async function postInternalReviewResponseController(
     const updated = await reviewsCol.findOneAndUpdate(
       {
         $or: [
-          { review_id: reviewId },
-          ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+          { review_id },
+          ...(mongoose.isValidObjectId(review_id) ? [{ _id: new mongoose.Types.ObjectId(review_id) }] : []),
         ],
       },
       {
@@ -1270,10 +1407,10 @@ export async function patchInternalReviewStatusController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const reviewId = String(req.params.reviewId);
-    const { status } = req.body;
+    const review_id = String(req.params.review_id);
+    const { review_status } = req.body;
 
-    if (!status || !['published', 'hidden', 'flagged', 'deleted'].includes(status)) {
+    if (!review_status || !['published', 'hidden', 'flagged', 'deleted'].includes(review_status)) {
       throw new AppError(400, 'Invalid status value.');
     }
 
@@ -1286,13 +1423,13 @@ export async function patchInternalReviewStatusController(
     const updated = await reviewsCol.findOneAndUpdate(
       {
         $or: [
-          { review_id: reviewId },
-          ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+          { review_id },
+          ...(mongoose.isValidObjectId(review_id) ? [{ _id: new mongoose.Types.ObjectId(review_id) }] : []),
         ],
       },
       {
         $set: {
-          status: String(status).toLowerCase(),
+          review_status: String(review_status).toLowerCase(),
           updatedAt: new Date(),
         },
       },
@@ -1315,7 +1452,7 @@ export async function deleteInternalReviewController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const reviewId = String(req.params.reviewId);
+    const review_id = String(req.params.review_id);
     const db = mongoose.connection.db;
     if (!db) {
       throw new AppError(500, 'Database not connected.');
@@ -1324,8 +1461,8 @@ export async function deleteInternalReviewController(
     const reviewsCol = db.collection('reviews');
     const result = await reviewsCol.findOneAndDelete({
       $or: [
-        { review_id: reviewId },
-        ...(mongoose.isValidObjectId(reviewId) ? [{ _id: new mongoose.Types.ObjectId(reviewId) }] : []),
+        { review_id },
+        ...(mongoose.isValidObjectId(review_id) ? [{ _id: new mongoose.Types.ObjectId(review_id) }] : []),
       ],
     });
 
@@ -1338,6 +1475,3 @@ export async function deleteInternalReviewController(
     next(error);
   }
 }
-
-
-

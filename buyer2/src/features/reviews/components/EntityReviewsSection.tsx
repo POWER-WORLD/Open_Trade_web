@@ -39,9 +39,9 @@ export function EntityReviewsSection({
 
   const [reviews, setReviews] = useState<ReviewData[]>([]);
   const [stats, setStats] = useState<RatingStats>({
-    averageRating: 0,
-    totalReviews: 0,
-    ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    average_rating: 0,
+    total_reviews: 0,
+    rating_breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
   });
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -62,7 +62,7 @@ export function EntityReviewsSection({
           page: pg,
           limit: 10,
           sort: s,
-          rating: rf,
+          review_rating: rf,
         });
         const data = result?.data || result;
         setReviews(data?.reviews || []);
@@ -73,7 +73,7 @@ export function EntityReviewsSection({
         setLoading(false);
       }
     },
-    [entityType, entityId],
+    [entityType, entityId, page, sort, ratingFilter],
   );
 
   const loadStats = useCallback(async () => {
@@ -81,9 +81,9 @@ export function EntityReviewsSection({
       const result = await getEntityRatingStats(entityType, entityId);
       const data = result?.data?.stats || result?.data || result;
       setStats({
-        averageRating: data?.averageRating || 0,
-        totalReviews: data?.totalReviews || 0,
-        ratingBreakdown: data?.ratingBreakdown || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        average_rating: data?.average_rating || 0,
+        total_reviews: data?.total_reviews || 0,
+        rating_breakdown: data?.rating_breakdown || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
       });
     } catch {
       // keep defaults
@@ -99,9 +99,9 @@ export function EntityReviewsSection({
     try {
       const result = await checkReviewEligibility(entityType, entityId);
       const data = result?.data || result;
-      setCanReview(data?.canReview ?? true);
-      setExistingReviewId(data?.existingReviewId || null);
-      setEligibilityReason(data?.eligibilityReason || "");
+      setCanReview(data?.can_review ?? true);
+      setExistingReviewId(data?.existing_review_id || null);
+      setEligibilityReason(data?.eligibility_reason || "");
     } catch {
       setCanReview(true);
       setEligibilityReason("");
@@ -112,7 +112,7 @@ export function EntityReviewsSection({
     loadReviews(1, sort, ratingFilter);
     loadStats();
     loadEligibility();
-  }, [entityType, entityId, token]);
+  }, [entityType, entityId, token, loadReviews, loadStats, loadEligibility, sort, ratingFilter]);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
@@ -132,28 +132,28 @@ export function EntityReviewsSection({
   };
 
   const handleSubmitReview = async (data: {
-    rating: number;
-    title: string;
-    reviewText: string;
-    mediaUrls: string[];
+    review_rating: number;
+    review_title: string;
+    review_description: string;
+    review_images: string[];
   }) => {
     if (editingReview) {
       await updateReview(editingReview.review_id || editingReview._id || "", {
-        rating: data.rating,
-        title: data.title,
-        reviewText: data.reviewText,
-        mediaUrls: data.mediaUrls,
+        review_rating: data.review_rating,
+        review_title: data.review_title,
+        review_description: data.review_description,
+        review_images: data.review_images,
       });
     } else {
       await createReview({
-        entityType,
-        entityId,
-        shopId,
-        sellerId,
-        rating: data.rating,
-        title: data.title,
-        reviewText: data.reviewText,
-        mediaUrls: data.mediaUrls,
+        review_entity_type: entityType,
+        review_entity_id: entityId,
+        shop_id: shopId,
+        seller_id: sellerId,
+        review_rating: data.review_rating,
+        review_title: data.review_title,
+        review_description: data.review_description,
+        review_images: data.review_images,
       });
     }
     setShowForm(false);
@@ -205,13 +205,13 @@ export function EntityReviewsSection({
 
       <div className="rv-section-summary">
         <div className="rv-section-rating-big">
-          <span className="rv-section-avg">{stats.averageRating.toFixed(1)}</span>
-          <StarRatingDisplay rating={stats.averageRating} size="md" showValue={false} />
-          <span className="rv-section-total">{stats.totalReviews} reviews</span>
+          <span className="rv-section-avg">{stats.average_rating.toFixed(1)}</span>
+          <StarRatingDisplay rating={stats.average_rating} size="md" showValue={false} />
+          <span className="rv-section-total">{stats.total_reviews} reviews</span>
         </div>
         <RatingBreakdown
-          breakdown={stats.ratingBreakdown}
-          totalReviews={stats.totalReviews}
+          breakdown={stats.rating_breakdown}
+          totalReviews={stats.total_reviews}
         />
         {token && canReview && (
           <div className="rv-section-cta">
@@ -250,10 +250,10 @@ export function EntityReviewsSection({
             initialData={
               editingReview
                 ? {
-                    rating: editingReview.rating,
-                    title: editingReview.title,
-                    reviewText: editingReview.comment,
-                    mediaUrls: editingReview.mediaUrls,
+                    review_rating: editingReview.review_rating,
+                    review_title: editingReview.review_title,
+                    review_description: editingReview.review_description,
+                    review_images: editingReview.review_images,
                   }
                 : undefined
             }
@@ -268,7 +268,7 @@ export function EntityReviewsSection({
 
       <ReviewsList
         reviews={reviews}
-        totalReviews={stats.totalReviews}
+        totalReviews={stats.total_reviews}
         page={page}
         totalPages={totalPages}
         sort={sort}

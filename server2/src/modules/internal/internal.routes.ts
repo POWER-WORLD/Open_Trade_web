@@ -39,7 +39,7 @@ function cleanKey(val: any): string {
 function requireInternalKey(req: Request, res: Response, next: NextFunction) {
   const rawKey = req.headers['x-internal-service-key'];
   const incomingKey = Array.isArray(rawKey) ? rawKey[0] : rawKey;
-  const normalizedIncoming = cleanKey(incomingKey);
+  const incoming_key = cleanKey(incomingKey);
 
   const validKeys = [
     ...Object.values(authConfig.internalServiceKeys || {}),
@@ -55,7 +55,7 @@ function requireInternalKey(req: Request, res: Response, next: NextFunction) {
     .map(cleanKey)
     .filter(Boolean);
 
-  if (!normalizedIncoming || !validKeys.includes(normalizedIncoming)) {
+  if (!incoming_key || !validKeys.includes(incoming_key)) {
     return next(new AppError(401, 'Unauthorized: Invalid internal service key.'));
   }
 
@@ -72,13 +72,13 @@ internalRouter.get('/stats', getInternalStatsController);
 
 // Orders internal endpoints
 internalRouter.get('/orders', getInternalOrdersController);
-internalRouter.get('/orders/:orderId', getInternalOrderByIdController);
-internalRouter.patch('/orders/:orderId/status', patchInternalOrderStatusController);
+internalRouter.get('/orders/:order_id', getInternalOrderByIdController);
+internalRouter.patch('/orders/:order_id/status', patchInternalOrderStatusController);
 
 // Bookings internal endpoints
 internalRouter.get('/bookings', getInternalBookingsController);
-internalRouter.get('/bookings/:bookingId', getInternalBookingByIdController);
-internalRouter.patch('/bookings/:bookingId/status', patchInternalBookingStatusController);
+internalRouter.get('/bookings/:booking_id', getInternalBookingByIdController);
+internalRouter.patch('/bookings/:booking_id/status', patchInternalBookingStatusController);
 
 // Financials/Ledger internal endpoints
 internalRouter.get('/financials', getInternalFinancialsController);
@@ -94,9 +94,9 @@ internalRouter.post('/messages/sync', postInternalMessageSyncController);
 // Reviews internal endpoints (Seller accessing Buyer reviews master)
 internalRouter.get('/reviews', getInternalReviewsController);
 internalRouter.get('/reviews/stats', getInternalReviewStatsController);
-internalRouter.get('/reviews/:reviewId', getInternalReviewByIdController);
-internalRouter.post('/reviews/:reviewId/response', postInternalReviewResponseController);
-internalRouter.patch('/reviews/:reviewId/status', patchInternalReviewStatusController);
-internalRouter.delete('/reviews/:reviewId', deleteInternalReviewController);
+internalRouter.get('/reviews/:review_id', getInternalReviewByIdController);
+internalRouter.post('/reviews/:review_id/response', postInternalReviewResponseController);
+internalRouter.patch('/reviews/:review_id/status', patchInternalReviewStatusController);
+internalRouter.delete('/reviews/:review_id', deleteInternalReviewController);
 
 

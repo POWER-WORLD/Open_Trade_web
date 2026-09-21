@@ -2,8 +2,7 @@
  * Marketplace API Client
  *
  * Provides a resilient data-fetching layer for the buyer storefront.
- * Uses an internal adapter (normalizer) to decouple the UI from
- * backend response-envelope variations.
+ * Directly unpacks canonical backend API envelopes without intermediary normalization.
  *
  * Supported response shapes:
  *   1. { success: true, data: { items: [...] } }   — canonical envelope
@@ -26,7 +25,7 @@ if (!MARKETPLACE_API_BASE_URL && typeof window === "undefined") {
 // Types
 // ---------------------------------------------------------------------------
 
-type ApiEnvelope<TData> = {
+export type ApiEnvelope<TData> = {
   success?: boolean;
   message?: string;
   data?: TData | null;
@@ -117,8 +116,14 @@ function extractSingle<TItem>(
       return dataObj[key] as TItem;
     }
 
-    // If data itself looks like the item (has an id-ish field), return it
-    if ("_id" in dataObj || "id" in dataObj || "slug" in dataObj) {
+    // If data itself is the canonical item, return it
+    if (
+      "product_id" in dataObj ||
+      "service_id" in dataObj ||
+      "shop_id" in dataObj ||
+      "provider_id" in dataObj ||
+      "id" in dataObj
+    ) {
       return dataObj as TItem;
     }
   }

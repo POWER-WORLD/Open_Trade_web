@@ -1,7 +1,7 @@
 /**
  * OTP Cleanup Scheduled Job — server2 (Buyer Service)
  *
- * Purpose: Prevents table bloat from expired OTPs (Diagnostic C-4 fix).
+ * Purpose: Prevents table bloat from expired OTPs.
  * Runs every 15 minutes to purge expired records from:
  *  - Neon PostgreSQL `otps` table (phone/legacy key-based OTPs)
  *  - MongoDB `otp_verifications` collection (email OTPs via OtpVerificationModel)
@@ -22,7 +22,7 @@ async function runOtpCleanup(): Promise<void> {
   try {
     // 1. Purge expired Neon PostgreSQL OTPs (legacy/phone)
     const pgResult = await prisma.otp.deleteMany({
-      where: { expiresAt: { lt: now } },
+      where: { expires_at: { lt: now } },
     });
 
     if (pgResult.count > 0) {
@@ -35,7 +35,7 @@ async function runOtpCleanup(): Promise<void> {
   try {
     // 2. Purge expired MongoDB OTP verification records
     const mongoResult = await OtpVerificationModel.deleteMany({
-      expiresAt: { $lt: now },
+      expires_at: { $lt: now },
     });
 
     if (mongoResult.deletedCount > 0) {

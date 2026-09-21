@@ -43,9 +43,9 @@ function CartItemRow({
         : "border-slate-200 bg-white hover:border-slate-300"
     }`}>
       <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-        {item.thumbnail ? (
+        {item.order_item_thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.thumbnail} alt={item.title} className={`h-full w-full object-cover ${isUnavailable ? "grayscale" : ""}`} loading="lazy" />
+          <img src={item.order_item_thumbnail} alt={item.order_item_name} className={`h-full w-full object-cover ${isUnavailable ? "grayscale" : ""}`} loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <i className={`${isService ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
@@ -55,7 +55,7 @@ function CartItemRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <p className={`line-clamp-2 text-sm font-semibold ${isUnavailable ? "text-slate-600 line-through" : "text-slate-900"}`}>
-            {item.title}
+            {item.order_item_name}
           </p>
           {isUnavailable && (
             <span className="inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800 uppercase tracking-wide">
@@ -71,12 +71,12 @@ function CartItemRow({
         ) : (
           <div className="mt-0.5 flex items-center gap-2 flex-wrap">
             <p className="text-xs font-bold text-primary">
-              {item.currency ?? "INR"} {typeof item.unit_price === "number" ? item.unit_price.toFixed(2) : "0.00"}
+              {item.order_item_currency ?? "INR"} {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
             </p>
             {item.price_changed && item.original_price !== undefined && item.original_price !== null && (
               <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">
                 <i className="fa-solid fa-circle-info text-[9px]" />
-                Price updated (Was {item.currency ?? "INR"} {item.original_price.toFixed(2)})
+                Price updated (Was {item.order_item_currency ?? "INR"} {item.original_price.toFixed(2)})
               </span>
             )}
           </div>
@@ -85,11 +85,11 @@ function CartItemRow({
       <div className="flex flex-shrink-0 flex-col items-end gap-2">
         {!isService && !isUnavailable && (
           <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1">
-            <button type="button" disabled={isBusy || item.quantity <= 1} onClick={() => onUpdateQuantity(Math.max(1, item.quantity - 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
+            <button type="button" disabled={isBusy || item.order_item_quantity <= 1} onClick={() => onUpdateQuantity(Math.max(1, item.order_item_quantity - 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
               <i className="fa-solid fa-minus text-[9px]" />
             </button>
-            <span className="min-w-[20px] text-center text-xs font-bold text-slate-900">{item.quantity}</span>
-            <button type="button" disabled={isBusy} onClick={() => onUpdateQuantity(Math.min(99, item.quantity + 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
+            <span className="min-w-[20px] text-center text-xs font-bold text-slate-900">{item.order_item_quantity}</span>
+            <button type="button" disabled={isBusy} onClick={() => onUpdateQuantity(Math.min(99, item.order_item_quantity + 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
               <i className="fa-solid fa-plus text-[9px]" />
             </button>
           </div>
@@ -154,7 +154,7 @@ export default function CartPage() {
   const productItems = cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "product");
   const availableProductItems = productItems.filter((item) => item.is_available !== false);
   const serviceItems = cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "service");
-  const productTotal = availableProductItems.reduce((sum, item) => sum + (item.unit_price ?? 0) * item.quantity, 0);
+  const productTotal = availableProductItems.reduce((sum, item) => sum + (item.order_item_price ?? 0) * item.order_item_quantity, 0);
   const currency = cart?.currency ?? "INR";
 
   // Products-only checkout — passes productsOnly flag so checkout filters out services
@@ -176,8 +176,8 @@ export default function CartPage() {
 
       try {
         const service = await getServiceById(item.item_id);
-        providerId = service?.providerId ?? "";
-        sellerId = service?.sellerUserId ?? service?.sellerId ?? "";
+        providerId = service?.provider_id ?? "";
+        sellerId = service?.seller_id ?? "";
       } catch {
         // Best-effort enrichment only; checkout has its own fallback resolution.
       }
@@ -186,17 +186,25 @@ export default function CartPage() {
         bookingMode: "true",
         fromCart: "true",
         cartItemId: item.ref_id,
+        cart_item_id: item.ref_id,
         serviceId: item.item_id,
+        service_id: item.item_id,
         providerId,
+        provider_id: providerId,
         sellerId,
-        title: item.title,
-        thumbnail: item.thumbnail ?? "",
-        price: String(data.planPrice || item.unit_price || 0),
-        currency: item.currency ?? "USD",
+        seller_id: sellerId,
+        title: item.order_item_name,
+        service_name: item.order_item_name,
+        thumbnail: item.order_item_thumbnail ?? "",
+        price: String(data.planPrice || item.order_item_price || 0),
+        service_price: String(data.planPrice || item.order_item_price || 0),
+        currency: item.order_item_currency ?? "USD",
         planId: data.planId,
         planName: data.planName,
         bookingDate: data.bookingDate,
+        booking_date: data.bookingDate,
         timeSlot: data.timeSlot,
+        time_slot: data.timeSlot,
         serviceType: data.serviceType,
         serviceLocation: data.serviceLocation,
         contactPhone: data.contactPhone,
@@ -305,7 +313,7 @@ export default function CartPage() {
                     {/* Products Checkout Bar */}
                     <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                       <div>
-                        <p className="text-xs text-slate-500">{availableProductItems.reduce((s, i) => s + i.quantity, 0)} available item(s)</p>
+                        <p className="text-xs text-slate-500">{availableProductItems.reduce((s, i) => s + i.order_item_quantity, 0)} available item(s)</p>
                         <p className="text-base font-bold text-slate-900">{currency} {productTotal.toFixed(2)}</p>
                       </div>
                       <button
@@ -350,9 +358,9 @@ export default function CartPage() {
                       <div key={item.ref_id} className="rounded-xl border border-violet-200 bg-violet-50/30">
                         <div className="flex items-center gap-3 p-4">
                           <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                            {item.thumbnail ? (
+                            {item.order_item_thumbnail ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={item.thumbnail} alt={item.title} className="h-full w-full object-cover" loading="lazy" />
+                              <img src={item.order_item_thumbnail} alt={item.order_item_name} className="h-full w-full object-cover" loading="lazy" />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center">
                                 <i className="fa-solid fa-calendar-check text-slate-400" />
@@ -361,9 +369,9 @@ export default function CartPage() {
                           </div>
                           <div className="min-w-0 flex-1">
                             <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-700">Service</span>
-                            <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.title}</p>
+                            <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.order_item_name}</p>
                             <p className="mt-0.5 text-sm font-bold text-primary">
-                              {item.currency ?? "USD"} {typeof item.unit_price === "number" ? item.unit_price.toFixed(2) : "0.00"}
+                              {item.order_item_currency ?? "USD"} {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
                             </p>
                           </div>
                           <button type="button" disabled={isSaving} onClick={() => void removeItem(item.ref_id)} className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50">
@@ -398,14 +406,14 @@ export default function CartPage() {
         )}
       </AccountPageShell>
 
-      {/* ServiceBookingModal — same component & same fields as IndividualServiceShell */}
+      {/* ServiceBookingModal */}
       {bookingItem && (
         <ServiceBookingModal
-          serviceName={bookingItem.title}
-          servicePrice={bookingItem.unit_price ?? 0}
-          serviceCurrency={bookingItem.currency ?? "USD"}
-          serviceThumbnail={bookingItem.thumbnail ?? undefined}
-          plans={buildDefaultBookingPlans(bookingItem.unit_price ?? 0, bookingItem.currency ?? "USD")}
+          serviceName={bookingItem.order_item_name}
+          servicePrice={bookingItem.order_item_price ?? 0}
+          serviceCurrency={bookingItem.order_item_currency ?? "USD"}
+          serviceThumbnail={bookingItem.order_item_thumbnail ?? undefined}
+          plans={buildDefaultBookingPlans(bookingItem.order_item_price ?? 0, bookingItem.order_item_currency ?? "USD")}
           availableTimeSlots={[]}
           onClose={() => setBookingItem(null)}
           onConfirm={(data: BookingFormData) => handleBookingConfirmed(bookingItem, data)}

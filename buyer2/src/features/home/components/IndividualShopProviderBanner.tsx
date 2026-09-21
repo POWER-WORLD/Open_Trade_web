@@ -9,7 +9,7 @@ import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
-import { normalizeImageList, normalizeImageSource } from "@/utils/imageSource";
+import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
 
 type IndividualShopProviderBannerProps = {
   viewMode?: "shopDetail" | "providerDetail";
@@ -60,13 +60,14 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const providerEntity = entity as ProviderExtras;
   const shopEntity = entity as ShopData;
 
-  const name = isShop ? shopEntity.shop_name : providerEntity.provider_name;
+  const title = isShop ? shopEntity.shop_name : providerEntity.provider_name;
+  const name = title;
   const initials = getInitials(name || (isShop ? "Shop" : "Provider"));
   const tagline = isShop ? shopEntity.tagline : (providerEntity.tagline || providerEntity.provider_description);
   const description = isShop ? shopEntity.shop_description : providerEntity.provider_description;
-  const bannerImage = normalizeImageSource(isShop ? shopEntity.shop_banner_url : providerEntity.provider_banner_url) || fallbackBanner;
-  const logoImage = normalizeImageSource(isShop ? shopEntity.shop_logo_url : providerEntity.provider_logo_url);
-  const galleryImages = normalizeImageList(isShop ? shopEntity.media?.gallery : providerEntity.media?.gallery).slice(0, 8);
+  const bannerImage = resolveImageSource(isShop ? shopEntity.shop_banner_url : providerEntity.provider_banner_url) || fallbackBanner;
+  const logoImage = resolveImageSource(isShop ? shopEntity.shop_logo_url : providerEntity.provider_logo_url);
+  const galleryImages = resolveImageList(isShop ? shopEntity.media?.gallery : providerEntity.media?.gallery).slice(0, 8);
   const rating = Number(isShop ? shopEntity.rating : (providerEntity.provider_rating ?? 0));
   const reviewsCount = Number(isShop ? shopEntity.reviewsCount : (providerEntity.reviewsCount ?? 0));
   const socialCount = Number(isShop ? shopEntity.followersCount : (providerEntity.bookingCount ?? 0));
@@ -77,7 +78,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     ? rawSellerName.trim()
     : isShop ? "Shop Owner" : "Service Provider";
   const ownerRole = isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.categories?.[0] || "Professional Service");
-  const rawOwnerAvatar = normalizeImageSource(
+  const rawOwnerAvatar = resolveImageSource(
     isShop ? shopEntity.seller_profile_image : (providerEntity.provider_logo_url || "")
   );
   // Owner personal photo must be a personal photo, not the shop logo or cover banner
@@ -408,4 +409,6 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     </section>
   );
 }
+
+export default IndividualShopProviderBanner;
 

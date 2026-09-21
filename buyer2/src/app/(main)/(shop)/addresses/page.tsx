@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
-import { AddressManager } from "@/components/account/AddressManager";
+import { AddressManager, type AddressFormInput } from "@/components/account/AddressManager";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { buyerApi } from "@/services/api";
@@ -12,18 +12,6 @@ import type { BuyerAddress } from "@/types/account";
 type AddressPayload = {
   items: BuyerAddress[];
   total_items: number;
-};
-
-type AddressFormInput = {
-  full_name: string;
-  address_line_1: string;
-  address_line?: string;
-  city: string;
-  state: string;
-  address_pin_code: string;
-  pincode?: string;
-  country: string;
-  is_default?: boolean;
 };
 
 export default function AddressesPage() {

@@ -7,7 +7,7 @@ import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { verifyAccessToken } from '../../utils/token';
 import { readConversationParamsSchema, sendMessageBodySchema } from './messages.schema';
-import { messagesService, normalizeIdentity, uniqueNormalizedIds } from './messages.service';
+import { messagesService, formatIdentity, uniqueIdentifiers } from './messages.service';
 
 type SocketAck<T> = (response: { ok: true; data: T } | { ok: false; error: { message: string } }) => void;
 
@@ -18,17 +18,17 @@ type AuthenticatedSocket = Socket & {
 };
 
 const typingPayloadSchema = z.object({
-  conversationId: z.string().trim().min(1),
-  senderId: z.string().trim().min(1),
-  receiverId: z.string().trim().min(1),
-  isTyping: z.boolean(),
+  message_conversation_id: z.string().trim().min(1),
+  message_sender_id: z.string().trim().min(1),
+  message_receiver_id: z.string().trim().min(1),
+  is_typing: z.boolean(),
 });
 
 const presenceCheckPayloadSchema = z.object({
   participantIds: z.array(z.string().trim().min(1)).max(200).default([]),
 });
 
-const roomForParticipant = (participantId: string): string => `participant:${normalizeIdentity(participantId)}`;
+const roomForParticipant = (participantId: string): string => `participant:${formatIdentity(participantId)}`;
 
 let ioInstance: Server | null = null;
 const presenceMap = new Map<string, Set<string>>();
@@ -43,7 +43,7 @@ function toErrorMessage(error: unknown): string {
 }
 
 function isParticipantOnline(participantId: string): boolean {
-  const key = normalizeIdentity(participantId);
+  const key = formatIdentity(participantId);
   const sockets = presenceMap.get(key);
   return Boolean(sockets && sockets.size > 0);
 }
@@ -54,14 +54,14 @@ function emitPresence(participantId: string, online: boolean): void {
   }
 
   ioInstance.emit('messages:presence', {
-    participantId,
+    participant_id: participantId,
     online,
-    updatedAt: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   });
 }
 
 function addSocketPresence(participantId: string, socketId: string): void {
-  const key = normalizeIdentity(participantId);
+  const key = formatIdentity(participantId);
   const sockets = presenceMap.get(key) ?? new Set<string>();
   const wasOffline = sockets.size === 0;
 
@@ -74,7 +74,7 @@ function addSocketPresence(participantId: string, socketId: string): void {
 }
 
 function removeSocketPresence(participantId: string, socketId: string): void {
-  const key = normalizeIdentity(participantId);
+  const key = formatIdentity(participantId);
   const sockets = presenceMap.get(key);
 
   if (!sockets) {
@@ -117,7 +117,7 @@ function authenticateSocket(socket: Socket): string[] {
     throw new Error('Invalid token type for socket connection.');
   }
 
-  const identities = uniqueNormalizedIds([payload.userId, payload.buyerId]);
+  const identities = uniqueIdentifiers([payload.buyer_id, payload.user_id]);
 
   if (identities.length === 0) {
     throw new Error('Authenticated socket has no valid identities.');
@@ -185,8 +185,8 @@ function handleConnection(socket: AuthenticatedSocket): void {
     try {
       const payload = z
         .object({
-          conversationId: readConversationParamsSchema.shape.conversationId,
-          readerId: z.string().trim().min(1).optional(),
+          message_conversation_id: readConversationParamsSchema.shape.message_conversation_id,
+          reader_id: z.string().trim().min(1).optional(),
         })
         .parse(rawPayload);
 
@@ -195,12 +195,12 @@ function handleConnection(socket: AuthenticatedSocket): void {
         actorAliases: string[];
         readerId?: string;
       } = {
-        conversationIdOrKey: payload.conversationId,
+        conversationIdOrKey: payload.message_conversation_id,
         actorAliases: identities,
       };
 
-      if (payload.readerId) {
-        options.readerId = payload.readerId;
+      if (payload.reader_id) {
+        options.readerId = payload.reader_id;
       }
 
       const result = await messagesService.markConversationRead(options);
@@ -224,19 +224,19 @@ function handleConnection(socket: AuthenticatedSocket): void {
   socket.on('messages:typing', async (rawPayload: unknown, ack?: SocketAck<unknown>) => {
     try {
       const payload = typingPayloadSchema.parse(rawPayload);
-      const senderId = normalizeIdentity(payload.senderId);
-      const receiverId = normalizeIdentity(payload.receiverId);
+      const senderId = formatIdentity(payload.message_sender_id);
+      const receiverId = formatIdentity(payload.message_receiver_id);
 
       if (!identities.includes(senderId)) {
-        throw new Error('senderId must match your authenticated identity.');
+        throw new Error('message_sender_id must match your authenticated identity.');
       }
 
       emitToParticipants([receiverId], 'messages:typing', {
-        conversationId: payload.conversationId,
-        senderId,
-        receiverId,
-        isTyping: payload.isTyping,
-        updatedAt: new Date().toISOString(),
+        message_conversation_id: payload.message_conversation_id,
+        message_sender_id: senderId,
+        message_receiver_id: receiverId,
+        is_typing: payload.is_typing,
+        updated_at: new Date().toISOString(),
       });
 
       ack?.({
@@ -258,8 +258,8 @@ function handleConnection(socket: AuthenticatedSocket): void {
   socket.on('messages:presence:check', async (rawPayload: unknown, ack?: SocketAck<unknown>) => {
     try {
       const payload = presenceCheckPayloadSchema.parse(rawPayload);
-      const normalizedIds = uniqueNormalizedIds(payload.participantIds);
-      const onlineIds = normalizedIds.filter((participantId) => isParticipantOnline(participantId));
+      const participant_ids = uniqueIdentifiers(payload.participantIds);
+      const onlineIds = participant_ids.filter((participantId) => isParticipantOnline(participantId));
 
       socket.emit('messages:presence:snapshot', {
         onlineIds,
@@ -312,10 +312,10 @@ export function emitMessagesRead(payload: {
   updatedAt: string;
 }): void {
   emitToParticipants(payload.participantIds, 'messages:read', {
-    conversationId: payload.conversationId,
-    readerId: payload.readerId,
-    updatedCount: payload.updatedCount,
-    updatedAt: payload.updatedAt,
+    message_conversation_id: payload.conversationId,
+    reader_id: payload.readerId,
+    updated_count: payload.updatedCount,
+    updated_at: payload.updatedAt,
   });
 }
 

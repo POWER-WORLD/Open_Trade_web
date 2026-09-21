@@ -1,4 +1,4 @@
-import type { BuyerUser, UserAddress, UserCart } from '@prisma/client';
+import type { BuyerUser, BuyerAddress as PrismaBuyerAddress, BuyerCart as PrismaBuyerCart, Order, OrderItem, Booking } from '@prisma/client';
 import mongoose from 'mongoose';
 
 import { prisma } from '../../config/db';
@@ -15,84 +15,81 @@ import type {
   AddCartItemInput,
   AddWishlistItemInput,
   ChangeBuyerPasswordInput,
+  CreateBookingInput,
   CreateOrderInput,
   UpdateAddressInput,
   UpdateBuyerProfileInput,
   UpdateCartQuantityInput,
-  CreateBookingInput,
 } from './buyer.schema';
 
 type InventoryDeductResult = {
   success: boolean;
   message?: string;
   failedItems?: Array<{
-    productId: string;
+    product_id: string;
     requested: number;
-    availableStock?: number;
     inventory_available_quantity?: number;
     reason?: string;
   }>;
 };
 
-async function deductSellerInventory(items: Array<{ productId: string; quantity: number }>): Promise<InventoryDeductResult> {
+async function deductSellerInventory(items: Array<{ product_id: string; order_item_quantity: number }>): Promise<InventoryDeductResult> {
   const db = mongoose.connection.db;
   if (db) {
     try {
       const results = [];
       for (const item of items) {
-        const productId = String(item.productId || '').trim();
-        const qty = Math.max(1, Number(item.quantity) || 1);
-        if (!productId) continue;
+        const product_id = String(item.product_id || '').trim();
+        const qty = Math.max(1, Number(item.order_item_quantity) || 1);
+        if (!product_id) continue;
 
         // Atomic inventory decrement in shared MongoDB (Option A: Single Source of Truth)
         const updatedInvResult = await db.collection('price_inventory_management').findOneAndUpdate(
           {
-            productId,
-            $or: [
+            $and: [
+              { product_id },
               { 'inventory.inventory_available_quantity': { $gte: qty } },
-              { 'inventory.availableStock': { $gte: qty } },
             ],
           },
           {
             $inc: {
               'inventory.inventory_available_quantity': -qty,
-              'inventory.availableStock': -qty,
             },
-            $set: { updatedAt: new Date() },
+            $set: { inventory_updated_at: new Date() },
           },
           { returnDocument: 'after' }
         );
 
         const updatedInv = (updatedInvResult as any)?.value || updatedInvResult;
 
-        if (!updatedInv || (updatedInv.inventory && updatedInv.inventory.availableStock === undefined && updatedInv.inventory.inventory_available_quantity === undefined)) {
-          const currentInv: any = await db.collection('price_inventory_management').findOne({ productId });
-          const stock = currentInv?.inventory?.inventory_available_quantity ?? currentInv?.inventory?.availableStock ?? 0;
+        if (!updatedInv || (updatedInv.inventory && updatedInv.inventory.inventory_available_quantity === undefined)) {
+          const currentInv: any = await db.collection('price_inventory_management').findOne({
+            product_id,
+          });
+          const stock = currentInv?.inventory?.inventory_available_quantity ?? 0;
           results.push({
-            productId,
+            product_id,
             requested: qty,
             success: false,
-            availableStock: stock,
             inventory_available_quantity: stock,
             reason: currentInv ? 'Insufficient stock' : 'Product inventory record not found',
           });
           continue;
         }
 
-        const remainingStock = updatedInv.inventory?.inventory_available_quantity ?? updatedInv.inventory?.availableStock ?? 0;
+        const remainingStock = updatedInv.inventory?.inventory_available_quantity ?? 0;
         if (remainingStock <= 0) {
           await db.collection('price_inventory_management').updateOne(
-            { productId },
-            { $set: { status: 'out_of_stock', updatedAt: new Date() } }
+            { product_id },
+            { $set: { inventory_status: 'out_of_stock', inventory_updated_at: new Date() } }
           );
         }
 
         results.push({
-          productId,
+          product_id,
           requested: qty,
           success: true,
           remainingStock,
-          availableStock: remainingStock,
           inventory_available_quantity: remainingStock,
         });
       }
@@ -102,18 +99,18 @@ async function deductSellerInventory(items: Array<{ productId: string; quantity:
         return {
           success: false,
           message: failed[0]?.reason || 'Insufficient inventory available',
-          failedItems: failed
+          failedItems: failed,
         };
       }
 
-      logger.info(`[Inventory Deduct] Directly deducted inventory for ${items.length} items in shared MongoDB (Option A)`);
+      logger.info(`[Inventory Deduct] Directly deducted inventory for ${items.length} items in shared MongoDB`);
       return { success: true };
     } catch (dbError: any) {
       logger.warn(`[Inventory Deduct] Direct DB decrement error: ${dbError.message}, attempting HTTP fallback`);
     }
   }
 
-  // Graceful HTTP fallback if direct DB connection handle was not ready
+  // Fallback HTTP call to seller backend
   const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
   const url = `${sellerBackendUrl}/api/internal/inventory/deduct`;
   const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
@@ -125,7 +122,12 @@ async function deductSellerInventory(items: Array<{ productId: string; quantity:
         'Content-Type': 'application/json',
         'x-internal-service-key': internalKey,
       },
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({
+        items: items.map((i) => ({
+          product_id: i.product_id,
+          order_item_quantity: i.order_item_quantity,
+        })),
+      }),
       signal: AbortSignal.timeout(3000),
     });
 
@@ -135,7 +137,7 @@ async function deductSellerInventory(items: Array<{ productId: string; quantity:
       return { success: false, message: `Failed to deduct inventory: ${errText}` };
     }
 
-    const resJson = await response.json() as any;
+    const resJson = (await response.json()) as any;
     if (resJson.status === 'partial' || Array.isArray(resJson.data)) {
       const failed = (resJson.data || []).filter((r: any) => !r.success);
       if (failed.length > 0) {
@@ -150,70 +152,68 @@ async function deductSellerInventory(items: Array<{ productId: string; quantity:
     return { success: true };
   } catch (error) {
     logger.warn(`[Inventory Deduct] Error calling seller inventory fallback: ${error instanceof Error ? error.message : error}`);
-    return { success: true }; // Allow checkout to proceed with optimistic confirmation
+    return { success: true };
   }
 }
 
 async function notifySellerOrderCreated(orderData: {
-  orderId: string;
-  sellerId: string;
-  shopId?: string | null;
-  totalAmount: number;
-  items: Array<{ productId: string; quantity: number; price?: number; title?: string | null }>;
-  address?: any;
-  paymentMethod?: string;
+  order_id: string;
+  seller_id: string;
+  shop_id?: string | null;
+  order_total_amount: number;
+  items: Array<{ product_id: string; order_item_quantity: number; order_item_price?: number; order_item_name?: string | null }>;
+  order_shipping_address?: any;
+  order_payment_method?: string;
 }): Promise<void> {
-  const sellerId = String(orderData.sellerId || '').trim();
+  const seller_id = String(orderData.seller_id || '').trim();
   const db = mongoose.connection.db;
 
-  if (db && sellerId) {
+  if (db && seller_id) {
     try {
-      // Direct write into shared MongoDB (Option A: Single Source of Truth)
       await Promise.allSettled([
         db.collection('seller_notifications').insertOne({
           notification_id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          seller_id: sellerId,
-          type: 'order',
-          title: 'New Order Received',
-          body: `You received new order #${orderData.orderId} of ₹${orderData.totalAmount}`,
-          entityType: 'order',
-          entityId: orderData.orderId,
-          isRead: false,
-          metadata: {
-            orderId: orderData.orderId,
-            totalAmount: orderData.totalAmount,
-            itemsCount: orderData.items?.length || 0,
+          notification_recipient_id: seller_id,
+          seller_id: seller_id,
+          notification_type: 'order',
+          notification_title: 'New Order Received',
+          notification_content: `You received new order #${orderData.order_id} of ₹${orderData.order_total_amount}`,
+          notification_is_read: false,
+          notification_metadata: {
+            order_id: orderData.order_id,
+            order_total_amount: orderData.order_total_amount,
+            items_count: orderData.items?.length || 0,
           },
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          notification_created_at: new Date(),
         }),
         db.collection('shipments').insertOne({
           shipment_id: `ship_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          seller_id: sellerId,
-          order_id: orderData.orderId,
+          seller_id: seller_id,
+          order_id: orderData.order_id,
           carrier_id: '',
           carrier_name: '',
           tracking_number: '',
           status: 'pending',
-          shipping_address: orderData.address || {},
-          tracking_history: [{
-            status: 'order_placed',
-            description: 'Order placed by customer',
-            timestamp: new Date(),
-          }],
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          shipping_address: orderData.order_shipping_address || {},
+          tracking_history: [
+            {
+              status: 'order_placed',
+              description: 'Order placed by customer',
+              timestamp: new Date(),
+            },
+          ],
+          created_at: new Date(),
+          updated_at: new Date(),
         }),
       ]);
 
-      logger.info(`[Order Sync] Directly synced order #${orderData.orderId} into shared MongoDB (seller_notifications & shipments)`);
+      logger.info(`[Order Sync] Directly synced order #${orderData.order_id} into shared MongoDB`);
       return;
     } catch (dbError: any) {
       logger.warn(`[Order Sync] Direct DB write warning: ${dbError.message}`);
     }
   }
 
-  // Non-blocking async HTTP fallback if DB write failed
   const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
   const url = `${sellerBackendUrl}/api/internal/orders/created`;
   const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
@@ -225,58 +225,69 @@ async function notifySellerOrderCreated(orderData: {
         'Content-Type': 'application/json',
         'x-internal-service-key': internalKey,
       },
-      body: JSON.stringify(orderData),
+      body: JSON.stringify({
+        order_id: orderData.order_id,
+        seller_id: orderData.seller_id,
+        shop_id: orderData.shop_id,
+        order_total_amount: orderData.order_total_amount,
+        order_items: orderData.items.map((i) => ({
+          product_id: i.product_id,
+          order_item_quantity: i.order_item_quantity,
+          order_item_price: i.order_item_price,
+          order_item_name: i.order_item_name,
+        })),
+        order_shipping_address: orderData.order_shipping_address,
+        order_payment_method: orderData.order_payment_method,
+      }),
       signal: AbortSignal.timeout(2000),
     });
   } catch {}
 }
 
 async function notifySellerOrderCancelled(orderData: {
-  orderId: string;
-  sellerId?: string | null;
-  items: Array<{ productId: string; quantity: number }>;
+  order_id: string;
+  seller_id?: string | null;
+  items: Array<{ product_id: string; order_item_quantity: number }>;
 }): Promise<void> {
   const db = mongoose.connection.db;
   if (db) {
     try {
-      // Direct restock in shared MongoDB
       for (const item of orderData.items || []) {
-        const productId = String(item.productId || '').trim();
-        const qty = Number(item.quantity) || 1;
-        if (productId) {
+        const product_id = String(item.product_id || '').trim();
+        const qty = Number(item.order_item_quantity) || 1;
+        if (product_id) {
           await db.collection('price_inventory_management').updateOne(
-            { productId },
+            { product_id },
             {
-              $inc: { 'inventory.availableStock': qty },
-              $set: { status: 'in_stock', updatedAt: new Date() }
+              $inc: {
+                'inventory.inventory_available_quantity': qty,
+              },
+              $set: { inventory_status: 'in_stock', inventory_updated_at: new Date() },
             }
           );
         }
       }
 
-      if (orderData.sellerId) {
+      if (orderData.seller_id) {
         await db.collection('seller_notifications').insertOne({
           notification_id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          seller_id: orderData.sellerId,
-          type: 'order_cancelled',
-          title: 'Order Cancelled',
-          body: `Order #${orderData.orderId} was cancelled. Stock has been restored.`,
-          entityType: 'order',
-          entityId: orderData.orderId,
-          isRead: false,
-          metadata: { orderId: orderData.orderId },
-          createdAt: new Date(),
-          updatedAt: new Date(),
+          notification_recipient_id: orderData.seller_id,
+          seller_id: orderData.seller_id,
+          notification_type: 'order_cancelled',
+          notification_title: 'Order Cancelled',
+          notification_content: `Order #${orderData.order_id} was cancelled. Stock has been restored.`,
+          notification_is_read: false,
+          notification_metadata: { order_id: orderData.order_id },
+          notification_created_at: new Date(),
         });
       }
-      logger.info(`[Order Sync] Directly processed order #${orderData.orderId} cancellation in shared MongoDB`);
+      logger.info(`[Order Sync] Directly processed order #${orderData.order_id} cancellation in shared MongoDB`);
       return;
     } catch (err: any) {
       logger.warn(`[Order Sync] Direct cancellation DB warning: ${err.message}`);
     }
   }
 
-  // Non-blocking async HTTP fallback
   const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
   const url = `${sellerBackendUrl}/api/internal/orders/cancelled`;
   const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
@@ -288,44 +299,48 @@ async function notifySellerOrderCancelled(orderData: {
         'Content-Type': 'application/json',
         'x-internal-service-key': internalKey,
       },
-      body: JSON.stringify(orderData),
+      body: JSON.stringify({
+        order_id: orderData.order_id,
+        seller_id: orderData.seller_id,
+        items: orderData.items.map((i) => ({
+          product_id: i.product_id,
+          order_item_quantity: i.order_item_quantity,
+        })),
+      }),
       signal: AbortSignal.timeout(2000),
     });
   } catch {}
 }
 
 async function notifySellerBookingCreated(bookingData: {
-  bookingId: string;
-  providerId: string;
-  serviceId: string;
-  bookingDate?: Date | string;
-  timeSlot?: string;
+  booking_id: string;
+  provider_id: string;
+  service_id: string;
+  booking_date?: Date | string;
+  time_slot?: string;
   price?: number;
 }): Promise<void> {
   const db = mongoose.connection.db;
-  if (db && bookingData.providerId) {
+  if (db && bookingData.provider_id) {
     try {
       await db.collection('seller_notifications').insertOne({
         notification_id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        seller_id: bookingData.providerId,
-        type: 'booking',
-        title: 'New Service Booking',
-        body: `You received new booking #${bookingData.bookingId} for ₹${bookingData.price || 0}`,
-        entityType: 'booking',
-        entityId: bookingData.bookingId,
-        isRead: false,
-        metadata: bookingData,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        notification_recipient_id: bookingData.provider_id,
+        seller_id: bookingData.provider_id,
+        notification_type: 'booking',
+        notification_title: 'New Service Booking',
+        notification_content: `You received new booking #${bookingData.booking_id} for ₹${bookingData.price || 0}`,
+        notification_is_read: false,
+        notification_metadata: bookingData,
+        notification_created_at: new Date(),
       });
-      logger.info(`[Booking Sync] Directly saved booking #${bookingData.bookingId} notification to shared MongoDB`);
+      logger.info(`[Booking Sync] Directly saved booking #${bookingData.booking_id} notification to shared MongoDB`);
       return;
     } catch (err: any) {
       logger.warn(`[Booking Sync] Direct notification DB error: ${err.message}`);
     }
   }
 
-  // Non-blocking async HTTP fallback
   const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
   const url = `${sellerBackendUrl}/api/internal/bookings/created`;
   const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
@@ -337,31 +352,36 @@ async function notifySellerBookingCreated(bookingData: {
         'Content-Type': 'application/json',
         'x-internal-service-key': internalKey,
       },
-      body: JSON.stringify(bookingData),
+      body: JSON.stringify({
+        booking_id: bookingData.booking_id,
+        provider_id: bookingData.provider_id,
+        service_id: bookingData.service_id,
+        booking_date: bookingData.booking_date,
+        time_slot: bookingData.time_slot,
+        price: bookingData.price,
+      }),
       signal: AbortSignal.timeout(2000),
     });
   } catch {}
 }
 
 async function notifySellerBookingCancelled(bookingData: {
-  bookingId: string;
-  providerId?: string | null;
+  booking_id: string;
+  provider_id?: string | null;
 }): Promise<void> {
   const db = mongoose.connection.db;
-  if (db && bookingData.providerId) {
+  if (db && bookingData.provider_id) {
     try {
       await db.collection('seller_notifications').insertOne({
         notification_id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        seller_id: bookingData.providerId,
-        type: 'booking_cancelled',
-        title: 'Booking Cancelled',
-        body: `Booking #${bookingData.bookingId} was cancelled.`,
-        entityType: 'booking',
-        entityId: bookingData.bookingId,
-        isRead: false,
-        metadata: bookingData,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        notification_recipient_id: bookingData.provider_id,
+        seller_id: bookingData.provider_id,
+        notification_type: 'booking_cancelled',
+        notification_title: 'Booking Cancelled',
+        notification_content: `Booking #${bookingData.booking_id} was cancelled.`,
+        notification_is_read: false,
+        notification_metadata: bookingData,
+        notification_created_at: new Date(),
       });
       logger.info(`[Booking Cancel] Directly saved cancellation notification to shared MongoDB`);
       return;
@@ -370,7 +390,6 @@ async function notifySellerBookingCancelled(bookingData: {
     }
   }
 
-  // Non-blocking async HTTP fallback
   const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
   const url = `${sellerBackendUrl}/api/internal/bookings/cancelled`;
   const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
@@ -382,36 +401,40 @@ async function notifySellerBookingCancelled(bookingData: {
         'Content-Type': 'application/json',
         'x-internal-service-key': internalKey,
       },
-      body: JSON.stringify(bookingData),
+      body: JSON.stringify({
+        booking_id: bookingData.booking_id,
+        provider_id: bookingData.provider_id,
+      }),
       signal: AbortSignal.timeout(2000),
     });
   } catch {}
 }
 
-type PublicBuyerUser = {
-  user_id: string;
+export type PublicBuyerUser = {
   buyer_id: string;
-  full_name: string;
-  email: string;
-  phone: string;
-  email_verified: boolean;
-  phone_verified: boolean;
-  created_at: Date;
-  updated_at: Date;
+  user_id: string;
+  buyer_full_name: string;
+  buyer_email: string;
+  buyer_phone_number: string;
+  buyer_profile_image?: string | null;
+  buyer_email_verified: boolean;
+  buyer_phone_verified: boolean;
+  buyer_account_status: string;
+  buyer_created_at: Date;
+  buyer_updated_at: Date;
 };
 
-type BuyerCartItem = {
+export type BuyerCartItem = {
   item_id: string;
   item_type: 'product' | 'service';
   product_or_service: 'product' | 'service';
   ref_id: string;
-  title: string;
-  quantity: number;
-  unit_price: number | null;
-  currency: string | null;
-  thumbnail: string | null;
+  order_item_name: string;
+  order_item_quantity: number;
+  order_item_price: number | null;
+  order_item_currency: string | null;
+  order_item_thumbnail: string | null;
   in_stock?: boolean;
-  available_stock?: number;
   inventory_available_quantity?: number;
   seller_id?: string | null;
   shop_id?: string | null;
@@ -420,81 +443,71 @@ type BuyerCartItem = {
   price_changed?: boolean;
   original_price?: number | null;
   price_difference?: number;
-  created_at: Date;
-  updated_at: Date;
+  cart_created_at: Date;
+  cart_updated_at: Date;
 };
 
-type BuyerWishlistItem = {
+export type BuyerWishlistItem = {
   item_id: string;
   item_type: 'product' | 'service' | 'shop' | 'provider';
   product_or_service: 'product' | 'service' | null;
   ref_id: string;
-  title: string;
-  thumbnail: string | null;
-  unit_price?: number | null;
-  currency?: string | null;
+  order_item_name: string;
+  order_item_thumbnail: string | null;
+  order_item_price?: number | null;
+  order_item_currency?: string | null;
   in_stock?: boolean;
   is_available?: boolean;
-  created_at: Date;
+  cart_created_at: Date;
 };
 
-type BuyerAddress = {
-  id: string;
+export type BuyerAddress = {
   address_id: string;
   buyer_id: string;
-  full_name: string;
-  phone: string;
-  address_line: string;
+  address_recipient_name: string;
+  address_phone_number: string;
   address_line_1: string;
-  city: string;
+  address_line_2?: string | null;
   address_city: string;
-  state: string;
   address_state: string;
-  pincode: string;
   address_pin_code: string;
-  country: string;
   address_country: string;
-  is_default: boolean;
   address_is_default: boolean;
-  created_at: Date;
-  updated_at: Date;
+  address_created_at: Date;
+  address_updated_at: Date;
 };
 
-function toAddress(address: UserAddress): BuyerAddress {
+function toAddress(address: PrismaBuyerAddress): BuyerAddress {
   return {
-    id: String(address.id),
-    address_id: String(address.id),
-    buyer_id: address.buyerId,
-    full_name: address.fullName,
-    phone: address.phone,
-    address_line: address.addressLine,
-    address_line_1: address.addressLine,
-    city: address.city,
-    address_city: address.city,
-    state: address.state,
-    address_state: address.state,
-    pincode: address.pincode,
-    address_pin_code: address.pincode,
-    country: address.country,
-    address_country: address.country,
-    is_default: address.isDefault,
-    address_is_default: address.isDefault,
-    created_at: address.createdAt,
-    updated_at: address.updatedAt,
+    address_id: String(address.address_id),
+    buyer_id: address.buyer_id,
+    address_recipient_name: address.address_recipient_name,
+    address_phone_number: address.address_phone_number,
+    address_line_1: address.address_line_1,
+    address_line_2: address.address_line_2,
+    address_city: address.address_city,
+    address_state: address.address_state,
+    address_pin_code: address.address_pin_code,
+    address_country: address.address_country,
+    address_is_default: address.address_is_default,
+    address_created_at: address.address_created_at,
+    address_updated_at: address.address_updated_at,
   };
 }
 
 function toPublicUser(user: BuyerUser): PublicBuyerUser {
   return {
-    user_id: user.userId,
-    buyer_id: user.buyerId,
-    full_name: user.fullName,
-    email: user.email,
-    phone: user.phone,
-    email_verified: user.emailVerified,
-    phone_verified: user.phoneVerified,
-    created_at: user.createdAt,
-    updated_at: user.updatedAt,
+    buyer_id: user.buyer_id,
+    user_id: user.user_id,
+    buyer_full_name: user.buyer_full_name,
+    buyer_email: user.buyer_email,
+    buyer_phone_number: user.buyer_phone_number,
+    buyer_profile_image: user.buyer_profile_image,
+    buyer_email_verified: user.buyer_email_verified,
+    buyer_phone_verified: user.buyer_phone_verified,
+    buyer_account_status: user.buyer_account_status,
+    buyer_created_at: user.buyer_created_at,
+    buyer_updated_at: user.buyer_updated_at,
   };
 }
 
@@ -503,31 +516,31 @@ function toNumber(val: any): number | null {
   return Number(val);
 }
 
-function toCartItem(cart: UserCart): BuyerCartItem {
+function toCartItem(cart: PrismaBuyerCart): BuyerCartItem {
   return {
-    item_id: cart.itemId,
-    item_type: cart.itemType as 'product' | 'service',
-    product_or_service: (cart.productOrService ?? cart.itemType) as 'product' | 'service',
+    item_id: cart.item_id,
+    item_type: cart.item_type as 'product' | 'service',
+    product_or_service: (cart.product_or_service ?? cart.item_type) as 'product' | 'service',
     ref_id: String(cart.id),
-    title: cart.title ?? '',
-    quantity: cart.quantity,
-    unit_price: toNumber(cart.unitPrice),
-    currency: cart.currency,
-    thumbnail: cart.thumbnail,
-    created_at: cart.createdAt,
-    updated_at: cart.updatedAt,
+    order_item_name: cart.order_item_name ?? '',
+    order_item_quantity: cart.order_item_quantity,
+    order_item_price: toNumber(cart.order_item_price),
+    order_item_currency: cart.order_item_currency,
+    order_item_thumbnail: cart.order_item_thumbnail,
+    cart_created_at: cart.cart_created_at,
+    cart_updated_at: cart.cart_updated_at,
   };
 }
 
-function toWatchlistItem(cart: UserCart): BuyerWishlistItem {
+function toWatchlistItem(cart: PrismaBuyerCart): BuyerWishlistItem {
   return {
-    item_id: cart.itemId,
-    item_type: cart.itemType as 'product' | 'service' | 'shop' | 'provider',
-    product_or_service: cart.productOrService as 'product' | 'service' | null,
+    item_id: cart.item_id,
+    item_type: cart.item_type as 'product' | 'service' | 'shop' | 'provider',
+    product_or_service: cart.product_or_service as 'product' | 'service' | null,
     ref_id: String(cart.id),
-    title: cart.title ?? '',
-    thumbnail: cart.thumbnail,
-    created_at: cart.createdAt,
+    order_item_name: cart.order_item_name ?? '',
+    order_item_thumbnail: cart.order_item_thumbnail,
+    cart_created_at: cart.cart_created_at,
   };
 }
 
@@ -544,8 +557,8 @@ function parseAddressId(id: string): bigint {
 }
 
 export const buyerService = {
-  async getProfile(buyerId: string): Promise<PublicBuyerUser> {
-    const user = await authRepository.findByBuyerId(buyerId);
+  async getProfile(buyer_id: string): Promise<PublicBuyerUser> {
+    const user = await authRepository.findByBuyerId(buyer_id);
 
     if (!user) {
       throw new AppError(404, 'Buyer profile not found.');
@@ -554,99 +567,99 @@ export const buyerService = {
     return toPublicUser(user);
   },
 
-  async updateProfile(buyerId: string, payload: UpdateBuyerProfileInput): Promise<PublicBuyerUser> {
-    const existingUser = await authRepository.findByBuyerId(buyerId);
+  async updateProfile(buyer_id: string, payload: UpdateBuyerProfileInput): Promise<PublicBuyerUser> {
+    const existingUser = await authRepository.findByBuyerId(buyer_id);
 
     if (!existingUser) {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    const emailChanged = payload.email.toLowerCase() !== existingUser.email.toLowerCase();
-    const phoneChanged = payload.phone !== existingUser.phone;
+    const emailChanged = payload.buyer_email.toLowerCase() !== existingUser.buyer_email.toLowerCase();
+    const phoneChanged = payload.buyer_phone_number !== existingUser.buyer_phone_number;
 
     let markEmailVerified = false;
     let markPhoneVerified = false;
 
-    if (emailChanged || payload.email_otp) {
-      if (!payload.email_otp) {
+    if (emailChanged || payload.buyer_email_otp) {
+      if (!payload.buyer_email_otp) {
         throw new AppError(400, 'Email verification code is required to update or verify your email.');
       }
-      const verified = await otpService.verifyLegacyOtp(`update-profile:email:${buyerId}`, payload.email_otp);
-      if (!verified.success || verified.meta?.newEmail !== payload.email.toLowerCase()) {
+      const verified = await otpService.verifyLegacyOtp(`update-profile:email:${buyer_id}`, payload.buyer_email_otp);
+      if (!verified.success || verified.meta?.newEmail !== payload.buyer_email.toLowerCase()) {
         throw new AppError(400, 'Invalid or expired email verification code.');
       }
       markEmailVerified = true;
     }
 
-    if (payload.phone_otp) {
-      const verified = await otpService.verifyLegacyOtp(`update-profile:phone:${buyerId}`, payload.phone_otp);
-      if (!verified.success || verified.meta?.newPhone !== payload.phone) {
+    if (payload.buyer_phone_otp) {
+      const verified = await otpService.verifyLegacyOtp(`update-profile:phone:${buyer_id}`, payload.buyer_phone_otp);
+      if (!verified.success || verified.meta?.newPhone !== payload.buyer_phone_number) {
         throw new AppError(400, 'Invalid or expired phone verification code.');
       }
       markPhoneVerified = true;
     }
 
-    const duplicateUser = await authRepository.findByEmailOrPhoneExcludingUserId(
-      payload.email,
-      payload.phone,
-      existingUser.userId,
+    const duplicateUser = await authRepository.findByEmailOrPhoneExcludingBuyerId(
+      payload.buyer_email,
+      payload.buyer_phone_number,
+      existingUser.buyer_id,
     );
 
     if (duplicateUser) {
       const duplicateField =
-        duplicateUser.email.toLowerCase() === payload.email.toLowerCase() ? 'email' : 'phone';
+        duplicateUser.buyer_email.toLowerCase() === payload.buyer_email.toLowerCase() ? 'email' : 'phone';
       throw new AppError(409, `A user with this ${duplicateField} already exists.`);
     }
 
     const updatedUser = await prisma.buyerUser.update({
       where: {
-        buyerId,
+        buyer_id,
       },
       data: {
-        fullName: payload.full_name,
-        email: payload.email.toLowerCase(),
-        phone: payload.phone,
-        ...(markEmailVerified ? { emailVerified: true } : {}),
-        ...(markPhoneVerified ? { phoneVerified: true } : (phoneChanged ? { phoneVerified: false } : {})),
+        buyer_full_name: payload.buyer_full_name,
+        buyer_email: payload.buyer_email.toLowerCase(),
+        buyer_phone_number: payload.buyer_phone_number,
+        ...(markEmailVerified ? { buyer_email_verified: true } : {}),
+        ...(markPhoneVerified ? { buyer_phone_verified: true } : (phoneChanged ? { buyer_phone_verified: false } : {})),
       },
     });
 
-    await prisma.userAddress.updateMany({
+    await prisma.buyerAddress.updateMany({
       where: {
-        buyerId,
+        buyer_id,
       },
       data: {
-        phone: payload.phone,
+        address_phone_number: payload.buyer_phone_number,
       },
     });
 
     return toPublicUser(updatedUser);
   },
 
-  async changePassword(buyerId: string, payload: ChangeBuyerPasswordInput): Promise<void> {
-    const user = await authRepository.findByBuyerId(buyerId);
+  async changePassword(buyer_id: string, payload: ChangeBuyerPasswordInput): Promise<void> {
+    const user = await authRepository.findByBuyerId(buyer_id);
 
     if (!user) {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    const currentPasswordMatches = await comparePassword(payload.current_password, user.password);
+    const currentPasswordMatches = await comparePassword(payload.current_password, user.buyer_password_hash);
 
     if (!currentPasswordMatches) {
       throw new AppError(400, 'Current password is incorrect.');
     }
 
-    const isSamePassword = await comparePassword(payload.new_password, user.password);
+    const isSamePassword = await comparePassword(payload.new_password, user.buyer_password_hash);
 
     if (isSamePassword) {
       throw new AppError(400, 'New password must be different from current password.');
     }
 
     const passwordHash = await hashPassword(payload.new_password);
-    await authRepository.updateBuyerPasswordByBuyerId(buyerId, passwordHash);
+    await authRepository.updateBuyerPassword(buyer_id, passwordHash);
   },
 
-  async getCart(buyerId: string): Promise<{
+  async getCart(buyer_id: string): Promise<{
     items: BuyerCartItem[];
     total_items: number;
     total_estimated_price: number;
@@ -654,13 +667,13 @@ export const buyerService = {
     has_price_changes: boolean;
     unavailable_count: number;
   }> {
-    const items = await prisma.userCart.findMany({
+    const items = await prisma.buyerCart.findMany({
       where: {
-        buyerId,
-        isWatchlist: false,
+        buyer_id,
+        is_watchlist: false,
       },
       orderBy: {
-        updatedAt: 'desc',
+        cart_updated_at: 'desc',
       },
     });
 
@@ -669,77 +682,94 @@ export const buyerService = {
         let liveProduct: any = null;
         let liveService: any = null;
         try {
-          if (item.itemType === 'service' || item.productOrService === 'service') {
-            liveService = await marketplaceService.getServiceById(item.itemId);
+          if (item.item_type === 'service' || item.product_or_service === 'service') {
+            liveService = await marketplaceService.getServiceById(item.item_id);
           } else {
-            liveProduct = await marketplaceService.getProductById(item.itemId);
+            liveProduct = await marketplaceService.getProductById(item.item_id);
           }
         } catch (_) {}
 
-        const isService = Boolean(liveService || item.itemType === 'service' || item.productOrService === 'service');
+        const isService = Boolean(liveService || item.item_type === 'service' || item.product_or_service === 'service');
         const entity = isService ? liveService : liveProduct;
 
-        // Authoritative Catalog Availability Verification (SSOT)
         const isDiscontinued = !entity;
-        const isInactive = Boolean(entity?.status && entity.status !== 'active' && entity.status !== 'published' && entity.status !== 'approved');
-        const inStock = isDiscontinued ? false : (isService ? true : Boolean(liveProduct?.stock?.inStock && (liveProduct?.stock?.quantity ?? 0) > 0));
-        const availableStock = isDiscontinued ? 0 : (isService ? 999 : (liveProduct?.stock?.quantity ?? 0));
+        const isInactive = Boolean(
+          entity &&
+            (
+              (liveProduct && liveProduct.product_status !== 'active' && liveProduct.product_status !== 'published' && liveProduct.product_status !== 'approved') ||
+              (liveService && liveService.service_status !== 'active' && liveService.service_status !== 'published' && liveService.service_status !== 'approved')
+            )
+        );
+        const inStock = isDiscontinued
+          ? false
+          : isService
+          ? true
+          : Boolean(liveProduct && (liveProduct.product_stock_quantity ?? 0) > 0);
+        const availableStock = isDiscontinued ? 0 : isService ? 999 : (liveProduct?.product_stock_quantity ?? 0);
         const isAvailable = !isDiscontinued && !isInactive && inStock;
         const availabilityStatus: 'in_stock' | 'out_of_stock' | 'unavailable' | 'discontinued' =
-          isDiscontinued ? 'discontinued' : isInactive ? 'unavailable' : (!inStock ? 'out_of_stock' : 'in_stock');
+          isDiscontinued ? 'discontinued' : isInactive ? 'unavailable' : !inStock ? 'out_of_stock' : 'in_stock';
 
-        // Dynamic Authoritative Live Price (Zero Stale DB Dependency)
-        const livePrice = isDiscontinued ? null : (isService
-          ? (liveService?.pricing?.salePrice || liveService?.pricing?.basePrice || liveService?.pricing?.listPrice || null)
-          : ((liveProduct?.pricing?.discountPrice && liveProduct.pricing.discountPrice > 0
-              ? liveProduct.pricing.discountPrice
-              : liveProduct?.pricing?.price) ?? null));
+        const livePrice = isDiscontinued
+          ? null
+          : isService
+          ? liveService?.service_price || null
+          : (liveProduct?.product_discount_price && liveProduct.product_discount_price > 0
+              ? liveProduct.product_discount_price
+              : liveProduct?.product_price) ?? null;
 
-        // Price Delta Detection (Alert if canonical price changed since item added to cart)
-        const priceAtAddition = toNumber(item.unitPrice);
+        const priceAtAddition = toNumber(item.order_item_price);
         const resolvedUnitPrice = livePrice !== null && livePrice !== undefined ? Number(livePrice) : priceAtAddition;
-        const priceChanged = Boolean(!isDiscontinued && livePrice !== null && priceAtAddition !== null && Math.abs(Number(livePrice) - priceAtAddition) > 0.009);
+        const priceChanged = Boolean(
+          !isDiscontinued &&
+            livePrice !== null &&
+            priceAtAddition !== null &&
+            Math.abs(Number(livePrice) - priceAtAddition) > 0.009
+        );
         const priceDifference = priceChanged ? Number((Number(livePrice) - (priceAtAddition || 0)).toFixed(2)) : 0;
 
-        const resolvedShopId = entity && 'shopId' in entity ? (entity as any).shopId : (liveService?.providerId || null);
-        const resolvedThumbnail = entity?.media?.thumbnail || item.thumbnail || '/assets/images/placeholder-product.svg';
+        const resolvedShopId = isService ? (liveService?.provider_id || null) : (liveProduct?.shop_id || null);
+        const resolvedThumbnail = isService
+          ? (liveService?.service_images?.[0] || item.order_item_thumbnail || '/assets/images/placeholder-product.svg')
+          : (liveProduct?.product_images?.[0] || item.order_item_thumbnail || '/assets/images/placeholder-product.svg');
 
         return {
-          item_id: item.itemId,
-          item_type: (item.itemType || (isService ? 'service' : 'product')) as 'product' | 'service',
-          product_or_service: (item.productOrService ?? (isService ? 'service' : 'product')) as 'product' | 'service',
+          item_id: item.item_id,
+          item_type: (item.item_type || (isService ? 'service' : 'product')) as 'product' | 'service',
+          product_or_service: (item.product_or_service ?? (isService ? 'service' : 'product')) as 'product' | 'service',
           ref_id: String(item.id),
-          title: entity?.name || item.title || (isDiscontinued ? 'Discontinued Item' : ''),
-          quantity: item.quantity,
-          unit_price: isDiscontinued ? null : resolvedUnitPrice,
-          currency: entity?.pricing?.currency || item.currency || 'INR',
-          thumbnail: resolvedThumbnail,
+          order_item_name: isService
+            ? (liveService?.service_name || item.order_item_name || (isDiscontinued ? 'Discontinued Item' : ''))
+            : (liveProduct?.product_name || item.order_item_name || (isDiscontinued ? 'Discontinued Item' : '')),
+          order_item_quantity: item.order_item_quantity,
+          order_item_price: isDiscontinued ? null : resolvedUnitPrice,
+          order_item_currency: item.order_item_currency || 'INR',
+          order_item_thumbnail: resolvedThumbnail,
           in_stock: inStock,
-          available_stock: availableStock,
-          seller_id: entity?.sellerId || null,
+          inventory_available_quantity: availableStock,
+          seller_id: isService ? (liveService?.seller_id || null) : (liveProduct?.seller_id || null),
           shop_id: resolvedShopId,
           is_available: isAvailable,
           availability_status: availabilityStatus,
           price_changed: priceChanged,
           original_price: priceAtAddition,
           price_difference: priceDifference,
-          created_at: item.createdAt,
-          updated_at: item.updatedAt,
+          cart_created_at: item.cart_created_at,
+          cart_updated_at: item.cart_updated_at,
         };
       })
     );
 
-    // Calculate totals strictly from available, purchase-ready items
     const availableItems = mappedItems.filter((i) => i.is_available !== false);
-    const totalItems = availableItems.reduce((sum, item) => sum + item.quantity, 0);
+    const totalItems = availableItems.reduce((sum, item) => sum + item.order_item_quantity, 0);
     const totalPrice = availableItems.reduce((sum, item) => {
-      if (item.unit_price === null || item.unit_price === undefined) {
+      if (item.order_item_price === null || item.order_item_price === undefined) {
         return sum;
       }
-      return sum + item.unit_price * item.quantity;
+      return sum + item.order_item_price * item.order_item_quantity;
     }, 0);
 
-    const currency = mappedItems[0]?.currency || 'INR';
+    const currency = mappedItems[0]?.order_item_currency || 'INR';
     const hasPriceChanges = mappedItems.some((i) => i.price_changed);
     const unavailableCount = mappedItems.filter((i) => i.is_available === false).length;
 
@@ -753,12 +783,11 @@ export const buyerService = {
     };
   },
 
-  async addCartItem(buyerId: string, payload: AddCartItemInput): Promise<BuyerCartItem> {
-    // Validate that product/service exists and is active in canonical catalog
-    let resolvedTitle = payload.title ?? null;
-    let resolvedPrice = payload.unit_price ?? null;
-    let resolvedCurrency = payload.currency ?? 'INR';
-    let resolvedThumbnail = payload.thumbnail ?? null;
+  async addCartItem(buyer_id: string, payload: AddCartItemInput): Promise<BuyerCartItem> {
+    let resolvedTitle = payload.order_item_name ?? null;
+    let resolvedPrice = payload.order_item_price ?? null;
+    let resolvedCurrency = payload.order_item_currency ?? 'INR';
+    let resolvedThumbnail = payload.order_item_thumbnail ?? null;
     let entity: any = null;
 
     if (payload.item_type === 'service') {
@@ -766,7 +795,7 @@ export const buyerService = {
       if (!entity) {
         throw new AppError(404, `Service with ID "${payload.item_id}" was not found.`);
       }
-      resolvedTitle = entity.name;
+      resolvedTitle = entity.name || entity.service_name;
       resolvedPrice = entity.pricing?.salePrice || entity.pricing?.basePrice || entity.pricing?.listPrice || resolvedPrice;
       resolvedCurrency = entity.pricing?.currency || 'INR';
       resolvedThumbnail = entity.media?.thumbnail || resolvedThumbnail;
@@ -776,74 +805,76 @@ export const buyerService = {
         throw new AppError(404, `Product with ID "${payload.item_id}" was not found in catalog.`);
       }
       if (entity.status && entity.status !== 'active' && entity.status !== 'published') {
-        throw new AppError(400, `Product "${entity.name}" is currently unavailable for purchase.`);
+        throw new AppError(400, `Product "${entity.name || entity.product_name}" is currently unavailable for purchase.`);
       }
       if (entity.stock && !entity.stock.inStock) {
-        throw new AppError(400, `Product "${entity.name}" is currently out of stock.`);
+        throw new AppError(400, `Product "${entity.name || entity.product_name}" is currently out of stock.`);
       }
-      resolvedTitle = entity.name;
-      resolvedPrice = (entity.pricing?.discountPrice && entity.pricing.discountPrice > 0 ? entity.pricing.discountPrice : entity.pricing?.price) ?? resolvedPrice;
+      resolvedTitle = entity.name || entity.product_name;
+      resolvedPrice =
+        (entity.pricing?.discountPrice && entity.pricing.discountPrice > 0 ? entity.pricing.discountPrice : entity.pricing?.price) ??
+        resolvedPrice;
       resolvedCurrency = entity.pricing?.currency || 'INR';
       resolvedThumbnail = entity.media?.thumbnail || resolvedThumbnail;
     }
 
-    const existing = await prisma.userCart.findFirst({
+    const existing = await prisma.buyerCart.findFirst({
       where: {
-        buyerId,
-        itemId: payload.item_id,
-        itemType: payload.item_type,
-        isWatchlist: false,
+        buyer_id,
+        item_id: payload.item_id,
+        item_type: payload.item_type,
+        is_watchlist: false,
       },
     });
 
     if (existing) {
-      const updated = await prisma.userCart.update({
+      const updated = await prisma.buyerCart.update({
         where: {
           id: existing.id,
         },
         data: {
-          quantity: Math.min(99, existing.quantity + payload.quantity),
-          title: resolvedTitle ?? existing.title,
-          unitPrice: resolvedPrice !== null ? resolvedPrice : existing.unitPrice,
-          currency: resolvedCurrency ?? existing.currency,
-          thumbnail: resolvedThumbnail ?? existing.thumbnail,
-          productOrService: payload.item_type,
+          order_item_quantity: Math.min(99, existing.order_item_quantity + payload.order_item_quantity),
+          order_item_name: resolvedTitle ?? existing.order_item_name,
+          order_item_price: resolvedPrice !== null ? resolvedPrice : existing.order_item_price,
+          order_item_currency: resolvedCurrency ?? existing.order_item_currency,
+          order_item_thumbnail: resolvedThumbnail ?? existing.order_item_thumbnail,
+          product_or_service: payload.item_type,
         },
       });
 
       return {
         ...toCartItem(updated),
-        title: resolvedTitle || updated.title || '',
-        unit_price: resolvedPrice !== null ? Number(resolvedPrice) : toNumber(updated.unitPrice),
-        thumbnail: resolvedThumbnail || updated.thumbnail || '/assets/images/placeholder-product.svg',
-        currency: resolvedCurrency || updated.currency || 'INR',
+        order_item_name: resolvedTitle || updated.order_item_name || '',
+        order_item_price: resolvedPrice !== null ? Number(resolvedPrice) : toNumber(updated.order_item_price),
+        order_item_thumbnail: resolvedThumbnail || updated.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+        order_item_currency: resolvedCurrency || updated.order_item_currency || 'INR',
         in_stock: true,
         is_available: true,
         availability_status: 'in_stock',
       };
     }
 
-    const created = await prisma.userCart.create({
+    const created = await prisma.buyerCart.create({
       data: {
-        buyerId,
-        itemId: payload.item_id,
-        itemType: payload.item_type,
-        productOrService: payload.item_type,
-        quantity: payload.quantity,
-        isWatchlist: false,
-        title: resolvedTitle,
-        unitPrice: resolvedPrice,
-        currency: resolvedCurrency,
-        thumbnail: resolvedThumbnail,
+        buyer_id,
+        item_id: payload.item_id,
+        item_type: payload.item_type,
+        product_or_service: payload.item_type,
+        order_item_quantity: payload.order_item_quantity,
+        is_watchlist: false,
+        order_item_name: resolvedTitle,
+        order_item_price: resolvedPrice,
+        order_item_currency: resolvedCurrency,
+        order_item_thumbnail: resolvedThumbnail,
       },
     });
 
     return {
       ...toCartItem(created),
-      title: resolvedTitle || created.title || '',
-      unit_price: resolvedPrice !== null ? Number(resolvedPrice) : toNumber(created.unitPrice),
-      thumbnail: resolvedThumbnail || created.thumbnail || '/assets/images/placeholder-product.svg',
-      currency: resolvedCurrency || created.currency || 'INR',
+      order_item_name: resolvedTitle || created.order_item_name || '',
+      order_item_price: resolvedPrice !== null ? Number(resolvedPrice) : toNumber(created.order_item_price),
+      order_item_thumbnail: resolvedThumbnail || created.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+      order_item_currency: resolvedCurrency || created.order_item_currency || 'INR',
       in_stock: true,
       is_available: true,
       availability_status: 'in_stock',
@@ -851,16 +882,16 @@ export const buyerService = {
   },
 
   async updateCartItemQuantity(
-    buyerId: string,
-    itemId: string,
+    buyer_id: string,
+    item_id: string,
     payload: UpdateCartQuantityInput,
   ): Promise<BuyerCartItem> {
-    const id = parseNumericId(itemId);
-    const existing = await prisma.userCart.findFirst({
+    const id = parseNumericId(item_id);
+    const existing = await prisma.buyerCart.findFirst({
       where: {
         id,
-        buyerId,
-        isWatchlist: false,
+        buyer_id,
+        is_watchlist: false,
       },
     });
 
@@ -868,50 +899,50 @@ export const buyerService = {
       throw new AppError(404, 'Cart item not found.');
     }
 
-    const updated = await prisma.userCart.update({
+    const updated = await prisma.buyerCart.update({
       where: {
         id,
       },
       data: {
-        quantity: payload.quantity,
+        order_item_quantity: payload.order_item_quantity,
       },
     });
 
-    // Dynamically re-hydrate live catalog details upon quantity update
-    const isService = existing.itemType === 'service' || existing.productOrService === 'service';
+    const isService = existing.item_type === 'service' || existing.product_or_service === 'service';
     let entity: any = null;
     try {
       entity = isService
-        ? await marketplaceService.getServiceById(existing.itemId)
-        : await marketplaceService.getProductById(existing.itemId);
+        ? await marketplaceService.getServiceById(existing.item_id)
+        : await marketplaceService.getProductById(existing.item_id);
     } catch (_) {}
 
     const livePrice = isService
-      ? (entity?.pricing?.salePrice || entity?.pricing?.basePrice || entity?.pricing?.listPrice || toNumber(updated.unitPrice))
-      : ((entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0 ? entity.pricing.discountPrice : entity?.pricing?.price) ?? toNumber(updated.unitPrice));
+      ? entity?.pricing?.salePrice || entity?.pricing?.basePrice || entity?.pricing?.listPrice || toNumber(updated.order_item_price)
+      : (entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0 ? entity.pricing.discountPrice : entity?.pricing?.price) ??
+        toNumber(updated.order_item_price);
 
-    const inStock = isService ? true : (entity?.stock?.inStock ?? true);
+    const inStock = isService ? true : entity?.stock?.inStock ?? true;
     const isAvailable = Boolean(entity && (entity.status === 'active' || entity.status === 'published'));
 
     return {
       ...toCartItem(updated),
-      title: entity?.name || updated.title || '',
-      unit_price: livePrice !== undefined && livePrice !== null ? Number(livePrice) : null,
-      thumbnail: entity?.media?.thumbnail || updated.thumbnail || '/assets/images/placeholder-product.svg',
-      currency: entity?.pricing?.currency || updated.currency || 'INR',
+      order_item_name: entity?.name || entity?.product_name || updated.order_item_name || '',
+      order_item_price: livePrice !== undefined && livePrice !== null ? Number(livePrice) : null,
+      order_item_thumbnail: entity?.media?.thumbnail || updated.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+      order_item_currency: entity?.pricing?.currency || updated.order_item_currency || 'INR',
       in_stock: inStock,
       is_available: isAvailable,
       availability_status: isAvailable ? 'in_stock' : 'out_of_stock',
     };
   },
 
-  async removeCartItem(buyerId: string, itemId: string): Promise<void> {
-    const id = parseNumericId(itemId);
-    const deleted = await prisma.userCart.deleteMany({
+  async removeCartItem(buyer_id: string, item_id: string): Promise<void> {
+    const id = parseNumericId(item_id);
+    const deleted = await prisma.buyerCart.deleteMany({
       where: {
         id,
-        buyerId,
-        isWatchlist: false,
+        buyer_id,
+        is_watchlist: false,
       },
     });
 
@@ -920,8 +951,8 @@ export const buyerService = {
     }
   },
 
-  async clearUnavailableCartItems(buyerId: string): Promise<{ removed_count: number }> {
-    const cart = await this.getCart(buyerId);
+  async clearUnavailableCartItems(buyer_id: string): Promise<{ removed_count: number }> {
+    const cart = await this.getCart(buyer_id);
     const unavailableRefIds = cart.items
       .filter((item) => item.is_available === false)
       .map((item) => parseNumericId(item.ref_id));
@@ -930,25 +961,25 @@ export const buyerService = {
       return { removed_count: 0 };
     }
 
-    const deleted = await prisma.userCart.deleteMany({
+    const deleted = await prisma.buyerCart.deleteMany({
       where: {
         id: { in: unavailableRefIds },
-        buyerId,
-        isWatchlist: false,
+        buyer_id,
+        is_watchlist: false,
       },
     });
 
     return { removed_count: deleted.count };
   },
 
-  async getWishlist(buyerId: string): Promise<{ items: BuyerWishlistItem[]; total_items: number }> {
-    const items = await prisma.userCart.findMany({
+  async getWishlist(buyer_id: string): Promise<{ items: BuyerWishlistItem[]; total_items: number }> {
+    const items = await prisma.buyerCart.findMany({
       where: {
-        buyerId,
-        isWatchlist: true,
+        buyer_id,
+        is_watchlist: true,
       },
       orderBy: {
-        updatedAt: 'desc',
+        cart_updated_at: 'desc',
       },
     });
 
@@ -956,34 +987,44 @@ export const buyerService = {
       items.map(async (item) => {
         let entity: any = null;
         try {
-          if (item.itemType === 'service' || item.productOrService === 'service') {
-            entity = await marketplaceService.getServiceById(item.itemId);
+          if (item.item_type === 'service' || item.product_or_service === 'service') {
+            entity = await marketplaceService.getServiceById(item.item_id);
           } else {
-            entity = await marketplaceService.getProductById(item.itemId);
+            entity = await marketplaceService.getProductById(item.item_id);
           }
         } catch (_) {}
 
         const isDiscontinued = !entity;
-        const isInactive = Boolean(entity?.status && entity.status !== 'active' && entity.status !== 'published' && entity.status !== 'approved');
-        const inStock = isDiscontinued ? false : (item.itemType === 'service' ? true : Boolean(entity?.stock?.inStock && (entity?.stock?.quantity ?? 0) > 0));
+        const isInactive = Boolean(
+          entity?.status &&
+            entity.status !== 'active' &&
+            entity.status !== 'published' &&
+            entity.status !== 'approved'
+        );
+        const inStock = isDiscontinued
+          ? false
+          : item.item_type === 'service'
+          ? true
+          : Boolean(entity?.stock?.inStock && (entity?.stock?.quantity ?? 0) > 0);
         const isAvailable = !isDiscontinued && !isInactive && inStock;
 
-        const livePrice = entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0
-          ? entity.pricing.discountPrice
-          : entity?.pricing?.salePrice || entity?.pricing?.price || entity?.price || toNumber(item.unitPrice);
+        const livePrice =
+          entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0
+            ? entity.pricing.discountPrice
+            : entity?.pricing?.salePrice || entity?.pricing?.price || entity?.price || toNumber(item.order_item_price);
 
         return {
-          item_id: item.itemId,
-          item_type: (item.itemType || 'product') as 'product' | 'service' | 'shop' | 'provider',
-          product_or_service: (item.productOrService ?? (item.itemType as any)) as 'product' | 'service' | null,
+          item_id: item.item_id,
+          item_type: (item.item_type || 'product') as 'product' | 'service' | 'shop' | 'provider',
+          product_or_service: (item.product_or_service ?? (item.item_type as any)) as 'product' | 'service' | null,
           ref_id: String(item.id),
-          title: entity?.name || item.title || (isDiscontinued ? 'Unavailable Item' : ''),
-          thumbnail: entity?.media?.thumbnail || item.thumbnail || '/assets/images/placeholder-product.svg',
-          unit_price: isDiscontinued ? null : (livePrice !== undefined && livePrice !== null ? Number(livePrice) : null),
-          currency: entity?.pricing?.currency || item.currency || 'INR',
+          order_item_name: entity?.name || entity?.product_name || item.order_item_name || (isDiscontinued ? 'Unavailable Item' : ''),
+          order_item_thumbnail: entity?.media?.thumbnail || item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+          order_item_price: isDiscontinued ? null : livePrice !== undefined && livePrice !== null ? Number(livePrice) : null,
+          order_item_currency: entity?.pricing?.currency || item.order_item_currency || 'INR',
           in_stock: inStock,
           is_available: isAvailable,
-          created_at: item.createdAt,
+          cart_created_at: item.cart_created_at,
         };
       })
     );
@@ -994,13 +1035,13 @@ export const buyerService = {
     };
   },
 
-  async addWishlistItem(buyerId: string, payload: AddWishlistItemInput): Promise<BuyerWishlistItem> {
-    const existing = await prisma.userCart.findFirst({
+  async addWishlistItem(buyer_id: string, payload: AddWishlistItemInput): Promise<BuyerWishlistItem> {
+    const existing = await prisma.buyerCart.findFirst({
       where: {
-        buyerId,
-        itemId: payload.item_id,
-        itemType: payload.item_type,
-        isWatchlist: true,
+        buyer_id,
+        item_id: payload.item_id,
+        item_type: payload.item_type,
+        is_watchlist: true,
       },
     });
 
@@ -1008,29 +1049,29 @@ export const buyerService = {
       return toWatchlistItem(existing);
     }
 
-    const created = await prisma.userCart.create({
+    const created = await prisma.buyerCart.create({
       data: {
-        buyerId,
-        itemId: payload.item_id,
-        itemType: payload.item_type,
-        productOrService: payload.product_or_service ?? null,
-        quantity: 1,
-        isWatchlist: true,
-        title: payload.title ?? null,
-        thumbnail: payload.thumbnail ?? null,
+        buyer_id,
+        item_id: payload.item_id,
+        item_type: payload.item_type,
+        product_or_service: payload.product_or_service ?? null,
+        order_item_quantity: 1,
+        is_watchlist: true,
+        order_item_name: payload.order_item_name ?? null,
+        order_item_thumbnail: payload.order_item_thumbnail ?? null,
       },
     });
 
     return toWatchlistItem(created);
   },
 
-  async removeWishlistItem(buyerId: string, itemId: string): Promise<void> {
-    const id = parseNumericId(itemId);
-    const deleted = await prisma.userCart.deleteMany({
+  async removeWishlistItem(buyer_id: string, item_id: string): Promise<void> {
+    const id = parseNumericId(item_id);
+    const deleted = await prisma.buyerCart.deleteMany({
       where: {
         id,
-        buyerId,
-        isWatchlist: true,
+        buyer_id,
+        is_watchlist: true,
       },
     });
 
@@ -1039,13 +1080,13 @@ export const buyerService = {
     }
   },
 
-  async moveWatchlistItemToCart(buyerId: string, itemId: string): Promise<BuyerCartItem> {
-    const id = parseNumericId(itemId);
-    const existing = await prisma.userCart.findFirst({
+  async moveWatchlistItemToCart(buyer_id: string, item_id: string): Promise<BuyerCartItem> {
+    const id = parseNumericId(item_id);
+    const existing = await prisma.buyerCart.findFirst({
       where: {
         id,
-        buyerId,
-        isWatchlist: true,
+        buyer_id,
+        is_watchlist: true,
       },
     });
 
@@ -1053,29 +1094,29 @@ export const buyerService = {
       throw new AppError(404, 'Watchlist item not found.');
     }
 
-    await prisma.userCart.delete({
+    await prisma.buyerCart.delete({
       where: {
         id,
       },
     });
 
-    return this.addCartItem(buyerId, {
-      item_type: (existing.productOrService ?? existing.itemType) as 'product' | 'service',
-      item_id: existing.itemId,
-      title: existing.title ?? undefined,
-      quantity: 1,
-      unit_price: toNumber(existing.unitPrice) ?? undefined,
-      currency: existing.currency ?? undefined,
-      thumbnail: existing.thumbnail ?? undefined,
+    return this.addCartItem(buyer_id, {
+      item_type: (existing.product_or_service ?? existing.item_type) as 'product' | 'service',
+      item_id: existing.item_id,
+      order_item_name: existing.order_item_name ?? undefined,
+      order_item_quantity: 1,
+      order_item_price: toNumber(existing.order_item_price) ?? undefined,
+      order_item_currency: existing.order_item_currency ?? undefined,
+      order_item_thumbnail: existing.order_item_thumbnail ?? undefined,
     });
   },
 
-  async getAddresses(buyerId: string): Promise<{ items: BuyerAddress[]; total_items: number }> {
-    const addresses = await prisma.userAddress.findMany({
+  async getAddresses(buyer_id: string): Promise<{ items: BuyerAddress[]; total_items: number }> {
+    const addresses = await prisma.buyerAddress.findMany({
       where: {
-        buyerId,
+        buyer_id,
       },
-      orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
+      orderBy: [{ address_is_default: 'desc' }, { address_updated_at: 'desc' }],
     });
 
     return {
@@ -1084,47 +1125,46 @@ export const buyerService = {
     };
   },
 
-  async addAddress(buyerId: string, payload: AddAddressInput): Promise<BuyerAddress> {
-    const buyer = await authRepository.findByBuyerId(buyerId);
+  async addAddress(buyer_id: string, payload: AddAddressInput): Promise<BuyerAddress> {
+    const buyer = await authRepository.findByBuyerId(buyer_id);
 
     if (!buyer) {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    const existingAddressCount = await prisma.userAddress.count({
+    const existingAddressCount = await prisma.buyerAddress.count({
       where: {
-        buyerId,
+        buyer_id,
       },
     });
 
-    const resolvedAddressLine = payload.address_line_1 || payload.address_line || '';
-    const resolvedPinCode = payload.address_pin_code || payload.shop_pin_code || payload.pincode || '';
-    const shouldSetDefault = payload.is_default || existingAddressCount === 0;
+    const shouldSetDefault = payload.address_is_default || existingAddressCount === 0;
 
     const created = await prisma.$transaction(async (tx) => {
       if (shouldSetDefault) {
-        await tx.userAddress.updateMany({
+        await tx.buyerAddress.updateMany({
           where: {
-            buyerId,
-            isDefault: true,
+            buyer_id,
+            address_is_default: true,
           },
           data: {
-            isDefault: false,
+            address_is_default: false,
           },
         });
       }
 
-      return tx.userAddress.create({
+      return tx.buyerAddress.create({
         data: {
-          buyerId,
-          fullName: payload.full_name,
-          phone: buyer.phone,
-          addressLine: resolvedAddressLine,
-          city: payload.city,
-          state: payload.state,
-          pincode: resolvedPinCode,
-          country: payload.country,
-          isDefault: shouldSetDefault,
+          buyer_id,
+          address_recipient_name: payload.address_recipient_name,
+          address_phone_number: payload.address_phone_number || buyer.buyer_phone_number,
+          address_line_1: payload.address_line_1,
+          address_line_2: payload.address_line_2 ?? null,
+          address_city: payload.address_city,
+          address_state: payload.address_state,
+          address_pin_code: payload.address_pin_code,
+          address_country: payload.address_country,
+          address_is_default: shouldSetDefault,
         },
       });
     });
@@ -1133,22 +1173,22 @@ export const buyerService = {
   },
 
   async updateAddress(
-    buyerId: string,
-    addressId: string,
+    buyer_id: string,
+    address_id: string,
     payload: UpdateAddressInput,
   ): Promise<BuyerAddress> {
-    const buyer = await authRepository.findByBuyerId(buyerId);
+    const buyer = await authRepository.findByBuyerId(buyer_id);
 
     if (!buyer) {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    const id = parseAddressId(addressId);
+    const id = parseAddressId(address_id);
 
-    const existing = await prisma.userAddress.findFirst({
+    const existing = await prisma.buyerAddress.findFirst({
       where: {
-        id,
-        buyerId,
+        address_id: id,
+        buyer_id,
       },
     });
 
@@ -1156,35 +1196,33 @@ export const buyerService = {
       throw new AppError(404, 'Address not found.');
     }
 
-    const resolvedAddressLine = payload.address_line_1 !== undefined ? payload.address_line_1 : payload.address_line;
-    const resolvedPinCode = payload.address_pin_code !== undefined ? payload.address_pin_code : (payload.shop_pin_code !== undefined ? payload.shop_pin_code : payload.pincode);
-
     const updated = await prisma.$transaction(async (tx) => {
-      if (payload.is_default === true) {
-        await tx.userAddress.updateMany({
+      if (payload.address_is_default === true) {
+        await tx.buyerAddress.updateMany({
           where: {
-            buyerId,
-            isDefault: true,
+            buyer_id,
+            address_is_default: true,
           },
           data: {
-            isDefault: false,
+            address_is_default: false,
           },
         });
       }
 
-      return tx.userAddress.update({
+      return tx.buyerAddress.update({
         where: {
-          id,
+          address_id: id,
         },
         data: {
-          ...(payload.full_name !== undefined ? { fullName: payload.full_name } : {}),
-          phone: buyer.phone,
-          ...(resolvedAddressLine !== undefined ? { addressLine: resolvedAddressLine } : {}),
-          ...(payload.city !== undefined ? { city: payload.city } : {}),
-          ...(payload.state !== undefined ? { state: payload.state } : {}),
-          ...(resolvedPinCode !== undefined ? { pincode: resolvedPinCode } : {}),
-          ...(payload.country !== undefined ? { country: payload.country } : {}),
-          ...(payload.is_default !== undefined ? { isDefault: payload.is_default } : {}),
+          ...(payload.address_recipient_name !== undefined ? { address_recipient_name: payload.address_recipient_name } : {}),
+          address_phone_number: payload.address_phone_number || buyer.buyer_phone_number,
+          ...(payload.address_line_1 !== undefined ? { address_line_1: payload.address_line_1 } : {}),
+          ...(payload.address_line_2 !== undefined ? { address_line_2: payload.address_line_2 } : {}),
+          ...(payload.address_city !== undefined ? { address_city: payload.address_city } : {}),
+          ...(payload.address_state !== undefined ? { address_state: payload.address_state } : {}),
+          ...(payload.address_pin_code !== undefined ? { address_pin_code: payload.address_pin_code } : {}),
+          ...(payload.address_country !== undefined ? { address_country: payload.address_country } : {}),
+          ...(payload.address_is_default !== undefined ? { address_is_default: payload.address_is_default } : {}),
         },
       });
     });
@@ -1192,13 +1230,13 @@ export const buyerService = {
     return toAddress(updated);
   },
 
-  async deleteAddress(buyerId: string, addressId: string): Promise<void> {
-    const id = parseAddressId(addressId);
+  async deleteAddress(buyer_id: string, address_id: string): Promise<void> {
+    const id = parseAddressId(address_id);
 
-    const existing = await prisma.userAddress.findFirst({
+    const existing = await prisma.buyerAddress.findFirst({
       where: {
-        id,
-        buyerId,
+        address_id: id,
+        buyer_id,
       },
     });
 
@@ -1207,29 +1245,29 @@ export const buyerService = {
     }
 
     await prisma.$transaction(async (tx) => {
-      await tx.userAddress.delete({
+      await tx.buyerAddress.delete({
         where: {
-          id,
+          address_id: id,
         },
       });
 
-      if (existing.isDefault) {
-        const fallback = await tx.userAddress.findFirst({
+      if (existing.address_is_default) {
+        const fallback = await tx.buyerAddress.findFirst({
           where: {
-            buyerId,
+            buyer_id,
           },
           orderBy: {
-            updatedAt: 'desc',
+            address_updated_at: 'desc',
           },
         });
 
         if (fallback) {
-          await tx.userAddress.update({
+          await tx.buyerAddress.update({
             where: {
-              id: fallback.id,
+              address_id: fallback.address_id,
             },
             data: {
-              isDefault: true,
+              address_is_default: true,
             },
           });
         }
@@ -1237,12 +1275,12 @@ export const buyerService = {
     });
   },
 
-  async setDefaultAddress(buyerId: string, addressId: string): Promise<BuyerAddress> {
-    const id = parseAddressId(addressId);
-    const existing = await prisma.userAddress.findFirst({
+  async setDefaultAddress(buyer_id: string, address_id: string): Promise<BuyerAddress> {
+    const id = parseAddressId(address_id);
+    const existing = await prisma.buyerAddress.findFirst({
       where: {
-        id,
-        buyerId,
+        address_id: id,
+        buyer_id,
       },
     });
 
@@ -1251,22 +1289,22 @@ export const buyerService = {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.userAddress.updateMany({
+      await tx.buyerAddress.updateMany({
         where: {
-          buyerId,
-          isDefault: true,
+          buyer_id,
+          address_is_default: true,
         },
         data: {
-          isDefault: false,
+          address_is_default: false,
         },
       });
 
-      return tx.userAddress.update({
+      return tx.buyerAddress.update({
         where: {
-          id,
+          address_id: id,
         },
         data: {
-          isDefault: true,
+          address_is_default: true,
         },
       });
     });
@@ -1274,31 +1312,31 @@ export const buyerService = {
     return toAddress(updated);
   },
 
-  async getOrders(buyerId: string) {
+  async getOrders(buyer_id: string) {
     const orders = await prisma.order.findMany({
-      where: { buyerId },
-      include: { items: true },
-      orderBy: { createdAt: 'desc' },
+      where: { buyer_id },
+      include: { order_items: true },
+      orderBy: { order_created_at: 'desc' },
     });
     return {
       items: orders.map((order) => ({
         ...order,
-        totalAmount: Number(order.totalAmount),
-        items: order.items.map((item) => ({
+        order_total_amount: Number(order.order_total_amount),
+        order_items: order.order_items.map((item) => ({
           ...item,
-          price: Number(item.price),
-          totalPrice: Number(item.totalPrice),
-          thumbnail: item.thumbnail || '/assets/images/placeholder-product.svg',
+          order_item_price: Number(item.order_item_price),
+          order_item_total_amount: Number(item.order_item_total_amount),
+          order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
         })),
       })),
       total_items: orders.length,
     };
   },
 
-  async getOrderById(buyerId: string, orderId: string) {
+  async getOrderById(buyer_id: string, order_id: string) {
     const order = await prisma.order.findFirst({
-      where: { orderId, buyerId },
-      include: { items: true },
+      where: { order_id, buyer_id },
+      include: { order_items: true },
     });
 
     if (!order) {
@@ -1307,19 +1345,20 @@ export const buyerService = {
 
     return {
       ...order,
-      totalAmount: Number(order.totalAmount),
-      items: order.items.map((item) => ({
+      order_total_amount: Number(order.order_total_amount),
+      order_items: order.order_items.map((item) => ({
         ...item,
-        price: Number(item.price),
-        totalPrice: Number(item.totalPrice),
-        thumbnail: item.thumbnail || '/assets/images/placeholder-product.svg',
+        order_item_price: Number(item.order_item_price),
+        order_item_total_amount: Number(item.order_item_total_amount),
+        order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
       })),
     };
   },
 
-  async cancelOrder(buyerId: string, orderId: string) {
+  async cancelOrder(buyer_id: string, order_id: string) {
     const order = await prisma.order.findFirst({
-      where: { orderId, buyerId },
+      where: { order_id, buyer_id },
+      include: { order_items: true },
     });
 
     if (!order) {
@@ -1327,51 +1366,51 @@ export const buyerService = {
     }
 
     const cancellableStatuses = ['pending', 'confirmed'];
-    if (!cancellableStatuses.includes(order.status.toLowerCase())) {
-      throw new AppError(400, `Order cannot be cancelled. Current status: ${order.status}.`);
+    if (!cancellableStatuses.includes(order.order_status.toLowerCase())) {
+      throw new AppError(400, `Order cannot be cancelled. Current status: ${order.order_status}.`);
     }
 
     const updated = await prisma.order.update({
-      where: { orderId },
+      where: { order_id },
       data: {
-        status: 'cancelled',
-        deliveryStatus: 'failed',
-        paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
-        updatedAt: new Date(),
+        order_status: 'cancelled',
+        order_shipping_status: 'cancelled',
+        order_payment_status: order.order_payment_status === 'paid' ? 'refunded' : order.order_payment_status,
+        order_updated_at: new Date(),
       },
-      include: { items: true },
+      include: { order_items: true },
     });
 
-    // Notify seller asynchronously to cancel shipment and restore inventory (Eventual Consistency)
     void notifySellerOrderCancelled({
-      orderId: updated.orderId,
-      sellerId: updated.sellerId,
-      items: updated.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      order_id: updated.order_id,
+      seller_id: updated.seller_id,
+      items: updated.order_items.map((i) => ({
+        product_id: i.product_id,
+        order_item_quantity: i.order_item_quantity,
+      })),
     });
 
     return {
       ...updated,
-      totalAmount: Number(updated.totalAmount),
-      items: updated.items.map((item) => ({
+      order_total_amount: Number(updated.order_total_amount),
+      order_items: updated.order_items.map((item) => ({
         ...item,
-        price: Number(item.price),
-        totalPrice: Number(item.totalPrice),
+        order_item_price: Number(item.order_item_price),
+        order_item_total_amount: Number(item.order_item_total_amount),
       })),
     };
   },
 
-  async createOrder(buyerId: string, payload: CreateOrderInput) {
-    const address = await prisma.userAddress.findFirst({
-      where: { id: parseAddressId(payload.address_id), buyerId },
+  async createOrder(buyer_id: string, payload: CreateOrderInput) {
+    const address = await prisma.buyerAddress.findFirst({
+      where: { address_id: parseAddressId(payload.address_id), buyer_id },
     });
 
     if (!address) {
       throw new AppError(400, 'Invalid address selected');
     }
 
-    const paymentMethod = payload.payment_method ?? 'card';
-
-    // Resolve shopId if not explicitly passed
+    const paymentMethod = payload.order_payment_method ?? 'card';
     let resolvedShopId: string | null = payload.shop_id || null;
 
     // --- Direct Buy-Now flow (no cart) ---
@@ -1379,169 +1418,163 @@ export const buyerService = {
       const item = payload.buy_now_item;
       const product = await marketplaceService.getProductById(item.item_id);
       if (!product) {
-        throw new AppError(404, `Product "${item.title || item.item_id}" was not found in catalog.`);
+        throw new AppError(404, `Product "${item.order_item_name || item.item_id}" was not found in catalog.`);
       }
-      if (product.status && product.status !== 'active' && product.status !== 'published') {
-        throw new AppError(400, `Product "${product.name}" is currently unavailable for purchase.`);
+      if (product.product_status && product.product_status !== 'active' && product.product_status !== 'published') {
+        throw new AppError(400, `Product "${product.product_name}" is currently unavailable for purchase.`);
       }
-      if (product.stock && product.stock.quantity < item.quantity) {
-        throw new AppError(400, `Insufficient stock for "${product.name}". Available: ${product.stock.quantity}, requested: ${item.quantity}`);
+      if (product.product_stock_quantity !== undefined && product.product_stock_quantity < item.order_item_quantity) {
+        throw new AppError(400, `Insufficient stock for "${product.product_name}". Available: ${product.product_stock_quantity}, requested: ${item.order_item_quantity}`);
       }
 
-      // Enforce strict authoritative price from canonical catalog (NEVER client-supplied)
-      const authoritativeUnitPrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0
-        ? product.pricing.discountPrice
-        : product.pricing?.price);
+      const authoritativeUnitPrice =
+        product.product_discount_price && product.product_discount_price > 0
+          ? product.product_discount_price
+          : product.product_price;
 
       if (!authoritativeUnitPrice || authoritativeUnitPrice <= 0) {
-        throw new AppError(400, `Product "${product.name}" has no valid pricing configured in the catalog.`);
+        throw new AppError(400, `Product "${product.product_name}" has no valid pricing configured in the catalog.`);
       }
 
-      const lineTotal = Number((authoritativeUnitPrice * item.quantity).toFixed(2));
-      resolvedShopId = resolvedShopId || product.shopId || null;
-      const sellerId = payload.seller_id && payload.seller_id !== 'unknown' ? payload.seller_id : (product.sellerId || 'unknown');
+      const lineTotal = Number((authoritativeUnitPrice * item.order_item_quantity).toFixed(2));
+      resolvedShopId = resolvedShopId || product.shop_id || null;
+      const seller_id = payload.seller_id && payload.seller_id !== 'unknown' ? payload.seller_id : (product.seller_id || 'unknown');
 
-      // Deduct inventory atomically from canonical Seller Catalog FIRST
-      const deductRes = await deductSellerInventory([{ productId: item.item_id, quantity: item.quantity }]);
+      const deductRes = await deductSellerInventory([{ product_id: item.item_id, order_item_quantity: item.order_item_quantity }]);
       if (!deductRes.success) {
-        throw new AppError(400, deductRes.message || `Unable to reserve stock for "${product.name}". Item may be out of stock.`);
+        throw new AppError(400, deductRes.message || `Unable to reserve stock for "${product.product_name}". Item may be out of stock.`);
       }
 
       const order = await prisma.order.create({
         data: {
-          buyerId,
-          sellerId,
-          shopId: resolvedShopId,
-          totalAmount: lineTotal,
-          paymentMethod,
-          paymentStatus: paymentMethod === 'cod' ? 'pending' : 'paid',
-          status: 'pending',
-          deliveryStatus: 'pending',
-          address: JSON.parse(JSON.stringify(toAddress(address))),
-          items: {
-            create: [{
-              productId: item.item_id,
-              quantity: item.quantity,
-              price: authoritativeUnitPrice,
-              totalPrice: lineTotal,
-              title: product.name || item.title || null,
-              thumbnail: product.media?.thumbnail || item.thumbnail || '/assets/images/placeholder-product.svg',
-              itemType: item.item_type || 'product',
-              currency: product.pricing?.currency || item.currency || 'INR',
-            }],
+          buyer_id,
+          seller_id,
+          shop_id: resolvedShopId,
+          order_total_amount: lineTotal,
+          order_payment_method: paymentMethod,
+          order_payment_status: paymentMethod === 'cod' ? 'pending' : 'paid',
+          order_status: 'pending',
+          order_shipping_status: 'pending',
+          order_shipping_address: JSON.parse(JSON.stringify(toAddress(address))),
+          order_items: {
+            create: [
+              {
+                product_id: item.item_id,
+                order_item_quantity: item.order_item_quantity,
+                order_item_price: authoritativeUnitPrice,
+                order_item_total_amount: lineTotal,
+                order_item_name: product.product_name || item.order_item_name || null,
+                order_item_thumbnail: product.product_images?.[0] || item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+                item_type: item.item_type || 'product',
+                order_item_currency: item.order_item_currency || 'INR',
+              },
+            ],
           },
         },
-        include: { items: true },
+        include: { order_items: true },
       });
 
-      // Synchronize with seller backend: initialize shipment & seller notification (Eventual Consistency)
       void notifySellerOrderCreated({
-        orderId: order.orderId,
-        sellerId,
-        shopId: resolvedShopId,
-        totalAmount: lineTotal,
-        items: [{
-          productId: item.item_id,
-          quantity: item.quantity,
-          price: authoritativeUnitPrice,
-          title: product.name || item.title || null,
-        }],
-        address: order.address,
-        paymentMethod,
+        order_id: order.order_id,
+        seller_id,
+        shop_id: resolvedShopId,
+        order_total_amount: lineTotal,
+        items: [
+          {
+            product_id: item.item_id,
+            order_item_quantity: item.order_item_quantity,
+            order_item_price: authoritativeUnitPrice,
+            order_item_name: product.product_name || item.order_item_name || null,
+          },
+        ],
+        order_shipping_address: order.order_shipping_address,
+        order_payment_method: paymentMethod,
       });
 
       return {
         ...order,
-        totalAmount: Number(order.totalAmount),
-        items: order.items.map((i) => ({
-          ...i,
-          price: Number(i.price),
-          totalPrice: Number(i.totalPrice),
+        order_total_amount: Number(order.order_total_amount),
+        order_items: order.order_items.map((order_item) => ({
+          ...order_item,
+          order_item_price: Number(order_item.order_item_price),
+          order_item_total_amount: Number(order_item.order_item_total_amount),
         })),
       };
     }
 
-    // --- Cart-based flow: products ONLY ---
-    const allCartItems = await prisma.userCart.findMany({
-      where: { buyerId, isWatchlist: false },
+    // --- Standard Cart checkout flow ---
+    const rawCartItems = await prisma.buyerCart.findMany({
+      where: { buyer_id, is_watchlist: false },
+      orderBy: { cart_created_at: 'asc' },
     });
 
-    // Strictly filter to product items — services are booked separately via createBooking
-    let productCartItems = allCartItems.filter(
-      (item) => (item.productOrService ?? item.itemType) === 'product',
-    );
-
-    // If specific cart item IDs were requested, filter down to them
-    if (Array.isArray(payload.cart_item_ids) && payload.cart_item_ids.length > 0) {
-      const targetIds = new Set(payload.cart_item_ids);
-      productCartItems = productCartItems.filter(
-        (item) => targetIds.has(String(item.id)) || targetIds.has(item.itemId)
-      );
+    if (rawCartItems.length === 0) {
+      throw new AppError(400, 'Your cart is currently empty.');
     }
+
+    const productCartItems = rawCartItems.filter((i) => !i.item_type || i.item_type === 'product');
 
     if (productCartItems.length === 0) {
       throw new AppError(400, 'No products in cart to order. Services must be booked separately.');
     }
 
-    // Enterprise validation: fetch canonical product & stock for every cart item
     const validatedItems = await Promise.all(
       productCartItems.map(async (cartItem) => {
-        const product = await marketplaceService.getProductById(cartItem.itemId);
+        const product = await marketplaceService.getProductById(cartItem.item_id);
         if (!product) {
-          // Self-heal cart: automatically purge deleted/orphan cart row so subsequent checkouts succeed
-          await prisma.userCart.deleteMany({
-            where: { id: cartItem.id, buyerId }
+          await prisma.buyerCart.deleteMany({
+            where: { id: cartItem.id, buyer_id },
           }).catch(() => {});
-          throw new AppError(404, `Product "${cartItem.title || cartItem.itemId}" is no longer available in the catalog and has been removed from your cart. Please review your order.`);
+          throw new AppError(404, `Product "${cartItem.order_item_name || cartItem.item_id}" is no longer available in the catalog and has been removed from your cart. Please review your order.`);
         }
-        if (product.status && product.status !== 'active' && product.status !== 'published') {
-          throw new AppError(400, `Product "${product.name}" is currently unavailable for purchase.`);
+        if (product.product_status && product.product_status !== 'active' && product.product_status !== 'published') {
+          throw new AppError(400, `Product "${product.product_name}" is currently unavailable for purchase.`);
         }
-        if (product.stock && product.stock.quantity < cartItem.quantity) {
-          throw new AppError(400, `Insufficient stock for "${product.name}". Available: ${product.stock.quantity}, requested: ${cartItem.quantity}`);
+        if (product.product_stock_quantity !== undefined && product.product_stock_quantity < cartItem.order_item_quantity) {
+          throw new AppError(400, `Insufficient stock for "${product.product_name}". Available: ${product.product_stock_quantity}, requested: ${cartItem.order_item_quantity}`);
         }
 
-        // Strict authoritative pricing from Canonical Catalog (Zero Stale Cart Reliance)
-        const authoritativePrice = (product.pricing?.discountPrice && product.pricing.discountPrice > 0
-          ? product.pricing.discountPrice
-          : product.pricing?.price);
+        const authoritativePrice =
+          product.product_discount_price && product.product_discount_price > 0
+            ? product.product_discount_price
+            : product.product_price;
 
         if (!authoritativePrice || authoritativePrice <= 0) {
-          throw new AppError(400, `Product "${product.name}" does not have valid catalog pricing configured.`);
+          throw new AppError(400, `Product "${product.product_name}" does not have valid catalog pricing configured.`);
         }
 
         const unitPrice = Number(authoritativePrice);
-        const totalPrice = Number((unitPrice * cartItem.quantity).toFixed(2));
+        const totalPrice = Number((unitPrice * cartItem.order_item_quantity).toFixed(2));
 
         return {
           cartId: cartItem.id,
-          productId: cartItem.itemId,
-          quantity: cartItem.quantity,
+          product_id: cartItem.item_id,
+          order_item_quantity: cartItem.order_item_quantity,
           unitPrice,
           totalPrice,
-          title: product.name || cartItem.title || null,
-          thumbnail: product.media?.thumbnail || cartItem.thumbnail || '/assets/images/placeholder-product.svg',
-          currency: product.pricing?.currency || cartItem.currency || 'INR',
-          shopId: product.shopId,
-          sellerId: product.sellerId,
+          order_item_name: product.product_name || cartItem.order_item_name || null,
+          order_item_thumbnail: product.product_images?.[0] || cartItem.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+          order_item_currency: cartItem.order_item_currency || 'INR',
+          shop_id: product.shop_id,
+          seller_id: product.seller_id,
         };
       })
     );
 
-    if (!resolvedShopId && validatedItems[0]?.shopId) {
-      resolvedShopId = validatedItems[0].shopId;
+    if (!resolvedShopId && validatedItems[0]?.shop_id) {
+      resolvedShopId = validatedItems[0].shop_id;
     }
 
-    const sellerId = payload.seller_id && payload.seller_id !== 'unknown'
-      ? payload.seller_id
-      : (validatedItems[0]?.sellerId || 'unknown');
+    const seller_id =
+      payload.seller_id && payload.seller_id !== 'unknown'
+        ? payload.seller_id
+        : validatedItems[0]?.seller_id || 'unknown';
 
     const totalAmount = Number(validatedItems.reduce((sum, item) => sum + item.totalPrice, 0).toFixed(2));
     const productCartIds = validatedItems.map((item) => item.cartId);
 
-    // Synchronously deduct inventory from canonical Seller Catalog (Single Source of Truth)
     const deductRes = await deductSellerInventory(
-      validatedItems.map((item) => ({ productId: item.productId, quantity: item.quantity }))
+      validatedItems.map((item) => ({ product_id: item.product_id, order_item_quantity: item.order_item_quantity }))
     );
     if (!deductRes.success) {
       throw new AppError(400, deductRes.message || 'Failed to reserve inventory for one or more items. Please review your cart.');
@@ -1550,70 +1583,68 @@ export const buyerService = {
     const order = await prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
-          buyerId,
-          sellerId,
-          shopId: resolvedShopId,
-          totalAmount,
-          paymentMethod,
-          paymentStatus: paymentMethod === 'cod' ? 'pending' : 'paid',
-          status: 'pending',
-          deliveryStatus: 'pending',
-          address: JSON.parse(JSON.stringify(toAddress(address))),
-          items: {
+          buyer_id,
+          seller_id,
+          shop_id: resolvedShopId,
+          order_total_amount: totalAmount,
+          order_payment_method: paymentMethod,
+          order_payment_status: paymentMethod === 'cod' ? 'pending' : 'paid',
+          order_status: 'pending',
+          order_shipping_status: 'pending',
+          order_shipping_address: JSON.parse(JSON.stringify(toAddress(address))),
+          order_items: {
             create: validatedItems.map((item) => ({
-              productId: item.productId,
-              quantity: item.quantity,
-              price: item.unitPrice,
-              totalPrice: item.totalPrice,
-              title: item.title,
-              thumbnail: item.thumbnail,
-              itemType: 'product',
-              currency: item.currency,
+              product_id: item.product_id,
+              order_item_quantity: item.order_item_quantity,
+              order_item_price: item.unitPrice,
+              order_item_total_amount: item.totalPrice,
+              order_item_name: item.order_item_name,
+              order_item_thumbnail: item.order_item_thumbnail,
+              item_type: 'product',
+              order_item_currency: item.order_item_currency,
             })),
           },
         },
-        include: { items: true },
+        include: { order_items: true },
       });
 
-      // Delete ONLY the ordered product cart rows — other items remain in cart
-      await tx.userCart.deleteMany({
-        where: { id: { in: productCartIds }, buyerId, isWatchlist: false },
+      await tx.buyerCart.deleteMany({
+        where: { id: { in: productCartIds }, buyer_id, is_watchlist: false },
       });
 
       return created;
     });
 
-    // Synchronize with seller backend: initialize shipment & seller notification (Eventual Consistency)
     void notifySellerOrderCreated({
-      orderId: order.orderId,
-      sellerId,
-      shopId: resolvedShopId,
-      totalAmount,
-      items: order.items.map((i) => ({
-        productId: i.productId,
-        quantity: i.quantity,
-        price: Number(i.price),
-        title: i.title,
+      order_id: order.order_id,
+      seller_id,
+      shop_id: resolvedShopId,
+      order_total_amount: totalAmount,
+      items: order.order_items.map((i) => ({
+        product_id: i.product_id,
+        order_item_quantity: i.order_item_quantity,
+        order_item_price: Number(i.order_item_price),
+        order_item_name: i.order_item_name,
       })),
-      address: order.address,
-      paymentMethod,
+      order_shipping_address: order.order_shipping_address,
+      order_payment_method: paymentMethod,
     });
 
     return {
       ...order,
-      totalAmount: Number(order.totalAmount),
-      items: order.items.map((item) => ({
+      order_total_amount: Number(order.order_total_amount),
+      order_items: order.order_items.map((item) => ({
         ...item,
-        price: Number(item.price),
-        totalPrice: Number(item.totalPrice),
+        order_item_price: Number(item.order_item_price),
+        order_item_total_amount: Number(item.order_item_total_amount),
       })),
     };
   },
 
-  async getBookings(buyerId: string) {
+  async getBookings(buyer_id: string) {
     const bookings = await prisma.booking.findMany({
-      where: { buyerId },
-      orderBy: { createdAt: 'desc' },
+      where: { buyer_id },
+      orderBy: { booking_created_at: 'desc' },
     });
     return {
       items: bookings,
@@ -1621,44 +1652,45 @@ export const buyerService = {
     };
   },
 
-  async createBooking(buyerId: string, payload: CreateBookingInput) {
+  async createBooking(buyer_id: string, payload: CreateBookingInput) {
     const liveService = await marketplaceService.getServiceById(payload.service_id);
     if (!liveService) {
       throw new AppError(404, `Service with ID ${payload.service_id} was not found in catalog.`);
     }
 
-    const authoritativePrice = liveService.pricing?.salePrice || liveService.pricing?.basePrice || liveService.pricing?.listPrice || payload.price;
+    const authoritativePrice =
+      liveService.service_price || payload.price;
 
     const booking = await prisma.booking.create({
       data: {
-        buyerId,
-        providerId: liveService.providerId || liveService.sellerId || payload.provider_id,
-        serviceId: payload.service_id,
-        bookingDate: new Date(payload.booking_date),
-        timeSlot: payload.time_slot,
+        buyer_id,
+        provider_id: liveService.provider_id || payload.provider_id,
+        service_id: payload.service_id,
+        service_name: liveService.service_name || null,
+        booking_date: new Date(payload.booking_date),
+        time_slot: payload.time_slot,
         price: authoritativePrice,
         notes: payload.notes ?? null,
         status: 'pending',
-        paymentStatus: 'paid', // verified payment completion
-      }
+        payment_status: 'paid',
+      },
     });
 
-    // Notify seller/provider asynchronously of new booking (Eventual Consistency)
     void notifySellerBookingCreated({
-      bookingId: booking.bookingId,
-      providerId: booking.providerId,
-      serviceId: booking.serviceId,
-      bookingDate: booking.bookingDate,
-      timeSlot: booking.timeSlot,
+      booking_id: booking.booking_id,
+      provider_id: booking.provider_id,
+      service_id: booking.service_id,
+      booking_date: booking.booking_date,
+      time_slot: booking.time_slot,
       price: Number(booking.price),
     });
 
     return booking;
   },
 
-  async cancelBooking(buyerId: string, bookingId: string) {
+  async cancelBooking(buyer_id: string, booking_id: string) {
     const booking = await prisma.booking.findFirst({
-      where: { bookingId, buyerId },
+      where: { booking_id, buyer_id },
     });
 
     if (!booking) {
@@ -1671,24 +1703,23 @@ export const buyerService = {
     }
 
     const updated = await prisma.booking.update({
-      where: { bookingId },
+      where: { booking_id },
       data: {
         status: 'cancelled',
-        completionStatus: 'cancelled',
-        paymentStatus: booking.paymentStatus === 'paid' ? 'refunded' : booking.paymentStatus,
-        updatedAt: new Date(),
+        completion_status: 'cancelled',
+        payment_status: booking.payment_status === 'paid' ? 'refunded' : booking.payment_status,
+        booking_updated_at: new Date(),
       },
     });
 
-    // Notify provider asynchronously of booking cancellation (Eventual Consistency)
     void notifySellerBookingCancelled({
-      bookingId: updated.bookingId,
-      providerId: updated.providerId,
+      booking_id: updated.booking_id,
+      provider_id: updated.provider_id,
     });
 
     return {
       ...updated,
       price: Number(updated.price),
     };
-  }
+  },
 };

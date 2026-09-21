@@ -2,10 +2,10 @@ import mongoose, { InferSchemaType, Schema } from 'mongoose';
 
 const participantProfileSchema = new Schema(
   {
-    displayName: { type: String, trim: true, maxlength: 180 },
+    display_name: { type: String, trim: true, maxlength: 180 },
     avatar: { type: String, trim: true, maxlength: 1200 },
     role: { type: String, trim: true, maxlength: 80 },
-    statusText: { type: String, trim: true, maxlength: 240 },
+    status_text: { type: String, trim: true, maxlength: 240 },
   },
   {
     _id: false,
@@ -17,7 +17,7 @@ const participantSettingSchema = new Schema(
     pinned: { type: Boolean, default: false },
     muted: { type: Boolean, default: false },
     archived: { type: Boolean, default: false },
-    lastReadAt: { type: Date },
+    last_read_at: { type: Date },
   },
   {
     _id: false,
@@ -34,40 +34,40 @@ const conversationSchema = new Schema(
         message: 'Conversation must contain exactly two participants.',
       },
     },
-    participantsKey: {
+    participants_key: {
       type: String,
       required: true,
       unique: true,
       trim: true,
       maxlength: 300,
     },
-    participantProfiles: {
+    participant_profiles: {
       type: Map,
       of: participantProfileSchema,
       default: {},
     },
-    participantSettings: {
+    participant_settings: {
       type: Map,
       of: participantSettingSchema,
       default: {},
     },
-    lastMessage: {
+    message_content: {
       type: String,
       default: '',
       maxlength: 4000,
     },
-    lastMessageType: {
+    message_type: {
       type: String,
       enum: ['text', 'image', 'file', 'system'],
       default: 'text',
     },
-    lastMessageSenderId: {
+    message_sender_id: {
       type: String,
       trim: true,
       default: '',
       maxlength: 120,
     },
-    lastMessageAt: {
+    message_created_at: {
       type: Date,
       default: Date.now,
     },
@@ -83,16 +83,16 @@ const conversationSchema = new Schema(
 );
 
 conversationSchema.index({ participants: 1 });
-conversationSchema.index({ lastMessageAt: -1 });
+conversationSchema.index({ message_created_at: -1 });
 
 const messageMediaSchema = new Schema(
   {
     url: { type: String, trim: true, maxlength: 2000 },
-    publicId: { type: String, trim: true, maxlength: 500 },
-    mimeType: { type: String, trim: true, maxlength: 160 },
+    public_id: { type: String, trim: true, maxlength: 500 },
+    mime_type: { type: String, trim: true, maxlength: 160 },
     size: { type: Number, min: 0 },
-    originalName: { type: String, trim: true, maxlength: 300 },
-    resourceType: { type: String, trim: true, maxlength: 80 },
+    original_name: { type: String, trim: true, maxlength: 300 },
+    resource_type: { type: String, trim: true, maxlength: 80 },
   },
   {
     _id: false,
@@ -101,15 +101,15 @@ const messageMediaSchema = new Schema(
 
 const messageContextSchema = new Schema(
   {
-    entityType: {
+    entity_type: {
       type: String,
-      enum: ['product', 'service', 'shop', 'provider', 'generic'],
+      enum: ['product', 'service', 'shop', 'provider', 'generic', 'inquiry'],
       default: 'generic',
     },
-    entityId: { type: String, trim: true, maxlength: 180 },
+    entity_id: { type: String, trim: true, maxlength: 180 },
     title: { type: String, trim: true, maxlength: 220 },
     subtitle: { type: String, trim: true, maxlength: 500 },
-    imageUrl: { type: String, trim: true, maxlength: 2000 },
+    image_url: { type: String, trim: true, maxlength: 2000 },
     url: { type: String, trim: true, maxlength: 2000 },
   },
   {
@@ -119,39 +119,39 @@ const messageContextSchema = new Schema(
 
 const buyerMessageSchema = new Schema(
   {
-    conversationId: {
+    message_conversation_id: {
       type: Schema.Types.ObjectId,
       required: true,
       ref: 'Conversation',
     },
-    senderId: {
+    message_sender_id: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    receiverId: {
+    message_receiver_id: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    clientMessageId: {
+    client_message_id: {
       type: String,
       trim: true,
       maxlength: 120,
     },
-    messageText: {
+    message_content: {
       type: String,
       default: '',
       maxlength: 4000,
     },
-    messageType: {
+    message_type: {
       type: String,
       enum: ['text', 'image', 'file', 'system'],
       default: 'text',
     },
-    media: {
+    message_media: {
       type: messageMediaSchema,
       default: null,
     },
@@ -159,14 +159,14 @@ const buyerMessageSchema = new Schema(
       type: messageContextSchema,
       default: null,
     },
-    deliveryStatus: {
+    delivery_status: {
       type: String,
       enum: ['sent', 'delivered', 'seen'],
       default: 'sent',
     },
-    deliveredAt: { type: Date },
-    seenAt: { type: Date },
-    isRead: {
+    delivered_at: { type: Date },
+    seen_at: { type: Date },
+    message_is_read: {
       type: Boolean,
       default: false,
     },
@@ -177,68 +177,68 @@ const buyerMessageSchema = new Schema(
   },
 );
 
-buyerMessageSchema.index({ conversationId: 1, createdAt: 1 });
-buyerMessageSchema.index({ receiverId: 1, isRead: 1, conversationId: 1 });
+buyerMessageSchema.index({ message_conversation_id: 1, createdAt: 1 });
+buyerMessageSchema.index({ message_receiver_id: 1, message_is_read: 1, message_conversation_id: 1 });
 buyerMessageSchema.index({ createdAt: -1 });
 buyerMessageSchema.index(
   {
-    conversationId: 1,
-    senderId: 1,
-    clientMessageId: 1,
+    message_conversation_id: 1,
+    message_sender_id: 1,
+    client_message_id: 1,
   },
   {
     unique: true,
-    partialFilterExpression: { clientMessageId: { $exists: true, $type: 'string' } },
+    partialFilterExpression: { client_message_id: { $exists: true, $type: 'string' } },
   },
 );
 
 const notificationSchema = new Schema(
   {
-    recipientId: {
+    notification_recipient_id: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    actorId: {
+    actor_id: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    type: {
+    notification_type: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    title: {
+    notification_title: {
       type: String,
       required: true,
       trim: true,
       maxlength: 220,
     },
-    body: {
+    notification_content: {
       type: String,
       required: true,
       trim: true,
       maxlength: 2000,
     },
-    entityType: {
+    entity_type: {
       type: String,
       trim: true,
       maxlength: 120,
     },
-    entityId: {
+    entity_id: {
       type: String,
       trim: true,
       maxlength: 220,
     },
-    isRead: {
+    notification_is_read: {
       type: Boolean,
       default: false,
     },
-    metadata: {
+    notification_metadata: {
       type: Schema.Types.Mixed,
       default: {},
     },
@@ -249,29 +249,29 @@ const notificationSchema = new Schema(
   },
 );
 
-notificationSchema.index({ recipientId: 1, isRead: 1, createdAt: -1 });
-notificationSchema.index({ recipientId: 1, type: 1, createdAt: -1 });
+notificationSchema.index({ notification_recipient_id: 1, notification_is_read: 1, createdAt: -1 });
+notificationSchema.index({ notification_recipient_id: 1, notification_type: 1, createdAt: -1 });
 
 const inquiryReplySchema = new Schema(
   {
-    senderId: {
+    message_sender_id: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    senderRole: {
+    sender_role: {
       type: String,
       enum: ['customer', 'seller'],
       required: true,
     },
-    message: {
+    message_content: {
       type: String,
       required: true,
       trim: true,
       maxlength: 4000,
     },
-    createdAt: {
+    message_created_at: {
       type: Date,
       default: Date.now,
     },
@@ -283,29 +283,29 @@ const inquiryReplySchema = new Schema(
 
 const customerInquirySchema = new Schema(
   {
-    customerId: {
+    buyer_id: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    sellerId: {
+    seller_id: {
       type: String,
       required: true,
       trim: true,
       maxlength: 120,
     },
-    shopId: {
+    shop_id: {
       type: String,
       trim: true,
       maxlength: 120,
     },
-    targetType: {
+    target_type: {
       type: String,
       enum: ['product', 'service', 'shop', 'provider', 'generic'],
       default: 'generic',
     },
-    targetId: {
+    target_id: {
       type: String,
       trim: true,
       maxlength: 180,
@@ -332,19 +332,19 @@ const customerInquirySchema = new Schema(
       enum: ['low', 'medium', 'high', 'urgent'],
       default: 'medium',
     },
-    isReadBySeller: {
+    is_read_by_seller: {
       type: Boolean,
       default: false,
     },
-    isReadByCustomer: {
+    is_read_by_buyer: {
       type: Boolean,
       default: true,
     },
-    customerProfile: {
+    buyer_profile: {
       type: Schema.Types.Mixed,
       default: {},
     },
-    sellerProfile: {
+    seller_profile: {
       type: Schema.Types.Mixed,
       default: {},
     },
@@ -352,7 +352,7 @@ const customerInquirySchema = new Schema(
       type: [inquiryReplySchema],
       default: [],
     },
-    lastMessageAt: {
+    message_created_at: {
       type: Date,
       default: Date.now,
     },
@@ -367,8 +367,8 @@ const customerInquirySchema = new Schema(
   },
 );
 
-customerInquirySchema.index({ sellerId: 1, status: 1, updatedAt: -1 });
-customerInquirySchema.index({ customerId: 1, updatedAt: -1 });
+customerInquirySchema.index({ seller_id: 1, status: 1, updatedAt: -1 });
+customerInquirySchema.index({ buyer_id: 1, updatedAt: -1 });
 
 export type Conversation = InferSchemaType<typeof conversationSchema>;
 export type BuyerMessage = InferSchemaType<typeof buyerMessageSchema>;

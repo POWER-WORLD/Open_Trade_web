@@ -65,21 +65,21 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     relatedProducts,
   } = useProductDetail(product, productsData, selectedVariants);
 
-  const shop = (shopsData ?? []).find((item) => item.id === product.shopId);
-  const effectivePrice = product.pricing.discountPrice > 0 ? product.pricing.discountPrice : product.pricing.price;
+  const shop = (shopsData ?? []).find((item) => item.shop_id === product.shop_id);
+  const effectivePrice = product.product_discount_price > 0 ? product.product_discount_price : product.product_price;
 
   const ensureAuthenticated = useCallback(() => {
     if (isAuthenticated()) {
       return true;
     }
 
-    const redirectPath = pathname || `/product/${product.id}`;
+    const redirectPath = pathname || `/product/${product.product_slug || product.product_id}`;
     setActionError("Please login to continue");
     setAuthNotice("Please login to continue");
     setRedirectAfterLogin(redirectPath);
     router.push(`/login?redirectAfterLogin=${encodeURIComponent(redirectPath)}`);
     return false;
-  }, [pathname, product.id, router]);
+  }, [pathname, product.product_id, product.product_slug, router]);
 
   const addToCart = useCallback(async () => {
     setActionError("");
@@ -92,12 +92,12 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     try {
       await buyerApi.addCartItem({
         item_type: "product",
-        item_id: product.id,
-        title: product.name,
+        item_id: product.product_id,
+        title: product.product_name,
         quantity: 1,
         unit_price: effectivePrice,
         currency: product.pricing.currency,
-        thumbnail: product.media.thumbnail,
+        thumbnail: product.product_images?.[0] || product.media.thumbnail,
       });
 
       setActionSuccess("Added to cart.");
@@ -107,7 +107,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       setActionError(message);
       return false;
     }
-  }, [effectivePrice, ensureAuthenticated, product.id, product.media.thumbnail, product.name, product.pricing.currency]);
+  }, [effectivePrice, ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media.thumbnail, product.pricing.currency]);
 
   const handleAddToCart = useCallback(() => {
     void addToCart();
@@ -116,39 +116,38 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   const handleBuyNow = useCallback(() => {
     if (!ensureAuthenticated()) return;
 
-    // Derive seller ID from product data — no hardcoding
-    const sellerId =
-      product.sellerId ||
-      shop?.sellerId ||
-      shop?.seller?.userId ||
-      shop?.seller?.user_id ||
-      product.shopId ||
-      "";
+    // Derive seller ID from product data
+    const sellerId = product.seller_id || shop?.seller_id || "";
 
     const params = new URLSearchParams({
       buyNow: "true",
-      productId: product.id,
-      title: product.name,
-      thumbnail: product.media.thumbnail,
+      productId: product.product_id,
+      product_id: product.product_id,
+      shopId: product.shop_id,
+      shop_id: product.shop_id,
+      title: product.product_name,
+      product_name: product.product_name,
+      thumbnail: product.product_images?.[0] || product.media.thumbnail,
       price: String(effectivePrice),
+      product_price: String(effectivePrice),
       currency: product.pricing.currency,
       sellerId,
+      seller_id: sellerId,
     });
 
     router.push(`/checkout?${params.toString()}`);
   }, [
     effectivePrice,
     ensureAuthenticated,
-    product.id,
     product.media.thumbnail,
-    product.name,
     product.pricing.currency,
-    product.sellerId,
-    product.shopId,
+    product.product_id,
+    product.product_images,
+    product.product_name,
+    product.seller_id,
+    product.shop_id,
     router,
-    shop?.sellerId,
-    shop?.seller?.userId,
-    shop?.seller?.user_id,
+    shop?.seller_id,
   ]);
 
   const handleWishlist = useCallback(() => {
@@ -163,9 +162,9 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       try {
         await buyerApi.addWishlistItem({
           item_type: "product",
-          item_id: product.id,
-          title: product.name,
-          thumbnail: product.media.thumbnail,
+          item_id: product.product_id,
+          title: product.product_name,
+          thumbnail: product.product_images?.[0] || product.media.thumbnail,
         });
 
         setActionSuccess("Added to wishlist.");
@@ -174,7 +173,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
         setActionError(message);
       }
     })();
-  }, [ensureAuthenticated, product.id, product.media.thumbnail, product.name]);
+  }, [ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media.thumbnail]);
 
   const handleContactSeller = useCallback(() => {
     setActionError("");
@@ -184,14 +183,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       return;
     }
 
-    const receiverId =
-      product.sellerId ||
-      product.sellerUserId ||
-      shop?.sellerId ||
-      shop?.seller?.userId ||
-      shop?.seller?.user_id ||
-      product.shopId ||
-      "";
+    const receiverId = product.seller_id || shop?.seller_id || "";
 
     if (!receiverId) {
       setActionError("Seller identity is unavailable for direct chat.");
@@ -200,28 +192,31 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
 
     const params = new URLSearchParams({
       receiverId,
+      receiver_id: receiverId,
       contextType: "product",
-      contextId: product.id,
-      contextTitle: product.name,
+      context_type: "product",
+      contextId: product.product_id,
+      context_id: product.product_id,
+      contextTitle: product.product_name,
+      context_title: product.product_name,
       contextSubtitle: `Price ${currentPriceLabel}`,
-      contextImage: product.media.thumbnail,
-      contextUrl: `/product/${product.id}`,
+      contextImage: product.product_images?.[0] || product.media.thumbnail,
+      contextUrl: `/product/${product.product_slug || product.product_id}`,
     });
 
     router.push(`/messages?${params.toString()}`);
   }, [
     currentPriceLabel,
     ensureAuthenticated,
-    product.id,
+    product.product_id,
+    product.product_slug,
+    product.product_images,
     product.media.thumbnail,
-    product.name,
-    product.sellerId,
-    product.sellerUserId,
-    product.shopId,
+    product.product_name,
+    product.seller_id,
+    product.shop_id,
     router,
-    shop?.seller?.userId,
-    shop?.seller?.user_id,
-    shop?.sellerId,
+    shop?.seller_id,
   ]);
 
   return (
@@ -241,12 +236,12 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           <div className="md:col-span-1 lg:col-span-2">
-            <ProductGallery images={galleryImages} productName={product.name} />
+            <ProductGallery images={galleryImages} productName={product.product_name} />
           </div>
 
           <div className="md:col-span-1 lg:col-span-1">
             <ProductInfo
-              productName={product.name}
+              productName={product.product_name}
               shortDescription={shortDescription}
               rating={product.rating}
               reviewsCount={product.reviewsCount}
@@ -308,13 +303,13 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
           </section>
         ) : null}
 
-        <ProductTabs description={product.description} specifications={specifications} features={features} />
+        <ProductTabs description={product.product_description} specifications={specifications} features={features} />
 
         <EntityReviewsSection
           entityType="product"
-          entityId={product.id}
-          shopId={product.shopId}
-          sellerId={product.sellerId ?? shop?.sellerId ?? ""}
+          entityId={product.product_id}
+          shopId={product.shop_id}
+          sellerId={product.seller_id ?? shop?.seller_id ?? ""}
         />
 
         <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4">
@@ -345,16 +340,16 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
             <div className="mt-3.5 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
               {relatedProducts.map((relatedProduct) => (
                 <button
-                  key={relatedProduct.id}
+                  key={relatedProduct.product_id}
                   type="button"
                   onClick={() => onSelectProduct?.(relatedProduct)}
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-slate-300"
                 >
                   <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                    <Image src={relatedProduct.media.thumbnail} alt={relatedProduct.name} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
+                    <Image src={relatedProduct.product_images?.[0] || relatedProduct.media.thumbnail} alt={relatedProduct.product_name} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
                   </div>
                   <div className="min-w-0">
-                    <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedProduct.name}</p>
+                    <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedProduct.product_name}</p>
                     <p className="text-xs text-slate-500">{relatedProduct.brand}</p>
                   </div>
                 </button>
@@ -379,7 +374,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
 }
 
 export function IndividualProductShell({ selectedProductId, productsData, shopsData, onBackToListing, onSelectProduct }: IndividualProductShellProps) {
-  const selectedProduct = (productsData ?? []).find((product) => product.id === selectedProductId) ?? null;
+  const selectedProduct = (productsData ?? []).find((product) => product.product_id === selectedProductId || product.id === selectedProductId) ?? null;
 
   if (!selectedProduct) {
     return (
@@ -401,7 +396,7 @@ export function IndividualProductShell({ selectedProductId, productsData, shopsD
 
   return (
     <ProductDetailContent
-      key={selectedProduct.id}
+      key={selectedProduct.product_id}
       product={selectedProduct}
       productsData={productsData}
       shopsData={shopsData}

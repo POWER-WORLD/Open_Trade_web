@@ -15,60 +15,9 @@ import { getProductById } from "@/lib/productData";
 import { buyerApi } from "@/services/api";
 import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
+import type { BuyerOrder, BuyerOrderItem, BuyerBooking } from "@/types/account";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type OrderAddress = {
-  full_name: string;
-  phone: string;
-  address_line_1?: string;
-  address_line: string;
-  city: string;
-  state: string;
-  address_pin_code?: string;
-  pincode: string;
-  country: string;
-};
-
-type OrderItemType = {
-  orderItemId: string;
-  productId: string;
-  quantity: number;
-  price: number;
-  totalPrice: number;
-  title?: string;
-  thumbnail?: string;
-  itemType: string;
-  currency?: string;
-};
-
-type Order = {
-  orderId: string;
-  sellerId: string;
-  totalAmount: number;
-  status: string;
-  paymentMethod: string;
-  paymentStatus: string;
-  deliveryStatus: string;
-  address: OrderAddress;
-  createdAt: string;
-  updatedAt: string;
-  items: OrderItemType[];
-};
-
-type Booking = {
-  bookingId: string;
-  providerId: string;
-  serviceId: string;
-  bookingDate: string;
-  timeSlot: string;
-  price: number;
-  status: string;
-  paymentStatus: string;
-  completionStatus: string;
-  notes?: string;
-  createdAt: string;
-};
-
 type ReviewTarget = {
   key: string;
   entityType: EntityType;
@@ -143,9 +92,9 @@ function formatDateTime(dateStr: string) {
 
 // ─── Order Status Timeline ────────────────────────────────────────────────────
 function OrderTimeline({ status }: { status: string }) {
-  const normalized = String(status || "").toLowerCase();
+  const order_status = String(status || "").toLowerCase();
 
-  if (normalized === "cancelled") {
+  if (order_status === "cancelled") {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3">
         <i className="fa-solid fa-ban text-rose-500 text-base" />
@@ -157,13 +106,13 @@ function OrderTimeline({ status }: { status: string }) {
     );
   }
 
-  if (normalized === "returned" || normalized === "refunded") {
+  if (order_status === "returned" || order_status === "refunded") {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-orange-50 border border-orange-200 px-4 py-3">
         <i className="fa-solid fa-rotate-left text-orange-500 text-base" />
         <div>
           <span className="text-xs font-bold text-orange-800">
-            Order {normalized === "refunded" ? "Refunded" : "Returned"}
+            Order {order_status === "refunded" ? "Refunded" : "Returned"}
           </span>
           <p className="text-[11px] text-orange-600">Return and refund processing complete for this order.</p>
         </div>
@@ -172,7 +121,7 @@ function OrderTimeline({ status }: { status: string }) {
   }
 
   const currentIdx = getMilestoneIndex(status);
-  const cfg = STATUS_CONFIG[normalized] ?? STATUS_CONFIG.pending;
+  const cfg = STATUS_CONFIG[order_status] ?? STATUS_CONFIG.pending;
 
   return (
     <div className="space-y-2.5">
@@ -235,20 +184,20 @@ function OrderCard({
   reviewedTargets,
   reviewBusyKey,
 }: {
-  order: Order;
+  order: BuyerOrder;
   onCancel: (id: string) => void;
-  onReviewShop: (order: Order) => void;
-  onReviewProduct: (order: Order, item: OrderItemType) => void;
-  resolveShopMeta: (order: Order) => { shopId: string; name: string; logo?: string; sellerId?: string } | null;
+  onReviewShop: (order: BuyerOrder) => void;
+  onReviewProduct: (order: BuyerOrder, item: BuyerOrderItem) => void;
+  resolveShopMeta: (order: BuyerOrder) => { shopId: string; name: string; logo?: string; sellerId?: string } | null;
   reviewedTargets: Record<string, boolean>;
   reviewBusyKey: string | null;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const statusCfg = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.pending;
-  const currency = order.items[0]?.currency ?? "USD";
-  const canCancel = ["pending", "confirmed"].includes(order.status);
-  const canReviewOrder = order.status === "delivered" || order.deliveryStatus === "delivered";
+  const statusCfg = STATUS_CONFIG[order.order_status] ?? STATUS_CONFIG.pending;
+  const currency = order.order_items[0]?.order_item_currency ?? "USD";
+  const canCancel = ["pending", "confirmed"].includes(order.order_status);
+  const canReviewOrder = order.order_status === "delivered" || order.order_shipping_status === "delivered";
   const shopMeta = resolveShopMeta(order);
   const shopKey = shopMeta ? buildReviewKey("shop", shopMeta.shopId) : "";
   const shopReviewed = Boolean(shopKey && reviewedTargets[shopKey]);
@@ -257,8 +206,8 @@ function OrderCard({
     if (!window.confirm("Are you sure you want to cancel this order?")) return;
     setCancelling(true);
     try {
-      await buyerApi.cancelOrder(order.orderId);
-      onCancel(order.orderId);
+      await buyerApi.cancelOrder(order.order_id);
+      onCancel(order.order_id);
     } catch {
       alert("Failed to cancel order. Please try again.");
     } finally {
@@ -272,7 +221,7 @@ function OrderCard({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Order #{order.orderId.slice(0, 8).toUpperCase()}
+            Order #{order.order_id.slice(0, 8).toUpperCase()}
           </span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusCfg.bg} ${statusCfg.color}`}
@@ -282,23 +231,23 @@ function OrderCard({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500">{formatDateTime(order.createdAt)}</span>
+          <span className="text-xs text-slate-500">{formatDateTime(order.order_created_at)}</span>
         </div>
       </div>
 
       <div className="p-5">
         {/* Status Timeline */}
         <div className="mb-4">
-          <OrderTimeline status={order.status} />
+          <OrderTimeline status={order.order_status} />
         </div>
 
         {/* Items preview */}
         <div className="flex flex-wrap items-center gap-3">
-          {order.items.slice(0, 3).map((item) => (
-            <div key={item.orderItemId} className="flex items-center gap-2">
-              {item.thumbnail ? (
+          {order.order_items.slice(0, 3).map((item) => (
+            <div key={item.order_item_id} className="flex items-center gap-2">
+              {item.order_item_thumbnail ? (
                 <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 flex-shrink-0">
-                  <Image src={item.thumbnail} alt={item.title ?? "Item"} fill className="object-cover" sizes="40px" unoptimized />
+                  <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Item"} fill className="object-cover" sizes="40px" unoptimized />
                 </div>
               ) : (
                 <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
@@ -306,14 +255,14 @@ function OrderCard({
                 </div>
               )}
               <div className="max-w-[120px]">
-                <p className="line-clamp-1 text-xs font-semibold text-slate-800">{item.title ?? item.productId}</p>
-                <p className="text-[10px] text-slate-500">Qty: {item.quantity}</p>
+                <p className="line-clamp-1 text-xs font-semibold text-slate-800">{item.order_item_name ?? item.product_id}</p>
+                <p className="text-[10px] text-slate-500">Qty: {item.order_item_quantity}</p>
               </div>
             </div>
           ))}
-          {order.items.length > 3 && (
+          {order.order_items.length > 3 && (
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-              +{order.items.length - 3} more
+              +{order.order_items.length - 3} more
             </span>
           )}
         </div>
@@ -323,14 +272,14 @@ function OrderCard({
           <div className="space-y-0.5">
             <p className="text-xs text-slate-500">
               <i className="fa-solid fa-credit-card mr-1.5 text-slate-400" />
-              {PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}
+              {PAYMENT_METHOD_LABELS[order.order_payment_method] ?? order.order_payment_method}
               {" · "}
-              <span className={order.paymentStatus === "paid" ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
-                {order.paymentStatus === "paid" ? "Paid" : "Payment Pending"}
+              <span className={order.order_payment_status === "paid" ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
+                {order.order_payment_status === "paid" ? "Paid" : "Payment Pending"}
               </span>
             </p>
             <p className="text-base font-bold text-slate-900">
-              {currency} {order.totalAmount.toFixed(2)}
+              {currency} {order.order_total_amount.toFixed(2)}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -372,11 +321,11 @@ function OrderCard({
             <div>
               <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Items Ordered</p>
               <div className="space-y-2">
-                {order.items.map((item) => (
-                  <div key={item.orderItemId} className="flex items-center gap-3 rounded-lg bg-white p-2.5 border border-slate-200">
-                    {item.thumbnail ? (
+                {order.order_items.map((item) => (
+                  <div key={item.order_item_id} className="flex items-center gap-3 rounded-lg bg-white p-2.5 border border-slate-200">
+                    {item.order_item_thumbnail ? (
                       <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 flex-shrink-0">
-                        <Image src={item.thumbnail} alt={item.title ?? "Item"} fill className="object-cover" sizes="48px" unoptimized />
+                        <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Item"} fill className="object-cover" sizes="48px" unoptimized />
                       </div>
                     ) : (
                       <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
@@ -384,13 +333,13 @@ function OrderCard({
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-slate-800 line-clamp-1">{item.title ?? item.productId}</p>
+                      <p className="text-sm font-semibold text-slate-800 line-clamp-1">{item.order_item_name ?? item.product_id}</p>
                       <p className="text-xs text-slate-500">
-                        Qty {item.quantity} × {item.currency ?? currency} {item.price.toFixed(2)}
+                        Qty {item.order_item_quantity} × {item.order_item_currency ?? currency} {item.order_item_price.toFixed(2)}
                       </p>
                     </div>
                     <p className="flex-shrink-0 text-sm font-bold text-slate-900">
-                      {item.currency ?? currency} {item.totalPrice.toFixed(2)}
+                      {item.order_item_currency ?? currency} {item.order_item_total_amount.toFixed(2)}
                     </p>
                   </div>
                 ))}
@@ -402,15 +351,16 @@ function OrderCard({
               <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">Delivery Address</p>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-sm font-semibold text-slate-800">
-                  {order.address?.full_name || (order.address as any)?.fullName || "Customer"} · {order.address?.phone || "Phone not provided"}
+                  {order.order_shipping_address?.address_recipient_name || "Customer"} · {order.order_shipping_address?.address_phone_number || "Phone not provided"}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {[
-                    order.address?.address_line_1 || order.address?.address_line || (order.address as any)?.addressLine,
-                    order.address?.city,
-                    order.address?.state,
-                    (order.address?.address_pin_code || order.address?.pincode) ? `PIN: ${order.address?.address_pin_code || order.address?.pincode}` : "",
-                    order.address?.country,
+                    order.order_shipping_address?.address_line_1,
+                    order.order_shipping_address?.address_line_2,
+                    order.order_shipping_address?.address_city,
+                    order.order_shipping_address?.address_state,
+                    order.order_shipping_address?.address_pin_code ? `PIN: ${order.order_shipping_address.address_pin_code}` : "",
+                    order.order_shipping_address?.address_country,
                   ]
                     .filter(Boolean)
                     .join(", ")}
@@ -422,49 +372,36 @@ function OrderCard({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Order ID</p>
-                <p className="mt-0.5 text-xs font-mono font-semibold text-slate-700 break-all">{order.orderId}</p>
+                <p className="mt-0.5 text-xs font-mono font-semibold text-slate-700 break-all">{order.order_id}</p>
               </div>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Placed On</p>
-                <p className="mt-0.5 text-xs font-semibold text-slate-700">{formatDate(order.createdAt)}</p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-700">{formatDate(order.order_created_at)}</p>
               </div>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Delivery Status</p>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   <span
                     className={`inline-block h-2 w-2 rounded-full ${
-                      order.deliveryStatus === "delivered"
+                      order.order_shipping_status === "delivered"
                         ? "bg-emerald-500"
-                        : order.deliveryStatus === "failed"
+                        : order.order_shipping_status === "failed"
                         ? "bg-rose-500"
                         : "bg-blue-500 animate-pulse"
                     }`}
                   />
                   <p className="text-xs font-semibold text-slate-800 capitalize">
-                    {order.deliveryStatus ? order.deliveryStatus.replace(/_/g, " ") : "In Processing"}
+                    {order.order_shipping_status ? order.order_shipping_status.replace(/_/g, " ") : "In Processing"}
                   </p>
                 </div>
               </div>
             </div>
 
             {/* Review prompt */}
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Rate your experience</p>
-                  <p className="text-xs text-slate-600">
-                    {canReviewOrder
-                      ? "Share feedback on the shop and items from this order."
-                      : "Reviews unlock once delivery is complete."}
-                  </p>
-                </div>
-                <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${canReviewOrder ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-500"}`}>
-                  {canReviewOrder ? "Delivered" : "Locked"}
-                </span>
-              </div>
-
-              <div className="mt-3 grid gap-2 md:grid-cols-2">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-100 bg-white p-3">
+            <div>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Reviews &amp; Ratings</p>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
                   <div className="flex min-w-0 items-center gap-3">
                     {shopMeta?.logo ? (
                       <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
@@ -476,26 +413,24 @@ function OrderCard({
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="text-[10px] uppercase tracking-wide text-amber-700">Shop</p>
-                      <p className="line-clamp-1 text-sm font-semibold text-slate-900">{shopMeta?.name ?? "Shop"}</p>
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Shop</p>
+                      <p className="line-clamp-1 text-sm font-semibold text-slate-900">{shopMeta?.name ?? "Order Shop"}</p>
                       <p className="text-[11px] text-slate-500">Rate the overall store experience</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onReviewShop(order)}
-                    disabled={!canReviewOrder || !shopMeta?.shopId || shopReviewed || reviewBusyKey === shopKey}
+                    disabled={!canReviewOrder || !shopMeta || shopReviewed}
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                      !canReviewOrder || !shopMeta?.shopId
+                      !canReviewOrder || !shopMeta
                         ? "border-slate-200 bg-slate-100 text-slate-400"
                         : shopReviewed
                         ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-amber-200 bg-amber-100 text-amber-800 hover:bg-amber-200"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                     }`}
                   >
-                    {reviewBusyKey === shopKey ? (
-                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
-                    ) : shopReviewed ? (
+                    {shopReviewed ? (
                       <i className="fa-solid fa-circle-check text-[10px]" />
                     ) : (
                       <i className="fa-regular fa-star text-[10px]" />
@@ -504,17 +439,17 @@ function OrderCard({
                   </button>
                 </div>
 
-                {order.items.map((item) => {
-                  const productKey = buildReviewKey("product", item.productId);
+                {order.order_items.map((item) => {
+                  const productKey = buildReviewKey("product", item.product_id);
                   const productReviewed = Boolean(reviewedTargets[productKey]);
                   const productBusy = reviewBusyKey === productKey;
 
                   return (
-                    <div key={`review-${item.orderItemId}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                    <div key={`review-${item.order_item_id}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        {item.thumbnail ? (
+                        {item.order_item_thumbnail ? (
                           <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                            <Image src={item.thumbnail} alt={item.title ?? "Product"} fill className="object-cover" sizes="40px" unoptimized />
+                            <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Product"} fill className="object-cover" sizes="40px" unoptimized />
                           </div>
                         ) : (
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
@@ -523,7 +458,7 @@ function OrderCard({
                         )}
                         <div className="min-w-0">
                           <p className="text-[10px] uppercase tracking-wide text-slate-500">Product</p>
-                          <p className="line-clamp-1 text-sm font-semibold text-slate-900">{item.title ?? item.productId}</p>
+                          <p className="line-clamp-1 text-sm font-semibold text-slate-900">{item.order_item_name ?? item.product_id}</p>
                           <p className="text-[11px] text-slate-500">Share product feedback</p>
                         </div>
                       </div>
@@ -571,8 +506,7 @@ const BOOKING_STATUS_CONFIG: Record<string, { label: string; color: string; bg: 
 
 const BOOKING_STEPS = ["pending", "confirmed", "in_progress", "completed"];
 
-// Parse structured notes stored as "Package: X | Type: Y | Location: Z | Contact: N | Notes: ..."
-function parseBookingNotes(notes?: string): Record<string, string> {
+function parseBookingNotes(notes?: string | null): Record<string, string> {
   if (!notes) return {};
   const result: Record<string, string> = {};
   const parts = notes.split(" | ");
@@ -588,7 +522,7 @@ function parseBookingNotes(notes?: string): Record<string, string> {
 }
 
 // ─── Booking Card ─────────────────────────────────────────────────────────────
-function BookingCard({ booking }: { booking: Booking }) {
+function BookingCard({ booking }: { booking: BuyerBooking }) {
   const [expanded, setExpanded] = useState(false);
   const cfg = BOOKING_STATUS_CONFIG[booking.status] ?? BOOKING_STATUS_CONFIG.pending;
   const parsedNotes = parseBookingNotes(booking.notes);
@@ -605,7 +539,7 @@ function BookingCard({ booking }: { booking: Booking }) {
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Booking #{booking.bookingId.slice(0, 8).toUpperCase()}
+              Booking #{booking.booking_id.slice(0, 8).toUpperCase()}
             </p>
             {parsedNotes["Package"] && (
               <p className="text-[11px] font-semibold text-slate-600">{parsedNotes["Package"]}</p>
@@ -616,7 +550,7 @@ function BookingCard({ booking }: { booking: Booking }) {
             {cfg.label}
           </span>
         </div>
-        <span className="text-xs text-slate-500">{formatDateTime(booking.createdAt)}</span>
+        <span className="text-xs text-slate-500">{formatDateTime(booking.booking_created_at)}</span>
       </div>
 
       <div className="p-5">
@@ -651,52 +585,28 @@ function BookingCard({ booking }: { booking: Booking }) {
             })}
           </div>
         )}
-        {isCancelled && (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
-            <i className="fa-solid fa-ban text-rose-500" />
-            <span className="text-xs font-semibold text-rose-700">This booking has been cancelled</span>
-          </div>
-        )}
 
-        {/* ── Key Info Grid ── */}
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <i className="fa-regular fa-calendar text-sm text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-slate-400">Booking Date</p>
-              <p className="text-sm font-bold text-slate-900">{formatDate(booking.bookingDate)}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <i className="fa-regular fa-clock text-sm text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-slate-400">Time Slot</p>
-              <p className="text-sm font-bold text-slate-900">{booking.timeSlot}</p>
+        {/* ── Service Info & Details ── */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-slate-900">{booking.service_name || `Service #${booking.service_id.slice(0, 8)}`}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1">
+                <i className="fa-solid fa-calendar text-slate-400" />
+                {booking.booking_date ? formatDate(booking.booking_date) : "Date not set"}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <i className="fa-solid fa-clock text-slate-400" />
+                {booking.time_slot}
+              </span>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <i className="fa-solid fa-indian-rupee-sign text-sm text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-slate-400">Amount</p>
-              <div className="flex items-center gap-1.5">
-                <p className="text-sm font-bold text-slate-900">{Number(booking.price).toFixed(2)}</p>
-                <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${booking.paymentStatus === "paid" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                  {booking.paymentStatus === "paid" ? "Paid" : "Pending"}
-                </span>
-              </div>
-            </div>
-          </div>
+          <p className="text-base font-bold text-slate-900">₹{booking.price.toFixed(2)}</p>
         </div>
 
-        {/* ── Footer row ── */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-          <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+        {/* ── Notes summary row ── */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-3">
             {parsedNotes["Type"] && (
               <span className="inline-flex items-center gap-1">
                 <i className={`${parsedNotes["Type"] === "online" ? "fa-solid fa-video" : parsedNotes["Type"] === "on_site" ? "fa-solid fa-house" : "fa-solid fa-store"} text-slate-400`} />
@@ -711,7 +621,7 @@ function BookingCard({ booking }: { booking: Booking }) {
             )}
             <span className="inline-flex items-center gap-1">
               <i className="fa-solid fa-rotate text-slate-400" />
-              <span className="capitalize">{booking.completionStatus}</span>
+              <span className="capitalize">{booking.completion_status}</span>
             </span>
           </div>
           <button
@@ -727,7 +637,6 @@ function BookingCard({ booking }: { booking: Booking }) {
         {/* ── Expanded Details ── */}
         {expanded && (
           <div className="mt-4 space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
-            {/* Contact info & notes from parsedNotes */}
             {Object.keys(parsedNotes).length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {parsedNotes["Contact"] && (
@@ -750,22 +659,20 @@ function BookingCard({ booking }: { booking: Booking }) {
                 )}
               </div>
             )}
-            {/* Raw notes fallback if not structured */}
             {Object.keys(parsedNotes).length === 0 && booking.notes && (
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Notes</p>
                 <p className="mt-0.5 text-xs text-slate-700">{booking.notes}</p>
               </div>
             )}
-            {/* Booking meta */}
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Booking ID</p>
-                <p className="mt-0.5 text-xs font-mono font-semibold text-slate-700 break-all">{booking.bookingId}</p>
+                <p className="mt-0.5 text-xs font-mono font-semibold text-slate-700 break-all">{booking.booking_id}</p>
               </div>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Booked On</p>
-                <p className="mt-0.5 text-xs font-semibold text-slate-700">{formatDate(booking.createdAt)}</p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-700">{formatDate(booking.booking_created_at)}</p>
               </div>
             </div>
           </div>
@@ -792,14 +699,14 @@ export default function OrdersPage() {
     }
   }, [tabParam]);
 
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [orders, setOrders] = useState<BuyerOrder[]>([]);
+  const [bookings, setBookings] = useState<BuyerBooking[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [successMsg, setSuccessMsg] = useState(justPlaced ? "🎉 Your order has been placed successfully!" : "");
+  const [successMsg] = useState(justPlaced ? "🎉 Your order has been placed successfully!" : "");
   const [reviewNotice, setReviewNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [shopLookup, setShopLookup] = useState<Record<string, ShopData>>({});
   const [reviewState, setReviewState] = useState<{
@@ -855,11 +762,9 @@ export default function OrdersPage() {
 
         const lookup: Record<string, ShopData> = {};
         shops.forEach((shop) => {
-          lookup[shop.id] = shop;
+          lookup[shop.shop_id || shop.id] = shop;
+          if (shop.seller_id) lookup[shop.seller_id] = shop;
           if (shop.sellerId) lookup[shop.sellerId] = shop;
-          if (shop.sellerUserId) lookup[shop.sellerUserId] = shop;
-          if (shop.seller?.userId) lookup[shop.seller.userId] = shop;
-          if (shop.seller?.user_id) lookup[shop.seller.user_id] = shop;
         });
 
         setShopLookup(lookup);
@@ -875,24 +780,24 @@ export default function OrdersPage() {
   }, [orders.length]);
 
   const handleCancelled = useCallback((orderId: string) => {
-    setOrders((prev) => prev.map((o) => (o.orderId === orderId ? { ...o, status: "cancelled" } : o)));
+    setOrders((prev) => prev.map((o) => (o.order_id === orderId ? { ...o, order_status: "cancelled" } : o)));
   }, []);
 
   const resolveShopMeta = useCallback(
-    (order: Order) => {
-      const sellerKey = order.sellerId;
-      if (!sellerKey) return null;
-      const shop = shopLookup[sellerKey];
+    (order: BuyerOrder) => {
+      const sellerKey = order.seller_id;
+      const shopKey = order.shop_id;
+      const shop = (shopKey && shopLookup[shopKey]) || (sellerKey && shopLookup[sellerKey]);
 
       if (!shop) {
         return null;
       }
 
       return {
-        shopId: shop.id,
-        name: shop.name,
-        logo: shop.media.logoImage,
-        sellerId: shop.sellerId ?? shop.sellerUserId ?? order.sellerId,
+        shopId: shop.shop_id || shop.id,
+        name: shop.shop_name || shop.name,
+        logo: shop.shop_logo_url || shop.media?.logoImage,
+        sellerId: shop.seller_id || shop.sellerId || order.seller_id,
       };
     },
     [shopLookup],
@@ -920,9 +825,9 @@ export default function OrdersPage() {
       const result = await checkReviewEligibility(target.entityType, target.entityId);
       const data = result?.data || result;
       const eligibility: ReviewEligibility = {
-        canReview: data?.canReview ?? true,
-        existingReviewId: data?.existingReviewId || null,
-        eligibilityReason: data?.eligibilityReason || "",
+        canReview: data?.can_review ?? true,
+        existingReviewId: data?.existing_review_id || null,
+        eligibilityReason: data?.eligibility_reason || "",
       };
 
       setReviewState((prev) => ({ ...prev, loading: false, eligibility }));
@@ -940,7 +845,7 @@ export default function OrdersPage() {
   }, []);
 
   const handleReviewShop = useCallback(
-    async (order: Order) => {
+    async (order: BuyerOrder) => {
       const shopMeta = resolveShopMeta(order);
 
       if (!shopMeta) {
@@ -954,7 +859,7 @@ export default function OrdersPage() {
         entityId: shopMeta.shopId,
         shopId: shopMeta.shopId,
         sellerId: shopMeta.sellerId,
-        orderId: order.orderId,
+        orderId: order.order_id,
         label: shopMeta.name,
         subtitle: "Shop review",
         thumbnail: shopMeta.logo,
@@ -964,8 +869,8 @@ export default function OrdersPage() {
   );
 
   const handleReviewProduct = useCallback(
-    async (order: Order, item: OrderItemType) => {
-      const product = await loadProductById(item.productId);
+    async (order: BuyerOrder, item: BuyerOrderItem) => {
+      const product = await loadProductById(item.product_id);
 
       if (!product) {
         setReviewNotice({ type: "error", message: "Product details are unavailable for this order item." });
@@ -973,25 +878,25 @@ export default function OrdersPage() {
       }
 
       await openReviewTarget({
-        key: buildReviewKey("product", product.id),
+        key: buildReviewKey("product", product.product_id || product.id),
         entityType: "product",
-        entityId: product.id,
-        shopId: product.shopId,
-        sellerId: product.sellerId ?? product.sellerUserId ?? order.sellerId,
-        orderId: order.orderId,
-        label: product.name,
-        subtitle: item.title ?? product.name,
-        thumbnail: product.media.thumbnail ?? item.thumbnail,
+        entityId: product.product_id || product.id,
+        shopId: product.shop_id || product.shopId,
+        sellerId: product.seller_id || product.sellerId || order.seller_id,
+        orderId: order.order_id,
+        label: product.product_name || product.name,
+        subtitle: item.order_item_name ?? (product.product_name || product.name),
+        thumbnail: product.media?.thumbnail ?? item.order_item_thumbnail ?? undefined,
       });
     },
     [loadProductById, openReviewTarget],
   );
 
   const handleSubmitReview = async (data: {
-    rating: number;
-    title: string;
-    reviewText: string;
-    mediaUrls: string[];
+    review_rating: number;
+    review_title: string;
+    review_description: string;
+    review_images: string[];
   }) => {
     if (!reviewState.target) {
       throw new Error("Review target is unavailable.");
@@ -999,15 +904,15 @@ export default function OrdersPage() {
 
     try {
       await createReview({
-        entityType: reviewState.target.entityType,
-        entityId: reviewState.target.entityId,
-        shopId: reviewState.target.shopId,
-        sellerId: reviewState.target.sellerId,
-        orderId: reviewState.target.orderId,
-        rating: data.rating,
-        title: data.title,
-        reviewText: data.reviewText,
-        mediaUrls: data.mediaUrls,
+        review_entity_type: reviewState.target.entityType,
+        review_entity_id: reviewState.target.entityId,
+        shop_id: reviewState.target.shopId,
+        seller_id: reviewState.target.sellerId,
+        order_id: reviewState.target.orderId,
+        review_rating: data.review_rating,
+        review_title: data.review_title,
+        review_description: data.review_description,
+        review_images: data.review_images,
       });
 
       setReviewedTargets((prev) => ({ ...prev, [reviewState.target!.key]: true }));
@@ -1022,7 +927,7 @@ export default function OrdersPage() {
   const reviewBusyKey = reviewState.loading ? reviewState.target?.key ?? null : null;
 
   const filteredOrders = orders.filter((o) => {
-    const s = String(o.status || "").toLowerCase();
+    const s = String(o.order_status || "").toLowerCase();
     const matchesStatus =
       statusFilter === "all" ||
       (statusFilter === "active" && ["pending", "confirmed", "processing", "packed"].includes(s)) ||
@@ -1032,16 +937,16 @@ export default function OrdersPage() {
 
     const matchesSearch =
       !searchQuery ||
-      o.orderId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.items.some((i) => (i.title ?? i.productId).toLowerCase().includes(searchQuery.toLowerCase()));
+      o.order_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.order_items.some((i) => (i.order_item_name ?? i.product_id).toLowerCase().includes(searchQuery.toLowerCase()));
 
     return matchesStatus && matchesSearch;
   });
 
-  const activeCount = orders.filter((o) => ["pending", "confirmed", "processing", "packed"].includes(String(o.status || "").toLowerCase())).length;
-  const inTransitCount = orders.filter((o) => ["pickup_requested", "shipped", "out_for_delivery"].includes(String(o.status || "").toLowerCase())).length;
-  const deliveredCount = orders.filter((o) => String(o.status || "").toLowerCase() === "delivered").length;
-  const cancelledCount = orders.filter((o) => ["cancelled", "returned", "refunded"].includes(String(o.status || "").toLowerCase())).length;
+  const activeCount = orders.filter((o) => ["pending", "confirmed", "processing", "packed"].includes(String(o.order_status || "").toLowerCase())).length;
+  const inTransitCount = orders.filter((o) => ["pickup_requested", "shipped", "out_for_delivery"].includes(String(o.order_status || "").toLowerCase())).length;
+  const deliveredCount = orders.filter((o) => String(o.order_status || "").toLowerCase() === "delivered").length;
+  const cancelledCount = orders.filter((o) => ["cancelled", "returned", "refunded"].includes(String(o.order_status || "").toLowerCase())).length;
 
   const STATUS_FILTER_OPTS: { value: StatusFilter; label: string; count: number }[] = [
     { value: "all", label: "All Orders", count: orders.length },
@@ -1184,7 +1089,7 @@ export default function OrdersPage() {
               <div className="space-y-4">
                 {filteredOrders.map((order) => (
                   <OrderCard
-                    key={order.orderId}
+                    key={order.order_id}
                     order={order}
                     onCancel={handleCancelled}
                     onReviewShop={handleReviewShop}
@@ -1241,7 +1146,7 @@ export default function OrdersPage() {
               </div>
             ) : bookings.length > 0 ? (
               bookings.map((booking) => (
-                <BookingCard key={booking.bookingId} booking={booking} />
+                <BookingCard key={booking.booking_id} booking={booking} />
               ))
             ) : (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">

@@ -31,20 +31,20 @@ export default async function HomePage() {
       ) : (
         shops.slice(0, 8).map((shop, idx) => (
           <ShopCard
-            key={shop.id}
-            shopId={shop.id}
-            slug={shop.slug}
-            bannerImage={shop.media.bannerImage}
-            logoImage={shop.media.logoImage}
+            key={shop.shop_id}
+            shop_id={shop.shop_id}
+            shop_name={shop.shop_name}
+            shop_slug={shop.shop_slug}
+            shop_banner_url={shop.shop_banner_url}
+            shop_logo_url={shop.shop_logo_url}
+            shop_description={shop.shop_description}
+            seller_id={shop.seller_id}
+            shop_status={shop.shop_status}
             logoBg={logoBgPalette[idx % logoBgPalette.length]}
-            logoText={shop.name.slice(0, 2).toUpperCase()}
-            name={shop.name}
-            description={shop.description}
-            tagline={shop.tagline}
-            status={shop.status}
+            logoText={shop.shop_name.slice(0, 2).toUpperCase()}
             rating={shop.rating}
             reviewsCount={shop.reviewsCount}
-            productsCount={shop.stats.productsCount}
+            productsCount={shop.stats?.productsCount ?? 0}
             followersCount={shop.followersCount}
             tags={shop.tags}
             isVerified={shop.isVerified}

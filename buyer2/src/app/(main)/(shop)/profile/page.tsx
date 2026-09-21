@@ -111,7 +111,7 @@ export default function ProfilePage() {
                     <div className="h-16 w-16 rounded-full bg-slate-200 animate-pulse" />
                   ) : (
                     <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white">
-                      {getInitials(profile?.full_name ?? "")}
+                      {getInitials(profile?.buyer_full_name ?? "")}
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
@@ -123,8 +123,8 @@ export default function ProfilePage() {
                       </div>
                     ) : (
                       <>
-                        <h2 className="mt-1 text-2xl font-bold text-slate-900">{profile?.full_name}</h2>
-                        <p className="mt-1 text-sm text-slate-600">{profile?.email}</p>
+                        <h2 className="mt-1 text-2xl font-bold text-slate-900">{profile?.buyer_full_name}</h2>
+                        <p className="mt-1 text-sm text-slate-600">{profile?.buyer_email}</p>
                       </>
                     )}
                   </div>
@@ -140,15 +140,15 @@ export default function ProfilePage() {
               </div>
 
               <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-                <ProfileField label="Full Name" value={profile?.full_name ?? ""} isLoading={isLoading} />
-                <ProfileField label="Email" value={profile?.email ?? ""} isLoading={isLoading} />
-                <ProfileField label="Phone" value={profile?.phone ?? ""} isLoading={isLoading} />
+                <ProfileField label="Full Name" value={profile?.buyer_full_name ?? ""} isLoading={isLoading} />
+                <ProfileField label="Email" value={profile?.buyer_email ?? ""} isLoading={isLoading} />
+                <ProfileField label="Phone" value={profile?.buyer_phone_number ?? ""} isLoading={isLoading} />
                 <ProfileField label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
                 <ProfileField label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
-                <ProfileField label="Email Verified" value={profile?.email_verified ? "Yes" : "No"} isLoading={isLoading} />
-                <ProfileField label="Phone Verified" value={profile?.phone_verified ? "Yes" : "No"} isLoading={isLoading} />
-                <ProfileField label="Created On" value={profile ? formatDate(profile.created_at) : ""} isLoading={isLoading} />
-                <ProfileField label="Last Updated" value={profile ? formatDate(profile.updated_at) : ""} isLoading={isLoading} />
+                <ProfileField label="Email Verified" value={profile?.buyer_email_verified ? "Yes" : "No"} isLoading={isLoading} />
+                <ProfileField label="Phone Verified" value={profile?.buyer_phone_verified ? "Yes" : "No"} isLoading={isLoading} />
+                <ProfileField label="Created On" value={profile ? formatDate(profile.buyer_created_at) : ""} isLoading={isLoading} />
+                <ProfileField label="Last Updated" value={profile ? formatDate(profile.buyer_updated_at) : ""} isLoading={isLoading} />
               </dl>
             </article>
 
@@ -156,7 +156,7 @@ export default function ProfilePage() {
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Basic Stats</h3>
                 <div className="mt-4 grid gap-3">
-                  <StatCard label="Account Age" value={profile ? `${getAccountAge(profile.created_at)} days` : ""} isLoading={isLoading} />
+                  <StatCard label="Account Age" value={profile ? `${getAccountAge(profile.buyer_created_at)} days` : ""} isLoading={isLoading} />
                   <StatCard label="Profile Completion" value={profile ? `${getCompletionScore(profile)}%` : ""} isLoading={isLoading} />
                   <StatCard label="Total Orders" value={String(activity.total_orders)} isLoading={isLoading} />
                 </div>
@@ -181,16 +181,16 @@ export default function ProfilePage() {
                       <span className="font-semibold text-slate-900">{activity.cart_items}</span>
                     </li>
                     <li className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <span>Wishlist Items</span>
+                      <span>Watchlist Items</span>
                       <span className="font-semibold text-slate-900">{activity.wishlist_items}</span>
                     </li>
                     <li className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <span>Orders Placed</span>
+                      <span>Completed Orders</span>
                       <span className="font-semibold text-slate-900">{activity.total_orders}</span>
                     </li>
                   </ul>
                 ) : (
-                  <p className="mt-3 text-sm text-slate-600">Activity data is currently unavailable.</p>
+                  <p className="mt-3 text-sm text-slate-500">Activity details unavailable.</p>
                 )}
               </article>
             </aside>
@@ -208,15 +208,20 @@ type ProfileFieldProps = {
 };
 
 function ProfileField({ label, value, isLoading = false }: ProfileFieldProps) {
+  if (isLoading) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+        <dd className="mt-1 h-5 w-2/3 rounded bg-slate-200 animate-pulse" />
+      </div>
+    );
+  }
+
   return (
-    <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-      <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
-      {isLoading ? (
-        <dd className="mt-2 h-4 w-3/4 rounded bg-slate-200 animate-pulse" />
-      ) : (
-        <dd className="mt-1 text-sm font-semibold text-slate-900">{value}</dd>
-      )}
-    </article>
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="mt-1 text-sm font-semibold text-slate-900 break-all">{value || "-"}</dd>
+    </div>
   );
 }
 
@@ -227,14 +232,19 @@ type StatCardProps = {
 };
 
 function StatCard({ label, value, isLoading = false }: StatCardProps) {
+  if (isLoading) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <p className="text-xs text-slate-500">{label}</p>
+        <div className="mt-1 h-7 w-16 rounded bg-slate-200 animate-pulse" />
+      </div>
+    );
+  }
+
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-      <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-      {isLoading ? (
-        <p className="mt-2 h-5 w-1/3 rounded bg-slate-200 animate-pulse" />
-      ) : (
-        <p className="mt-1 text-lg font-bold text-slate-900">{value}</p>
-      )}
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
     </div>
   );
 }
@@ -281,11 +291,11 @@ function getAccountAge(createdAt: string): number {
 
 function getCompletionScore(profile: BuyerProfile): number {
   const checks = [
-    Boolean(profile.full_name.trim()),
-    Boolean(profile.email.trim()),
-    Boolean(profile.phone.trim()),
-    profile.email_verified,
-    profile.phone_verified,
+    Boolean(profile.buyer_full_name.trim()),
+    Boolean(profile.buyer_email.trim()),
+    Boolean(profile.buyer_phone_number.trim()),
+    profile.buyer_email_verified,
+    profile.buyer_phone_verified,
   ];
 
   const completed = checks.filter(Boolean).length;

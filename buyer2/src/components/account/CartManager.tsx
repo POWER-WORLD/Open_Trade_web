@@ -10,13 +10,13 @@ type CartManagerProps = {
 };
 
 export function CartManager({ items, isBusy = false, onUpdateQuantity, onRemove }: CartManagerProps) {
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  const totalItems = items.reduce((sum, item) => sum + item.order_item_quantity, 0);
   const totalAmount = items.reduce((sum, item) => {
-    if (item.unit_price === null || item.unit_price === undefined) {
+    if (item.order_item_price === null || item.order_item_price === undefined) {
       return sum;
     }
 
-    return sum + item.unit_price * item.quantity;
+    return sum + item.order_item_price * item.order_item_quantity;
   }, 0);
 
   if (items.length === 0) {
@@ -30,27 +30,27 @@ export function CartManager({ items, isBusy = false, onUpdateQuantity, onRemove 
           <article key={item.item_id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                <p className="text-sm font-semibold text-slate-900">{item.order_item_name}</p>
                 <p className="text-xs text-slate-500">{item.item_type}</p>
                 <p className="mt-1 text-xs text-slate-600">
-                  {item.currency ?? "USD"} {item.unit_price?.toFixed(2) ?? "0.00"} each
+                  {item.order_item_currency ?? "USD"} {item.order_item_price?.toFixed(2) ?? "0.00"} each
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={isBusy || item.quantity <= 1}
-                  onClick={() => void onUpdateQuantity(item.item_id, Math.max(1, item.quantity - 1))}
+                  disabled={isBusy || item.order_item_quantity <= 1}
+                  onClick={() => void onUpdateQuantity(item.item_id, Math.max(1, item.order_item_quantity - 1))}
                   className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   -
                 </button>
-                <span className="min-w-8 text-center text-sm font-semibold text-slate-900">{item.quantity}</span>
+                <span className="min-w-8 text-center text-sm font-semibold text-slate-900">{item.order_item_quantity}</span>
                 <button
                   type="button"
                   disabled={isBusy}
-                  onClick={() => void onUpdateQuantity(item.item_id, Math.min(99, item.quantity + 1))}
+                  onClick={() => void onUpdateQuantity(item.item_id, Math.min(99, item.order_item_quantity + 1))}
                   className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   +

@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-
 import { ReviewCard } from "./ReviewCard";
 import type { ReviewData } from "@/features/reviews/api/reviewApi";
 
@@ -103,7 +101,7 @@ export function ReviewsList({
           <div className="rv-list-items">
             {reviews.map((review) => {
               const reviewId = review.review_id || review._id || "";
-              const isOwn = Boolean(buyerId && review.buyerId === buyerId);
+              const isOwn = Boolean(buyerId && review.buyer_id === buyerId);
               return (
                 <ReviewCard
                   key={reviewId}

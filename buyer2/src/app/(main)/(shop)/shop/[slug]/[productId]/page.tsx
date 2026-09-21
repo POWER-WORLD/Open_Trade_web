@@ -18,8 +18,8 @@ export default async function ShopProductRoutePage({ params }: ShopProductRouteP
     notFound();
   }
 
-  const shopProducts = products.filter((product) => product.shopId === shop.id);
-  const routeProduct = shopProducts.find((product) => product.id === productId || product.slug === productId);
+  const shopProducts = products.filter((product) => product.shop_id === shop.shop_id);
+  const routeProduct = shopProducts.find((product) => product.product_id === productId || product.product_slug === productId || product.id === productId || product.slug === productId);
 
   if (!routeProduct) {
     notFound();

@@ -27,6 +27,6 @@ export async function getProviderBySlug(slug: string): Promise<ServiceProviderDa
   // Fallback: search in full collection
   const providers = await getAllProviders();
   return providers.find(
-    (provider) => provider.slug === slug || provider.id === slug,
+    (provider) => provider.provider_id === slug,
   );
 }

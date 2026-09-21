@@ -1,14 +1,14 @@
 import { apiClient, toQueryString } from '@/services/apiClient';
 
 export const communicationService = {
-  getConversations(userId, filters = {}) {
+  getConversations(buyer_id, filters = {}) {
     const query = toQueryString(filters);
-    return apiClient(`/messages/conversations/${encodeURIComponent(userId)}${query}`);
+    return apiClient(`/messages/conversations/${encodeURIComponent(buyer_id)}${query}`);
   },
 
-  getMessages(conversationId, options = {}) {
+  getMessages(message_conversation_id, options = {}) {
     const query = toQueryString(options);
-    return apiClient(`/messages/${encodeURIComponent(conversationId)}${query}`);
+    return apiClient(`/messages/${encodeURIComponent(message_conversation_id)}${query}`);
   },
 
   sendMessage(payload) {
@@ -18,21 +18,21 @@ export const communicationService = {
     });
   },
 
-  markConversationRead(conversationId) {
-    return apiClient(`/messages/read/${encodeURIComponent(conversationId)}`, {
+  markConversationRead(message_conversation_id) {
+    return apiClient(`/messages/read/${encodeURIComponent(message_conversation_id)}`, {
       method: 'PATCH',
     });
   },
 
-  updateConversationPreferences(conversationId, payload) {
-    return apiClient(`/messages/conversations/${encodeURIComponent(conversationId)}/preferences`, {
+  updateConversationPreferences(message_conversation_id, payload) {
+    return apiClient(`/messages/conversations/${encodeURIComponent(message_conversation_id)}/preferences`, {
       method: 'PATCH',
       body: payload,
     });
   },
 
-  deleteConversation(conversationId) {
-    return apiClient(`/messages/${encodeURIComponent(conversationId)}`, {
+  deleteConversation(message_conversation_id) {
+    return apiClient(`/messages/${encodeURIComponent(message_conversation_id)}`, {
       method: 'DELETE',
     });
   },
@@ -42,8 +42,8 @@ export const communicationService = {
     return apiClient(`/notifications${query}`);
   },
 
-  markNotificationRead(notificationId) {
-    return apiClient(`/notifications/${encodeURIComponent(notificationId)}/read`, {
+  markNotificationRead(notification_id) {
+    return apiClient(`/notifications/${encodeURIComponent(notification_id)}/read`, {
       method: 'PATCH',
     });
   },
@@ -66,22 +66,22 @@ export const communicationService = {
     });
   },
 
-  replyToInquiry(inquiryId, payload) {
-    return apiClient(`/inquiries/${encodeURIComponent(inquiryId)}/reply`, {
+  replyToInquiry(inquiry_id, payload) {
+    return apiClient(`/inquiries/${encodeURIComponent(inquiry_id)}/reply`, {
       method: 'POST',
       body: payload,
     });
   },
 
-  updateInquiryStatus(inquiryId, payload) {
-    return apiClient(`/inquiries/${encodeURIComponent(inquiryId)}/status`, {
+  updateInquiryStatus(inquiry_id, payload) {
+    return apiClient(`/inquiries/${encodeURIComponent(inquiry_id)}/status`, {
       method: 'PATCH',
       body: payload,
     });
   },
 
-  markInquiryRead(inquiryId) {
-    return apiClient(`/inquiries/${encodeURIComponent(inquiryId)}/read`, {
+  markInquiryRead(inquiry_id) {
+    return apiClient(`/inquiries/${encodeURIComponent(inquiry_id)}/read`, {
       method: 'PATCH',
     });
   },

@@ -185,8 +185,8 @@ export function useMainSection<T>({
           }
 
           if (supportsCategoryFilter && activeCategory !== "all") {
-            const normalizedCategory = resolvedCategory(item).trim().toLowerCase();
-            if (!normalizedCategory || normalizedCategory !== activeCategory) {
+            const category_key = resolvedCategory(item).trim().toLowerCase();
+            if (!category_key || category_key !== activeCategory) {
               return false;
             }
           }

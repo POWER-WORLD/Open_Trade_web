@@ -41,29 +41,29 @@ buyerRouter.post('/profile/change-password', changeBuyerPasswordController);
 buyerRouter.get('/cart', getBuyerCartController);
 buyerRouter.post('/cart/items', addBuyerCartItemController);
 buyerRouter.delete('/cart/unavailable', clearUnavailableCartItemsController);
-buyerRouter.patch('/cart/items/:itemId', updateBuyerCartItemQuantityController);
-buyerRouter.delete('/cart/items/:itemId', removeBuyerCartItemController);
+buyerRouter.patch('/cart/items/:item_id', updateBuyerCartItemQuantityController);
+buyerRouter.delete('/cart/items/:item_id', removeBuyerCartItemController);
 
 buyerRouter.get('/wishlist', getBuyerWishlistController);
 buyerRouter.post('/wishlist/items', addBuyerWishlistItemController);
-buyerRouter.delete('/wishlist/items/:itemId', removeBuyerWishlistItemController);
+buyerRouter.delete('/wishlist/items/:item_id', removeBuyerWishlistItemController);
 
 buyerRouter.get('/watchlist', getBuyerWishlistController);
 buyerRouter.post('/watchlist/items', addBuyerWishlistItemController);
-buyerRouter.delete('/watchlist/items/:itemId', removeBuyerWishlistItemController);
-buyerRouter.post('/watchlist/items/:itemId/move-to-cart', moveBuyerWatchlistItemToCartController);
+buyerRouter.delete('/watchlist/items/:item_id', removeBuyerWishlistItemController);
+buyerRouter.post('/watchlist/items/:item_id/move-to-cart', moveBuyerWatchlistItemToCartController);
 
 buyerRouter.get('/addresses', getBuyerAddressesController);
 buyerRouter.post('/addresses', addBuyerAddressController);
-buyerRouter.put('/addresses/:addressId', updateBuyerAddressController);
-buyerRouter.delete('/addresses/:addressId', deleteBuyerAddressController);
-buyerRouter.patch('/addresses/:addressId/default', setDefaultBuyerAddressController);
+buyerRouter.put('/addresses/:address_id', updateBuyerAddressController);
+buyerRouter.delete('/addresses/:address_id', deleteBuyerAddressController);
+buyerRouter.patch('/addresses/:address_id/default', setDefaultBuyerAddressController);
 
 buyerRouter.get('/orders', getBuyerOrdersController);
 buyerRouter.post('/orders', createBuyerOrderController);
-buyerRouter.get('/orders/:orderId', getOrderByIdController);
-buyerRouter.patch('/orders/:orderId/cancel', cancelOrderController);
+buyerRouter.get('/orders/:order_id', getOrderByIdController);
+buyerRouter.patch('/orders/:order_id/cancel', cancelOrderController);
 
 buyerRouter.get('/bookings', getBuyerBookingsController);
 buyerRouter.post('/bookings', createBuyerBookingController);
-buyerRouter.patch('/bookings/:bookingId/cancel', cancelBuyerBookingController);
+buyerRouter.patch('/bookings/:booking_id/cancel', cancelBuyerBookingController);

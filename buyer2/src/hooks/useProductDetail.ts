@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 
 import type { ProductData, ProductVariant } from "@/types/product";
-import { normalizeImageList, normalizeImageSource } from "@/utils/imageSource";
+import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
 
 export type ProductDetailReview = {
   id: string;
@@ -96,7 +96,7 @@ export function getDefaultVariantSelection(variants: ProductVariant[]): Record<s
 
 export function useProductDetail(product: ProductData, productsData: ProductData[] | undefined, selectedVariants: Record<string, string>) {
   const galleryImages = useMemo(() => {
-    return normalizeImageList([normalizeImageSource(product.media.thumbnail), ...(product.media.images ?? [])]);
+    return resolveImageList([resolveImageSource(product.media.thumbnail), ...(product.media.images ?? [])]);
   }, [product.media.images, product.media.thumbnail]);
 
   const variantGroups = useMemo(() => product.variants ?? [], [product.variants]);
@@ -164,7 +164,7 @@ export function useProductDetail(product: ProductData, productsData: ProductData
       const month = (idx + 2).toString().padStart(2, "0");
 
       return {
-        id: `${product.id}-review-${idx + 1}`,
+        id: `${product.product_id}-review-${idx + 1}`,
         author,
         rating: Number(reviewRating.toFixed(1)),
         title: `${toSentenceCase(tag)} quality exceeded expectations`,
@@ -173,7 +173,7 @@ export function useProductDetail(product: ProductData, productsData: ProductData
         verifiedPurchase: idx !== 3,
       };
     });
-  }, [product.category, product.id, product.rating, product.subCategory, product.tags]);
+  }, [product.category, product.product_id, product.rating, product.subCategory, product.tags]);
 
   const shippingSummary = product.shipping.freeShipping ? "Free shipping available" : "Standard shipping charges apply";
   const deliveryEstimate = `Estimated delivery: ${product.shipping.estimatedDays} business days`;
@@ -181,13 +181,13 @@ export function useProductDetail(product: ProductData, productsData: ProductData
   const warrantyInfo = product.warranty ?? "Standard manufacturer warranty included";
 
   const relatedProducts = useMemo(() => {
-    const pool = (productsData ?? []).filter((candidate) => candidate.id !== product.id);
+    const pool = (productsData ?? []).filter((candidate) => candidate.product_id !== product.product_id);
 
     return pool
-      .filter((candidate) => candidate.category === product.category || candidate.shopId === product.shopId)
+      .filter((candidate) => candidate.category === product.category || candidate.shop_id === product.shop_id)
       .sort((a, b) => b.soldCount - a.soldCount)
       .slice(0, 6);
-  }, [product.category, product.id, product.shopId, productsData]);
+  }, [product.category, product.product_id, product.shop_id, productsData]);
 
   return {
     galleryImages,

@@ -44,8 +44,8 @@ export default function SignupPage() {
     try {
       // Send OTP first before creating account
       await authApi.sendSignupOtp({
-        email,
-        phone,
+        buyer_email: email,
+        buyer_phone_number: phone,
       });
       setIsOtpModalOpen(true);
     } catch (requestError) {
@@ -60,11 +60,11 @@ export default function SignupPage() {
     setIsVerifyingOtp(true);
     try {
       await authApi.signup({
-        full_name: fullName,
-        email,
-        phone,
+        buyer_full_name: fullName,
+        buyer_email: email,
+        buyer_phone_number: phone,
         password,
-        email_otp: otpCode,
+        buyer_email_otp: otpCode,
       });
       
       setIsOtpModalOpen(false);
@@ -82,8 +82,8 @@ export default function SignupPage() {
 
   const handleResendOtp = async () => {
     await authApi.sendSignupOtp({
-      email,
-      phone,
+      buyer_email: email,
+      buyer_phone_number: phone,
     });
   };
 

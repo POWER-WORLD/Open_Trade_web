@@ -18,16 +18,23 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
       subtitle="Curated storefronts with top ratings, loyal customers, and strong marketplace momentum."
     >
       {featuredShops.map((shop, idx) => (
-        <div key={shop.id} className="transition-transform duration-200 hover:-translate-y-1">
+        <div key={shop.shop_id} className="transition-transform duration-200 hover:-translate-y-1">
           <ShopCard
-            shopId={shop.id}
-            slug={shop.slug}
-            bannerImage={shop.media.bannerImage}
-            logoImage={shop.media.logoImage}
+            shop_id={shop.shop_id}
+            seller_id={shop.seller_id}
+            shop_name={shop.shop_name}
+            shop_slug={shop.shop_slug}
+            shop_logo_url={shop.shop_logo_url}
+            shop_banner_url={shop.shop_banner_url}
+            shop_description={shop.shop_description}
+            shopId={shop.shop_id}
+            slug={shop.shop_slug || shop.shop_id}
+            bannerImage={shop.shop_banner_url || shop.media.bannerImage}
+            logoImage={shop.shop_logo_url || shop.media.logoImage}
             logoBg={logoBgPalette[idx % logoBgPalette.length]}
-            logoText={shop.name.slice(0, 2).toUpperCase()}
-            name={shop.name}
-            description={shop.description}
+            logoText={shop.shop_name.slice(0, 2).toUpperCase()}
+            name={shop.shop_name}
+            description={shop.shop_description || shop.description}
             tagline={shop.tagline}
             status={shop.status}
             rating={shop.rating}

@@ -38,7 +38,7 @@ export default function MyReviewsPage() {
         const result = await getBuyerReviews({
           page: pg,
           limit: 10,
-          entityType: entityType as EntityType | undefined || undefined,
+          review_entity_type: entityType as EntityType | undefined || undefined,
         });
         const data = result?.data || result;
         setReviews(data?.reviews || []);
@@ -73,18 +73,18 @@ export default function MyReviewsPage() {
   };
 
   const handleUpdateReview = async (data: {
-    rating: number;
-    title: string;
-    reviewText: string;
-    mediaUrls: string[];
+    review_rating: number;
+    review_title: string;
+    review_description: string;
+    review_images: string[];
   }) => {
     if (!editingReview) return;
-    const reviewId = editingReview.review_id || editingReview._id || "";
+    const reviewId = editingReview.review_id;
     await updateReview(reviewId, {
-      rating: data.rating,
-      title: data.title,
-      reviewText: data.reviewText,
-      mediaUrls: data.mediaUrls,
+      review_rating: data.review_rating,
+      review_title: data.review_title,
+      review_description: data.review_description,
+      review_images: data.review_images,
     });
     setEditingReview(null);
     loadReviews(page, entityFilter);
@@ -102,10 +102,10 @@ export default function MyReviewsPage() {
             <ReviewForm
               onSubmit={handleUpdateReview}
               initialData={{
-                rating: editingReview.rating,
-                title: editingReview.title,
-                reviewText: editingReview.comment,
-                mediaUrls: editingReview.mediaUrls,
+                review_rating: editingReview.review_rating,
+                review_title: editingReview.review_title,
+                review_description: editingReview.review_description,
+                review_images: editingReview.review_images,
               }}
               submitLabel="Update Review"
               onCancel={() => setEditingReview(null)}
@@ -157,7 +157,7 @@ export default function MyReviewsPage() {
               <p className="text-xs text-slate-500 mb-4">{total} review{total !== 1 ? "s" : ""}</p>
               <div className="rv-list-items">
                 {reviews.map((review) => {
-                  const reviewId = review.review_id || review._id || "";
+                  const reviewId = review.review_id;
                   return (
                     <ReviewCard
                       key={reviewId}

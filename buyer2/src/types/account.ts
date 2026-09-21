@@ -1,22 +1,15 @@
 export type BuyerProfile = {
-  // Canonical fields (SSOT)
   buyer_id: string;
+  user_id: string;
   buyer_full_name: string;
   buyer_email: string;
   buyer_phone_number: string;
-  buyer_profile_image?: string;
-  buyer_created_at?: string;
-  buyer_updated_at?: string;
-
-  // Legacy fields for backward compatibility
-  user_id: string;
-  full_name: string;
-  email: string;
-  phone: string;
-  email_verified: boolean;
-  phone_verified: boolean;
-  created_at: string;
-  updated_at: string;
+  buyer_profile_image?: string | null;
+  buyer_email_verified: boolean;
+  buyer_phone_verified: boolean;
+  buyer_account_status: string;
+  buyer_created_at: string;
+  buyer_updated_at: string;
 };
 
 export type BuyerActivitySummary = {
@@ -26,58 +19,42 @@ export type BuyerActivitySummary = {
 };
 
 export type BuyerAddress = {
-  // Canonical fields (SSOT)
-  address_id?: string;
+  address_id: string;
   buyer_id: string;
-  buyer_full_name?: string;
-  buyer_phone_number?: string;
-  address_line_1?: string;
-  address_line_2?: string;
-  address_city?: string;
-  address_state?: string;
-  address_country?: string;
-  address_pin_code?: string;
-  address_is_default?: boolean;
-
-  // Legacy fields for backward compatibility
-  id: string;
-  full_name: string;
-  phone: string;
-  address_line: string;
-  city: string;
-  state: string;
-  pincode: string;
-  country: string;
-  is_default: boolean;
-  created_at: string;
-  updated_at: string;
+  address_recipient_name: string;
+  address_phone_number: string;
+  address_line_1: string;
+  address_line_2?: string | null;
+  address_city: string;
+  address_state: string;
+  address_country: string;
+  address_pin_code: string;
+  address_is_default: boolean;
+  address_created_at?: string;
+  address_updated_at?: string;
 };
 
 export type BuyerCartItem = {
-  // Canonical fields (SSOT)
-  product_id?: string;
-  service_id?: string;
-  order_item_name?: string;
-  order_item_price?: number | null;
-  order_item_quantity?: number;
-  inventory_available_quantity?: number;
-
   item_id: string;
   item_type: 'product' | 'service';
   product_or_service: 'product' | 'service';
   ref_id: string;
-  title: string;
-  quantity: number;
-  unit_price: number | null;
-  currency: string | null;
-  thumbnail: string | null;
+  order_item_name: string;
+  order_item_quantity: number;
+  order_item_price: number | null;
+  order_item_currency: string | null;
+  order_item_thumbnail: string | null;
   in_stock?: boolean;
-  available_stock?: number;
+  inventory_available_quantity?: number;
+  seller_id?: string | null;
+  shop_id?: string | null;
   is_available?: boolean;
   availability_status?: 'in_stock' | 'out_of_stock' | 'unavailable' | 'discontinued';
   price_changed?: boolean;
   original_price?: number | null;
   price_difference?: number;
+  cart_created_at?: string;
+  cart_updated_at?: string;
 };
 
 export type BuyerWatchlistItem = {
@@ -85,7 +62,58 @@ export type BuyerWatchlistItem = {
   item_type: 'product' | 'service' | 'shop' | 'provider';
   product_or_service: 'product' | 'service' | null;
   ref_id: string;
-  title: string;
-  thumbnail: string | null;
-  created_at: string;
+  order_item_name: string;
+  order_item_thumbnail: string | null;
+  order_item_price?: number | null;
+  order_item_currency?: string | null;
+  in_stock?: boolean;
+  is_available?: boolean;
+  cart_created_at?: string;
+};
+
+export type BuyerOrderItem = {
+  order_item_id: string;
+  order_id: string;
+  product_id: string;
+  order_item_name: string;
+  order_item_quantity: number;
+  order_item_price: number;
+  order_item_total_amount: number;
+  order_item_thumbnail?: string | null;
+  order_item_currency?: string | null;
+  item_type: string;
+};
+
+export type BuyerOrder = {
+  order_id: string;
+  buyer_id: string;
+  seller_id: string;
+  shop_id?: string | null;
+  delivery_id?: string | null;
+  order_total_amount: number;
+  order_status: string;
+  order_payment_method: string;
+  order_payment_status: string;
+  order_shipping_status: string;
+  order_shipping_address: BuyerAddress;
+  order_created_at: string;
+  order_updated_at: string;
+  order_items: BuyerOrderItem[];
+};
+
+export type BuyerBooking = {
+  booking_id: string;
+  buyer_id: string;
+  provider_id: string;
+  service_id: string;
+  service_name?: string | null;
+  booking_date: string;
+  time_slot: string;
+  price: number;
+  notes?: string | null;
+  status: string;
+  payment_status: string;
+  completion_status: string;
+  booking_created_at: string;
+  booking_updated_at: string;
 };

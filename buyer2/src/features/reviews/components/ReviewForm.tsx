@@ -6,16 +6,16 @@ import { StarRatingInput } from "@/components/ui/StarRatingInput";
 
 type ReviewFormProps = {
   onSubmit: (data: {
-    rating: number;
-    title: string;
-    reviewText: string;
-    mediaUrls: string[];
+    review_rating: number;
+    review_title: string;
+    review_description: string;
+    review_images: string[];
   }) => Promise<void>;
   initialData?: {
-    rating?: number;
-    title?: string;
-    reviewText?: string;
-    mediaUrls?: string[];
+    review_rating?: number;
+    review_title?: string;
+    review_description?: string;
+    review_images?: string[];
   };
   submitLabel?: string;
   onCancel?: () => void;
@@ -27,10 +27,10 @@ export function ReviewForm({
   submitLabel = "Submit Review",
   onCancel,
 }: ReviewFormProps) {
-  const [rating, setRating] = useState(initialData?.rating || 0);
-  const [title, setTitle] = useState(initialData?.title || "");
-  const [reviewText, setReviewText] = useState(initialData?.reviewText || "");
-  const [mediaUrls] = useState<string[]>(initialData?.mediaUrls || []);
+  const [rating, setRating] = useState(initialData?.review_rating || 0);
+  const [title, setTitle] = useState(initialData?.review_title || "");
+  const [reviewDescription, setReviewDescription] = useState(initialData?.review_description || "");
+  const [reviewImages] = useState<string[]>(initialData?.review_images || []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -45,9 +45,14 @@ export function ReviewForm({
 
     setSubmitting(true);
     try {
-      await onSubmit({ rating, title, reviewText, mediaUrls });
-    } catch (err: any) {
-      setError(err?.message || "Failed to submit review.");
+      await onSubmit({
+        review_rating: rating,
+        review_title: title,
+        review_description: reviewDescription,
+        review_images: reviewImages,
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to submit review.");
     } finally {
       setSubmitting(false);
     }
@@ -89,14 +94,14 @@ export function ReviewForm({
         <textarea
           id="review-text"
           className="rv-form-textarea"
-          value={reviewText}
-          onChange={(e) => setReviewText(e.target.value)}
+          value={reviewDescription}
+          onChange={(e) => setReviewDescription(e.target.value)}
           placeholder="Tell others about your experience..."
           maxLength={4000}
           rows={5}
           disabled={submitting}
         />
-        <span className="rv-form-charcount">{reviewText.length}/4000</span>
+        <span className="rv-form-charcount">{reviewDescription.length}/4000</span>
       </div>
 
       <div className="rv-form-actions">

@@ -13,15 +13,15 @@ import { getProviderDetailHref } from "@/utils/detailRoutes";
 
 type ServiceProvidersCardProps = {
   providerId?: string;
-  slug: string;
+  slug?: string;
   bannerImage?: string;
   avatarBg?: string;
   avatarText?: string;
   avatarImage?: string;
-  name: string;
-  providerType: string;
+  name?: string;
+  providerType?: string;
   serviceCategory?: string;
-  specialty: string;
+  specialty?: string;
   tagline?: string;
   description?: string;
   rating?: string | number;
@@ -39,21 +39,34 @@ type ServiceProvidersCardProps = {
   href?: string;
   actionLabel?: string;
   fluidLayout?: boolean;
+
+  // Canonical standardized props
+  provider_id?: string;
+  seller_id?: string;
+  provider_name?: string;
+  provider_email?: string;
+  provider_phone_number?: string;
+  provider_logo_url?: string;
+  provider_banner_url?: string;
+  provider_description?: string;
+  provider_experience?: number;
+  provider_rating?: number;
+  provider_status?: string;
 };
 
 const fallbackBannerImage = "https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800&q=80";
 
 export function ServiceProvidersCard({
   providerId,
-  slug,
+  slug = "",
   bannerImage,
   avatarBg,
   avatarText,
   avatarImage,
-  name,
-  specialty,
+  name = "",
+  specialty = "",
   tagline,
-  description,
+  description = "",
   rating,
   reviewsCount,
   experience,
@@ -65,10 +78,29 @@ export function ServiceProvidersCard({
   onViewProvider,
   href,
   actionLabel = "View Provider",
+  provider_id,
+  seller_id: _seller_id,
+  provider_name,
+  provider_email: _provider_email,
+  provider_phone_number: _provider_phone_number,
+  provider_logo_url,
+  provider_banner_url,
+  provider_description,
+  provider_experience,
+  provider_rating,
+  provider_status: _provider_status,
 }: ServiceProvidersCardProps) {
-  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating ?? 4.8));
-  const resolvedBannerImage = bannerImage?.trim() || fallbackBannerImage;
-  const providerHref = href ?? getProviderDetailHref(slug);
+  const resolvedProviderId = provider_id || providerId || "";
+  const resolvedSlug = slug || resolvedProviderId;
+  const resolvedName = provider_name || name || "";
+  const resolvedDescription = provider_description || description || "";
+  const resolvedBannerImage = provider_banner_url || bannerImage?.trim() || fallbackBannerImage;
+  const resolvedAvatarImage = provider_logo_url || avatarImage;
+  const resolvedRating = provider_rating ?? rating ?? 4.8;
+  const resolvedExperience = provider_experience ? `${provider_experience} yrs` : experience;
+
+  const parsedRating = typeof resolvedRating === "number" ? resolvedRating : Number.parseFloat(String(resolvedRating));
+  const providerHref = href ?? getProviderDetailHref(resolvedSlug);
   const router = useRouter();
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
@@ -107,9 +139,9 @@ export function ServiceProvidersCard({
     try {
       await buyerApi.addWishlistItem({
         item_type: "provider",
-        item_id: providerId || slug,
-        title: name,
-        thumbnail: avatarImage || bannerImage || undefined,
+        item_id: resolvedProviderId || resolvedSlug,
+        order_item_name: resolvedName,
+        order_item_thumbnail: resolvedAvatarImage || resolvedBannerImage || undefined,
       });
 
       setActionFeedbackVariant("success");
@@ -130,7 +162,7 @@ export function ServiceProvidersCard({
         <Image
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           src={resolvedBannerImage}
-          alt={name}
+          alt={resolvedName}
           width={800}
           height={600}
           unoptimized={resolvedBannerImage.startsWith("http")}
@@ -154,34 +186,34 @@ export function ServiceProvidersCard({
       <div className="relative flex flex-1 flex-col gap-3 px-4 pb-4 pt-7">
         {/* offset avatar */}
         <div className="absolute -top-5 left-4">
-          {avatarImage ? (
+          {resolvedAvatarImage ? (
             <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
-              <Image className="h-full w-full object-cover" src={avatarImage} alt={name} fill sizes="40px" unoptimized />
+              <Image className="h-full w-full object-cover" src={resolvedAvatarImage} alt={resolvedName} fill sizes="40px" unoptimized />
             </div>
           ) : (
             <div className={`flex h-10 w-10 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md ${avatarBg || "bg-indigo-500"}`}>
-              {avatarText || (name ? name.substring(0, 2).toUpperCase() : "SP")}
+              {avatarText || (resolvedName ? resolvedName.substring(0, 2).toUpperCase() : "SP")}
             </div>
           )}
         </div>
 
         {/* name + tagline/description */}
         <div className="min-w-0">
-          <h3 className="line-clamp-1 text-sm font-bold text-slate-900">{name}</h3>
-          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">{tagline || description || specialty}</p>
+          <h3 className="line-clamp-1 text-sm font-bold text-slate-900">{resolvedName}</h3>
+          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">{tagline || resolvedDescription || specialty}</p>
         </div>
 
         {/* rating */}
         <div className="flex items-center gap-1.5">
           <RatingStars rating={Number.isNaN(parsedRating) ? 4.8 : parsedRating} sizeClass="text-xs" activeColorClass="text-primary" />
-          <span className="text-xs font-semibold text-slate-800">{rating || "4.8"}</span>
+          <span className="text-xs font-semibold text-slate-800">{typeof resolvedRating === "number" ? resolvedRating.toFixed(1) : resolvedRating}</span>
           <span className="text-[11px] text-slate-500">({reviewsCount || "0"} reviews)</span>
         </div>
 
         {/* stats */}
         <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 text-center">
           <div>
-            <p className="text-xs font-bold text-slate-900">{experience || "N/A"}</p>
+            <p className="text-xs font-bold text-slate-900">{resolvedExperience || "N/A"}</p>
             <p className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Experience</p>
           </div>
           <div>

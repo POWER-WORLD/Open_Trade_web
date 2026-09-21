@@ -1,8 +1,8 @@
 declare namespace Express {
   export interface Request {
     auth?: {
-      userId: string;
-      buyerId: string;
+      buyer_id: string;
+      user_id: string;
       token: string;
     };
   }

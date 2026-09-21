@@ -14,6 +14,25 @@ export type ShopTag = {
 };
 
 export type ShopData = {
+  // Canonical fields (SSOT)
+  shop_id?: string;
+  seller_id?: string;
+  shop_name?: string;
+  shop_slug?: string;
+  shop_logo_url?: string;
+  shop_banner_url?: string;
+  seller_full_name?: string;
+  seller_profile_image?: string;
+  shop_description?: string;
+  shop_address?: string;
+  shop_city?: string;
+  shop_state?: string;
+  shop_country?: string;
+  shop_pin_code?: string;
+  shop_status?: string;
+  shop_visibility?: string;
+
+  // Projection / UI properties
   id: string;
   slug: string;
   name: string;
@@ -86,6 +105,24 @@ export type ShopData = {
 };
 
 export type ProductData = {
+  // Canonical fields (SSOT)
+  product_id?: string;
+  shop_id?: string;
+  seller_id?: string;
+  product_name?: string;
+  product_slug?: string;
+  product_description?: string;
+  product_price?: number;
+  product_discount_price?: number;
+  product_category_id?: string;
+  product_subcategory_id?: string;
+  product_brand_id?: string;
+  product_status?: string;
+  product_visibility?: string;
+  product_stock_quantity?: number;
+  product_images?: string[];
+
+  // Projection / UI properties
   id: string;
   shopId: string;
   sellerId: string;
@@ -131,6 +168,20 @@ export type ProductData = {
 };
 
 export type ServiceData = {
+  // Canonical fields (SSOT)
+  service_id?: string;
+  provider_id?: string;
+  seller_id?: string;
+  service_name?: string;
+  service_description?: string;
+  service_price?: number;
+  service_category_id?: string;
+  service_subcategory_id?: string;
+  service_status?: string;
+  service_visibility?: string;
+  service_images?: string[];
+
+  // Projection / UI properties
   id: string;
   providerId: string;
   sellerId: string;
@@ -177,6 +228,20 @@ export type ServiceData = {
 };
 
 export type ServiceProviderData = {
+  // Canonical fields (SSOT)
+  provider_id?: string;
+  seller_id?: string;
+  provider_name?: string;
+  provider_email?: string;
+  provider_phone_number?: string;
+  provider_logo_url?: string;
+  provider_banner_url?: string;
+  provider_description?: string;
+  provider_experience?: number;
+  provider_rating?: number;
+  provider_status?: string;
+
+  // Projection / UI properties
   id: string;
   name: string;
   slug: string;
@@ -336,9 +401,7 @@ async function fetchSellerUsersMap(): Promise<Map<string, any>> {
       const data: any = await res.json();
       const sellers = data?.data?.sellers || [];
       for (const s of sellers) {
-        if (s.sellerId) sellerMap.set(String(s.sellerId).toLowerCase(), s);
         if (s.seller_id) sellerMap.set(String(s.seller_id).toLowerCase(), s);
-        if (s.userId) sellerMap.set(String(s.userId).toLowerCase(), s);
         if (s.user_id) sellerMap.set(String(s.user_id).toLowerCase(), s);
       }
     }
@@ -388,9 +451,9 @@ function asBoolean(value: unknown, fallback = false): boolean {
     return value;
   }
   if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    if (normalized === 'true') return true;
-    if (normalized === 'false') return false;
+    const trimmed = value.trim().toLowerCase();
+    if (trimmed === 'true') return true;
+    if (trimmed === 'false') return false;
   }
   return fallback;
 }
@@ -441,7 +504,7 @@ function asImageSource(value: unknown): string {
   return '';
 }
 
-function normalizeCloudinarySource(source: string): string {
+function formatCloudinaryUrl(source: string): string {
   if (!source) return source;
   if (source.startsWith(`http://${CLOUDINARY_HOST}/`)) {
     return source.replace(/^http:\/\//i, 'https://');
@@ -461,7 +524,7 @@ function asImageArray(value: unknown, fallbackMime = 'image/jpeg'): string[] {
   const images: string[] = [];
   let dataPrefix = `data:${fallbackMime};base64,`;
   for (const item of rawItems) {
-    const source = normalizeCloudinarySource(asImageSource(item));
+    const source = formatCloudinaryUrl(asImageSource(item));
     if (!source) continue;
     if (source.startsWith('data:image/')) {
       images.push(source);
@@ -488,7 +551,7 @@ function slugify(raw: string, fallbackPrefix: string): string {
   return value.length > 0 ? value : `${fallbackPrefix}-${Date.now()}`;
 }
 
-function normalizeCategory(value: string): string {
+function formatCategoryId(value: string): string {
   return value
     .toLowerCase()
     .replace(/\s+/g, '_')
@@ -546,8 +609,8 @@ function pickFirstString(record: Record<string, unknown>, keys: string[], fallba
   return fallback;
 }
 
-function normalizeSpaceType(spaceType: unknown): 'goods' | 'services' | 'hybrid_seller' {
-  const value = asString(spaceType).toLowerCase();
+function resolveShopType(shopType: unknown): 'goods' | 'services' | 'hybrid_seller' {
+  const value = asString(shopType).toLowerCase();
   if (value === 'service' || value === 'services') return 'services';
   if (value === 'hybrid' || value === 'hybrid_seller') return 'hybrid_seller';
   return 'goods';
@@ -589,7 +652,7 @@ function buildMarketplaceProduct(
   const now = new Date();
 
   const id = asString(productDoc.product_id);
-  const shopId = asString(productDoc.shop_id || productDoc.shopId);
+  const shopId = asString(productDoc.shop_id);
 
   if (!id) errors.push('Product ID is missing.');
   if (!shopId) errors.push('Shop ID is missing.');
@@ -598,22 +661,22 @@ function buildMarketplaceProduct(
   const productName = asString(productDoc.product_name).trim();
   if (!productName) errors.push('Product Name is required.');
 
-  const category = normalizeCategory(asString(productDoc.product_category_id || attributes.category, 'general'));
-  const subCategory = normalizeCategory(asString(productDoc.product_subcategory_id || attributes.subcategory, ''));
+  const category = asString(productDoc.product_category_id, 'general');
+  const subCategory = asString(productDoc.product_subcategory_id, '');
 
-  const imageList = asImageArray(productDoc.product_images || productDoc.images);
-  const thumbnail = imageList[0] || shopDoc?.shop_logo_url || shopDoc?.media?.logoImage || FALLBACK_THUMBNAIL_IMAGE;
+  const imageList = asImageArray(productDoc.product_images);
+  const thumbnail = imageList[0] || shopDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
 
-  const basePrice = asNumber(productDoc.product_price, asNumber(productDoc.price, asNumber(inventoryDoc?.pricing?.listPrice, 99)));
-  let discountPrice = asNumber(productDoc.product_discount_price, asNumber(inventoryDoc?.pricing?.salePrice, 0));
+  const basePrice = asNumber(productDoc.product_price, 99);
+  let discountPrice = asNumber(productDoc.product_discount_price, 0);
   const discountPercent = basePrice > 0 && discountPrice > 0 && discountPrice < basePrice
     ? Math.max(0, Math.min(80, Math.round(((basePrice - discountPrice) / basePrice) * 100)))
-    : Math.max(0, Math.min(80, Math.round(asNumber(attributes.discountPercent, 0))));
+    : 0;
 
-  const quantity = asNumber(productDoc.product_stock_quantity, asNumber(inventoryDoc?.inventory?.inventory_available_quantity ?? inventoryDoc?.inventory?.availableStock, asNumber(attributes.stock, 100)));
-  const currency = asString(inventoryDoc?.pricing?.currency, asString(attributes.currency, 'USD')).toUpperCase();
-  const createdAt = toIsoDate(productDoc.createdAt, now);
-  const updatedAt = toIsoDate(productDoc.updatedAt, now);
+  const quantity = asNumber(productDoc.product_stock_quantity, 100);
+  const currency = asString(productDoc.product_currency || attributes.currency, 'USD').toUpperCase();
+  const createdAt = toIsoDate(productDoc.product_created_at || productDoc.createdAt, now);
+  const updatedAt = toIsoDate(productDoc.product_updated_at || productDoc.updatedAt, now);
 
   const rawVariantList = Array.isArray(attributes.variants) ? attributes.variants : [];
   const variants: Array<{ name: string; options: string[] }> = [];
@@ -639,8 +702,8 @@ function buildMarketplaceProduct(
     if (value) specifications[label] = value;
   }
 
-  const sellerId = asString(productDoc.seller_id || shopDoc?.seller_id || productDoc.sellerId || shopDoc?.sellerId);
-  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || shopDoc?.sellerUserId);
+  const sellerId = asString(productDoc.seller_id || shopDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
@@ -649,11 +712,11 @@ function buildMarketplaceProduct(
     ? reviewsSummary.totalReviews
     : seededInt(`${id}:reviews`, 8, 980);
 
-  const resolvedSlug = asString(productDoc.product_slug || productDoc.slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product');
-  const resolvedBrand = asString(productDoc.product_brand_id || attributes.manufacturerBrand || attributes.brand || shopDoc?.shop_name || 'Marketplace Seller');
-  const resolvedStatus = mapStatus(productDoc.product_status || productDoc.status, 'draft');
-  const resolvedVisibility = asString(productDoc.product_visibility || productDoc.visibility, 'public');
-  const resolvedDescription = asString(productDoc.product_description || productDoc.description, `${productName} listing`);
+  const resolvedSlug = asString(productDoc.product_slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product');
+  const resolvedBrand = asString(productDoc.product_brand_id || shopDoc?.shop_name || 'Marketplace Seller');
+  const resolvedStatus = mapStatus(productDoc.product_status, 'draft');
+  const resolvedVisibility = asString(productDoc.product_visibility, 'public');
+  const resolvedDescription = asString(productDoc.product_description, `${productName} listing`);
 
   const images = imageList.length > 0 ? imageList : [thumbnail];
 
@@ -733,7 +796,7 @@ function buildMarketplaceService(
   const now = new Date();
 
   const id = asString(serviceDoc.service_id);
-  const providerId = asString(serviceDoc.shop_id || serviceDoc.provider_id || serviceDoc.shopId);
+  const providerId = asString(serviceDoc.provider_id || serviceDoc.shop_id);
 
   if (!id) errors.push('Service ID is missing.');
   if (!providerId) errors.push('Provider ID is missing.');
@@ -742,36 +805,36 @@ function buildMarketplaceService(
   const serviceName = asString(serviceDoc.service_name).trim();
   if (!serviceName) errors.push('Service Name is required.');
 
-  const category = normalizeCategory(asString(serviceDoc.service_category_id || serviceDoc.category, 'professional_service'));
-  const subCategory = normalizeCategory(asString(serviceDoc.service_subcategory_id || serviceDoc.subcategory, category));
-  const imageList = asImageArray(serviceDoc.service_images || serviceDoc.images);
+  const category = asString(serviceDoc.service_category_id, 'professional_service');
+  const subCategory = asString(serviceDoc.service_subcategory_id, category);
+  const imageList = asImageArray(serviceDoc.service_images);
   const thumbnail = imageList[0] || providerDoc?.provider_logo_url || providerDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
 
-  const basePrice = asNumber(serviceDoc.service_price, asNumber(serviceDoc.price, asNumber(policyDoc?.pricing?.listPrice, 99)));
-  let salePrice = asNumber(policyDoc?.pricing?.salePrice, 0);
+  const basePrice = asNumber(serviceDoc.service_price, 99);
+  let salePrice = asNumber(serviceDoc.service_discount_price, 0);
   const discountPercent = basePrice > 0 && salePrice > 0 && salePrice < basePrice
     ? Math.max(0, Math.min(80, Math.round(((basePrice - salePrice) / basePrice) * 100)))
-    : Math.max(0, Math.min(80, Math.round(asNumber(attributes.discountPercent, 0))));
+    : 0;
 
-  const currency = asString(policyDoc?.pricing?.currency, asString(attributes.currency, 'USD')).toUpperCase();
+  const currency = asString(serviceDoc.service_currency || attributes.currency, 'USD').toUpperCase();
 
   const availability = asRecord(attributes.availability);
   const days = asStringArray(availability.days);
   const timeSlots = asStringArray(availability.timeSlots);
-  const estimatedMinutes = Math.max(30, Math.round(asNumber(attributes.durationMinutes, asNumber(attributes.estimatedMinutes, 60))));
+  const estimatedMinutes = Math.max(30, Math.round(asNumber(serviceDoc.service_duration_minutes || attributes.durationMinutes || attributes.estimatedMinutes, 60)));
   const maxMinutes = Math.max(estimatedMinutes, Math.round(asNumber(attributes.maxDurationMinutes, estimatedMinutes + 60)));
 
   const location = serviceDoc.location;
   const locationList = typeof location === 'string' ? [location] : asStringArray(location);
   const serviceAreas = locationList.length > 0 ? locationList : asStringArray(attributes.serviceAreas);
-  const sellerId = asString(serviceDoc.seller_id || providerDoc?.seller_id || serviceDoc.sellerId || providerDoc?.sellerId);
-  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || providerDoc?.sellerUserId);
-  const createdAt = toIsoDate(serviceDoc.createdAt, now);
-  const updatedAt = toIsoDate(serviceDoc.updatedAt, now);
+  const sellerId = asString(serviceDoc.seller_id || providerDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id || providerDoc?.seller_id);
+  const createdAt = toIsoDate(serviceDoc.service_created_at || serviceDoc.createdAt, now);
+  const updatedAt = toIsoDate(serviceDoc.service_updated_at || serviceDoc.updatedAt, now);
 
   const pricingType = asString(attributes.pricingType, asString(attributes.priceType, 'fixed')).toLowerCase();
-  const normalizedPricingType = pricingType.includes('hour') ? 'hourly' : 'fixed';
-  const hourlyRate = normalizedPricingType === 'hourly'
+  const service_pricing_type = pricingType.includes('hour') ? 'hourly' : 'fixed';
+  const hourlyRate = service_pricing_type === 'hourly'
     ? Math.max(1, asNumber(attributes.hourlyRate, basePrice || 1))
     : Math.max(1, asNumber(attributes.hourlyRate, Math.max(1, Math.round(basePrice / 2))));
   const inspectionFee = Math.max(0, asNumber(attributes.inspectionFee, 0));
@@ -784,7 +847,7 @@ function buildMarketplaceService(
     : seededInt(`${id}:reviews`, 6, 860);
 
   const pricing: any = {
-    type: normalizedPricingType,
+    type: service_pricing_type,
     currency,
     basePrice: roundPrice(salePrice > 0 ? salePrice : basePrice),
     listPrice: roundPrice(basePrice),
@@ -797,10 +860,10 @@ function buildMarketplaceService(
     pricing.discountPercent = roundPrice(discountPercent);
   }
 
-  const resolvedSlug = asString(serviceDoc.service_slug || serviceDoc.slug) || slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service');
-  const resolvedStatus = mapStatus(serviceDoc.service_status || serviceDoc.status, 'draft');
-  const resolvedVisibility = asString(serviceDoc.service_visibility || serviceDoc.visibility, 'public');
-  const resolvedDescription = asString(serviceDoc.service_description || serviceDoc.description, `${serviceName} service listing`);
+  const resolvedSlug = asString(serviceDoc.service_slug) || slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service');
+  const resolvedStatus = mapStatus(serviceDoc.service_status, 'draft');
+  const resolvedVisibility = asString(serviceDoc.service_visibility, 'public');
+  const resolvedDescription = asString(serviceDoc.service_description, `${serviceName} service listing`);
   const images = imageList.length > 0 ? imageList : [thumbnail];
 
   const dto: any = {
@@ -868,22 +931,22 @@ function buildMarketplaceShop(
   const errors: string[] = [];
   const now = new Date();
 
-  const shopId = asString(shopDoc.shop_id || shopDoc.shopId);
-  const sellerId = asString(shopDoc.seller_id || shopDoc.sellerId) || shopId;
+  const shopId = asString(shopDoc.shop_id);
+  const sellerId = asString(shopDoc.seller_id) || shopId;
 
   if (!shopId) errors.push('Shop ID is missing.');
 
   const shopName = asString(shopDoc.shop_name).trim() || `Shop ${shopId.slice(-6)}`;
-  const normalizedSpaceType = normalizeSpaceType(shopDoc.shop_type || shopDoc.spaceType);
+  const shop_type = resolveShopType(shopDoc.shop_type);
 
-  const categories = asStringArray(shopDoc.categories).map(normalizeCategory).filter(Boolean);
-  const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress);
-  const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || shopDoc?.sellerUserId);
+  const categories = asStringArray(shopDoc.categories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
+  const storeAddress = asRecord(shopDoc.store_address);
+  const operatingHours = asRecord(shopDoc.operating_hours);
+  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
 
-  const logoImage = asString(shopDoc.shop_logo_url || shopDoc.shopLogoUrl, FALLBACK_THUMBNAIL_IMAGE);
-  const bannerImage = asString(shopDoc.shop_banner_url || shopDoc.coverBannerImageUrl, FALLBACK_BANNER_IMAGE);
-  const gallery = asImageArray(shopDoc.shop_images || shopDoc.shopImages);
+  const logoImage = asString(shopDoc.shop_logo_url, FALLBACK_THUMBNAIL_IMAGE);
+  const bannerImage = asString(shopDoc.shop_banner_url, FALLBACK_BANNER_IMAGE);
+  const gallery = asImageArray(shopDoc.shop_images);
   const ownerPersonalPhoto = asString(
     sellerUser?.seller_profile_image ||
     shopDoc.seller_profile_image ||
@@ -895,26 +958,26 @@ function buildMarketplaceShop(
     'Store Owner'
   );
 
-  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year || shopDoc.establishedYear, 2021));
+  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year, 2021));
   const establishedYear =
     establishedYearValue >= 1900 && establishedYearValue <= now.getUTCFullYear()
       ? establishedYearValue
       : 2021;
   const yearsInBusiness = Math.max(1, now.getUTCFullYear() - establishedYear + 1);
-  const createdAt = toIsoDate(shopDoc.createdAt, now);
-  const updatedAt = toIsoDate(shopDoc.updatedAt, now);
+  const createdAt = toIsoDate(shopDoc.shop_created_at || shopDoc.createdAt, now);
+  const updatedAt = toIsoDate(shopDoc.shop_updated_at || shopDoc.updatedAt, now);
 
   const isVerified = Boolean(
-    (sellerUser?.email_verified || sellerUser?.emailVerified) &&
-    (sellerUser?.phone_verified || sellerUser?.phoneVerified)
+    sellerUser?.seller_email_verified &&
+    sellerUser?.seller_phone_verified
   ) || asBoolean(shopDoc.isVerified, false);
   const shopTagline = categories.length > 0
     ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
     : 'Trusted marketplace seller';
 
-  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'addressLine1', 'line1']);
-  const city = pickFirstString(storeAddress, ['city', 'city_name', 'cityName'], 'City');
-  const country = pickFirstString(storeAddress, ['country', 'country_code', 'countryCode'], 'Country');
+  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'line1']);
+  const city = pickFirstString(storeAddress, ['city', 'city_name'], 'City');
+  const country = pickFirstString(storeAddress, ['country', 'country_code'], 'Country');
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
@@ -923,10 +986,10 @@ function buildMarketplaceShop(
     ? reviewsSummary.totalReviews
     : seededInt(`${shopId}:reviews`, 25, 1450);
 
-  const resolvedSlug = asString(shopDoc.shop_slug || shopDoc.slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
-  const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status, 'draft');
-  const resolvedVisibility = asString(shopDoc.shop_visibility || shopDoc.visibility, 'public');
-  const resolvedDescription = asString(shopDoc.shop_description || shopDoc.shopDescription, `${shopName} marketplace storefront.`);
+  const resolvedSlug = asString(shopDoc.shop_slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
+  const resolvedStatus = mapStatus(shopDoc.shop_status, 'draft');
+  const resolvedVisibility = asString(shopDoc.shop_visibility, 'public');
+  const resolvedDescription = asString(shopDoc.shop_description, `${shopName} marketplace storefront.`);
 
   const dto: any = {
     // Canonical fields
@@ -943,7 +1006,7 @@ function buildMarketplaceShop(
     shop_city: asString(shopDoc.shop_city || city),
     shop_state: asString(shopDoc.shop_state || storeAddress.state, ''),
     shop_country: asString(shopDoc.shop_country || country, 'India'),
-    shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.address_pin_code || storeAddress.shop_pin_code || storeAddress.pincode || storeAddress.pinCode, ''),
+    shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.address_pin_code || storeAddress.shop_pin_code, ''),
     shop_status: resolvedStatus,
     shop_visibility: resolvedVisibility,
 
@@ -973,7 +1036,7 @@ function buildMarketplaceShop(
       profilePhotoUrl: ownerPersonalPhoto,
       name: ownerFullName,
       fullName: ownerFullName,
-      role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
+      role: shop_type === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
       experienceYears: Math.max(1, yearsInBusiness),
       userId: sellerUserId,
     },
@@ -991,7 +1054,7 @@ function buildMarketplaceShop(
     business: {
       registration: sellerId,
       taxId: `TAX-${shopId.slice(-6)}`,
-      type: normalizedSpaceType,
+      type: shop_type,
       established: establishedYear,
       certifications: ['Verified Seller'],
     },
@@ -1035,23 +1098,23 @@ function buildMarketplaceProvider(
   const errors: string[] = [];
   const now = new Date();
 
-  const shopId = asString(shopDoc.shop_id || shopDoc.shopId);
-  const sellerId = asString(shopDoc.seller_id || shopDoc.sellerId) || shopId;
+  const shopId = asString(shopDoc.provider_id || shopDoc.shop_id);
+  const sellerId = asString(shopDoc.seller_id) || shopId;
 
-  if (!shopId) errors.push('Provider shopId is missing.');
+  if (!shopId) errors.push('Provider ID is missing.');
 
   const providerName = asString(shopDoc.provider_name).trim() || asString(shopDoc.shop_name).trim() || `Provider ${shopId.slice(-6)}`;
-  const normalizedSpaceType = normalizeSpaceType(shopDoc.shop_type || shopDoc.spaceType);
+  const shop_type = resolveShopType(shopDoc.shop_type);
 
-  const categories = asStringArray(shopDoc.categories).map(normalizeCategory).filter(Boolean);
+  const categories = asStringArray(shopDoc.categories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
   const providerCategories = categories.length > 0 ? categories : ['professional_service'];
-  const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress);
-  const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id || sellerUser?.userId || shopDoc?.sellerUserId);
+  const storeAddress = asRecord(shopDoc.store_address);
+  const operatingHours = asRecord(shopDoc.operating_hours);
+  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
 
-  const logoImage = asString(shopDoc.provider_logo_url || shopDoc.shop_logo_url || shopDoc.shopLogoUrl, FALLBACK_THUMBNAIL_IMAGE);
-  const bannerImage = asString(shopDoc.provider_banner_url || shopDoc.shop_banner_url || shopDoc.coverBannerImageUrl, FALLBACK_BANNER_IMAGE);
-  const gallery = asImageArray(shopDoc.shop_images || shopDoc.shopImages);
+  const logoImage = asString(shopDoc.provider_logo_url || shopDoc.shop_logo_url, FALLBACK_THUMBNAIL_IMAGE);
+  const bannerImage = asString(shopDoc.provider_banner_url || shopDoc.shop_banner_url, FALLBACK_BANNER_IMAGE);
+  const gallery = asImageArray(shopDoc.provider_images || shopDoc.shop_images);
   const ownerPersonalPhoto = asString(
     sellerUser?.seller_profile_image ||
     shopDoc.seller_profile_image ||
@@ -1063,26 +1126,26 @@ function buildMarketplaceProvider(
     'Service Provider'
   );
 
-  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year || shopDoc.establishedYear, 2021));
+  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year, 2021));
   const establishedYear =
     establishedYearValue >= 1900 && establishedYearValue <= now.getUTCFullYear()
       ? establishedYearValue
       : 2021;
   const yearsInBusiness = Math.max(1, now.getUTCFullYear() - establishedYear + 1);
-  const createdAt = toIsoDate(shopDoc.createdAt, now);
-  const updatedAt = toIsoDate(shopDoc.updatedAt, now);
+  const createdAt = toIsoDate(shopDoc.provider_created_at || shopDoc.createdAt, now);
+  const updatedAt = toIsoDate(shopDoc.provider_updated_at || shopDoc.updatedAt, now);
 
   const isVerified = Boolean(
-    (sellerUser?.email_verified || sellerUser?.emailVerified) &&
-    (sellerUser?.phone_verified || sellerUser?.phoneVerified)
+    sellerUser?.seller_email_verified &&
+    sellerUser?.seller_phone_verified
   ) || asBoolean(shopDoc.isVerified, false);
   const shopTagline = categories.length > 0
     ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
     : 'Trusted marketplace provider';
 
-  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'addressLine1', 'line1']);
-  const city = pickFirstString(storeAddress, ['city', 'city_name', 'cityName'], 'City');
-  const country = pickFirstString(storeAddress, ['country', 'country_code', 'countryCode'], 'Country');
+  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'line1']);
+  const city = pickFirstString(storeAddress, ['city', 'city_name'], 'City');
+  const country = pickFirstString(storeAddress, ['country', 'country_code'], 'Country');
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
@@ -1091,11 +1154,11 @@ function buildMarketplaceProvider(
     ? reviewsSummary.totalReviews
     : seededInt(`${shopId}:reviews`, 25, 1450);
 
-  const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
-  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status, 'draft');
-  const resolvedDescription = asString(shopDoc.provider_description || shopDoc.shop_description || shopDoc.shopDescription, `${providerName} service provider profile.`);
-  const resolvedEmail = asString(shopDoc.provider_email || shopDoc.business_email || shopDoc.businessEmail || sellerUser?.seller_email || sellerUser?.email, '');
-  const resolvedPhone = asString(shopDoc.provider_phone_number || shopDoc.business_phone || shopDoc.businessPhone || shopDoc.customer_support_number || shopDoc.customerSupportNumber || sellerUser?.seller_phone_number || sellerUser?.phone, '');
+  const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
+  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status, 'draft');
+  const resolvedDescription = asString(shopDoc.provider_description || shopDoc.shop_description, `${providerName} service provider profile.`);
+  const resolvedEmail = asString(shopDoc.provider_email || sellerUser?.seller_email, '');
+  const resolvedPhone = asString(shopDoc.provider_phone_number || sellerUser?.seller_phone_number, '');
 
   const dto: any = {
     // Canonical fields
@@ -1136,7 +1199,7 @@ function buildMarketplaceProvider(
       profilePhotoUrl: ownerPersonalPhoto,
       name: ownerFullName,
       fullName: ownerFullName,
-      role: normalizedSpaceType === 'hybrid_seller' ? 'hybrid_provider' : 'service_provider',
+      role: shop_type === 'hybrid_seller' ? 'hybrid_provider' : 'service_provider',
       experienceYears: yearsInBusiness,
       userId: sellerUserId,
     },
@@ -1157,7 +1220,7 @@ function buildMarketplaceProvider(
     business: {
       registration: sellerId,
       taxId: `TAX-${shopId.slice(-6)}`,
-      type: normalizedSpaceType,
+      type: shop_type,
       established: establishedYear,
       certifications: ['Verified Provider'],
     },
@@ -1238,44 +1301,42 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
     const mappedProviders: ServiceProviderData[] = [];
 
     for (const shop of shops) {
-      if (!shop?.shopId) {
-        logger.warn(`[Marketplace] Shop skipped — missing shopId on doc _id=${shop?._id}`);
+      if (!shop?.shop_id) {
+        logger.warn(`[Marketplace] Shop skipped — missing shop_id on doc _id=${shop?._id}`);
         continue;
       }
-      const productsCount = products.filter((p: any) => p.shopId === shop.shopId && (p.status === 'active' || p.status === 'published')).length;
-      const servicesCount = services.filter((s: any) => s.shopId === shop.shopId && (s.status === 'active' || s.status === 'published')).length;
+      const productsCount = products.filter((p: any) => p.shop_id === shop.shop_id && (p.product_status === 'active' || p.product_status === 'published' || p.status === 'active' || p.status === 'published')).length;
+      const servicesCount = services.filter((s: any) => (s.provider_id || s.shop_id) === shop.shop_id && (s.service_status === 'active' || s.service_status === 'published' || s.status === 'active' || s.status === 'published')).length;
 
-      const normType = String(shop.spaceType || '').toLowerCase().trim();
+      const normType = String(shop.shop_type || '').toLowerCase().trim();
       const isGoods = normType === 'goods' || normType === 'hybrid' || normType === 'hybrid_seller' || normType === '';
       const isServices = normType === 'service' || normType === 'services' || normType === 'hybrid' || normType === 'hybrid_seller';
 
       if (!isGoods && !isServices) {
-        logger.warn(`[Marketplace] Shop ${shop.shopId} skipped — unrecognized spaceType: "${shop.spaceType}". Expected: goods | services | hybrid | hybrid_seller.`);
+        logger.warn(`[Marketplace] Shop ${shop.shop_id} skipped — unrecognized shop_type: "${shop.shop_type}". Expected: goods | services | hybrid | hybrid_seller.`);
       }
 
       const sellerUser =
-        (shop.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
-        (shop.sellerUserId && sellerMap.get(String(shop.sellerUserId).toLowerCase())) ||
-        (shop.userId && sellerMap.get(String(shop.userId).toLowerCase())) ||
+        (shop.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
         null;
 
       if (isGoods) {
-        const revSummary = await getReviewsSummary('shop', shop.shopId);
+        const revSummary = await getReviewsSummary('shop', shop.shop_id);
         const { dto, isValid, errors } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Shop ${shop.shop_id || shop.shopId} ("${shop.shop_name || 'Unnamed Shop'}") dropped — validation errors: ${errors.join(' | ')}`);
+          logger.warn(`[Marketplace] Shop ${shop.shop_id} ("${shop.shop_name || 'Unnamed Shop'}") dropped — validation errors: ${errors.join(' | ')}`);
         }
       }
 
       if (isServices) {
-        const revSummary = await getReviewsSummary('provider', shop.shopId);
+        const revSummary = await getReviewsSummary('provider', shop.provider_id || shop.shop_id);
         const { dto, isValid, errors } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Provider ${shop.shop_id || shop.shopId} ("${shop.provider_name || 'Unnamed Provider'}") dropped — validation errors: ${errors.join(' | ')}`);
+          logger.warn(`[Marketplace] Provider ${shop.provider_id || shop.shop_id} ("${shop.provider_name || 'Unnamed Provider'}") dropped — validation errors: ${errors.join(' | ')}`);
         }
       }
     }
@@ -1286,11 +1347,11 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         logger.warn(`[Marketplace] Product skipped — missing product_id on doc _id=${prod?._id}`);
         continue;
       }
-      const inv = inventories.find((i: any) => i.productId === prod.product_id) || null;
-      const shop = shops.find((s: any) => s.shopId === prod.shopId) || null;
+      const inv = inventories.find((i: any) => i.product_id === prod.product_id) || null;
+      const shop = shops.find((s: any) => s.shop_id === prod.shop_id) || null;
       const prodSellerUser =
-        (prod.sellerId && sellerMap.get(String(prod.sellerId).toLowerCase())) ||
-        (shop?.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
+        (prod.seller_id && sellerMap.get(String(prod.seller_id).toLowerCase())) ||
+        (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
         null;
       const revSummary = await getReviewsSummary('product', prod.product_id);
       const { dto, isValid, errors } = buildMarketplaceProduct(prod, inv, shop, revSummary, prodSellerUser);
@@ -1307,11 +1368,11 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         logger.warn(`[Marketplace] Service skipped — missing service_id on doc _id=${serv?._id}`);
         continue;
       }
-      const policy = policies.find((p: any) => p.serviceId === serv.service_id) || null;
-      const shop = shops.find((s: any) => s.shopId === serv.shopId) || null;
+      const policy = policies.find((p: any) => p.service_id === serv.service_id) || null;
+      const shop = shops.find((s: any) => s.shop_id === (serv.provider_id || serv.shop_id)) || null;
       const servSellerUser =
-        (serv.sellerId && sellerMap.get(String(serv.sellerId).toLowerCase())) ||
-        (shop?.sellerId && sellerMap.get(String(shop.sellerId).toLowerCase())) ||
+        (serv.seller_id && sellerMap.get(String(serv.seller_id).toLowerCase())) ||
+        (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
         null;
       const revSummary = await getReviewsSummary('service', serv.service_id);
       const { dto, isValid, errors } = buildMarketplaceService(serv, policy, shop, revSummary, servSellerUser);
@@ -1335,7 +1396,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
     };
 
     if (isEmpty) {
-      logger.warn('[Marketplace] Catalog is empty after full fetch. Check seller1 data and spaceType/sellerId fields on shop documents.');
+      logger.warn('[Marketplace] Catalog is empty after full fetch. Check seller1 data and shop_type/seller_id fields on shop documents.');
     }
 
     return catalogCache;
@@ -1485,11 +1546,11 @@ export const marketplaceService = {
     logger.info(`[Marketplace Sync] Invalidating catalog cache due to product event (${eventType || 'ProductUpdated'}) for: ${productId}`);
     catalogCache = null;
 
-    const normalizedType = String(eventType || '').toLowerCase();
-    if (normalizedType === 'productdeleted' || normalizedType === 'product:deleted' || normalizedType === 'product_deleted') {
+    const event_type = String(eventType || '').toLowerCase();
+    if (event_type === 'productdeleted' || event_type === 'product:deleted' || event_type === 'product_deleted') {
       try {
-        const deleted = await prisma.userCart.deleteMany({
-          where: { itemId: productId },
+        const deleted = await prisma.buyerCart.deleteMany({
+          where: { item_id: productId },
         });
         if (deleted.count > 0) {
           logger.info(`[Marketplace Sync] Cascade cleaned up ${deleted.count} orphaned cart/watchlist items for deleted product: ${productId}`);
@@ -1504,11 +1565,11 @@ export const marketplaceService = {
     logger.info(`[Marketplace Sync] Invalidating catalog cache due to service event (${eventType || 'ServiceUpdated'}) for: ${serviceId}`);
     catalogCache = null;
 
-    const normalizedType = String(eventType || '').toLowerCase();
-    if (normalizedType === 'servicedeleted' || normalizedType === 'service:deleted' || normalizedType === 'service_deleted') {
+    const event_type = String(eventType || '').toLowerCase();
+    if (event_type === 'servicedeleted' || event_type === 'service:deleted' || event_type === 'service_deleted') {
       try {
-        const deleted = await prisma.userCart.deleteMany({
-          where: { itemId: serviceId },
+        const deleted = await prisma.buyerCart.deleteMany({
+          where: { item_id: serviceId },
         });
         if (deleted.count > 0) {
           logger.info(`[Marketplace Sync] Cascade cleaned up ${deleted.count} orphaned cart/watchlist items for deleted service: ${serviceId}`);

@@ -28,21 +28,21 @@ export type ProductShipping = {
 
 export type ProductData = {
   // Canonical fields (SSOT)
-  product_id?: string;
-  shop_id?: string;
+  product_id: string;
+  shop_id: string;
   seller_id?: string;
-  product_name?: string;
-  product_slug?: string;
-  product_description?: string;
-  product_price?: number;
-  product_discount_price?: number;
-  product_category_id?: string;
-  product_subcategory_id?: string;
-  product_brand_id?: string;
-  product_status?: string;
-  product_visibility?: string;
-  product_stock_quantity?: number;
-  product_images?: string[];
+  product_name: string;
+  product_slug: string;
+  product_description: string;
+  product_price: number;
+  product_discount_price: number;
+  product_category_id: string;
+  product_subcategory_id: string;
+  product_brand_id: string;
+  product_status: string;
+  product_visibility: string;
+  product_stock_quantity: number;
+  product_images: string[];
 
   // Legacy / projection fields
   id: string;

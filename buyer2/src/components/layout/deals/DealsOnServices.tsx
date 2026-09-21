@@ -33,7 +33,7 @@ const getServiceDiscountPercent = (service: ServiceData) => {
 export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps) {
   const dealServices = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
-    const normalizedQuery = filters.searchQuery.trim().toLowerCase();
+    const search_query = filters.searchQuery.trim().toLowerCase();
 
     const filtered = servicesData.filter((service) => {
       const discountPercent = getServiceDiscountPercent(service);
@@ -50,10 +50,10 @@ export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps)
         return false;
       }
 
-      if (normalizedQuery) {
-        const haystack = `${service.name} ${service.description} ${service.category} ${service.subCategory} ${service.tags.join(" ")} ${service.serviceAreas.join(" ")}`.toLowerCase();
+      if (search_query) {
+        const haystack = `${service.service_name} ${service.service_description} ${service.category} ${service.subCategory} ${service.tags.join(" ")} ${service.serviceAreas.join(" ")}`.toLowerCase();
 
-        if (!haystack.includes(normalizedQuery)) {
+        if (!haystack.includes(search_query)) {
           return false;
         }
       }
@@ -96,24 +96,32 @@ export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps)
         <div className={DENSE_CARD_GRID_CLASS}>
           {dealServices.map((service) => {
             const discountPercent = getServiceDiscountPercent(service);
-            const discountedPrice = Number((service.pricing.basePrice * (1 - discountPercent / 100)).toFixed(2));
+            const discountedPrice = Number(((service.service_price || service.pricing.basePrice) * (1 - discountPercent / 100)).toFixed(2));
 
             return (
-              <div key={service.id} className="transition-transform duration-200 hover:-translate-y-0.5">
+              <div key={service.service_id} className="transition-transform duration-200 hover:-translate-y-0.5">
                 <ServicesCard
-                  href={getServiceDetailHref(service.id)}
+                  service_id={service.service_id}
+                  provider_id={service.provider_id}
+                  seller_id={service.seller_id}
+                  service_name={service.service_name}
+                  service_description={service.service_description}
+                  service_price={discountedPrice}
+                  service_images={service.service_images}
+                  provider_name={`Provider ${service.provider_id.replace("provider_", "#")}`}
+                  href={getServiceDetailHref(service.service_id)}
                   actionLabel="View Service"
-                  serviceTitle={service.name}
+                  serviceTitle={service.service_name}
                   serviceCategory={categoryKey(service.category)}
-                  description={service.description}
+                  description={service.service_description}
                   price={discountedPrice}
                   currency={service.pricing.currency}
                   priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
                   duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
                   rating={service.rating}
                   reviewsCount={service.reviewsCount}
-                  image={service.media.thumbnail}
-                  providerName={`Provider ${service.providerId.replace("provider_", "#")}`}
+                  image={service.service_images?.[0] || service.media.thumbnail}
+                  providerName={`Provider ${service.provider_id.replace("provider_", "#")}`}
                   tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
                   isPopular={service.bookingCount >= 2000}
                   availableNow={service.status === "active" && service.availability.timeSlots.length > 0}

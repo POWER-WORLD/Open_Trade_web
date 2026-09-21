@@ -18,16 +18,16 @@ import {
 } from '../../validators/otp.validator';
 
 const sendSignupOtpSchema = z.object({
-  email: z.string().trim().email(),
-  phone: z.string().trim().min(5),
+  buyer_email: z.string().trim().email(),
+  buyer_phone_number: z.string().trim().min(5),
 });
 
 const verifySignupOtpSchema = z.object({
-  email: z.string().trim().email().transform((e) => e.toLowerCase()),
+  buyer_email: z.string().trim().email().transform((e) => e.toLowerCase()),
   otp: z.string().trim().length(6).regex(/^\d+$/, 'OTP must be 6 digits'),
 });
 
-// Purpose mapper from API-exposed schema to modern MongoDB collection schema purposes
+// Purpose mapper from API-exposed schema to MongoDB collection schema purposes
 const purposeMap: Record<'signup' | 'login' | 'password_reset' | 'email_change', 'signup' | 'login' | 'forgot_password' | 'email_verification'> = {
   'signup': 'signup',
   'login': 'login',
@@ -40,16 +40,16 @@ const purposeMap: Record<'signup' | 'login' | 'password_reset' | 'email_change',
  */
 export async function sendSignupOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { email, phone } = sendSignupOtpSchema.parse(req.body);
+    const { buyer_email, buyer_phone_number } = sendSignupOtpSchema.parse(req.body);
 
-    const existingUser = await authRepository.findByEmailOrPhone(email, phone);
+    const existingUser = await authRepository.findByEmailOrPhone(buyer_email, buyer_phone_number);
     if (existingUser) {
       const duplicateField =
-        existingUser.email.toLowerCase() === email.toLowerCase() ? 'email' : 'phone';
+        existingUser.buyer_email.toLowerCase() === buyer_email.toLowerCase() ? 'email' : 'phone';
       throw new AppError(409, `A user with this ${duplicateField} already exists.`);
     }
 
-    await otpService.sendOTP(email, 'signup');
+    await otpService.sendOTP(buyer_email, 'signup');
     sendSuccess(res, 200, 'Verification code sent to your email.', null);
   } catch (error) {
     next(error);
@@ -61,8 +61,8 @@ export async function sendSignupOtpController(req: Request, res: Response, next:
  */
 export async function verifySignupOtpController(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { email, otp } = verifySignupOtpSchema.parse(req.body);
-    await otpService.verifyOTP(email, 'signup', otp);
+    const { buyer_email, otp } = verifySignupOtpSchema.parse(req.body);
+    await otpService.verifyOTP(buyer_email, 'signup', otp);
     sendSuccess(res, 200, 'OTP verified successfully.', null);
   } catch (error) {
     next(error);
@@ -189,8 +189,8 @@ export async function resetPasswordController(req: Request, res: Response, next:
       throw new AppError(400, 'Invalid or expired verification code.');
     }
 
-    const passwordHash = await hashPassword(password);
-    await authRepository.updateBuyerPassword(existingUser.userId, passwordHash);
+    const buyer_password_hash = await hashPassword(password);
+    await authRepository.updateBuyerPassword(existingUser.buyer_id, buyer_password_hash);
 
     // Consume/clean up all active reset codes for this user
     await otpService.consumeVerifiedOtp(email, 'forgot_password');

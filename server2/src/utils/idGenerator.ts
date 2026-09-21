@@ -26,15 +26,15 @@ export function buildCustomId(prefix: 'UR' | 'UBR'): string {
 }
 
 export async function generateUniqueBuyerIdentifiers(
-  existsByEitherId: (userId: string, buyerId: string) => Promise<boolean>,
-): Promise<{ userId: string; buyerId: string }> {
+  existsByEitherId: (user_id: string, buyer_id: string) => Promise<boolean>,
+): Promise<{ user_id: string; buyer_id: string }> {
   for (let attempt = 0; attempt < MAX_ID_GENERATION_ATTEMPTS; attempt += 1) {
-    const userId = buildCustomId('UR');
-    const buyerId = buildCustomId('UBR');
-    const alreadyExists = await existsByEitherId(userId, buyerId);
+    const user_id = buildCustomId('UR');
+    const buyer_id = buildCustomId('UBR');
+    const alreadyExists = await existsByEitherId(user_id, buyer_id);
 
     if (!alreadyExists) {
-      return { userId, buyerId };
+      return { user_id, buyer_id };
     }
   }
 

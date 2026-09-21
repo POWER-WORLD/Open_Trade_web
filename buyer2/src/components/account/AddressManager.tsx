@@ -4,16 +4,16 @@ import { useMemo, useState } from "react";
 
 import type { BuyerAddress } from "@/types/account";
 
-type AddressFormInput = {
-  full_name: string;
+export type AddressFormInput = {
+  address_recipient_name: string;
+  address_phone_number: string;
   address_line_1: string;
-  address_line?: string;
-  city: string;
-  state: string;
+  address_line_2?: string;
+  address_city: string;
+  address_state: string;
+  address_country: string;
   address_pin_code: string;
-  pincode?: string;
-  country: string;
-  is_default?: boolean;
+  address_is_default?: boolean;
 };
 
 type AddressManagerProps = {
@@ -27,15 +27,15 @@ type AddressManagerProps = {
 };
 
 const EMPTY_FORM: AddressFormInput = {
-  full_name: "",
+  address_recipient_name: "",
+  address_phone_number: "",
   address_line_1: "",
-  address_line: "",
-  city: "",
-  state: "",
+  address_line_2: "",
+  address_city: "",
+  address_state: "",
+  address_country: "India",
   address_pin_code: "",
-  pincode: "",
-  country: "",
-  is_default: false,
+  address_is_default: false,
 };
 
 export function AddressManager({
@@ -51,7 +51,7 @@ export function AddressManager({
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
 
   const sortedAddresses = useMemo(
-    () => [...addresses].sort((a, b) => Number(b.address_is_default ?? b.is_default) - Number(a.address_is_default ?? a.is_default)),
+    () => [...addresses].sort((a, b) => Number(b.address_is_default) - Number(a.address_is_default)),
     [addresses],
   );
 
@@ -78,19 +78,17 @@ export function AddressManager({
   };
 
   const startEdit = (address: BuyerAddress) => {
-    setEditingAddressId(address.address_id || address.id);
-    const line = address.address_line_1 || address.address_line || '';
-    const pin = address.address_pin_code || address.pincode || '';
+    setEditingAddressId(address.address_id);
     setForm({
-      full_name: address.buyer_full_name || address.full_name || '',
-      address_line_1: line,
-      address_line: line,
-      city: address.address_city || address.city || '',
-      state: address.address_state || address.state || '',
-      address_pin_code: pin,
-      pincode: pin,
-      country: address.address_country || address.country || 'India',
-      is_default: address.address_is_default ?? address.is_default,
+      address_recipient_name: address.address_recipient_name,
+      address_phone_number: address.address_phone_number,
+      address_line_1: address.address_line_1,
+      address_line_2: address.address_line_2 || "",
+      address_city: address.address_city,
+      address_state: address.address_state,
+      address_country: address.address_country || "India",
+      address_pin_code: address.address_pin_code,
+      address_is_default: address.address_is_default,
     });
   };
 
@@ -130,29 +128,29 @@ export function AddressManager({
         ) : (
           <div className="space-y-3">
             {sortedAddresses.map((address) => (
-              <article key={address.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <article key={address.address_id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
-                      {address.buyer_full_name || address.full_name || 'Buyer'}
-                      {address.address_is_default ?? address.is_default ? (
+                      {address.address_recipient_name}
+                      {address.address_is_default ? (
                         <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
                           Default
                         </span>
                       ) : null}
                     </p>
-                    <p className="text-xs text-slate-600">{address.buyer_phone_number || address.phone || ''}</p>
+                    <p className="text-xs text-slate-600">{address.address_phone_number}</p>
                     <p className="mt-1 text-sm text-slate-700">
-                      {address.address_line_1 || address.address_line || ''}, {address.address_city || address.city || ''}, {address.address_state || address.state || ''} {address.address_pin_code || address.pincode || ''}, {address.address_country || address.country || ''}
+                      {address.address_line_1}{address.address_line_2 ? `, ${address.address_line_2}` : ""}, {address.address_city}, {address.address_state} {address.address_pin_code}, {address.address_country}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {!(address.address_is_default ?? address.is_default) ? (
+                    {!address.address_is_default ? (
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => onSetDefaultAddress && void onSetDefaultAddress(address.address_id || address.id)}
+                        onClick={() => onSetDefaultAddress && void onSetDefaultAddress(address.address_id)}
                         className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Set Default
@@ -169,7 +167,7 @@ export function AddressManager({
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => onDeleteAddress && void onDeleteAddress(address.address_id || address.id)}
+                      onClick={() => onDeleteAddress && void onDeleteAddress(address.address_id)}
                       className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-400 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Delete
@@ -188,37 +186,63 @@ export function AddressManager({
         </h3>
 
         <div className="mt-4 space-y-3">
-          <InputField label="Full Name" value={form.full_name} onChange={(value) => handleChange("full_name", value)} disabled={isLoading || isBusy} />
           <InputField
-            label="Address Line"
+            label="Recipient Name"
+            value={form.address_recipient_name}
+            onChange={(value) => handleChange("address_recipient_name", value)}
+            disabled={isLoading || isBusy}
+          />
+          <InputField
+            label="Phone Number"
+            value={form.address_phone_number}
+            onChange={(value) => handleChange("address_phone_number", value)}
+            disabled={isLoading || isBusy}
+          />
+          <InputField
+            label="Address Line 1"
             value={form.address_line_1}
-            onChange={(value) => {
-              handleChange("address_line_1", value);
-              handleChange("address_line", value);
-            }}
+            onChange={(value) => handleChange("address_line_1", value)}
+            disabled={isLoading || isBusy}
+          />
+          <InputField
+            label="Address Line 2 (Optional)"
+            value={form.address_line_2 || ""}
+            onChange={(value) => handleChange("address_line_2", value)}
             disabled={isLoading || isBusy}
           />
 
           <div className="grid grid-cols-2 gap-2">
-            <InputField label="City" value={form.city} onChange={(value) => handleChange("city", value)} disabled={isLoading || isBusy} />
-            <InputField label="State" value={form.state} onChange={(value) => handleChange("state", value)} disabled={isLoading || isBusy} />
             <InputField
-              label="Pincode"
-              value={form.address_pin_code}
-              onChange={(value) => {
-                handleChange("address_pin_code", value);
-                handleChange("pincode", value);
-              }}
+              label="City"
+              value={form.address_city}
+              onChange={(value) => handleChange("address_city", value)}
               disabled={isLoading || isBusy}
             />
-            <InputField label="Country" value={form.country} onChange={(value) => handleChange("country", value)} disabled={isLoading || isBusy} />
+            <InputField
+              label="State"
+              value={form.address_state}
+              onChange={(value) => handleChange("address_state", value)}
+              disabled={isLoading || isBusy}
+            />
+            <InputField
+              label="Pin Code"
+              value={form.address_pin_code}
+              onChange={(value) => handleChange("address_pin_code", value)}
+              disabled={isLoading || isBusy}
+            />
+            <InputField
+              label="Country"
+              value={form.address_country}
+              onChange={(value) => handleChange("address_country", value)}
+              disabled={isLoading || isBusy}
+            />
           </div>
 
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input
               type="checkbox"
-              checked={Boolean(form.is_default)}
-              onChange={(event) => handleChange("is_default", event.target.checked)}
+              checked={Boolean(form.address_is_default)}
+              onChange={(event) => handleChange("address_is_default", event.target.checked)}
               disabled={isLoading || isBusy}
             />
             Set as default address

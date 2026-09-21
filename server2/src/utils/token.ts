@@ -4,15 +4,15 @@ import { env } from '../config/env';
 
 export type AccessTokenPayload = {
   sub: string;
-  userId: string;
-  buyerId: string;
+  buyer_id: string;
+  user_id: string;
   type: 'access';
 };
 
 export type RefreshTokenPayload = {
   sub: string;
-  userId: string;
-  buyerId: string;
+  buyer_id: string;
+  user_id: string;
   type: 'refresh';
 };
 

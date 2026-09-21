@@ -219,21 +219,21 @@ export const buyerApi = {
       body: input,
     }),
 
-  updateAddress: (addressId, input) =>
-    apiRequest(`/buyer/addresses/${encodeURIComponent(addressId)}`, {
+  updateAddress: (address_id, input) =>
+    apiRequest(`/buyer/addresses/${encodeURIComponent(address_id)}`, {
       method: 'PUT',
       requiresAuth: true,
       body: input,
     }),
 
-  deleteAddress: (addressId) =>
-    apiRequest(`/buyer/addresses/${encodeURIComponent(addressId)}`, {
+  deleteAddress: (address_id) =>
+    apiRequest(`/buyer/addresses/${encodeURIComponent(address_id)}`, {
       method: 'DELETE',
       requiresAuth: true,
     }),
 
-  setDefaultAddress: (addressId) =>
-    apiRequest(`/buyer/addresses/${encodeURIComponent(addressId)}/default`, {
+  setDefaultAddress: (address_id) =>
+    apiRequest(`/buyer/addresses/${encodeURIComponent(address_id)}/default`, {
       method: 'PATCH',
       requiresAuth: true,
     }),
@@ -254,12 +254,12 @@ export const buyerApi = {
     return payload;
   },
 
-  updateCartItemQuantity: async (itemId, quantity) => {
-    const payload = await apiRequest(`/buyer/cart/items/${encodeURIComponent(itemId)}`, {
+  updateCartItemQuantity: async (item_id, order_item_quantity) => {
+    const payload = await apiRequest(`/buyer/cart/items/${encodeURIComponent(item_id)}`, {
       method: 'PATCH',
       requiresAuth: true,
       body: {
-        quantity,
+        order_item_quantity,
       },
     });
 
@@ -267,8 +267,8 @@ export const buyerApi = {
     return payload;
   },
 
-  removeCartItem: async (itemId) => {
-    const payload = await apiRequest(`/buyer/cart/items/${encodeURIComponent(itemId)}`, {
+  removeCartItem: async (item_id) => {
+    const payload = await apiRequest(`/buyer/cart/items/${encodeURIComponent(item_id)}`, {
       method: 'DELETE',
       requiresAuth: true,
     });
@@ -311,20 +311,20 @@ export const buyerApi = {
       body: input,
     }),
 
-  removeWatchlistItem: (itemId) =>
-    apiRequest(`/buyer/watchlist/items/${encodeURIComponent(itemId)}`, {
+  removeWatchlistItem: (item_id) =>
+    apiRequest(`/buyer/watchlist/items/${encodeURIComponent(item_id)}`, {
       method: 'DELETE',
       requiresAuth: true,
     }),
 
-  removeWishlistItem: (itemId) =>
-    apiRequest(`/buyer/watchlist/items/${encodeURIComponent(itemId)}`, {
+  removeWishlistItem: (item_id) =>
+    apiRequest(`/buyer/watchlist/items/${encodeURIComponent(item_id)}`, {
       method: 'DELETE',
       requiresAuth: true,
     }),
 
-  moveWatchlistItemToCart: async (itemId) => {
-    const payload = await apiRequest(`/buyer/watchlist/items/${encodeURIComponent(itemId)}/move-to-cart`, {
+  moveWatchlistItemToCart: async (item_id) => {
+    const payload = await apiRequest(`/buyer/watchlist/items/${encodeURIComponent(item_id)}/move-to-cart`, {
       method: 'POST',
       requiresAuth: true,
     });
@@ -338,8 +338,8 @@ export const buyerApi = {
       requiresAuth: true,
     }),
 
-  getOrderById: (orderId) =>
-    apiRequest(`/buyer/orders/${encodeURIComponent(orderId)}`, {
+  getOrderById: (order_id) =>
+    apiRequest(`/buyer/orders/${encodeURIComponent(order_id)}`, {
       requiresAuth: true,
     }),
 
@@ -350,8 +350,8 @@ export const buyerApi = {
       body: input,
     }),
 
-  cancelOrder: (orderId) =>
-    apiRequest(`/buyer/orders/${encodeURIComponent(orderId)}/cancel`, {
+  cancelOrder: (order_id) =>
+    apiRequest(`/buyer/orders/${encodeURIComponent(order_id)}/cancel`, {
       method: 'PATCH',
       requiresAuth: true,
     }),
@@ -366,6 +366,12 @@ export const buyerApi = {
       method: 'POST',
       requiresAuth: true,
       body: input,
+    }),
+
+  cancelBooking: (booking_id) =>
+    apiRequest(`/buyer/bookings/${encodeURIComponent(booking_id)}/cancel`, {
+      method: 'PATCH',
+      requiresAuth: true,
     }),
 };
 

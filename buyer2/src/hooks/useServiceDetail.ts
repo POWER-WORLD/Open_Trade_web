@@ -4,7 +4,7 @@ import { useMemo } from "react";
 
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
-import { normalizeImageList, normalizeImageSource } from "@/utils/imageSource";
+import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
 
 export type ServicePlan = {
   id: string;
@@ -185,11 +185,11 @@ function buildPlans(service: ServiceData): ServicePlan[] {
 
 export function useServiceDetail(service: ServiceData, servicesData: ServiceData[] | undefined, providersData: ServiceProviderData[] | undefined) {
   const provider = useMemo(() => {
-    return (providersData ?? []).find((item) => item.id === service.providerId) ?? null;
-  }, [providersData, service.providerId]);
+    return (providersData ?? []).find((item) => item.provider_id === service.provider_id) ?? null;
+  }, [providersData, service.provider_id]);
 
   const galleryImages = useMemo(() => {
-    return normalizeImageList([normalizeImageSource(service.media.thumbnail), ...(service.media.images ?? [])]).slice(0, 8);
+    return resolveImageList([resolveImageSource(service.media.thumbnail), ...(service.media.images ?? [])]).slice(0, 8);
   }, [service.media.images, service.media.thumbnail]);
 
   const plans = useMemo(() => buildPlans(service), [service]);
@@ -245,7 +245,7 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
       const reviewRating = Math.max(3.7, Math.min(5, service.rating + (index % 2 === 0 ? 0.2 : -0.2)));
 
       return {
-        id: `${service.id}-review-${index + 1}`,
+        id: `${service.service_id}-review-${index + 1}`,
         author,
         rating: Number(reviewRating.toFixed(1)),
         title: `${toTitleCase(topic)} quality was excellent`,
@@ -254,18 +254,18 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
         verifiedBooking: index !== 4,
       };
     });
-  }, [service.category, service.id, service.rating, service.subCategory, service.tags]);
+  }, [service.category, service.service_id, service.rating, service.subCategory, service.tags]);
 
   const baseAmount = service.pricing.basePrice > 0 ? service.pricing.basePrice : Math.max(20, service.pricing.hourlyRate);
   const peakAmount = Math.max(...plans.map((plan) => plan.price));
 
   const relatedServices = useMemo(() => {
     return (servicesData ?? [])
-      .filter((candidate) => candidate.id !== service.id)
-      .filter((candidate) => candidate.providerId === service.providerId || candidate.category === service.category)
+      .filter((candidate) => candidate.service_id !== service.service_id)
+      .filter((candidate) => candidate.provider_id === service.provider_id || candidate.category === service.category)
       .sort((a, b) => b.bookingCount - a.bookingCount)
       .slice(0, 6);
-  }, [service.category, service.id, service.providerId, servicesData]);
+  }, [service.category, service.service_id, service.provider_id, servicesData]);
 
   const workingHours = provider?.availability?.workingHours ?? (service.availability.timeSlots.length > 0 ? `${service.availability.timeSlots[0]} onwards` : "By appointment");
   const holidayMode = service.status !== "active" || provider?.status === "on_leave";

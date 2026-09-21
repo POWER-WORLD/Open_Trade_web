@@ -41,39 +41,39 @@ export function ReviewCard({
   const [expanded, setExpanded] = useState(false);
   const [showReportConfirm, setShowReportConfirm] = useState(false);
 
-  const reviewId = review.review_id || review._id || "";
-  const comment = review.comment || "";
-  const isLong = comment.length > 300;
-  const displayComment = isLong && !expanded ? comment.slice(0, 300) + "..." : comment;
+  const reviewId = review.review_id;
+  const description = review.review_description || "";
+  const isLong = description.length > 300;
+  const displayDescription = isLong && !expanded ? description.slice(0, 300) + "..." : description;
 
   return (
     <article className="rv-card" id={`review-${reviewId}`}>
       <div className="rv-card-header">
         <div className="rv-card-avatar">
-          {(review.reviewerName || "A").charAt(0).toUpperCase()}
+          {(review.reviewer_name || "A").charAt(0).toUpperCase()}
         </div>
         <div className="rv-card-meta">
           <div className="rv-card-name-row">
-            <span className="rv-card-name">{review.reviewerName || "Anonymous"}</span>
-            {review.verifiedPurchase && (
+            <span className="rv-card-name">{review.reviewer_name || "Anonymous"}</span>
+            {review.is_verified_purchase && (
               <span className="rv-badge rv-badge--verified">✓ Verified</span>
             )}
-            {review.isEdited && (
+            {review.is_edited && (
               <span className="rv-badge rv-badge--edited">Edited</span>
             )}
           </div>
           <div className="rv-card-rating-row">
-            <StarRatingDisplay rating={review.rating} size="xs" showValue={false} />
+            <StarRatingDisplay rating={review.review_rating} size="xs" showValue={false} />
             <span className="rv-card-time">{timeAgo(review.createdAt)}</span>
           </div>
         </div>
       </div>
 
-      {review.title && <h4 className="rv-card-title">{review.title}</h4>}
+      {review.review_title && <h4 className="rv-card-title">{review.review_title}</h4>}
 
-      {comment && (
+      {description && (
         <div className="rv-card-body">
-          <p className="rv-card-text">{displayComment}</p>
+          <p className="rv-card-text">{displayDescription}</p>
           {isLong && (
             <button
               type="button"
@@ -86,9 +86,9 @@ export function ReviewCard({
         </div>
       )}
 
-      {review.mediaUrls && review.mediaUrls.length > 0 && (
+      {review.review_images && review.review_images.length > 0 && (
         <div className="rv-card-images">
-          {review.mediaUrls.map((url, i) => (
+          {review.review_images.map((url, i) => (
             <img
               key={i}
               src={url}
@@ -104,9 +104,9 @@ export function ReviewCard({
         <div className="rv-card-response">
           <span className="rv-card-response-label">Seller Response</span>
           <p className="rv-card-response-text">{review.response.text}</p>
-          {review.response.respondedAt && (
+          {review.response.responded_at && (
             <span className="rv-card-response-time">
-              {timeAgo(review.response.respondedAt)}
+              {timeAgo(review.response.responded_at)}
             </span>
           )}
         </div>
@@ -122,7 +122,7 @@ export function ReviewCard({
                 onClick={() => onVote(reviewId, "helpful")}
                 title="Helpful"
               >
-                👍 {review.helpfulCount || 0}
+                👍 {review.helpful_count || 0}
               </button>
               <button
                 type="button"
@@ -130,7 +130,7 @@ export function ReviewCard({
                 onClick={() => onVote(reviewId, "unhelpful")}
                 title="Not helpful"
               >
-                👎 {review.unhelpfulCount || 0}
+                👎 {review.unhelpful_count || 0}
               </button>
             </>
           )}

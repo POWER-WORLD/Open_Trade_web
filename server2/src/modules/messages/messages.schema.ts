@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const normalizedString = z.string().trim().min(1).max(120);
+const canonicalIdentifierSchema = z.string().trim().min(1).max(120);
 const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -8,11 +8,11 @@ const paginationSchema = z.object({
 
 const optionalBooleanQuery = z.preprocess((value) => {
   if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    if (normalized === 'true') {
+    const boolStr = value.trim().toLowerCase();
+    if (boolStr === 'true') {
       return true;
     }
-    if (normalized === 'false') {
+    if (boolStr === 'false') {
       return false;
     }
   }
@@ -39,8 +39,8 @@ const mediaSchema = z.object({
 });
 
 const messageContextSchema = z.object({
-  entityType: z.enum(['product', 'service', 'shop', 'provider', 'generic', 'inquiry']).default('generic'),
-  entityId: z.string().trim().max(180).optional(),
+  entity_type: z.enum(['product', 'service', 'shop', 'provider', 'generic', 'inquiry']).default('generic'),
+  entity_id: z.string().trim().max(180).optional(),
   title: z.string().trim().max(220).optional(),
   subtitle: z.string().trim().max(500).optional(),
   imageUrl: z.string().trim().max(2000).optional(),
@@ -48,11 +48,11 @@ const messageContextSchema = z.object({
 });
 
 export const conversationsParamsSchema = z.object({
-  userId: normalizedString,
+  buyer_id: canonicalIdentifierSchema,
 });
 
 export const messagesHistoryParamsSchema = z.object({
-  conversationId: z.string().trim().min(1).max(300),
+  message_conversation_id: z.string().trim().min(1).max(300),
 });
 
 export const messagesHistoryQuerySchema = paginationSchema.extend({
@@ -61,47 +61,47 @@ export const messagesHistoryQuerySchema = paginationSchema.extend({
 
 export const sendMessageBodySchema = z
   .object({
-    senderId: normalizedString,
-    receiverId: normalizedString,
-    messageText: z.string().max(4000).optional().default(''),
-    messageType: z.enum(['text', 'image', 'file', 'system']).default('text'),
+    message_sender_id: canonicalIdentifierSchema,
+    message_receiver_id: canonicalIdentifierSchema,
+    message_content: z.string().max(4000).optional().default(''),
+    message_type: z.enum(['text', 'image', 'file', 'system']).default('text'),
     media: mediaSchema.optional(),
-    senderProfile: profileSchema.optional(),
-    receiverProfile: profileSchema.optional(),
+    sender_profile: profileSchema.optional(),
+    receiver_profile: profileSchema.optional(),
     context: messageContextSchema.optional(),
-    clientMessageId: z.string().trim().max(120).optional(),
+    client_message_id: z.string().trim().max(120).optional(),
   })
   .superRefine((value, ctx) => {
-    const trimmedText = value.messageText.trim();
+    const trimmedText = value.message_content.trim();
 
     if (!trimmedText && !value.media) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['messageText'],
-        message: 'Message text or media is required.',
+        path: ['message_content'],
+        message: 'Message content or media is required.',
       });
     }
 
-    if (value.senderId.trim().toUpperCase() === value.receiverId.trim().toUpperCase()) {
+    if (value.message_sender_id.trim().toUpperCase() === value.message_receiver_id.trim().toUpperCase()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['receiverId'],
+        path: ['message_receiver_id'],
         message: 'Sender and receiver must be different.',
       });
     }
   });
 
 export const readConversationParamsSchema = z.object({
-  conversationId: z.string().trim().min(1).max(300),
+  message_conversation_id: z.string().trim().min(1).max(300),
 });
 
 export const conversationPreferencesParamsSchema = z.object({
-  conversationId: z.string().trim().min(1).max(300),
+  message_conversation_id: z.string().trim().min(1).max(300),
 });
 
 export const conversationPreferencesBodySchema = z
   .object({
-    actorId: normalizedString,
+    buyer_id: canonicalIdentifierSchema,
     pinned: z.boolean().optional(),
     muted: z.boolean().optional(),
     archived: z.boolean().optional(),
@@ -111,13 +111,13 @@ export const conversationPreferencesBodySchema = z
   });
 
 export const notificationsQuerySchema = paginationSchema.extend({
-  type: z.string().trim().max(120).optional(),
-  isRead: optionalBooleanQuery,
+  notification_type: z.string().trim().max(120).optional(),
+  notification_is_read: optionalBooleanQuery,
   search: z.string().trim().max(120).optional(),
 });
 
 export const notificationParamsSchema = z.object({
-  notificationId: z.string().trim().min(1),
+  notification_id: z.string().trim().min(1),
 });
 
 export const inquiriesQuerySchema = paginationSchema.extend({
@@ -128,25 +128,25 @@ export const inquiriesQuerySchema = paginationSchema.extend({
 });
 
 export const createInquiryBodySchema = z.object({
-  customerId: normalizedString,
-  sellerId: normalizedString,
-  shopId: z.string().trim().max(120).optional(),
-  targetType: z.enum(['product', 'service', 'shop', 'provider', 'generic']).default('generic'),
-  targetId: z.string().trim().max(180).optional(),
+  buyer_id: canonicalIdentifierSchema,
+  seller_id: canonicalIdentifierSchema,
+  shop_id: z.string().trim().max(120).optional(),
+  target_type: z.enum(['product', 'service', 'shop', 'provider', 'generic']).default('generic'),
+  target_id: z.string().trim().max(180).optional(),
   subject: z.string().trim().min(2).max(220),
   message: z.string().trim().min(1).max(4000),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
-  customerProfile: z.record(z.string(), z.unknown()).optional(),
-  sellerProfile: z.record(z.string(), z.unknown()).optional(),
+  buyer_profile: z.record(z.string(), z.unknown()).optional(),
+  seller_profile: z.record(z.string(), z.unknown()).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const inquiryParamsSchema = z.object({
-  inquiryId: z.string().trim().min(1),
+  inquiry_id: z.string().trim().min(1),
 });
 
 export const inquiryReplyBodySchema = z.object({
-  senderId: normalizedString,
+  message_sender_id: canonicalIdentifierSchema,
   message: z.string().trim().min(1).max(4000),
 });
 

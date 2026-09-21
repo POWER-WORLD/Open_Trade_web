@@ -23,22 +23,22 @@ import {
 } from './buyer.schema';
 
 function requireBuyerId(req: Request): string {
-  const buyerId = req.auth?.buyerId;
+  const buyer_id = req.auth?.buyer_id;
 
-  if (!buyerId) {
+  if (!buyer_id) {
     throw new AppError(401, 'Authorization required.');
   }
 
-  return buyerId;
+  return buyer_id;
 }
 
 const sendUpdateProfileOtpSchema = z
   .object({
-    email: z.string().trim().email().optional(),
-    phone: z.string().trim().regex(/^\+?[1-9]\d{9,14}$/, 'Invalid phone format.').optional(),
+    buyer_email: z.string().trim().email().optional(),
+    buyer_phone_number: z.string().trim().regex(/^\+?[1-9]\d{9,14}$/, 'Invalid phone format.').optional(),
   })
-  .refine((value) => value.email || value.phone, {
-    message: 'Provide email or phone to send OTP.',
+  .refine((value) => value.buyer_email || value.buyer_phone_number, {
+    message: 'Provide buyer_email or buyer_phone_number to send OTP.',
   });
 
 export async function sendUpdateProfileOtpController(
@@ -47,34 +47,34 @@ export async function sendUpdateProfileOtpController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const buyerId = requireBuyerId(req);
-    const { email, phone } = sendUpdateProfileOtpSchema.parse(req.body);
+    const buyer_id = requireBuyerId(req);
+    const { buyer_email, buyer_phone_number } = sendUpdateProfileOtpSchema.parse(req.body);
 
-    const user = await authRepository.findByBuyerId(buyerId);
+    const user = await authRepository.findByBuyerId(buyer_id);
     if (!user) {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    if (email) {
-      const isCurrentEmail = email.toLowerCase() === user.email.toLowerCase();
-      if (isCurrentEmail && user.emailVerified) {
+    if (buyer_email) {
+      const isCurrentEmail = buyer_email.toLowerCase() === user.buyer_email.toLowerCase();
+      if (isCurrentEmail && user.buyer_email_verified) {
         throw new AppError(400, 'Current email is already verified.');
       }
       if (!isCurrentEmail) {
-        const duplicateUser = await authRepository.findByEmail(email);
+        const duplicateUser = await authRepository.findByEmail(buyer_email);
         if (duplicateUser) {
           throw new AppError(409, 'A user with this email already exists.');
         }
       }
 
       const emailOtp = otpService.generateOtp();
-      await otpService.setOtp(`update-profile:email:${buyerId}`, emailOtp, { newEmail: email.toLowerCase() });
+      await otpService.setOtp(`update-profile:email:${buyer_id}`, emailOtp, { newEmail: buyer_email.toLowerCase() });
 
-      logger.info(`[OTP] Generated update-profile:email verification code ${emailOtp} for buyer ${buyerId} (${email})`);
+      logger.info(`[OTP] Generated update-profile:email verification code ${emailOtp} for buyer ${buyer_id} (${buyer_email})`);
 
       try {
         await emailService.sendEmail({
-          to: email,
+          to: buyer_email,
           subject: isCurrentEmail ? 'Verify your email - openedtrade' : 'Verify your new email address - openedtrade',
           text: `Your email verification code is: ${emailOtp}. This code will expire in 5 minutes.`,
           html: `
@@ -91,39 +91,39 @@ export async function sendUpdateProfileOtpController(
         });
         sendSuccess(res, 200, 'Verification code sent to email.', null);
       } catch (emailError) {
-        logger.error(emailError, `Error sending email to ${email}. Logging code to console instead.`);
+        logger.error(emailError, `Error sending email to ${buyer_email}. Logging code to console instead.`);
         sendSuccess(res, 200, 'Verification code generated. (Note: Email delivery failed. Check server console logs for the verification code).', null);
       }
       return;
     }
 
-    if (phone) {
-      const isCurrentPhone = phone === user.phone;
-      if (isCurrentPhone && user.phoneVerified) {
+    if (buyer_phone_number) {
+      const isCurrentPhone = buyer_phone_number === user.buyer_phone_number;
+      if (isCurrentPhone && user.buyer_phone_verified) {
         throw new AppError(400, 'Current phone number is already verified.');
       }
       if (!isCurrentPhone) {
-        const duplicateUser = await authRepository.findByPhone(phone);
+        const duplicateUser = await authRepository.findByPhone(buyer_phone_number);
         if (duplicateUser) {
           throw new AppError(409, 'A user with this phone number already exists.');
         }
       }
 
       const phoneOtp = otpService.generateOtp();
-      await otpService.setOtp(`update-profile:phone:${buyerId}`, phoneOtp, { newPhone: phone });
+      await otpService.setOtp(`update-profile:phone:${buyer_id}`, phoneOtp, { newPhone: buyer_phone_number });
 
-      logger.info(`[OTP] Generated update-profile:phone verification code ${phoneOtp} for buyer ${buyerId} (will send code to ${user.email} for verification of phone ${phone})`);
+      logger.info(`[OTP] Generated update-profile:phone verification code ${phoneOtp} for buyer ${buyer_id}`);
 
       try {
         await emailService.sendEmail({
-          to: user.email,
+          to: user.buyer_email,
           subject: isCurrentPhone ? 'Verify your phone number - openedtrade' : 'Verify your new phone number - openedtrade',
           text: `Your phone verification code is: ${phoneOtp}. This code will expire in 5 minutes.`,
           html: `
             <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; max-width: 500px;">
               <h2 style="color: #111;">${isCurrentPhone ? 'Verify Your Phone' : 'Verify Your New Phone'}</h2>
               <p>Hello,</p>
-              <p>Please use the following verification code to confirm your phone number <strong>${phone}</strong>:</p>
+              <p>Please use the following verification code to confirm your phone number <strong>${buyer_phone_number}</strong>:</p>
               <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
                 <span style="font-family: monospace; font-size: 24px; color: #EAB308; background: #1E293B; padding: 4px 12px; border-radius: 4px; letter-spacing: 2px;">${phoneOtp}</span>
               </div>
@@ -133,7 +133,7 @@ export async function sendUpdateProfileOtpController(
         });
         sendSuccess(res, 200, 'Verification code sent to your email.', null);
       } catch (emailError) {
-        logger.error(emailError, `Error sending phone verification email to ${user.email}. Logging code to console instead.`);
+        logger.error(emailError, `Error sending phone verification email to ${user.buyer_email}. Logging code to console instead.`);
         sendSuccess(res, 200, 'Verification code generated. (Note: Email delivery failed. Check server console logs for the verification code).', null);
       }
       return;
@@ -222,7 +222,7 @@ export async function updateBuyerCartItemQuantityController(
   try {
     const params = removeItemParamsSchema.parse(req.params);
     const payload = updateCartQuantitySchema.parse(req.body);
-    const item = await buyerService.updateCartItemQuantity(requireBuyerId(req), params.itemId, payload);
+    const item = await buyerService.updateCartItemQuantity(requireBuyerId(req), params.item_id, payload);
 
     sendSuccess(res, 200, 'Cart item quantity updated.', { item });
   } catch (error) {
@@ -237,9 +237,9 @@ export async function removeBuyerCartItemController(
 ): Promise<void> {
   try {
     const params = removeItemParamsSchema.parse(req.params);
-    await buyerService.removeCartItem(requireBuyerId(req), params.itemId);
+    await buyerService.removeCartItem(requireBuyerId(req), params.item_id);
 
-    sendSuccess(res, 200, 'Cart item removed.', { item_id: params.itemId });
+    sendSuccess(res, 200, 'Cart item removed.', { item_id: params.item_id });
   } catch (error) {
     next(error);
   }
@@ -293,9 +293,9 @@ export async function removeBuyerWishlistItemController(
 ): Promise<void> {
   try {
     const params = removeItemParamsSchema.parse(req.params);
-    await buyerService.removeWishlistItem(requireBuyerId(req), params.itemId);
+    await buyerService.removeWishlistItem(requireBuyerId(req), params.item_id);
 
-    sendSuccess(res, 200, 'Wishlist item removed.', { item_id: params.itemId });
+    sendSuccess(res, 200, 'Wishlist item removed.', { item_id: params.item_id });
   } catch (error) {
     next(error);
   }
@@ -308,7 +308,7 @@ export async function moveBuyerWatchlistItemToCartController(
 ): Promise<void> {
   try {
     const params = removeItemParamsSchema.parse(req.params);
-    const item = await buyerService.moveWatchlistItemToCart(requireBuyerId(req), params.itemId);
+    const item = await buyerService.moveWatchlistItemToCart(requireBuyerId(req), params.item_id);
 
     sendSuccess(res, 200, 'Watchlist item moved to cart.', { item });
   } catch (error) {
@@ -352,7 +352,7 @@ export async function updateBuyerAddressController(
   try {
     const params = addressParamsSchema.parse(req.params);
     const payload = updateAddressSchema.parse(req.body);
-    const address = await buyerService.updateAddress(requireBuyerId(req), params.addressId, payload);
+    const address = await buyerService.updateAddress(requireBuyerId(req), params.address_id, payload);
 
     sendSuccess(res, 200, 'Address updated successfully.', { address });
   } catch (error) {
@@ -367,9 +367,9 @@ export async function deleteBuyerAddressController(
 ): Promise<void> {
   try {
     const params = addressParamsSchema.parse(req.params);
-    await buyerService.deleteAddress(requireBuyerId(req), params.addressId);
+    await buyerService.deleteAddress(requireBuyerId(req), params.address_id);
 
-    sendSuccess(res, 200, 'Address deleted successfully.', { address_id: params.addressId });
+    sendSuccess(res, 200, 'Address deleted successfully.', { address_id: params.address_id });
   } catch (error) {
     next(error);
   }
@@ -382,7 +382,7 @@ export async function setDefaultBuyerAddressController(
 ): Promise<void> {
   try {
     const params = addressParamsSchema.parse(req.params);
-    const address = await buyerService.setDefaultAddress(requireBuyerId(req), params.addressId);
+    const address = await buyerService.setDefaultAddress(requireBuyerId(req), params.address_id);
 
     sendSuccess(res, 200, 'Default address updated successfully.', { address });
   } catch (error) {
@@ -420,9 +420,9 @@ export async function getOrderByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { orderId } = req.params;
-    if (!orderId) throw new AppError(400, 'Order ID is required.');
-    const order = await buyerService.getOrderById(requireBuyerId(req), String(orderId));
+    const order_id = String(req.params.order_id || '');
+    if (!order_id) throw new AppError(400, 'Order ID is required.');
+    const order = await buyerService.getOrderById(requireBuyerId(req), order_id);
     sendSuccess(res, 200, 'Order fetched successfully.', { order });
   } catch (error) {
     next(error);
@@ -435,9 +435,9 @@ export async function cancelOrderController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { orderId } = req.params;
-    if (!orderId) throw new AppError(400, 'Order ID is required.');
-    const order = await buyerService.cancelOrder(requireBuyerId(req), String(orderId));
+    const order_id = String(req.params.order_id || '');
+    if (!order_id) throw new AppError(400, 'Order ID is required.');
+    const order = await buyerService.cancelOrder(requireBuyerId(req), order_id);
     sendSuccess(res, 200, 'Order cancelled successfully.', { order });
   } catch (error) {
     next(error);
@@ -474,8 +474,9 @@ export async function cancelBuyerBookingController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const bookingId = String(req.params.bookingId);
-    const booking = await buyerService.cancelBooking(requireBuyerId(req), bookingId);
+    const booking_id = String(req.params.booking_id || '');
+    if (!booking_id) throw new AppError(400, 'Booking ID is required.');
+    const booking = await buyerService.cancelBooking(requireBuyerId(req), booking_id);
     sendSuccess(res, 200, 'Booking cancelled successfully.', { booking });
   } catch (error) {
     next(error);

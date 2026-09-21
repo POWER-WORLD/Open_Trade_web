@@ -36,8 +36,8 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
       return [];
     }
 
-    return productsData.filter((product) => product.shopId === shop.id);
-  }, [productsData, shop.id]);
+    return productsData.filter((product) => product.shop_id === shop.shop_id);
+  }, [productsData, shop.shop_id]);
 
   return (
     <>
@@ -59,21 +59,21 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
           supportsAvailabilityFilter
           showRatingFilter={false}
           showAvailabilityFilter
-          titleOverride={`Products by ${shop.name}`}
-          breadcrumbsOverride={["Home", "Shops", shop.name]}
+          titleOverride={`Products by ${shop.shop_name}`}
+          breadcrumbsOverride={["Home", "Shops", shop.shop_name]}
           nounLabelOverride="products"
           defaultItemsPerPage={20}
           sidebarToggleLabel="Shop Overview"
           onToggleSidebar={() => setMobileSidebarOpen(true)}
-          getSearchText={(product) => `${product.name} ${product.brand} ${product.category} ${product.subCategory} ${product.description} ${product.tags.join(" ")}`}
+          getSearchText={(product) => `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`}
           getRating={(product) => product.rating}
-          getPrice={(product) => (product.pricing.discountPrice > 0 ? product.pricing.discountPrice : product.pricing.price)}
+          getPrice={(product) => (product.product_discount_price > 0 ? product.product_discount_price : product.product_price)}
           getAvailability={(product) => product.stock.inStock}
           emptyState={<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 lg:p-7">No products available for this shop.</div>}
           headerContext={
             <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
               <div className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                <Image src={shop.media.logoImage} alt={shop.name} fill sizes="28px" className="object-cover" unoptimized />
+                <Image src={shop.shop_logo_url || shop.media?.logoImage || ''} alt={shop.shop_name} fill sizes="28px" className="object-cover" unoptimized />
               </div>
               <p className="text-xs text-slate-600">
                 <span className="font-semibold text-slate-800">{shop.rating.toFixed(1)}</span> rating · {shop.stats.productsCount} listed products
@@ -81,24 +81,32 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
             </div>
           }
           renderCard={(product, idx) => {
-            const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
+            const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
             const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
             const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
 
             return (
               <ProductCard
-                key={`${product.id}-${idx}`}
-                href={getShopProductDetailHref(shop.slug, product.id)}
-                image={product.media.thumbnail}
-                logoImage={shop.media.logoImage}
+                key={`${product.product_id}-${idx}`}
+                product_id={product.product_id}
+                product_name={product.product_name}
+                product_price={product.product_price}
+                product_discount_price={product.product_discount_price}
+                product_images={product.product_images}
+                shop_name={shop.shop_name}
+                shop_id={shop.shop_id}
+                seller_id={shop.seller_id}
+                href={getShopProductDetailHref(shop.shop_slug || shop.shop_id, product.product_id)}
+                image={product.product_images?.[0] || product.media?.thumbnail}
+                logoImage={shop.shop_logo_url || shop.media?.logoImage}
                 discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
-                storeName={shop.name}
-                title={product.name}
+                storeName={shop.shop_name}
+                title={product.product_name}
                 rating={product.rating}
                 reviewsCount={product.reviewsCount}
                 soldCount={product.soldCount}
-                price={formatMoney(hasDiscount ? product.pricing.discountPrice : product.pricing.price, product.pricing.currency)}
-                oldPrice={hasDiscount ? formatMoney(product.pricing.price, product.pricing.currency) : undefined}
+                price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, product.pricing.currency)}
+                oldPrice={hasDiscount ? formatMoney(product.product_price, product.pricing.currency) : undefined}
                 shippingText={shippingText}
                 stockText={stockText}
                 isVerified={shop.isVerified}
@@ -113,9 +121,9 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
       <div className="mx-auto w-full max-w-[1920px] px-4 pb-6 sm:px-5 lg:px-6 xl:px-7">
         <EntityReviewsSection
           entityType="shop"
-          entityId={shop.id}
-          shopId={shop.id}
-          sellerId={shop.sellerId}
+          entityId={shop.shop_id}
+          shopId={shop.shop_id}
+          sellerId={shop.seller_id}
         />
       </div>
     </>

@@ -12,18 +12,18 @@ import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 
 type ProductCardProps = {
-  image: string;
+  image?: string;
   logoImage?: string;
   discountBadge?: string;
-  storeName: string;
-  title: string;
-  rating: string | number;
+  storeName?: string;
+  title?: string;
+  rating?: string | number;
   reviewsCount?: string | number;
   soldCount?: string | number;
-  price: string;
+  price?: string;
   oldPrice?: string;
-  shippingText: string;
-  stockText: string;
+  shippingText?: string;
+  stockText?: string;
   isVerified?: boolean;
   verificationLevel?: string;
   href?: string;
@@ -36,6 +36,18 @@ type ProductCardProps = {
   unitPrice?: number;
   preventActionNavigation?: boolean;
   fluidLayout?: boolean;
+
+  // Canonical standardized props
+  product_id?: string;
+  product_name?: string;
+  product_price?: number;
+  product_discount_price?: number;
+  product_images?: string[];
+  shop_name?: string;
+  shop_id?: string;
+  seller_id?: string;
+  shop_logo_url?: string;
+  item_id?: string;
 };
 
 const parseItemIdFromHref = (href?: string) => {
@@ -53,13 +65,13 @@ export function ProductCard({
   discountBadge,
   storeName,
   title,
-  rating,
+  rating = 4.2,
   reviewsCount,
   soldCount,
   price,
   oldPrice,
-  shippingText,
-  stockText,
+  shippingText = "Free shipping",
+  stockText = "In Stock",
   isVerified,
   verificationLevel,
   href,
@@ -68,9 +80,25 @@ export function ProductCard({
   onAddToWishlist,
   itemId,
   preventActionNavigation = false,
+  product_id,
+  product_name,
+  product_price,
+  product_discount_price,
+  product_images,
+  shop_name,
+  shop_id: _shop_id,
+  shop_logo_url,
+  item_id,
 }: ProductCardProps) {
-  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(rating);
-  const resolvedLogoImage = logoImage?.trim() || image;
+  const resolvedItemId = item_id || itemId || product_id || parseItemIdFromHref(href);
+  const resolvedTitle = product_name || title || "";
+  const resolvedImage = (product_images && product_images[0]) || image || "/assets/images/placeholder-product.svg";
+  const resolvedStoreName = shop_name || storeName || "";
+  const resolvedOldPrice = oldPrice ?? (product_discount_price && product_price && product_discount_price < product_price ? `$${product_price.toFixed(2)}` : undefined);
+  const resolvedPrice = price ?? (product_discount_price ? `$${product_discount_price.toFixed(2)}` : product_price ? `$${product_price.toFixed(2)}` : "$0.00");
+  const resolvedLogoImage = (shop_logo_url || logoImage)?.trim() || resolvedImage;
+
+  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));
   const router = useRouter();
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
@@ -78,7 +106,6 @@ export function ProductCard({
   const [actionFeedback, setActionFeedback] = useState("");
   const [actionFeedbackVariant, setActionFeedbackVariant] = useState<"success" | "error">("success");
 
-  const resolvedItemId = itemId || parseItemIdFromHref(href);
   const isInStock = !stockText?.toLowerCase().includes("out of stock");
 
   const handleActionButtonClick = () => {
@@ -124,8 +151,8 @@ export function ProductCard({
         await buyerApi.addWishlistItem({
           item_type: "product",
           item_id: resolvedItemId,
-          title,
-          thumbnail: image,
+          order_item_name: resolvedTitle,
+          order_item_thumbnail: resolvedImage,
         });
       }
 
@@ -145,11 +172,11 @@ export function ProductCard({
       {/* ── Product image ── */}
       <div className="relative aspect-4/3 w-full overflow-hidden">
         {href ? (
-          <Link href={href} aria-label={`View ${title}`} className="block h-full">
-            <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={image} alt={title} width={800} height={600} unoptimized />
+          <Link href={href} aria-label={`View ${resolvedTitle}`} className="block h-full">
+            <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} unoptimized />
           </Link>
         ) : (
-          <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={image} alt={title} width={800} height={600} unoptimized />
+          <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} unoptimized />
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to- from-black/40 via-transparent to-transparent" />
 
@@ -182,7 +209,7 @@ export function ProductCard({
         {/* offset store logo */}
         <div className="absolute -top-5 left-4">
           <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
-            <Image src={resolvedLogoImage} alt={`${storeName} logo`} fill sizes="40px" className="object-cover" unoptimized={resolvedLogoImage.startsWith("http")} />
+            <Image src={resolvedLogoImage} alt={`${resolvedStoreName} logo`} fill sizes="40px" className="object-cover" unoptimized={resolvedLogoImage.startsWith("http")} />
           </div>
         </div>
 
@@ -190,10 +217,10 @@ export function ProductCard({
         <div className="min-w-0">
           {href ? (
             <Link href={href} className="line-clamp-2 text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-primary">
-              {title}
+              {resolvedTitle}
             </Link>
           ) : (
-            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-slate-900">{title}</h3>
+            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-slate-900">{resolvedTitle}</h3>
           )}
         </div>
 
@@ -207,8 +234,8 @@ export function ProductCard({
 
         {/* price row */}
         <div className="flex items-baseline gap-2">
-          <span className="text-base font-bold text-slate-900">{price}</span>
-          {oldPrice && <span className="text-xs text-slate-400 line-through">{oldPrice}</span>}
+          <span className="text-base font-bold text-slate-900">{resolvedPrice}</span>
+          {resolvedOldPrice && <span className="text-xs text-slate-400 line-through">{resolvedOldPrice}</span>}
           {discountBadge && discountBadge !== "NEW" && (
             <span className="ml-auto rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
               {discountBadge}

@@ -8,13 +8,13 @@ const buyerProfileSchema = new Schema(
       unique: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
-    avatarUrl: {
+    buyer_profile_image: {
       type: String,
       default: null,
       trim: true,
-      maxlength: 2000
+      maxlength: 2000,
     },
     preferences: {
       theme: { type: String, default: 'light', enum: ['light', 'dark', 'system'] },
@@ -22,30 +22,30 @@ const buyerProfileSchema = new Schema(
       notifications: {
         email: { type: Boolean, default: true },
         push: { type: Boolean, default: true },
-        sms: { type: Boolean, default: false }
-      }
+        sms: { type: Boolean, default: false },
+      },
     },
-    loyaltyTier: {
+    buyer_loyalty_tier: {
       type: String,
       enum: ['bronze', 'silver', 'gold', 'platinum'],
       default: 'bronze',
-      index: true
+      index: true,
     },
-    loyaltyPoints: {
+    buyer_loyalty_points: {
       type: Number,
       default: 0,
-      min: 0
+      min: 0,
     },
     metadata: {
       type: Schema.Types.Mixed,
-      default: {}
-    }
+      default: {},
+    },
   },
   {
     timestamps: true,
     versionKey: false,
-    collection: 'buyer_profiles'
-  }
+    collection: 'buyer_profiles',
+  },
 );
 
 export type BuyerProfile = InferSchemaType<typeof buyerProfileSchema>;

@@ -34,7 +34,7 @@ const isWithinLastWeek = (createdAt: string, nowMs: number) => {
 
 export function NewProducts({ productsData, filters }: NewProductsProps) {
   const newProducts = useMemo(() => {
-    const normalizedQuery = filters.searchQuery.trim().toLowerCase();
+    const search_query = filters.searchQuery.trim().toLowerCase();
 
     const filtered = productsData.filter((product) => {
       if (!isWithinLastWeek(product.createdAt, REFERENCE_NOW_MS)) {
@@ -49,10 +49,10 @@ export function NewProducts({ productsData, filters }: NewProductsProps) {
         return false;
       }
 
-      if (normalizedQuery) {
-        const haystack = `${product.name} ${product.brand} ${product.category} ${product.subCategory} ${product.description} ${product.tags.join(" ")}`.toLowerCase();
+      if (search_query) {
+        const haystack = `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`.toLowerCase();
 
-        if (!haystack.includes(normalizedQuery)) {
+        if (!haystack.includes(search_query)) {
           return false;
         }
       }
@@ -94,23 +94,30 @@ export function NewProducts({ productsData, filters }: NewProductsProps) {
       ) : (
         <div className={DENSE_CARD_GRID_CLASS}>
           {newProducts.map((product) => {
-            const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
+            const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
             const shippingText = product.shipping.freeShipping
               ? `Free shipping · ${product.shipping.estimatedDays} days`
               : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
             const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
 
             return (
-              <div key={product.id} className="transition-transform duration-200 hover:-translate-y-0.5">
+              <div key={product.product_id} className="transition-transform duration-200 hover:-translate-y-0.5">
                 <ProductCard
-                  href={getProductDetailHref(product.id)}
-                  image={product.media.thumbnail}
+                  product_id={product.product_id}
+                  product_name={product.product_name}
+                  product_price={product.product_price}
+                  product_discount_price={product.product_discount_price}
+                  product_images={product.product_images}
+                  shop_id={product.shop_id}
+                  seller_id={product.seller_id}
+                  href={getProductDetailHref(product.product_slug || product.product_id)}
+                  image={product.product_images?.[0] || product.media?.thumbnail}
                   discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : "NEW"}
                   storeName={product.brand}
-                  title={product.name}
+                  title={product.product_name}
                   rating={product.rating}
-                  price={formatMoney(hasDiscount ? product.pricing.discountPrice : product.pricing.price, product.pricing.currency)}
-                  oldPrice={hasDiscount ? formatMoney(product.pricing.price, product.pricing.currency) : undefined}
+                  price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, product.pricing.currency)}
+                  oldPrice={hasDiscount ? formatMoney(product.product_price, product.pricing.currency) : undefined}
                   shippingText={shippingText}
                   stockText={stockText}
                   actionLabel="View Product"

@@ -8,49 +8,49 @@ const buyerSecurityLogSchema = new Schema(
       unique: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
     buyer_id: {
       type: String,
       required: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
-    eventType: {
+    event_type: {
       type: String,
       required: true,
       enum: ['login', 'logout', 'password_change', 'failed_login', 'account_locked', 'token_refresh', 'mfa_enabled', 'mfa_disabled'],
-      index: true
+      index: true,
     },
-    ipAddress: {
+    ip_address: {
       type: String,
       default: null,
-      maxlength: 80
+      maxlength: 80,
     },
-    userAgent: {
+    user_agent: {
       type: String,
       default: null,
-      maxlength: 500
+      maxlength: 500,
     },
     status: {
       type: String,
       enum: ['success', 'failure'],
-      required: true
+      required: true,
     },
     metadata: {
       type: Schema.Types.Mixed,
-      default: {}
-    }
+      default: {},
+    },
   },
   {
     timestamps: true,
     versionKey: false,
-    collection: 'buyer_security_logs'
-  }
+    collection: 'buyer_security_logs',
+  },
 );
 
-buyerSecurityLogSchema.index({ buyer_id: 1, eventType: 1, createdAt: -1 });
+buyerSecurityLogSchema.index({ buyer_id: 1, event_type: 1, createdAt: -1 });
 
 export type BuyerSecurityLog = InferSchemaType<typeof buyerSecurityLogSchema>;
 export type BuyerSecurityLogDocument = mongoose.HydratedDocument<BuyerSecurityLog>;

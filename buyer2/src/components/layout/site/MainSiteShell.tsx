@@ -153,12 +153,12 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   );
 
   const shopById = useMemo(
-    () => new Map((shopsData ?? []).map((shop) => [shop.id, shop])),
+    () => new Map((shopsData ?? []).map((shop) => [shop.shop_id, shop])),
     [shopsData],
   );
 
   const providerById = useMemo(
-    () => new Map((providersData ?? []).map((provider) => [provider.id, provider])),
+    () => new Map((providersData ?? []).map((provider) => [provider.provider_id, provider])),
     [providersData],
   );
 
@@ -207,19 +207,26 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Shop Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            getSearchText={(shop) => `${shop.name} ${shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`}
+            getSearchText={(shop) => `${shop.shop_name} ${shop.shop_description || shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`}
             getRating={(shop) => shop.rating}
             renderCard={(shop, idx) => (
               <ShopCard
-                key={shop.id}
-                shopId={shop.id}
-                slug={shop.slug}
-                bannerImage={shop.media.bannerImage}
-                logoImage={shop.media.logoImage}
+                key={shop.shop_id}
+                shop_id={shop.shop_id}
+                seller_id={shop.seller_id}
+                shop_name={shop.shop_name}
+                shop_slug={shop.shop_slug}
+                shop_logo_url={shop.shop_logo_url}
+                shop_banner_url={shop.shop_banner_url}
+                shop_description={shop.shop_description}
+                shopId={shop.shop_id}
+                slug={shop.shop_slug || shop.shop_id}
+                bannerImage={shop.shop_banner_url || shop.media.bannerImage}
+                logoImage={shop.shop_logo_url || shop.media.logoImage}
                 logoBg={logoBgPalette[idx % logoBgPalette.length]}
-                logoText={shop.name.slice(0, 2).toUpperCase()}
-                name={shop.name}
-                description={shop.description}
+                logoText={shop.shop_name.slice(0, 2).toUpperCase()}
+                name={shop.shop_name}
+                description={shop.shop_description || shop.description}
                 tagline={shop.tagline}
                 status={shop.status}
                 rating={shop.rating}
@@ -260,29 +267,36 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Product Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            getSearchText={(product) => `${product.name} ${product.brand} ${product.category} ${product.subCategory} ${product.description} ${product.tags.join(" ")}`}
+            getSearchText={(product) => `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`}
             getRating={(product) => product.rating}
-            getPrice={(product) => (product.pricing.discountPrice > 0 ? product.pricing.discountPrice : product.pricing.price)}
+            getPrice={(product) => (product.product_discount_price > 0 ? product.product_discount_price : product.product_price)}
             renderCard={(product, idx) => {
-              const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
+              const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
               const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
               const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
-              const productShop = shopById.get(product.shopId);
+              const productShop = shopById.get(product.shop_id);
 
               return (
                 <ProductCard
-                  key={`${product.id}-${idx}`}
-                  href={getProductDetailHref(product.id)}
-                  image={product.media.thumbnail}
-                  logoImage={productShop?.media.logoImage}
+                  key={`${product.product_id}-${idx}`}
+                  product_id={product.product_id}
+                  product_name={product.product_name}
+                  product_price={product.product_price}
+                  product_discount_price={product.product_discount_price}
+                  product_images={product.product_images}
+                  shop_id={product.shop_id}
+                  seller_id={product.seller_id}
+                  href={getProductDetailHref(product.product_slug || product.product_id)}
+                  image={product.product_images?.[0] || product.media?.thumbnail}
+                  logoImage={productShop?.shop_logo_url || productShop?.media.logoImage}
                   discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
-                  storeName={productShop?.name ?? product.brand}
-                  title={product.name}
+                  storeName={productShop?.shop_name ?? productShop?.name ?? product.brand}
+                  title={product.product_name}
                   rating={product.rating}
                   reviewsCount={product.reviewsCount}
                   soldCount={product.soldCount}
-                  price={formatMoney(hasDiscount ? product.pricing.discountPrice : product.pricing.price, product.pricing.currency)}
-                  oldPrice={hasDiscount ? formatMoney(product.pricing.price, product.pricing.currency) : undefined}
+                  price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, product.pricing.currency)}
+                  oldPrice={hasDiscount ? formatMoney(product.product_price, product.pricing.currency) : undefined}
                   shippingText={shippingText}
                   stockText={stockText}
                   isVerified={productShop?.isVerified}
@@ -395,29 +409,38 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Service Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            getSearchText={(service) => `${service.name} ${service.description} ${service.tags.join(" ")} ${service.category} ${service.subCategory}`}
+            getSearchText={(service) => `${service.service_name} ${service.service_description} ${service.tags.join(" ")} ${service.category} ${service.subCategory}`}
             getRating={(service) => service.rating}
-            getPrice={(service) => service.pricing.basePrice}
+            getPrice={(service) => service.service_price || service.pricing.basePrice}
             renderCard={(service) => {
-              const serviceProvider = providerById.get(service.providerId);
+              const serviceProvider = providerById.get(service.provider_id);
 
               return (
                 <ServicesCard
-                  key={service.id}
-                  href={getServiceDetailHref(service.id)}
+                  key={service.service_id}
+                  service_id={service.service_id}
+                  provider_id={service.provider_id}
+                  seller_id={service.seller_id}
+                  service_name={service.service_name}
+                  service_description={service.service_description}
+                  service_price={service.service_price || service.pricing.basePrice}
+                  service_images={service.service_images}
+                  provider_name={serviceProvider?.provider_name ?? serviceProvider?.name ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
+                  provider_logo_url={serviceProvider?.provider_logo_url || serviceProvider?.media?.logoImage || serviceProvider?.provider?.avatar}
+                  href={getServiceDetailHref(service.service_id)}
                   actionLabel="View Service"
-                  serviceTitle={service.name}
+                  serviceTitle={service.service_name}
                   serviceCategory={categoryKey(service.category)}
-                  description={service.description}
-                  price={service.pricing.basePrice}
+                  description={service.service_description}
+                  price={service.service_price || service.pricing.basePrice}
                   currency={service.pricing.currency}
                   priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
                   duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
                   rating={service.rating}
                   reviewsCount={service.reviewsCount}
-                  image={service.media.thumbnail}
-                  providerName={serviceProvider?.name ?? `Provider ${service.providerId.replace("provider_", "#")}`}
-                  providerAvatarImage={serviceProvider?.media.logoImage || serviceProvider?.provider?.avatar}
+                  image={service.service_images?.[0] || service.media.thumbnail}
+                  providerName={serviceProvider?.provider_name ?? serviceProvider?.name ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
+                  providerAvatarImage={serviceProvider?.provider_logo_url || serviceProvider?.media.logoImage || serviceProvider?.provider?.avatar}
                   tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
                   isPopular={service.bookingCount >= 2000}
                   availableNow={(service.status === "active" || service.status === "published") && service.availability.timeSlots.length > 0}
@@ -436,12 +459,12 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     return (
       <div className="space-y-4 lg:space-y-5">
         <IndividualServiceShell
-          selectedServiceId={(resolvedService as ServiceData | undefined)?.id ?? selectedServiceId}
+          selectedServiceId={(resolvedService as ServiceData | undefined)?.service_id ?? (resolvedService as ServiceData | undefined)?.id ?? selectedServiceId}
           servicesData={servicesData}
           providersData={providersData}
           onBackToListing={handleBackToListing}
-          onSelectService={(service) => router.push(getServiceDetailHref(service.id))}
-          onViewProvider={(provider) => router.push(getProviderDetailHref(provider.slug))}
+          onSelectService={(service) => router.push(getServiceDetailHref(service.service_id))}
+          onViewProvider={(provider) => router.push(getProviderDetailHref(provider.slug || provider.provider_id))}
         />
 
         <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
@@ -477,28 +500,36 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Provider Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            getSearchText={(provider) => `${provider.name} ${provider.description} ${provider.tagline || ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`}
-            getRating={(provider) => provider.rating ?? 0}
+            getSearchText={(provider) => `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`}
+            getRating={(provider) => provider.provider_rating ?? provider.rating ?? 0}
             renderCard={(provider, idx) => {
-              const normalizedAreas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
-              const providerType = normalizedAreas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
+              const service_areas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
+              const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
 
               return (
                 <ServiceProvidersCard
-                  key={provider.id}
-                  providerId={provider.id}
-                  slug={provider.slug}
-                  bannerImage={provider.media.bannerImage}
-                  avatarImage={provider.media.logoImage || provider.provider?.avatar}
+                  key={provider.provider_id}
+                  provider_id={provider.provider_id}
+                  seller_id={provider.seller_id}
+                  provider_name={provider.provider_name}
+                  provider_logo_url={provider.provider_logo_url}
+                  provider_banner_url={provider.provider_banner_url}
+                  provider_description={provider.provider_description}
+                  provider_experience={provider.provider_experience}
+                  provider_rating={provider.provider_rating}
+                  providerId={provider.provider_id}
+                  slug={provider.slug || provider.provider_id}
+                  bannerImage={provider.provider_banner_url || provider.media.bannerImage}
+                  avatarImage={provider.provider_logo_url || provider.media.logoImage || provider.provider?.avatar}
                   avatarBg={logoBgPalette[idx % logoBgPalette.length]}
-                  avatarText={provider.name.slice(0, 2).toUpperCase()}
-                  name={provider.name}
+                  avatarText={provider.provider_name.slice(0, 2).toUpperCase()}
+                  name={provider.provider_name}
                   providerType={providerType}
                   serviceCategory={provider.categories[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
-                  specialty={provider.tagline || provider.description}
-                  rating={provider.rating}
+                  specialty={provider.tagline || provider.provider_description || provider.description}
+                  rating={provider.provider_rating ?? provider.rating}
                   reviewsCount={provider.reviewsCount}
-                  experience={provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined}
+                  experience={provider.provider_experience ? `${provider.provider_experience} yrs` : (provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined)}
                   jobsCompleted={provider.stats?.jobsCompleted}
                   responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
                   rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
@@ -521,24 +552,24 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     <div className="space-y-4 lg:space-y-5">
       {isProductDetailView ? (
         <IndividualProductShell
-          selectedProductId={(resolvedProduct as ProductData).id}
+          selectedProductId={(resolvedProduct as ProductData).product_id}
           productsData={productsData}
           shopsData={shopsData}
           onBackToListing={handleBackToListing}
           onSelectProduct={(product) => {
             if (resolvedShop) {
-              router.push(getShopProductDetailHref((resolvedShop as ShopData).slug, product.id));
+              router.push(getShopProductDetailHref((resolvedShop as ShopData).shop_slug || (resolvedShop as ShopData).slug, product.product_slug || product.product_id));
               return;
             }
 
-            router.push(getProductDetailHref(product.id));
+            router.push(getProductDetailHref(product.product_slug || product.product_id));
           }}
         />
       ) : (
         isShopDetailView ? (
           <IndividualShopShell shop={resolvedShop as ShopData} productsData={productsData} onBackToBrowse={() => router.push("/shops")} />
         ) : isProviderDetailView ? (
-          <IndividualProviderShell provider={resolvedProvider as ServiceProviderData} servicesData={servicesData} onBackToBrowse={() => router.push("/providers")} onSelectService={(service) => router.push(getServiceDetailHref(service.id))} />
+          <IndividualProviderShell provider={resolvedProvider as ServiceProviderData} servicesData={servicesData} onBackToBrowse={() => router.push("/providers")} onSelectService={(service) => router.push(getServiceDetailHref(service.service_id))} />
         ) : (
           <>
             <HeroBannerShell />

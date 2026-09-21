@@ -22,8 +22,8 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     }
 
     req.auth = {
-      userId: payload.userId,
-      buyerId: payload.buyerId,
+      buyer_id: payload.buyer_id,
+      user_id: payload.user_id,
       token,
     };
 

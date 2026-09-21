@@ -2,14 +2,14 @@ import mongoose, { Schema, InferSchemaType } from 'mongoose';
 
 const otpVerificationSchema = new Schema(
   {
-    email: {
+    buyer_email: {
       type: String,
       required: true,
       trim: true,
       lowercase: true,
       index: true,
     },
-    otpHash: {
+    otp_hash: {
       type: String,
       required: true,
     },
@@ -24,12 +24,12 @@ const otpVerificationSchema = new Schema(
       required: true,
       default: 0,
     },
-    expiresAt: {
+    expires_at: {
       type: Date,
       required: true,
-      index: { expires: 0 }, // TTL index to automatically remove expired codes
+      index: { expires: 0 },
     },
-    isVerified: {
+    is_verified: {
       type: Boolean,
       required: true,
       default: false,
@@ -39,11 +39,10 @@ const otpVerificationSchema = new Schema(
     timestamps: true,
     versionKey: false,
     collection: 'otp_verifications',
-  }
+  },
 );
 
-// Compound index to optimize looking up active OTPs for verification
-otpVerificationSchema.index({ email: 1, purpose: 1, isVerified: 1 });
+otpVerificationSchema.index({ buyer_email: 1, purpose: 1, is_verified: 1 });
 
 export type OtpVerification = InferSchemaType<typeof otpVerificationSchema>;
 export type OtpVerificationDocument = mongoose.HydratedDocument<OtpVerification>;

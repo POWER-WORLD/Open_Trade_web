@@ -25,17 +25,22 @@ export type ServiceAvailability = {
 
 export type ServiceData = {
   // Canonical fields (SSOT)
-  service_id?: string;
-  provider_id?: string;
+  service_id: string;
+  provider_id: string;
   seller_id?: string;
-  service_name?: string;
-  service_description?: string;
-  service_price?: number;
-  service_category_id?: string;
-  service_subcategory_id?: string;
-  service_status?: string;
-  service_visibility?: string;
-  service_images?: string[];
+  service_name: string;
+  service_slug?: string;
+  service_description: string;
+  service_price: number;
+  service_discount_price?: number;
+  service_category_id: string;
+  service_subcategory_id: string;
+  service_duration_minutes?: number;
+  service_status: string;
+  service_visibility: string;
+  service_images: string[];
+  service_created_at?: string;
+  service_updated_at?: string;
 
   // Legacy / projection fields
   id: string;

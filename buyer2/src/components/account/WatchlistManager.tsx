@@ -49,7 +49,7 @@ export function WatchlistManager({
         <article key={item.item_id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+              <p className="text-sm font-semibold text-slate-900">{item.order_item_name}</p>
               <p className="text-xs text-slate-500">{item.item_type}</p>
             </div>
 

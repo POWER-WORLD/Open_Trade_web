@@ -26,5 +26,5 @@ export async function getShopBySlug(slug: string): Promise<ShopData | undefined>
 
   // Fallback: search in full collection
   const shops = await getAllShops();
-  return shops.find((shop) => shop.slug === slug || shop.id === slug);
+  return shops.find((shop) => shop.shop_slug === slug || shop.shop_id === slug);
 }

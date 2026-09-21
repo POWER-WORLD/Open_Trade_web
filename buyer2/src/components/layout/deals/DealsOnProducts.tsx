@@ -23,7 +23,7 @@ const formatMoney = (value: number, currency: string) =>
 export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps) {
   const dealProducts = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
-    const normalizedQuery = filters.searchQuery.trim().toLowerCase();
+    const search_query = filters.searchQuery.trim().toLowerCase();
 
     const filtered = productsData.filter((product) => {
       const discountPercent = product.pricing.discountPercent ?? 0;
@@ -40,10 +40,10 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
         return false;
       }
 
-      if (normalizedQuery) {
-        const haystack = `${product.name} ${product.brand} ${product.category} ${product.subCategory} ${product.description} ${product.tags.join(" ")}`.toLowerCase();
+      if (search_query) {
+        const haystack = `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`.toLowerCase();
 
-        if (!haystack.includes(normalizedQuery)) {
+        if (!haystack.includes(search_query)) {
           return false;
         }
       }
@@ -87,27 +87,34 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
       ) : (
         <div className={DENSE_CARD_GRID_CLASS}>
           {dealProducts.map((product) => {
-            const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
+            const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
             const discountPercent = product.pricing.discountPercent ?? 0;
             const discountedPrice = hasDiscount
-              ? product.pricing.discountPrice
-              : product.pricing.price * (1 - discountPercent / 100);
+              ? product.product_discount_price
+              : product.product_price * (1 - discountPercent / 100);
             const shippingText = product.shipping.freeShipping
               ? `Free shipping · ${product.shipping.estimatedDays} days`
               : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
             const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
 
             return (
-              <div key={product.id} className="transition-transform duration-200 hover:-translate-y-0.5">
+              <div key={product.product_id} className="transition-transform duration-200 hover:-translate-y-0.5">
                 <ProductCard
-                  href={getProductDetailHref(product.id)}
-                  image={product.media.thumbnail}
+                  product_id={product.product_id}
+                  product_name={product.product_name}
+                  product_price={product.product_price}
+                  product_discount_price={product.product_discount_price}
+                  product_images={product.product_images}
+                  shop_id={product.shop_id}
+                  seller_id={product.seller_id}
+                  href={getProductDetailHref(product.product_slug || product.product_id)}
+                  image={product.product_images?.[0] || product.media?.thumbnail}
                   discountBadge={`${discountPercent}% OFF`}
                   storeName={product.brand}
-                  title={product.name}
+                  title={product.product_name}
                   rating={product.rating}
                   price={formatMoney(discountedPrice, product.pricing.currency)}
-                  oldPrice={formatMoney(product.pricing.price, product.pricing.currency)}
+                  oldPrice={formatMoney(product.product_price, product.pricing.currency)}
                   shippingText={shippingText}
                   stockText={stockText}
                   actionLabel="View Product"

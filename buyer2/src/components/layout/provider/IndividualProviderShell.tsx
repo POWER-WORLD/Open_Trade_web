@@ -32,8 +32,8 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
       return [];
     }
 
-    return servicesData.filter((service) => service.providerId === provider.id);
-  }, [provider.id, servicesData]);
+    return servicesData.filter((service) => service.provider_id === provider.provider_id);
+  }, [provider.provider_id, servicesData]);
 
   const providerServiceCategories = useMemo(
     () => Array.from(new Set(providerScopedServices.map((service) => categoryKey(service.category))))
@@ -65,52 +65,61 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
           showCategoryFilter
           showRatingFilter
           showAvailabilityFilter
-          titleOverride={`Services by ${provider.name}`}
-          breadcrumbsOverride={["Home", "Service Providers", provider.name]}
+          titleOverride={`Services by ${provider.provider_name}`}
+          breadcrumbsOverride={["Home", "Service Providers", provider.provider_name]}
           nounLabelOverride="services"
           defaultItemsPerPage={20}
           sidebarToggleLabel="Provider Overview"
           onToggleSidebar={() => setMobileSidebarOpen(true)}
-          getSearchText={(service) => `${service.name} ${service.description} ${service.tags.join(" ")} ${service.category} ${service.subCategory}`}
+          getSearchText={(service) => `${service.service_name} ${service.service_description} ${service.tags.join(" ")} ${service.category} ${service.subCategory}`}
           getCategory={(service) => categoryKey(service.category)}
           getRating={(service) => service.rating}
-          getPrice={(service) => service.pricing.basePrice}
+          getPrice={(service) => service.service_price || service.pricing.basePrice}
           getAvailability={(service) => service.status === "active" && service.availability.timeSlots.length > 0}
           emptyState={<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 lg:p-7">No services available for this provider.</div>}
           headerContext={
             <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-              {provider.provider?.avatar ? (
+              {provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar ? (
                 <div className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                  <Image src={provider.provider.avatar} alt={provider.name} fill sizes="28px" className="object-cover" unoptimized />
+                  <Image src={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar || ''} alt={provider.provider_name} fill sizes="28px" className="object-cover" unoptimized />
                 </div>
               ) : (
                 <div className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-indigo-600 text-[10px] font-semibold text-white">
-                  {provider.name.slice(0, 2).toUpperCase()}
+                  {provider.provider_name.slice(0, 2).toUpperCase()}
                 </div>
               )}
               <p className="text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">{(provider.rating ?? 0).toFixed(1)}</span> rating · {provider.stats?.servicesCount ?? providerScopedServices.length} services · {provider.stats?.yearsOfExperience ?? "N/A"} yrs experience
+                <span className="font-semibold text-slate-800">{(provider.provider_rating ?? provider.rating ?? 0).toFixed(1)}</span> rating · {provider.stats?.servicesCount ?? providerScopedServices.length} services · {provider.provider_experience ?? provider.stats?.yearsOfExperience ?? "N/A"} yrs experience
               </p>
             </div>
           }
           renderCard={(service) => (
             <ServicesCard
-              key={service.id}
-              href={getServiceDetailHref(service.id)}
+              key={service.service_id}
+              service_id={service.service_id}
+              provider_id={provider.provider_id}
+              seller_id={provider.seller_id}
+              service_name={service.service_name}
+              service_description={service.service_description}
+              service_price={service.service_price}
+              service_images={service.service_images}
+              provider_name={provider.provider_name}
+              provider_logo_url={provider.provider_logo_url}
+              href={getServiceDetailHref(service.service_id)}
               onBook={() => onSelectService(service)}
               actionLabel="View Service"
-              serviceTitle={service.name}
+              serviceTitle={service.service_name}
               serviceCategory={categoryKey(service.category)}
-              description={service.description}
-              price={service.pricing.basePrice}
+              description={service.service_description}
+              price={service.service_price || service.pricing.basePrice}
               currency={service.pricing.currency}
               priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
               duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
               rating={service.rating}
               reviewsCount={service.reviewsCount}
-              image={service.media.thumbnail}
-              providerName={provider.name}
-              providerAvatarImage={provider.media.logoImage || provider.provider?.avatar}
+              image={service.service_images?.[0] || service.media.thumbnail}
+              providerName={provider.provider_name}
+              providerAvatarImage={provider.provider_logo_url || provider.media.logoImage || provider.provider?.avatar}
               tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
               isPopular={service.bookingCount >= 2000}
               availableNow={service.status === "active" && service.availability.timeSlots.length > 0}
@@ -122,9 +131,9 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
       <div className="mx-auto w-full max-w-[1920px] px-4 pb-6 sm:px-5 lg:px-6 xl:px-7">
         <EntityReviewsSection
           entityType="provider"
-          entityId={provider.id}
-          shopId={provider.id}
-          sellerId={provider.sellerId ?? provider.sellerUserId ?? ""}
+          entityId={provider.provider_id}
+          shopId={provider.provider_id}
+          sellerId={provider.seller_id}
         />
       </div>
     </>

@@ -8,58 +8,58 @@ const buyerActivityLogSchema = new Schema(
       unique: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
     buyer_id: {
       type: String,
       required: true,
       index: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
     action: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
-    entityType: {
+    entity_type: {
       type: String,
       default: null,
       trim: true,
-      maxlength: 120
+      maxlength: 120,
     },
-    entityId: {
+    entity_id: {
       type: String,
       default: null,
       trim: true,
-      maxlength: 220
+      maxlength: 220,
     },
     description: {
       type: String,
       default: '',
-      maxlength: 2000
+      maxlength: 2000,
     },
-    ipAddress: {
+    ip_address: {
       type: String,
       default: null,
-      maxlength: 80
+      maxlength: 80,
     },
-    userAgent: {
+    user_agent: {
       type: String,
       default: null,
-      maxlength: 500
+      maxlength: 500,
     },
     metadata: {
       type: Schema.Types.Mixed,
-      default: {}
-    }
+      default: {},
+    },
   },
   {
     timestamps: true,
     versionKey: false,
-    collection: 'buyer_activity_logs'
-  }
+    collection: 'buyer_activity_logs',
+  },
 );
 
 buyerActivityLogSchema.index({ buyer_id: 1, createdAt: -1 });

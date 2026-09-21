@@ -11,88 +11,80 @@ import { otpService } from '../../services/email/otp.service';
 import { prisma } from '../../config/db';
 
 type PublicBuyerUser = {
-  user_id: string;
   buyer_id: string;
+  user_id: string;
   buyer_full_name: string;
   buyer_email: string;
   buyer_phone_number: string;
-  buyer_profile_image?: string | null;
-  full_name: string;
-  email: string;
-  phone: string;
-  email_verified: boolean;
-  phone_verified: boolean;
-  created_at: Date;
-  updated_at: Date;
+  buyer_profile_image: string | null;
+  buyer_email_verified: boolean;
+  buyer_phone_verified: boolean;
+  buyer_account_status: string;
+  buyer_created_at: Date;
+  buyer_updated_at: Date;
 };
 
 function toPublicUser(user: BuyerUser): PublicBuyerUser {
-  const fullName = user.buyer_full_name || user.fullName;
-  const email = user.buyer_email || user.email;
-  const phone = user.buyer_phone_number || user.phone;
-
   return {
-    user_id: user.userId,
-    buyer_id: user.buyerId,
-    buyer_full_name: fullName,
-    buyer_email: email,
-    buyer_phone_number: phone,
-    buyer_profile_image: user.buyer_profile_image || null,
-    full_name: fullName,
-    email,
-    phone,
-    email_verified: user.emailVerified,
-    phone_verified: user.phoneVerified,
-    created_at: user.createdAt,
-    updated_at: user.updatedAt,
+    buyer_id: user.buyer_id,
+    user_id: user.user_id,
+    buyer_full_name: user.buyer_full_name,
+    buyer_email: user.buyer_email,
+    buyer_phone_number: user.buyer_phone_number,
+    buyer_profile_image: user.buyer_profile_image ?? null,
+    buyer_email_verified: user.buyer_email_verified,
+    buyer_phone_verified: user.buyer_phone_verified,
+    buyer_account_status: user.buyer_account_status,
+    buyer_created_at: user.buyer_created_at,
+    buyer_updated_at: user.buyer_updated_at,
   };
 }
 
 export const authService = {
   async signup(payload: SignupInput): Promise<PublicBuyerUser> {
-    if (payload.email_otp) {
-      await otpService.verifyOTP(payload.email, 'signup', payload.email_otp);
+    if (payload.buyer_email_otp) {
+      await otpService.verifyOTP(payload.buyer_email, 'signup', payload.buyer_email_otp);
     } else {
-      const isVerified = await otpService.isEmailVerified(payload.email, 'signup');
+      const isVerified = await otpService.isEmailVerified(payload.buyer_email, 'signup');
       if (!isVerified) {
         throw new AppError(400, 'Email verification required.');
       }
     }
 
-    const existingUser = await authRepository.findByEmailOrPhone(payload.email, payload.phone);
+    const existingUser = await authRepository.findByEmailOrPhone(payload.buyer_email, payload.buyer_phone_number);
 
     if (existingUser) {
       const duplicateField =
-        existingUser.email.toLowerCase() === payload.email.toLowerCase() ? 'email' : 'phone';
+        existingUser.buyer_email.toLowerCase() === payload.buyer_email.toLowerCase() ? 'email' : 'phone';
       throw new AppError(409, `A user with this ${duplicateField} already exists.`);
     }
 
-    const passwordHash = await hashPassword(payload.password);
+    const buyer_password_hash = await hashPassword(payload.password);
 
-    const ids = await generateUniqueBuyerIdentifiers((userId, buyerId) =>
-      authRepository.existsByUserIdOrBuyerId(userId, buyerId),
+    const ids = await generateUniqueBuyerIdentifiers((user_id, buyer_id) =>
+      authRepository.existsByUserIdOrBuyerId(user_id, buyer_id),
     );
 
     const user = await authRepository.createBuyerUser({
-      userId: ids.userId,
-      buyerId: ids.buyerId,
-      fullName: payload.full_name,
-      email: payload.email,
-      phone: payload.phone,
-      passwordHash,
+      buyer_id: ids.buyer_id,
+      user_id: ids.user_id,
+      buyer_full_name: payload.buyer_full_name,
+      buyer_email: payload.buyer_email,
+      buyer_phone_number: payload.buyer_phone_number,
+      buyer_password_hash,
     });
 
     const verifiedUser = await prisma.buyerUser.update({
       where: {
-        userId: user.userId,
+        buyer_id: user.buyer_id,
       },
       data: {
-        emailVerified: true,
+        buyer_email_verified: true,
       },
     });
 
     // Clean up verified OTP to prevent replay attacks
-    await otpService.consumeVerifiedOtp(payload.email, 'signup');
+    await otpService.consumeVerifiedOtp(payload.buyer_email, 'signup');
 
     return toPublicUser(verifiedUser);
   },
@@ -106,10 +98,10 @@ export const authService = {
   }> {
     let user: BuyerUser | null = null;
 
-    if (payload.email) {
-      user = await authRepository.findByEmail(payload.email);
-    } else if (payload.phone) {
-      user = await authRepository.findByPhone(payload.phone);
+    if (payload.buyer_email) {
+      user = await authRepository.findByEmail(payload.buyer_email);
+    } else if (payload.buyer_phone_number) {
+      user = await authRepository.findByPhone(payload.buyer_phone_number);
     } else if (payload.identifier) {
       user = await authRepository.findByIdentifier(payload.identifier);
     }
@@ -118,22 +110,22 @@ export const authService = {
       throw new AppError(401, 'Invalid credentials.');
     }
 
-    const passwordMatches = await comparePassword(payload.password, user.password);
+    const passwordMatches = await comparePassword(payload.password, user.buyer_password_hash);
 
     if (!passwordMatches) {
       throw new AppError(401, 'Invalid credentials.');
     }
 
     const token = signAccessToken({
-      sub: user.userId,
-      userId: user.userId,
-      buyerId: user.buyerId,
+      sub: user.buyer_id,
+      buyer_id: user.buyer_id,
+      user_id: user.user_id,
     });
 
     const refreshToken = signRefreshToken({
-      sub: user.userId,
-      userId: user.userId,
-      buyerId: user.buyerId,
+      sub: user.buyer_id,
+      buyer_id: user.buyer_id,
+      user_id: user.user_id,
     });
 
     return {
@@ -158,22 +150,22 @@ export const authService = {
       throw new AppError(401, 'Invalid refresh token.');
     }
 
-    const user = await authRepository.findByUserId(decoded.userId);
+    const user = await authRepository.findByBuyerId(decoded.buyer_id);
 
     if (!user) {
       throw new AppError(401, 'Invalid refresh token.');
     }
 
     const token = signAccessToken({
-      sub: user.userId,
-      userId: user.userId,
-      buyerId: user.buyerId,
+      sub: user.buyer_id,
+      buyer_id: user.buyer_id,
+      user_id: user.user_id,
     });
 
     const refreshToken = signRefreshToken({
-      sub: user.userId,
-      userId: user.userId,
-      buyerId: user.buyerId,
+      sub: user.buyer_id,
+      buyer_id: user.buyer_id,
+      user_id: user.user_id,
     });
 
     return {

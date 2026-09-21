@@ -60,14 +60,21 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
 
     return (
       <ShopCard
-        shopId={shop.id}
-        slug={shop.slug}
-        bannerImage={shop.media.bannerImage}
-        logoImage={shop.media.logoImage}
+        shop_id={shop.shop_id}
+        seller_id={shop.seller_id}
+        shop_name={shop.shop_name}
+        shop_slug={shop.shop_slug}
+        shop_logo_url={shop.shop_logo_url}
+        shop_banner_url={shop.shop_banner_url}
+        shop_description={shop.shop_description}
+        shopId={shop.shop_id}
+        slug={shop.shop_slug || shop.shop_id}
+        bannerImage={shop.shop_banner_url || shop.media.bannerImage}
+        logoImage={shop.shop_logo_url || shop.media.logoImage}
         logoBg={logoBgPalette[idx % logoBgPalette.length]}
-        logoText={shop.name.slice(0, 2).toUpperCase()}
-        name={shop.name}
-        description={shop.description}
+        logoText={shop.shop_name.slice(0, 2).toUpperCase()}
+        name={shop.shop_name}
+        description={shop.shop_description || shop.description}
         tagline={shop.tagline}
         status={shop.status}
         rating={shop.rating}
@@ -85,22 +92,29 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
 
   if (category === "products") {
     const product = item as ProductData;
-    const hasDiscount = product.pricing.discountPrice > 0 && product.pricing.discountPrice < product.pricing.price;
-    const productHref = handlers.getProductHref ? handlers.getProductHref(product) : getProductDetailHref(product.id);
+    const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
+    const productHref = handlers.getProductHref ? handlers.getProductHref(product) : getProductDetailHref(product.product_slug || product.product_id);
     const productShop = handlers.getProductShopData?.(product);
 
     return (
       <ProductCard
-        image={product.media.thumbnail}
+        product_id={product.product_id}
+        product_name={product.product_name}
+        product_price={product.product_price}
+        product_discount_price={product.product_discount_price}
+        product_images={product.product_images}
+        shop_id={product.shop_id}
+        seller_id={product.seller_id}
+        image={product.product_images?.[0] || product.media?.thumbnail}
         logoImage={handlers.getProductLogoImage?.(product)}
         discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
-        storeName={productShop?.name ?? product.brand}
-        title={product.name}
+        storeName={productShop?.shop_name ?? productShop?.name ?? product.brand}
+        title={product.product_name}
         rating={product.rating}
         reviewsCount={product.reviewsCount}
         soldCount={product.soldCount}
-        price={new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(hasDiscount ? product.pricing.discountPrice : product.pricing.price)}
-        oldPrice={hasDiscount ? new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(product.pricing.price) : undefined}
+        price={new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(hasDiscount ? product.product_discount_price : product.product_price)}
+        oldPrice={hasDiscount ? new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(product.product_price) : undefined}
         shippingText={product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`}
         stockText={product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock"}
         isVerified={productShop?.isVerified}
@@ -118,20 +132,29 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
 
     return (
       <ServicesCard
-        href={getServiceDetailHref(service.id)}
+        service_id={service.service_id}
+        provider_id={service.provider_id}
+        seller_id={service.seller_id}
+        service_name={service.service_name}
+        service_description={service.service_description}
+        service_price={service.service_price || service.pricing.basePrice}
+        service_images={service.service_images}
+        provider_name={handlers.getServiceProviderName?.(service) ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
+        provider_logo_url={handlers.getServiceProviderAvatarImage?.(service)}
+        href={getServiceDetailHref(service.service_id)}
         onBook={() => handlers.onViewService?.(service)}
         actionLabel="View Service"
-        serviceTitle={service.name}
+        serviceTitle={service.service_name}
         serviceCategory={serviceCategory}
-        description={service.description}
-        price={service.pricing.basePrice}
+        description={service.service_description}
+        price={service.service_price || service.pricing.basePrice}
         currency={service.pricing.currency}
         priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
         duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
         rating={service.rating}
         reviewsCount={service.reviewsCount}
-        image={service.media.thumbnail}
-        providerName={handlers.getServiceProviderName?.(service) ?? `Provider ${service.providerId.replace("provider_", "#")}`}
+        image={service.service_images?.[0] || service.media.thumbnail}
+        providerName={handlers.getServiceProviderName?.(service) ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
         providerAvatarImage={handlers.getServiceProviderAvatarImage?.(service)}
         tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
         isPopular={service.bookingCount >= 2000}
@@ -141,25 +164,33 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
   }
 
   const provider = item as ServiceProviderData;
-  const normalizedAreas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
-  const providerType = normalizedAreas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
+  const service_areas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
+  const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
   const providerVerification = handlers.getProviderVerification?.(provider);
 
   return (
     <ServiceProvidersCard
-      providerId={provider.id}
-      slug={provider.slug}
-      bannerImage={provider.media.bannerImage}
-      avatarImage={provider.media.logoImage || provider.provider?.avatar}
+      provider_id={provider.provider_id}
+      seller_id={provider.seller_id}
+      provider_name={provider.provider_name}
+      provider_logo_url={provider.provider_logo_url}
+      provider_banner_url={provider.provider_banner_url}
+      provider_description={provider.provider_description}
+      provider_experience={provider.provider_experience}
+      provider_rating={provider.provider_rating}
+      providerId={provider.provider_id}
+      slug={provider.slug || provider.provider_id}
+      bannerImage={provider.provider_banner_url || provider.media.bannerImage}
+      avatarImage={provider.provider_logo_url || provider.media.logoImage || provider.provider?.avatar}
       avatarBg={logoBgPalette[idx % logoBgPalette.length]}
-      avatarText={provider.name.slice(0, 2).toUpperCase()}
-      name={provider.name}
+      avatarText={provider.provider_name.slice(0, 2).toUpperCase()}
+      name={provider.provider_name}
       providerType={providerType}
       serviceCategory={provider.categories[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
-      specialty={provider.tagline || provider.description}
-      rating={provider.rating}
+      specialty={provider.tagline || provider.provider_description || provider.description}
+      rating={provider.provider_rating ?? provider.rating}
       reviewsCount={provider.reviewsCount}
-      experience={provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined}
+      experience={provider.provider_experience ? `${provider.provider_experience} yrs` : (provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined)}
       jobsCompleted={provider.stats?.jobsCompleted}
       responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
       rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
@@ -345,14 +376,14 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
 
 export function TrendingShell({ children, shopsData, productsData, servicesData, providersData }: TrendingShellProps) {
   const { activeView, selectedShopId, selectedProviderId, selectedProductData, selectedServiceData, selectedEntity, selectedCategory, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategory();
-  const shopSlug = selectedEntity?.type === "shop" ? selectedEntity.data.slug : null;
-  const shopsById = useMemo(() => new Map((shopsData ?? []).map((shop) => [shop.id, shop])), [shopsData]);
-  const providersById = useMemo(() => new Map((providersData ?? []).map((provider) => [provider.id, provider])), [providersData]);
+  const shopSlug = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_slug || selectedEntity.data.slug) : null;
+  const shopsById = useMemo(() => new Map((shopsData ?? []).map((shop) => [shop.shop_id, shop])), [shopsData]);
+  const providersById = useMemo(() => new Map((providersData ?? []).map((provider) => [provider.provider_id, provider])), [providersData]);
 
   const detailTrendingConfig = useMemo(() => {
     if (activeView === "shop_detail") {
-      const shopProducts = (productsData ?? []).filter((product) => product.shopId === selectedShopId).slice(0, DETAIL_TRENDING_ITEMS);
-      const shopName = selectedEntity?.type === "shop" ? selectedEntity.data.name : "this Shop";
+      const shopProducts = (productsData ?? []).filter((product) => product.shop_id === selectedShopId).slice(0, DETAIL_TRENDING_ITEMS);
+      const shopName = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_name || selectedEntity.data.name) : "this Shop";
 
       return {
         category: "products" as TrendingCategory,
@@ -363,8 +394,8 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
     }
 
     if (activeView === "provider_detail") {
-      const providerServices = (servicesData ?? []).filter((service) => service.providerId === selectedProviderId).slice(0, DETAIL_TRENDING_ITEMS);
-      const providerName = selectedEntity?.type === "provider" ? selectedEntity.data.name : "this Provider";
+      const providerServices = (servicesData ?? []).filter((service) => service.provider_id === selectedProviderId).slice(0, DETAIL_TRENDING_ITEMS);
+      const providerName = selectedEntity?.type === "provider" ? (selectedEntity.data.provider_name || selectedEntity.data.name) : "this Provider";
 
       return {
         category: "services" as TrendingCategory,
@@ -376,28 +407,28 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
 
     if (activeView === "product_detail" && selectedProductData) {
       const relatedProducts = (productsData ?? [])
-        .filter((product) => product.id !== selectedProductData.id)
-        .filter((product) => product.category === selectedProductData.category || product.shopId === selectedProductData.shopId)
+        .filter((product) => product.product_id !== selectedProductData.product_id)
+        .filter((product) => product.category === selectedProductData.category || product.shop_id === selectedProductData.shop_id)
         .slice(0, DETAIL_TRENDING_ITEMS);
 
       return {
         category: "products" as TrendingCategory,
         items: relatedProducts as TrendingItem[],
-        title: `Related to ${selectedProductData.name}`,
+        title: `Related to ${selectedProductData.product_name}`,
         isDetailMode: true,
       };
     }
 
     if (activeView === "service_detail" && selectedServiceData) {
       const relatedServices = (servicesData ?? [])
-        .filter((service) => service.id !== selectedServiceData.id)
-        .filter((service) => service.providerId === selectedServiceData.providerId || service.category === selectedServiceData.category)
+        .filter((service) => service.service_id !== selectedServiceData.service_id)
+        .filter((service) => service.provider_id === selectedServiceData.provider_id || service.category === selectedServiceData.category)
         .slice(0, DETAIL_TRENDING_ITEMS);
 
       return {
         category: "services" as TrendingCategory,
         items: relatedServices as TrendingItem[],
-        title: `Related to ${selectedServiceData.name}`,
+        title: `Related to ${selectedServiceData.service_name}`,
         isDetailMode: true,
       };
     }
@@ -440,12 +471,12 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
       onViewService: (service) => {
         setServiceDetailView(service);
       },
-      getProductLogoImage: (product) => shopsById.get(product.shopId)?.media.logoImage,
-      getProductShopData: (product) => shopsById.get(product.shopId),
-      getServiceProviderName: (service) => providersById.get(service.providerId)?.name ?? `Provider ${service.providerId.replace("provider_", "#")}`,
+      getProductLogoImage: (product) => shopsById.get(product.shop_id)?.shop_logo_url || shopsById.get(product.shop_id)?.media.logoImage,
+      getProductShopData: (product) => shopsById.get(product.shop_id),
+      getServiceProviderName: (service) => providersById.get(service.provider_id)?.provider_name ?? providersById.get(service.provider_id)?.name ?? `Provider ${service.provider_id.replace("provider_", "#")}`,
       getServiceProviderAvatarImage: (service) => {
-        const provider = providersById.get(service.providerId);
-        return provider?.media.logoImage || provider?.provider?.avatar;
+        const provider = providersById.get(service.provider_id);
+        return provider?.provider_logo_url || provider?.media.logoImage || provider?.provider?.avatar;
       },
       getProviderVerification: (provider) => ({
         isVerified: provider.isVerified,
@@ -453,10 +484,10 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
       }),
       getProductHref: (product) => {
         if (activeView === "shop_detail" && shopSlug) {
-          return getShopProductDetailHref(shopSlug, product.id);
+          return getShopProductDetailHref(shopSlug, product.product_slug || product.product_id);
         }
 
-        return getProductDetailHref(product.id);
+        return getProductDetailHref(product.product_slug || product.product_id);
       },
       preventProductNavigation: false,
       preventServiceNavigation: false,
@@ -466,7 +497,10 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
 
   const carouselKey = useMemo(() => {
     const ids = items
-      .map((item) => item.id)
+      .map((item) => {
+        const row = item as Record<string, unknown>;
+        return String(row.product_id || row.service_id || row.shop_id || row.provider_id || "");
+      })
       .join("-");
 
     return `${activeView}-${category}-${ids}`;

@@ -134,14 +134,14 @@ const INQUIRY_QUICK_INQUIRIES = [
 
 const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.avif'];
 
-function normalizeIdentity(value: unknown): string {
+function formatIdentity(value: unknown): string {
   return String(value ?? '')
     .trim()
     .toUpperCase();
 }
 
 function buildParticipantsKey(left: string, right: string): string {
-  return [normalizeIdentity(left), normalizeIdentity(right)].sort().join('::');
+  return [formatIdentity(left), formatIdentity(right)].sort().join('::');
 }
 
 function buildConversationName(conversation: ConversationSummary): string {
@@ -232,8 +232,8 @@ function toMessageItem(raw: LooseObject): MessageItem {
   return {
     id: String(raw?.id || ''),
     conversationId: String(raw?.conversationId || ''),
-    senderId: normalizeIdentity(raw?.senderId),
-    receiverId: normalizeIdentity(raw?.receiverId),
+    senderId: formatIdentity(raw?.senderId),
+    receiverId: formatIdentity(raw?.receiverId),
     clientMessageId: raw?.clientMessageId ? String(raw.clientMessageId) : null,
     messageText: String(raw?.messageText || ''),
     messageType: String(raw?.messageType || 'text'),
@@ -254,10 +254,10 @@ function toConversationSummary(raw: LooseObject): ConversationSummary {
   return {
     id: String(raw?.id || ''),
     participants: Array.isArray(raw?.participants)
-      ? raw.participants.map((participant: unknown) => normalizeIdentity(participant))
+      ? raw.participants.map((participant: unknown) => formatIdentity(participant))
       : [],
     participantsKey: String(raw?.participantsKey || ''),
-    counterpartId: normalizeIdentity(raw?.counterpartId),
+    counterpartId: formatIdentity(raw?.counterpartId),
     counterpartProfile: raw?.counterpartProfile || {},
     preferences: {
       pinned: Boolean(preferences.pinned),
@@ -267,7 +267,7 @@ function toConversationSummary(raw: LooseObject): ConversationSummary {
     },
     lastMessage: String(raw?.lastMessage || ''),
     lastMessageType: String(raw?.lastMessageType || 'text'),
-    lastMessageSenderId: normalizeIdentity(raw?.lastMessageSenderId),
+    lastMessageSenderId: formatIdentity(raw?.lastMessageSenderId),
     lastMessageAt: String(raw?.lastMessageAt || new Date().toISOString()),
     unreadCount: Number(raw?.unreadCount || 0),
   };
@@ -313,7 +313,7 @@ export default function MessagesPage() {
   const markActiveConversationReadRef = useRef<((conversationId: string) => Promise<void>) | null>(null);
   const silentSyncRef = useRef<(() => Promise<void>) | null>(null);
 
-  const directReceiverId = normalizeIdentity(params.get('receiverId') || params.get('directReceiverId'));
+  const directReceiverId = formatIdentity(params.get('receiverId') || params.get('directReceiverId'));
   const requestedConversationId = String(params.get('conversationId') || '');
 
   const pendingContext = useMemo<PendingContext | null>(() => {
@@ -451,7 +451,7 @@ export default function MessagesPage() {
 
       setMessages((previous) =>
         previous.map((message) =>
-          actorIds.includes(normalizeIdentity(message.receiverId))
+          actorIds.includes(formatIdentity(message.receiverId))
             ? {
                 ...message,
                 isRead: true,
@@ -474,7 +474,7 @@ export default function MessagesPage() {
           conversation.id === incoming.id ||
           conversation.participantsKey === incoming.participantsKey ||
           (Boolean(incoming.counterpartId) &&
-            normalizeIdentity(conversation.counterpartId) === normalizeIdentity(incoming.counterpartId)),
+            formatIdentity(conversation.counterpartId) === formatIdentity(incoming.counterpartId)),
       );
 
       const next = [...previous];
@@ -483,7 +483,7 @@ export default function MessagesPage() {
         const current = next[index];
         const unreadIncrement =
           incomingMessage &&
-          actorIds.includes(normalizeIdentity(incomingMessage.receiverId)) &&
+          actorIds.includes(formatIdentity(incomingMessage.receiverId)) &&
           activeConversationId !== incoming.id
             ? 1
             : 0;
@@ -499,7 +499,7 @@ export default function MessagesPage() {
       } else {
         const unreadCount =
           incomingMessage &&
-          actorIds.includes(normalizeIdentity(incomingMessage.receiverId)) &&
+          actorIds.includes(formatIdentity(incomingMessage.receiverId)) &&
           activeConversationId !== incoming.id
             ? Math.max(1, incoming.unreadCount)
             : incoming.unreadCount;
@@ -585,7 +585,7 @@ export default function MessagesPage() {
         const seenCounterparts = new Set<string>();
 
         incoming.forEach((conv: ConversationSummary) => {
-          const cId = normalizeIdentity(conv.counterpartId);
+          const cId = formatIdentity(conv.counterpartId);
           if (cId && seenCounterparts.has(cId)) {
             return;
           }
@@ -788,7 +788,7 @@ export default function MessagesPage() {
         Boolean(
           currentActiveConv &&
             incomingMessage.senderId &&
-            normalizeIdentity(incomingMessage.senderId) === normalizeIdentity(currentActiveConv.counterpartId)
+            formatIdentity(incomingMessage.senderId) === formatIdentity(currentActiveConv.counterpartId)
         );
 
       if (isForActiveThread) {
@@ -812,7 +812,7 @@ export default function MessagesPage() {
       if (payload.conversationId === currentActiveConversationId) {
         setMessages((previous) =>
           previous.map((message) => {
-            if (normalizeIdentity(message.senderId) !== normalizeIdentity(currentPrimaryActorId)) {
+            if (formatIdentity(message.senderId) !== formatIdentity(currentPrimaryActorId)) {
               return message;
             }
 
@@ -853,7 +853,7 @@ export default function MessagesPage() {
       setTypingByConversation((previous) => ({
         ...previous,
         [conversationId]: {
-          senderId: normalizeIdentity(payload.senderId),
+          senderId: formatIdentity(payload.senderId),
         },
       }));
 
@@ -872,7 +872,7 @@ export default function MessagesPage() {
         return;
       }
 
-      const participantId = normalizeIdentity(payload.participantId);
+      const participantId = formatIdentity(payload.participantId);
 
       setOnlineMap((previous) => ({
         ...previous,
@@ -882,7 +882,7 @@ export default function MessagesPage() {
 
     const handlePresenceSnapshot = (payload: LooseObject) => {
       const ids = Array.isArray(payload?.onlineIds)
-        ? payload.onlineIds.map((id: unknown) => normalizeIdentity(id))
+        ? payload.onlineIds.map((id: unknown) => formatIdentity(id))
         : [];
 
       setOnlineMap((previous) => {
@@ -1456,7 +1456,7 @@ export default function MessagesPage() {
                     ) : (
                       <div className="space-y-2.5">
                         {messages.map((message) => {
-                          const mine = normalizeIdentity(message.senderId) === normalizeIdentity(primaryActorId);
+                          const mine = formatIdentity(message.senderId) === formatIdentity(primaryActorId);
                           const imageUrl = getMessageImageUrl(message);
                           const hideTextUrl =
                             Boolean(imageUrl) &&

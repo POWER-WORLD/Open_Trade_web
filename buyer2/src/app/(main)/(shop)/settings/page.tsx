@@ -15,9 +15,9 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,128}$/;
 
 type SettingsFormState = {
-  full_name: string;
-  email: string;
-  phone: string;
+  buyer_full_name: string;
+  buyer_email: string;
+  buyer_phone_number: string;
   current_password: string;
   new_password: string;
   confirm_password: string;
@@ -26,9 +26,9 @@ type SettingsFormState = {
 type SettingsFormErrors = Partial<Record<keyof SettingsFormState, string>>;
 
 const INITIAL_FORM_STATE: SettingsFormState = {
-  full_name: "",
-  email: "",
-  phone: "",
+  buyer_full_name: "",
+  buyer_email: "",
+  buyer_phone_number: "",
   current_password: "",
   new_password: "",
   confirm_password: "",
@@ -104,9 +104,9 @@ export default function SettingsPage() {
           setProfile(profilePayload);
           setFormState((previous) => ({
             ...previous,
-            full_name: profilePayload.full_name,
-            email: profilePayload.email,
-            phone: profilePayload.phone,
+            buyer_full_name: profilePayload.buyer_full_name,
+            buyer_email: profilePayload.buyer_email,
+            buyer_phone_number: profilePayload.buyer_phone_number,
           }));
         }
       } catch (requestError) {
@@ -140,7 +140,7 @@ export default function SettingsPage() {
 
   const handleOpenPhoneUpdate = () => {
     if (!profile) return;
-    setNewPhoneInput(profile.phone);
+    setNewPhoneInput(profile.buyer_phone_number);
     setPhoneOtpInput("");
     setPhoneStep(1);
     setPhoneModalError("");
@@ -150,7 +150,7 @@ export default function SettingsPage() {
 
   const handleStartEmailVerification = async () => {
     if (!profile) return;
-    setNewEmailInput(profile.email);
+    setNewEmailInput(profile.buyer_email);
     setEmailOtpInput("");
     setEmailStep(2);
     setEmailModalError("");
@@ -159,7 +159,7 @@ export default function SettingsPage() {
 
     setIsSendingEmailOtp(true);
     try {
-      await buyerApi.sendUpdateProfileOtp({ email: profile.email });
+      await buyerApi.sendUpdateProfileOtp({ buyer_email: profile.buyer_email });
       setEmailTimer(60);
       setEmailModalSuccess("Verification code sent to your email.");
     } catch (err: any) {
@@ -184,14 +184,14 @@ export default function SettingsPage() {
       return;
     }
 
-    if (newEmailInput.trim().toLowerCase() === profile?.email.toLowerCase()) {
+    if (newEmailInput.trim().toLowerCase() === profile?.buyer_email.toLowerCase()) {
       setEmailModalError("New email must be different from current email.");
       return;
     }
 
     setIsSendingEmailOtp(true);
     try {
-      await buyerApi.sendUpdateProfileOtp({ email: newEmailInput.trim().toLowerCase() });
+      await buyerApi.sendUpdateProfileOtp({ buyer_email: newEmailInput.trim().toLowerCase() });
       setEmailStep(2);
       setEmailTimer(60);
       setEmailModalSuccess("Verification code sent to your new email address.");
@@ -208,7 +208,7 @@ export default function SettingsPage() {
     setEmailModalSuccess("");
     setIsSendingEmailOtp(true);
     try {
-      await buyerApi.sendUpdateProfileOtp({ email: newEmailInput.trim().toLowerCase() });
+      await buyerApi.sendUpdateProfileOtp({ buyer_email: newEmailInput.trim().toLowerCase() });
       setEmailTimer(60);
       setEmailModalSuccess("A new verification code has been sent.");
     } catch (err: any) {
@@ -224,7 +224,7 @@ export default function SettingsPage() {
     setPhoneModalSuccess("");
     setIsSendingPhoneOtp(true);
     try {
-      await buyerApi.sendUpdateProfileOtp({ phone: newPhoneInput.trim() });
+      await buyerApi.sendUpdateProfileOtp({ buyer_phone_number: newPhoneInput.trim() });
       setPhoneTimer(60);
       setPhoneModalSuccess("A new verification code has been sent.");
     } catch (err: any) {
@@ -247,10 +247,10 @@ export default function SettingsPage() {
     setIsUpdatingEmail(true);
     try {
       const updateResponse = await buyerApi.updateProfile({
-        full_name: formState.full_name.trim(),
-        email: newEmailInput.trim().toLowerCase(),
-        phone: formState.phone.trim(),
-        email_otp: emailOtpInput,
+        buyer_full_name: formState.buyer_full_name.trim(),
+        buyer_email: newEmailInput.trim().toLowerCase(),
+        buyer_phone_number: formState.buyer_phone_number.trim(),
+        buyer_email_otp: emailOtpInput,
       });
 
       const updatedProfile = (updateResponse?.data?.profile ?? null) as BuyerProfile | null;
@@ -258,14 +258,14 @@ export default function SettingsPage() {
         setProfile(updatedProfile);
         setFormState((prev) => ({
           ...prev,
-          email: updatedProfile.email,
+          buyer_email: updatedProfile.buyer_email,
         }));
 
         const existingUser = getUser();
         if (existingUser) {
           setUser({
             ...existingUser,
-            email: updatedProfile.email,
+            buyer_email: updatedProfile.buyer_email,
           });
         }
       }
@@ -295,9 +295,9 @@ export default function SettingsPage() {
       setIsUpdatingPhone(true);
       try {
         const updateResponse = await buyerApi.updateProfile({
-          full_name: formState.full_name.trim(),
-          email: formState.email.trim().toLowerCase(),
-          phone: newPhoneInput.trim(),
+          buyer_full_name: formState.buyer_full_name.trim(),
+          buyer_email: formState.buyer_email.trim().toLowerCase(),
+          buyer_phone_number: newPhoneInput.trim(),
         });
 
         const updatedProfile = (updateResponse?.data?.profile ?? null) as BuyerProfile | null;
@@ -305,14 +305,14 @@ export default function SettingsPage() {
           setProfile(updatedProfile);
           setFormState((prev) => ({
             ...prev,
-            phone: updatedProfile.phone,
+            buyer_phone_number: updatedProfile.buyer_phone_number,
           }));
 
           const existingUser = getUser();
           if (existingUser) {
             setUser({
               ...existingUser,
-              phone: updatedProfile.phone,
+              buyer_phone_number: updatedProfile.buyer_phone_number,
             });
           }
         }
@@ -335,10 +335,10 @@ export default function SettingsPage() {
       setIsUpdatingPhone(true);
       try {
         const updateResponse = await buyerApi.updateProfile({
-          full_name: formState.full_name.trim(),
-          email: formState.email.trim().toLowerCase(),
-          phone: newPhoneInput.trim(),
-          phone_otp: phoneOtpInput,
+          buyer_full_name: formState.buyer_full_name.trim(),
+          buyer_email: formState.buyer_email.trim().toLowerCase(),
+          buyer_phone_number: newPhoneInput.trim(),
+          buyer_phone_otp: phoneOtpInput,
         });
 
         const updatedProfile = (updateResponse?.data?.profile ?? null) as BuyerProfile | null;
@@ -346,14 +346,14 @@ export default function SettingsPage() {
           setProfile(updatedProfile);
           setFormState((prev) => ({
             ...prev,
-            phone: updatedProfile.phone,
+            buyer_phone_number: updatedProfile.buyer_phone_number,
           }));
 
           const existingUser = getUser();
           if (existingUser) {
             setUser({
               ...existingUser,
-              phone: updatedProfile.phone,
+              buyer_phone_number: updatedProfile.buyer_phone_number,
             });
           }
         }
@@ -415,9 +415,9 @@ export default function SettingsPage() {
 
     try {
       const updateResponse = await buyerApi.updateProfile({
-        full_name: formState.full_name.trim(),
-        email: formState.email.trim().toLowerCase(),
-        phone: formState.phone.trim(),
+        buyer_full_name: formState.buyer_full_name.trim(),
+        buyer_email: formState.buyer_email.trim().toLowerCase(),
+        buyer_phone_number: formState.buyer_phone_number.trim(),
       });
 
       if (wantsPasswordChange) {
@@ -433,9 +433,9 @@ export default function SettingsPage() {
         setProfile(updatedProfile);
         setFormState((previous) => ({
           ...previous,
-          full_name: updatedProfile.full_name,
-          email: updatedProfile.email,
-          phone: updatedProfile.phone,
+          buyer_full_name: updatedProfile.buyer_full_name,
+          buyer_email: updatedProfile.buyer_email,
+          buyer_phone_number: updatedProfile.buyer_phone_number,
           current_password: "",
           new_password: "",
           confirm_password: "",
@@ -446,10 +446,9 @@ export default function SettingsPage() {
         if (existingUser) {
           setUser({
             ...existingUser,
-            full_name: updatedProfile.full_name,
-            fullName: updatedProfile.full_name,
-            email: updatedProfile.email,
-            phone: updatedProfile.phone,
+            buyer_full_name: updatedProfile.buyer_full_name,
+            buyer_email: updatedProfile.buyer_email,
+            buyer_phone_number: updatedProfile.buyer_phone_number,
           });
         }
       }
@@ -482,11 +481,11 @@ export default function SettingsPage() {
 
               <div className="space-y-4">
                 <InputField
-                  id="full_name"
+                  id="buyer_full_name"
                   label="Full Name"
-                  value={formState.full_name}
-                  onChange={handleInputChange("full_name")}
-                  error={formErrors.full_name}
+                  value={formState.buyer_full_name}
+                  onChange={handleInputChange("buyer_full_name")}
+                  error={formErrors.buyer_full_name}
                   autoComplete="name"
                   placeholder="Jane Doe"
                   disabled={isLoading || isSaving}
@@ -494,24 +493,24 @@ export default function SettingsPage() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <InputField
-                     id="email"
+                     id="buyer_email"
                      label="Email Address"
                      type="email"
-                     value={formState.email}
-                     onChange={handleInputChange("email")}
-                     error={formErrors.email}
+                     value={formState.buyer_email}
+                     onChange={handleInputChange("buyer_email")}
+                     error={formErrors.buyer_email}
                      autoComplete="email"
                      placeholder="you@example.com"
                      disabled={true}
                   />
 
                   <InputField
-                     id="phone"
+                     id="buyer_phone_number"
                      label="Phone Number"
                      type="tel"
-                     value={formState.phone}
-                     onChange={handleInputChange("phone")}
-                     error={formErrors.phone}
+                     value={formState.buyer_phone_number}
+                     onChange={handleInputChange("buyer_phone_number")}
+                     error={formErrors.buyer_phone_number}
                      autoComplete="tel"
                      placeholder="+15551234567"
                      disabled={true}
@@ -602,8 +601,8 @@ export default function SettingsPage() {
                         <div className="h-4 w-40 rounded bg-slate-200 animate-pulse mt-1" />
                       ) : (
                         <>
-                          <p className="text-sm font-semibold text-slate-900">{profile?.email}</p>
-                          {profile?.email_verified ? (
+                          <p className="text-sm font-semibold text-slate-900">{profile?.buyer_email}</p>
+                          {profile?.buyer_email_verified ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
                               <i className="fa-solid fa-circle-check text-[10px]" /> Verified
                             </span>
@@ -617,7 +616,7 @@ export default function SettingsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 self-start sm:self-center">
-                    {!profile?.email_verified && !isLoading && (
+                    {!profile?.buyer_email_verified && !isLoading && (
                       <button
                         type="button"
                         onClick={handleStartEmailVerification}
@@ -646,8 +645,8 @@ export default function SettingsPage() {
                         <div className="h-4 w-32 rounded bg-slate-200 animate-pulse mt-1" />
                       ) : (
                         <>
-                          <p className="text-sm font-semibold text-slate-900">{profile?.phone}</p>
-                          {profile?.phone_verified ? (
+                          <p className="text-sm font-semibold text-slate-900">{profile?.buyer_phone_number}</p>
+                          {profile?.buyer_phone_verified ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
                               <i className="fa-solid fa-circle-check text-[10px]" /> Verified
                             </span>
@@ -661,7 +660,7 @@ export default function SettingsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 self-start sm:self-center">
-                    {!profile?.phone_verified && !isLoading && (
+                    {!profile?.buyer_phone_verified && !isLoading && (
                       <button
                         type="button"
                         onClick={handleStartPhoneVerification}
@@ -691,8 +690,8 @@ export default function SettingsPage() {
                   <dl className="mt-3 space-y-2 text-sm">
                     <SummaryRow label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
                     <SummaryRow label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
-                    <SummaryRow label="Email verified" value={profile?.email_verified ? "Yes" : "No"} isLoading={isLoading} />
-                    <SummaryRow label="Phone verified" value={profile?.phone_verified ? "Yes" : "No"} isLoading={isLoading} />
+                    <SummaryRow label="Email verified" value={profile?.buyer_email_verified ? "Yes" : "No"} isLoading={isLoading} />
+                    <SummaryRow label="Phone verified" value={profile?.buyer_phone_verified ? "Yes" : "No"} isLoading={isLoading} />
                   </dl>
                 ) : (
                   <p className="mt-3 text-sm text-slate-600">Profile summary unavailable.</p>
@@ -1020,23 +1019,23 @@ function SummaryRow({ label, value, isLoading = false }: SummaryRowProps) {
 function validateForm(formState: SettingsFormState): SettingsFormErrors {
   const errors: SettingsFormErrors = {};
 
-  const fullName = formState.full_name.trim();
-  const email = formState.email.trim();
-  const phone = formState.phone.trim();
+  const fullName = formState.buyer_full_name.trim();
+  const email = formState.buyer_email.trim();
+  const phone = formState.buyer_phone_number.trim();
   const currentPassword = formState.current_password;
   const newPassword = formState.new_password;
   const confirmPassword = formState.confirm_password;
 
   if (fullName.length < 2 || fullName.length > 120) {
-    errors.full_name = "Full name must be between 2 and 120 characters.";
+    errors.buyer_full_name = "Full name must be between 2 and 120 characters.";
   }
 
   if (!EMAIL_REGEX.test(email)) {
-    errors.email = "Please provide a valid email address.";
+    errors.buyer_email = "Please provide a valid email address.";
   }
 
   if (!PHONE_REGEX.test(phone)) {
-    errors.phone = "Phone must be in a valid international format, for example +15551234567.";
+    errors.buyer_phone_number = "Phone must be in a valid international format, for example +15551234567.";
   }
 
   const wantsPasswordChange = Boolean(

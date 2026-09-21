@@ -12,16 +12,16 @@ import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 
 type ServicesCardProps = {
-  serviceTitle: string;
-  serviceCategory: string;
-  description: string;
-  price: string | number;
-  priceUnit: string;
-  duration: string;
-  rating: string | number;
-  reviewsCount: string | number;
-  image: string;
-  providerName: string;
+  serviceTitle?: string;
+  serviceCategory?: string;
+  description?: string;
+  price?: string | number;
+  priceUnit?: string;
+  duration?: string;
+  rating?: string | number;
+  reviewsCount?: string | number;
+  image?: string;
+  providerName?: string;
   providerAvatarImage?: string;
   tags?: { name: string; color: string }[];
   isPopular?: boolean;
@@ -38,6 +38,21 @@ type ServicesCardProps = {
   actionLabel?: string;
   preventActionNavigation?: boolean;
   fluidLayout?: boolean;
+
+  // Canonical standardized props
+  service_id?: string;
+  provider_id?: string;
+  provider_name?: string;
+  provider_logo_url?: string;
+  seller_id?: string;
+  service_name?: string;
+  service_description?: string;
+  service_price?: number;
+  service_category_id?: string;
+  service_subcategory_id?: string;
+  service_status?: string;
+  service_images?: string[];
+  item_id?: string;
 };
 
 const parseItemIdFromHref = (href?: string) => {
@@ -50,16 +65,16 @@ const parseItemIdFromHref = (href?: string) => {
 };
 
 export function ServicesCard({
-  serviceTitle,
-  serviceCategory,
-  description,
-  price,
-  priceUnit,
-  duration,
-  rating,
-  reviewsCount,
-  image,
-  providerName,
+  serviceTitle = "",
+  serviceCategory: _serviceCategory,
+  description = "",
+  price = 0,
+  priceUnit = "fixed",
+  duration = "60 min",
+  rating = 4.5,
+  reviewsCount = 0,
+  image = "",
+  providerName = "Service Provider",
   providerAvatarImage,
   isVerified,
   verificationLevel,
@@ -72,9 +87,29 @@ export function ServicesCard({
   currency,
   actionLabel = "View Service",
   preventActionNavigation,
+  service_id,
+  provider_id: _provider_id,
+  provider_name,
+  provider_logo_url,
+  seller_id: _seller_id,
+  service_name,
+  service_description,
+  service_price,
+  service_category_id: _service_category_id,
+  service_subcategory_id: _service_subcategory_id,
+  service_status: _service_status,
+  service_images,
+  item_id,
 }: ServicesCardProps) {
+  const resolvedItemId = item_id || itemId || service_id || parseItemIdFromHref(href);
+  const resolvedTitle = service_name || serviceTitle || "";
+  const resolvedDescription = service_description || description || "";
+  const resolvedImage = (service_images && service_images[0]) || image || "/assets/images/placeholder-service.svg";
+  const resolvedPrice = service_price != null ? service_price : price;
+  const resolvedProviderName = provider_name || providerName || "Service Provider";
+
   const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));
-  const resolvedProviderImage = providerAvatarImage?.trim() || image;
+  const resolvedProviderImage = provider_logo_url?.trim() || providerAvatarImage?.trim() || resolvedImage;
   const router = useRouter();
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
@@ -82,15 +117,14 @@ export function ServicesCard({
   const [actionFeedback, setActionFeedback] = useState("");
   const [actionFeedbackVariant, setActionFeedbackVariant] = useState<"success" | "error">("success");
 
-  const resolvedItemId = itemId || parseItemIdFromHref(href);
-  const priceNumber = typeof price === "number" ? price : Number.parseFloat(String(price));
+  const priceNumber = typeof resolvedPrice === "number" ? resolvedPrice : Number.parseFloat(String(resolvedPrice));
   const formattedPrice = Number.isFinite(priceNumber)
     ? new Intl.NumberFormat("en-US", {
         style: "currency",
         currency: (currency || "USD").toUpperCase(),
         maximumFractionDigits: 2,
       }).format(priceNumber)
-    : String(price);
+    : String(resolvedPrice);
 
   const handlePrimaryAction = () => {
     onBook?.();
@@ -135,8 +169,8 @@ export function ServicesCard({
         await buyerApi.addWishlistItem({
           item_type: "service",
           item_id: resolvedItemId,
-          title: serviceTitle,
-          thumbnail: image,
+          order_item_name: resolvedTitle,
+          order_item_thumbnail: resolvedImage,
         });
       }
 
@@ -155,7 +189,7 @@ export function ServicesCard({
     <CardWrapper className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl">
       {/* ── Image area ── */}
       <div className="relative aspect-[4/3] w-full overflow-hidden">
-        <Image src={image} alt={serviceTitle} width={800} height={600} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" unoptimized />
+        <Image src={resolvedImage} alt={resolvedTitle} width={800} height={600} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" unoptimized />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
         {/* top-left badges */}
@@ -195,12 +229,12 @@ export function ServicesCard({
         <div className="min-w-0">
           {href ? (
             <Link href={href} className="line-clamp-1 text-sm font-bold text-slate-900 transition-colors hover:text-primary">
-              {serviceTitle}
+              {resolvedTitle}
             </Link>
           ) : (
-            <h3 className="line-clamp-1 text-sm font-bold text-slate-900">{serviceTitle}</h3>
+            <h3 className="line-clamp-1 text-sm font-bold text-slate-900">{resolvedTitle}</h3>
           )}
-          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">{description}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">{resolvedDescription}</p>
         </div>
 
         {/* price row */}

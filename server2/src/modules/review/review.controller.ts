@@ -16,11 +16,11 @@ import {
 } from './review.schema';
 
 function requireBuyerId(req: Request): string {
-  const buyerId = req.auth?.buyerId;
-  if (!buyerId) {
+  const buyer_id = req.auth?.buyer_id;
+  if (!buyer_id) {
     throw new AppError(401, 'Authorization required.');
   }
-  return buyerId;
+  return buyer_id;
 }
 
 /* ---- Create Review ---- */
@@ -30,20 +30,20 @@ export async function createReviewController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const buyerId = requireBuyerId(req);
+    const buyer_id = requireBuyerId(req);
     const payload = createReviewSchema.parse(req.body);
 
-    const review = await reviewService.createReview(buyerId, '', {
-      entityType: payload.entityType,
-      entityId: payload.entityId,
-      shopId: payload.shopId,
-      sellerId: payload.sellerId,
-      orderId: payload.orderId,
-      bookingId: payload.bookingId,
-      rating: payload.rating,
-      title: payload.title,
-      reviewText: payload.reviewText,
-      mediaUrls: payload.mediaUrls,
+    const review = await reviewService.createReview(buyer_id, '', {
+      review_entity_type: payload.review_entity_type,
+      review_entity_id: payload.review_entity_id,
+      shop_id: payload.shop_id,
+      seller_id: payload.seller_id,
+      order_id: payload.order_id,
+      booking_id: payload.booking_id,
+      review_rating: payload.review_rating,
+      review_title: payload.review_title,
+      review_description: payload.review_description,
+      review_images: payload.review_images,
     });
 
     sendSuccess(res, 201, 'Review submitted successfully.', { review });
@@ -59,17 +59,22 @@ export async function updateReviewController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const buyerId = requireBuyerId(req);
+    const buyer_id = requireBuyerId(req);
     const params = reviewParamsSchema.parse(req.params);
     const payload = updateReviewSchema.parse(req.body);
 
-    const updateInput: { rating?: number; title?: string; reviewText?: string; mediaUrls?: string[] } = {};
-    if (payload.rating !== undefined) updateInput.rating = payload.rating;
-    if (payload.title !== undefined) updateInput.title = payload.title;
-    if (payload.reviewText !== undefined) updateInput.reviewText = payload.reviewText;
-    if (payload.mediaUrls !== undefined) updateInput.mediaUrls = payload.mediaUrls;
+    const updateInput: {
+      review_rating?: number;
+      review_title?: string;
+      review_description?: string;
+      review_images?: string[];
+    } = {};
+    if (payload.review_rating !== undefined) updateInput.review_rating = payload.review_rating;
+    if (payload.review_title !== undefined) updateInput.review_title = payload.review_title;
+    if (payload.review_description !== undefined) updateInput.review_description = payload.review_description;
+    if (payload.review_images !== undefined) updateInput.review_images = payload.review_images;
 
-    const review = await reviewService.updateReview(buyerId, params.reviewId, updateInput);
+    const review = await reviewService.updateReview(buyer_id, params.review_id, updateInput);
 
     sendSuccess(res, 200, 'Review updated successfully.', { review });
   } catch (error) {
@@ -84,10 +89,10 @@ export async function deleteReviewController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const buyerId = requireBuyerId(req);
+    const buyer_id = requireBuyerId(req);
     const params = reviewParamsSchema.parse(req.params);
 
-    await reviewService.deleteReview(buyerId, params.reviewId);
+    await reviewService.deleteReview(buyer_id, params.review_id);
 
     sendSuccess(res, 200, 'Review deleted successfully.', { deleted: true });
   } catch (error) {
@@ -102,87 +107,24 @@ export async function getBuyerReviewsController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const buyerId = requireBuyerId(req);
+    const buyer_id = requireBuyerId(req);
     const query = buyerReviewsQuerySchema.parse(req.query);
 
-    const options: { page: number; limit: number; entityType?: 'shop' | 'product' | 'service' | 'provider' } = {
+    const options: {
+      page: number;
+      limit: number;
+      review_entity_type?: 'product' | 'service' | 'shop' | 'provider';
+    } = {
       page: query.page,
       limit: query.limit,
     };
-    if (query.entityType !== undefined) options.entityType = query.entityType;
+    if (query.review_entity_type) {
+      options.review_entity_type = query.review_entity_type;
+    }
 
-    const result = await reviewService.getBuyerReviews(buyerId, options);
+    const result = await reviewService.getBuyerReviews(buyer_id, options);
 
-    sendSuccess(res, 200, 'Reviews fetched successfully.', result);
-  } catch (error) {
-    next(error);
-  }
-}
-
-/* ---- Check Eligibility ---- */
-export async function checkEligibilityController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const buyerId = requireBuyerId(req);
-    const query = eligibilityQuerySchema.parse(req.query);
-
-    const result = await reviewService.checkEligibility(
-      buyerId,
-      query.entityType,
-      query.entityId,
-    );
-
-    sendSuccess(res, 200, 'Eligibility checked.', result);
-  } catch (error) {
-    next(error);
-  }
-}
-
-/* ---- Vote on Review ---- */
-export async function voteReviewController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const buyerId = requireBuyerId(req);
-    const params = reviewParamsSchema.parse(req.params);
-    const payload = voteSchema.parse(req.body);
-
-    const result = await reviewService.voteReview(
-      buyerId,
-      params.reviewId,
-      payload.voteType,
-    );
-
-    sendSuccess(res, 200, 'Vote recorded.', result);
-  } catch (error) {
-    next(error);
-  }
-}
-
-/* ---- Report Review ---- */
-export async function reportReviewController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const buyerId = requireBuyerId(req);
-    const params = reviewParamsSchema.parse(req.params);
-    const payload = reportSchema.parse(req.body);
-
-    const result = await reviewService.reportReview(
-      buyerId,
-      params.reviewId,
-      payload.reason,
-      payload.details,
-    );
-
-    sendSuccess(res, 200, 'Report submitted.', result);
+    sendSuccess(res, 200, 'Buyer reviews fetched successfully.', result);
   } catch (error) {
     next(error);
   }
@@ -198,20 +140,27 @@ export async function getEntityReviewsController(
     const params = entityParamsSchema.parse(req.params);
     const query = entityReviewsQuerySchema.parse(req.query);
 
-    const entityOpts: { page: number; limit: number; sort: string; rating?: number } = {
+    const options: {
+      page: number;
+      limit: number;
+      sort: string;
+      review_rating?: number;
+    } = {
       page: query.page,
       limit: query.limit,
       sort: query.sort,
     };
-    if (query.rating !== undefined) entityOpts.rating = query.rating;
+    if (query.review_rating !== undefined) {
+      options.review_rating = query.review_rating;
+    }
 
     const result = await reviewService.getEntityReviews(
-      params.entityType,
-      params.entityId,
-      entityOpts,
+      params.review_entity_type,
+      params.review_entity_id,
+      options,
     );
 
-    sendSuccess(res, 200, 'Entity reviews fetched.', result);
+    sendSuccess(res, 200, 'Reviews fetched successfully.', result);
   } catch (error) {
     next(error);
   }
@@ -227,11 +176,76 @@ export async function getEntityRatingStatsController(
     const params = entityParamsSchema.parse(req.params);
 
     const stats = await reviewService.getEntityRatingStats(
-      params.entityType,
-      params.entityId,
+      params.review_entity_type,
+      params.review_entity_id,
     );
 
-    sendSuccess(res, 200, 'Rating stats fetched.', { stats });
+    sendSuccess(res, 200, 'Rating stats fetched successfully.', stats);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/* ---- Check Review Eligibility ---- */
+export async function checkEligibilityController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const buyer_id = requireBuyerId(req);
+    const query = eligibilityQuerySchema.parse(req.query);
+
+    const eligibility = await reviewService.checkEligibility(
+      buyer_id,
+      query.review_entity_type,
+      query.review_entity_id,
+    );
+
+    sendSuccess(res, 200, 'Eligibility checked successfully.', eligibility);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/* ---- Vote on Review ---- */
+export async function voteReviewController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const buyer_id = requireBuyerId(req);
+    const params = reviewParamsSchema.parse(req.params);
+    const payload = voteSchema.parse(req.body);
+
+    const result = await reviewService.voteReview(buyer_id, params.review_id, payload.review_vote_type);
+
+    sendSuccess(res, 200, 'Vote recorded successfully.', result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/* ---- Report Review ---- */
+export async function reportReviewController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const buyer_id = requireBuyerId(req);
+    const params = reviewParamsSchema.parse(req.params);
+    const payload = reportSchema.parse(req.body);
+
+    const result = await reviewService.reportReview(
+      buyer_id,
+      params.review_id,
+      payload.reason,
+      payload.details,
+    );
+
+    sendSuccess(res, 200, 'Report submitted successfully.', result);
   } catch (error) {
     next(error);
   }

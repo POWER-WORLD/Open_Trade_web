@@ -31,7 +31,8 @@ export default function BookServicePage() {
 
     try {
       const service = await getServiceById(serviceId);
-      const providerId = String(service?.providerId ?? service?.sellerUserId ?? service?.sellerId ?? "").trim();
+      const providerId = String(service?.provider_id || "").trim();
+      const sellerId = String(service?.seller_id || "").trim();
 
       if (!providerId) {
         throw new Error("Unable to determine service provider for this booking.");
@@ -39,10 +40,11 @@ export default function BookServicePage() {
 
       await buyerApi.createBooking({
         provider_id: providerId,
-        service_id: serviceId,
+        service_id: service?.service_id ?? serviceId,
+        seller_id: sellerId || undefined,
         booking_date: bookingDate,
         time_slot: timeSlot,
-        price: Number(service?.pricing?.basePrice ?? 99.99),
+        price: Number(service?.service_price ?? service?.pricing?.basePrice ?? 99.99),
         notes,
       });
 

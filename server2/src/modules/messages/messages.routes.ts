@@ -26,19 +26,19 @@ messagesRouter.use(requireAuth);
 notificationsRouter.use(requireAuth);
 inquiriesRouter.use(requireAuth);
 
-messagesRouter.get('/conversations/:userId', getConversationsController);
-messagesRouter.get('/:conversationId', getConversationHistoryController);
+messagesRouter.get('/conversations/:buyer_id', getConversationsController);
+messagesRouter.get('/:message_conversation_id', getConversationHistoryController);
 messagesRouter.post('/send', sendMessageController);
-messagesRouter.patch('/read/:conversationId', markConversationReadController);
-messagesRouter.patch('/conversations/:conversationId/preferences', updateConversationPreferencesController);
-messagesRouter.delete('/:conversationId', deleteConversationController);
+messagesRouter.patch('/read/:message_conversation_id', markConversationReadController);
+messagesRouter.patch('/conversations/:message_conversation_id/preferences', updateConversationPreferencesController);
+messagesRouter.delete('/:message_conversation_id', deleteConversationController);
 
 notificationsRouter.get('/', getNotificationsController);
-notificationsRouter.patch('/:notificationId/read', markNotificationReadController);
+notificationsRouter.patch('/:notification_id/read', markNotificationReadController);
 notificationsRouter.patch('/read-all', markAllNotificationsReadController);
 
 inquiriesRouter.get('/', getInquiriesController);
 inquiriesRouter.post('/', createInquiryController);
-inquiriesRouter.post('/:inquiryId/reply', replyInquiryController);
-inquiriesRouter.patch('/:inquiryId/status', updateInquiryStatusController);
-inquiriesRouter.patch('/:inquiryId/read', markInquiryReadController);
+inquiriesRouter.post('/:inquiry_id/reply', replyInquiryController);
+inquiriesRouter.patch('/:inquiry_id/status', updateInquiryStatusController);
+inquiriesRouter.patch('/:inquiry_id/read', markInquiryReadController);

@@ -47,7 +47,7 @@ const LIFECYCLE_STEPS: Array<{ key: InquiryItem['status']; label: string }> = [
   { key: 'closed', label: 'Closed' },
 ];
 
-function normalizeIdentity(value: unknown): string {
+function formatIdentity(value: unknown): string {
   return String(value ?? '')
     .trim()
     .toUpperCase();
@@ -56,8 +56,8 @@ function normalizeIdentity(value: unknown): string {
 function toInquiry(raw: Record<string, unknown>): InquiryItem {
   return {
     id: String(raw?.id || ''),
-    customerId: normalizeIdentity(raw?.customerId),
-    sellerId: normalizeIdentity(raw?.sellerId),
+    customerId: formatIdentity(raw?.customerId),
+    sellerId: formatIdentity(raw?.sellerId),
     shopId: raw?.shopId ? String(raw.shopId) : null,
     targetType: String(raw?.targetType || 'generic'),
     targetId: raw?.targetId ? String(raw.targetId) : null,
@@ -72,7 +72,7 @@ function toInquiry(raw: Record<string, unknown>): InquiryItem {
           const nextReply = reply as Record<string, unknown>;
 
           return {
-            senderId: normalizeIdentity(nextReply?.senderId),
+            senderId: formatIdentity(nextReply?.senderId),
             senderRole: String(nextReply?.senderRole || ''),
             message: String(nextReply?.message || ''),
             createdAt: String(nextReply?.createdAt || new Date().toISOString()),
@@ -186,7 +186,7 @@ export default function InquiriesPage() {
     try {
       await communicationService.createInquiry({
         customerId: primaryActorId,
-        sellerId: normalizeIdentity(sellerId),
+        sellerId: formatIdentity(sellerId),
         targetType,
         targetId: targetId || undefined,
         subject: subject.trim(),
@@ -270,7 +270,7 @@ export default function InquiriesPage() {
   };
 
   const actorIsSeller = activeInquiry
-    ? actorIds.some((actorId) => normalizeIdentity(actorId) === activeInquiry.sellerId)
+    ? actorIds.some((actorId) => formatIdentity(actorId) === activeInquiry.sellerId)
     : false;
 
   const getStatusStepIndex = (status: InquiryItem['status']) => {
@@ -634,7 +634,7 @@ export default function InquiriesPage() {
                     </div>
                   ) : (
                     activeInquiry.replies.map((reply, index) => {
-                      const mine = normalizeIdentity(reply.senderId) === normalizeIdentity(primaryActorId);
+                      const mine = formatIdentity(reply.senderId) === formatIdentity(primaryActorId);
 
                       return (
                         <article

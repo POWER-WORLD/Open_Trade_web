@@ -44,7 +44,7 @@ function extractImageSource(value: unknown): string {
   return "";
 }
 
-function normalizeCloudinarySource(source: string): string {
+function formatCloudinaryUrl(source: string): string {
   if (!source) {
     return source;
   }
@@ -64,8 +64,8 @@ function normalizeCloudinarySource(source: string): string {
   return source;
 }
 
-export function normalizeImageSource(value: unknown): string {
-  const source = normalizeCloudinarySource(extractImageSource(value));
+export function resolveImageSource(value: unknown): string {
+  const source = formatCloudinaryUrl(extractImageSource(value));
 
   if (!source) {
     return "";
@@ -82,16 +82,16 @@ export function normalizeImageSource(value: unknown): string {
   return source;
 }
 
-export function normalizeImageList(values: unknown[] | undefined | null): string[] {
+export function resolveImageList(values: unknown[] | undefined | null): string[] {
   if (!Array.isArray(values) || values.length === 0) {
     return [];
   }
 
-  const normalized: string[] = [];
+  const imageList: string[] = [];
   let dataPrefix = DATA_URI_PREFIX;
 
   for (const item of values) {
-    const source = normalizeCloudinarySource(extractImageSource(item));
+    const source = formatCloudinaryUrl(extractImageSource(item));
 
     if (!source) {
       continue;
@@ -103,17 +103,20 @@ export function normalizeImageList(values: unknown[] | undefined | null): string
     }
 
     if (source.startsWith("data:image/") || source.startsWith("http://") || source.startsWith("https://") || source.startsWith("/")) {
-      normalized.push(source);
+      imageList.push(source);
       continue;
     }
 
     if (isBase64Payload(source)) {
-      normalized.push(`${dataPrefix}${source}`);
+      imageList.push(`${dataPrefix}${source}`);
       continue;
     }
 
-    normalized.push(source);
+    imageList.push(source);
   }
 
-  return Array.from(new Set(normalized));
+  return Array.from(new Set(imageList));
 }
+
+export const normalizeImageSource = resolveImageSource;
+export const normalizeImageList = resolveImageList;

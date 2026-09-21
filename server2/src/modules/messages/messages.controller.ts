@@ -19,10 +19,10 @@ import {
   sendMessageBodySchema,
 } from './messages.schema';
 import { emitMessagesNew, emitMessagesRead } from './messages.socket';
-import { messagesService, uniqueNormalizedIds } from './messages.service';
+import { messagesService, uniqueIdentifiers } from './messages.service';
 
 function getActorAliases(req: Request): string[] {
-  return uniqueNormalizedIds([req.auth?.userId, req.auth?.buyerId]);
+  return uniqueIdentifiers([req.auth?.buyer_id, req.auth?.user_id]);
 }
 
 function getPrimaryActorId(req: Request): string {
@@ -45,11 +45,11 @@ function parseOptionalBoolean(value: unknown): boolean | undefined {
   }
 
   if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    if (normalized === 'true') {
+    const val = value.trim().toLowerCase();
+    if (val === 'true') {
       return true;
     }
-    if (normalized === 'false') {
+    if (val === 'false') {
       return false;
     }
   }
@@ -72,7 +72,7 @@ export async function getConversationsController(
       unreadOnly?: boolean;
       archived?: boolean;
     } = {
-      requestedUserId: params.userId,
+      requestedUserId: params.buyer_id,
       actorAliases: getActorAliases(req),
     };
 
@@ -114,7 +114,7 @@ export async function getConversationHistoryController(
       limit: number;
       search?: string;
     } = {
-      conversationIdOrKey: params.conversationId,
+      conversationIdOrKey: params.message_conversation_id,
       actorAliases: getActorAliases(req),
       page: query.page,
       limit: query.limit,
@@ -164,7 +164,7 @@ export async function markConversationReadController(
   try {
     const params = readConversationParamsSchema.parse(req.params);
     const result = await messagesService.markConversationRead({
-      conversationIdOrKey: params.conversationId,
+      conversationIdOrKey: params.message_conversation_id,
       actorAliases: getActorAliases(req),
       readerId: getPrimaryActorId(req),
     });
@@ -185,7 +185,7 @@ export async function deleteConversationController(
   try {
     const params = messagesHistoryParamsSchema.parse(req.params);
     const result = await messagesService.deleteConversation({
-      conversationIdOrKey: params.conversationId,
+      conversationIdOrKey: params.message_conversation_id,
       actorAliases: getActorAliases(req),
     });
 
@@ -205,7 +205,7 @@ export async function updateConversationPreferencesController(
     const payload = conversationPreferencesBodySchema.parse(req.body);
 
     const result = await messagesService.updateConversationPreferences({
-      conversationIdOrKey: params.conversationId,
+      conversationIdOrKey: params.message_conversation_id,
       actorAliases: getActorAliases(req),
       payload,
     });
@@ -242,7 +242,7 @@ export async function markNotificationReadController(
   try {
     const params = notificationParamsSchema.parse(req.params);
     const result = await messagesService.markNotificationRead({
-      notificationId: params.notificationId,
+      notificationId: params.notification_id,
       actorAliases: getActorAliases(req),
     });
 
@@ -314,7 +314,7 @@ export async function replyInquiryController(
     const payload = inquiryReplyBodySchema.parse(req.body);
     const result = await messagesService.replyToInquiry({
       actorAliases: getActorAliases(req),
-      inquiryId: params.inquiryId,
+      inquiryId: params.inquiry_id,
       payload,
     });
 
@@ -334,7 +334,7 @@ export async function updateInquiryStatusController(
     const payload = inquiryStatusBodySchema.parse(req.body);
     const result = await messagesService.updateInquiryStatus({
       actorAliases: getActorAliases(req),
-      inquiryId: params.inquiryId,
+      inquiryId: params.inquiry_id,
       status: payload.status,
     });
 
@@ -353,7 +353,7 @@ export async function markInquiryReadController(
     const params = inquiryParamsSchema.parse(req.params);
     const result = await messagesService.markInquiryRead({
       actorAliases: getActorAliases(req),
-      inquiryId: params.inquiryId,
+      inquiryId: params.inquiry_id,
     });
 
     sendSuccess(res, 200, 'Inquiry marked as read.', result);

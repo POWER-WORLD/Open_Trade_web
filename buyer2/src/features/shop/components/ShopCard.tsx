@@ -13,13 +13,13 @@ import { getShopDetailHref } from "@/utils/detailRoutes";
 
 type ShopCardProps = {
   shopId?: string;
-  slug: string;
+  slug?: string;
   bannerImage?: string;
   logoImage?: string;
-  logoBg: string;
-  logoText: string;
-  name: string;
-  description: string;
+  logoBg?: string;
+  logoText?: string;
+  name?: string;
+  description?: string;
   tagline?: string;
   status?: string;
   rating: string | number;
@@ -33,21 +33,31 @@ type ShopCardProps = {
   href?: string;
   actionLabel?: string;
   fluidLayout?: boolean;
+
+  // Canonical standardized props
+  shop_id?: string;
+  seller_id?: string;
+  shop_name?: string;
+  shop_slug?: string;
+  shop_logo_url?: string;
+  shop_banner_url?: string;
+  shop_description?: string;
+  shop_status?: string;
 };
 
 const fallbackBannerImage = "https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800&q=80";
 
 export function ShopCard({
   shopId,
-  slug,
+  slug = "",
   bannerImage,
   logoImage,
-  logoBg,
-  logoText,
-  name,
-  description,
+  logoBg = "bg-primary-50",
+  logoText = "",
+  name = "",
+  description = "",
   tagline,
-  status,
+  status: _status,
   rating,
   reviewsCount,
   productsCount,
@@ -57,10 +67,24 @@ export function ShopCard({
   onVisitShop,
   href,
   actionLabel = "Visit Shop",
+  shop_id,
+  seller_id: _seller_id,
+  shop_name,
+  shop_slug,
+  shop_logo_url,
+  shop_banner_url,
+  shop_description,
+  shop_status: _shop_status,
 }: ShopCardProps) {
-  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(rating);
-  const shopHref = href ?? getShopDetailHref(slug);
-  const resolvedBannerImage = bannerImage?.trim() || fallbackBannerImage;
+  const resolvedShopId = shop_id || shopId || "";
+  const resolvedSlug = shop_slug || slug || resolvedShopId;
+  const resolvedName = shop_name || name || "";
+  const resolvedDescription = shop_description || description || "";
+  const resolvedBannerImage = shop_banner_url || bannerImage?.trim() || fallbackBannerImage;
+  const resolvedLogoImage = shop_logo_url || logoImage || "";
+
+  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));
+  const shopHref = href ?? getShopDetailHref(resolvedSlug);
   const router = useRouter();
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
@@ -98,9 +122,9 @@ export function ShopCard({
     try {
       await buyerApi.addWishlistItem({
         item_type: "shop",
-        item_id: shopId || slug,
-        title: name,
-        thumbnail: logoImage || bannerImage || undefined,
+        item_id: resolvedShopId || resolvedSlug,
+        order_item_name: resolvedName,
+        order_item_thumbnail: resolvedLogoImage || resolvedBannerImage || undefined,
       });
 
       setActionFeedbackVariant("success");
@@ -121,7 +145,7 @@ export function ShopCard({
         <Image
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           src={resolvedBannerImage}
-          alt={name}
+          alt={resolvedName}
           width={800}
           height={600}
           unoptimized={resolvedBannerImage.startsWith("http")}
@@ -139,11 +163,6 @@ export function ShopCard({
               </span>
             )}
           </div>
-          {status && (
-            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide text-white shadow-md backdrop-blur-sm ${status === "active" ? "bg-emerald-500/90" : "bg-slate-600/90"}`}>
-              {status}
-            </span>
-          )}
         </div>
       </div>
 
@@ -151,21 +170,21 @@ export function ShopCard({
       <div className="relative flex flex-1 flex-col gap-3 px-4 pb-4 pt-7">
         {/* offset logo */}
         <div className="absolute -top-5 left-4">
-          {logoImage ? (
+          {resolvedLogoImage ? (
             <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
-              <Image src={logoImage} alt={`${name} logo`} fill sizes="40px" className="object-cover" unoptimized={logoImage.startsWith("http")} />
+              <Image src={resolvedLogoImage} alt={`${resolvedName} logo`} fill sizes="40px" className="object-cover" unoptimized={resolvedLogoImage.startsWith("http")} />
             </div>
           ) : (
             <div className={`flex h-10 w-10 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md ${logoBg}`}>
-              {logoText}
+              {logoText || resolvedName.slice(0, 2).toUpperCase()}
             </div>
           )}
         </div>
 
         {/* name + tagline */}
         <div className="min-w-0">
-          <h3 className="line-clamp-1 text-sm font-bold text-slate-900">{name}</h3>
-          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">{tagline || description}</p>
+          <h3 className="line-clamp-1 text-sm font-bold text-slate-900">{resolvedName}</h3>
+          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">{tagline || resolvedDescription}</p>
         </div>
 
         {/* rating */}

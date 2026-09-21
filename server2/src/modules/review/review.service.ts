@@ -1,7 +1,6 @@
-import mongoose, { type Connection } from 'mongoose';
+import mongoose from 'mongoose';
 import crypto from 'node:crypto';
 
-import { env } from '../../config/env';
 import { prisma } from '../../config/db';
 import { AppError } from '../../utils/appError';
 import { marketplaceService } from '../marketplace/marketplace.service';
@@ -15,8 +14,8 @@ import { dispatchReviewSyncEvent } from '../../utils/reviewSyncDispatcher';
 const reviewResponseSchema = new mongoose.Schema(
   {
     text: { type: String, default: '', trim: true },
-    respondedBy: { type: String, default: '', trim: true },
-    respondedAt: { type: Date, default: null },
+    responded_by: { type: String, default: '', trim: true },
+    responded_at: { type: Date, default: null },
   },
   { _id: false },
 );
@@ -24,34 +23,36 @@ const reviewResponseSchema = new mongoose.Schema(
 const reviewSchema = new mongoose.Schema(
   {
     review_id: { type: String, required: true, trim: true },
-    shopId: { type: String, required: true, trim: true, index: true },
-    targetType: {
+    shop_id: { type: String, required: true, trim: true, index: true },
+    seller_id: { type: String, default: '', trim: true },
+    product_id: { type: String, default: '', trim: true },
+    service_id: { type: String, default: '', trim: true },
+    review_entity_type: {
       type: String,
       required: true,
       enum: ['shop', 'product', 'service', 'provider'],
       index: true,
     },
-    targetId: { type: String, required: true, trim: true, index: true },
-    targetName: { type: String, default: '', trim: true },
-    buyerId: { type: String, default: '', trim: true, index: true },
-    reviewerId: { type: String, default: '', trim: true },
-    reviewerName: { type: String, default: 'Anonymous', trim: true },
-    orderId: { type: String, default: '', trim: true },
-    bookingId: { type: String, default: '', trim: true },
-    rating: { type: Number, required: true, min: 1, max: 5, index: true },
-    title: { type: String, default: '', trim: true },
-    comment: { type: String, default: '', trim: true },
-    mediaUrls: { type: [String], default: [] },
-    status: {
+    review_entity_id: { type: String, required: true, trim: true, index: true },
+    buyer_id: { type: String, default: '', trim: true, index: true },
+    reviewer_id: { type: String, default: '', trim: true },
+    reviewer_name: { type: String, default: 'Anonymous', trim: true },
+    order_id: { type: String, default: '', trim: true },
+    booking_id: { type: String, default: '', trim: true },
+    review_rating: { type: Number, required: true, min: 1, max: 5, index: true },
+    review_title: { type: String, default: '', trim: true },
+    review_description: { type: String, default: '', trim: true },
+    review_images: { type: [String], default: [] },
+    review_status: {
       type: String,
       enum: ['published', 'hidden', 'flagged', 'deleted'],
       default: 'published',
       index: true,
     },
-    verifiedPurchase: { type: Boolean, default: false },
-    isEdited: { type: Boolean, default: false },
-    helpfulCount: { type: Number, default: 0, min: 0 },
-    unhelpfulCount: { type: Number, default: 0, min: 0 },
+    is_verified_purchase: { type: Boolean, default: false },
+    is_edited: { type: Boolean, default: false },
+    helpful_count: { type: Number, default: 0, min: 0 },
+    unhelpful_count: { type: Number, default: 0, min: 0 },
     response: { type: reviewResponseSchema, default: () => ({}) },
     metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
@@ -63,16 +64,16 @@ const reviewSchema = new mongoose.Schema(
 );
 
 reviewSchema.index({ review_id: 1 }, { unique: true, sparse: true });
-reviewSchema.index({ buyerId: 1, targetType: 1, targetId: 1 });
-reviewSchema.index({ targetType: 1, targetId: 1, status: 1, createdAt: -1 });
-reviewSchema.index({ shopId: 1, targetType: 1, targetId: 1, createdAt: -1 });
+reviewSchema.index({ buyer_id: 1, review_entity_type: 1, review_entity_id: 1 });
+reviewSchema.index({ review_entity_type: 1, review_entity_id: 1, review_status: 1, createdAt: -1 });
+reviewSchema.index({ shop_id: 1, review_entity_type: 1, review_entity_id: 1, createdAt: -1 });
 
 /* Vote tracking */
 const reviewVoteSchema = new mongoose.Schema(
   {
-    reviewId: { type: String, required: true, trim: true, index: true },
-    buyerId: { type: String, required: true, trim: true },
-    voteType: { type: String, required: true, enum: ['helpful', 'unhelpful'] },
+    review_id: { type: String, required: true, trim: true, index: true },
+    buyer_id: { type: String, required: true, trim: true },
+    review_vote_type: { type: String, required: true, enum: ['helpful', 'unhelpful'] },
   },
   {
     timestamps: true,
@@ -81,13 +82,13 @@ const reviewVoteSchema = new mongoose.Schema(
   },
 );
 
-reviewVoteSchema.index({ reviewId: 1, buyerId: 1 }, { unique: true });
+reviewVoteSchema.index({ review_id: 1, buyer_id: 1 }, { unique: true });
 
 /* Report tracking */
 const reviewReportSchema = new mongoose.Schema(
   {
-    reviewId: { type: String, required: true, trim: true, index: true },
-    buyerId: { type: String, required: true, trim: true },
+    review_id: { type: String, required: true, trim: true, index: true },
+    buyer_id: { type: String, required: true, trim: true },
     reason: { type: String, required: true, enum: ['spam', 'inappropriate', 'fake', 'other'] },
     details: { type: String, default: '', trim: true },
     status: { type: String, default: 'pending', enum: ['pending', 'reviewed', 'dismissed'] },
@@ -99,7 +100,7 @@ const reviewReportSchema = new mongoose.Schema(
   },
 );
 
-reviewReportSchema.index({ reviewId: 1, buyerId: 1 }, { unique: true });
+reviewReportSchema.index({ review_id: 1, buyer_id: 1 }, { unique: true });
 
 /* ------------------------------------------------------------------ */
 /*  Model cache for the local connection                              */
@@ -139,41 +140,41 @@ function generateReviewId(): string {
 
 const SORT_MAP: Record<string, Record<string, 1 | -1>> = {
   latest: { createdAt: -1 },
-  highest: { rating: -1, createdAt: -1 },
-  lowest: { rating: 1, createdAt: -1 },
-  helpful: { helpfulCount: -1, createdAt: -1 },
+  highest: { review_rating: -1, createdAt: -1 },
+  lowest: { review_rating: 1, createdAt: -1 },
+  helpful: { helpful_count: -1, createdAt: -1 },
 };
 
-async function hasEligibleCompletion(buyerId: string, entityType: EntityType, entityId: string) {
-  if (entityType === 'product') {
+async function hasEligibleCompletion(buyer_id: string, entity_type: EntityType, entity_id: string) {
+  if (entity_type === 'product') {
     const order = await prisma.order.findFirst({
       where: {
-        buyerId,
-        OR: [{ status: 'delivered' }, { deliveryStatus: 'delivered' }],
-        items: {
+        buyer_id,
+        OR: [{ order_status: 'delivered' }, { order_shipping_status: 'delivered' }],
+        order_items: {
           some: {
-            productId: entityId,
+            product_id: entity_id,
           },
         },
       },
-      select: { orderId: true },
+      select: { order_id: true },
     });
 
     return Boolean(order);
   }
 
-  if (entityType === 'shop') {
+  if (entity_type === 'shop') {
     const deliveredFilter = {
-      buyerId,
-      OR: [{ status: 'delivered' }, { deliveryStatus: 'delivered' }],
+      buyer_id,
+      OR: [{ order_status: 'delivered' }, { order_shipping_status: 'delivered' }],
     };
 
     const orderByShop = await prisma.order.findFirst({
       where: {
         ...deliveredFilter,
-        shopId: entityId,
+        shop_id: entity_id,
       },
-      select: { orderId: true },
+      select: { order_id: true },
     });
 
     if (orderByShop) {
@@ -181,50 +182,44 @@ async function hasEligibleCompletion(buyerId: string, entityType: EntityType, en
     }
 
     const shops = await marketplaceService.getShops();
-    const shop = shops.find((item) => item.id === entityId);
+    const shop = shops.find((item) => item.shop_id === entity_id);
 
-    if (!shop) {
-      return false;
-    }
-
-    const sellerIds = [shop.sellerId, shop.sellerUserId].filter((value) => Boolean(value));
-
-    if (sellerIds.length === 0) {
+    if (!shop || !shop.seller_id) {
       return false;
     }
 
     const orderBySeller = await prisma.order.findFirst({
       where: {
         ...deliveredFilter,
-        sellerId: { in: sellerIds },
+        seller_id: shop.seller_id,
       },
-      select: { orderId: true },
+      select: { order_id: true },
     });
 
     return Boolean(orderBySeller);
   }
 
-  if (entityType === 'service') {
+  if (entity_type === 'service') {
     const booking = await prisma.booking.findFirst({
       where: {
-        buyerId,
-        serviceId: entityId,
-        OR: [{ status: 'completed' }, { completionStatus: 'completed' }],
+        buyer_id,
+        service_id: entity_id,
+        OR: [{ status: 'completed' }, { completion_status: 'completed' }],
       },
-      select: { bookingId: true },
+      select: { booking_id: true },
     });
 
     return Boolean(booking);
   }
 
-  if (entityType === 'provider') {
+  if (entity_type === 'provider') {
     const booking = await prisma.booking.findFirst({
       where: {
-        buyerId,
-        providerId: entityId,
-        OR: [{ status: 'completed' }, { completionStatus: 'completed' }],
+        buyer_id,
+        provider_id: entity_id,
+        OR: [{ status: 'completed' }, { completion_status: 'completed' }],
       },
-      select: { bookingId: true },
+      select: { booking_id: true },
     });
 
     return Boolean(booking);
@@ -240,34 +235,34 @@ async function hasEligibleCompletion(buyerId: string, entityType: EntityType, en
 export const reviewService = {
   /* ---- Create Review ---- */
   async createReview(
-    buyerId: string,
-    buyerName: string,
+    buyer_id: string,
+    reviewer_name: string,
     input: {
-      entityType: EntityType;
-      entityId: string;
-      shopId: string;
-      sellerId?: string;
-      orderId?: string;
-      bookingId?: string;
-      rating: number;
-      title?: string;
-      reviewText?: string;
-      mediaUrls?: string[];
+      review_entity_type: EntityType;
+      review_entity_id: string;
+      shop_id: string;
+      seller_id?: string;
+      order_id?: string;
+      booking_id?: string;
+      review_rating: number;
+      review_title?: string;
+      review_description?: string;
+      review_images?: string[];
     },
   ) {
     const Review = await getReviewModel();
 
-    const eligible = await hasEligibleCompletion(buyerId, input.entityType, input.entityId);
+    const eligible = await hasEligibleCompletion(buyer_id, input.review_entity_type, input.review_entity_id);
     if (!eligible) {
       throw new AppError(403, 'Complete your order or booking before reviewing.');
     }
 
     // Check duplicate
     const existingReview = await Review.findOne({
-      buyerId,
-      targetType: input.entityType,
-      targetId: input.entityId,
-      status: { $ne: 'deleted' },
+      buyer_id,
+      review_entity_type: input.review_entity_type,
+      review_entity_id: input.review_entity_id,
+      review_status: { $ne: 'deleted' },
     }).lean();
 
     if (existingReview) {
@@ -276,25 +271,27 @@ export const reviewService = {
 
     const reviewDoc = await Review.create({
       review_id: generateReviewId(),
-      shopId: input.shopId,
-      targetType: input.entityType,
-      targetId: input.entityId,
-      targetName: '',
-      buyerId,
-      reviewerId: buyerId,
-      reviewerName: buyerName || 'Anonymous',
-      orderId: input.orderId || '',
-      bookingId: input.bookingId || '',
-      rating: input.rating,
-      title: input.title || '',
-      comment: input.reviewText || '',
-      mediaUrls: input.mediaUrls || [],
-      status: 'published',
-      verifiedPurchase: true,
-      isEdited: false,
-      helpfulCount: 0,
-      unhelpfulCount: 0,
-      response: { text: '', respondedBy: '', respondedAt: null },
+      shop_id: input.shop_id,
+      seller_id: input.seller_id || '',
+      product_id: input.review_entity_type === 'product' ? input.review_entity_id : '',
+      service_id: input.review_entity_type === 'service' ? input.review_entity_id : '',
+      review_entity_type: input.review_entity_type,
+      review_entity_id: input.review_entity_id,
+      buyer_id,
+      reviewer_id: buyer_id,
+      reviewer_name: reviewer_name || 'Anonymous',
+      order_id: input.order_id || '',
+      booking_id: input.booking_id || '',
+      review_rating: input.review_rating,
+      review_title: input.review_title || '',
+      review_description: input.review_description || '',
+      review_images: input.review_images || [],
+      review_status: 'published',
+      is_verified_purchase: true,
+      is_edited: false,
+      helpful_count: 0,
+      unhelpful_count: 0,
+      response: { text: '', responded_by: '', responded_at: null },
       metadata: {},
     });
 
@@ -305,35 +302,35 @@ export const reviewService = {
 
   /* ---- Update Review ---- */
   async updateReview(
-    buyerId: string,
-    reviewId: string,
+    buyer_id: string,
+    review_id: string,
     input: {
-      rating?: number;
-      title?: string;
-      reviewText?: string;
-      mediaUrls?: string[];
+      review_rating?: number;
+      review_title?: string;
+      review_description?: string;
+      review_images?: string[];
     },
   ) {
     const Review = await getReviewModel();
 
     const review = await Review.findOne({
-      review_id: reviewId,
-      status: { $ne: 'deleted' },
+      review_id,
+      review_status: { $ne: 'deleted' },
     });
 
     if (!review) {
       throw new AppError(404, 'Review not found.');
     }
 
-    if (review.buyerId !== buyerId) {
+    if (review.buyer_id !== buyer_id) {
       throw new AppError(403, 'You can only edit your own reviews.');
     }
 
-    if (input.rating !== undefined) review.rating = input.rating;
-    if (input.title !== undefined) review.title = input.title;
-    if (input.reviewText !== undefined) review.comment = input.reviewText;
-    if (input.mediaUrls !== undefined) review.mediaUrls = input.mediaUrls;
-    review.isEdited = true;
+    if (input.review_rating !== undefined) review.review_rating = input.review_rating;
+    if (input.review_title !== undefined) review.review_title = input.review_title;
+    if (input.review_description !== undefined) review.review_description = input.review_description;
+    if (input.review_images !== undefined) review.review_images = input.review_images;
+    review.is_edited = true;
 
     await review.save();
     const result = review.toObject();
@@ -342,42 +339,41 @@ export const reviewService = {
   },
 
   /* ---- Delete Review (soft) ---- */
-  async deleteReview(buyerId: string, reviewId: string) {
+  async deleteReview(buyer_id: string, review_id: string) {
     const Review = await getReviewModel();
 
     const review = await Review.findOne({
-      review_id: reviewId,
-      status: { $ne: 'deleted' },
+      review_id,
+      review_status: { $ne: 'deleted' },
     });
 
     if (!review) {
       throw new AppError(404, 'Review not found.');
     }
 
-    if (review.buyerId !== buyerId) {
+    if (review.buyer_id !== buyer_id) {
       throw new AppError(403, 'You can only delete your own reviews.');
     }
 
-    review.status = 'deleted';
+    review.review_status = 'deleted';
     await review.save();
-    dispatchReviewSyncEvent('ReviewDeleted', reviewId, null);
+    dispatchReviewSyncEvent('ReviewDeleted', review_id, null);
   },
-
 
   /* ---- Get Buyer's Own Reviews ---- */
   async getBuyerReviews(
-    buyerId: string,
-    options: { page: number; limit: number; entityType?: EntityType },
+    buyer_id: string,
+    options: { page: number; limit: number; review_entity_type?: EntityType },
   ) {
     const Review = await getReviewModel();
 
     const filter: Record<string, any> = {
-      buyerId,
-      status: { $ne: 'deleted' },
+      buyer_id,
+      review_status: { $ne: 'deleted' },
     };
 
-    if (options.entityType) {
-      filter.targetType = options.entityType;
+    if (options.review_entity_type) {
+      filter.review_entity_type = options.review_entity_type;
     }
 
     const skip = (options.page - 1) * options.limit;
@@ -400,20 +396,20 @@ export const reviewService = {
 
   /* ---- Get Public Entity Reviews ---- */
   async getEntityReviews(
-    entityType: EntityType,
-    entityId: string,
-    options: { page: number; limit: number; sort: string; rating?: number },
+    review_entity_type: EntityType,
+    review_entity_id: string,
+    options: { page: number; limit: number; sort: string; review_rating?: number },
   ) {
     const Review = await getReviewModel();
 
     const filter: Record<string, any> = {
-      targetType: entityType,
-      targetId: entityId,
-      status: 'published',
+      review_entity_type,
+      review_entity_id,
+      review_status: 'published',
     };
 
-    if (options.rating) {
-      filter.rating = options.rating;
+    if (options.review_rating) {
+      filter.review_rating = options.review_rating;
     }
 
     const skip = (options.page - 1) * options.limit;
@@ -436,156 +432,153 @@ export const reviewService = {
   },
 
   /* ---- Get Entity Rating Stats ---- */
-  async getEntityRatingStats(entityType: EntityType, entityId: string) {
+  async getEntityRatingStats(review_entity_type: EntityType, review_entity_id: string) {
     const Review = await getReviewModel();
 
     const filter = {
-      targetType: entityType,
-      targetId: entityId,
-      status: 'published',
+      review_entity_type,
+      review_entity_id,
+      review_status: 'published',
     };
 
-    const reviews = await Review.find(filter).select('rating').lean();
+    const reviews = await Review.find(filter).select('review_rating').lean();
 
     const breakdown: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     let sum = 0;
 
     for (const review of reviews) {
-      const r = Math.round(Number(review.rating));
+      const r = Math.round(Number(review.review_rating));
       if (r >= 1 && r <= 5) {
         breakdown[r] = (breakdown[r] ?? 0) + 1;
       }
-      sum += Number(review.rating) || 0;
+      sum += Number(review.review_rating) || 0;
     }
 
     const totalReviews = reviews.length;
     const averageRating = totalReviews > 0 ? Number((sum / totalReviews).toFixed(2)) : 0;
 
     return {
-      averageRating,
-      totalReviews,
-      ratingBreakdown: breakdown,
+      average_rating: averageRating,
+      total_reviews: totalReviews,
+      rating_breakdown: breakdown,
     };
   },
 
   /* ---- Check Eligibility ---- */
-  async checkEligibility(buyerId: string, entityType: EntityType, entityId: string) {
+  async checkEligibility(buyer_id: string, review_entity_type: EntityType, review_entity_id: string) {
     const Review = await getReviewModel();
 
     const existing = await Review.findOne({
-      buyerId,
-      targetType: entityType,
-      targetId: entityId,
-      status: { $ne: 'deleted' },
+      buyer_id,
+      review_entity_type,
+      review_entity_id,
+      review_status: { $ne: 'deleted' },
     }).lean();
 
     if (existing) {
       return {
-        canReview: false,
-        existingReviewId: existing ? (existing as any).review_id : null,
-        eligibilityReason: 'already_reviewed',
+        can_review: false,
+        existing_review_id: (existing as any).review_id || null,
+        eligibility_reason: 'already_reviewed',
       };
     }
 
-    const eligible = await hasEligibleCompletion(buyerId, entityType, entityId);
+    const eligible = await hasEligibleCompletion(buyer_id, review_entity_type, review_entity_id);
 
     if (!eligible) {
       return {
-        canReview: false,
-        existingReviewId: null,
-        eligibilityReason: 'not_completed',
+        can_review: false,
+        existing_review_id: null,
+        eligibility_reason: 'not_completed',
       };
     }
 
     return {
-      canReview: true,
-      existingReviewId: null,
-      eligibilityReason: 'eligible',
+      can_review: true,
+      existing_review_id: null,
+      eligibility_reason: 'eligible',
     };
   },
 
   /* ---- Vote on Review ---- */
-  async voteReview(buyerId: string, reviewId: string, voteType: 'helpful' | 'unhelpful') {
+  async voteReview(buyer_id: string, review_id: string, review_vote_type: 'helpful' | 'unhelpful') {
     const Review = await getReviewModel();
     const Vote = await getReviewVoteModel();
 
-    const review = await Review.findOne({ review_id: reviewId, status: 'published' });
+    const review = await Review.findOne({ review_id, review_status: 'published' });
     if (!review) {
       throw new AppError(404, 'Review not found.');
     }
 
-    if (review.buyerId === buyerId) {
+    if (review.buyer_id === buyer_id) {
       throw new AppError(400, 'You cannot vote on your own review.');
     }
 
-    const existingVote = await Vote.findOne({ reviewId, buyerId });
+    const existingVote = await Vote.findOne({ review_id, buyer_id });
 
     if (existingVote) {
-      if (existingVote.voteType === voteType) {
-        // Remove vote (toggle off)
+      if (existingVote.review_vote_type === review_vote_type) {
         await Vote.deleteOne({ _id: existingVote._id });
-        if (voteType === 'helpful') {
-          review.helpfulCount = Math.max(0, (review.helpfulCount || 0) - 1);
+        if (review_vote_type === 'helpful') {
+          review.helpful_count = Math.max(0, (review.helpful_count || 0) - 1);
         } else {
-          review.unhelpfulCount = Math.max(0, (review.unhelpfulCount || 0) - 1);
+          review.unhelpful_count = Math.max(0, (review.unhelpful_count || 0) - 1);
         }
         await review.save();
-        return { action: 'removed', voteType };
+        return { action: 'removed', review_vote_type };
       }
 
-      // Switch vote
-      const oldType = existingVote.voteType;
-      existingVote.voteType = voteType;
+      const oldType = existingVote.review_vote_type;
+      existingVote.review_vote_type = review_vote_type;
       await existingVote.save();
 
       if (oldType === 'helpful') {
-        review.helpfulCount = Math.max(0, (review.helpfulCount || 0) - 1);
+        review.helpful_count = Math.max(0, (review.helpful_count || 0) - 1);
       } else {
-        review.unhelpfulCount = Math.max(0, (review.unhelpfulCount || 0) - 1);
+        review.unhelpful_count = Math.max(0, (review.unhelpful_count || 0) - 1);
       }
-      if (voteType === 'helpful') {
-        review.helpfulCount = (review.helpfulCount || 0) + 1;
+      if (review_vote_type === 'helpful') {
+        review.helpful_count = (review.helpful_count || 0) + 1;
       } else {
-        review.unhelpfulCount = (review.unhelpfulCount || 0) + 1;
+        review.unhelpful_count = (review.unhelpful_count || 0) + 1;
       }
       await review.save();
-      return { action: 'switched', voteType };
+      return { action: 'switched', review_vote_type };
     }
 
-    // New vote
-    await Vote.create({ reviewId, buyerId, voteType });
-    if (voteType === 'helpful') {
-      review.helpfulCount = (review.helpfulCount || 0) + 1;
+    await Vote.create({ review_id, buyer_id, review_vote_type });
+    if (review_vote_type === 'helpful') {
+      review.helpful_count = (review.helpful_count || 0) + 1;
     } else {
-      review.unhelpfulCount = (review.unhelpfulCount || 0) + 1;
+      review.unhelpful_count = (review.unhelpful_count || 0) + 1;
     }
     await review.save();
-    return { action: 'created', voteType };
+    return { action: 'created', review_vote_type };
   },
 
   /* ---- Report Review ---- */
   async reportReview(
-    buyerId: string,
-    reviewId: string,
+    buyer_id: string,
+    review_id: string,
     reason: string,
     details: string,
   ) {
     const Review = await getReviewModel();
     const Report = await getReviewReportModel();
 
-    const review = await Review.findOne({ review_id: reviewId, status: 'published' });
+    const review = await Review.findOne({ review_id, review_status: 'published' });
     if (!review) {
       throw new AppError(404, 'Review not found.');
     }
 
-    const existingReport = await Report.findOne({ reviewId, buyerId });
+    const existingReport = await Report.findOne({ review_id, buyer_id });
     if (existingReport) {
       throw new AppError(409, 'You have already reported this review.');
     }
 
     await Report.create({
-      reviewId,
-      buyerId,
+      review_id,
+      buyer_id,
       reason,
       details: details || '',
       status: 'pending',
