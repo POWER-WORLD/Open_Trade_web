@@ -352,6 +352,45 @@ async function getReviewsSummary(entityType: string, entityId: string): Promise<
   }
 }
 
+async function fetchBatchReviewsSummaryMap(db: any): Promise<Map<string, { averageRating: number; totalReviews: number }>> {
+  const map = new Map<string, { averageRating: number; totalReviews: number }>();
+  if (!db) return map;
+
+  try {
+    const results = await db.collection('reviews').aggregate([
+      {
+        $match: {
+          status: 'published'
+        }
+      },
+      {
+        $group: {
+          _id: {
+            targetType: '$targetType',
+            targetId: '$targetId'
+          },
+          averageRating: { $avg: { $toDouble: '$rating' } },
+          totalReviews: { $sum: 1 }
+        }
+      }
+    ]).toArray();
+
+    for (const item of results) {
+      if (item._id?.targetType && item._id?.targetId) {
+        const key = `${item._id.targetType}:${item._id.targetId}`;
+        map.set(key, {
+          averageRating: Number((item.averageRating || 0).toFixed(2)),
+          totalReviews: item.totalReviews || 0
+        });
+      }
+    }
+  } catch (error: any) {
+    logger.error(error, '[Marketplace] Failed to fetch batch reviews summary');
+  }
+
+  return map;
+}
+
 // --- In-Memory Catalog Cache for High-Throughput Marketplace Browsing ---
 interface CatalogCache {
   shops: ShopData[];
@@ -1286,16 +1325,21 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       status: { $in: ['active', 'published', 'approved'] },
     };
 
-    const [shops, products, inventories, services, policies, sellerMap] = await Promise.all([
+    const [shops, products, inventories, services, policies, sellerMap, reviewsMap] = await Promise.all([
       db.collection('shops').find(activeStatusFilter).toArray(),
       db.collection('products').find(activeStatusFilter).toArray(),
       db.collection('price_inventory_management').find({}).toArray(),
       db.collection('services').find(activeStatusFilter).toArray(),
       db.collection('price_policies_management').find({}).toArray(),
       fetchSellerUsersMap(),
+      fetchBatchReviewsSummaryMap(db),
     ]);
 
-    logger.info(`[Marketplace] Raw catalog fetched — shops: ${shops.length}, products: ${products.length}, services: ${services.length}, seller users mapped: ${sellerMap.size}`);
+    const getSummary = (type: string, id: string) => {
+      return reviewsMap.get(`${type}:${id}`) || { averageRating: 0, totalReviews: 0 };
+    };
+
+    logger.info(`[Marketplace] Raw catalog fetched — shops: ${shops.length}, products: ${products.length}, services: ${services.length}, seller users mapped: ${sellerMap.size}, review summaries mapped: ${reviewsMap.size}`);
 
     const mappedShops: ShopData[] = [];
     const mappedProviders: ServiceProviderData[] = [];
@@ -1321,7 +1365,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         null;
 
       if (isGoods) {
-        const revSummary = await getReviewsSummary('shop', shop.shop_id);
+        const revSummary = getSummary('shop', shop.shop_id);
         const { dto, isValid, errors } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
@@ -1331,7 +1375,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       }
 
       if (isServices) {
-        const revSummary = await getReviewsSummary('provider', shop.provider_id || shop.shop_id);
+        const revSummary = getSummary('provider', shop.provider_id || shop.shop_id);
         const { dto, isValid, errors } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
@@ -1353,7 +1397,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         (prod.seller_id && sellerMap.get(String(prod.seller_id).toLowerCase())) ||
         (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
         null;
-      const revSummary = await getReviewsSummary('product', prod.product_id);
+      const revSummary = getSummary('product', prod.product_id);
       const { dto, isValid, errors } = buildMarketplaceProduct(prod, inv, shop, revSummary, prodSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedProducts.push(dto as any);
@@ -1374,7 +1418,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         (serv.seller_id && sellerMap.get(String(serv.seller_id).toLowerCase())) ||
         (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
         null;
-      const revSummary = await getReviewsSummary('service', serv.service_id);
+      const revSummary = getSummary('service', serv.service_id);
       const { dto, isValid, errors } = buildMarketplaceService(serv, policy, shop, revSummary, servSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedServices.push(dto as any);
