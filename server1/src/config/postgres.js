@@ -3,7 +3,7 @@ import pg from 'pg';
 import { databaseConfig } from './database.config.js';
 
 try {
-  dns.setDefaultResultOrder('verbatim');
+  dns.setDefaultResultOrder('ipv4first');
 } catch { }
 
 const { Pool } = pg;

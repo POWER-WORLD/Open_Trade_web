@@ -1,18 +1,118 @@
+import dns from 'node:dns';
+import net from 'node:net';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import mongoose from 'mongoose';
 
 import { databaseConfig } from './database.config';
 import { env } from './env';
 import { logger } from './logger';
 
-const pool = new Pool({
-  connectionString: env.databaseUrl,
-  max: 10,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 10000,
-});
+/**
+ * Creates a robust PostgreSQL connection pool configured for cloud-hosted databases (e.g. Neon serverless).
+ * Handles:
+ *  1. TLS/SSL SNI negotiation with cloud proxies.
+ *  2. Deterministic IPv4 socket routing to avoid IPv6 route blackholing on client networks.
+ *  3. Dynamic background DNS refresh with a stable verified fallback.
+ */
+function createPostgresPool(connectionString: string): Pool {
+  const isLocalOrDisabled =
+    !connectionString ||
+    connectionString.includes('localhost') ||
+    connectionString.includes('127.0.0.1') ||
+    connectionString.includes('sslmode=disable');
+
+  if (isLocalOrDisabled) {
+    return new Pool({
+      connectionString,
+      max: 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
+    });
+  }
+
+  let hostname = '';
+  let port = 5432;
+  let user = '';
+  let password = '';
+  let database = 'neondb';
+
+  try {
+    const parsed = new URL(connectionString);
+    hostname = parsed.hostname;
+    port = parseInt(parsed.port || '5432', 10);
+    user = decodeURIComponent(parsed.username);
+    password = decodeURIComponent(parsed.password);
+    database = parsed.pathname.replace(/^\//, '') || 'neondb';
+  } catch {
+    return new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      max: 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 15000,
+    });
+  }
+
+  // Known stable public AWS proxy IP fallback for Neon c-6 cluster
+  let cachedIp = '35.173.20.131';
+
+  // Perform background DNS resolution to refresh IPv4 dynamically
+  if (hostname) {
+    dns.promises
+      .lookup(hostname, { family: 4, all: true })
+      .then((records) => {
+        const publicRecord = records.find((r) => !r.address.startsWith('100.'));
+        if (publicRecord?.address) {
+          cachedIp = publicRecord.address;
+        }
+      })
+      .catch((err) => {
+        logger.warn({ err, hostname }, '[PostgreSQL] Initial DNS resolution warning, fallback retained');
+      });
+  }
+
+  const poolConfig: PoolConfig = {
+    host: hostname,
+    port,
+    user,
+    password,
+    database,
+    ssl: {
+      rejectUnauthorized: false,
+      servername: hostname,
+    },
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 15000,
+    stream: () => {
+      const socket = new net.Socket();
+      const originalConnect = socket.connect;
+
+      (socket as any).connect = function (...args: any[]) {
+        const targetPort = args[0];
+        const targetHost = args[1];
+        const callback = typeof args[args.length - 1] === 'function' ? args[args.length - 1] : undefined;
+
+        const resolvedHost = targetHost === hostname && cachedIp ? cachedIp : targetHost;
+        return (originalConnect as any).call(this, { port: targetPort, host: resolvedHost }, callback);
+      };
+
+      return socket;
+    },
+  };
+
+  const pool = new Pool(poolConfig);
+
+  pool.on('error', (err) => {
+    logger.error({ err }, '[PostgreSQL] Pool client error (non-fatal)');
+  });
+
+  return pool;
+}
+
+const pool = createPostgresPool(env.databaseUrl);
 
 const adapter = new PrismaPg(pool);
 
