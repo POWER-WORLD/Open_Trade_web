@@ -158,11 +158,17 @@ export const registerSchema = z.object({
   categories: z
     .preprocess((value) => normalizeMultiValues(value, CATEGORY_ALIASES), z.array(z.string()))
     .refine((val) => val.length > 0, 'At least one category is required')
-    .refine((val) => val.every((item) => SELLER_CATEGORY_SET.has(item)), 'Invalid category selected'),
+    .refine(
+      (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
+      'Each category must be between 2 and 100 characters'
+    ),
   subcategories: z
     .preprocess((value) => normalizeMultiValues(value, SUBCATEGORY_ALIASES), z.array(z.string()))
     .default([])
-    .refine((val) => val.every((item) => SELLER_SUBCATEGORY_SET.has(item)), 'Invalid subcategory selected')
+    .refine(
+      (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
+      'Each subcategory must be between 2 and 100 characters'
+    )
 });
 
 export const loginSchema = z.object({

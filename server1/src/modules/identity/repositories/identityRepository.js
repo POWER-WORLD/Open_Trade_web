@@ -99,14 +99,18 @@ export class IdentityRepository {
          seller_password_hash, password_hash, email_verified, phone_verified,
          seller_account_status, seller_verification_status
        )
-       VALUES ($1, $2, $3, $3, $4, $4, $5, $5, $6, $6, $7, $8, 'active', 'unverified')
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active', 'unverified')
        RETURNING *`,
       [
         resolvedUserId,
         resolvedSellerId,
         resolvedFullName,
+        resolvedFullName,
+        resolvedEmail,
         resolvedEmail,
         resolvedPhone,
+        resolvedPhone,
+        resolvedPasswordHash,
         resolvedPasswordHash,
         resolvedEmailVerified,
         resolvedPhoneVerified
@@ -144,6 +148,8 @@ export class IdentityRepository {
         $set: {
           shop_id: resolvedShopId,
           seller_id: resolvedSellerId,
+          shopId: resolvedShopId,
+          sellerId: resolvedSellerId,
           shop_name: resolvedShopName,
           shop_type: resolvedShopType,
           shop_status: 'active',

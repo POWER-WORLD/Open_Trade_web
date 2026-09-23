@@ -76,6 +76,15 @@ const sellerShopSchema = new mongoose.Schema(
       index: true,
       trim: true
     },
+    // Compatibility mirror fields
+    shopId: {
+      type: String,
+      trim: true
+    },
+    sellerId: {
+      type: String,
+      trim: true
+    },
     shop_name: {
       type: String,
       required: true,
@@ -172,6 +181,12 @@ sellerShopSchema.pre('save', function (next) {
   }
   if (!this.shop_visibility) {
     this.shop_visibility = 'public';
+  }
+  if (!this.sellerId && this.seller_id) {
+    this.sellerId = this.seller_id;
+  }
+  if (!this.shopId && this.shop_id) {
+    this.shopId = this.shop_id;
   }
   next();
 });

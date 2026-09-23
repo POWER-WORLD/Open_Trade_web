@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 const FormInput: any = require('@/components/ui/form-input').FormInput || require('@/components/ui/form-input').default;
 import { useToast } from '@/components/ui/use-toast';
 import { spaceOptions, categoriesOptions, subcategoriesOptions } from '@/pages/sellerloginragistration/Sellertypes';
-import { User, Mail, Phone, Lock, Store, Package, Briefcase, ChevronRight, ChevronLeft } from 'lucide-react';
+import { User, Mail, Phone, Lock, Store, Package, Briefcase, ChevronRight, ChevronLeft, Plus, X, Tag, Sparkles } from 'lucide-react';
 
 interface BackendError {
   payload?: { errors: Array<{ message?: string }> };
@@ -133,6 +133,10 @@ export const SellerRegistrationForm: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
+  const [customCategories, setCustomCategories] = useState<CategoryOption[]>([]);
+  const [customSpecialties, setCustomSpecialties] = useState<CategoryOption[]>([]);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [newSpecialtyInput, setNewSpecialtyInput] = useState('');
 
   const navigate = useNavigate();
   // cast auth context to any to avoid typing issues during incremental migration
@@ -178,18 +182,25 @@ export const SellerRegistrationForm: React.FC = () => {
     return { strength, label: 'Strong', color: 'bg-green-500' };
   }, [password]);
 
-  const availableCategories = spaceType ? (categoriesOptions[spaceType] ?? []) : [];
+  const baseCategories = spaceType ? (categoriesOptions[spaceType] ?? []) : [];
+  const availableCategories: CategoryOption[] = useMemo(() => {
+    const map = new Map<string, CategoryOption>();
+    baseCategories.forEach((item) => map.set(item.value, item));
+    customCategories.forEach((item) => map.set(item.value, item));
+    return Array.from(map.values());
+  }, [baseCategories, customCategories]);
 
   const availableSpecialties: CategoryOption[] = useMemo(() => {
-    if (selectedCategories.length === 0) return [];
+    if (selectedCategories.length === 0) return customSpecialties;
 
     const merged = selectedCategories.reduce((acc: CategoryOption[], categoryValue: string) => {
       const list = subcategoriesOptions[categoryValue as keyof typeof subcategoriesOptions] ?? [];
       return [...acc, ...list];
     }, []);
 
-    return Array.from(new Map(merged.map((item) => [item.value, item])).values());
-  }, [selectedCategories]);
+    const combined = [...merged, ...customSpecialties];
+    return Array.from(new Map(combined.map((item) => [item.value, item])).values());
+  }, [selectedCategories, customSpecialties]);
 
   const handleCategoryToggle = (categoryValue: string) => {
     const isSelected = selectedCategories.includes(categoryValue);
@@ -201,8 +212,18 @@ export const SellerRegistrationForm: React.FC = () => {
     setSelectedCategories(updated);
     setValue('categories', updated, { shouldValidate: true });
 
-    setSelectedSpecialties([]);
-    setValue('subcategories', [], { shouldValidate: true });
+    // Filter out specialties that belonged to unselected standard categories, but keep custom specialties
+    const customSlugs = new Set(customSpecialties.map((s) => s.value));
+    const validRemainingSpecialties = selectedSpecialties.filter((spec) => {
+      if (customSlugs.has(spec)) return true;
+      return updated.some((cat) => {
+        const subList = subcategoriesOptions[cat as keyof typeof subcategoriesOptions] ?? [];
+        return subList.some((sub) => sub.value === spec);
+      });
+    });
+
+    setSelectedSpecialties(validRemainingSpecialties);
+    setValue('subcategories', validRemainingSpecialties, { shouldValidate: true });
   };
 
   const handleSpecialtyToggle = (specialtyValue: string) => {
@@ -210,6 +231,100 @@ export const SellerRegistrationForm: React.FC = () => {
       ? selectedSpecialties.filter((specialty) => specialty !== specialtyValue)
       : [...selectedSpecialties, specialtyValue];
 
+    setSelectedSpecialties(updated);
+    setValue('subcategories', updated, { shouldValidate: true });
+  };
+
+  const toSlug = (text: string): string => {
+    return text
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+  };
+
+  const handleAddCustomCategory = () => {
+    const trimmed = newCategoryInput.trim();
+    if (!trimmed) return;
+    if (trimmed.length < 2) {
+      toast({
+        title: 'Invalid Category Name',
+        description: 'Category name must be at least 2 characters long.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    const slug = toSlug(trimmed);
+    if (!slug) return;
+
+    if (availableCategories.some((c) => c.value === slug || c.label.toLowerCase() === trimmed.toLowerCase())) {
+      toast({
+        title: 'Category Already Exists',
+        description: 'This category already exists in the list.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    const newOption: CategoryOption = { value: slug, label: trimmed };
+    setCustomCategories((prev) => [...prev, newOption]);
+    const updated = [...selectedCategories, slug];
+    setSelectedCategories(updated);
+    setValue('categories', updated, { shouldValidate: true });
+    setNewCategoryInput('');
+    toast({
+      title: 'Custom Category Added',
+      description: `"${trimmed}" was added and selected.`
+    });
+  };
+
+  const handleRemoveCustomCategory = (slug: string) => {
+    setCustomCategories((prev) => prev.filter((c) => c.value !== slug));
+    const updated = selectedCategories.filter((c) => c !== slug);
+    setSelectedCategories(updated);
+    setValue('categories', updated, { shouldValidate: true });
+  };
+
+  const handleAddCustomSpecialty = () => {
+    const trimmed = newSpecialtyInput.trim();
+    if (!trimmed) return;
+    if (trimmed.length < 2) {
+      toast({
+        title: 'Invalid Specialty Name',
+        description: 'Specialty name must be at least 2 characters long.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    const slug = toSlug(trimmed);
+    if (!slug) return;
+
+    if (availableSpecialties.some((s) => s.value === slug || s.label.toLowerCase() === trimmed.toLowerCase())) {
+      toast({
+        title: 'Specialty Already Exists',
+        description: 'This specialty already exists in the list.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    const newOption: CategoryOption = { value: slug, label: trimmed };
+    setCustomSpecialties((prev) => [...prev, newOption]);
+    const updated = [...selectedSpecialties, slug];
+    setSelectedSpecialties(updated);
+    setValue('subcategories', updated, { shouldValidate: true });
+    setNewSpecialtyInput('');
+    toast({
+      title: 'Custom Specialty Added',
+      description: `"${trimmed}" was added and selected.`
+    });
+  };
+
+  const handleRemoveCustomSpecialty = (slug: string) => {
+    setCustomSpecialties((prev) => prev.filter((s) => s.value !== slug));
+    const updated = selectedSpecialties.filter((s) => s !== slug);
     setSelectedSpecialties(updated);
     setValue('subcategories', updated, { shouldValidate: true });
   };
@@ -433,21 +548,106 @@ export const SellerRegistrationForm: React.FC = () => {
       )}
 
       {step === 4 && (
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">Select Categories</h2>
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Select Categories</h2>
+              <p className="text-sm text-gray-500 mt-1">
+                Choose from available industry categories or add your own custom categories.
+              </p>
+            </div>
+            <span className="text-xs bg-blue-100 text-blue-800 font-semibold px-2.5 py-1 rounded-full">
+              {selectedCategories.length} selected
+            </span>
+          </div>
 
-          <div className="space-y-3">
-            {availableCategories.map((category) => (
-              <label key={category.value} className="flex items-center p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-400 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={selectedCategories.includes(category.value)}
-                  onChange={() => handleCategoryToggle(category.value)}
-                  className="w-4 h-4 text-blue-600 rounded"
-                />
-                <span className="ml-3 font-medium text-gray-900">{category.label}</span>
-              </label>
-            ))}
+          {/* Custom Category Input */}
+          <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl space-y-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-600" />
+              <span className="text-sm font-semibold text-gray-900">Can't find your category? Add a custom one:</span>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newCategoryInput}
+                onChange={(e) => setNewCategoryInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCustomCategory();
+                  }
+                }}
+                placeholder="Enter custom category (e.g. Handmade Woodcraft, Organic Spices)"
+                className="flex-1 px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                type="button"
+                onClick={handleAddCustomCategory}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg flex items-center gap-1.5 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Add
+              </button>
+            </div>
+
+            {/* Custom Categories Chips */}
+            {customCategories.length > 0 && (
+              <div className="pt-2">
+                <span className="text-xs font-medium text-gray-500 block mb-2">Custom Categories Added:</span>
+                <div className="flex flex-wrap gap-2">
+                  {customCategories.map((c) => (
+                    <span
+                      key={c.value}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-blue-300 text-blue-800 text-xs font-semibold rounded-full shadow-sm"
+                    >
+                      <Tag className="w-3 h-3 text-blue-600" />
+                      {c.label}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCustomCategory(c.value)}
+                        className="text-gray-400 hover:text-red-600 ml-1"
+                        title="Remove category"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+            {availableCategories.map((category) => {
+              const isChecked = selectedCategories.includes(category.value);
+              const isCustom = customCategories.some((c) => c.value === category.value);
+              return (
+                <label
+                  key={category.value}
+                  className={`flex items-center justify-between p-3.5 border-2 rounded-lg cursor-pointer transition-all ${
+                    isChecked
+                      ? 'border-blue-600 bg-blue-50/40 shadow-sm'
+                      : 'border-gray-200 hover:border-blue-300'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => handleCategoryToggle(category.value)}
+                      className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                    />
+                    <span className="ml-3 font-medium text-gray-900 text-sm">{category.label}</span>
+                  </div>
+                  {isCustom && (
+                    <span className="text-[10px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-semibold">
+                      Custom
+                    </span>
+                  )}
+                </label>
+              );
+            })}
           </div>
 
           {errors.categories && (
@@ -457,21 +657,106 @@ export const SellerRegistrationForm: React.FC = () => {
       )}
 
       {step === 5 && (
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">Select Specialties</h2>
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Select Specialties & Subcategories</h2>
+              <p className="text-sm text-gray-500 mt-1">
+                Refine your store offering with specific specialties or add custom ones.
+              </p>
+            </div>
+            <span className="text-xs bg-green-100 text-green-800 font-semibold px-2.5 py-1 rounded-full">
+              {selectedSpecialties.length} selected
+            </span>
+          </div>
 
-          <div className="space-y-3">
-            {availableSpecialties.map((specialty) => (
-              <label key={specialty.value} className="flex items-center p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-400 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={selectedSpecialties.includes(specialty.value)}
-                  onChange={() => handleSpecialtyToggle(specialty.value)}
-                  className="w-4 h-4 text-blue-600 rounded"
-                />
-                <span className="ml-3 font-medium text-gray-900">{specialty.label}</span>
-              </label>
-            ))}
+          {/* Custom Specialty Input */}
+          <div className="p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-xl space-y-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-600" />
+              <span className="text-sm font-semibold text-gray-900">Add custom specialty / subcategory:</span>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newSpecialtyInput}
+                onChange={(e) => setNewSpecialtyInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCustomSpecialty();
+                  }
+                }}
+                placeholder="Enter custom specialty (e.g. Bespoke Tailoring, Emergency Plumbing)"
+                className="flex-1 px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="button"
+                onClick={handleAddCustomSpecialty}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg flex items-center gap-1.5 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Add
+              </button>
+            </div>
+
+            {/* Custom Specialties Chips */}
+            {customSpecialties.length > 0 && (
+              <div className="pt-2">
+                <span className="text-xs font-medium text-gray-500 block mb-2">Custom Specialties Added:</span>
+                <div className="flex flex-wrap gap-2">
+                  {customSpecialties.map((s) => (
+                    <span
+                      key={s.value}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-emerald-300 text-emerald-800 text-xs font-semibold rounded-full shadow-sm"
+                    >
+                      <Tag className="w-3 h-3 text-emerald-600" />
+                      {s.label}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCustomSpecialty(s.value)}
+                        className="text-gray-400 hover:text-red-600 ml-1"
+                        title="Remove specialty"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+            {availableSpecialties.map((specialty) => {
+              const isChecked = selectedSpecialties.includes(specialty.value);
+              const isCustom = customSpecialties.some((s) => s.value === specialty.value);
+              return (
+                <label
+                  key={specialty.value}
+                  className={`flex items-center justify-between p-3.5 border-2 rounded-lg cursor-pointer transition-all ${
+                    isChecked
+                      ? 'border-emerald-600 bg-emerald-50/40 shadow-sm'
+                      : 'border-gray-200 hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => handleSpecialtyToggle(specialty.value)}
+                      className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"
+                    />
+                    <span className="ml-3 font-medium text-gray-900 text-sm">{specialty.label}</span>
+                  </div>
+                  {isCustom && (
+                    <span className="text-[10px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-semibold">
+                      Custom
+                    </span>
+                  )}
+                </label>
+              );
+            })}
           </div>
 
           {errors.subcategories && (

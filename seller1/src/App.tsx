@@ -42,6 +42,7 @@ import AddServicePage from './pages/servicemanagement/addservice';
 import ServicesPage from './pages/servicemanagement/servicesshow';
 import ServicePricingPoliciesPage from './pages/servicemanagement/ServicePricingPoliciesPage';
 import ServicePackagesManagementPage from './pages/servicemanagement/ServicePackagesManagementPage';
+import ServiceCategoriesPage from './pages/servicemanagement/ServiceCategoriesPage';
 import DashboardStatsPage from './pages/dashboard/DashboardStatsPage';
 
 // Manufacturer Pages
@@ -125,7 +126,7 @@ function App() {
           <Route path="/seller/services" element={<ProtectedRoute><SellerLayout><ServicesPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/services/add" element={<ProtectedRoute><SellerLayout><AddServicePage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/services/:id/edit" element={<ProtectedRoute><SellerLayout><AddServicePage /></SellerLayout></ProtectedRoute>} />
-          <Route path="/seller/services/categories" element={<ProtectedRoute><SellerLayout><PlaceholderPage title="Service Categories" /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/services/categories" element={<ProtectedRoute><SellerLayout><ServiceCategoriesPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/services/pricing" element={<ProtectedRoute><SellerLayout><ServicePricingPoliciesPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/services/packages" element={<ProtectedRoute><SellerLayout><ServicePackagesManagementPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/calendar" element={<ProtectedRoute><SellerLayout><AvailabilityCalendar /></SellerLayout></ProtectedRoute>} />
@@ -198,6 +199,10 @@ function App() {
           <Route path="/seller/reviews/products" element={<ProtectedRoute><SellerLayout><ProductReviewsRatingsPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/reviews/services" element={<ProtectedRoute><SellerLayout><ServiceReviewsRatingsPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/reviews/providers" element={<ProtectedRoute><SellerLayout><ProviderReviewsRatingsPage /></SellerLayout></ProtectedRoute>} />
+          {/* Settings */}
+          <Route path="/seller/settings" element={<ProtectedRoute><Navigate to="/seller/settings/Profileinfo" replace /></ProtectedRoute>} />
+          <Route path="/seller/settings/profile" element={<ProtectedRoute><Navigate to="/seller/settings/Profileinfo" replace /></ProtectedRoute>} />
+          <Route path="/seller/settings/shop" element={<ProtectedRoute><Navigate to="/seller/settings/SpaceShopinfo" replace /></ProtectedRoute>} />
           <Route path="/seller/settings/Profileinfo" element={<ProtectedRoute><SellerLayout><Profileinfo /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/settings/SpaceShopinfo" element={<ProtectedRoute><SellerLayout><SpaceShopinfo /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/settings/business" element={<ProtectedRoute><SellerLayout><BusinessDetailsPage /></SellerLayout></ProtectedRoute>} />

@@ -170,10 +170,16 @@ const expandServiceSubcategories = (normalizedValues: string[]): string[] => {
 			SERVICE_PARENT_SUBCATEGORY_MAP[canonicalValue].forEach((option: SubcategoryOption) => {
 				resolved.push(option.value);
 			});
+			return;
+		}
+
+		// Preserve custom or newly added service subcategories
+		if (value && typeof value === 'string' && value.trim()) {
+			resolved.push(value.trim());
 		}
 	});
 
-	return [...new Set(resolved.filter((value: string) => SERVICE_CHILD_SUBCATEGORY_VALUES.includes(value)))];
+	return [...new Set(resolved)];
 };
 
 const getSellerSubcategories = (currentUser: any): string[] => {

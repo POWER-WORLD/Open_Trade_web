@@ -462,6 +462,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const normalizedCategory = normalizeRegistrationList(data.categories);
     const normalizedSubcategory = normalizeRegistrationList(data.subcategories);
 
+    const rawPassword = String(data.seller_password || data.password || '').trim();
+
     return apiRequest('/api/auth/register', {
       method: 'POST',
       body: {
@@ -470,8 +472,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         ...(data.seller_phone_number || data.phone ? {
           seller_phone_number: data.seller_phone_number || data.phone
         } : {}),
-        password: data.password,
-        seller_password: data.password,
+        password: rawPassword,
+        seller_password: rawPassword,
         shop_name: data.shop_name || data.spaceName,
         shop_type: mapSpaceType(data.shop_type || data.spaceType),
         categories: normalizedCategory,

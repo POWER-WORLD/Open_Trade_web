@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { AppError } from '../../../shared/base/AppError.js';
 import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
+import { env } from '../../../config/env.js';
 
 const normalizeToArray = (...values) => {
   const normalized = values.flatMap((value) => {
@@ -35,6 +36,7 @@ const formatSellerResponse = (user, shop) => {
     seller_phone_number,
     seller_profile_image,
     shop_name,
+    shop_type: shop?.shop_type || 'goods',
     shop_status,
     email_verified: user.email_verified ?? false,
     phone_verified: user.phone_verified ?? false,
@@ -104,19 +106,15 @@ export class AuthService {
       phone_verified: normalizedPhone ? false : true
     });
 
-    const normalizedCategories = normalizeToArray(categories).filter((value) => this.sellerCategorySet.has(value));
-    const categoriesForShop = normalizedCategories;
+    const rawCategories = normalizeToArray(categories).map((item) => String(item).trim()).filter(Boolean);
+    const rawSubcategories = normalizeToArray(subcategories).map((item) => String(item).trim()).filter(Boolean);
 
-    const explicitSubcategories = normalizeToArray(subcategories);
-    const normalizedSubcategories = explicitSubcategories.filter((value) => this.sellerSubcategorySet.has(value));
-
-    if (categoriesForShop.length === 0) {
-      throw new AppError(400, 'Invalid category values');
+    if (rawCategories.length === 0) {
+      throw new AppError(400, 'At least one category is required');
     }
 
-    if (explicitSubcategories.length > 0 && normalizedSubcategories.length === 0) {
-      throw new AppError(400, 'Invalid subcategory values');
-    }
+    const categoriesForShop = Array.from(new Set(rawCategories));
+    const subcategoriesForShop = Array.from(new Set(rawSubcategories));
 
     await this.identityRepository.createSellerShop({
       shop_id: shopId,
@@ -125,7 +123,7 @@ export class AuthService {
       shop_name,
       shop_type,
       categories: categoriesForShop,
-      subcategories: normalizedSubcategories,
+      subcategories: subcategoriesForShop,
       business_email: seller_email,
       business_phone: normalizedPhone
     });
@@ -138,8 +136,13 @@ export class AuthService {
       metadata: { userId }
     });
 
-    // Send the email OTP via Nodemailer
-    await this.emailService.sendVerificationEmail(seller_email, emailOtpResult.code, 'registration_email');
+    // Send the email OTP via Nodemailer with fail-safe logging
+    try {
+      await this.emailService.sendVerificationEmail(seller_email, emailOtpResult.code, 'registration_email');
+    } catch (mailError) {
+      console.warn('[AuthService] Could not send verification email via SMTP:', mailError.message);
+      console.info(`[Dev OTP Helper] Verification OTP for ${seller_email}: ${emailOtpResult.code}`);
+    }
 
     const phoneOtpResult = normalizedPhone
       ? await this.otpService.issueOtp({
@@ -158,6 +161,8 @@ export class AuthService {
         })()
       : null;
 
+    const isDev = env.nodeEnv !== 'production';
+
     return {
       statusCode: 201,
       body: {
@@ -171,7 +176,8 @@ export class AuthService {
         otp: {
           email: emailOtp,
           ...(phoneOtp ? { phone: phoneOtp } : {})
-        }
+        },
+        ...(isDev ? { dev_otp: { email: emailOtpResult.code, ...(phoneOtpResult ? { phone: phoneOtpResult.code } : {}) } } : {})
       }
     };
   }
@@ -306,8 +312,13 @@ export class AuthService {
         purpose: purpose === 'profile_email_change' ? 'profile_email_change' : 'registration_email'
       });
 
-      // Send resent email OTP via Nodemailer
-      await this.emailService.sendVerificationEmail(email, issued.code, purpose === 'profile_email_change' ? 'profile_email_change' : 'registration_email');
+      // Send resent email OTP via Nodemailer with fail-safe logging
+      try {
+        await this.emailService.sendVerificationEmail(email, issued.code, purpose === 'profile_email_change' ? 'profile_email_change' : 'registration_email');
+      } catch (mailError) {
+        console.warn('[AuthService] Could not resend email OTP via SMTP:', mailError.message);
+        console.info(`[Dev OTP Helper] Resent OTP for ${email}: ${issued.code}`);
+      }
 
       const { code, ...rest } = issued;
       return { message: 'OTP resent to email', otp: rest };
@@ -421,8 +432,13 @@ export class AuthService {
       metadata: { userId: user.user_id }
     });
 
-    // Send forgot password email via Nodemailer
-    await this.emailService.sendVerificationEmail(email, otp.code, 'forgot_password_email');
+    // Send forgot password email via Nodemailer with fail-safe logging
+    try {
+      await this.emailService.sendVerificationEmail(email, otp.code, 'forgot_password_email');
+    } catch (mailError) {
+      console.warn('[AuthService] Could not send forgot password email via SMTP:', mailError.message);
+      console.info(`[Dev OTP Helper] Forgot password OTP for ${email}: ${otp.code}`);
+    }
 
     const { code, ...rest } = otp;
     return {
