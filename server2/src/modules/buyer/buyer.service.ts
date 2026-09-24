@@ -43,45 +43,71 @@ async function deductSellerInventory(items: Array<{ product_id: string; order_it
         const qty = Math.max(1, Number(item.order_item_quantity) || 1);
         if (!product_id) continue;
 
-        // Atomic inventory decrement in shared MongoDB (Option A: Single Source of Truth)
+        const idFilter = { $or: [{ productId: product_id }, { product_id }] };
+        const currentInv: any = await db.collection('price_inventory_management').findOne(idFilter);
+
+        if (!currentInv) {
+          const productRecord: any = await db.collection('products').findOne({
+            $or: [{ product_id }, { productId: product_id }],
+          });
+          const stock = productRecord?.product_stock_quantity ?? 100;
+          if (stock >= qty) {
+            results.push({ product_id, requested: qty, success: true });
+          } else {
+            results.push({
+              product_id,
+              requested: qty,
+              success: false,
+              inventory_available_quantity: stock,
+              reason: 'Insufficient stock in catalog',
+            });
+          }
+          continue;
+        }
+
+        const isAvailableStockField = currentInv.inventory?.availableStock !== undefined;
+        const currentStock = isAvailableStockField
+          ? currentInv.inventory.availableStock
+          : currentInv.inventory?.inventory_available_quantity ?? 0;
+
+        if (currentStock < qty) {
+          results.push({
+            product_id,
+            requested: qty,
+            success: false,
+            inventory_available_quantity: currentStock,
+            reason: `Insufficient stock for item. Available: ${currentStock}, requested: ${qty}`,
+          });
+          continue;
+        }
+
+        const stockField = isAvailableStockField ? 'inventory.availableStock' : 'inventory.inventory_available_quantity';
+
         const updatedInvResult = await db.collection('price_inventory_management').findOneAndUpdate(
           {
             $and: [
-              { product_id },
-              { 'inventory.inventory_available_quantity': { $gte: qty } },
+              idFilter,
+              { [stockField]: { $gte: qty } },
             ],
           },
           {
             $inc: {
-              'inventory.inventory_available_quantity': -qty,
+              [stockField]: -qty,
             },
-            $set: { inventory_updated_at: new Date() },
+            $set: { inventory_updated_at: new Date(), updatedAt: new Date() },
           },
           { returnDocument: 'after' }
         );
 
         const updatedInv = (updatedInvResult as any)?.value || updatedInvResult;
+        const remainingStock = isAvailableStockField
+          ? updatedInv?.inventory?.availableStock ?? (currentStock - qty)
+          : updatedInv?.inventory?.inventory_available_quantity ?? (currentStock - qty);
 
-        if (!updatedInv || (updatedInv.inventory && updatedInv.inventory.inventory_available_quantity === undefined)) {
-          const currentInv: any = await db.collection('price_inventory_management').findOne({
-            product_id,
-          });
-          const stock = currentInv?.inventory?.inventory_available_quantity ?? 0;
-          results.push({
-            product_id,
-            requested: qty,
-            success: false,
-            inventory_available_quantity: stock,
-            reason: currentInv ? 'Insufficient stock' : 'Product inventory record not found',
-          });
-          continue;
-        }
-
-        const remainingStock = updatedInv.inventory?.inventory_available_quantity ?? 0;
         if (remainingStock <= 0) {
           await db.collection('price_inventory_management').updateOne(
-            { product_id },
-            { $set: { inventory_status: 'out_of_stock', inventory_updated_at: new Date() } }
+            idFilter,
+            { $set: { status: 'out_of_stock', inventory_status: 'out_of_stock', inventory_updated_at: new Date() } }
           );
         }
 
@@ -619,6 +645,7 @@ export const buyerService = {
         buyer_full_name: payload.buyer_full_name,
         buyer_email: payload.buyer_email.toLowerCase(),
         buyer_phone_number: payload.buyer_phone_number,
+        ...(payload.buyer_profile_image !== undefined ? { buyer_profile_image: payload.buyer_profile_image || null } : {}),
         ...(markEmailVerified ? { buyer_email_verified: true } : {}),
         ...(markPhoneVerified ? { buyer_phone_verified: true } : (phoneChanged ? { buyer_phone_verified: false } : {})),
       },
@@ -663,6 +690,7 @@ export const buyerService = {
     items: BuyerCartItem[];
     total_items: number;
     total_estimated_price: number;
+    total_amount?: number;
     currency: string;
     has_price_changes: boolean;
     unavailable_count: number;
@@ -777,6 +805,7 @@ export const buyerService = {
       items: mappedItems,
       total_items: totalItems,
       total_estimated_price: Number(totalPrice.toFixed(2)),
+      total_amount: Number(totalPrice.toFixed(2)),
       currency,
       has_price_changes: hasPriceChanges,
       unavailable_count: unavailableCount,
@@ -886,12 +915,16 @@ export const buyerService = {
     item_id: string,
     payload: UpdateCartQuantityInput,
   ): Promise<BuyerCartItem> {
-    const id = parseNumericId(item_id);
+    const isNumeric = /^\d+$/.test(item_id);
     const existing = await prisma.buyerCart.findFirst({
       where: {
-        id,
         buyer_id,
         is_watchlist: false,
+        ...(isNumeric
+          ? {
+              OR: [{ id: BigInt(item_id) }, { item_id }],
+            }
+          : { item_id }),
       },
     });
 
@@ -901,7 +934,7 @@ export const buyerService = {
 
     const updated = await prisma.buyerCart.update({
       where: {
-        id,
+        id: existing.id,
       },
       data: {
         order_item_quantity: payload.order_item_quantity,
@@ -937,12 +970,16 @@ export const buyerService = {
   },
 
   async removeCartItem(buyer_id: string, item_id: string): Promise<void> {
-    const id = parseNumericId(item_id);
+    const isNumeric = /^\d+$/.test(item_id);
     const deleted = await prisma.buyerCart.deleteMany({
       where: {
-        id,
         buyer_id,
         is_watchlist: false,
+        ...(isNumeric
+          ? {
+              OR: [{ id: BigInt(item_id) }, { item_id }],
+            }
+          : { item_id }),
       },
     });
 
@@ -1066,12 +1103,16 @@ export const buyerService = {
   },
 
   async removeWishlistItem(buyer_id: string, item_id: string): Promise<void> {
-    const id = parseNumericId(item_id);
+    const isNumeric = /^\d+$/.test(item_id);
     const deleted = await prisma.buyerCart.deleteMany({
       where: {
-        id,
         buyer_id,
         is_watchlist: true,
+        ...(isNumeric
+          ? {
+              OR: [{ id: BigInt(item_id) }, { item_id }],
+            }
+          : { item_id }),
       },
     });
 
@@ -1081,12 +1122,16 @@ export const buyerService = {
   },
 
   async moveWatchlistItemToCart(buyer_id: string, item_id: string): Promise<BuyerCartItem> {
-    const id = parseNumericId(item_id);
+    const isNumeric = /^\d+$/.test(item_id);
     const existing = await prisma.buyerCart.findFirst({
       where: {
-        id,
         buyer_id,
         is_watchlist: true,
+        ...(isNumeric
+          ? {
+              OR: [{ id: BigInt(item_id) }, { item_id }],
+            }
+          : { item_id }),
       },
     });
 
@@ -1096,7 +1141,7 @@ export const buyerService = {
 
     await prisma.buyerCart.delete({
       where: {
-        id,
+        id: existing.id,
       },
     });
 

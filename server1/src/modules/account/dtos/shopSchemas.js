@@ -109,6 +109,19 @@ export const updateShopSchema = z.object({
       serviceAreas: z.array(z.string()).optional()
     })
     .optional(),
+  storeAddress: z
+    .object({
+      country: z.string().optional(),
+      state: z.string().optional(),
+      city: z.string().optional(),
+      shop_pin_code: z.string().optional(),
+      fullAddress: z.string().optional(),
+      latitude: z.number().optional(),
+      longitude: z.number().optional(),
+      altitude: z.number().optional(),
+      serviceAreas: z.array(z.string()).optional()
+    })
+    .optional(),
   operating_hours: z
     .object({
       openingTime: z.string().optional(),
@@ -116,12 +129,28 @@ export const updateShopSchema = z.object({
       workingDays: workingDaysSchema.optional(),
       holidayMode: z.boolean().optional()
     })
+    .optional(),
+  operatingHours: z
+    .object({
+      openingTime: z.string().optional(),
+      closingTime: z.string().optional(),
+      workingDays: workingDaysSchema.optional(),
+      holidayMode: z.boolean().optional()
+    })
     .optional()
-});
+}).transform((data) => ({
+  ...data,
+  store_address: data.store_address || data.storeAddress,
+  operating_hours: data.operating_hours || data.operatingHours
+}));
 
 export const updateShopStatusSchema = z.object({
   shop_status: z.enum(['active', 'inactive']).optional(),
   status: z.enum(['active', 'inactive']).optional()
-}).transform((data) => ({
-  shop_status: data.shop_status || data.status || 'active'
-}));
+}).transform((data) => {
+  const resolved = data.shop_status || data.status || 'active';
+  return {
+    shop_status: resolved,
+    status: resolved
+  };
+});

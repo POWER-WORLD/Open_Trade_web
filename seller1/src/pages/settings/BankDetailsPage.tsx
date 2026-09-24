@@ -3,13 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Button } from '@/components/ui/button';
-// require UI primitives as `any` to avoid typing mismatches during migration
-// @ts-ignore
-const FormInput: any = require('@/components/ui/form-input').FormInput || require('@/components/ui/form-input').default;
-// @ts-ignore
-const FormSelect: any = require('@/components/ui/form-select').FormSelect || require('@/components/ui/form-select').default;
-// @ts-ignore
-const FileUploadField: any = require('@/components/ui/file-upload-field').FileUploadField || require('@/components/ui/file-upload-field').default;
+import { FormInput } from '@/components/ui/form-input';
+import { FormSelect } from '@/components/ui/form-select';
+import { FileUploadField } from '@/components/ui/file-upload-field';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
@@ -357,12 +353,19 @@ export const BankDetailsPage: React.FC = () => {
               <FormInput label="UPI ID" value={formData.upiId} onChange={setField('upiId')} disabled={loading || saving} />
             </div>
             <div className="space-y-2">
-              <FileUploadField label="UPI QR Code" value={formData.upiQrCodeImage} onChange={setField('upiQrCodeImage')} disabled={loading || saving} />
-              {formData.upiQrCodeImage && (
-                <button type="button" onClick={clearQrCodeImage} className="text-sm font-medium text-rose-600 transition-colors hover:text-rose-700">
-                  Remove QR code
-                </button>
-              )}
+              <FileUploadField
+                label="UPI QR Code"
+                value={formData.upiQrCodeImage}
+                previewUrl={formData.upiQrCodeImage || undefined}
+                uploadFolder="openedtrade/sellers/payment"
+                buttonLabel="Upload QR Code"
+                onChange={(val) => {
+                  const url = typeof val === 'string' ? val : (Array.isArray(val) ? val[0] : '');
+                  setFormData((prev: any) => ({ ...prev, upiQrCodeImage: url }));
+                }}
+                onRemove={clearQrCodeImage}
+                disabled={loading || saving}
+              />
             </div>
           </div>
 

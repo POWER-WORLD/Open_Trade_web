@@ -140,7 +140,7 @@ export async function getProvidersController(
 ): Promise<void> {
   try {
     const providers = await marketplaceService.getProviders();
-    sendSuccess(res, 200, 'Providers fetched successfully.', { items: providers, total_items: providers.length });
+    sendSuccess(res, 200, 'Providers fetched successfully.', { items: providers, providers, total_items: providers.length });
   } catch (error) {
     next(error);
   }

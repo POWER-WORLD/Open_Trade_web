@@ -1,3 +1,5 @@
+
+
 import { pgPool } from '../../../config/postgres.js';
 import {
   SellerShop,
@@ -286,6 +288,15 @@ export class AccountRepository {
     const upi = paymentDetails?.upi || {};
     const paypal = paymentDetails?.paypal || {};
 
+    const normalizeAccountType = (type) => {
+      if (!type) return null;
+      const val = String(type).trim().toLowerCase();
+      if (val === 'businesssavings') return 'savings';
+      if (val === 'businesscurrent') return 'current';
+      if (val === 'savings' || val === 'current') return val;
+      return 'savings';
+    };
+
     const { rows } = await pgPool.query(
       `INSERT INTO seller_payment_methods (
          seller_id,
@@ -338,13 +349,13 @@ export class AccountRepository {
         bank1.accountNumber || null,
         bank1.ifscCode || null,
         bank1.branchName || null,
-        bank1.accountType || null,
+        normalizeAccountType(bank1.accountType),
         bank2.accountHolderName || null,
         bank2.bankName || null,
         bank2.accountNumber || null,
         bank2.ifscCode || null,
         bank2.branchName || null,
-        bank2.accountType || null,
+        normalizeAccountType(bank2.accountType),
         upi.idHolderName || null,
         upi.upiId || null,
         upi.qrCodeImage || null,
@@ -385,23 +396,21 @@ export class AccountRepository {
       return null;
     }
 
-    const {
-      shop_name,
-      shop_logo_url,
-      shop_banner_url,
-      seller_profile_image,
-      shop_images,
-      shop_description,
-      established_year,
-      business_email,
-      business_phone,
-      customer_support_number,
-      location_type,
-      categories,
-      subcategories,
-      store_address,
-      operating_hours
-    } = payload;
+    const shop_name = payload.shop_name ?? payload.spaceName ?? payload.shopName;
+    const shop_logo_url = payload.shop_logo_url ?? payload.shopLogoUrl;
+    const shop_banner_url = payload.shop_banner_url ?? payload.shopBannerUrl;
+    const seller_profile_image = payload.seller_profile_image ?? payload.sellerProfileImage;
+    const shop_images = payload.shop_images ?? payload.shopImages;
+    const shop_description = payload.shop_description ?? payload.spaceDescription ?? payload.shopDescription;
+    const established_year = payload.established_year ?? payload.establishedYear;
+    const business_email = payload.business_email ?? payload.businessEmail;
+    const business_phone = payload.business_phone ?? payload.businessPhone;
+    const customer_support_number = payload.customer_support_number ?? payload.customerSupportNumber;
+    const location_type = payload.location_type ?? payload.locationType;
+    const categories = payload.categories;
+    const subcategories = payload.subcategories;
+    const store_address = payload.store_address ?? payload.storeAddress;
+    const operating_hours = payload.operating_hours ?? payload.operatingHours;
 
     const setPayload = {};
 

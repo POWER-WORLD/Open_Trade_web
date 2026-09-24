@@ -25,7 +25,7 @@ export class ShopController {
     const result = await this.shopService.updateMyShopStatus({
       userId: req.auth.user_id,
       sellerId,
-      status: req.body.status
+      status: req.body.status || req.body.shop_status
     });
 
     return res.json(result);

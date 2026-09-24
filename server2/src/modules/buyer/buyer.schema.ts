@@ -111,6 +111,7 @@ export const updateBuyerProfileSchema = z.object({
     .string()
     .trim()
     .regex(PHONE_REGEX, 'Phone must be in a valid international format.'),
+  buyer_profile_image: z.string().trim().url().optional().nullable().or(z.literal('')),
   buyer_email_otp: z.string().trim().optional(),
   buyer_phone_otp: z.string().trim().optional(),
 });

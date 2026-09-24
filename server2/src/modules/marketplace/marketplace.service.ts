@@ -649,9 +649,9 @@ function pickFirstString(record: Record<string, unknown>, keys: string[], fallba
 }
 
 function resolveShopType(shopType: unknown): 'goods' | 'services' | 'hybrid_seller' {
-  const value = asString(shopType).toLowerCase();
-  if (value === 'service' || value === 'services') return 'services';
-  if (value === 'hybrid' || value === 'hybrid_seller') return 'hybrid_seller';
+  const value = asString(shopType).toLowerCase().trim();
+  if (value === 'service' || value === 'services' || value === 'service_provider' || value === 'services_seller') return 'services';
+  if (value === 'hybrid' || value === 'hybrid_seller' || value === 'hybrid_provider') return 'hybrid_seller';
   return 'goods';
 }
 
@@ -706,14 +706,37 @@ function buildMarketplaceProduct(
   const imageList = asImageArray(productDoc.product_images);
   const thumbnail = imageList[0] || shopDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
 
-  const basePrice = asNumber(productDoc.product_price, 99);
-  let discountPrice = asNumber(productDoc.product_discount_price, 0);
+  const invPricing = inventoryDoc?.pricing;
+  const invStock = inventoryDoc?.inventory;
+
+  const rawBasePrice =
+    productDoc.product_price !== undefined && productDoc.product_price !== null && Number(productDoc.product_price) > 0
+      ? productDoc.product_price
+      : invPricing?.listPrice || invPricing?.salePrice || productDoc.price || 99;
+
+  const basePrice = asNumber(rawBasePrice, 99);
+
+  let rawDiscountPrice =
+    productDoc.product_discount_price !== undefined && productDoc.product_discount_price !== null && Number(productDoc.product_discount_price) > 0
+      ? productDoc.product_discount_price
+      : invPricing?.salePrice && invPricing.listPrice && invPricing.salePrice < invPricing.listPrice
+      ? invPricing.salePrice
+      : 0;
+
+  let discountPrice = asNumber(rawDiscountPrice, 0);
   const discountPercent = basePrice > 0 && discountPrice > 0 && discountPrice < basePrice
     ? Math.max(0, Math.min(80, Math.round(((basePrice - discountPrice) / basePrice) * 100)))
     : 0;
 
-  const quantity = asNumber(productDoc.product_stock_quantity, 100);
-  const currency = asString(productDoc.product_currency || attributes.currency, 'USD').toUpperCase();
+  const rawQuantity =
+    productDoc.product_stock_quantity !== undefined && productDoc.product_stock_quantity !== null && Number(productDoc.product_stock_quantity) > 0
+      ? productDoc.product_stock_quantity
+      : invStock?.availableStock !== undefined
+      ? invStock.availableStock
+      : 100;
+
+  const quantity = asNumber(rawQuantity, 100);
+  const currency = asString(productDoc.product_currency || invPricing?.currency || attributes.currency, 'INR').toUpperCase();
   const createdAt = toIsoDate(productDoc.product_created_at || productDoc.createdAt, now);
   const updatedAt = toIsoDate(productDoc.product_updated_at || productDoc.updatedAt, now);
 
@@ -849,13 +872,28 @@ function buildMarketplaceService(
   const imageList = asImageArray(serviceDoc.service_images);
   const thumbnail = imageList[0] || providerDoc?.provider_logo_url || providerDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
 
-  const basePrice = asNumber(serviceDoc.service_price, 99);
-  let salePrice = asNumber(serviceDoc.service_discount_price, 0);
+  const policyPricing = policyDoc?.pricing;
+  const policyPackages = Array.isArray(policyDoc?.packages) ? policyDoc.packages : [];
+  const primaryPackagePrice = policyPackages.find((pkg: any) => pkg.isActive !== false)?.price;
+
+  const rawServicePrice =
+    serviceDoc.service_price !== undefined && serviceDoc.service_price !== null && Number(serviceDoc.service_price) > 0
+      ? serviceDoc.service_price
+      : policyPricing?.listPrice || policyPricing?.salePrice || primaryPackagePrice || serviceDoc.price || 99;
+
+  const basePrice = asNumber(rawServicePrice, 99);
+  let rawServiceDiscountPrice =
+    serviceDoc.service_discount_price !== undefined && serviceDoc.service_discount_price !== null && Number(serviceDoc.service_discount_price) > 0
+      ? serviceDoc.service_discount_price
+      : policyPricing?.salePrice && policyPricing.listPrice && policyPricing.salePrice < policyPricing.listPrice
+      ? policyPricing.salePrice
+      : 0;
+  let salePrice = asNumber(rawServiceDiscountPrice, 0);
   const discountPercent = basePrice > 0 && salePrice > 0 && salePrice < basePrice
     ? Math.max(0, Math.min(80, Math.round(((basePrice - salePrice) / basePrice) * 100)))
     : 0;
 
-  const currency = asString(serviceDoc.service_currency || attributes.currency, 'USD').toUpperCase();
+  const currency = asString(serviceDoc.service_currency || policyPricing?.currency || attributes.currency, 'INR').toUpperCase();
 
   const availability = asRecord(attributes.availability);
   const days = asStringArray(availability.days);
@@ -970,30 +1008,33 @@ function buildMarketplaceShop(
   const errors: string[] = [];
   const now = new Date();
 
-  const shopId = asString(shopDoc.shop_id);
+  const shopId = asString(shopDoc.shop_id || shopDoc.shopId || shopDoc._id);
   const sellerId = asString(shopDoc.seller_id) || shopId;
 
   if (!shopId) errors.push('Shop ID is missing.');
 
-  const shopName = asString(shopDoc.shop_name).trim() || `Shop ${shopId.slice(-6)}`;
-  const shop_type = resolveShopType(shopDoc.shop_type);
+  const shopName = asString(shopDoc.shop_name || shopDoc.spaceName || shopDoc.name).trim() || `Shop ${shopId.slice(-6)}`;
+  const rawShopType = shopDoc.spaceType || shopDoc.shop_type || shopDoc.shopType || shopDoc.space_type || shopDoc.type;
+  const shop_type = resolveShopType(rawShopType);
 
   const categories = asStringArray(shopDoc.categories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
-  const storeAddress = asRecord(shopDoc.store_address);
-  const operatingHours = asRecord(shopDoc.operating_hours);
+  const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress || shopDoc.address);
+  const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
   const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
 
-  const logoImage = asString(shopDoc.shop_logo_url, FALLBACK_THUMBNAIL_IMAGE);
-  const bannerImage = asString(shopDoc.shop_banner_url, FALLBACK_BANNER_IMAGE);
-  const gallery = asImageArray(shopDoc.shop_images);
+  const logoImage = asString(shopDoc.shop_logo_url || shopDoc.logo_url || shopDoc.logo, FALLBACK_THUMBNAIL_IMAGE);
+  const bannerImage = asString(shopDoc.shop_banner_url || shopDoc.banner_url || shopDoc.banner, FALLBACK_BANNER_IMAGE);
+  const gallery = asImageArray(shopDoc.shop_images || shopDoc.images || shopDoc.gallery);
   const ownerPersonalPhoto = asString(
     sellerUser?.seller_profile_image ||
     shopDoc.seller_profile_image ||
+    shopDoc.owner_photo ||
     ''
   );
   const ownerFullName = asString(
     sellerUser?.seller_full_name ||
     shopDoc.seller_full_name ||
+    shopDoc.owner_name ||
     'Store Owner'
   );
 
@@ -1014,7 +1055,7 @@ function buildMarketplaceShop(
     ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
     : 'Trusted marketplace seller';
 
-  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'line1']);
+  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'addressLine1', 'line1', 'street']);
   const city = pickFirstString(storeAddress, ['city', 'city_name'], 'City');
   const country = pickFirstString(storeAddress, ['country', 'country_code'], 'Country');
 
@@ -1025,10 +1066,10 @@ function buildMarketplaceShop(
     ? reviewsSummary.totalReviews
     : seededInt(`${shopId}:reviews`, 25, 1450);
 
-  const resolvedSlug = asString(shopDoc.shop_slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
-  const resolvedStatus = mapStatus(shopDoc.shop_status, 'draft');
-  const resolvedVisibility = asString(shopDoc.shop_visibility, 'public');
-  const resolvedDescription = asString(shopDoc.shop_description, `${shopName} marketplace storefront.`);
+  const resolvedSlug = asString(shopDoc.shop_slug || shopDoc.slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
+  const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status, 'draft');
+  const resolvedVisibility = asString(shopDoc.shop_visibility || shopDoc.visibility, 'public');
+  const resolvedDescription = asString(shopDoc.shop_description || shopDoc.description, `${shopName} marketplace storefront.`);
 
   const dto: any = {
     // Canonical fields
@@ -1041,11 +1082,11 @@ function buildMarketplaceShop(
     seller_full_name: ownerFullName,
     seller_profile_image: ownerPersonalPhoto,
     shop_description: resolvedDescription,
-    shop_address: asString(shopDoc.shop_address || addressLine || city),
-    shop_city: asString(shopDoc.shop_city || city),
-    shop_state: asString(shopDoc.shop_state || storeAddress.state, ''),
-    shop_country: asString(shopDoc.shop_country || country, 'India'),
-    shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.address_pin_code || storeAddress.shop_pin_code, ''),
+    shop_address: asString(shopDoc.shop_address || shopDoc.address || addressLine || city),
+    shop_city: asString(shopDoc.shop_city || city || storeAddress.city),
+    shop_state: asString(shopDoc.shop_state || storeAddress.state || storeAddress.province, ''),
+    shop_country: asString(shopDoc.shop_country || country || storeAddress.country, 'India'),
+    shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.address_pin_code || storeAddress.shop_pin_code || storeAddress.postalCode || storeAddress.postal_code, ''),
     shop_status: resolvedStatus,
     shop_visibility: resolvedVisibility,
 
@@ -1137,31 +1178,34 @@ function buildMarketplaceProvider(
   const errors: string[] = [];
   const now = new Date();
 
-  const shopId = asString(shopDoc.provider_id || shopDoc.shop_id);
+  const shopId = asString(shopDoc.provider_id || shopDoc.shop_id || shopDoc.shopId || shopDoc._id);
   const sellerId = asString(shopDoc.seller_id) || shopId;
 
   if (!shopId) errors.push('Provider ID is missing.');
 
-  const providerName = asString(shopDoc.provider_name).trim() || asString(shopDoc.shop_name).trim() || `Provider ${shopId.slice(-6)}`;
-  const shop_type = resolveShopType(shopDoc.shop_type);
+  const providerName = asString(shopDoc.provider_name || shopDoc.shop_name || shopDoc.spaceName || shopDoc.name).trim() || `Provider ${shopId.slice(-6)}`;
+  const rawShopType = shopDoc.spaceType || shopDoc.shop_type || shopDoc.shopType || shopDoc.space_type || shopDoc.type;
+  const shop_type = resolveShopType(rawShopType);
 
   const categories = asStringArray(shopDoc.categories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
   const providerCategories = categories.length > 0 ? categories : ['professional_service'];
-  const storeAddress = asRecord(shopDoc.store_address);
-  const operatingHours = asRecord(shopDoc.operating_hours);
+  const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress || shopDoc.address);
+  const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
   const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
 
-  const logoImage = asString(shopDoc.provider_logo_url || shopDoc.shop_logo_url, FALLBACK_THUMBNAIL_IMAGE);
-  const bannerImage = asString(shopDoc.provider_banner_url || shopDoc.shop_banner_url, FALLBACK_BANNER_IMAGE);
-  const gallery = asImageArray(shopDoc.provider_images || shopDoc.shop_images);
+  const logoImage = asString(shopDoc.provider_logo_url || shopDoc.shop_logo_url || shopDoc.logo_url || shopDoc.logo, FALLBACK_THUMBNAIL_IMAGE);
+  const bannerImage = asString(shopDoc.provider_banner_url || shopDoc.shop_banner_url || shopDoc.banner_url || shopDoc.banner, FALLBACK_BANNER_IMAGE);
+  const gallery = asImageArray(shopDoc.provider_images || shopDoc.shop_images || shopDoc.images || shopDoc.gallery);
   const ownerPersonalPhoto = asString(
     sellerUser?.seller_profile_image ||
     shopDoc.seller_profile_image ||
+    shopDoc.owner_photo ||
     ''
   );
   const ownerFullName = asString(
     sellerUser?.seller_full_name ||
     shopDoc.seller_full_name ||
+    shopDoc.owner_name ||
     'Service Provider'
   );
 
@@ -1171,8 +1215,8 @@ function buildMarketplaceProvider(
       ? establishedYearValue
       : 2021;
   const yearsInBusiness = Math.max(1, now.getUTCFullYear() - establishedYear + 1);
-  const createdAt = toIsoDate(shopDoc.provider_created_at || shopDoc.createdAt, now);
-  const updatedAt = toIsoDate(shopDoc.provider_updated_at || shopDoc.updatedAt, now);
+  const createdAt = toIsoDate(shopDoc.provider_created_at || shopDoc.shop_created_at || shopDoc.createdAt, now);
+  const updatedAt = toIsoDate(shopDoc.provider_updated_at || shopDoc.shop_updated_at || shopDoc.updatedAt, now);
 
   const isVerified = Boolean(
     sellerUser?.seller_email_verified &&
@@ -1182,7 +1226,7 @@ function buildMarketplaceProvider(
     ? `${titleCase(categories[0] ?? 'Marketplace')} specialist`
     : 'Trusted marketplace provider';
 
-  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'line1']);
+  const addressLine = pickFirstString(storeAddress, ['address_line_1', 'addressLine1', 'line1', 'street']);
   const city = pickFirstString(storeAddress, ['city', 'city_name'], 'City');
   const country = pickFirstString(storeAddress, ['country', 'country_code'], 'Country');
 
@@ -1193,11 +1237,11 @@ function buildMarketplaceProvider(
     ? reviewsSummary.totalReviews
     : seededInt(`${shopId}:reviews`, 25, 1450);
 
-  const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
-  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status, 'draft');
-  const resolvedDescription = asString(shopDoc.provider_description || shopDoc.shop_description, `${providerName} service provider profile.`);
-  const resolvedEmail = asString(shopDoc.provider_email || sellerUser?.seller_email, '');
-  const resolvedPhone = asString(shopDoc.provider_phone_number || sellerUser?.seller_phone_number, '');
+  const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
+  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status, 'draft');
+  const resolvedDescription = asString(shopDoc.provider_description || shopDoc.shop_description || shopDoc.description, `${providerName} service provider profile.`);
+  const resolvedEmail = asString(shopDoc.provider_email || shopDoc.shop_email || sellerUser?.seller_email, '');
+  const resolvedPhone = asString(shopDoc.provider_phone_number || shopDoc.shop_phone_number || sellerUser?.seller_phone_number, '');
 
   const dto: any = {
     // Canonical fields
@@ -1321,15 +1365,27 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
     // Visibility system: seller1 only stores 'active' | 'inactive' on products/services.
     // Shops also use 'draft' | 'suspended' | 'archived'.
     // We do NOT filter on `visibility` because that field does not exist in seller1 schemas.
-    const activeStatusFilter = {
-      status: { $in: ['active', 'published', 'approved'] },
+    const activeShopFilter = {
+      $or: [
+        { status: { $in: ['active', 'published', 'approved'] } },
+        { shop_status: { $in: ['active', 'published', 'approved'] } },
+        { provider_status: { $in: ['active', 'published', 'approved'] } },
+      ],
+    };
+
+    const activeItemFilter = {
+      $or: [
+        { status: { $in: ['active', 'published', 'approved'] } },
+        { product_status: { $in: ['active', 'published', 'approved'] } },
+        { service_status: { $in: ['active', 'published', 'approved'] } },
+      ],
     };
 
     const [shops, products, inventories, services, policies, sellerMap, reviewsMap] = await Promise.all([
-      db.collection('shops').find(activeStatusFilter).toArray(),
-      db.collection('products').find(activeStatusFilter).toArray(),
+      db.collection('shops').find(activeShopFilter).toArray(),
+      db.collection('products').find(activeItemFilter).toArray(),
       db.collection('price_inventory_management').find({}).toArray(),
-      db.collection('services').find(activeStatusFilter).toArray(),
+      db.collection('services').find(activeItemFilter).toArray(),
       db.collection('price_policies_management').find({}).toArray(),
       fetchSellerUsersMap(),
       fetchBatchReviewsSummaryMap(db),
@@ -1345,42 +1401,55 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
     const mappedProviders: ServiceProviderData[] = [];
 
     for (const shop of shops) {
-      if (!shop?.shop_id) {
-        logger.warn(`[Marketplace] Shop skipped — missing shop_id on doc _id=${shop?._id}`);
+      const shopId = asString(shop.shop_id || shop.shopId || shop.provider_id || shop._id);
+      if (!shopId) {
+        logger.warn(`[Marketplace] Shop skipped — missing id on doc _id=${shop?._id}`);
         continue;
       }
-      const productsCount = products.filter((p: any) => p.shop_id === shop.shop_id && (p.product_status === 'active' || p.product_status === 'published' || p.status === 'active' || p.status === 'published')).length;
-      const servicesCount = services.filter((s: any) => (s.provider_id || s.shop_id) === shop.shop_id && (s.service_status === 'active' || s.service_status === 'published' || s.status === 'active' || s.status === 'published')).length;
+      const productsCount = products.filter(
+        (p: any) =>
+          (p.shop_id || p.shopId) === shopId &&
+          (p.product_status === 'active' || p.product_status === 'published' || p.status === 'active' || p.status === 'published' || p.status === 'approved')
+      ).length;
 
-      const normType = String(shop.shop_type || '').toLowerCase().trim();
-      const isGoods = normType === 'goods' || normType === 'hybrid' || normType === 'hybrid_seller' || normType === '';
-      const isServices = normType === 'service' || normType === 'services' || normType === 'hybrid' || normType === 'hybrid_seller';
+      const servicesCount = services.filter(
+        (s: any) =>
+          (s.provider_id || s.shop_id || s.providerId || s.shopId) === shopId &&
+          (s.service_status === 'active' || s.service_status === 'published' || s.status === 'active' || s.status === 'published' || s.status === 'approved')
+      ).length;
 
-      if (!isGoods && !isServices) {
-        logger.warn(`[Marketplace] Shop ${shop.shop_id} skipped — unrecognized shop_type: "${shop.shop_type}". Expected: goods | services | hybrid | hybrid_seller.`);
-      }
+      const rawType = shop.spaceType || shop.shop_type || shop.shopType || shop.space_type || shop.type || '';
+      const normType = String(rawType).toLowerCase().trim();
+      const isHybrid = normType === 'hybrid' || normType === 'hybrid_seller' || normType === 'hybrid_provider';
+      const isServiceOnly = normType === 'service' || normType === 'services' || normType === 'service_provider' || normType === 'services_seller';
+      const isGoodsOnly = normType === 'goods' || normType === 'goods_seller' || normType === 'individual_retail' || normType === 'retail';
+
+      // Goods shops: goods-only OR hybrid OR fallback if not explicitly services
+      const isGoods = isGoodsOnly || isHybrid || (!isServiceOnly && !isGoodsOnly && !isHybrid);
+      // Service providers: services-only OR hybrid OR if shop has active services listed
+      const isServices = isServiceOnly || isHybrid || servicesCount > 0;
 
       const sellerUser =
         (shop.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
         null;
 
       if (isGoods) {
-        const revSummary = getSummary('shop', shop.shop_id);
+        const revSummary = getSummary('shop', shopId);
         const { dto, isValid, errors } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Shop ${shop.shop_id} ("${shop.shop_name || 'Unnamed Shop'}") dropped — validation errors: ${errors.join(' | ')}`);
+          logger.warn(`[Marketplace] Shop ${shopId} ("${shop.shop_name || 'Unnamed Shop'}") dropped — validation errors: ${errors.join(' | ')}`);
         }
       }
 
       if (isServices) {
-        const revSummary = getSummary('provider', shop.provider_id || shop.shop_id);
+        const revSummary = getSummary('provider', shop.provider_id || shopId);
         const { dto, isValid, errors } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Provider ${shop.provider_id || shop.shop_id} ("${shop.provider_name || 'Unnamed Provider'}") dropped — validation errors: ${errors.join(' | ')}`);
+          logger.warn(`[Marketplace] Provider ${shop.provider_id || shopId} ("${shop.provider_name || shop.shop_name || 'Unnamed Provider'}") dropped — validation errors: ${errors.join(' | ')}`);
         }
       }
     }
@@ -1391,8 +1460,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         logger.warn(`[Marketplace] Product skipped — missing product_id on doc _id=${prod?._id}`);
         continue;
       }
-      const inv = inventories.find((i: any) => i.product_id === prod.product_id) || null;
-      const shop = shops.find((s: any) => s.shop_id === prod.shop_id) || null;
+      const inv = inventories.find((i: any) => (i.productId || i.product_id) === (prod.product_id || prod.productId)) || null;
+      const shop = shops.find((s: any) => (s.shop_id || s.shopId) === (prod.shop_id || prod.shopId)) || null;
       const prodSellerUser =
         (prod.seller_id && sellerMap.get(String(prod.seller_id).toLowerCase())) ||
         (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
@@ -1412,8 +1481,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         logger.warn(`[Marketplace] Service skipped — missing service_id on doc _id=${serv?._id}`);
         continue;
       }
-      const policy = policies.find((p: any) => p.service_id === serv.service_id) || null;
-      const shop = shops.find((s: any) => s.shop_id === (serv.provider_id || serv.shop_id)) || null;
+      const policy = policies.find((p: any) => (p.serviceId || p.service_id) === (serv.service_id || serv.serviceId)) || null;
+      const shop = shops.find((s: any) => (s.shop_id || s.shopId || s.provider_id || s.id) === (serv.provider_id || serv.shop_id || serv.providerId || serv.shopId)) || null;
       const servSellerUser =
         (serv.seller_id && sellerMap.get(String(serv.seller_id).toLowerCase())) ||
         (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
@@ -1467,14 +1536,20 @@ export const marketplaceService = {
 
     let catalog = await getOrFetchCatalog();
     let found = catalog.shops.find(
-      (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
+      (s) =>
+        (s.id && s.id.toLowerCase() === target) ||
+        (s.shop_id && s.shop_id.toLowerCase() === target) ||
+        (s.slug && s.slug.toLowerCase() === target)
     );
 
     if (!found) {
       catalogCache = null;
       catalog = await getOrFetchCatalog();
       found = catalog.shops.find(
-        (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
+        (s) =>
+          (s.id && s.id.toLowerCase() === target) ||
+          (s.shop_id && s.shop_id.toLowerCase() === target) ||
+          (s.slug && s.slug.toLowerCase() === target)
       );
     }
 
@@ -1571,14 +1646,20 @@ export const marketplaceService = {
 
     let catalog = await getOrFetchCatalog();
     let found = catalog.providers.find(
-      (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+      (p) =>
+        (p.id && p.id.toLowerCase() === target) ||
+        (p.provider_id && p.provider_id.toLowerCase() === target) ||
+        (p.slug && p.slug.toLowerCase() === target)
     );
 
     if (!found) {
       catalogCache = null;
       catalog = await getOrFetchCatalog();
       found = catalog.providers.find(
-        (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+        (p) =>
+          (p.id && p.id.toLowerCase() === target) ||
+          (p.provider_id && p.provider_id.toLowerCase() === target) ||
+          (p.slug && p.slug.toLowerCase() === target)
       );
     }
 

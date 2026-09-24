@@ -8,6 +8,7 @@ import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { buyerApi } from "@/services/api";
 import { getUser, setUser } from "@/services/auth";
+import { uploadFileDirectToCloudinary } from "@/services/cloudinaryUpload";
 import type { BuyerProfile } from "@/types/account";
 
 const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
@@ -42,6 +43,11 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Avatar states
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState<{ text: string; variant: "success" | "error" } | null>(null);
 
   // Email update modal states
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
@@ -102,6 +108,7 @@ export default function SettingsPage() {
 
         if (isMounted) {
           setProfile(profilePayload);
+          setAvatarUrl(profilePayload.buyer_profile_image || "");
           setFormState((previous) => ({
             ...previous,
             buyer_full_name: profilePayload.buyer_full_name,
@@ -170,8 +177,109 @@ export default function SettingsPage() {
     }
   };
 
-  const handleStartPhoneVerification = () => {
-    setError("Mobile verification service is currently unavailable. Please try again later.");
+  const handleStartPhoneVerification = async () => {
+    if (!profile) return;
+    setNewPhoneInput(profile.buyer_phone_number);
+    setPhoneOtpInput("");
+    setPhoneStep(2);
+    setPhoneModalError("");
+    setPhoneModalSuccess("");
+    setIsPhoneModalOpen(true);
+
+    setIsSendingPhoneOtp(true);
+    try {
+      await buyerApi.sendUpdateProfileOtp({ buyer_phone_number: profile.buyer_phone_number });
+      setPhoneTimer(60);
+      setPhoneModalSuccess("Verification code sent to your email for your phone number.");
+    } catch (err: any) {
+      setPhoneModalError(err?.message || "Failed to send verification code.");
+      setPhoneStep(1);
+    } finally {
+      setIsSendingPhoneOtp(false);
+    }
+  };
+
+  const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setAvatarMessage({ text: "Please select a valid image file.", variant: "error" });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarMessage({ text: "Image file size should not exceed 5MB.", variant: "error" });
+      return;
+    }
+
+    setAvatarMessage(null);
+    setIsUploadingAvatar(true);
+
+    try {
+      const uploadResult = await uploadFileDirectToCloudinary({
+        file,
+        folder: "buyer_avatars",
+      });
+
+      const nextAvatarUrl = uploadResult.secureUrl;
+      const response = await buyerApi.updateProfile({
+        buyer_profile_image: nextAvatarUrl,
+      });
+
+      const updatedProfile = (response?.data?.profile ?? null) as BuyerProfile | null;
+      if (updatedProfile) {
+        setProfile(updatedProfile);
+        setAvatarUrl(updatedProfile.buyer_profile_image || nextAvatarUrl);
+        const existingUser = getUser();
+        if (existingUser) {
+          setUser({
+            ...existingUser,
+            buyer_profile_image: updatedProfile.buyer_profile_image || nextAvatarUrl,
+          });
+        }
+      } else {
+        setAvatarUrl(nextAvatarUrl);
+      }
+
+      setAvatarMessage({ text: "Profile photo updated successfully!", variant: "success" });
+    } catch (err: any) {
+      setAvatarMessage({ text: err?.message || "Failed to upload profile photo.", variant: "error" });
+    } finally {
+      setIsUploadingAvatar(false);
+      event.target.value = "";
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarMessage(null);
+    setIsUploadingAvatar(true);
+
+    try {
+      const response = await buyerApi.updateProfile({
+        buyer_profile_image: null,
+      });
+
+      const updatedProfile = (response?.data?.profile ?? null) as BuyerProfile | null;
+      if (updatedProfile) {
+        setProfile(updatedProfile);
+        setAvatarUrl("");
+        const existingUser = getUser();
+        if (existingUser) {
+          setUser({
+            ...existingUser,
+            buyer_profile_image: undefined,
+          });
+        }
+      } else {
+        setAvatarUrl("");
+      }
+
+      setAvatarMessage({ text: "Profile photo removed successfully.", variant: "success" });
+    } catch (err: any) {
+      setAvatarMessage({ text: err?.message || "Failed to remove profile photo.", variant: "error" });
+    } finally {
+      setIsUploadingAvatar(false);
+    }
   };
 
   const handleSendEmailOtp = async (e: FormEvent) => {
@@ -480,6 +588,64 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-4">
+                {/* Avatar / Profile Picture */}
+                <div className="flex flex-wrap items-center gap-5 p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                  <div className="relative flex-shrink-0">
+                    {avatarUrl ? (
+                      <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-primary shadow-sm bg-white">
+                        <img
+                          src={avatarUrl}
+                          alt={formState.buyer_full_name || "Profile Photo"}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-bold text-white shadow-sm">
+                        {formState.buyer_full_name ? formState.buyer_full_name.charAt(0).toUpperCase() : "U"}
+                      </div>
+                    )}
+                    {isUploadingAvatar && (
+                      <div className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-900/60 text-white">
+                        <i className="fa-solid fa-circle-notch animate-spin text-lg" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5 flex-1 min-w-[200px]">
+                    <p className="text-sm font-bold text-slate-800">Profile Photo</p>
+                    <p className="text-xs text-slate-500">Supports JPG, PNG, or WEBP (up to 5MB).</p>
+                    {avatarMessage && (
+                      <p className={`text-xs font-semibold ${avatarMessage.variant === "success" ? "text-emerald-600" : "text-rose-600"}`}>
+                        {avatarMessage.text}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-2 pt-1">
+                      <label className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 ${isUploadingAvatar ? "pointer-events-none opacity-50" : ""}`}>
+                        <i className="fa-solid fa-camera text-primary" />
+                        <span>{avatarUrl ? "Change Photo" : "Upload Photo"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleAvatarUpload}
+                          disabled={isUploadingAvatar}
+                        />
+                      </label>
+                      {avatarUrl && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveAvatar}
+                          disabled={isUploadingAvatar}
+                          className="inline-flex items-center gap-1 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition disabled:opacity-50"
+                        >
+                          <i className="fa-solid fa-trash-can text-xs" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <InputField
                   id="buyer_full_name"
                   label="Full Name"

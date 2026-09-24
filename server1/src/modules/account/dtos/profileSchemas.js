@@ -11,16 +11,20 @@ const isValidHttpUrl = (value) => {
   }
 };
 
-const profilePhotoSchema = z.string().superRefine((value, ctx) => {
-  if (!isValidHttpUrl(value)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'profilePhoto must be a valid image URL'
-    });
-  }
-});
+const profilePhotoSchema = z
+  .string()
+  .trim()
+  .superRefine((value, ctx) => {
+    if (!value) return;
+    if (!isValidHttpUrl(value)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'profilePhoto must be a valid image URL'
+      });
+    }
+  });
 
-const httpUrlSchema = z.string().trim().refine((value) => isValidHttpUrl(value), {
+const httpUrlSchema = z.string().trim().refine((value) => !value || isValidHttpUrl(value), {
   message: 'Value must be a valid http/https URL'
 });
 
@@ -35,7 +39,7 @@ export const updateProfileSchema = z.object({
   seller_email: z.string().email().optional(),
   seller_phone_number: z.string().min(8).optional(),
   seller_date_of_birth: z.string().optional(),
-  seller_gender: z.enum(['male', 'female', 'non_binary', 'prefer_not_to_say']).optional(),
+  seller_gender: z.enum(['male', 'female', 'other', 'non_binary', 'prefer_not_to_say']).optional(),
   seller_nationality: z.string().optional(),
   seller_alternate_contact_number: z.string().optional(),
   seller_short_bio: z.string().optional(),
@@ -61,7 +65,7 @@ const bankAccountSchema = z.object({
   accountNumber: z.string().min(6),
   ifscCode: z.string().min(4),
   branchName: z.string().min(2),
-  accountType: z.enum(['savings', 'current'])
+  accountType: z.enum(['savings', 'current', 'businessSavings', 'businessCurrent'])
 });
 
 const paypalSchema = z
@@ -75,9 +79,13 @@ const upiSchema = z
   .object({
     idHolderName: z.string().min(2).optional(),
     upiId: z.string().min(3).optional(),
-    qrCodeImage: z.string().trim().refine((value) => isValidHttpUrl(value), {
-      message: 'UPI QR code must be a valid image URL'
-    }).optional()
+    qrCodeImage: z
+      .string()
+      .trim()
+      .refine((value) => !value || isValidHttpUrl(value), {
+        message: 'UPI QR code must be a valid image URL'
+      })
+      .optional()
   })
   .optional();
 

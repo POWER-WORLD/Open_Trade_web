@@ -452,11 +452,15 @@ const BusinessDetailsPage: React.FC = () => {
                             <FileUploadField
                               label={label}
                               disabled={saving}
-                              onFilesSelected={(files) => {
-                                if (files && files.length > 0) {
-                                  handleFieldChange(field, files[0]);
-                                }
+                              uploadFolder="openedtrade/sellers/business_docs"
+                              value={typeof businessDetails[field] === 'string' ? businessDetails[field] : ''}
+                              previewUrl={typeof businessDetails[field] === 'string' ? businessDetails[field] : undefined}
+                              buttonLabel="Upload Document"
+                              onChange={(url) => {
+                                const docUrl = typeof url === 'string' ? url : (Array.isArray(url) ? url[0] : '');
+                                handleFieldChange(field, docUrl);
                               }}
+                              onRemove={() => handleFieldChange(field, '')}
                               onError={(error) => {
                                 toast({
                                   title: 'Upload Error',

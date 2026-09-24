@@ -52,6 +52,7 @@ export default function AddressesPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to add address.";
       setError(message);
+      throw requestError;
     } finally {
       setIsSaving(false);
     }
@@ -69,6 +70,7 @@ export default function AddressesPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to update address.";
       setError(message);
+      throw requestError;
     } finally {
       setIsSaving(false);
     }
@@ -86,6 +88,7 @@ export default function AddressesPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to delete address.";
       setError(message);
+      throw requestError;
     } finally {
       setIsSaving(false);
     }
@@ -103,6 +106,7 @@ export default function AddressesPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to set default address.";
       setError(message);
+      throw requestError;
     } finally {
       setIsSaving(false);
     }

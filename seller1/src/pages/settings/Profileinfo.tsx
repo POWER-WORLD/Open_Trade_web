@@ -74,10 +74,32 @@ const normalizePersonalSocialMediaLinks = (links: unknown): SocialMediaLink[] =>
     .filter((entry): entry is SocialMediaLink => entry !== null && !!(entry.name || entry.url));
 };
 
+const formatDateForInput = (val: unknown): string => {
+  if (!val) return '';
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed.includes('T')) {
+      return trimmed.split('T')[0];
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return trimmed;
+    }
+    const d = new Date(trimmed);
+    if (!isNaN(d.getTime())) {
+      return d.toISOString().split('T')[0];
+    }
+    return trimmed.slice(0, 10);
+  }
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.toISOString().split('T')[0];
+  }
+  return '';
+};
+
 interface ProfileFormData {
   seller_full_name: string;
   seller_id: string;
-  seller_profile_image: string | File | null;
+  seller_profile_image: string | null;
   seller_email: string;
   seller_phone_number: string;
   seller_date_of_birth: string;
@@ -274,14 +296,14 @@ const Profileinfo: React.FC = () => {
       const profile = response?.profile || {};
 
       const newFormData: ProfileFormData = {
-        seller_full_name: profile.seller_full_name || '',
+        seller_full_name: profile.seller_full_name || profile.full_name || '',
         seller_id: profile.seller_id || profile.user_id || '',
         seller_profile_image: profile.seller_profile_image || null,
-        seller_email: profile.seller_email || '',
-        seller_phone_number: profile.seller_phone_number || '',
-        seller_date_of_birth: profile.seller_date_of_birth || profile.date_of_birth || '',
-        gender: profile.gender || '',
-        nationality: profile.nationality || '',
+        seller_email: profile.seller_email || profile.email || '',
+        seller_phone_number: profile.seller_phone_number || profile.phone || '',
+        seller_date_of_birth: formatDateForInput(profile.seller_date_of_birth || profile.date_of_birth),
+        gender: profile.seller_gender || profile.gender || '',
+        nationality: profile.seller_nationality || profile.nationality || '',
         alternateContactNumber: profile.seller_alternate_contact_number || profile.alternate_contact_number || '',
         addressCountry: profile.seller_personal_address?.address_country || profile.personal_address?.address_country || profile.address?.country || '',
         addressState: profile.seller_personal_address?.address_state || profile.personal_address?.address_state || profile.address?.state || '',
@@ -295,14 +317,18 @@ const Profileinfo: React.FC = () => {
         personalSocialMediaLinks: normalizePersonalSocialMediaLinks(profile.seller_social_media_links || profile.social_media_links || profile.personalSocialMediaLinks)
       };
 
+      if (newFormData.personalSocialMediaLinks.length === 0) {
+        newFormData.personalSocialMediaLinks = [{ name: '', url: '' }];
+      }
+
       setFormData(newFormData);
       setInitialFormData(newFormData);
       if (profile.seller_profile_image) {
         setProfilePhotoPreview(profile.seller_profile_image);
       }
 
-      setOriginalEmail(profile.seller_email || '');
-      setOriginalPhone(profile.seller_phone_number || '');
+      setOriginalEmail(profile.seller_email || profile.email || '');
+      setOriginalPhone(profile.seller_phone_number || profile.phone || '');
       setEmailVerified(profile.email_verified !== false && profile.emailVerified !== false);
       setPhoneVerified(profile.phone_verified !== false && profile.phoneVerified !== false);
     } catch (error) {
@@ -332,19 +358,22 @@ const Profileinfo: React.FC = () => {
     try {
       setSavingSections((prev) => ({ ...prev, personal: true }));
       
-      await apiRequest('/api/profile/me', {
+      const response = await apiRequest('/api/profile/me', {
         method: 'PUT',
         token,
         body: {
           seller_full_name: formData.seller_full_name,
-          seller_profile_image: typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : undefined,
-          seller_date_of_birth: formData.seller_date_of_birth,
+          seller_profile_image: typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : (formData.seller_profile_image === null ? null : undefined),
+          seller_date_of_birth: formData.seller_date_of_birth || undefined,
           seller_gender: formData.gender || undefined,
           seller_nationality: formData.nationality || undefined,
           seller_alternate_contact_number: formData.alternateContactNumber || undefined
         }
       });
       
+      if (response?.profile) {
+        setCurrentUserData(response.profile);
+      }
       setInitialFormData(formData);
       toast({ title: 'Saved', description: 'Personal details updated successfully.', variant: 'default' });
     } catch (error) {
@@ -358,7 +387,7 @@ const Profileinfo: React.FC = () => {
     if (!token) return;
     try {
       setSavingSections((prev) => ({ ...prev, address: true }));
-      await apiRequest('/api/profile/me', {
+      const response = await apiRequest('/api/profile/me', {
         method: 'PUT',
         token,
         body: {
@@ -374,6 +403,9 @@ const Profileinfo: React.FC = () => {
           }
         }
       });
+      if (response?.profile) {
+        setCurrentUserData(response.profile);
+      }
       setInitialFormData(formData);
       toast({ title: 'Saved', description: 'Address details updated successfully.' });
     } catch (error) {
@@ -402,7 +434,7 @@ const Profileinfo: React.FC = () => {
 
     try {
       setSavingSections((prev) => ({ ...prev, optional: true }));
-      await apiRequest('/api/profile/me', {
+      const response = await apiRequest('/api/profile/me', {
         method: 'PUT',
         token,
         body: {
@@ -410,6 +442,9 @@ const Profileinfo: React.FC = () => {
           seller_social_media_links: formData.personalSocialMediaLinks.filter((l) => l.url || l.name)
         }
       });
+      if (response?.profile) {
+        setCurrentUserData(response.profile);
+      }
       setInitialFormData(formData);
       toast({ title: 'Saved', description: 'Optional details updated successfully.' });
     } catch (error) {
@@ -587,27 +622,30 @@ const Profileinfo: React.FC = () => {
 
   const mapProfileDataToForm = (profile: any) => {
     const normalizedLinks = normalizePersonalSocialMediaLinks(profile?.seller_social_media_links || profile?.social_media_links);
-    setFormData({
-      seller_full_name: profile?.seller_full_name || '',
+    const photo = profile?.seller_profile_image || null;
+    const formVals: ProfileFormData = {
+      seller_full_name: profile?.seller_full_name || profile?.full_name || '',
       seller_id: profile?.seller_id || profile?.user_id || '',
-      seller_profile_image: profile?.seller_profile_image || null,
-      seller_email: profile?.seller_email || '',
-      seller_phone_number: profile?.seller_phone_number || '',
-      seller_date_of_birth: profile?.seller_date_of_birth || profile?.date_of_birth || '',
-      gender: profile?.gender || '',
-      nationality: profile?.nationality || '',
+      seller_profile_image: photo,
+      seller_email: profile?.seller_email || profile?.email || '',
+      seller_phone_number: profile?.seller_phone_number || profile?.phone || '',
+      seller_date_of_birth: formatDateForInput(profile?.seller_date_of_birth || profile?.date_of_birth),
+      gender: profile?.seller_gender || profile?.gender || '',
+      nationality: profile?.seller_nationality || profile?.nationality || '',
       alternateContactNumber: profile?.seller_alternate_contact_number || profile?.alternate_contact_number || '',
-      addressCountry: profile?.seller_personal_address?.address_country || profile?.personal_address?.address_country || '',
-      addressState: profile?.seller_personal_address?.address_state || profile?.personal_address?.address_state || '',
-      addressCity: profile?.seller_personal_address?.address_city || profile?.personal_address?.address_city || '',
-      address_pin_code: profile?.seller_personal_address?.address_pin_code || profile?.personal_address?.address_pin_code || '',
-      address_line_1: profile?.seller_personal_address?.address_line_1 || profile?.personal_address?.address_line_1 || '',
+      addressCountry: profile?.seller_personal_address?.address_country || profile?.personal_address?.address_country || profile?.address?.country || '',
+      addressState: profile?.seller_personal_address?.address_state || profile?.personal_address?.address_state || profile?.address?.state || '',
+      addressCity: profile?.seller_personal_address?.address_city || profile?.personal_address?.address_city || profile?.address?.city || '',
+      address_pin_code: profile?.seller_personal_address?.address_pin_code || profile?.personal_address?.address_pin_code || profile?.address?.postalCode || '',
+      address_line_1: profile?.seller_personal_address?.address_line_1 || profile?.personal_address?.address_line_1 || profile?.address?.fullAddressLine || profile?.address?.fullLine || '',
       addressLatitude: profile?.seller_personal_address?.latitude?.toString() || profile?.personal_address?.latitude?.toString() || '',
       addressLongitude: profile?.seller_personal_address?.longitude?.toString() || profile?.personal_address?.longitude?.toString() || '',
       addressAltitude: profile?.seller_personal_address?.altitude?.toString() || profile?.personal_address?.altitude?.toString() || '',
       shortBio: profile?.seller_short_bio || profile?.short_bio || '',
-      personalSocialMediaLinks: normalizedLinks
-    });
+      personalSocialMediaLinks: normalizedLinks.length > 0 ? normalizedLinks : [{ name: '', url: '' }]
+    };
+    setFormData(formVals);
+    setProfilePhotoPreview(photo);
     setEmailVerified(profile?.email_verified !== false && profile?.emailVerified !== false);
     setPhoneVerified(profile?.phone_verified !== false && profile?.phoneVerified !== false);
   };
@@ -707,7 +745,9 @@ const Profileinfo: React.FC = () => {
                 { value: '', label: 'Select Gender' },
                 { value: 'male', label: 'Male' },
                 { value: 'female', label: 'Female' },
-                { value: 'other', label: 'Other' }
+                { value: 'other', label: 'Other' },
+                { value: 'non_binary', label: 'Non-Binary' },
+                { value: 'prefer_not_to_say', label: 'Prefer Not to Say' }
               ]}
             />
             <FormSelect
@@ -741,19 +781,18 @@ const Profileinfo: React.FC = () => {
             <FileUploadField
               label="Profile Photo"
               disabled={savingSections.personal}
-              onFilesSelected={(files) => {
-                if (files?.[0]) {
-                  const file = files[0];
-                  setFormData((prev) => ({ ...prev, seller_profile_image: file }));
-                  // Show preview
-                  const reader = new FileReader();
-                  reader.onload = (e) => {
-                    if (typeof e.target?.result === 'string') {
-                      setProfilePhotoPreview(e.target.result);
-                    }
-                  };
-                  reader.readAsDataURL(file);
-                }
+              uploadFolder="openedtrade/sellers"
+              value={typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : null}
+              previewUrl={profilePhotoPreview || (typeof formData.seller_profile_image === 'string' ? formData.seller_profile_image : undefined)}
+              buttonLabel="Upload Photo"
+              onChange={(value) => {
+                const photoUrl = typeof value === 'string' ? value : (Array.isArray(value) ? value[0] : null);
+                setFormData((prev) => ({ ...prev, seller_profile_image: photoUrl }));
+                setProfilePhotoPreview(photoUrl);
+              }}
+              onRemove={() => {
+                setFormData((prev) => ({ ...prev, seller_profile_image: null }));
+                setProfilePhotoPreview(null);
               }}
               onError={(error) => toast({ title: 'Upload error', description: error, variant: 'destructive' })}
             />

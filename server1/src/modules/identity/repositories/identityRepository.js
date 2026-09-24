@@ -195,7 +195,7 @@ export class IdentityRepository {
   async updateUserEmail(userId, newEmail) {
     const { rows } = await pgPool.query(
       `UPDATE seller_users
-       SET email = $2, email_verified = TRUE, updated_at = NOW()
+       SET email = $2, seller_email = $2, email_verified = TRUE, updated_at = NOW(), seller_updated_at = NOW()
        WHERE user_id = $1
        RETURNING *`,
       [userId, newEmail]
@@ -206,7 +206,7 @@ export class IdentityRepository {
   async updateUserPhone(userId, newPhone) {
     const { rows } = await pgPool.query(
       `UPDATE seller_users
-       SET phone = $2, phone_verified = TRUE, updated_at = NOW()
+       SET phone = $2, seller_phone_number = $2, phone_verified = TRUE, updated_at = NOW(), seller_updated_at = NOW()
        WHERE user_id = $1
        RETURNING *`,
       [userId, newPhone]

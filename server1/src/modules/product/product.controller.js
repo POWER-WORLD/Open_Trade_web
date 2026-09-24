@@ -1,11 +1,30 @@
+import { SellerShop } from '../account/entities/SellerShopEntity.js';
+
 export class ProductController {
   constructor({ productService }) {
     this.productService = productService;
   }
 
+  resolveShopId = async (req, seller_id) => {
+    if (req.auth?.shop_id) return req.auth.shop_id;
+    if (req.query?.shop_id) return req.query.shop_id;
+    if (req.body?.shop_id) return req.body.shop_id;
+    if (req.headers?.['x-shop-id']) return req.headers['x-shop-id'];
+
+    if (seller_id) {
+      const shop = await SellerShop.findOne({
+        $or: [{ seller_id }, { sellerId: seller_id }]
+      }).lean();
+      if (shop?.shop_id || shop?.shopId) {
+        return shop.shop_id || shop.shopId;
+      }
+    }
+    return null;
+  };
+
   addProduct = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id;
+    const shop_id = await this.resolveShopId(req, seller_id);
 
     const result = await this.productService.addProduct({
       seller_id,
@@ -18,7 +37,7 @@ export class ProductController {
 
   getProducts = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id;
+    const shop_id = await this.resolveShopId(req, seller_id);
 
     const result = await this.productService.getProducts({
       seller_id,
@@ -36,7 +55,7 @@ export class ProductController {
 
   updateProduct = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id;
+    const shop_id = await this.resolveShopId(req, seller_id);
 
     const result = await this.productService.updateProduct({
       seller_id,
@@ -50,7 +69,7 @@ export class ProductController {
 
   deleteProduct = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id;
+    const shop_id = await this.resolveShopId(req, seller_id);
 
     const result = await this.productService.deleteProduct({
       seller_id,
@@ -63,7 +82,7 @@ export class ProductController {
 
   changeProductStatus = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id;
+    const shop_id = await this.resolveShopId(req, seller_id);
 
     const result = await this.productService.changeProductStatus({
       seller_id,

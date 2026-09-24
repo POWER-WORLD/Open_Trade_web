@@ -172,7 +172,9 @@ const SpaceShopinfo: React.FC = () => {
   };
 
   const mapShopToForm = (shop: any) => {
-    const workingDaysValue = shop.operatingHours?.workingDays;
+    const storeAddress = shop.storeAddress || shop.store_address || {};
+    const operatingHours = shop.operatingHours || shop.operating_hours || {};
+    const workingDaysValue = operatingHours.workingDays || operatingHours.working_days;
     const isCustomWorkingDays = Array.isArray(workingDaysValue);
     const categoryValues = Array.isArray(shop.categories)
       ? shop.categories.filter(Boolean)
@@ -193,54 +195,54 @@ const SpaceShopinfo: React.FC = () => {
       return workingDaysValue || '';
     })();
 
-    const resolvedShopName = shop.shop_name ?? currentUser?.shop_name ?? '';
-    const resolvedShopId = shop.shop_id || currentUser?.shop_id || '';
-    const resolvedShopDesc = shop.shop_description || '';
-    const resolvedPinCode = shop.shop_pin_code || shop.storeAddress?.shop_pin_code || '';
+    const resolvedShopName = shop.shop_name || shop.spaceName || currentUser?.shop_name || currentUser?.spaceName || '';
+    const resolvedShopId = shop.shop_id || shop.shopId || currentUser?.shop_id || currentUser?.shopId || '';
+    const resolvedShopDesc = shop.shop_description || shop.spaceDescription || '';
+    const resolvedPinCode = shop.shop_pin_code || storeAddress.shop_pin_code || storeAddress.postalCode || storeAddress.postal_code || '';
 
     setFormData({
       shop_name: resolvedShopName,
       shop_id: resolvedShopId,
-      spaceType: shop.shop_type || currentUser?.shop_type || '',
+      spaceType: shop.shop_type || shop.spaceType || currentUser?.shop_type || currentUser?.spaceType || '',
       categories: categoryValues.join(', '),
       subcategories: subcategoryValues.join(', '),
-      shop_logo_url: shop.shop_logo_url ?? null,
-      shop_banner_url: shop.shop_banner_url ?? null,
-      shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : [],
-      establishedYear: shop.established_year || '',
+      shop_logo_url: shop.shop_logo_url || shop.shopLogoUrl || null,
+      shop_banner_url: shop.shop_banner_url || shop.shopBannerUrl || null,
+      shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : (Array.isArray(shop.shopImages) ? shop.shopImages.filter(Boolean) : []),
+      establishedYear: shop.established_year || shop.establishedYear || '',
       shop_description: resolvedShopDesc,
-      businessEmail: shop.business_email || '',
-      businessPhone: shop.business_phone || '',
-      customerSupportNumber: shop.customer_support_number || '',
-      locationType: shop.location_type || 'online_only',
-      country: shop.storeAddress?.country || '',
-      state: shop.storeAddress?.state || '',
-      city: shop.storeAddress?.city || '',
+      businessEmail: shop.business_email || shop.businessEmail || '',
+      businessPhone: shop.business_phone || shop.businessPhone || '',
+      customerSupportNumber: shop.customer_support_number || shop.customerSupportNumber || '',
+      locationType: shop.location_type || shop.locationType || 'online_only',
+      country: storeAddress.country || '',
+      state: storeAddress.state || '',
+      city: storeAddress.city || '',
       shop_pin_code: resolvedPinCode,
-      fullAddress: shop.storeAddress?.fullAddress || '',
+      fullAddress: storeAddress.fullAddress || storeAddress.full_address || '',
       latitude:
-        shop.storeAddress?.latitude !== undefined && shop.storeAddress?.latitude !== null
-          ? String(shop.storeAddress.latitude)
+        storeAddress.latitude !== undefined && storeAddress.latitude !== null
+          ? String(storeAddress.latitude)
           : '',
       longitude:
-        shop.storeAddress?.longitude !== undefined && shop.storeAddress?.longitude !== null
-          ? String(shop.storeAddress.longitude)
+        storeAddress.longitude !== undefined && storeAddress.longitude !== null
+          ? String(storeAddress.longitude)
           : '',
       altitude:
-        shop.storeAddress?.altitude !== undefined && shop.storeAddress?.altitude !== null
-          ? String(shop.storeAddress.altitude)
+        storeAddress.altitude !== undefined && storeAddress.altitude !== null
+          ? String(storeAddress.altitude)
           : '',
-      openingTime: shop.operatingHours?.openingTime || '',
-      closingTime: shop.operatingHours?.closingTime || '',
+      openingTime: operatingHours.openingTime || operatingHours.opening_time || '',
+      closingTime: operatingHours.closingTime || operatingHours.closing_time || '',
       workingDays: translatedWorkingDays,
       customWorkingDays: isCustomWorkingDays
         ? (workingDaysValue as any[]).map((d) => String(d || '').toLowerCase())
         : [],
-      holidayMode: !!(shop.operatingHours?.holidayMode ?? shop.holidayMode)
+      holidayMode: !!(operatingHours.holidayMode ?? operatingHours.holiday_mode ?? shop.holiday_mode ?? shop.holidayMode)
     });
 
-    setShopLogoPreview(shop.shop_logo_url || '');
-    setBannerPreview(shop.shop_banner_url || '');
+    setShopLogoPreview(shop.shop_logo_url || shop.shopLogoUrl || '');
+    setBannerPreview(shop.shop_banner_url || shop.shopBannerUrl || '');
   };
 
   const clearImage = (type: 'logo' | 'banner') => {
@@ -503,26 +505,31 @@ const SpaceShopinfo: React.FC = () => {
     }
 
     if (section === 'address') {
+      const addressPayload = {
+        country: formData.country,
+        state: formData.state,
+        city: formData.city,
+        shop_pin_code: formData.shop_pin_code,
+        postal_code: formData.shop_pin_code,
+        postalCode: formData.shop_pin_code,
+        fullAddress: formData.fullAddress,
+        full_address: formData.fullAddress,
+        latitude:
+          formData.latitude !== '' && !Number.isNaN(Number(formData.latitude))
+            ? Number(formData.latitude)
+            : undefined,
+        longitude:
+          formData.longitude !== '' && !Number.isNaN(Number(formData.longitude))
+            ? Number(formData.longitude)
+            : undefined,
+        altitude:
+          formData.altitude !== '' && !Number.isNaN(Number(formData.altitude))
+            ? Number(formData.altitude)
+            : undefined
+      };
       return {
-        storeAddress: {
-          country: formData.country,
-          state: formData.state,
-          city: formData.city,
-          shop_pin_code: formData.shop_pin_code,
-          fullAddress: formData.fullAddress,
-          latitude:
-            formData.latitude !== '' && !Number.isNaN(Number(formData.latitude))
-              ? Number(formData.latitude)
-              : undefined,
-          longitude:
-            formData.longitude !== '' && !Number.isNaN(Number(formData.longitude))
-              ? Number(formData.longitude)
-              : undefined,
-          altitude:
-            formData.altitude !== '' && !Number.isNaN(Number(formData.altitude))
-              ? Number(formData.altitude)
-              : undefined
-        }
+        storeAddress: addressPayload,
+        store_address: addressPayload
       };
     }
 
@@ -538,13 +545,20 @@ const SpaceShopinfo: React.FC = () => {
       return formData.workingDays || undefined;
     };
 
+    const hoursPayload = {
+      openingTime: formData.openingTime,
+      closingTime: formData.closingTime,
+      opening_time: formData.openingTime,
+      closing_time: formData.closingTime,
+      workingDays: translateWorkingDaysToServer(),
+      working_days: translateWorkingDaysToServer(),
+      holidayMode: formData.holidayMode,
+      holiday_mode: formData.holidayMode
+    };
+
     return {
-      operatingHours: {
-        openingTime: formData.openingTime,
-        closingTime: formData.closingTime,
-        workingDays: translateWorkingDaysToServer(),
-        holidayMode: formData.holidayMode
-      }
+      operatingHours: hoursPayload,
+      operating_hours: hoursPayload
     };
   };
 

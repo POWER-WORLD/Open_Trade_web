@@ -1,6 +1,42 @@
 import { AppError } from '../../../shared/base/AppError.js';
 import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
 
+const normalizeShopDoc = (shop) => {
+  if (!shop) return null;
+  const raw = typeof shop.toObject === 'function' ? shop.toObject() : { ...shop };
+  const shopId = raw.shop_id || raw.shopId || '';
+  const sellerId = raw.seller_id || raw.sellerId || '';
+  const shopName = raw.shop_name || raw.spaceName || '';
+  const shopType = raw.shop_type || raw.spaceType || 'goods';
+  const shopStatus = raw.shop_status || raw.status || 'active';
+  const businessEmail = raw.business_email || raw.businessEmail || raw.shop_email || '';
+  const businessPhone = raw.business_phone || raw.businessPhone || raw.shop_phone_number || '';
+  const storeAddress = raw.store_address || raw.storeAddress || {};
+  const operatingHours = raw.operating_hours || raw.operatingHours || raw.shop_operating_hours || {};
+
+  return {
+    ...raw,
+    shop_id: shopId,
+    shopId,
+    seller_id: sellerId,
+    sellerId,
+    shop_name: shopName,
+    spaceName: shopName,
+    shop_type: shopType,
+    spaceType: shopType,
+    shop_status: shopStatus,
+    status: shopStatus,
+    business_email: businessEmail,
+    businessEmail,
+    business_phone: businessPhone,
+    businessPhone,
+    store_address: storeAddress,
+    storeAddress,
+    operating_hours: operatingHours,
+    operatingHours
+  };
+};
+
 export class ShopService {
   constructor({ accountRepository }) {
     this.accountRepository = accountRepository;
@@ -11,7 +47,7 @@ export class ShopService {
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
-    return { shop };
+    return { shop: normalizeShopDoc(shop) };
   }
 
   async updateMyShop({ userId, sellerId, payload }) {
@@ -58,7 +94,7 @@ export class ShopService {
 
     return {
       message: 'Shop/Space information updated successfully',
-      shop: updatedShop
+      shop: normalizeShopDoc(updatedShop)
     };
   }
 
@@ -74,7 +110,7 @@ export class ShopService {
 
     return {
       message: `Shop status updated to ${normalizedStatus}`,
-      shop: updatedShop
+      shop: normalizeShopDoc(updatedShop)
     };
   }
 }

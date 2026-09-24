@@ -1,11 +1,32 @@
+import { SellerShop } from '../account/entities/SellerShopEntity.js';
+
 export class ServicesController {
   constructor({ servicesService }) {
     this.servicesService = servicesService;
   }
 
+  resolveProviderId = async (req, seller_id) => {
+    if (req.auth?.shop_id) return req.auth.shop_id;
+    if (req.query?.provider_id) return req.query.provider_id;
+    if (req.query?.shop_id) return req.query.shop_id;
+    if (req.body?.provider_id) return req.body.provider_id;
+    if (req.body?.shop_id) return req.body.shop_id;
+    if (req.headers?.['x-shop-id']) return req.headers['x-shop-id'];
+
+    if (seller_id) {
+      const shop = await SellerShop.findOne({
+        $or: [{ seller_id }, { sellerId: seller_id }]
+      }).lean();
+      if (shop?.shop_id || shop?.shopId) {
+        return shop.shop_id || shop.shopId;
+      }
+    }
+    return null;
+  };
+
   addService = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const provider_id = req.auth.shop_id;
+    const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.addService({
       provider_id,
@@ -17,7 +38,7 @@ export class ServicesController {
 
   getServices = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const provider_id = req.auth.shop_id;
+    const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.getServices({
       seller_id,
@@ -35,7 +56,7 @@ export class ServicesController {
 
   getSingleService = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const provider_id = req.auth.shop_id;
+    const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.getSingleService({
       seller_id,
@@ -48,7 +69,7 @@ export class ServicesController {
 
   updateService = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const provider_id = req.auth.shop_id;
+    const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.updateService({
       seller_id,
@@ -62,7 +83,7 @@ export class ServicesController {
 
   deleteService = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const provider_id = req.auth.shop_id;
+    const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.deleteService({
       seller_id,
@@ -75,7 +96,7 @@ export class ServicesController {
 
   changeServiceStatus = async (req, res) => {
     const seller_id = req.auth.seller_id || req.auth.user_id;
-    const provider_id = req.auth.shop_id;
+    const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.changeServiceStatus({
       seller_id,

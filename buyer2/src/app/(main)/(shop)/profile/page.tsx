@@ -108,9 +108,17 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
                 <div className="flex items-center gap-4">
                   {isLoading ? (
-                    <div className="h-16 w-16 rounded-full bg-slate-200 animate-pulse" />
+                    <div className="h-16 w-16 rounded-full bg-slate-200 animate-pulse flex-shrink-0" />
+                  ) : profile?.buyer_profile_image ? (
+                    <div className="relative h-16 w-16 overflow-hidden rounded-full border-2 border-primary shadow-sm bg-slate-100 flex-shrink-0">
+                      <img
+                        src={profile.buyer_profile_image}
+                        alt={profile.buyer_full_name}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
                   ) : (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white flex-shrink-0">
                       {getInitials(profile?.buyer_full_name ?? "")}
                     </div>
                   )}

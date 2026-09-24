@@ -32,17 +32,19 @@ const resolveSellerIdentifiers = async (auth = {}) => {
     {
       $or: [
         { sellerId: { $in: baseIdentifiers } },
-        { shopId: { $in: baseIdentifiers } }
+        { shopId: { $in: baseIdentifiers } },
+        { seller_id: { $in: baseIdentifiers } },
+        { shop_id: { $in: baseIdentifiers } }
       ]
     },
-    { sellerId: 1, shopId: 1 }
+    { sellerId: 1, shopId: 1, seller_id: 1, shop_id: 1 }
   )
     .lean()
     .exec();
 
   const expandedIdentifiers = [
     ...baseIdentifiers,
-    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId])
+    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId, shop?.seller_id, shop?.shop_id])
   ];
 
   return normalizeIdentifiers(expandedIdentifiers);
@@ -76,11 +78,27 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     const url = `${buyerBackendUrl}/api/internal/orders?${queryParams.toString()}`;
 
-    const response = await fetch(url, {
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
+    let response;
+    try {
+      response = await fetch(url, {
+        headers: {
+          'x-internal-service-key': getInternalKey()
+        }
+      });
+    } catch (networkErr) {
+      console.warn('[Orders Proxy] Buyer service unreachable:', networkErr.message);
+      return res.json({
+        status: 'success',
+        data: {
+          orders: [],
+          total: 0,
+          page: Number(req.query.page) || 1,
+          limit: Number(req.query.limit) || 10,
+          pages: 0,
+          warning: 'Buyer backend service is currently unreachable'
+        }
+      });
+    }
 
     if (!response.ok) {
       const errText = await response.text();
@@ -97,7 +115,6 @@ router.get('/', requireAuth, async (req, res, next) => {
       status: 'success',
       data: resData.data
     });
-
   } catch (error) {
     next(error);
   }

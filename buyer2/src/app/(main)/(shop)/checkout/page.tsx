@@ -113,6 +113,88 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Quick Add Address modal states
+  const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState(false);
+  const [isSavingAddress, setIsSavingAddress] = useState(false);
+  const [addressModalError, setAddressModalError] = useState("");
+  const [newAddressForm, setNewAddressForm] = useState({
+    address_recipient_name: "",
+    address_phone_number: "",
+    address_line_1: "",
+    address_line_2: "",
+    address_city: "",
+    address_state: "",
+    address_country: "India",
+    address_pin_code: "",
+    address_is_default: true,
+  });
+
+  const handleQuickAddAddress = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddressModalError("");
+
+    if (!newAddressForm.address_recipient_name.trim() || newAddressForm.address_recipient_name.trim().length < 2) {
+      setAddressModalError("Please enter a recipient name (minimum 2 characters).");
+      return;
+    }
+    const cleanPhone = newAddressForm.address_phone_number.trim();
+    if (!/^\+?[1-9]\d{9,14}$/.test(cleanPhone)) {
+      setAddressModalError("Please enter a valid phone number with country code (e.g. +919876543210).");
+      return;
+    }
+    if (!newAddressForm.address_line_1.trim() || newAddressForm.address_line_1.trim().length < 3) {
+      setAddressModalError("Please enter a valid address line 1.");
+      return;
+    }
+    if (!newAddressForm.address_city.trim() || !newAddressForm.address_state.trim() || !newAddressForm.address_pin_code.trim()) {
+      setAddressModalError("Please fill in City, State, and PIN / Postal Code.");
+      return;
+    }
+
+    setIsSavingAddress(true);
+    try {
+      const response = await buyerApi.addAddress({
+        address_recipient_name: newAddressForm.address_recipient_name.trim(),
+        address_phone_number: cleanPhone,
+        address_line_1: newAddressForm.address_line_1.trim(),
+        address_line_2: newAddressForm.address_line_2.trim() || undefined,
+        address_city: newAddressForm.address_city.trim(),
+        address_state: newAddressForm.address_state.trim(),
+        address_country: newAddressForm.address_country.trim() || "India",
+        address_pin_code: newAddressForm.address_pin_code.trim(),
+        address_is_default: Boolean(newAddressForm.address_is_default),
+      });
+
+      const added = response?.data?.item;
+      if (added) {
+        setAddresses((prev) => [added, ...prev]);
+        setSelectedAddressId(added.address_id);
+      } else {
+        const addrRes = await buyerApi.getAddresses();
+        const items = addrRes?.data?.items ?? [];
+        setAddresses(items);
+        if (items.length > 0) setSelectedAddressId(items[0].address_id);
+      }
+
+      setIsAddAddressModalOpen(false);
+      setNewAddressForm({
+        address_recipient_name: "",
+        address_phone_number: "",
+        address_line_1: "",
+        address_line_2: "",
+        address_city: "",
+        address_state: "",
+        address_country: "India",
+        address_pin_code: "",
+        address_is_default: true,
+      });
+    } catch (err: unknown) {
+      setAddressModalError(err instanceof Error ? err.message : "Failed to save address.");
+    } finally {
+      setIsSavingAddress(false);
+    }
+  };
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -192,8 +274,8 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async () => {
     setError("");
-    if (!selectedAddressId) {
-      setError("Please select an address.");
+    if (!isBookingMode && !selectedAddressId) {
+      setError("Please select a delivery address.");
       return;
     }
     if (!validatePayment()) return;
@@ -239,7 +321,7 @@ export default function CheckoutPage() {
         if (fromCart && bCartItemId) {
           try { await buyerApi.removeCartItem(bCartItemId); } catch { /* non-critical */ }
         }
-        router.push("/orders?placed=1");
+        router.push("/bookings?placed=1");
         return;
       }
 
@@ -320,76 +402,128 @@ export default function CheckoutPage() {
             {/* ── Left Column ─────────────────── */}
             <div className="space-y-5 lg:col-span-3">
 
-              {/* Shipping Address */}
-              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5">
-                  <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700">
-                    <i className="fa-solid fa-location-dot text-primary" />
-                    Delivery Address
-                  </h2>
-                </div>
-                <div className="p-5">
-                  {isLoading ? (
-                    <div className="space-y-3">
-                      {[1].map((i) => (
-                        <div key={i} className="rounded-xl border border-slate-200 p-4 animate-pulse space-y-2">
-                          <div className="h-4 w-1/4 rounded bg-slate-200" />
-                          <div className="h-3 w-1/6 rounded bg-slate-200" />
-                          <div className="h-4 w-3/4 rounded bg-slate-200" />
-                        </div>
-                      ))}
+              {/* Shipping Address or Appointment Schedule */}
+              {isBookingMode ? (
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5">
+                    <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700">
+                      <i className="fa-solid fa-calendar-check text-primary" />
+                      Appointment Schedule
+                    </h2>
+                  </div>
+                  <div className="p-5 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Appointment Date</p>
+                        <p className="mt-1 font-bold text-slate-900 flex items-center gap-2">
+                          <i className="fa-regular fa-calendar text-primary" />
+                          {bBookingDate ? new Date(bBookingDate).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "Not specified"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Time Slot</p>
+                        <p className="mt-1 font-bold text-slate-900 flex items-center gap-2">
+                          <i className="fa-regular fa-clock text-primary" />
+                          {bTimeSlot || "Not specified"}
+                        </p>
+                      </div>
                     </div>
-                  ) : addresses.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
-                      <i className="fa-solid fa-location-dot mb-3 text-2xl text-slate-300" />
-                      <p className="text-sm text-slate-500">No addresses found.</p>
-                      <a href="/addresses" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
-                        + Add an address
-                      </a>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {addresses.map((addr) => (
-                        <label
-                          key={addr.address_id}
-                          htmlFor={`addr-${addr.address_id}`}
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
-                            selectedAddressId === addr.address_id
-                              ? "border-primary bg-orange-50 shadow-sm"
-                              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                          }`}
-                        >
-                          <input
-                            id={`addr-${addr.address_id}`}
-                            type="radio"
-                            name="address"
-                            className="mt-1 accent-primary"
-                            checked={selectedAddressId === addr.address_id}
-                            onChange={() => setSelectedAddressId(addr.address_id)}
-                          />
-                          <div className="flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-semibold text-slate-900">{addr.address_recipient_name}</p>
-                              {addr.address_is_default && (
-                                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
-                                  Default
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-0.5 text-xs text-slate-500">{addr.address_phone_number}</p>
-                            <p className="mt-1 text-xs text-slate-600">
-                              {addr.address_line_1}{addr.address_line_2 ? `, ${addr.address_line_2}` : ""}, {addr.address_city}, {addr.address_state} – {addr.address_pin_code}, {addr.address_country}
-                            </p>
+                    {bPlanName && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                        <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Package / Plan</p>
+                        <p className="mt-0.5 font-semibold text-slate-800">{bPlanName}</p>
+                      </div>
+                    )}
+                    {(bServiceLocation || bContactPhone || bSpecialInstructions) && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1 text-slate-600">
+                        {bServiceLocation && <p><strong className="text-slate-800">Location:</strong> {bServiceLocation}</p>}
+                        {bContactPhone && <p><strong className="text-slate-800">Contact:</strong> {bContactPhone}</p>}
+                        {bSpecialInstructions && <p><strong className="text-slate-800">Instructions:</strong> {bSpecialInstructions}</p>}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              ) : (
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5 flex items-center justify-between">
+                    <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700">
+                      <i className="fa-solid fa-location-dot text-primary" />
+                      Delivery Address
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddAddressModalOpen(true)}
+                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                    >
+                      <i className="fa-solid fa-plus" />
+                      Add New Address
+                    </button>
+                  </div>
+                  <div className="p-5">
+                    {isLoading ? (
+                      <div className="space-y-3">
+                        {[1].map((i) => (
+                          <div key={i} className="rounded-xl border border-slate-200 p-4 animate-pulse space-y-2">
+                            <div className="h-4 w-1/4 rounded bg-slate-200" />
+                            <div className="h-3 w-1/6 rounded bg-slate-200" />
+                            <div className="h-4 w-3/4 rounded bg-slate-200" />
                           </div>
-                        </label>
-                      ))}
-                      <a href="/addresses" className="block text-center text-xs font-semibold text-primary hover:underline">
-                        + Manage addresses
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </section>
+                        ))}
+                      </div>
+                    ) : addresses.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
+                        <i className="fa-solid fa-location-dot mb-3 text-2xl text-slate-300" />
+                        <p className="text-sm text-slate-500">No delivery addresses found.</p>
+                        <button
+                          type="button"
+                          onClick={() => setIsAddAddressModalOpen(true)}
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-dark-bg hover:opacity-90 transition"
+                        >
+                          <i className="fa-solid fa-plus" />
+                          Add Delivery Address
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {addresses.map((addr) => (
+                          <label
+                            key={addr.address_id}
+                            htmlFor={`addr-${addr.address_id}`}
+                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
+                              selectedAddressId === addr.address_id
+                                ? "border-primary bg-orange-50 shadow-sm"
+                                : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                            }`}
+                          >
+                            <input
+                              id={`addr-${addr.address_id}`}
+                              type="radio"
+                              name="address"
+                              className="mt-1 accent-primary"
+                              checked={selectedAddressId === addr.address_id}
+                              onChange={() => setSelectedAddressId(addr.address_id)}
+                            />
+                            <div className="flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-semibold text-slate-900">{addr.address_recipient_name}</p>
+                                {addr.address_is_default && (
+                                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                                    Default
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-xs text-slate-500">{addr.address_phone_number}</p>
+                              <p className="mt-1 text-xs text-slate-600">
+                                {addr.address_line_1}{addr.address_line_2 ? `, ${addr.address_line_2}` : ""}, {addr.address_city}, {addr.address_state} – {addr.address_pin_code}, {addr.address_country}
+                              </p>
+                            </div>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
 
               {/* Payment Method */}
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -746,6 +880,174 @@ export default function CheckoutPage() {
               </div>
             </div>
           </div>
+
+        {/* Quick Add Address Modal */}
+        {isAddAddressModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <i className="fa-solid fa-location-dot text-primary" />
+                  Add Delivery Address
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsAddAddressModalOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+                >
+                  <i className="fa-solid fa-xmark text-lg" />
+                </button>
+              </div>
+
+              {addressModalError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-semibold text-rose-700">
+                  {addressModalError}
+                </div>
+              )}
+
+              <form onSubmit={handleQuickAddAddress} className="space-y-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Recipient Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. John Doe"
+                      value={newAddressForm.address_recipient_name}
+                      onChange={(e) =>
+                        setNewAddressForm((p) => ({ ...p, address_recipient_name: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Phone Number *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+919876543210"
+                      value={newAddressForm.address_phone_number}
+                      onChange={(e) =>
+                        setNewAddressForm((p) => ({ ...p, address_phone_number: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Street Address / Flat / Building *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="House / Flat no., Building, Street"
+                    value={newAddressForm.address_line_1}
+                    onChange={(e) =>
+                      setNewAddressForm((p) => ({ ...p, address_line_1: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Area / Landmark (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Near City Center / Sector 5"
+                    value={newAddressForm.address_line_2}
+                    onChange={(e) =>
+                      setNewAddressForm((p) => ({ ...p, address_line_2: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      City *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Mumbai"
+                      value={newAddressForm.address_city}
+                      onChange={(e) =>
+                        setNewAddressForm((p) => ({ ...p, address_city: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      State *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Maharashtra"
+                      value={newAddressForm.address_state}
+                      onChange={(e) =>
+                        setNewAddressForm((p) => ({ ...p, address_state: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Postal Code *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 400001"
+                      value={newAddressForm.address_pin_code}
+                      onChange={(e) =>
+                        setNewAddressForm((p) => ({ ...p, address_pin_code: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddAddressModalOpen(false)}
+                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingAddress}
+                    className="rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-dark-bg hover:opacity-90 transition disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    {isSavingAddress ? (
+                      <>
+                        <i className="fa-solid fa-circle-notch animate-spin" />
+                        Saving Address...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fa-solid fa-check" />
+                        Save & Use Address
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </AccountPageShell>
     </RequireAuth>
   );

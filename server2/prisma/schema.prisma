@@ -32,7 +32,7 @@ model BuyerUser {
 }
 
 model BuyerAddress {
-  address_id           BigInt    @id @default(autoincrement()) @map("address_id")
+  address_id           BigInt    @id @default(autoincrement()) @map("id")
   buyer_id             String    @map("buyer_id") @db.VarChar(17)
   address_recipient_name String  @map("address_recipient_name") @db.VarChar(120)
   address_phone_number String    @map("address_phone_number") @db.VarChar(20)

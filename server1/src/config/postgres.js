@@ -3,7 +3,7 @@ import pg from 'pg';
 import { databaseConfig } from './database.config.js';
 
 try {
-  dns.setDefaultResultOrder('ipv4first');
+  dns.setDefaultResultOrder('verbatim');
 } catch { }
 
 const { Pool } = pg;
@@ -21,7 +21,7 @@ const sslConfig = isLocalOrDisabled ? false : { rejectUnauthorized: false };
 export const pgPool = new Pool({
   connectionString: connectionString || undefined,
   ssl: sslConfig,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 15000,
   idleTimeoutMillis: 30000,
   max: 10,
 });
