@@ -8,6 +8,7 @@ import Link from "next/link";
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
 import { getServiceById, type ServiceData } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 
@@ -190,10 +191,10 @@ export default function BookServicePage() {
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Service Details</h3>
 
               {isLoadingService ? (
-                <div className="animate-pulse space-y-3">
-                  <div className="h-32 w-full rounded-xl bg-slate-200" />
-                  <div className="h-4 w-3/4 rounded bg-slate-200" />
-                  <div className="h-3 w-1/2 rounded bg-slate-200" />
+                <div className="space-y-3">
+                  <SkeletonBlock rounded="xl" className="h-32 w-full" />
+                  <SkeletonBlock rounded="md" className="h-4 w-3/4" />
+                  <SkeletonBlock rounded="md" className="h-3 w-1/2" />
                 </div>
               ) : (
                 <div className="space-y-3">

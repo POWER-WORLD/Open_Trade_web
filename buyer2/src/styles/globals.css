@@ -94,7 +94,19 @@ html {
   }
 }
 
-/* Keyframe animations */
+/* ─── Keyframe animations ─────────────────────────────────────────────────── */
+
+/* Skeleton shimmer — used by SkeletonLoader.tsx primitives */
+@keyframes skeletonShimmer {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+.animate-skeleton {
+  animation: skeletonShimmer 1.5s ease-in-out infinite;
+}
+
+/* Fade-in-up — for cards appearing after skeleton resolves */
 @keyframes fadeInUp {
   from {
     opacity: 0;
@@ -110,21 +122,27 @@ html {
   animation: fadeInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Fade-in */
 @keyframes fadeIn {
   from { opacity: 0; }
-  to { opacity: 1; }
+  to   { opacity: 1; }
 }
 
 .animate-fadeIn {
   animation: fadeIn 0.25s ease-out forwards;
 }
 
+/* Pulse glow — decorative only */
 @keyframes pulseGlow {
   0%, 100% { opacity: 0.4; transform: scale(1); }
-  50% { opacity: 0.8; transform: scale(1.05); }
+  50%       { opacity: 0.8; transform: scale(1.05); }
 }
 
 .animate-pulseGlow {
   animation: pulseGlow 4s ease-in-out infinite;
 }
 
+/* Content entry — applied once data resolves */
+.content-entry {
+  animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

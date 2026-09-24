@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
+import { NotificationRowSkeleton } from '@/components/ui/SkeletonLoader';
 import { communicationService } from '@/services/communicationService';
 
 type NotificationCategory = 'all' | 'order' | 'message' | 'inquiry' | 'system';
@@ -332,16 +333,7 @@ export default function NotificationsPage() {
           {isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <article key={i} className="rounded-2xl border border-slate-200 p-4 bg-white animate-pulse space-y-2">
-                  <div className="flex items-start gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-slate-200" />
-                    <div className="space-y-2 flex-1 max-w-lg">
-                      <div className="h-4 w-1/3 rounded bg-slate-200" />
-                      <div className="h-3 w-1/4 rounded bg-slate-200" />
-                      <div className="h-3 w-3/4 rounded bg-slate-200" />
-                    </div>
-                  </div>
-                </article>
+                <NotificationRowSkeleton key={i} />
               ))}
             </div>
           ) : filteredItems.length === 0 ? (

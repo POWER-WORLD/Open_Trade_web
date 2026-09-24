@@ -15,6 +15,7 @@ import {
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
+import { SkeletonBlock } from '@/components/ui/SkeletonLoader';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { buyerApi } from '@/services/api';
 import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
@@ -1285,13 +1286,13 @@ export default function MessagesPage() {
                 {isLoadingConversations ? (
                   <div className="space-y-1">
                     {[1, 2, 3].map((i) => (
-                      <div key={i} className="w-full border-b border-slate-100 px-4 py-3 bg-white animate-pulse flex items-start justify-between gap-3">
+                      <div key={i} className="flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-4 py-3">
                         <div className="min-w-0 flex-1 space-y-2">
-                          <div className="h-4 w-1/2 rounded bg-slate-200" />
-                          <div className="h-3.5 w-3/4 rounded bg-slate-200" />
-                          <div className="h-3 w-1/4 rounded bg-slate-200" />
+                          <SkeletonBlock rounded="md" className="h-4 w-1/2" />
+                          <SkeletonBlock rounded="md" className="h-3.5 w-3/4" />
+                          <SkeletonBlock rounded="md" className="h-3 w-1/4" />
                         </div>
-                        <div className="h-3 w-10 rounded bg-slate-200 flex-shrink-0" />
+                        <SkeletonBlock rounded="md" className="h-3 w-10 shrink-0" />
                       </div>
                     ))}
                   </div>
@@ -1438,16 +1439,16 @@ export default function MessagesPage() {
                     ) : null}
 
                     {isLoadingMessages && messages.length === 0 ? (
-                      <div className="space-y-3 pr-1 animate-pulse">
+                      <div className="space-y-3 pr-1">
                         {[1, 2, 3].map((i) => (
                           <div
                             key={i}
-                            className={`max-w-[70%] rounded-2xl px-3 py-2 space-y-1.5 ${
-                              i % 2 === 0 ? 'ml-auto rounded-br-md bg-slate-100 border border-slate-200' : 'rounded-bl-md bg-slate-100 border border-slate-200'
+                            className={`max-w-[70%] space-y-1.5 rounded-2xl border border-slate-200 bg-slate-100 px-3 py-2 ${
+                              i % 2 === 0 ? 'ml-auto rounded-br-md' : 'rounded-bl-md'
                             }`}
                           >
-                            <div className="h-4 w-48 rounded bg-slate-200" />
-                            <div className="h-3 w-12 rounded bg-slate-200" />
+                            <SkeletonBlock rounded="md" className="h-4 w-48" />
+                            <SkeletonBlock rounded="md" className="h-3 w-12" />
                           </div>
                         ))}
                       </div>

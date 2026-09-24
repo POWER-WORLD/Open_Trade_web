@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
+import { SkeletonBlock } from '@/components/ui/SkeletonLoader';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { communicationService } from '@/services/communicationService';
 
@@ -460,9 +461,9 @@ export default function InquiriesPage() {
             {isLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="w-full rounded-xl border border-slate-200 p-2.5 bg-white animate-pulse space-y-2">
-                    <div className="h-4 w-3/4 rounded bg-slate-200" />
-                    <div className="h-3 w-1/2 rounded bg-slate-200" />
+                  <div key={i} className="w-full rounded-xl border border-slate-200 bg-white p-2.5 space-y-2">
+                    <SkeletonBlock rounded="md" className="h-4 w-3/4" />
+                    <SkeletonBlock rounded="md" className="h-3 w-1/2" />
                   </div>
                 ))}
               </div>

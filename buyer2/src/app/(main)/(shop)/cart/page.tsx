@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { CartItemRowSkeleton, CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { ServiceBookingModal, buildDefaultBookingPlans } from "@/components/service/ServiceBookingModal";
 import type { BookingFormData } from "@/components/service/ServiceBookingModal";
 import { getServiceById } from "@/lib/serviceData";
@@ -284,15 +285,8 @@ export default function CartPage() {
 
                 {isLoading ? (
                   <div className="space-y-3 mb-4">
-                    {[1, 2].map((i) => (
-                      <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 animate-pulse">
-                        <div className="h-16 w-16 rounded-lg bg-slate-200 flex-shrink-0" />
-                        <div className="space-y-2 flex-1 max-w-xs">
-                          <div className="h-4 w-3/4 rounded bg-slate-200" />
-                          <div className="h-3 w-1/4 rounded bg-slate-200" />
-                        </div>
-                        <div className="h-8 w-16 rounded bg-slate-200" />
-                      </div>
+                    {[1, 2, 3].map((i) => (
+                      <CartItemRowSkeleton key={i} />
                     ))}
                   </div>
                 ) : productItems.length === 0 ? (
@@ -318,11 +312,16 @@ export default function CartPage() {
                       </div>
                       <button
                         type="button"
-                        disabled={availableProductItems.length === 0}
+                        disabled={availableProductItems.length === 0 || isSaving}
                         onClick={handleProductsCheckout}
                         className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40"
                       >
-                        <i className="fa-solid fa-lock text-xs" /> Checkout Products
+                        {isSaving ? (
+                          <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" label="Processing..." />
+                        ) : (
+                          <i className="fa-solid fa-lock text-xs" />
+                        )}
+                        {isSaving ? "Processing..." : "Checkout Products"}
                       </button>
                     </div>
                   </>
@@ -340,15 +339,10 @@ export default function CartPage() {
               </div>
               <div className="p-5">
                 {isLoading ? (
-                  <div className="rounded-xl border border-violet-200 bg-violet-50/30 p-4 animate-pulse space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="h-16 w-16 rounded-lg bg-slate-200 flex-shrink-0" />
-                      <div className="space-y-2 flex-1 max-w-xs">
-                        <div className="h-4 w-3/4 rounded bg-slate-200" />
-                        <div className="h-3 w-1/4 rounded bg-slate-200" />
-                      </div>
-                      <div className="h-8 w-16 rounded bg-slate-200" />
-                    </div>
+                  <div className="space-y-3">
+                    {[1, 2].map((i) => (
+                      <CartItemRowSkeleton key={i} />
+                    ))}
                   </div>
                 ) : serviceItems.length === 0 ? (
                   <p className="text-center text-sm text-slate-500 py-4">No services saved. Browse services to add.</p>

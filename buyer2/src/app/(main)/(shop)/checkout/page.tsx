@@ -7,6 +7,7 @@ import Image from "next/image";
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
 import { getProductById } from "@/lib/productData";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
@@ -462,13 +463,11 @@ export default function CheckoutPage() {
                   <div className="p-5">
                     {isLoading ? (
                       <div className="space-y-3">
-                        {[1].map((i) => (
-                          <div key={i} className="rounded-xl border border-slate-200 p-4 animate-pulse space-y-2">
-                            <div className="h-4 w-1/4 rounded bg-slate-200" />
-                            <div className="h-3 w-1/6 rounded bg-slate-200" />
-                            <div className="h-4 w-3/4 rounded bg-slate-200" />
-                          </div>
-                        ))}
+                        <div className="rounded-xl border border-slate-200 p-4 space-y-2">
+                          <SkeletonBlock rounded="md" className="h-4 w-1/4" />
+                          <SkeletonBlock rounded="md" className="h-3 w-1/6" />
+                          <SkeletonBlock rounded="md" className="h-4 w-3/4" />
+                        </div>
                       </div>
                     ) : addresses.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
@@ -732,17 +731,15 @@ export default function CheckoutPage() {
                   <div className="p-5">
                      {/* Items */}
                      {isLoading ? (
-                       <div className="space-y-3 pr-1 animate-pulse mb-4">
-                         {[1].map((i) => (
-                           <div key={i} className="flex items-center gap-3">
-                             <div className="h-12 w-12 rounded-lg bg-slate-200 flex-shrink-0" />
-                             <div className="space-y-1.5 flex-1">
-                               <div className="h-3.5 w-2/3 rounded bg-slate-200" />
-                               <div className="h-3 w-1/4 rounded bg-slate-200" />
-                             </div>
-                             <div className="h-3.5 w-12 rounded bg-slate-200" />
+                       <div className="mb-4 space-y-3 pr-1">
+                         <div className="flex items-center gap-3">
+                           <SkeletonBlock rounded="lg" className="h-12 w-12 shrink-0" />
+                           <div className="flex-1 space-y-1.5">
+                             <SkeletonBlock rounded="md" className="h-3.5 w-2/3" />
+                             <SkeletonBlock rounded="md" className="h-3 w-1/4" />
                            </div>
-                         ))}
+                           <SkeletonBlock rounded="md" className="h-3.5 w-12" />
+                         </div>
                        </div>
                      ) : (
                        <div className="max-h-60 space-y-3 overflow-y-auto pr-1">

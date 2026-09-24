@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import type { BuyerActivitySummary, BuyerProfile } from "@/types/account";
 
@@ -108,7 +109,7 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
                 <div className="flex items-center gap-4">
                   {isLoading ? (
-                    <div className="h-16 w-16 rounded-full bg-slate-200 animate-pulse flex-shrink-0" />
+                    <SkeletonBlock rounded="full" className="h-16 w-16 shrink-0" />
                   ) : profile?.buyer_profile_image ? (
                     <div className="relative h-16 w-16 overflow-hidden rounded-full border-2 border-primary shadow-sm bg-slate-100 flex-shrink-0">
                       <img
@@ -125,9 +126,9 @@ export default function ProfilePage() {
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Buyer Profile</p>
                     {isLoading ? (
-                      <div className="space-y-2 mt-2">
-                        <div className="h-6 w-48 rounded bg-slate-200 animate-pulse" />
-                        <div className="h-4 w-36 rounded bg-slate-200 animate-pulse" />
+                      <div className="mt-2 space-y-2">
+                        <SkeletonBlock rounded="lg" className="h-6 w-48" />
+                        <SkeletonBlock rounded="md" className="h-4 w-36" />
                       </div>
                     ) : (
                       <>
@@ -176,9 +177,9 @@ export default function ProfilePage() {
                 {isLoading ? (
                   <ul className="mt-3 space-y-2 text-sm text-slate-700">
                     {[1, 2, 3].map((i) => (
-                      <li key={i} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 animate-pulse">
-                        <div className="h-4 w-20 rounded bg-slate-200" />
-                        <div className="h-4 w-6 rounded bg-slate-200" />
+                      <li key={i} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                        <SkeletonBlock rounded="md" className="h-4 w-20" />
+                        <SkeletonBlock rounded="md" className="h-4 w-6" />
                       </li>
                     ))}
                   </ul>
@@ -220,7 +221,7 @@ function ProfileField({ label, value, isLoading = false }: ProfileFieldProps) {
     return (
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
         <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-        <dd className="mt-1 h-5 w-2/3 rounded bg-slate-200 animate-pulse" />
+        <dd className="mt-1"><SkeletonBlock rounded="md" className="h-5 w-2/3" /></dd>
       </div>
     );
   }
@@ -244,7 +245,7 @@ function StatCard({ label, value, isLoading = false }: StatCardProps) {
     return (
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
         <p className="text-xs text-slate-500">{label}</p>
-        <div className="mt-1 h-7 w-16 rounded bg-slate-200 animate-pulse" />
+        <div className="mt-1"><SkeletonBlock rounded="md" className="h-7 w-16" /></div>
       </div>
     );
   }

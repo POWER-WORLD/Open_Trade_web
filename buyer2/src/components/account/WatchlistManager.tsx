@@ -1,6 +1,7 @@
 "use client";
 
 import type { BuyerWatchlistItem } from "@/types/account";
+import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
 
 type WatchlistManagerProps = {
   items: BuyerWatchlistItem[];
@@ -23,14 +24,13 @@ export function WatchlistManager({
         {[1, 2, 3].map((i) => (
           <article key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-2 flex-1 max-w-sm">
-                <div className="h-4 w-3/4 rounded bg-slate-200 animate-pulse" />
-                <div className="h-3 w-1/4 rounded bg-slate-200 animate-pulse" />
+              <div className="flex-1 space-y-2 max-w-sm">
+                <SkeletonBlock rounded="md" className="h-4 w-3/4" />
+                <SkeletonBlock rounded="md" className="h-3 w-1/4" />
               </div>
-
               <div className="flex gap-2">
-                <div className="h-8 w-24 rounded bg-slate-200 animate-pulse" />
-                <div className="h-8 w-16 rounded bg-slate-200 animate-pulse" />
+                <SkeletonBlock rounded="lg" className="h-8 w-24" />
+                <SkeletonBlock rounded="lg" className="h-8 w-16" />
               </div>
             </div>
           </article>

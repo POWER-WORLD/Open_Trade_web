@@ -6,6 +6,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from "
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import { getUser, setUser } from "@/services/auth";
 import { uploadFileDirectToCloudinary } from "@/services/cloudinaryUpload";
@@ -764,7 +765,7 @@ export default function SettingsPage() {
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Email Address</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                       {isLoading ? (
-                        <div className="h-4 w-40 rounded bg-slate-200 animate-pulse mt-1" />
+                        <SkeletonBlock rounded="md" className="mt-1 h-4 w-40" />
                       ) : (
                         <>
                           <p className="text-sm font-semibold text-slate-900">{profile?.buyer_email}</p>
@@ -808,7 +809,7 @@ export default function SettingsPage() {
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mobile Number</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                       {isLoading ? (
-                        <div className="h-4 w-32 rounded bg-slate-200 animate-pulse mt-1" />
+                        <SkeletonBlock rounded="md" className="mt-1 h-4 w-32" />
                       ) : (
                         <>
                           <p className="text-sm font-semibold text-slate-900">{profile?.buyer_phone_number}</p>
@@ -1174,7 +1175,7 @@ function SummaryRow({ label, value, isLoading = false }: SummaryRowProps) {
     <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
       <dt className="text-slate-500">{label}</dt>
       {isLoading ? (
-        <dd className="h-4 w-24 rounded bg-slate-200 animate-pulse" />
+        <dd><SkeletonBlock rounded="md" className="h-4 w-24" /></dd>
       ) : (
         <dd className="text-right font-semibold text-slate-900">{value}</dd>
       )}
