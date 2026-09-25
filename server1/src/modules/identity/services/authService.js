@@ -20,24 +20,43 @@ const normalizeToArray = (...values) => {
 const formatSellerResponse = (user, shop) => {
   if (!user) return null;
   const seller_id = user.seller_id || user.user_id;
-  const seller_full_name = user.seller_full_name || '';
-  const seller_email = user.seller_email || '';
-  const seller_phone_number = user.seller_phone_number || null;
-  const seller_profile_image = user.seller_profile_image || null;
-  const shop_name = shop?.shop_name || '';
-  const shop_status = shop?.shop_status || 'active';
+  const seller_full_name = user.seller_full_name || user.full_name || '';
+  const seller_email = user.seller_email || user.email || '';
+  const seller_phone_number = user.seller_phone_number || user.phone || null;
+  const seller_profile_image = user.seller_profile_image || user.profile_photo_url || null;
+  const shop_name = shop?.shop_name || shop?.spaceName || shop?.space_name || '';
+  const shop_status = shop?.shop_status || shop?.status || 'active';
+  const rawType = String(shop?.shop_type || shop?.space_type || shop?.spaceType || 'goods').trim().toLowerCase();
+  const resolvedType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawType)
+    ? 'services'
+    : ['hybrid', 'hybrid_seller'].includes(rawType)
+      ? 'hybrid_seller'
+      : 'goods';
 
   return {
     user_id: user.user_id,
+    userId: user.user_id,
     seller_id,
-    shop_id: shop?.shop_id || null,
+    sellerId: seller_id,
+    shop_id: shop?.shop_id || shop?.shopId || null,
+    shopId: shop?.shop_id || shop?.shopId || null,
     seller_full_name,
+    fullName: seller_full_name,
     seller_email,
+    email: seller_email,
     seller_phone_number,
+    phone: seller_phone_number,
     seller_profile_image,
     shop_name,
-    shop_type: shop?.shop_type || 'goods',
+    shopName: shop_name,
+    spaceName: shop_name,
+    space_name: shop_name,
+    shop_type: resolvedType,
+    shopType: resolvedType,
+    space_type: resolvedType,
+    spaceType: resolvedType,
     shop_status,
+    status: shop_status,
     email_verified: user.email_verified ?? false,
     phone_verified: user.phone_verified ?? false,
     date_of_birth: user.date_of_birth || null,
@@ -116,12 +135,23 @@ export class AuthService {
     const categoriesForShop = Array.from(new Set(rawCategories));
     const subcategoriesForShop = Array.from(new Set(rawSubcategories));
 
+    const resolvedShopName = shop_name || payload.spaceName || payload.space_name;
+    const rawShopType = String(shop_type || payload.space_type || payload.spaceType || 'goods').trim().toLowerCase();
+    const resolvedShopType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawShopType)
+      ? 'services'
+      : ['hybrid', 'hybrid_seller'].includes(rawShopType)
+        ? 'hybrid_seller'
+        : 'goods';
+
     await this.identityRepository.createSellerShop({
       shop_id: shopId,
       user_id: userId,
       seller_id: sellerId,
-      shop_name,
-      shop_type,
+      shop_name: resolvedShopName,
+      spaceName: resolvedShopName,
+      shop_type: resolvedShopType,
+      space_type: resolvedShopType,
+      spaceType: resolvedShopType,
       categories: categoriesForShop,
       subcategories: subcategoriesForShop,
       business_email: seller_email,

@@ -1,9 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useState } from 'react';
 
 interface Submenu {
   label: string;
@@ -23,12 +22,29 @@ interface SidebarMenuProps {
   module: SidebarModule;
   isActive: boolean;
   isExpanded: boolean;
+  currentRoute?: string;
 }
 
-const SidebarMenu: React.FC<SidebarMenuProps> = ({ module, isActive, isExpanded }) => {
-  const [isOpen, setIsOpen] = useState(false);
+const SidebarMenu: React.FC<SidebarMenuProps> = ({ module, isActive, isExpanded, currentRoute }) => {
+  const hasSubmenu = Boolean(module.submenus && module.submenus.length > 0);
+
+  const isChildActive = Boolean(
+    hasSubmenu &&
+    module.submenus?.some(
+      (sub) => !sub.isHeader && (currentRoute === sub.route || (currentRoute && currentRoute.startsWith(`${sub.route}/`)))
+    )
+  );
+
+  const [isOpen, setIsOpen] = useState(isChildActive);
+
+  // Auto-expand menu when a nested route becomes active
+  useEffect(() => {
+    if (isChildActive) {
+      setIsOpen(true);
+    }
+  }, [isChildActive]);
+
   const Icon = module.icon;
-  const hasSubmenu = module.submenus && module.submenus.length > 0;
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (hasSubmenu) {
@@ -37,6 +53,8 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ module, isActive, isExpanded 
     }
   };
 
+  const isParentActive = isActive || isChildActive;
+
   return (
     <div className="mb-1">
       <Link
@@ -44,8 +62,8 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ module, isActive, isExpanded 
         onClick={handleClick}
         className={cn(
           "flex items-center px-3 py-2.5 rounded-lg group transition-all duration-200",
-          isActive
-            ? "bg-blue-50 text-blue-700"
+          isParentActive
+            ? "bg-blue-50 text-blue-700 font-semibold"
             : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
         )}
       >
@@ -53,7 +71,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ module, isActive, isExpanded 
           size={20}
           className={cn(
             "flex-shrink-0 transition-colors",
-            isActive ? "text-blue-600" : "text-gray-400 group-hover:text-gray-500"
+            isParentActive ? "text-blue-600" : "text-gray-400 group-hover:text-gray-500"
           )}
         />
 
@@ -84,11 +102,20 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ module, isActive, isExpanded 
               );
             }
 
+            const isSubActive = Boolean(
+              currentRoute === sub.route || (currentRoute && currentRoute.startsWith(`${sub.route}/`))
+            );
+
             return (
               <Link
                 key={idx}
                 to={sub.route}
-                className="block px-3 py-2 text-sm text-gray-600 hover:text-blue-600 hover:bg-gray-50 rounded-md transition-colors"
+                className={cn(
+                  "block px-3 py-2 text-sm rounded-md transition-colors",
+                  isSubActive
+                    ? "bg-blue-50/70 text-blue-600 font-semibold"
+                    : "text-gray-600 hover:text-blue-600 hover:bg-gray-50"
+                )}
               >
                 {sub.label}
               </Link>

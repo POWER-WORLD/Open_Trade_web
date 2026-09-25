@@ -59,7 +59,9 @@ const normalizeCategories = (shop) => {
     ? shop.categories.filter(Boolean)
     : [];
 
-  return shop?.space_type === 'hybrid_seller' ? categories : categories.slice(0, 1);
+  const rawType = String(shop?.space_type || shop?.shop_type || shop?.spaceType || '').trim().toLowerCase();
+  const isHybrid = ['hybrid', 'hybrid_seller'].includes(rawType);
+  return isHybrid ? categories : categories.slice(0, 1);
 };
 
 const getSharedData = ({ user, shop }) => {

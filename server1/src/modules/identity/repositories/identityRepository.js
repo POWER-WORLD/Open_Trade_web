@@ -136,26 +136,37 @@ export class IdentityRepository {
     const resolvedShopId = shop_id;
     const resolvedUserId = user_id;
     const resolvedSellerId = await this.resolveSellerIdByUserId(resolvedUserId, seller_id || resolvedUserId);
-    const resolvedShopName = shop_name;
-    const resolvedShopType = shop_type;
-    const resolvedBusinessEmail = business_email;
-    const resolvedBusinessPhone = business_phone;
+    const resolvedShopName = shop_name || shopData.spaceName || shopData.space_name;
+    const resolvedShopType = shop_type || shopData.space_type || shopData.spaceType || 'goods';
+    const resolvedBusinessEmail = business_email || shopData.businessEmail || shopData.shop_email;
+    const resolvedBusinessPhone = business_phone || shopData.businessPhone || shopData.shop_phone_number;
     const taxonomy = normalizeShopTaxonomyFields({ categories, subcategories });
 
     const createdShop = await SellerShop.findOneAndUpdate(
-      { seller_id: resolvedSellerId },
+      { $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }, { user_id: resolvedUserId }, { userId: resolvedUserId }] },
       {
         $set: {
           shop_id: resolvedShopId,
           seller_id: resolvedSellerId,
           shopId: resolvedShopId,
           sellerId: resolvedSellerId,
+          user_id: resolvedUserId,
+          userId: resolvedUserId,
           shop_name: resolvedShopName,
+          spaceName: resolvedShopName,
+          space_name: resolvedShopName,
           shop_type: resolvedShopType,
+          space_type: resolvedShopType,
+          spaceType: resolvedShopType,
           shop_status: 'active',
+          status: 'active',
           shop_visibility: 'public',
           business_email: resolvedBusinessEmail || null,
+          businessEmail: resolvedBusinessEmail || null,
+          shop_email: resolvedBusinessEmail || null,
           business_phone: resolvedBusinessPhone || null,
+          businessPhone: resolvedBusinessPhone || null,
+          shop_phone_number: resolvedBusinessPhone || null,
           categories: taxonomy.categories,
           subcategories: taxonomy.subcategories
         }
@@ -169,7 +180,12 @@ export class IdentityRepository {
   async findShopByUserId(userId, sellerId = userId) {
     const resolvedSellerId = await this.resolveSellerIdByUserId(userId, sellerId || userId);
     const shopFromMongo = await SellerShop.findOne({
-      $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }]
+      $or: [
+        { seller_id: resolvedSellerId },
+        { sellerId: resolvedSellerId },
+        { user_id: userId },
+        { userId: userId }
+      ]
     }).lean();
     if (shopFromMongo) {
       return shopFromMongo;

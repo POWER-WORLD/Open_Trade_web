@@ -17,24 +17,46 @@ async function main() {
       continue;
     }
 
-    if (!doc.sellerId || !doc.shopId || !doc.seller_id || !doc.shop_id) {
-      console.log(`Updating doc ${doc._id} to ensure all ID fields are populated (${sellerId}, ${shopId})`);
-      await col.updateOne(
-        { _id: doc._id },
-        {
-          $set: {
-            sellerId,
-            shopId,
-            seller_id: sellerId,
-            shop_id: shopId
-          }
+    const resolvedName = doc.shop_name || doc.spaceName || doc.space_name || 'My Shop';
+    const rawType = String(doc.shop_type || doc.space_type || doc.spaceType || 'goods').trim().toLowerCase();
+    const resolvedType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawType)
+      ? 'services'
+      : ['hybrid', 'hybrid_seller'].includes(rawType)
+        ? 'hybrid_seller'
+        : 'goods';
+    const resolvedStatus = doc.shop_status || doc.status || 'active';
+    const resolvedEmail = doc.business_email || doc.businessEmail || doc.shop_email || null;
+    const resolvedPhone = doc.business_phone || doc.businessPhone || doc.shop_phone_number || null;
+
+    console.log(`Synchronizing doc ${doc._id}: Name="${resolvedName}", Type="${resolvedType}", Status="${resolvedStatus}"`);
+    await col.updateOne(
+      { _id: doc._id },
+      {
+        $set: {
+          sellerId,
+          shopId,
+          seller_id: sellerId,
+          shop_id: shopId,
+          shop_name: resolvedName,
+          spaceName: resolvedName,
+          space_name: resolvedName,
+          shop_type: resolvedType,
+          space_type: resolvedType,
+          spaceType: resolvedType,
+          shop_status: resolvedStatus,
+          status: resolvedStatus,
+          business_email: resolvedEmail,
+          businessEmail: resolvedEmail,
+          shop_email: resolvedEmail,
+          business_phone: resolvedPhone,
+          businessPhone: resolvedPhone,
+          shop_phone_number: resolvedPhone
         }
-      );
-    }
+      }
+    );
   }
 
-  // Also check if index sellerId_1 should be sparse
-  console.log('Done verifying and repairing shops.');
+  console.log('Done verifying and repairing all shops.');
   process.exit(0);
 }
 

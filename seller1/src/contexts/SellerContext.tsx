@@ -33,7 +33,14 @@ export const SellerProvider: React.FC<SellerProviderProps> = ({ children, seller
   const value = useMemo<SellerContextState>(() => {
     if (!profile) return { isLoading: true };
 
-    const sellerSpaceType = normalizeSpaceType((profile as Record<string, unknown>).space_type);
+    const rawType =
+      (profile as Record<string, unknown>).space_type ||
+      (profile as Record<string, unknown>).spaceType ||
+      (profile as Record<string, unknown>).shop_type ||
+      (profile as Record<string, unknown>).shopType ||
+      (profile as Record<string, unknown>).seller_type ||
+      (profile as Record<string, unknown>).sellerType;
+    const sellerSpaceType = normalizeSpaceType(rawType);
 
     return {
       sellerProfile: profile as Record<string, unknown>,

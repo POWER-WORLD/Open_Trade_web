@@ -27,6 +27,8 @@ import {
 } from 'recharts';
 import toast from 'react-hot-toast';
 import { PageHeader } from '@/components/common/PageHeader';
+import { cn } from '@/lib/utils';
+import { normalizeSpaceType } from '@/config/sidebarConfig';
 
 const DashboardOverviewPage: React.FC = () => {
   const { token, currentUser } = useAuth() as any;
@@ -36,6 +38,7 @@ const DashboardOverviewPage: React.FC = () => {
   const [stats, setStats] = useState<any>(null);
   const [dateRange, setDateRange] = useState<'today' | '7days' | '30days'>('30days');
   const [chartType, setChartType] = useState<'revenue' | 'volume'>('revenue');
+  const [hybridTab, setHybridTab] = useState<'orders' | 'bookings'>('orders');
 
   const fetchStats = async (showToast = false) => {
     try {
@@ -124,7 +127,15 @@ const DashboardOverviewPage: React.FC = () => {
     return 'text-slate-600';
   };
 
-  const spaceType = stats?.shop_type || stats?.spaceType || currentUser?.shop_type || currentUser?.spaceType || 'goods';
+  const spaceType = normalizeSpaceType(
+    stats?.shop_type ||
+    stats?.spaceType ||
+    stats?.space_type ||
+    currentUser?.shop_type ||
+    currentUser?.spaceType ||
+    currentUser?.space_type ||
+    'goods'
+  );
   const shopName = currentUser?.shop_name || stats?.shop_name || 'My Shop';
 
   return (
@@ -365,15 +376,51 @@ const DashboardOverviewPage: React.FC = () => {
             <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-slate-100 bg-slate-50/20 px-6 py-4">
               <div>
                 <CardTitle className="text-lg font-bold text-slate-850">
-                  {spaceType === 'services' ? 'Recent Service Bookings' : 'Recent Customer Orders'}
+                  {spaceType === 'services'
+                    ? 'Recent Service Bookings'
+                    : spaceType === 'hybrid_seller'
+                      ? (hybridTab === 'orders' ? 'Recent Customer Orders' : 'Recent Service Bookings')
+                      : 'Recent Customer Orders'}
                 </CardTitle>
                 <span className="text-xs text-slate-500">Business events needing fulfillment</span>
               </div>
-              <Button asChild variant="ghost" size="sm" className="text-blue-600 font-bold hover:bg-blue-50 text-xs">
-                <Link to={spaceType === 'services' ? '/seller/bookings' : '/seller/orders'}>
-                  View All <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                </Link>
-              </Button>
+              <div className="flex items-center gap-2">
+                {spaceType === 'hybrid_seller' && (
+                  <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setHybridTab('orders')}
+                      className={cn(
+                        "px-2.5 py-1 text-xs font-semibold rounded-md transition-all",
+                        hybridTab === 'orders' ? "bg-white text-blue-600 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                      )}
+                    >
+                      Orders
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHybridTab('bookings')}
+                      className={cn(
+                        "px-2.5 py-1 text-xs font-semibold rounded-md transition-all",
+                        hybridTab === 'bookings' ? "bg-white text-teal-600 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                      )}
+                    >
+                      Bookings
+                    </button>
+                  </div>
+                )}
+                <Button asChild variant="ghost" size="sm" className="text-blue-600 font-bold hover:bg-blue-50 text-xs">
+                  <Link to={
+                    spaceType === 'services'
+                      ? '/seller/bookings'
+                      : spaceType === 'hybrid_seller'
+                        ? (hybridTab === 'orders' ? '/seller/orders' : '/seller/bookings')
+                        : '/seller/orders'
+                  }>
+                    View All <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                  </Link>
+                </Button>
+              </div>
             </CardHeader>
 
             <CardContent className="p-6">
@@ -383,8 +430,8 @@ const DashboardOverviewPage: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  {/* Goods Flow: Show Orders */}
-                  {spaceType !== 'services' && (
+                  {/* Goods / Hybrid Orders Flow */}
+                  {(spaceType === 'goods' || (spaceType === 'hybrid_seller' && hybridTab === 'orders')) && (
                     <div className="divide-y divide-slate-100">
                       {(!stats?.orders?.orders || stats.orders.orders.length === 0) ? (
                         <div className="py-8 text-center text-slate-400 text-sm flex flex-col items-center justify-center">
@@ -415,8 +462,8 @@ const DashboardOverviewPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Services Flow: Show Bookings */}
-                  {spaceType === 'services' && (
+                  {/* Services / Hybrid Bookings Flow */}
+                  {(spaceType === 'services' || (spaceType === 'hybrid_seller' && hybridTab === 'bookings')) && (
                     <div className="divide-y divide-slate-100">
                       {(!stats?.bookings?.bookings || stats.bookings.bookings.length === 0) ? (
                         <div className="py-8 text-center text-slate-400 text-sm flex flex-col items-center justify-center">

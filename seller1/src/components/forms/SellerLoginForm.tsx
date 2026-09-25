@@ -89,6 +89,22 @@ export const SellerLoginForm: React.FC = () => {
     } catch (error) {
       const backendMessage = getBackendMessage(error);
 
+      if (backendMessage.toLowerCase().includes('not verified') || backendMessage.toLowerCase().includes('verify your')) {
+        toast({
+          title: "Account Verification Required",
+          description: backendMessage,
+          variant: "destructive"
+        });
+        const isEmail = data.emailOrPhone.includes('@');
+        navigate('/seller/verify', {
+          state: {
+            email: isEmail ? data.emailOrPhone : undefined,
+            phone: !isEmail ? data.emailOrPhone : undefined
+          }
+        });
+        return;
+      }
+
       toast({
         title: "Login Failed",
         description: backendMessage,

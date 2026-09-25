@@ -116,6 +116,7 @@ export const SERVICE_MODULES = [
     permissions: ['basic', 'premium', 'enterprise'],
     description: 'Customer reviews and ratings',
     submenus: [
+      { label: 'Shop Reviews & Ratings', route: '/seller/reviews/shop' },
       { label: 'Services Reviews & Ratings', route: '/seller/reviews/services' },
       { label: 'Provider Reviews & Ratings', route: '/seller/reviews/providers' }
     ]

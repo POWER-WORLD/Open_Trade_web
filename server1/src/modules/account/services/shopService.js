@@ -6,13 +6,19 @@ const normalizeShopDoc = (shop) => {
   const raw = typeof shop.toObject === 'function' ? shop.toObject() : { ...shop };
   const shopId = raw.shop_id || raw.shopId || '';
   const sellerId = raw.seller_id || raw.sellerId || '';
-  const shopName = raw.shop_name || raw.spaceName || '';
-  const shopType = raw.shop_type || raw.spaceType || 'goods';
+  const shopName = raw.shop_name || raw.spaceName || raw.space_name || '';
+  const rawType = String(raw.shop_type || raw.space_type || raw.spaceType || 'goods').trim().toLowerCase();
+  const shopType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawType)
+    ? 'services'
+    : ['hybrid', 'hybrid_seller'].includes(rawType)
+      ? 'hybrid_seller'
+      : 'goods';
   const shopStatus = raw.shop_status || raw.status || 'active';
   const businessEmail = raw.business_email || raw.businessEmail || raw.shop_email || '';
   const businessPhone = raw.business_phone || raw.businessPhone || raw.shop_phone_number || '';
   const storeAddress = raw.store_address || raw.storeAddress || {};
   const operatingHours = raw.operating_hours || raw.operatingHours || raw.shop_operating_hours || {};
+  const shopDescription = raw.shop_description || raw.spaceDescription || '';
 
   return {
     ...raw,
@@ -21,9 +27,15 @@ const normalizeShopDoc = (shop) => {
     seller_id: sellerId,
     sellerId,
     shop_name: shopName,
+    shopName,
     spaceName: shopName,
+    space_name: shopName,
     shop_type: shopType,
+    shopType: shopType,
+    space_type: shopType,
     spaceType: shopType,
+    shop_description: shopDescription,
+    spaceDescription: shopDescription,
     shop_status: shopStatus,
     status: shopStatus,
     business_email: businessEmail,

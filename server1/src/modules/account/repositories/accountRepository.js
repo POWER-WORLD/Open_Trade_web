@@ -398,15 +398,17 @@ export class AccountRepository {
 
     const shop_name = payload.shop_name ?? payload.spaceName ?? payload.shopName;
     const shop_logo_url = payload.shop_logo_url ?? payload.shopLogoUrl;
-    const shop_banner_url = payload.shop_banner_url ?? payload.shopBannerUrl;
-    const seller_profile_image = payload.seller_profile_image ?? payload.sellerProfileImage;
+    const shop_banner_url = payload.shop_banner_url ?? payload.shopBannerUrl ?? payload.coverBannerImageUrl;
+    const seller_profile_image = payload.seller_profile_image ?? payload.sellerProfileImage ?? payload.ownerPhotoUrl;
     const shop_images = payload.shop_images ?? payload.shopImages;
     const shop_description = payload.shop_description ?? payload.spaceDescription ?? payload.shopDescription;
     const established_year = payload.established_year ?? payload.establishedYear;
-    const business_email = payload.business_email ?? payload.businessEmail;
-    const business_phone = payload.business_phone ?? payload.businessPhone;
+    const business_email = payload.business_email ?? payload.businessEmail ?? payload.shop_email;
+    const business_phone = payload.business_phone ?? payload.businessPhone ?? payload.shop_phone_number;
     const customer_support_number = payload.customer_support_number ?? payload.customerSupportNumber;
     const location_type = payload.location_type ?? payload.locationType;
+    const shop_type = payload.shop_type ?? payload.space_type ?? payload.spaceType;
+    const shop_status = payload.shop_status ?? payload.status;
     const categories = payload.categories;
     const subcategories = payload.subcategories;
     const store_address = payload.store_address ?? payload.storeAddress;
@@ -416,6 +418,25 @@ export class AccountRepository {
 
     if (shop_name !== undefined) {
       setPayload.shop_name = shop_name;
+      setPayload.spaceName = shop_name;
+      setPayload.space_name = shop_name;
+    }
+
+    if (shop_type !== undefined) {
+      const rawType = String(shop_type).trim().toLowerCase();
+      const resolvedType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawType)
+        ? 'services'
+        : ['hybrid', 'hybrid_seller'].includes(rawType)
+          ? 'hybrid_seller'
+          : 'goods';
+      setPayload.shop_type = resolvedType;
+      setPayload.space_type = resolvedType;
+      setPayload.spaceType = resolvedType;
+    }
+
+    if (shop_status !== undefined) {
+      setPayload.shop_status = shop_status;
+      setPayload.status = shop_status;
     }
 
     if (shop_logo_url !== undefined) {
@@ -424,10 +445,12 @@ export class AccountRepository {
 
     if (shop_banner_url !== undefined) {
       setPayload.shop_banner_url = shop_banner_url;
+      setPayload.coverBannerImageUrl = shop_banner_url;
     }
 
     if (seller_profile_image !== undefined) {
       setPayload.seller_profile_image = seller_profile_image;
+      setPayload.ownerPhotoUrl = seller_profile_image;
     }
 
     if (shop_images !== undefined) {
@@ -436,34 +459,47 @@ export class AccountRepository {
 
     if (shop_description !== undefined) {
       setPayload.shop_description = shop_description;
+      setPayload.spaceDescription = shop_description;
     }
 
     if (established_year !== undefined) {
-      setPayload.established_year = toIntegerOrNull(established_year);
+      const parsedYear = toIntegerOrNull(established_year);
+      setPayload.established_year = parsedYear;
+      setPayload.establishedYear = parsedYear;
     }
 
     if (business_email !== undefined) {
       setPayload.business_email = business_email;
+      setPayload.businessEmail = business_email;
+      setPayload.shop_email = business_email;
     }
 
     if (business_phone !== undefined) {
       setPayload.business_phone = business_phone;
+      setPayload.businessPhone = business_phone;
+      setPayload.shop_phone_number = business_phone;
     }
 
     if (customer_support_number !== undefined) {
       setPayload.customer_support_number = customer_support_number;
+      setPayload.customerSupportNumber = customer_support_number;
     }
 
     if (location_type !== undefined) {
       setPayload.location_type = location_type;
+      setPayload.locationType = location_type;
     }
 
     if (store_address !== undefined) {
-      setPayload.store_address = normalizeObject(store_address);
+      const normAddr = normalizeObject(store_address);
+      setPayload.store_address = normAddr;
+      setPayload.storeAddress = normAddr;
     }
 
     if (operating_hours !== undefined) {
-      setPayload.operating_hours = normalizeObject(operating_hours);
+      const normHours = normalizeObject(operating_hours);
+      setPayload.operating_hours = normHours;
+      setPayload.operatingHours = normHours;
     }
 
     if (categories !== undefined || subcategories !== undefined) {

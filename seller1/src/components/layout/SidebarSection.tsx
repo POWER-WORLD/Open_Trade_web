@@ -55,6 +55,7 @@ const SidebarSection: React.FC<SidebarSectionProps> = ({ title, modules, current
               key={module.id}
               module={module}
               isActive={isActive}
+              currentRoute={currentRoute}
               isExpanded={isSidebarExpanded}
             />
           );

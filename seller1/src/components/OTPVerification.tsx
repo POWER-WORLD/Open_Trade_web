@@ -128,20 +128,21 @@ export const OTPVerification: React.FC = () => {
     try {
       if (verifyBoth) {
         await Promise.all([
-          apiRequest('/api/seller/resend-otp', {
+          apiRequest('/api/auth/resend-otp', {
             method: 'POST',
             body: { email }
-          }),
-          apiRequest('/api/seller/resend-otp', {
+          }).catch(() => apiRequest('/api/seller/resend-otp', { method: 'POST', body: { email } })),
+          apiRequest('/api/auth/resend-otp', {
             method: 'POST',
             body: { phone }
-          })
+          }).catch(() => apiRequest('/api/seller/resend-otp', { method: 'POST', body: { phone } }))
         ]);
       } else {
-        await apiRequest('/api/seller/resend-otp', {
+        const resendPayload = email ? { email } : { phone };
+        await apiRequest('/api/auth/resend-otp', {
           method: 'POST',
-          body: { email, phone }
-        });
+          body: resendPayload
+        }).catch(() => apiRequest('/api/seller/resend-otp', { method: 'POST', body: resendPayload }));
       }
 
       toast({

@@ -1,5 +1,25 @@
 export const SPACE_TYPES = ['goods', 'services', 'hybrid_seller'];
 
+export const SPACE_TYPE_MAP = {
+  goods: 'goods',
+  good: 'goods',
+  goods_seller: 'goods',
+  product: 'goods',
+  products: 'goods',
+  services: 'services',
+  service: 'services',
+  service_seller: 'services',
+  service_provider: 'services',
+  hybrid: 'hybrid_seller',
+  hybrid_seller: 'hybrid_seller'
+};
+
+export const normalizeSpaceType = (value) => {
+  if (!value) return 'goods';
+  const normalized = String(value).trim().toLowerCase();
+  return SPACE_TYPE_MAP[normalized] || (SPACE_TYPES.includes(normalized) ? normalized : 'goods');
+};
+
 export const SELLER_CATEGORIES = [
   // Core Business Types
   'individual_retail',

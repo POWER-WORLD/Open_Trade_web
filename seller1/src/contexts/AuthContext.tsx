@@ -139,9 +139,9 @@ const normalizeSpaceTypeValue = (value: unknown): SpaceType => {
     .trim()
     .toLowerCase();
 
-  if (normalized === 'goods') return 'goods';
-  if (normalized === 'services') return 'services';
-  if (normalized === 'hybrid_seller') return 'hybrid_seller';
+  if (['goods', 'good', 'goods_seller', 'product', 'products'].includes(normalized)) return 'goods';
+  if (['services', 'service', 'service_seller', 'service_provider'].includes(normalized)) return 'services';
+  if (['hybrid', 'hybrid_seller'].includes(normalized)) return 'hybrid_seller';
   return 'goods';
 };
 
@@ -194,19 +194,42 @@ const normalizeTaxonomyList = (...values: unknown[]): string[] => normalizeRegis
 const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerProfile | null => {
   if (!seller) return null;
 
-  const fallbackSpaceType = normalizeSpaceTypeValue(seller.space_type || seller.spaceType || 'goods');
+  const rawSpaceType =
+    seller.space_type ||
+    seller.spaceType ||
+    seller.shop_type ||
+    seller.shopType ||
+    seller.seller_type ||
+    seller.sellerType;
+  const fallbackSpaceType = normalizeSpaceTypeValue(rawSpaceType || 'goods');
   const normalizedCategories = normalizeTaxonomyList(seller.categories, seller.category);
   const normalizedSubcategories = normalizeTaxonomyList(seller.subcategories, seller.subcategory);
+
+  const resolvedShopName =
+    (seller.shop_name as string) ||
+    (seller.spaceName as string) ||
+    (seller.space_name as string) ||
+    (seller.shopName as string) ||
+    '';
 
   return {
     ...seller,
     dateOfBirth: seller.dateOfBirth || seller.date_of_birth || '',
     date_of_birth: seller.date_of_birth || seller.dateOfBirth || '',
     seller_id: seller.seller_id || seller.user_id || seller.userId,
+    sellerId: seller.seller_id || seller.user_id || seller.userId,
     user_id: seller.user_id || seller.seller_id || seller.userId,
+    userId: seller.user_id || seller.seller_id || seller.userId,
     shop_id: seller.shop_id || seller.shopId || null,
+    shopId: seller.shop_id || seller.shopId || null,
+    shop_name: resolvedShopName,
+    shopName: resolvedShopName,
+    spaceName: resolvedShopName,
+    space_name: resolvedShopName,
     space_type: fallbackSpaceType,
     spaceType: fallbackSpaceType,
+    shop_type: fallbackSpaceType,
+    shopType: fallbackSpaceType,
     categories: normalizedCategories,
     subcategories: normalizedSubcategories,
     account_status: seller.account_status || 'approved',
@@ -217,7 +240,7 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     phone_verified: seller.phone_verified ?? seller.phoneVerified ?? false,
     business_info: {
       ...(seller.business_info || {}),
-      business_name: seller.business_info?.business_name || (seller.spaceName as string) || (seller.space_name as string) || '',
+      business_name: seller.business_info?.business_name || resolvedShopName,
       business_email: seller.business_info?.business_email || (seller.email as string) || '',
       business_phone: seller.business_info?.business_phone || (seller.phone as string) || ''
     }
@@ -266,32 +289,42 @@ const mapProfileShopToSeller = (
   const resolvedEmail = (profile.seller_email as string) || profile.emailAddress || (profile.email as string);
   const resolvedPhone = (profile.seller_phone_number as string) || profile.phoneNumber || (profile.phone as string);
   const resolvedShopId = (shop?.shop_id as string | number) || shop?.shopId;
-  const resolvedShopName = (shop?.shop_name as string) || shop?.spaceName || '';
+  const resolvedShopName = (shop?.shop_name as string) || (shop?.spaceName as string) || (shop?.space_name as string) || (shop?.shopName as string) || '';
   const resolvedDob = (profile.seller_date_of_birth as string) || profile.dateOfBirth;
+  const rawShopType = shop?.space_type || shop?.spaceType || shop?.shop_type || shop?.shopType;
+  const resolvedSpaceType = normalizeSpaceTypeValue(rawShopType);
 
   return {
     seller_id: resolvedSellerId,
+    sellerId: resolvedSellerId,
     seller_full_name: resolvedFullName,
+    fullName: resolvedFullName,
     seller_email: resolvedEmail,
+    email: resolvedEmail,
     seller_phone_number: resolvedPhone,
+    phone: resolvedPhone,
     seller_date_of_birth: resolvedDob,
     shop_id: resolvedShopId,
+    shopId: resolvedShopId,
     shop_name: resolvedShopName,
+    shopName: resolvedShopName,
+    spaceName: resolvedShopName,
+    space_name: resolvedShopName,
     user_id: profile.userId,
-    fullName: resolvedFullName,
+    userId: profile.userId,
     dateOfBirth: resolvedDob,
     date_of_birth: resolvedDob,
-    email: resolvedEmail,
-    phone: resolvedPhone,
     email_verified: profile.emailVerified ?? false,
     phone_verified: profile.phoneVerified ?? false,
-    spaceName: resolvedShopName,
-    space_type: shop?.spaceType as SpaceType,
+    space_type: resolvedSpaceType,
+    spaceType: resolvedSpaceType,
+    shop_type: resolvedSpaceType,
+    shopType: resolvedSpaceType,
     categories: normalizedCategories,
     subcategories: normalizedSubcategories,
     business_info: {
       business_name: resolvedShopName,
-      description: (shop?.shop_description as string) || shop?.shopDescription,
+      description: (shop?.shop_description as string) || shop?.shopDescription || (shop?.spaceDescription as string) || '',
       business_email: (shop?.business_email as string) || shop?.businessEmail || '',
       business_phone: (shop?.business_phone as string) || shop?.businessPhone || ''
     },
@@ -451,6 +484,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }) as { token: string; seller: Partial<SellerProfile>; sessionExpiresAt?: number };
 
     setAuthenticatedUser({ token: response.token, seller: response.seller, expiresAt: response.sessionExpiresAt });
+    syncUserFromBackend(response.token, response.sessionExpiresAt).catch(() => {});
     return response as Record<string, unknown>;
   };
 
@@ -463,6 +497,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const normalizedSubcategory = normalizeRegistrationList(data.subcategories);
 
     const rawPassword = String(data.seller_password || data.password || '').trim();
+    const resolvedShopName = String(data.shop_name || data.spaceName || data.space_name || '').trim();
+    const resolvedType = mapSpaceType(data.shop_type || data.spaceType || data.space_type);
 
     return apiRequest('/api/auth/register', {
       method: 'POST',
@@ -474,8 +510,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         } : {}),
         password: rawPassword,
         seller_password: rawPassword,
-        shop_name: data.shop_name || data.spaceName,
-        shop_type: mapSpaceType(data.shop_type || data.spaceType),
+        shop_name: resolvedShopName,
+        spaceName: resolvedShopName,
+        space_name: resolvedShopName,
+        shop_type: resolvedType,
+        space_type: resolvedType,
+        spaceType: resolvedType,
         categories: normalizedCategory,
         subcategories: normalizedSubcategory
       }
@@ -496,6 +536,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }) as { token: string; seller: Partial<SellerProfile>; sessionExpiresAt?: number };
 
     setAuthenticatedUser({ token: response.token, seller: response.seller, expiresAt: response.sessionExpiresAt });
+    syncUserFromBackend(response.token, response.sessionExpiresAt).catch(() => {});
     return response as Record<string, unknown>;
   };
 

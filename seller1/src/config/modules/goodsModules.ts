@@ -5,7 +5,8 @@ import {
   Tag, 
   TrendingUp, 
   Warehouse,
-  Star
+  Star,
+  Users
 } from 'lucide-react';
 
 // GOODS-SPECIFIC MODULES - Only visible for space_type = 'goods' or 'hybrid'
@@ -19,6 +20,16 @@ export const GOODS_MODULES = [
     section: 'Sales Management',
     permissions: ['basic', 'premium', 'enterprise'],
     description: 'Manage product orders'
+  },
+  // SALES MANAGEMENT - Customers
+  {
+    id: 'customers',
+    label: 'Customers',
+    route: '/seller/customers',
+    icon: Users,
+    section: 'Sales Management',
+    permissions: ['basic', 'premium', 'enterprise'],
+    description: 'Manage customer relationships'
   },
   // CATALOG - Product Management
   {

@@ -9,21 +9,29 @@ export const useSidebarModules = (sellerProfile) => {
   const modules = useMemo(() => {
     if (!sellerProfile) return [];
 
-    const { space_type } = sellerProfile;
-    const sellerSpaceType = normalizeSpaceType(space_type);
+    const spaceType =
+      sellerProfile.space_type ||
+      sellerProfile.spaceType ||
+      sellerProfile.shop_type ||
+      sellerProfile.shopType ||
+      sellerProfile.seller_type ||
+      sellerProfile.sellerType;
+    const sellerSpaceType = normalizeSpaceType(spaceType);
     
     // 1. Gather relevant modules based on space type (core + type-specific)
     let availableModules = getModulesBySpaceType(sellerSpaceType);
     const sectionOrder = getSectionOrderBySpaceType(sellerSpaceType);
 
-    // 2. Deduplicate modules by ID, merging submenus for same-ID modules
-    //    e.g. core 'reviews' (Shop) + goods 'reviews' (Products) → merged submenus
+    // 2. Deduplicate modules by ID, merging submenus for same-ID modules deduplicating by route
     const moduleMap = new Map();
     availableModules.forEach(module => {
       if (moduleMap.has(module.id)) {
         const existing = moduleMap.get(module.id);
         if (module.submenus && module.submenus.length > 0) {
-          existing.submenus = [...(existing.submenus || []), ...module.submenus];
+          const currentSubmenus = existing.submenus || [];
+          const existingRoutes = new Set(currentSubmenus.map((s: any) => s.route));
+          const newSubmenus = module.submenus.filter((s: any) => !existingRoutes.has(s.route));
+          existing.submenus = [...currentSubmenus, ...newSubmenus];
         }
       } else {
         moduleMap.set(module.id, { ...module, submenus: [...(module.submenus || [])] });

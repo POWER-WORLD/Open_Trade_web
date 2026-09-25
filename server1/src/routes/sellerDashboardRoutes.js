@@ -4,6 +4,7 @@ import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 import { Product } from '../modules/product/product.model.js';
 import { Service } from '../modules/services/services.model.js';
 import { requireAuth } from '../modules/identity/index.js';
+import { normalizeSpaceType } from '../modules/catalog/entities/sellerTaxonomy.js';
 import { urlsConfig } from '../config/urls.config.js';
 import { authConfig } from '../config/auth.config.js';
 
@@ -67,7 +68,8 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     }).lean().exec();
 
     const shopId = shop ? (shop.shop_id || shop.shopId) : null;
-    const spaceType = shop ? (shop.space_type || shop.spaceType || 'goods') : 'goods';
+    const rawType = shop ? (shop.shop_type || shop.space_type || shop.spaceType || 'goods') : 'goods';
+    const spaceType = normalizeSpaceType(rawType);
 
     // 2. Prepare parallel queries
     const queries = [];
@@ -243,10 +245,17 @@ router.get('/stats', requireAuth, async (req, res, next) => {
       status: 'success',
       data: {
         spaceType,
+        space_type: spaceType,
+        shop_type: spaceType,
+        shopType: spaceType,
         shop_name: resolvedShopName,
-        shop_id: resolvedShopId,
-        seller_id: resolvedSellerId,
         shopName: resolvedShopName,
+        spaceName: resolvedShopName,
+        space_name: resolvedShopName,
+        shop_id: resolvedShopId,
+        shopId: resolvedShopId,
+        seller_id: resolvedSellerId,
+        sellerId: resolvedSellerId,
         products: productsStats,
         services: servicesStats,
         reviews: reviewsStats,
