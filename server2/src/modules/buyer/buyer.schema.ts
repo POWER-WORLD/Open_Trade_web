@@ -104,16 +104,56 @@ export const createBookingSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateBuyerProfileSchema = z.object({
-  buyer_full_name: z.string().trim().min(2).max(120),
-  buyer_email: z.string().trim().email().transform((value) => value.toLowerCase()),
-  buyer_phone_number: z
-    .string()
-    .trim()
-    .regex(PHONE_REGEX, 'Phone must be in a valid international format.'),
-  buyer_profile_image: z.string().trim().url().optional().nullable().or(z.literal('')),
-  buyer_email_otp: z.string().trim().optional(),
-  buyer_phone_otp: z.string().trim().optional(),
+export const updateBuyerPreferencesSchema = z
+  .object({
+    theme: z.enum(['light', 'dark', 'system']).optional(),
+    language: z.string().trim().min(2).max(10).optional(),
+    notifications: z
+      .object({
+        email: z.boolean().optional(),
+        push: z.boolean().optional(),
+        sms: z.boolean().optional(),
+      })
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one preference setting must be provided.',
+  });
+
+export const updateBuyerProfileSchema = z
+  .object({
+    buyer_full_name: z.string().trim().min(2).max(120).optional(),
+    buyer_email: z.string().trim().email().transform((value) => value.toLowerCase()).optional(),
+    buyer_phone_number: z
+      .string()
+      .trim()
+      .regex(PHONE_REGEX, 'Phone must be in a valid international format.')
+      .optional(),
+    buyer_profile_image: z.string().trim().url().optional().nullable().or(z.literal('')),
+    buyer_email_otp: z.string().trim().optional(),
+    buyer_phone_otp: z.string().trim().optional(),
+    preferences: z
+      .object({
+        theme: z.enum(['light', 'dark', 'system']).optional(),
+        language: z.string().trim().min(2).max(10).optional(),
+        notifications: z
+          .object({
+            email: z.boolean().optional(),
+            push: z.boolean().optional(),
+            sms: z.boolean().optional(),
+          })
+          .optional(),
+      })
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field is required to update profile.',
+  });
+
+export const deleteBuyerAccountSchema = z.object({
+  current_password: z.string().min(1, 'Current password is required to delete your account.'),
+  confirmation_phrase: z.string().trim().optional(),
+  reason: z.string().trim().max(500).optional(),
 });
 
 export const changeBuyerPasswordSchema = z
@@ -150,5 +190,7 @@ export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 export type UpdateBuyerProfileInput = z.infer<typeof updateBuyerProfileSchema>;
+export type UpdateBuyerPreferencesInput = z.infer<typeof updateBuyerPreferencesSchema>;
+export type DeleteBuyerAccountInput = z.infer<typeof deleteBuyerAccountSchema>;
 export type ChangeBuyerPasswordInput = z.infer<typeof changeBuyerPasswordSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;

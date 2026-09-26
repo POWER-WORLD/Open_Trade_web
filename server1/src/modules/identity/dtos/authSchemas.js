@@ -231,7 +231,7 @@ export const verifyRegistrationOtpSchema = z
 export const resendOtpSchema = z.object({
   email: z.string().email().optional(),
   phone: z.string().min(8).optional(),
-  purpose: z.enum(['registration', 'profile_email_change', 'profile_phone_change']).optional()
+  purpose: z.enum(['registration', 'registration_email', 'registration_phone', 'profile_email_change', 'profile_phone_change']).optional()
 });
 
 export const requestContactChangeOtpSchema = z.object({

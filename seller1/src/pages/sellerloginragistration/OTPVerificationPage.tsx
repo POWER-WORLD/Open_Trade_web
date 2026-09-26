@@ -10,8 +10,8 @@ const OTPVerificationPage: React.FC<OTPVerificationPageProps> = () => {
   return (
     <>
       <Helmet>
-        <title>Verify Your Account - OTP Verification</title>
-        <meta name="description" content="Enter the verification code sent to your email or phone to complete your seller registration." />
+        <title>Verify Your Email - OTP Verification</title>
+        <meta name="description" content="Enter the verification code sent to your email to complete your seller registration." />
       </Helmet>
 
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50 flex items-center justify-center py-12 px-4">

@@ -1,5 +1,26 @@
 import { AppError } from '../../../shared/base/AppError.js';
 
+const formatUserProfileResponse = (user) => {
+  if (!user) return null;
+  const isEmailVerified = Boolean(user.email_verified);
+  const isPhoneVerified = Boolean(user.phone_verified);
+  const verificationStatus = user.seller_verification_status || (isEmailVerified ? 'verified' : 'unverified');
+
+  return {
+    ...user,
+    email_verified: isEmailVerified,
+    emailVerified: isEmailVerified,
+    phone_verified: isPhoneVerified,
+    phoneVerified: isPhoneVerified,
+    is_verified: isEmailVerified,
+    isVerified: isEmailVerified,
+    seller_verification_status: verificationStatus,
+    verification_status: verificationStatus,
+    seller_account_status: user.seller_account_status || 'active',
+    account_status: user.seller_account_status || 'active'
+  };
+};
+
 export class ProfileService {
   constructor({ accountRepository }) {
     this.accountRepository = accountRepository;
@@ -10,7 +31,7 @@ export class ProfileService {
     if (!user) {
       throw new AppError(404, 'User not found');
     }
-    return { profile: user };
+    return { profile: formatUserProfileResponse(user) };
   }
 
   async updateMyProfile({ userId, sellerId, payload }) {
@@ -48,7 +69,7 @@ export class ProfileService {
 
     return {
       message: 'Profile updated successfully',
-      profile: updatedUser
+      profile: formatUserProfileResponse(updatedUser)
     };
   }
 

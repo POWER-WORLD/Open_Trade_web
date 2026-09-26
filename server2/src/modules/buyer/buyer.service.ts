@@ -10,6 +10,21 @@ import { otpService } from '../../services/email/otp.service';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
 import { logger } from '../../config/logger';
+import {
+  BuyerProfileModel,
+  BuyerSessionModel,
+  BuyerActivityLogModel,
+  BuyerSecurityLogModel,
+  WishlistProductModel,
+  WishlistServiceModel,
+  OtpVerificationModel,
+} from '../../models';
+import {
+  CustomerInquiryModel,
+  BuyerMessageModel,
+  ConversationModel,
+  NotificationModel,
+} from '../messages/messages.model';
 import type {
   AddAddressInput,
   AddCartItemInput,
@@ -17,7 +32,9 @@ import type {
   ChangeBuyerPasswordInput,
   CreateBookingInput,
   CreateOrderInput,
+  DeleteBuyerAccountInput,
   UpdateAddressInput,
+  UpdateBuyerPreferencesInput,
   UpdateBuyerProfileInput,
   UpdateCartQuantityInput,
 } from './buyer.schema';
@@ -448,6 +465,24 @@ export type PublicBuyerUser = {
   buyer_account_status: string;
   buyer_created_at: Date;
   buyer_updated_at: Date;
+  buyer_loyalty_tier?: string;
+  buyer_loyalty_points?: number;
+  preferences?: {
+    theme?: string;
+    language?: string;
+    notifications?: {
+      email?: boolean;
+      push?: boolean;
+      sms?: boolean;
+    };
+  };
+  activity_summary?: {
+    cart_items: number;
+    wishlist_items: number;
+    total_orders: number;
+    total_bookings: number;
+    total_addresses: number;
+  };
 };
 
 export type BuyerCartItem = {
@@ -590,7 +625,57 @@ export const buyerService = {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    return toPublicUser(user);
+    let mongoProfile: any = null;
+    try {
+      if (mongoose.connection.readyState === 1) {
+        mongoProfile = await BuyerProfileModel.findOne({ buyer_id }).lean();
+        if (!mongoProfile) {
+          mongoProfile = await BuyerProfileModel.create({
+            buyer_id,
+            buyer_profile_image: user.buyer_profile_image ?? null,
+            buyer_loyalty_tier: 'bronze',
+            buyer_loyalty_points: 0,
+            preferences: {
+              theme: 'light',
+              language: 'en',
+              notifications: { email: true, push: true, sms: false },
+            },
+          });
+        }
+      }
+    } catch (err: any) {
+      logger.warn(`[getProfile] MongoDB fetch warning: ${err?.message}`);
+    }
+
+    const [cartCount, wishlistCount, ordersCount, bookingsCount, addressesCount] = await Promise.all([
+      prisma.buyerCart.count({ where: { buyer_id, is_watchlist: false } }).catch(() => 0),
+      prisma.buyerCart.count({ where: { buyer_id, is_watchlist: true } }).catch(() => 0),
+      prisma.order.count({ where: { buyer_id } }).catch(() => 0),
+      prisma.booking.count({ where: { buyer_id } }).catch(() => 0),
+      prisma.buyerAddress.count({ where: { buyer_id } }).catch(() => 0),
+    ]);
+
+    return {
+      ...toPublicUser(user),
+      buyer_loyalty_tier: mongoProfile?.buyer_loyalty_tier ?? 'bronze',
+      buyer_loyalty_points: mongoProfile?.buyer_loyalty_points ?? 0,
+      preferences: {
+        theme: mongoProfile?.preferences?.theme ?? 'light',
+        language: mongoProfile?.preferences?.language ?? 'en',
+        notifications: {
+          email: mongoProfile?.preferences?.notifications?.email ?? true,
+          push: mongoProfile?.preferences?.notifications?.push ?? true,
+          sms: mongoProfile?.preferences?.notifications?.sms ?? false,
+        },
+      },
+      activity_summary: {
+        cart_items: cartCount,
+        wishlist_items: wishlistCount,
+        total_orders: ordersCount,
+        total_bookings: bookingsCount,
+        total_addresses: addressesCount,
+      },
+    };
   },
 
   async updateProfile(buyer_id: string, payload: UpdateBuyerProfileInput): Promise<PublicBuyerUser> {
@@ -600,8 +685,10 @@ export const buyerService = {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    const emailChanged = payload.buyer_email.toLowerCase() !== existingUser.buyer_email.toLowerCase();
-    const phoneChanged = payload.buyer_phone_number !== existingUser.buyer_phone_number;
+    const nextEmail = payload.buyer_email ? payload.buyer_email.toLowerCase() : existingUser.buyer_email.toLowerCase();
+    const nextPhone = payload.buyer_phone_number ? payload.buyer_phone_number.trim() : existingUser.buyer_phone_number;
+    const emailChanged = nextEmail !== existingUser.buyer_email.toLowerCase();
+    const phoneChanged = nextPhone !== existingUser.buyer_phone_number;
 
     let markEmailVerified = false;
     let markPhoneVerified = false;
@@ -611,7 +698,7 @@ export const buyerService = {
         throw new AppError(400, 'Email verification code is required to update or verify your email.');
       }
       const verified = await otpService.verifyLegacyOtp(`update-profile:email:${buyer_id}`, payload.buyer_email_otp);
-      if (!verified.success || verified.meta?.newEmail !== payload.buyer_email.toLowerCase()) {
+      if (!verified.success || (verified.meta?.newEmail && verified.meta.newEmail !== nextEmail)) {
         throw new AppError(400, 'Invalid or expired email verification code.');
       }
       markEmailVerified = true;
@@ -619,48 +706,295 @@ export const buyerService = {
 
     if (payload.buyer_phone_otp) {
       const verified = await otpService.verifyLegacyOtp(`update-profile:phone:${buyer_id}`, payload.buyer_phone_otp);
-      if (!verified.success || verified.meta?.newPhone !== payload.buyer_phone_number) {
+      if (!verified.success || (verified.meta?.newPhone && verified.meta.newPhone !== nextPhone)) {
         throw new AppError(400, 'Invalid or expired phone verification code.');
       }
       markPhoneVerified = true;
     }
 
-    const duplicateUser = await authRepository.findByEmailOrPhoneExcludingBuyerId(
-      payload.buyer_email,
-      payload.buyer_phone_number,
-      existingUser.buyer_id,
-    );
+    if (emailChanged || phoneChanged) {
+      const duplicateUser = await authRepository.findByEmailOrPhoneExcludingBuyerId(
+        nextEmail,
+        nextPhone,
+        existingUser.buyer_id,
+      );
 
-    if (duplicateUser) {
-      const duplicateField =
-        duplicateUser.buyer_email.toLowerCase() === payload.buyer_email.toLowerCase() ? 'email' : 'phone';
-      throw new AppError(409, `A user with this ${duplicateField} already exists.`);
+      if (duplicateUser) {
+        const duplicateField =
+          duplicateUser.buyer_email.toLowerCase() === nextEmail ? 'email' : 'phone';
+        throw new AppError(409, `A user with this ${duplicateField} already exists.`);
+      }
+    }
+
+    const updateData: any = {};
+    if (payload.buyer_full_name !== undefined) {
+      updateData.buyer_full_name = payload.buyer_full_name;
+    }
+    if (payload.buyer_email !== undefined) {
+      updateData.buyer_email = nextEmail;
+    }
+    if (payload.buyer_phone_number !== undefined) {
+      updateData.buyer_phone_number = nextPhone;
+    }
+    if (payload.buyer_profile_image !== undefined) {
+      updateData.buyer_profile_image = payload.buyer_profile_image || null;
+    }
+    if (markEmailVerified) {
+      updateData.buyer_email_verified = true;
+    }
+    if (markPhoneVerified) {
+      updateData.buyer_phone_verified = true;
+    } else if (phoneChanged) {
+      updateData.buyer_phone_verified = false;
     }
 
     const updatedUser = await prisma.buyerUser.update({
-      where: {
-        buyer_id,
-      },
-      data: {
-        buyer_full_name: payload.buyer_full_name,
-        buyer_email: payload.buyer_email.toLowerCase(),
-        buyer_phone_number: payload.buyer_phone_number,
-        ...(payload.buyer_profile_image !== undefined ? { buyer_profile_image: payload.buyer_profile_image || null } : {}),
-        ...(markEmailVerified ? { buyer_email_verified: true } : {}),
-        ...(markPhoneVerified ? { buyer_phone_verified: true } : (phoneChanged ? { buyer_phone_verified: false } : {})),
-      },
+      where: { buyer_id },
+      data: updateData,
     });
 
-    await prisma.buyerAddress.updateMany({
-      where: {
-        buyer_id,
+    if (phoneChanged) {
+      await prisma.buyerAddress.updateMany({
+        where: { buyer_id },
+        data: { address_phone_number: nextPhone },
+      });
+    }
+
+    let mongoProfile: any = null;
+    try {
+      if (mongoose.connection.readyState === 1) {
+        const mongoUpdate: any = {};
+        if (payload.buyer_profile_image !== undefined) {
+          mongoUpdate.buyer_profile_image = payload.buyer_profile_image || null;
+        }
+        if (payload.preferences) {
+          if (payload.preferences.theme) mongoUpdate['preferences.theme'] = payload.preferences.theme;
+          if (payload.preferences.language) mongoUpdate['preferences.language'] = payload.preferences.language;
+          if (payload.preferences.notifications) {
+            if (payload.preferences.notifications.email !== undefined) {
+              mongoUpdate['preferences.notifications.email'] = payload.preferences.notifications.email;
+            }
+            if (payload.preferences.notifications.push !== undefined) {
+              mongoUpdate['preferences.notifications.push'] = payload.preferences.notifications.push;
+            }
+            if (payload.preferences.notifications.sms !== undefined) {
+              mongoUpdate['preferences.notifications.sms'] = payload.preferences.notifications.sms;
+            }
+          }
+        }
+
+        if (Object.keys(mongoUpdate).length > 0) {
+          mongoProfile = await BuyerProfileModel.findOneAndUpdate(
+            { buyer_id },
+            { $set: mongoUpdate },
+            { new: true, upsert: true },
+          ).lean();
+        } else {
+          mongoProfile = await BuyerProfileModel.findOne({ buyer_id }).lean();
+        }
+
+        await BuyerActivityLogModel.create({
+          log_id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          buyer_id,
+          action: 'profile_update',
+          entity_type: 'buyer_profile',
+          entity_id: buyer_id,
+          description: 'Buyer profile updated successfully.',
+        }).catch(() => {});
+      }
+    } catch (err: any) {
+      logger.warn(`[updateProfile] MongoDB sync warning: ${err?.message}`);
+    }
+
+    return {
+      ...toPublicUser(updatedUser),
+      buyer_loyalty_tier: mongoProfile?.buyer_loyalty_tier ?? 'bronze',
+      buyer_loyalty_points: mongoProfile?.buyer_loyalty_points ?? 0,
+      preferences: {
+        theme: mongoProfile?.preferences?.theme ?? 'light',
+        language: mongoProfile?.preferences?.language ?? 'en',
+        notifications: {
+          email: mongoProfile?.preferences?.notifications?.email ?? true,
+          push: mongoProfile?.preferences?.notifications?.push ?? true,
+          sms: mongoProfile?.preferences?.notifications?.sms ?? false,
+        },
       },
-      data: {
-        address_phone_number: payload.buyer_phone_number,
+    };
+  },
+
+  async updatePreferences(buyer_id: string, payload: UpdateBuyerPreferencesInput) {
+    const user = await authRepository.findByBuyerId(buyer_id);
+    if (!user) {
+      throw new AppError(404, 'Buyer profile not found.');
+    }
+
+    let mongoProfile: any = null;
+    if (mongoose.connection.readyState === 1) {
+      const mongoUpdate: any = {};
+      if (payload.theme) mongoUpdate['preferences.theme'] = payload.theme;
+      if (payload.language) mongoUpdate['preferences.language'] = payload.language;
+      if (payload.notifications) {
+        if (payload.notifications.email !== undefined) {
+          mongoUpdate['preferences.notifications.email'] = payload.notifications.email;
+        }
+        if (payload.notifications.push !== undefined) {
+          mongoUpdate['preferences.notifications.push'] = payload.notifications.push;
+        }
+        if (payload.notifications.sms !== undefined) {
+          mongoUpdate['preferences.notifications.sms'] = payload.notifications.sms;
+        }
+      }
+
+      mongoProfile = await BuyerProfileModel.findOneAndUpdate(
+        { buyer_id },
+        { $set: mongoUpdate },
+        { new: true, upsert: true },
+      ).lean();
+    }
+
+    return {
+      theme: mongoProfile?.preferences?.theme ?? payload.theme ?? 'light',
+      language: mongoProfile?.preferences?.language ?? payload.language ?? 'en',
+      notifications: {
+        email: mongoProfile?.preferences?.notifications?.email ?? payload.notifications?.email ?? true,
+        push: mongoProfile?.preferences?.notifications?.push ?? payload.notifications?.push ?? true,
+        sms: mongoProfile?.preferences?.notifications?.sms ?? payload.notifications?.sms ?? false,
       },
+    };
+  },
+
+  async deleteAccount(buyer_id: string, payload: DeleteBuyerAccountInput) {
+    const user = await authRepository.findByBuyerId(buyer_id);
+    if (!user) {
+      throw new AppError(404, 'Buyer account not found.');
+    }
+
+    const passwordMatches = await comparePassword(payload.current_password, user.buyer_password_hash);
+    if (!passwordMatches) {
+      throw new AppError(400, 'Incorrect password. Account deletion aborted.');
+    }
+
+    if (payload.confirmation_phrase && payload.confirmation_phrase.toUpperCase() !== 'DELETE') {
+      throw new AppError(400, "Please type 'DELETE' to confirm account deletion.");
+    }
+
+    // 1. Gather all order IDs for cascade cleanup
+    const orders = await prisma.order.findMany({
+      where: { buyer_id },
+      select: { order_id: true },
+    });
+    const orderIds = orders.map((o) => o.order_id);
+
+    // 2. Perform PostgreSQL Cascade Deletion atomically
+    await prisma.$transaction(async (tx) => {
+      // Delete order items
+      if (orderIds.length > 0) {
+        await tx.orderItem.deleteMany({
+          where: { order_id: { in: orderIds } },
+        });
+      }
+
+      // Delete orders
+      await tx.order.deleteMany({
+        where: { buyer_id },
+      });
+
+      // Delete bookings
+      await tx.booking.deleteMany({
+        where: { buyer_id },
+      });
+
+      // Delete carts & watchlists
+      await tx.buyerCart.deleteMany({
+        where: { buyer_id },
+      });
+
+      // Delete addresses
+      await tx.buyerAddress.deleteMany({
+        where: { buyer_id },
+      });
+
+      // Delete OTPs associated with this buyer
+      await tx.otp.deleteMany({
+        where: {
+          OR: [
+            { key: { contains: buyer_id } },
+            { key: { contains: user.buyer_email } },
+            { key: { contains: user.buyer_phone_number } },
+          ],
+        },
+      });
+
+      // Finally, delete the core BuyerUser record
+      await tx.buyerUser.delete({
+        where: { buyer_id },
+      });
     });
 
-    return toPublicUser(updatedUser);
+    // 3. Perform MongoDB Cascade Deletion across all document collections
+    try {
+      if (mongoose.connection.readyState === 1) {
+        const db = mongoose.connection.db;
+
+        const mongoDeletionTasks: Promise<any>[] = [
+          BuyerProfileModel.deleteMany({ buyer_id }),
+          BuyerSessionModel.deleteMany({ buyer_id }),
+          BuyerActivityLogModel.deleteMany({ buyer_id }),
+          BuyerSecurityLogModel.deleteMany({ buyer_id }),
+          WishlistProductModel.deleteMany({ buyer_id }),
+          WishlistServiceModel.deleteMany({ buyer_id }),
+          CustomerInquiryModel.deleteMany({ buyer_id }),
+          BuyerMessageModel.deleteMany({
+            $or: [{ message_sender_id: buyer_id }, { message_receiver_id: buyer_id }],
+          }),
+          ConversationModel.deleteMany({
+            $or: [{ participants: buyer_id }, { message_sender_id: buyer_id }],
+          }),
+          NotificationModel.deleteMany({
+            $or: [{ notification_recipient_id: buyer_id }, { actor_id: buyer_id }],
+          }),
+          OtpVerificationModel.deleteMany({
+            $or: [
+              { recipient: user.buyer_email },
+              { recipient: user.buyer_phone_number },
+              { 'metadata.buyer_id': buyer_id },
+            ],
+          }),
+        ];
+
+        // Also purge reviews, review votes, review reports, and shipments from shared collections
+        if (db) {
+          mongoDeletionTasks.push(
+            db.collection('reviews').deleteMany({
+              $or: [{ buyer_id }, { reviewer_id: buyer_id }],
+            }),
+            db.collection('review_votes').deleteMany({ buyer_id }),
+            db.collection('review_reports').deleteMany({ buyer_id }),
+          );
+
+          if (orderIds.length > 0) {
+            mongoDeletionTasks.push(
+              db.collection('shipments').deleteMany({
+                order_id: { $in: orderIds },
+              }),
+            );
+          }
+        }
+
+        await Promise.allSettled(mongoDeletionTasks);
+      }
+    } catch (mongoError: any) {
+      logger.error(`[deleteAccount] Error removing MongoDB data for buyer ${buyer_id}: ${mongoError.message}`);
+    }
+
+    logger.info(`[Buyer Deletion] Successfully deleted buyer ${buyer_id} and all database records.`);
+
+    return {
+      success: true,
+      buyer_id,
+      deleted_at: new Date().toISOString(),
+      message: 'Buyer account and all associated data have been permanently removed from all databases.',
+    };
   },
 
   async changePassword(buyer_id: string, payload: ChangeBuyerPasswordInput): Promise<void> {

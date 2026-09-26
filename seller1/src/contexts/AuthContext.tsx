@@ -212,40 +212,58 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     (seller.shopName as string) ||
     '';
 
-  return {
-    ...seller,
-    dateOfBirth: seller.dateOfBirth || seller.date_of_birth || '',
-    date_of_birth: seller.date_of_birth || seller.dateOfBirth || '',
-    seller_id: seller.seller_id || seller.user_id || seller.userId,
-    sellerId: seller.seller_id || seller.user_id || seller.userId,
-    user_id: seller.user_id || seller.seller_id || seller.userId,
-    userId: seller.user_id || seller.seller_id || seller.userId,
-    shop_id: seller.shop_id || seller.shopId || null,
-    shopId: seller.shop_id || seller.shopId || null,
-    shop_name: resolvedShopName,
-    shopName: resolvedShopName,
-    spaceName: resolvedShopName,
-    space_name: resolvedShopName,
-    space_type: fallbackSpaceType,
-    spaceType: fallbackSpaceType,
-    shop_type: fallbackSpaceType,
-    shopType: fallbackSpaceType,
-    categories: normalizedCategories,
-    subcategories: normalizedSubcategories,
-    account_status: seller.account_status || 'approved',
-    subscription_tier: seller.subscription_tier || 'basic',
-    feature_toggles: seller.feature_toggles || [],
-    verification_status: seller.verification_status || 'approved',
-    email_verified: seller.email_verified ?? seller.emailVerified ?? false,
-    phone_verified: seller.phone_verified ?? seller.phoneVerified ?? false,
-    business_info: {
-      ...(seller.business_info || {}),
-      business_name: seller.business_info?.business_name || resolvedShopName,
-      business_email: seller.business_info?.business_email || (seller.email as string) || '',
-      business_phone: seller.business_info?.business_phone || (seller.phone as string) || ''
-    }
+  const isEmailVerified = Boolean(
+    seller.email_verified ?? seller.emailVerified ?? false
+  );
+  const isPhoneVerified = Boolean(
+    seller.phone_verified ?? seller.phoneVerified ?? false
+  );
+  const verificationStatus =
+    (seller.seller_verification_status as string) ||
+    (seller.verification_status as string) ||
+    (isEmailVerified ? 'verified' : 'unverified');
+  const accountStatus = (seller.seller_account_status as string) || (seller.account_status as string) || 'approved';
+
+    return {
+      ...seller,
+      dateOfBirth: seller.dateOfBirth || seller.date_of_birth || '',
+      date_of_birth: seller.date_of_birth || seller.dateOfBirth || '',
+      seller_id: seller.seller_id || seller.user_id || seller.userId,
+      sellerId: seller.seller_id || seller.user_id || seller.userId,
+      user_id: seller.user_id || seller.seller_id || seller.userId,
+      userId: seller.user_id || seller.seller_id || seller.userId,
+      shop_id: seller.shop_id || seller.shopId || null,
+      shopId: seller.shop_id || seller.shopId || null,
+      shop_name: resolvedShopName,
+      shopName: resolvedShopName,
+      spaceName: resolvedShopName,
+      space_name: resolvedShopName,
+      space_type: fallbackSpaceType,
+      spaceType: fallbackSpaceType,
+      shop_type: fallbackSpaceType,
+      shopType: fallbackSpaceType,
+      categories: normalizedCategories,
+      subcategories: normalizedSubcategories,
+      account_status: accountStatus,
+      seller_account_status: accountStatus,
+      subscription_tier: seller.subscription_tier || 'basic',
+      feature_toggles: seller.feature_toggles || [],
+      verification_status: verificationStatus,
+      seller_verification_status: verificationStatus,
+      email_verified: isEmailVerified,
+      emailVerified: isEmailVerified,
+      is_verified: isEmailVerified,
+      isVerified: isEmailVerified,
+      phone_verified: isPhoneVerified,
+      phoneVerified: isPhoneVerified,
+      business_info: {
+        ...(seller.business_info || {}),
+        business_name: seller.business_info?.business_name || resolvedShopName,
+        business_email: seller.business_info?.business_email || (seller.email as string) || '',
+        business_phone: seller.business_info?.business_phone || (seller.phone as string) || ''
+      }
+    };
   };
-};
 
 interface ProfileResponse {
   profile: {
@@ -257,6 +275,21 @@ interface ProfileResponse {
     phoneNumber?: string;
     emailVerified?: boolean;
     phoneVerified?: boolean;
+    email_verified?: boolean;
+    phone_verified?: boolean;
+    is_verified?: boolean;
+    isVerified?: boolean;
+    seller_verification_status?: string;
+    seller_account_status?: string;
+    seller_id?: string | number;
+    seller_full_name?: string;
+    seller_email?: string;
+    seller_phone_number?: string;
+    seller_date_of_birth?: string;
+    user_id?: string | number;
+    email?: string;
+    phone?: string;
+    full_name?: string;
     [key: string]: unknown;
   };
 }
@@ -284,15 +317,24 @@ const mapProfileShopToSeller = (
 ): Partial<SellerProfile> => {
   const normalizedCategories = normalizeTaxonomyList(shop?.categories, shop?.category);
   const normalizedSubcategories = normalizeTaxonomyList(shop?.subcategories, shop?.subcategory);
-  const resolvedSellerId = (profile.seller_id as string | number) || profile.sellerId || (shop?.seller_id as string | number) || shop?.sellerId || profile.userId;
-  const resolvedFullName = (profile.seller_full_name as string) || profile.fullName;
-  const resolvedEmail = (profile.seller_email as string) || profile.emailAddress || (profile.email as string);
-  const resolvedPhone = (profile.seller_phone_number as string) || profile.phoneNumber || (profile.phone as string);
+  const resolvedSellerId = (profile.seller_id as string | number) || profile.sellerId || (shop?.seller_id as string | number) || shop?.sellerId || profile.userId || profile.user_id;
+  const resolvedFullName = (profile.seller_full_name as string) || profile.fullName || (profile.full_name as string) || '';
+  const resolvedEmail = (profile.seller_email as string) || profile.emailAddress || (profile.email as string) || (profile.seller_email as string) || '';
+  const resolvedPhone = (profile.seller_phone_number as string) || profile.phoneNumber || (profile.phone as string) || (profile.seller_phone_number as string) || '';
   const resolvedShopId = (shop?.shop_id as string | number) || shop?.shopId;
   const resolvedShopName = (shop?.shop_name as string) || (shop?.spaceName as string) || (shop?.space_name as string) || (shop?.shopName as string) || '';
-  const resolvedDob = (profile.seller_date_of_birth as string) || profile.dateOfBirth;
+  const resolvedDob = (profile.seller_date_of_birth as string) || profile.dateOfBirth || (profile.date_of_birth as string) || '';
   const rawShopType = shop?.space_type || shop?.spaceType || shop?.shop_type || shop?.shopType;
   const resolvedSpaceType = normalizeSpaceTypeValue(rawShopType);
+
+  const isEmailVerified = Boolean(
+    profile.email_verified ?? profile.emailVerified ?? false
+  );
+  const isPhoneVerified = Boolean(
+    profile.phone_verified ?? profile.phoneVerified ?? false
+  );
+  const verificationStatus = (profile.seller_verification_status as string) || (profile.verification_status as string) || (isEmailVerified ? 'verified' : 'unverified');
+  const accountStatus = (profile.seller_account_status as string) || (profile.account_status as string) || 'approved';
 
   return {
     seller_id: resolvedSellerId,
@@ -310,12 +352,16 @@ const mapProfileShopToSeller = (
     shopName: resolvedShopName,
     spaceName: resolvedShopName,
     space_name: resolvedShopName,
-    user_id: profile.userId,
-    userId: profile.userId,
+    user_id: profile.userId || profile.user_id,
+    userId: profile.userId || profile.user_id,
     dateOfBirth: resolvedDob,
     date_of_birth: resolvedDob,
-    email_verified: profile.emailVerified ?? false,
-    phone_verified: profile.phoneVerified ?? false,
+    email_verified: isEmailVerified,
+    emailVerified: isEmailVerified,
+    is_verified: isEmailVerified,
+    isVerified: isEmailVerified,
+    phone_verified: isPhoneVerified,
+    phoneVerified: isPhoneVerified,
     space_type: resolvedSpaceType,
     spaceType: resolvedSpaceType,
     shop_type: resolvedSpaceType,
@@ -328,8 +374,10 @@ const mapProfileShopToSeller = (
       business_email: (shop?.business_email as string) || shop?.businessEmail || '',
       business_phone: (shop?.business_phone as string) || shop?.businessPhone || ''
     },
-    seller_account_status: 'approved',
-    account_status: 'approved',
+    seller_account_status: accountStatus,
+    account_status: accountStatus,
+    seller_verification_status: verificationStatus,
+    verification_status: verificationStatus,
     subscription_tier: 'basic',
     feature_toggles: []
   };

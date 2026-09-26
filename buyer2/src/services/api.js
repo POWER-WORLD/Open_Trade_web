@@ -207,6 +207,20 @@ export const buyerApi = {
       body: input,
     }),
 
+  updatePreferences: (input) =>
+    apiRequest('/buyer/preferences', {
+      method: 'PUT',
+      requiresAuth: true,
+      body: input,
+    }),
+
+  deleteAccount: (input) =>
+    apiRequest('/buyer/account', {
+      method: 'DELETE',
+      requiresAuth: true,
+      body: input,
+    }),
+
   getAddresses: () =>
     apiRequest('/buyer/addresses', {
       requiresAuth: true,

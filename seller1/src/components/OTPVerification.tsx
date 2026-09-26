@@ -1,49 +1,45 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-// require UI primitives as `any` to avoid typing mismatches during migration
-// @ts-ignore
-const OTPInput: any = require('@/components/ui/otp-input').OTPInput || require('@/components/ui/otp-input').default;
+import { OTPInput } from '@/components/ui/otp-input';
 import { useToast } from '@/components/ui/use-toast';
-import { Mail, Phone } from 'lucide-react';
+import { Mail, CheckCircle2, ArrowRight, RefreshCw, LogIn, Edit2 } from 'lucide-react';
 import { apiRequest } from '@/services/apiClient';
 
 interface LocationState {
   email?: string;
-  phone?: string;
-}
-
-interface VerifyOTPData {
-  email?: string;
-  phone?: string;
-  otp?: string;
-  emailOtp?: string;
-  phoneOtp?: string;
 }
 
 export const OTPVerification: React.FC = () => {
-  const [otp, setOtp] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
-  const [phoneOtp, setPhoneOtp] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [countdown, setCountdown] = useState(60);
-  const [canResend, setCanResend] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  // cast auth context to any to avoid typing issues during incremental migration
-  const { verifyOTP, currentUser } = useAuth() as any;
+  const { verifyOTP, currentUser } = useAuth();
   const { toast } = useToast();
 
   const state = location.state as LocationState | null;
-  const email = state?.email || currentUser?.email;
-  const phone = state?.phone || currentUser?.phone;
-  const verifyBoth = !!email && !!phone;
+  const initialEmail = (state?.email || currentUser?.email || currentUser?.seller_email || '').trim();
 
+  const [email, setEmail] = useState<string>(initialEmail);
+  const [isEditingEmail, setIsEditingEmail] = useState<boolean>(!initialEmail);
+  const [otp, setOtp] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isResending, setIsResending] = useState<boolean>(false);
+  const [countdown, setCountdown] = useState<number>(60);
+  const [canResend, setCanResend] = useState<boolean>(false);
+
+  // If seller is already logged in and verified, redirect directly to dashboard
+  useEffect(() => {
+    if (currentUser?.email_verified || currentUser?.emailVerified || currentUser?.seller_verification_status === 'verified') {
+      navigate('/seller/dashboard', { replace: true });
+    }
+  }, [currentUser, navigate]);
+
+  // Resend countdown timer
   useEffect(() => {
     if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      const timer = setTimeout(() => setCountdown((prev) => prev - 1), 1000);
       return () => clearTimeout(timer);
     } else {
       setCanResend(true);
@@ -51,71 +47,46 @@ export const OTPVerification: React.FC = () => {
   }, [countdown]);
 
   const handleVerify = async () => {
-    const hasEmailOtp = emailOtp.trim().length === 6;
-    const hasPhoneOtp = phoneOtp.trim().length === 6;
+    const cleanEmail = email.trim();
+    const cleanOtp = otp.trim();
 
-    if (verifyBoth) {
-      if (!hasEmailOtp && !hasPhoneOtp) {
-        toast({
-          title: "Verification Required",
-          description: "Please enter at least one 6-digit verification code (Email OTP or Phone OTP)",
-          variant: "destructive"
-        });
-        return;
-      }
-      if (emailOtp.trim().length > 0 && emailOtp.trim().length !== 6) {
-        toast({
-          title: "Invalid Email OTP",
-          description: "Email OTP must be a 6-digit code",
-          variant: "destructive"
-        });
-        return;
-      }
-      if (phoneOtp.trim().length > 0 && phoneOtp.trim().length !== 6) {
-        toast({
-          title: "Invalid Phone OTP",
-          description: "Phone OTP must be a 6-digit code",
-          variant: "destructive"
-        });
-        return;
-      }
-    } else {
-      if (otp.length !== 6) {
-        toast({
-          title: "Invalid OTP",
-          description: "Please enter a 6-digit code",
-          variant: "destructive"
-        });
-        return;
-      }
+    if (!cleanEmail) {
+      toast({
+        title: 'Email Required',
+        description: 'Please provide a registered email address to verify.',
+        variant: 'destructive'
+      });
+      setIsEditingEmail(true);
+      return;
+    }
+
+    if (cleanOtp.length !== 6) {
+      toast({
+        title: 'Invalid OTP Code',
+        description: 'Please enter the complete 6-digit verification code.',
+        variant: 'destructive'
+      });
+      return;
     }
 
     setIsSubmitting(true);
     try {
-      const verifyData: VerifyOTPData = {
-        email,
-        phone,
-        ...(verifyBoth
-          ? {
-              ...(hasEmailOtp ? { emailOtp } : {}),
-              ...(hasPhoneOtp ? { phoneOtp } : {})
-            }
-          : { otp })
-      };
-
-      await verifyOTP(verifyData);
-
-      toast({
-        title: "Verification Successful!",
-        description: "Your account has been verified.",
+      await verifyOTP({
+        email: cleanEmail,
+        otp: cleanOtp
       });
 
-      navigate('/seller/dashboard');
+      toast({
+        title: 'Email Verified Successfully!',
+        description: 'Your seller account has been verified. Welcome to Open Trade!'
+      });
+
+      navigate('/seller/dashboard', { replace: true });
     } catch (error) {
       toast({
-        title: "Verification Failed",
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: "destructive"
+        title: 'Verification Failed',
+        description: error instanceof Error ? error.message : 'Invalid or expired OTP code. Please try again.',
+        variant: 'destructive'
       });
     } finally {
       setIsSubmitting(false);
@@ -123,105 +94,143 @@ export const OTPVerification: React.FC = () => {
   };
 
   const handleResend = async () => {
-    if (!canResend) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      toast({
+        title: 'Email Required',
+        description: 'Please enter your email address to receive a verification code.',
+        variant: 'destructive'
+      });
+      setIsEditingEmail(true);
+      return;
+    }
 
+    if (!canResend || isResending) return;
+
+    setIsResending(true);
     try {
-      if (verifyBoth) {
-        await Promise.all([
-          apiRequest('/api/auth/resend-otp', {
-            method: 'POST',
-            body: { email }
-          }).catch(() => apiRequest('/api/seller/resend-otp', { method: 'POST', body: { email } })),
-          apiRequest('/api/auth/resend-otp', {
-            method: 'POST',
-            body: { phone }
-          }).catch(() => apiRequest('/api/seller/resend-otp', { method: 'POST', body: { phone } }))
-        ]);
-      } else {
-        const resendPayload = email ? { email } : { phone };
-        await apiRequest('/api/auth/resend-otp', {
-          method: 'POST',
-          body: resendPayload
-        }).catch(() => apiRequest('/api/seller/resend-otp', { method: 'POST', body: resendPayload }));
-      }
+      const response = await apiRequest('/api/auth/resend-otp', {
+        method: 'POST',
+        body: {
+          email: cleanEmail,
+          purpose: 'registration_email'
+        }
+      }) as { message?: string; dev_otp?: { email?: string } };
 
       toast({
-        title: "Code Resent",
-        description: "A new verification code has been sent.",
+        title: 'Verification Code Resent',
+        description: response?.message || `A new 6-digit code has been sent to ${cleanEmail}.`
       });
+
+      setOtp('');
       setCountdown(60);
       setCanResend(false);
     } catch (error) {
       toast({
-        title: "Resend Failed",
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: "destructive"
+        title: 'Resend Failed',
+        description: error instanceof Error ? error.message : 'Could not resend OTP. Please try again.',
+        variant: 'destructive'
       });
+    } finally {
+      setIsResending(false);
     }
   };
 
   return (
     <div className="space-y-6">
+      {/* Header Info */}
       <div className="text-center space-y-2">
-        <h2 className="text-2xl font-bold text-gray-900">Verify Your Account</h2>
-        <p className="text-gray-600">
-          We've sent a 6-digit verification code to:
+        <div className="mx-auto w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-2 shadow-inner">
+          <Mail className="w-6 h-6" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Email Verification</h2>
+        <p className="text-sm text-gray-600 max-w-sm mx-auto">
+          Please enter the 6-digit verification code sent to your email to verify your seller account.
         </p>
-        <div className="flex items-center justify-center gap-4 text-sm">
-          {email && (
-            <div className="flex items-center gap-2 text-blue-600">
-              <Mail size={16} />
-              <span>{email}</span>
+
+        {/* Target Email Display / Edit Field */}
+        <div className="pt-2">
+          {isEditingEmail ? (
+            <div className="flex items-center gap-2 max-w-xs mx-auto">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+                className="flex-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                type="button"
+                onClick={() => setIsEditingEmail(false)}
+                className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition"
+              >
+                Set
+              </button>
             </div>
-          )}
-          {phone && (
-            <div className="flex items-center gap-2 text-blue-600">
-              <Phone size={16} />
-              <span>{phone}</span>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 rounded-full text-xs font-medium">
+              <Mail size={13} className="text-blue-600" />
+              <span>{email || 'No email provided'}</span>
+              <button
+                type="button"
+                onClick={() => setIsEditingEmail(true)}
+                className="text-blue-500 hover:text-blue-800 transition ml-1"
+                title="Change Email"
+              >
+                <Edit2 size={12} />
+              </button>
             </div>
           )}
         </div>
       </div>
 
-      {verifyBoth ? (
-        <div className="space-y-4">
-          <div>
-            <p className="text-sm text-gray-600 text-center mb-2">Enter Email OTP</p>
-            <OTPInput length={6} value={emailOtp} onChange={setEmailOtp} />
-          </div>
-          <div>
-            <p className="text-sm text-gray-600 text-center mb-2">Enter Phone OTP</p>
-            <OTPInput length={6} value={phoneOtp} onChange={setPhoneOtp} />
-          </div>
+      {/* OTP Input Container */}
+      <div className="py-2">
+        <div className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
+          6-Digit Verification Code
         </div>
-      ) : (
-        <div>
-          <p className="text-sm text-gray-600 text-center mb-4">Enter OTP</p>
-          <OTPInput length={6} value={otp} onChange={setOtp} />
-        </div>
-      )}
-
-      <div className="flex gap-4">
-        <button onClick={handleVerify} disabled={isSubmitting} className="flex-1 bg-blue-600 text-white rounded px-4 py-2 disabled:opacity-50">
-          {isSubmitting ? 'Verifying...' : 'Verify Account'}
-        </button>
+        <OTPInput length={6} value={otp} onChange={setOtp} />
       </div>
 
-      <div className="flex items-center justify-between text-sm">
+      {/* Action Buttons */}
+      <div className="space-y-3">
         <button
-          onClick={handleResend}
-          disabled={!canResend}
-          className="text-blue-600 disabled:text-gray-400 hover:underline"
+          onClick={handleVerify}
+          disabled={isSubmitting || otp.trim().length !== 6}
+          className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium rounded-xl py-3 px-4 shadow-sm hover:shadow transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
-          {canResend ? 'Resend Code' : `Resend in ${countdown}s`}
+          {isSubmitting ? (
+            <>
+              <RefreshCw className="w-4 h-4 animate-spin" />
+              <span>Verifying Email...</span>
+            </>
+          ) : (
+            <>
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Verify & Continue</span>
+            </>
+          )}
         </button>
 
-        <button
-          onClick={() => navigate('/seller/login')}
-          className="text-gray-600 hover:text-gray-900"
-        >
-          Back to Login
-        </button>
+        <div className="flex items-center justify-between text-xs pt-1 px-1">
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={!canResend || isResending}
+            className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 disabled:text-gray-400 font-medium transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isResending ? 'animate-spin' : ''}`} />
+            <span>{canResend ? 'Resend Code' : `Resend code in ${countdown}s`}</span>
+          </button>
+
+          <Link
+            to="/seller/login"
+            className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-800 font-medium transition"
+          >
+            <LogIn size={13} />
+            <span>Back to Login</span>
+          </Link>
+        </div>
       </div>
     </div>
   );

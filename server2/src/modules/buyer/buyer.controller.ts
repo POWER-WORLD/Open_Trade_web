@@ -16,8 +16,10 @@ import {
   changeBuyerPasswordSchema,
   createOrderSchema,
   createBookingSchema,
+  deleteBuyerAccountSchema,
   removeItemParamsSchema,
   updateAddressSchema,
+  updateBuyerPreferencesSchema,
   updateBuyerProfileSchema,
   updateCartQuantitySchema,
 } from './buyer.schema';
@@ -181,6 +183,36 @@ export async function changeBuyerPasswordController(
     await buyerService.changePassword(requireBuyerId(req), payload);
 
     sendSuccess(res, 200, 'Password changed successfully.', { updated: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateBuyerPreferencesController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const payload = updateBuyerPreferencesSchema.parse(req.body);
+    const preferences = await buyerService.updatePreferences(requireBuyerId(req), payload);
+
+    sendSuccess(res, 200, 'Buyer preferences updated successfully.', { preferences });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteBuyerAccountController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const payload = deleteBuyerAccountSchema.parse(req.body);
+    const result = await buyerService.deleteAccount(requireBuyerId(req), payload);
+
+    sendSuccess(res, 200, result.message, result);
   } catch (error) {
     next(error);
   }

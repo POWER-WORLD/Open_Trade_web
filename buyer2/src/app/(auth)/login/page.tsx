@@ -31,12 +31,17 @@ function LoginPageContent() {
   );
 
   useEffect(() => {
+    if (searchParams?.get("deleted") === "1") {
+      setInfo("Your account and all associated data have been permanently deleted from the database.");
+      return;
+    }
+
     const authNotice = consumeAuthNotice();
 
     if (authNotice) {
       setInfo(authNotice);
     }
-  }, []);
+  }, [searchParams]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

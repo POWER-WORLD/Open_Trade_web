@@ -21,11 +21,13 @@ import {
   removeBuyerWishlistItemController,
   setDefaultBuyerAddressController,
   updateBuyerAddressController,
+  updateBuyerPreferencesController,
   updateBuyerProfileController,
   updateBuyerCartItemQuantityController,
   getBuyerBookingsController,
   createBuyerBookingController,
   cancelBuyerBookingController,
+  deleteBuyerAccountController,
   sendUpdateProfileOtpController,
 } from './buyer.controller';
 
@@ -36,7 +38,10 @@ buyerRouter.use(requireAuth);
 buyerRouter.get('/profile', getBuyerProfileController);
 buyerRouter.post('/profile/send-update-otp', sendUpdateProfileOtpController);
 buyerRouter.put('/profile', updateBuyerProfileController);
+buyerRouter.delete('/profile', deleteBuyerAccountController);
+buyerRouter.put('/preferences', updateBuyerPreferencesController);
 buyerRouter.post('/profile/change-password', changeBuyerPasswordController);
+buyerRouter.delete('/account', deleteBuyerAccountController);
 
 buyerRouter.get('/cart', getBuyerCartController);
 buyerRouter.post('/cart/items', addBuyerCartItemController);

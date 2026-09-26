@@ -15,13 +15,14 @@ const EMPTY_ACTIVITY: BuyerActivitySummary = {
   cart_items: 0,
   wishlist_items: 0,
   total_orders: 0,
+  total_bookings: 0,
+  total_addresses: 0,
 };
 
 export default function ProfilePage() {
   const searchParams = useSearchParams();
   const [profile, setProfile] = useState<BuyerProfile | null>(null);
   const [activity, setActivity] = useState<BuyerActivitySummary>(EMPTY_ACTIVITY);
-  const [activityAvailable, setActivityAvailable] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -33,12 +34,15 @@ export default function ProfilePage() {
       setError("");
 
       try {
-        const [profileResult, ordersResult, wishlistResult, cartResult] = await Promise.allSettled([
-          buyerApi.getProfile(),
-          buyerApi.getOrders(),
-          buyerApi.getWishlist(),
-          buyerApi.getCart(),
-        ]);
+        const [profileResult, ordersResult, wishlistResult, cartResult, bookingsResult, addressesResult] =
+          await Promise.allSettled([
+            buyerApi.getProfile(),
+            buyerApi.getOrders(),
+            buyerApi.getWishlist(),
+            buyerApi.getCart(),
+            buyerApi.getBookings(),
+            buyerApi.getAddresses(),
+          ]);
 
         if (profileResult.status === "rejected") {
           throw profileResult.reason;
@@ -48,28 +52,33 @@ export default function ProfilePage() {
 
         const nextActivity: BuyerActivitySummary = {
           cart_items:
-            cartResult.status === "fulfilled" ? Number(cartResult.value?.data?.total_items ?? 0) : 0,
+            profilePayload?.activity_summary?.cart_items ??
+            (cartResult.status === "fulfilled" ? Number(cartResult.value?.data?.total_items ?? 0) : 0),
           wishlist_items:
-            wishlistResult.status === "fulfilled"
-              ? Number(wishlistResult.value?.data?.total_items ?? 0)
-              : 0,
+            profilePayload?.activity_summary?.wishlist_items ??
+            (wishlistResult.status === "fulfilled" ? Number(wishlistResult.value?.data?.total_items ?? 0) : 0),
           total_orders:
-            ordersResult.status === "fulfilled" ? Number(ordersResult.value?.data?.total_items ?? 0) : 0,
+            profilePayload?.activity_summary?.total_orders ??
+            (ordersResult.status === "fulfilled" ? Number(ordersResult.value?.data?.total_items ?? 0) : 0),
+          total_bookings:
+            profilePayload?.activity_summary?.total_bookings ??
+            (bookingsResult.status === "fulfilled"
+              ? Number(bookingsResult.value?.data?.bookings?.length ?? bookingsResult.value?.data?.total_items ?? 0)
+              : 0),
+          total_addresses:
+            profilePayload?.activity_summary?.total_addresses ??
+            (addressesResult.status === "fulfilled"
+              ? Number(addressesResult.value?.data?.addresses?.length ?? 0)
+              : 0),
         };
-
-        const hasActivityData =
-          ordersResult.status === "fulfilled" ||
-          wishlistResult.status === "fulfilled" ||
-          cartResult.status === "fulfilled";
 
         if (isMounted) {
           setProfile(profilePayload);
           setActivity(nextActivity);
-          setActivityAvailable(hasActivityData);
         }
       } catch (requestError) {
         if (isMounted) {
-          const message = requestError instanceof Error ? requestError.message : "Unable to load profile.";
+          const message = requestError instanceof Error ? requestError.message : "Unable to load buyer profile.";
           setError(message);
         }
       } finally {
@@ -90,7 +99,7 @@ export default function ProfilePage() {
     <RequireAuth>
       <AccountPageShell
         title="My Profile"
-        subtitle="View your account information, identifiers, verification status, and marketplace activity in one place."
+        subtitle="Manage your personal information, contact credentials, preferences, and account settings."
       >
         <ResponseAlert
           message={searchParams?.get("updated") === "1" ? "Profile updated successfully." : ""}
@@ -99,107 +108,340 @@ export default function ProfilePage() {
         />
         <ResponseAlert message={error} variant="error" className="mb-4" />
 
-        {(!profile && !isLoading) ? (
+        {!profile && !isLoading ? (
           <article className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm sm:p-6">
             Profile information is unavailable.
           </article>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-                <div className="flex items-center gap-4">
-                  {isLoading ? (
-                    <SkeletonBlock rounded="full" className="h-16 w-16 shrink-0" />
-                  ) : profile?.buyer_profile_image ? (
-                    <div className="relative h-16 w-16 overflow-hidden rounded-full border-2 border-primary shadow-sm bg-slate-100 flex-shrink-0">
-                      <img
-                        src={profile.buyer_profile_image}
-                        alt={profile.buyer_full_name}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  ) : (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white flex-shrink-0">
-                      {getInitials(profile?.buyer_full_name ?? "")}
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Buyer Profile</p>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="space-y-5">
+              {/* Profile Header Banner Card */}
+              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+                  <div className="flex items-center gap-4">
                     {isLoading ? (
-                      <div className="mt-2 space-y-2">
-                        <SkeletonBlock rounded="lg" className="h-6 w-48" />
-                        <SkeletonBlock rounded="md" className="h-4 w-36" />
+                      <SkeletonBlock rounded="full" className="h-20 w-20 shrink-0" />
+                    ) : profile?.buyer_profile_image ? (
+                      <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-primary shadow-sm bg-slate-100 flex-shrink-0">
+                        <img
+                          src={profile.buyer_profile_image}
+                          alt={profile.buyer_full_name}
+                          className="h-full w-full object-cover"
+                        />
                       </div>
                     ) : (
-                      <>
-                        <h2 className="mt-1 text-2xl font-bold text-slate-900">{profile?.buyer_full_name}</h2>
-                        <p className="mt-1 text-sm text-slate-600">{profile?.buyer_email}</p>
-                      </>
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-bold text-white flex-shrink-0 shadow-md">
+                        {getInitials(profile?.buyer_full_name ?? "")}
+                      </div>
                     )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
+                          Buyer Account
+                        </span>
+                        {profile?.buyer_account_status && (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide border ${
+                              profile.buyer_account_status === "active"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-slate-100 text-slate-700 border-slate-200"
+                            }`}
+                          >
+                            {profile.buyer_account_status}
+                          </span>
+                        )}
+                        {profile?.buyer_loyalty_tier && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 border border-amber-200 capitalize">
+                            <i className="fa-solid fa-crown text-[10px] text-amber-600" />
+                            {profile.buyer_loyalty_tier} Tier
+                          </span>
+                        )}
+                      </div>
+                      {isLoading ? (
+                        <div className="mt-2 space-y-2">
+                          <SkeletonBlock rounded="lg" className="h-7 w-48" />
+                          <SkeletonBlock rounded="md" className="h-4 w-36" />
+                        </div>
+                      ) : (
+                        <>
+                          <h2 className="mt-1 text-2xl font-bold text-slate-900">{profile?.buyer_full_name}</h2>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+                            <span className="flex items-center gap-1.5">
+                              <i className="fa-regular fa-envelope text-slate-400" />
+                              {profile?.buyer_email}
+                            </span>
+                            <span className="flex items-center gap-1.5">
+                              <i className="fa-solid fa-phone text-slate-400" />
+                              {profile?.buyer_phone_number}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href="/settings"
+                      className={`inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 ${
+                        isLoading ? "pointer-events-none opacity-50" : ""
+                      }`}
+                    >
+                      <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                      Edit Profile
+                    </Link>
                   </div>
                 </div>
 
+                {/* Canonical Buyer Identity & Attributes Grid */}
+                <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+                  <ProfileField label="Full Name" value={profile?.buyer_full_name ?? ""} isLoading={isLoading} />
+                  <ProfileField
+                    label="Email Address"
+                    value={profile?.buyer_email ?? ""}
+                    badge={
+                      profile?.buyer_email_verified ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                          <i className="fa-solid fa-circle-check text-[11px]" /> Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
+                          <i className="fa-solid fa-circle-exclamation text-[11px]" /> Unverified
+                        </span>
+                      )
+                    }
+                    isLoading={isLoading}
+                  />
+                  <ProfileField
+                    label="Phone Number"
+                    value={profile?.buyer_phone_number ?? ""}
+                    badge={
+                      profile?.buyer_phone_verified ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                          <i className="fa-solid fa-circle-check text-[11px]" /> Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
+                          <i className="fa-solid fa-circle-exclamation text-[11px]" /> Unverified
+                        </span>
+                      )
+                    }
+                    isLoading={isLoading}
+                  />
+                  <ProfileField label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
+                  <ProfileField label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
+                  <ProfileField
+                    label="Account Status"
+                    value={profile?.buyer_account_status ?? "Active"}
+                    isLoading={isLoading}
+                  />
+                  <ProfileField
+                    label="Member Since"
+                    value={profile ? formatDate(profile.buyer_created_at) : ""}
+                    isLoading={isLoading}
+                  />
+                  <ProfileField
+                    label="Last Updated"
+                    value={profile ? formatDate(profile.buyer_updated_at) : ""}
+                    isLoading={isLoading}
+                  />
+                </dl>
+              </article>
+
+              {/* Preferences & Settings Overview */}
+              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900">Preferences & Customization</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Configured display theme, locale, and notification channels.
+                    </p>
+                  </div>
+                  <Link
+                    href="/settings#preferences"
+                    className="text-xs font-bold text-primary hover:text-primary-dark transition"
+                  >
+                    Change in Settings &rarr;
+                  </Link>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Interface Theme</p>
+                    <p className="mt-1 text-sm font-bold text-slate-800 capitalize">
+                      {profile?.preferences?.theme ?? "System Default"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Language</p>
+                    <p className="mt-1 text-sm font-bold text-slate-800 uppercase">
+                      {profile?.preferences?.language ?? "EN"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Notifications</p>
+                    <div className="mt-1 flex items-center gap-2 text-xs font-semibold text-slate-700">
+                      <span
+                        className={
+                          profile?.preferences?.notifications?.email !== false
+                            ? "text-emerald-700"
+                            : "text-slate-400 line-through"
+                        }
+                      >
+                        Email
+                      </span>
+                      &bull;
+                      <span
+                        className={
+                          profile?.preferences?.notifications?.push !== false
+                            ? "text-emerald-700"
+                            : "text-slate-400 line-through"
+                        }
+                      >
+                        Push
+                      </span>
+                      &bull;
+                      <span
+                        className={
+                          profile?.preferences?.notifications?.sms
+                            ? "text-emerald-700"
+                            : "text-slate-400 line-through"
+                        }
+                      >
+                        SMS
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              {/* Quick Navigation Cards */}
+              <div className="grid gap-3 sm:grid-cols-3">
                 <Link
-                  href="/settings"
-                  className={`inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 ${isLoading ? "pointer-events-none opacity-50" : ""}`}
+                  href="/addresses"
+                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md"
                 >
-                  <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
-                  Edit in settings
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                    <i className="fa-solid fa-location-dot text-lg" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">Delivery Addresses</h4>
+                    <p className="text-xs text-slate-500">{activity.total_addresses} saved addresses</p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/orders"
+                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <i className="fa-solid fa-box-open text-lg" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">Order History</h4>
+                    <p className="text-xs text-slate-500">{activity.total_orders} orders placed</p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/settings#danger-zone"
+                  className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm transition hover:border-rose-300 hover:bg-rose-50"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+                    <i className="fa-solid fa-shield-halved text-lg" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-rose-900">Account Security</h4>
+                    <p className="text-xs text-rose-600">Password & Account Deletion</p>
+                  </div>
                 </Link>
               </div>
+            </div>
 
-              <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-                <ProfileField label="Full Name" value={profile?.buyer_full_name ?? ""} isLoading={isLoading} />
-                <ProfileField label="Email" value={profile?.buyer_email ?? ""} isLoading={isLoading} />
-                <ProfileField label="Phone" value={profile?.buyer_phone_number ?? ""} isLoading={isLoading} />
-                <ProfileField label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
-                <ProfileField label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
-                <ProfileField label="Email Verified" value={profile?.buyer_email_verified ? "Yes" : "No"} isLoading={isLoading} />
-                <ProfileField label="Phone Verified" value={profile?.buyer_phone_verified ? "Yes" : "No"} isLoading={isLoading} />
-                <ProfileField label="Created On" value={profile ? formatDate(profile.buyer_created_at) : ""} isLoading={isLoading} />
-                <ProfileField label="Last Updated" value={profile ? formatDate(profile.buyer_updated_at) : ""} isLoading={isLoading} />
-              </dl>
-            </article>
-
+            {/* Sidebar Stats & Overview */}
             <aside className="space-y-4">
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Basic Stats</h3>
+                <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Account Health</h3>
                 <div className="mt-4 grid gap-3">
-                  <StatCard label="Account Age" value={profile ? `${getAccountAge(profile.buyer_created_at)} days` : ""} isLoading={isLoading} />
-                  <StatCard label="Profile Completion" value={profile ? `${getCompletionScore(profile)}%` : ""} isLoading={isLoading} />
-                  <StatCard label="Total Orders" value={String(activity.total_orders)} isLoading={isLoading} />
+                  <StatCard
+                    label="Account Age"
+                    value={profile ? `${getAccountAge(profile.buyer_created_at)} days` : ""}
+                    icon="fa-regular fa-calendar"
+                    isLoading={isLoading}
+                  />
+                  <StatCard
+                    label="Profile Completion"
+                    value={profile ? `${getCompletionScore(profile)}%` : ""}
+                    icon="fa-solid fa-chart-pie"
+                    isLoading={isLoading}
+                  />
+                  {profile?.buyer_loyalty_points !== undefined && (
+                    <StatCard
+                      label="Loyalty Points"
+                      value={String(profile.buyer_loyalty_points)}
+                      icon="fa-solid fa-award"
+                      isLoading={isLoading}
+                    />
+                  )}
                 </div>
               </article>
 
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Activity</h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Live Activity</h3>
+                  <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                </div>
 
                 {isLoading ? (
                   <ul className="mt-3 space-y-2 text-sm text-slate-700">
-                    {[1, 2, 3].map((i) => (
-                      <li key={i} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                        <SkeletonBlock rounded="md" className="h-4 w-20" />
+                    {[1, 2, 3, 4].map((i) => (
+                      <li
+                        key={i}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                      >
+                        <SkeletonBlock rounded="md" className="h-4 w-24" />
                         <SkeletonBlock rounded="md" className="h-4 w-6" />
                       </li>
                     ))}
                   </ul>
-                ) : activityAvailable ? (
+                ) : (
                   <ul className="mt-3 space-y-2 text-sm text-slate-700">
-                    <li className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <span>Cart Items</span>
-                      <span className="font-semibold text-slate-900">{activity.cart_items}</span>
+                    <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <i className="fa-solid fa-cart-shopping text-slate-400" />
+                        <span>Active Cart Items</span>
+                      </span>
+                      <span className="font-bold text-slate-900">{activity.cart_items}</span>
                     </li>
-                    <li className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <span>Watchlist Items</span>
-                      <span className="font-semibold text-slate-900">{activity.wishlist_items}</span>
+                    <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <i className="fa-regular fa-heart text-slate-400" />
+                        <span>Watchlist Items</span>
+                      </span>
+                      <span className="font-bold text-slate-900">{activity.wishlist_items}</span>
                     </li>
-                    <li className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <span>Completed Orders</span>
-                      <span className="font-semibold text-slate-900">{activity.total_orders}</span>
+                    <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <i className="fa-solid fa-box-open text-slate-400" />
+                        <span>Completed Orders</span>
+                      </span>
+                      <span className="font-bold text-slate-900">{activity.total_orders}</span>
+                    </li>
+                    <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <i className="fa-solid fa-calendar-check text-slate-400" />
+                        <span>Service Bookings</span>
+                      </span>
+                      <span className="font-bold text-slate-900">{activity.total_bookings ?? 0}</span>
+                    </li>
+                    <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <i className="fa-solid fa-location-dot text-slate-400" />
+                        <span>Saved Addresses</span>
+                      </span>
+                      <span className="font-bold text-slate-900">{activity.total_addresses ?? 0}</span>
                     </li>
                   </ul>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-500">Activity details unavailable.</p>
                 )}
               </article>
             </aside>
@@ -213,22 +455,28 @@ export default function ProfilePage() {
 type ProfileFieldProps = {
   label: string;
   value: string;
+  badge?: React.ReactNode;
   isLoading?: boolean;
 };
 
-function ProfileField({ label, value, isLoading = false }: ProfileFieldProps) {
+function ProfileField({ label, value, badge, isLoading = false }: ProfileFieldProps) {
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
         <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-        <dd className="mt-1"><SkeletonBlock rounded="md" className="h-5 w-2/3" /></dd>
+        <dd className="mt-1">
+          <SkeletonBlock rounded="md" className="h-5 w-2/3" />
+        </dd>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+      <div className="flex items-center justify-between">
+        <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+        {badge}
+      </div>
       <dd className="mt-1 text-sm font-semibold text-slate-900 break-all">{value || "-"}</dd>
     </div>
   );
@@ -237,23 +485,33 @@ function ProfileField({ label, value, isLoading = false }: ProfileFieldProps) {
 type StatCardProps = {
   label: string;
   value: string;
+  icon?: string;
   isLoading?: boolean;
 };
 
-function StatCard({ label, value, isLoading = false }: StatCardProps) {
+function StatCard({ label, value, icon, isLoading = false }: StatCardProps) {
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
         <p className="text-xs text-slate-500">{label}</p>
-        <div className="mt-1"><SkeletonBlock rounded="md" className="h-7 w-16" /></div>
+        <div className="mt-1">
+          <SkeletonBlock rounded="md" className="h-7 w-16" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
+    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+      <div>
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        <p className="mt-0.5 text-xl font-bold text-slate-900">{value}</p>
+      </div>
+      {icon && (
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-2xs">
+          <i className={icon} />
+        </div>
+      )}
     </div>
   );
 }

@@ -200,6 +200,10 @@ export class IdentityRepository {
        SET
          email_verified = COALESCE($2, email_verified),
          phone_verified = COALESCE($3, phone_verified),
+         seller_verification_status = CASE
+           WHEN COALESCE($2, email_verified) = TRUE THEN 'verified'
+           ELSE seller_verification_status
+         END,
          updated_at = NOW()
        WHERE user_id = $1
        RETURNING *`,
@@ -211,7 +215,7 @@ export class IdentityRepository {
   async updateUserEmail(userId, newEmail) {
     const { rows } = await pgPool.query(
       `UPDATE seller_users
-       SET email = $2, seller_email = $2, email_verified = TRUE, updated_at = NOW(), seller_updated_at = NOW()
+       SET email = $2, seller_email = $2, email_verified = TRUE, seller_verification_status = 'verified', updated_at = NOW(), seller_updated_at = NOW()
        WHERE user_id = $1
        RETURNING *`,
       [userId, newEmail]

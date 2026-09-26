@@ -127,7 +127,8 @@ BEGIN
     seller_password_hash = COALESCE(seller_password_hash, password_hash),
     seller_profile_image = COALESCE(seller_profile_image, profile_photo_url),
     seller_created_at = COALESCE(seller_created_at, created_at),
-    seller_updated_at = COALESCE(seller_updated_at, updated_at);
+    seller_updated_at = COALESCE(seller_updated_at, updated_at),
+    seller_verification_status = CASE WHEN email_verified = TRUE THEN 'verified' ELSE COALESCE(seller_verification_status, 'unverified') END;
 
   ALTER TABLE seller_users DROP CONSTRAINT IF EXISTS chk_seller_users_social_media_links_array;
   ALTER TABLE seller_users ADD CONSTRAINT chk_seller_users_social_media_links_array CHECK (jsonb_typeof(social_media_links) = 'array');

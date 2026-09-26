@@ -389,13 +389,12 @@ export const SellerRegistrationForm: React.FC = () => {
 
       toast({
         title: 'Registration Successful!',
-        description: response?.message || 'Please check your email/phone for verification code.'
+        description: (response as any)?.message || 'Please check your email for the verification code.'
       });
 
       navigate('/seller/verify', {
         state: {
-          email: data.seller_email,
-          phone: data.seller_phone_number
+          email: data.seller_email
         }
       });
     } catch (error) {

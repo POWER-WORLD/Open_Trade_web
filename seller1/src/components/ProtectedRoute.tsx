@@ -24,14 +24,20 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <Navigate to="/seller/login" replace />;
   }
 
-  const isVerified = currentUser?.email_verified || currentUser?.phone_verified;
+  const isVerified = Boolean(
+    currentUser?.email_verified ||
+    currentUser?.emailVerified ||
+    currentUser?.phone_verified ||
+    currentUser?.phoneVerified ||
+    currentUser?.seller_verification_status === 'verified' ||
+    currentUser?.verification_status === 'verified'
+  );
   if (!isVerified) {
     return (
       <Navigate
         to="/seller/verify"
         state={{
-          email: currentUser?.email,
-          phone: currentUser?.phone
+          email: currentUser?.email || currentUser?.seller_email
         }}
         replace
       />

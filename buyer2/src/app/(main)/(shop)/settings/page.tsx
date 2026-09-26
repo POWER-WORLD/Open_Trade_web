@@ -8,9 +8,9 @@ import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
-import { getUser, setUser } from "@/services/auth";
+import { clearAuthData, getUser, setUser } from "@/services/auth";
 import { uploadFileDirectToCloudinary } from "@/services/cloudinaryUpload";
-import type { BuyerProfile } from "@/types/account";
+import type { BuyerPreferences, BuyerProfile } from "@/types/account";
 
 const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,6 +50,20 @@ export default function SettingsPage() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarMessage, setAvatarMessage] = useState<{ text: string; variant: "success" | "error" } | null>(null);
 
+  // Preferences states
+  const [preferences, setPreferences] = useState<BuyerPreferences>({
+    theme: "light",
+    language: "en",
+    notifications: {
+      email: true,
+      push: true,
+      sms: false,
+    },
+  });
+  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
+  const [preferencesSuccess, setPreferencesSuccess] = useState("");
+  const [preferencesError, setPreferencesError] = useState("");
+
   // Email update modal states
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [newEmailInput, setNewEmailInput] = useState("");
@@ -74,7 +88,15 @@ export default function SettingsPage() {
   const [phoneTimer, setPhoneTimer] = useState(60);
   const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
 
-  // Countdown timer for resend
+  // Danger Zone / Delete Account states
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmationPhrase, setDeleteConfirmationPhrase] = useState("");
+  const [deleteReason, setDeleteReason] = useState("");
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  // Countdown timer for email resend
   useEffect(() => {
     if (!isEmailModalOpen || emailStep === 1 || emailTimer <= 0) return;
     const interval = setInterval(() => {
@@ -116,6 +138,18 @@ export default function SettingsPage() {
             buyer_email: profilePayload.buyer_email,
             buyer_phone_number: profilePayload.buyer_phone_number,
           }));
+
+          if (profilePayload.preferences) {
+            setPreferences({
+              theme: profilePayload.preferences.theme ?? "light",
+              language: profilePayload.preferences.language ?? "en",
+              notifications: {
+                email: profilePayload.preferences.notifications?.email ?? true,
+                push: profilePayload.preferences.notifications?.push ?? true,
+                sms: profilePayload.preferences.notifications?.sms ?? false,
+              },
+            });
+          }
         }
       } catch (requestError) {
         if (isMounted) {
@@ -508,7 +542,7 @@ export default function SettingsPage() {
     });
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handlePersonalSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
 
@@ -572,20 +606,78 @@ export default function SettingsPage() {
     }
   };
 
+  const handleSavePreferences = async (e: FormEvent) => {
+    e.preventDefault();
+    setPreferencesError("");
+    setPreferencesSuccess("");
+    setIsSavingPreferences(true);
+
+    try {
+      await buyerApi.updatePreferences(preferences);
+      setPreferencesSuccess("Preferences updated successfully.");
+      setTimeout(() => setPreferencesSuccess(""), 4000);
+    } catch (err: any) {
+      setPreferencesError(err?.message || "Failed to save preferences.");
+    } finally {
+      setIsSavingPreferences(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e: FormEvent) => {
+    e.preventDefault();
+    setDeleteError("");
+
+    if (!deletePassword) {
+      setDeleteError("Current password is required to delete your account.");
+      return;
+    }
+
+    if (deleteConfirmationPhrase.trim().toUpperCase() !== "DELETE") {
+      setDeleteError("Please type DELETE to confirm permanent account deletion.");
+      return;
+    }
+
+    setIsDeletingAccount(true);
+
+    try {
+      await buyerApi.deleteAccount({
+        current_password: deletePassword,
+        confirmation_phrase: "DELETE",
+        reason: deleteReason.trim() || undefined,
+      });
+
+      // Clear all local auth state
+      clearAuthData();
+      setIsDeleteModalOpen(false);
+
+      // Redirect to login page with deletion confirmation
+      router.push("/login?deleted=1");
+    } catch (err: any) {
+      setDeleteError(err?.message || "Failed to delete account. Please verify your password.");
+      setIsDeletingAccount(false);
+    }
+  };
+
   return (
     <RequireAuth>
       <AccountPageShell
         title="Account Settings"
-        subtitle="Update your profile details and password with secure validation and reliable save behavior."
+        subtitle="Manage your personal profile, credentials, notifications, preferences, and account lifecycle."
       >
         <ResponseAlert message={error} variant="error" className="mb-4" />
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="space-y-4">
-              <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" onSubmit={handleSubmit}>
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-5">
+            {/* Section 1: Profile Information & Photo */}
+            <form
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+              onSubmit={handlePersonalSubmit}
+            >
               <div className="mb-5 border-b border-slate-200 pb-4">
-                <h2 className="text-xl font-bold text-slate-900">Profile Information</h2>
-                <p className="mt-1 text-sm text-slate-600">Keep your account details accurate for orders and communication.</p>
+                <h2 className="text-xl font-bold text-slate-900">Personal Information</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Update your display name, contact phone, and avatar.
+                </p>
               </div>
 
               <div className="space-y-4">
@@ -616,12 +708,20 @@ export default function SettingsPage() {
                     <p className="text-sm font-bold text-slate-800">Profile Photo</p>
                     <p className="text-xs text-slate-500">Supports JPG, PNG, or WEBP (up to 5MB).</p>
                     {avatarMessage && (
-                      <p className={`text-xs font-semibold ${avatarMessage.variant === "success" ? "text-emerald-600" : "text-rose-600"}`}>
+                      <p
+                        className={`text-xs font-semibold ${
+                          avatarMessage.variant === "success" ? "text-emerald-600" : "text-rose-600"
+                        }`}
+                      >
                         {avatarMessage.text}
                       </p>
                     )}
                     <div className="flex items-center gap-2 pt-1">
-                      <label className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 ${isUploadingAvatar ? "pointer-events-none opacity-50" : ""}`}>
+                      <label
+                        className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 ${
+                          isUploadingAvatar ? "pointer-events-none opacity-50" : ""
+                        }`}
+                      >
                         <i className="fa-solid fa-camera text-primary" />
                         <span>{avatarUrl ? "Change Photo" : "Upload Photo"}</span>
                         <input
@@ -660,37 +760,40 @@ export default function SettingsPage() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <InputField
-                     id="buyer_email"
-                     label="Email Address"
-                     type="email"
-                     value={formState.buyer_email}
-                     onChange={handleInputChange("buyer_email")}
-                     error={formErrors.buyer_email}
-                     autoComplete="email"
-                     placeholder="you@example.com"
-                     disabled={true}
+                    id="buyer_email"
+                    label="Email Address"
+                    type="email"
+                    value={formState.buyer_email}
+                    onChange={handleInputChange("buyer_email")}
+                    error={formErrors.buyer_email}
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    disabled={true}
                   />
 
                   <InputField
-                     id="buyer_phone_number"
-                     label="Phone Number"
-                     type="tel"
-                     value={formState.buyer_phone_number}
-                     onChange={handleInputChange("buyer_phone_number")}
-                     error={formErrors.buyer_phone_number}
-                     autoComplete="tel"
-                     placeholder="+15551234567"
-                     disabled={true}
+                    id="buyer_phone_number"
+                    label="Phone Number"
+                    type="tel"
+                    value={formState.buyer_phone_number}
+                    onChange={handleInputChange("buyer_phone_number")}
+                    error={formErrors.buyer_phone_number}
+                    autoComplete="tel"
+                    placeholder="+15551234567"
+                    disabled={true}
                   />
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  Email and phone updates require secure verification. Use the dedicated settings below.
+                  Email and phone updates require secure OTP verification. Use the dedicated verification section below.
                 </p>
               </div>
 
+              {/* Password Section */}
               <div className="mt-7 border-t border-slate-200 pt-5">
-                <h3 className="text-lg font-bold text-slate-900">Password Change</h3>
-                <p className="mt-1 text-sm text-slate-600">Leave these fields empty if you do not want to update your password.</p>
+                <h3 className="text-lg font-bold text-slate-900">Change Password</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  Leave these fields blank if you do not wish to change your password.
+                </p>
 
                 <div className="mt-4 grid grid-cols-1 gap-4">
                   <InputField
@@ -701,7 +804,7 @@ export default function SettingsPage() {
                     onChange={handleInputChange("current_password")}
                     error={formErrors.current_password}
                     autoComplete="current-password"
-                    placeholder="Current password"
+                    placeholder="Enter your current password"
                     disabled={isLoading || isSaving}
                   />
 
@@ -714,7 +817,7 @@ export default function SettingsPage() {
                       onChange={handleInputChange("new_password")}
                       error={formErrors.new_password}
                       autoComplete="new-password"
-                      placeholder="New secure password"
+                      placeholder="New strong password"
                       disabled={isLoading || isSaving}
                     />
 
@@ -726,38 +829,40 @@ export default function SettingsPage() {
                       onChange={handleInputChange("confirm_password")}
                       error={formErrors.confirm_password}
                       autoComplete="new-password"
-                      placeholder="Repeat new password"
+                      placeholder="Re-enter new password"
                       disabled={isLoading || isSaving}
                     />
                   </div>
                 </div>
 
-                {wantsPasswordChange ? (
+                {wantsPasswordChange && (
                   <p className="mt-3 text-xs text-slate-500">
-                    Password must be 8-128 characters and include upper, lower, number, and special character.
+                    Password must be 8-128 characters and include uppercase, lowercase, number, and a special character.
                   </p>
-                ) : null}
+                )}
               </div>
 
               <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5">
                 <button
                   type="submit"
                   disabled={isLoading || isSaving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-70"
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70 shadow-sm"
                 >
                   <i className="fa-solid fa-floppy-disk" aria-hidden="true" />
-                  {isSaving ? "Saving changes..." : "Save changes"}
+                  {isSaving ? "Saving changes..." : "Save Changes"}
                 </button>
               </div>
             </form>
 
-            {/* Dedicated Contact & Verification Status Section */}
+            {/* Section 2: Dedicated Contact & Security Verification */}
             <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <div className="mb-5 border-b border-slate-200 pb-4">
-                <h2 className="text-xl font-bold text-slate-900">Contact & Security Verification</h2>
-                <p className="mt-1 text-sm text-slate-600">Securely verify and update your contact information.</p>
+                <h2 className="text-xl font-bold text-slate-900">Contact & Security Credentials</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Securely update or verify your primary email and mobile number.
+                </p>
               </div>
-              
+
               <div className="space-y-4">
                 {/* Email Verification Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition">
@@ -848,32 +953,244 @@ export default function SettingsPage() {
                 </div>
               </div>
             </article>
+
+            {/* Section 3: Interface Preferences & Notifications */}
+            <article id="preferences" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="mb-5 border-b border-slate-200 pb-4">
+                <h2 className="text-xl font-bold text-slate-900">Display & Communication Preferences</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Customize the look, language, and notification alerts for your account.
+                </p>
+              </div>
+
+              {preferencesSuccess && <ResponseAlert message={preferencesSuccess} variant="success" className="mb-4" />}
+              {preferencesError && <ResponseAlert message={preferencesError} variant="error" className="mb-4" />}
+
+              <form onSubmit={handleSavePreferences} className="space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">
+                      Interface Theme
+                    </label>
+                    <select
+                      value={preferences.theme ?? "light"}
+                      onChange={(e) =>
+                        setPreferences((prev) => ({
+                          ...prev,
+                          theme: e.target.value as "light" | "dark" | "system",
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-100"
+                    >
+                      <option value="light">Light Theme (Default)</option>
+                      <option value="dark">Dark Theme</option>
+                      <option value="system">Follow System Preference</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">
+                      Preferred Language
+                    </label>
+                    <select
+                      value={preferences.language ?? "en"}
+                      onChange={(e) =>
+                        setPreferences((prev) => ({
+                          ...prev,
+                          language: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-100"
+                    >
+                      <option value="en">English (US)</option>
+                      <option value="es">Español (Spanish)</option>
+                      <option value="fr">Français (French)</option>
+                      <option value="de">Deutsch (German)</option>
+                      <option value="ar">العربية (Arabic)</option>
+                      <option value="hi">हिन्दी (Hindi)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">
+                    Notification Channels
+                  </p>
+                  <div className="space-y-3">
+                    <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 hover:bg-slate-50 transition cursor-pointer">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">Email Notifications</p>
+                        <p className="text-xs text-slate-500">Order updates, shipping notices, and receipts.</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={preferences.notifications?.email !== false}
+                        onChange={(e) =>
+                          setPreferences((prev) => ({
+                            ...prev,
+                            notifications: {
+                              ...prev.notifications,
+                              email: e.target.checked,
+                            },
+                          }))
+                        }
+                        className="h-5 w-5 rounded border-slate-300 text-slate-900 focus:ring-primary accent-slate-900 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 hover:bg-slate-50 transition cursor-pointer">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">Push Notifications</p>
+                        <p className="text-xs text-slate-500">Real-time alerts, messages, and order status changes.</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={preferences.notifications?.push !== false}
+                        onChange={(e) =>
+                          setPreferences((prev) => ({
+                            ...prev,
+                            notifications: {
+                              ...prev.notifications,
+                              push: e.target.checked,
+                            },
+                          }))
+                        }
+                        className="h-5 w-5 rounded border-slate-300 text-slate-900 focus:ring-primary accent-slate-900 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 hover:bg-slate-50 transition cursor-pointer">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">SMS Notifications</p>
+                        <p className="text-xs text-slate-500">Direct mobile SMS for delivery and security alerts.</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(preferences.notifications?.sms)}
+                        onChange={(e) =>
+                          setPreferences((prev) => ({
+                            ...prev,
+                            notifications: {
+                              ...prev.notifications,
+                              sms: e.target.checked,
+                            },
+                          }))
+                        }
+                        className="h-5 w-5 rounded border-slate-300 text-slate-900 focus:ring-primary accent-slate-900 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-3 border-t border-slate-200">
+                  <button
+                    type="submit"
+                    disabled={isSavingPreferences}
+                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    <i className="fa-solid fa-sliders" />
+                    {isSavingPreferences ? "Saving Preferences..." : "Save Preferences"}
+                  </button>
+                </div>
+              </form>
+            </article>
+
+            {/* Section 4: DANGER ZONE - Permanent Account Deletion */}
+            <article id="danger-zone" className="rounded-2xl border-2 border-rose-200 bg-rose-50/40 p-5 shadow-sm sm:p-6">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                  <i className="fa-solid fa-triangle-exclamation text-2xl" />
+                </div>
+                <div className="flex-1">
+                  <h2 className="text-xl font-bold text-rose-900">Danger Zone: Permanent Account Deletion</h2>
+                  <p className="mt-1 text-sm text-rose-700">
+                    Permanently delete your buyer account and completely wipe all of your data from OpenTrade.
+                  </p>
+                  <div className="mt-3 rounded-xl border border-rose-200 bg-white/80 p-4 text-xs text-rose-900 space-y-1.5">
+                    <p className="font-bold text-rose-950 uppercase tracking-wide">
+                      Warning: Complete Data Erasure (PostgreSQL + MongoDB)
+                    </p>
+                    <p>
+                      Executing account deletion will immediately and permanently purge all buyer data across all system databases:
+                    </p>
+                    <ul className="list-disc list-inside space-y-0.5 pt-1 text-rose-800">
+                      <li>Buyer profile, credentials, and verification standing</li>
+                      <li>All order histories, item lines, and transaction records</li>
+                      <li>All service bookings, reservations, and appointments</li>
+                      <li>All saved shipping and billing delivery addresses</li>
+                      <li>All cart items and saved watchlist collections</li>
+                      <li>All submitted product reviews, ratings, and feedback</li>
+                      <li>All support inquiries and direct message threads</li>
+                      <li>All login sessions, device records, and security tokens</li>
+                    </ul>
+                  </div>
+
+                  <div className="mt-5 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeletePassword("");
+                        setDeleteConfirmationPhrase("");
+                        setDeleteReason("");
+                        setDeleteError("");
+                        setIsDeleteModalOpen(true);
+                      }}
+                      disabled={isLoading}
+                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-50"
+                    >
+                      <i className="fa-solid fa-trash-can" aria-hidden="true" />
+                      Delete Account Permanently
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
           </div>
 
+          {/* Sidebar Summary & Tips */}
           <aside className="space-y-4">
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Account Summary</h3>
-                {profile || isLoading ? (
-                  <dl className="mt-3 space-y-2 text-sm">
-                    <SummaryRow label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
-                    <SummaryRow label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
-                    <SummaryRow label="Email verified" value={profile?.buyer_email_verified ? "Yes" : "No"} isLoading={isLoading} />
-                    <SummaryRow label="Phone verified" value={profile?.buyer_phone_verified ? "Yes" : "No"} isLoading={isLoading} />
-                  </dl>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-600">Profile summary unavailable.</p>
-                )}
-              </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Account Summary</h3>
+              {profile || isLoading ? (
+                <dl className="mt-3 space-y-2 text-sm">
+                  <SummaryRow label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
+                  <SummaryRow label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
+                  <SummaryRow
+                    label="Email verified"
+                    value={profile?.buyer_email_verified ? "Yes" : "No"}
+                    isLoading={isLoading}
+                  />
+                  <SummaryRow
+                    label="Phone verified"
+                    value={profile?.buyer_phone_verified ? "Yes" : "No"}
+                    isLoading={isLoading}
+                  />
+                  <SummaryRow
+                    label="Loyalty Tier"
+                    value={profile?.buyer_loyalty_tier ? `${profile.buyer_loyalty_tier} tier` : "Bronze"}
+                    isLoading={isLoading}
+                  />
+                </dl>
+              ) : (
+                <p className="mt-3 text-sm text-slate-600">Profile summary unavailable.</p>
+              )}
+            </article>
 
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Tips</h3>
-                <ul className="mt-3 space-y-2 text-sm text-slate-700">
-                  <li className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">Use an active phone number for order updates.</li>
-                  <li className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">Keep your email current for account recovery.</li>
-                  <li className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">Choose a unique password to secure your buyer account.</li>
-                </ul>
-              </article>
-            </aside>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Security Tips</h3>
+              <ul className="mt-3 space-y-2 text-sm text-slate-700">
+                <li className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                  Keep your phone verified to receive instant order tracking notifications.
+                </li>
+                <li className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                  Use an active email address for invoice delivery and account recovery.
+                </li>
+                <li className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                  Never share your password or OTP verification codes with anyone.
+                </li>
+              </ul>
+            </article>
+          </aside>
         </div>
       </AccountPageShell>
 
@@ -961,7 +1278,7 @@ export default function SettingsPage() {
                   {isUpdatingEmail ? (
                     <>
                       <i className="fa-solid fa-circle-notch animate-spin" />
-                      Verifying & Saving...
+                      Verifying...
                     </>
                   ) : (
                     "Verify & Update Email"
@@ -1013,7 +1330,7 @@ export default function SettingsPage() {
               </h3>
               <p className="mt-2 text-sm text-slate-600">
                 {phoneStep === 1
-                  ? "Enter your new mobile number below. No OTP verification is required."
+                  ? "Enter your new mobile number in international format (+15551234567)."
                   : `We sent a 6-digit verification code to your email for phone: ${newPhoneInput}`}
               </p>
             </div>
@@ -1035,8 +1352,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isUpdatingPhone || !newPhoneInput.trim()}
-                  className="w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
-                  style={{ backgroundColor: "#0f172a" }}
+                  className="w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isUpdatingPhone ? (
                     <>
@@ -1108,6 +1424,138 @@ export default function SettingsPage() {
           </div>
         </div>
       )}
+
+      {/* Permanent Account Deletion Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300">
+          <div className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-rose-200 bg-white p-6 shadow-2xl sm:p-8">
+            <button
+              type="button"
+              onClick={() => setIsDeleteModalOpen(false)}
+              disabled={isDeletingAccount}
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
+            >
+              <i className="fa-solid fa-xmark text-sm" />
+            </button>
+
+            <div className="text-center mb-5">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                <i className="fa-solid fa-triangle-exclamation text-2xl" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-900">Permanently Delete Account</h3>
+              <p className="mt-1 text-xs text-rose-600 font-bold uppercase tracking-wider">
+                Irreversible Database Wipe
+              </p>
+            </div>
+
+            <p className="text-sm text-slate-600 mb-4">
+              You are about to permanently delete the account for{" "}
+              <strong className="text-slate-900">{profile?.buyer_email}</strong>. All associated records, orders,
+              bookings, addresses, carts, reviews, and messages will be permanently expunged from the database.
+            </p>
+
+            {deleteError && (
+              <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+                <i className="fa-solid fa-circle-exclamation mr-1.5" />
+                {deleteError}
+              </div>
+            )}
+
+            <form onSubmit={handleDeleteAccount} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="delete_password"
+                  className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-700"
+                >
+                  Enter Your Password
+                </label>
+                <input
+                  id="delete_password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Enter current password to verify ownership"
+                  disabled={isDeletingAccount}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="delete_confirmation"
+                  className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-700"
+                >
+                  Type <span className="text-rose-600 font-black">DELETE</span> to confirm
+                </label>
+                <input
+                  id="delete_confirmation"
+                  type="text"
+                  required
+                  value={deleteConfirmationPhrase}
+                  onChange={(e) => setDeleteConfirmationPhrase(e.target.value)}
+                  placeholder="Type DELETE"
+                  disabled={isDeletingAccount}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="delete_reason" className="mb-1 block text-xs font-medium text-slate-600">
+                  Reason for leaving (Optional)
+                </label>
+                <select
+                  id="delete_reason"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  disabled={isDeletingAccount}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition focus:border-slate-500"
+                >
+                  <option value="">Select a reason...</option>
+                  <option value="no_longer_needed">No longer need the service</option>
+                  <option value="privacy_concerns">Privacy or data concerns</option>
+                  <option value="switching_platform">Switching to another platform</option>
+                  <option value="duplicate_account">Created duplicate account</option>
+                  <option value="other">Other reason</option>
+                </select>
+              </div>
+
+              <div className="mt-6 flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteModalOpen(false)}
+                  disabled={isDeletingAccount}
+                  className="w-full sm:w-auto rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    isDeletingAccount ||
+                    !deletePassword ||
+                    deleteConfirmationPhrase.trim().toUpperCase() !== "DELETE"
+                  }
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isDeletingAccount ? (
+                    <>
+                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      <span>Deleting Account...</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-trash-can" />
+                      <span>Permanently Delete My Account</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </RequireAuth>
   );
 }
@@ -1153,11 +1601,7 @@ function InputField({
           disabled
             ? "bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed"
             : "bg-white text-slate-900 border-slate-300 focus:border-slate-500 focus:ring-slate-200"
-        } ${
-          error
-            ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200"
-            : ""
-        }`}
+        } ${error ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200" : ""}`}
       />
       {error ? <p className="mt-1 text-xs font-medium text-rose-600">{error}</p> : null}
     </div>
@@ -1175,7 +1619,9 @@ function SummaryRow({ label, value, isLoading = false }: SummaryRowProps) {
     <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
       <dt className="text-slate-500">{label}</dt>
       {isLoading ? (
-        <dd><SkeletonBlock rounded="md" className="h-4 w-24" /></dd>
+        <dd>
+          <SkeletonBlock rounded="md" className="h-4 w-24" />
+        </dd>
       ) : (
         <dd className="text-right font-semibold text-slate-900">{value}</dd>
       )}

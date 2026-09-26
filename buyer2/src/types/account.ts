@@ -1,3 +1,13 @@
+export type BuyerPreferences = {
+  theme?: 'light' | 'dark' | 'system';
+  language?: string;
+  notifications?: {
+    email?: boolean;
+    push?: boolean;
+    sms?: boolean;
+  };
+};
+
 export type BuyerProfile = {
   buyer_id: string;
   user_id: string;
@@ -10,12 +20,35 @@ export type BuyerProfile = {
   buyer_account_status: string;
   buyer_created_at: string;
   buyer_updated_at: string;
+  buyer_loyalty_tier?: string;
+  buyer_loyalty_points?: number;
+  preferences?: BuyerPreferences;
+  activity_summary?: BuyerActivitySummary;
 };
 
 export type BuyerActivitySummary = {
   cart_items: number;
   wishlist_items: number;
   total_orders: number;
+  total_bookings?: number;
+  total_addresses?: number;
+  total_reviews?: number;
+};
+
+export type DeleteBuyerAccountInput = {
+  current_password: string;
+  confirmation_phrase?: string;
+  reason?: string;
+};
+
+export type UpdateBuyerProfileInput = {
+  buyer_full_name?: string;
+  buyer_email?: string;
+  buyer_phone_number?: string;
+  buyer_profile_image?: string | null;
+  buyer_email_otp?: string;
+  buyer_phone_otp?: string;
+  preferences?: BuyerPreferences;
 };
 
 export type BuyerAddress = {

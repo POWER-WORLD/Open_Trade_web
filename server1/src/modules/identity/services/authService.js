@@ -33,6 +33,11 @@ const formatSellerResponse = (user, shop) => {
       ? 'hybrid_seller'
       : 'goods';
 
+  const isEmailVerified = Boolean(user.email_verified);
+  const isPhoneVerified = Boolean(user.phone_verified);
+  const verificationStatus = user.seller_verification_status || (isEmailVerified ? 'verified' : 'unverified');
+  const accountStatus = user.seller_account_status || shop_status || 'active';
+
   return {
     user_id: user.user_id,
     userId: user.user_id,
@@ -57,8 +62,16 @@ const formatSellerResponse = (user, shop) => {
     spaceType: resolvedType,
     shop_status,
     status: shop_status,
-    email_verified: user.email_verified ?? false,
-    phone_verified: user.phone_verified ?? false,
+    seller_account_status: accountStatus,
+    account_status: accountStatus,
+    seller_verification_status: verificationStatus,
+    verification_status: verificationStatus,
+    email_verified: isEmailVerified,
+    emailVerified: isEmailVerified,
+    is_verified: isEmailVerified,
+    isVerified: isEmailVerified,
+    phone_verified: isPhoneVerified,
+    phoneVerified: isPhoneVerified,
     date_of_birth: user.date_of_birth || null,
     categories: shop?.categories || [],
     subcategories: shop?.subcategories || []
@@ -184,30 +197,20 @@ export class AuthService {
 
     // Filter out the raw 'code' property from the returned OTP info to keep the API secure
     const { code: emailCode, ...emailOtp } = emailOtpResult;
-    const phoneOtp = phoneOtpResult
-      ? (() => {
-          const { code: phoneCode, ...rest } = phoneOtpResult;
-          return rest;
-        })()
-      : null;
-
     const isDev = env.nodeEnv !== 'production';
 
     return {
       statusCode: 201,
       body: {
-        message: normalizedPhone
-          ? 'Registration successful. Verify email/phone with OTP.'
-          : 'Registration successful. Verify email with OTP.',
+        message: 'Registration successful. Verify email with OTP.',
         ids: {
           user_id: createdUser.user_id,
           shop_id: shopId
         },
         otp: {
-          email: emailOtp,
-          ...(phoneOtp ? { phone: phoneOtp } : {})
+          email: emailOtp
         },
-        ...(isDev ? { dev_otp: { email: emailOtpResult.code, ...(phoneOtpResult ? { phone: phoneOtpResult.code } : {}) } } : {})
+        ...(isDev ? { dev_otp: { email: emailOtpResult.code } } : {})
       }
     };
   }
@@ -223,6 +226,12 @@ export class AuthService {
     const isValid = await bcrypt.compare(password, user.password_hash);
     if (!isValid) {
       throw new AppError(401, 'Invalid credentials');
+    }
+
+    if (!user.email_verified) {
+      throw new AppError(403, 'Account is not verified. Please verify your email with OTP.', {
+        email: user.email || user.seller_email
+      });
     }
 
     const resolvedSellerId = user.seller_id || user.user_id;
@@ -264,7 +273,7 @@ export class AuthService {
     let verificationAttempted = false;
 
     // Verify Email OTP if provided
-    const targetEmailOtp = emailOtp || (email && otp ? otp : null);
+    const targetEmailOtp = emailOtp || (email && otp ? otp : null) || otp;
     if (targetEmailOtp) {
       verificationAttempted = true;
       const check = await this.otpService.verifyOtpCode({
@@ -294,17 +303,17 @@ export class AuthService {
     }
 
     if (!verificationAttempted) {
-      throw new AppError(400, 'At least one verification code (email or phone OTP) must be provided');
+      throw new AppError(400, 'Verification code (email OTP) must be provided');
     }
 
     const updatedUser = await this.identityRepository.setUserVerificationFlags({
       userId: user.user_id,
-      emailVerified,
-      phoneVerified
+      emailVerified: emailVerified ?? user.email_verified,
+      phoneVerified: phoneVerified ?? user.phone_verified
     });
 
-    if (!updatedUser || (!updatedUser.email_verified && !updatedUser.phone_verified)) {
-      throw new AppError(403, 'At least one contact method (email or phone) must be verified');
+    if (!updatedUser || !updatedUser.email_verified) {
+      throw new AppError(403, 'Email must be verified to complete registration');
     }
 
     const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
@@ -351,7 +360,12 @@ export class AuthService {
       }
 
       const { code, ...rest } = issued;
-      return { message: 'OTP resent to email', otp: rest };
+      const isDev = env.nodeEnv !== 'production';
+      return {
+        message: 'OTP resent to email',
+        otp: rest,
+        ...(isDev ? { dev_otp: { email: issued.code } } : {})
+      };
     }
 
     const issued = await this.otpService.issueOtp({

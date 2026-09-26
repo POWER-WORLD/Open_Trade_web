@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
 interface OTPInputProps {
@@ -9,8 +9,12 @@ interface OTPInputProps {
 }
 
 export const OTPInput: React.FC<OTPInputProps> = ({ length = 6, value = '', onChange, error }) => {
-  const [otp, setOtp] = useState<string[]>(value.split(''));
+  const [otp, setOtp] = useState<string[]>(value ? value.split('') : []);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    setOtp(value ? value.split('').slice(0, length) : []);
+  }, [value, length]);
 
   const handleChange = (index: number, digit: string) => {
     if (!/^\d*$/.test(digit)) return;

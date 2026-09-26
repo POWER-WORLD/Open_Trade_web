@@ -96,10 +96,12 @@ export const SellerLoginForm: React.FC = () => {
           variant: "destructive"
         });
         const isEmail = data.emailOrPhone.includes('@');
+        const resolvedEmail = isEmail
+          ? data.emailOrPhone
+          : ((error as any)?.payload?.email || (error as any)?.email || undefined);
         navigate('/seller/verify', {
           state: {
-            email: isEmail ? data.emailOrPhone : undefined,
-            phone: !isEmail ? data.emailOrPhone : undefined
+            email: resolvedEmail
           }
         });
         return;
