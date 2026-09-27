@@ -10,6 +10,9 @@ import {
   patchInternalBookingStatusController,
   getInternalFinancialsController,
   getInternalBuyersController,
+  getInternalBuyerByIdController,
+  patchInternalBuyerController,
+  deleteInternalBuyerController,
   getInternalStatsController,
   getInternalCmsPagesController,
   getInternalCmsPageController,
@@ -64,8 +67,11 @@ function requireInternalKey(req: Request, res: Response, next: NextFunction) {
 
 internalRouter.use(requireInternalKey);
 
-// Buyers internal endpoint
+// Buyers internal endpoints
 internalRouter.get('/buyers', getInternalBuyersController);
+internalRouter.get('/buyers/:id', getInternalBuyerByIdController);
+internalRouter.patch('/buyers/:id', patchInternalBuyerController);
+internalRouter.delete('/buyers/:id', deleteInternalBuyerController);
 
 // Buyer & Order stats internal endpoint
 internalRouter.get('/stats', getInternalStatsController);

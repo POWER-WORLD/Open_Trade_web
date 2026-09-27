@@ -54,14 +54,7 @@ function normalizeDate(value?: string) {
 }
 
 function getSellerTypeLabel(item: MarketplaceRecord) {
-  const raw = String(item.sellerTypeLabel || item.spaceType || item.seller?.role || item.provider?.role || '').trim();
-  if (!raw) {
-    return 'Seller';
-  }
-
-  return raw
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return toText(item.seller_type_label, 'Goods seller');
 }
 
 function summarizeList(values?: string[]) {
@@ -81,45 +74,39 @@ function getStatusClass(status?: string) {
 }
 
 function getImageSource(item: MarketplaceRecord) {
-  return item?.shop_logo_url || item?.provider_logo_url || item?.media?.logoImage || item?.seller?.avatar || item?.provider?.avatar || item?.shopLogoUrl || '';
+  return item?.shop_logo_url || item?.provider_logo_url || '';
 }
 
 function getRecordId(item: MarketplaceRecord) {
-  return toText(item.shop_id || item.provider_id || item.seller_id || item.id || item.shopId || item.userId || item.sellerId, 'n/a');
+  return toText(item.shop_id || item.provider_id, 'n/a');
 }
 
 function getRecordName(item: MarketplaceRecord) {
-  return toText(item.shop_name || item.provider_name || item.name || item.spaceName || item.fullName || item.title, 'Unnamed');
+  return toText(item.shop_name || item.provider_name, 'Unnamed');
 }
 
 function getSellerName(item: MarketplaceRecord) {
-  return toText(item.seller_full_name || item.provider_name || item.seller?.name || item.provider?.name || item.sellerName || item.fullName || item.name, 'Unknown seller');
+  return toText(item.seller_full_name || item.seller_id, 'Unknown seller');
 }
 
 function getCategories(item: MarketplaceRecord) {
-  const categories = toArray(item.categories);
-  if (categories.length > 0) {
-    return categories;
-  }
-
-  const tags = Array.isArray(item.tags) ? item.tags.map((tag: any) => String(tag?.name || '').trim()).filter(Boolean) : [];
-  return tags;
+  return toArray(item.categories || item.shop_categories);
 }
 
 function getSubcategories(item: MarketplaceRecord) {
-  return toArray(item.subcategories || item.serviceAreas);
+  return toArray(item.subcategories || item.shop_subcategories);
 }
 
 function getContactEmail(item: MarketplaceRecord) {
-  return toText(item.contact?.email || item.business?.business_email || item.businessEmail || item.email || item.sellerEmail, 'Unknown');
+  return toText(item.seller_email || item.provider_email, 'Unknown');
 }
 
 function getContactPhone(item: MarketplaceRecord) {
-  return toText(item.contact?.phone || item.business?.business_phone || item.businessPhone || item.phone || item.sellerPhone, 'Unknown');
+  return toText(item.seller_phone_number || item.provider_phone_number, 'Unknown');
 }
 
 function getCreatedAt(item: MarketplaceRecord) {
-  return item.createdAt || item.created_at || item.updatedAt || item.updated_at;
+  return item.shop_created_at || item.provider_created_at;
 }
 
 function getRating(item: MarketplaceRecord) {
@@ -211,24 +198,12 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
       const searchableText = [
         getRecordName(item),
         getSellerName(item),
-        item.slug,
-        item.id,
-        item.shopId,
-        item.sellerId,
-        item.sellerUserId,
-        item.providerId,
-        item.status,
-        item.verificationLevel,
-        item.spaceType,
-        item.tagline,
+        getRecordId(item),
+        item.shop_status,
+        item.provider_status,
+        item.shop_type,
+        item.seller_type_label,
         item.shop_description,
-        item.description,
-        item.shopDescription,
-        item.contact?.city,
-        item.contact?.country,
-        item.business?.type,
-        item.business?.registration,
-        item.business?.taxId,
         ...(getCategories(item)),
         ...(getSubcategories(item)),
       ]

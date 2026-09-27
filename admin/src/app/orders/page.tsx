@@ -4,24 +4,31 @@ import { useEffect, useMemo, useState } from 'react';
 import { ShoppingCart, Search, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface OrderItem {
-  itemId: string;
-  name: string;
-  price: number;
-  quantity: number;
-  totalPrice: number;
+  order_item_id?: string;
+  order_id?: string;
+  product_id?: string;
+  order_item_name?: string;
+  order_item_quantity?: number;
+  order_item_price?: number;
+  order_item_total_amount?: number;
+  order_item_thumbnail?: string;
+  order_item_currency?: string;
 }
 
 interface OrderRecord {
-  orderId: string;
-  buyerId: string;
-  sellerId: string;
-  status: string;
-  paymentStatus: string;
-  deliveryStatus: string;
-  totalAmount: number;
-  paymentMethod?: string;
-  createdAt: string;
-  items?: OrderItem[];
+  order_id?: string;
+  buyer_id?: string;
+  seller_id?: string;
+  shop_id?: string;
+  delivery_id?: string;
+  order_status?: string;
+  order_payment_status?: string;
+  order_shipping_status?: string;
+  order_total_amount?: number;
+  order_payment_method?: string;
+  order_created_at?: string;
+  order_updated_at?: string;
+  order_items?: OrderItem[];
 }
 
 export default function OrdersPage() {
@@ -57,23 +64,28 @@ export default function OrdersPage() {
   const filteredOrders = useMemo(() => {
     let result = orders;
     if (statusFilter !== 'all') {
-      result = result.filter((o) => o.status?.toLowerCase() === statusFilter.toLowerCase());
+      result = result.filter((o) => {
+        const status = (o.order_status || '').toLowerCase();
+        return status === statusFilter.toLowerCase();
+      });
     }
     const query = searchTerm.trim().toLowerCase();
     if (query) {
       result = result.filter(
-        (o) =>
-          o.orderId?.toLowerCase().includes(query) ||
-          o.buyerId?.toLowerCase().includes(query) ||
-          o.sellerId?.toLowerCase().includes(query) ||
-          o.status?.toLowerCase().includes(query)
+        (o) => {
+          const id = (o.order_id || '').toLowerCase();
+          const buyer = (o.buyer_id || '').toLowerCase();
+          const seller = (o.seller_id || '').toLowerCase();
+          const status = (o.order_status || '').toLowerCase();
+          return id.includes(query) || buyer.includes(query) || seller.includes(query) || status.includes(query);
+        }
       );
     }
     return result;
   }, [orders, statusFilter, searchTerm]);
 
   const totalRevenue = useMemo(() => {
-    return orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+    return orders.reduce((sum, o) => sum + (Number(o.order_total_amount) || 0), 0);
   }, [orders]);
 
   const getStatusBadgeClass = (status?: string) => {
@@ -183,24 +195,33 @@ export default function OrdersPage() {
                   </td>
                 </tr>
               ) : filteredOrders.length > 0 ? (
-                filteredOrders.map((order) => (
-                  <tr key={order.orderId} className="hover:bg-zinc-50/80 transition-colors">
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 font-mono font-medium text-zinc-900">{order.orderId}</td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{order.buyerId || 'N/A'}</td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{order.sellerId || 'N/A'}</td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 font-semibold text-zinc-900">
-                      ${Number(order.totalAmount || 0).toFixed(2)}
-                    </td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${getStatusBadgeClass(order.status)}`}>
-                        {order.status || 'Pending'}
-                      </span>
-                    </td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-500 text-xs">
-                      {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'N/A'}
-                    </td>
-                  </tr>
-                ))
+                filteredOrders.map((order) => {
+                  const order_id = order.order_id || 'n/a';
+                  const buyer_id = order.buyer_id || 'N/A';
+                  const seller_id = order.seller_id || 'N/A';
+                  const amount = Number(order.order_total_amount || 0);
+                  const status = order.order_status || 'Pending';
+                  const dateStr = order.order_created_at;
+
+                  return (
+                    <tr key={order_id} className="hover:bg-zinc-50/80 transition-colors">
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 font-mono font-medium text-zinc-900">{order_id}</td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{buyer_id}</td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{seller_id}</td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 font-semibold text-zinc-900">
+                        ${amount.toFixed(2)}
+                      </td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${getStatusBadgeClass(status)}`}>
+                          {status}
+                        </span>
+                      </td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-500 text-xs">
+                        {dateStr ? new Date(dateStr).toLocaleString() : 'N/A'}
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={6} className="px-6 py-10 text-center text-zinc-500">

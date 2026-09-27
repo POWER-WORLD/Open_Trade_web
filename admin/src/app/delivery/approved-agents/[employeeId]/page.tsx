@@ -41,33 +41,26 @@ interface ApiResponse<T> {
 
 interface DeliveryWorkerDetail {
   _id: string;
-  delivery_id?: string;
-  employeeId: string;
-  delivery_full_name?: string;
-  fullName: string;
-  delivery_email?: string;
-  email: string;
-  delivery_phone_number?: string;
-  phone: string;
+  delivery_id: string;
+  delivery_full_name: string;
+  delivery_email: string;
+  delivery_phone_number: string;
   city: string;
   state: string;
   address?: string;
   profileImage?: string;
-  delivery_vehicle_type?: string;
-  vehicleType: string;
+  delivery_vehicle_type: string;
   delivery_vehicle_number?: string;
-  vehicleNumber?: string;
   vehicleModel?: string;
   deliveryType?: string;
   operationalStatus?: string;
   shiftInfo?: string | Record<string, unknown> | null;
   currentWorkload?: number;
   assignedRegions: string[];
-  delivery_status?: string;
-  status: string;
+  delivery_status: string;
   completedDeliveries: number;
   failedDeliveries: number;
-  customerRating: number;
+  delivery_rating: number;
   deliveryCompletionRate: number;
   totalCODCollected: number;
   totalEarnings: number;
@@ -333,19 +326,19 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
     }
 
     setProfileForm({
-      delivery_full_name: detail.delivery_full_name || detail.fullName || '',
-      delivery_email: detail.delivery_email || detail.email || '',
-      delivery_phone_number: detail.delivery_phone_number || detail.phone || '',
+      delivery_full_name: detail.delivery_full_name || '',
+      delivery_email: detail.delivery_email || '',
+      delivery_phone_number: detail.delivery_phone_number || '',
       city: detail.city || '',
       state: detail.state || '',
       address: detail.address || '',
-      delivery_vehicle_type: detail.delivery_vehicle_type || detail.vehicleType || '',
-      delivery_vehicle_number: detail.delivery_vehicle_number || detail.vehicleNumber || '',
+      delivery_vehicle_type: detail.delivery_vehicle_type || '',
+      delivery_vehicle_number: detail.delivery_vehicle_number || '',
       vehicleModel: detail.vehicleModel || '',
       assignedRegions: (detail.assignedRegions || []).join(', '),
     });
     setStatusForm({
-      status: detail.status || 'active',
+      status: detail.delivery_status || 'active',
       reason: detail.statusReason || '',
       notes: detail.statusNotes || '',
     });
@@ -358,7 +351,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
         label: entry.action.replace(/_/g, ' '),
         description: entry.details?.reason ? String(entry.details.reason) : entry.details?.status ? `Status: ${String(entry.details.status)}` : `Admin: ${entry.adminId || 'system'}`,
         timestamp: entry.createdAt,
-        status: String(entry.details?.status || entry.details?.newStatus || detail?.status || 'active'),
+        status: String(entry.details?.status || entry.details?.newStatus || detail?.delivery_status || 'active'),
         meta: entry.details?.assignmentId ? <span className="text-xs text-zinc-500">Assignment {String(entry.details.assignmentId)}</span> : null,
       })),
       ...statusLogs.map((entry, index) => ({
@@ -366,21 +359,21 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
         label: entry.action ? entry.action.replace(/_/g, ' ') : 'Status update',
         description: entry.details?.reason ? String(entry.details.reason) : `Admin: ${entry.adminId || 'system'}`,
         timestamp: entry.createdAt,
-        status: String(entry.details?.newStatus || entry.details?.status || detail?.status || 'active'),
+        status: String(entry.details?.newStatus || entry.details?.status || detail?.delivery_status || 'active'),
       })),
       ...notifications.map((entry, index) => ({
         id: `notification-${index}-${entry.createdAt || entry.title || 'notice'}`,
         label: entry.title || 'Notification',
         description: entry.body || entry.category || 'Operational notice',
         timestamp: entry.createdAt,
-        status: entry.severity || detail?.status || 'active',
+        status: entry.severity || detail?.delivery_status || 'active',
       })),
     ];
 
     return events
       .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
       .slice(0, 12);
-  }, [activityLogs, detail?.status, notifications, statusLogs]);
+  }, [activityLogs, detail?.delivery_status, notifications, statusLogs]);
 
   const activeDeliveryItems = useMemo<WorkforceAssignmentItem[]>(() => {
     return activeDeliveries.map((assignment) => ({
@@ -445,13 +438,13 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
   }, [analytics]);
 
   const headerMetrics = useMemo<WorkforceMetric[]>(() => {
-    const current = detail ?? ({ completedDeliveries: 0, failedDeliveries: 0, customerRating: 0, deliveryCompletionRate: 0, totalCODCollected: 0, totalEarnings: 0 } as DeliveryWorkerDetail);
+    const current = detail ?? ({ completedDeliveries: 0, failedDeliveries: 0, delivery_rating: 0, deliveryCompletionRate: 0, totalCODCollected: 0, totalEarnings: 0 } as unknown as DeliveryWorkerDetail);
 
     return [
       { label: 'Completed', value: current.completedDeliveries, tone: 'emerald', description: 'Successful deliveries' },
       { label: 'Failed', value: current.failedDeliveries, tone: 'rose', description: 'Problem deliveries' },
       { label: 'Completion', value: `${Number(current.deliveryCompletionRate || 0).toFixed(1)}%`, tone: 'blue', description: 'Operational efficiency' },
-      { label: 'Rating', value: Number(current.customerRating || 0).toFixed(1), tone: 'amber', description: 'Customer feedback score' },
+      { label: 'Rating', value: Number(current.delivery_rating || 0).toFixed(1), tone: 'amber', description: 'Customer feedback score' },
     ];
   }, [detail]);
 
@@ -762,11 +755,11 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
 
         <WorkforceProfileHeader
           imageUrl={detail.profileImage || null}
-          initials={initials(detail.delivery_full_name || detail.fullName || '')}
-          employeeId={detail.delivery_id || detail.employeeId}
-          fullName={detail.delivery_full_name || detail.fullName || ''}
-          subtitle={`${detail.city || 'Unassigned city'}${detail.state ? `, ${detail.state}` : ''}${detail.address ? ` • ${detail.address}` : ''}${detail.delivery_vehicle_type || detail.vehicleType ? ` • ${detail.delivery_vehicle_type || detail.vehicleType}` : ''}`}
-          status={detail.delivery_status || detail.status}
+          initials={initials(detail.delivery_full_name || '')}
+          employeeId={detail.delivery_id}
+          fullName={detail.delivery_full_name || ''}
+          subtitle={`${detail.city || 'Unassigned city'}${detail.state ? `, ${detail.state}` : ''}${detail.address ? ` • ${detail.address}` : ''}${detail.delivery_vehicle_type ? ` • ${detail.delivery_vehicle_type}` : ''}`}
+          status={detail.delivery_status}
           online={Boolean(detail.online)}
           chips={headerChips}
           metrics={headerMetrics}
@@ -802,7 +795,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
                   <h2 className="text-lg font-semibold text-zinc-900">Operational details</h2>
                   <p className="mt-1 text-sm text-zinc-500">Core profile data and the current operating posture for this delivery agent.</p>
                 </div>
-                <WorkforceStatusBadge status={detail.status} online={Boolean(detail.online)} />
+                <WorkforceStatusBadge status={detail.delivery_status} online={Boolean(detail.online)} />
               </div>
 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -878,7 +871,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
             <WorkforceSecurityPanel
               title="Security and session history"
               subtitle="Audit trail, device history, and account protection signals."
-              accountStatus={detail.status}
+              accountStatus={detail.delivery_status}
               online={Boolean(detail.online)}
               lastLoginAt={detail.lastLoginAt}
               passwordResetHistory={detail.passwordResetHistory?.map((event, index) => ({
@@ -1115,7 +1108,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
               <div className="mt-4 space-y-3 text-sm text-zinc-600">
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3">
                   <p className="text-xs uppercase tracking-wide text-zinc-400">Current state</p>
-                  <p className="mt-1 font-medium text-zinc-900">{detail.status}</p>
+                  <p className="mt-1 font-medium text-zinc-900">{detail.delivery_status}</p>
                 </div>
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3">
                   <p className="text-xs uppercase tracking-wide text-zinc-400">Last observed</p>

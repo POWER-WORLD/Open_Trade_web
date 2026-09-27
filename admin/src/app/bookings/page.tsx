@@ -4,14 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Search, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface BookingRecord {
-  bookingId: string;
-  buyerId: string;
-  providerId: string;
-  serviceId: string;
-  status: string;
-  price: number;
-  timeSlot?: string;
-  createdAt: string;
+  booking_id?: string;
+  buyer_id?: string;
+  provider_id?: string;
+  service_id?: string;
+  booking_status?: string;
+  service_price?: number;
+  booking_time_slot?: string;
+  booking_created_at?: string;
+  booking_updated_at?: string;
 }
 
 export default function BookingsPage() {
@@ -47,23 +48,33 @@ export default function BookingsPage() {
   const filteredBookings = useMemo(() => {
     let result = bookings;
     if (statusFilter !== 'all') {
-      result = result.filter((b) => b.status?.toLowerCase() === statusFilter.toLowerCase());
+      result = result.filter((b) => {
+        const status = (b.booking_status || '').toLowerCase();
+        return status === statusFilter.toLowerCase();
+      });
     }
     const query = searchTerm.trim().toLowerCase();
     if (query) {
       result = result.filter(
-        (b) =>
-          b.bookingId?.toLowerCase().includes(query) ||
-          b.buyerId?.toLowerCase().includes(query) ||
-          b.providerId?.toLowerCase().includes(query) ||
-          b.serviceId?.toLowerCase().includes(query)
+        (b) => {
+          const bookingId = (b.booking_id || '').toLowerCase();
+          const buyerId = (b.buyer_id || '').toLowerCase();
+          const providerId = (b.provider_id || '').toLowerCase();
+          const serviceId = (b.service_id || '').toLowerCase();
+          return (
+            bookingId.includes(query) ||
+            buyerId.includes(query) ||
+            providerId.includes(query) ||
+            serviceId.includes(query)
+          );
+        }
       );
     }
     return result;
   }, [bookings, statusFilter, searchTerm]);
 
   const totalValue = useMemo(() => {
-    return bookings.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+    return bookings.reduce((sum, b) => sum + (Number(b.service_price) || 0), 0);
   }, [bookings]);
 
   const getStatusBadgeClass = (status?: string) => {
@@ -174,25 +185,35 @@ export default function BookingsPage() {
                   </td>
                 </tr>
               ) : filteredBookings.length > 0 ? (
-                filteredBookings.map((b) => (
-                  <tr key={b.bookingId} className="hover:bg-zinc-50/80 transition-colors">
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 font-mono font-medium text-zinc-900">{b.bookingId}</td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{b.buyerId || 'N/A'}</td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{b.providerId || 'N/A'}</td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-500 text-xs">{b.serviceId || 'N/A'}</td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 font-semibold text-zinc-900">
-                      ${Number(b.price || 0).toFixed(2)}
-                    </td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${getStatusBadgeClass(b.status)}`}>
-                        {b.status || 'Pending'}
-                      </span>
-                    </td>
-                    <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-500 text-xs">
-                      {b.createdAt ? new Date(b.createdAt).toLocaleString() : 'N/A'}
-                    </td>
-                  </tr>
-                ))
+                filteredBookings.map((b) => {
+                  const booking_id = b.booking_id || 'n/a';
+                  const buyer_id = b.buyer_id || 'N/A';
+                  const provider_id = b.provider_id || 'N/A';
+                  const service_id = b.service_id || 'N/A';
+                  const service_price = Number(b.service_price || 0);
+                  const booking_status = b.booking_status || 'Pending';
+                  const dateStr = b.booking_created_at;
+
+                  return (
+                    <tr key={booking_id} className="hover:bg-zinc-50/80 transition-colors">
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 font-mono font-medium text-zinc-900">{booking_id}</td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{buyer_id}</td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-700">{provider_id}</td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-500 text-xs">{service_id}</td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 font-semibold text-zinc-900">
+                        ${service_price.toFixed(2)}
+                      </td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[10px] sm:text-xs uppercase tracking-wider font-semibold ${getStatusBadgeClass(booking_status)}`}>
+                          {booking_status}
+                        </span>
+                      </td>
+                      <td className="px-4 sm:px-6 py-3 sm:py-4 text-zinc-500 text-xs">
+                        {dateStr ? new Date(dateStr).toLocaleString() : 'N/A'}
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={7} className="px-6 py-10 text-center text-zinc-500">

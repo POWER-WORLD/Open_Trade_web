@@ -833,6 +833,108 @@ export async function getInternalBuyersController(
   }
 }
 
+export async function getInternalBuyerByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = String(req.params.id || '');
+    const buyer = await prisma.buyerUser.findFirst({
+      where: {
+        OR: [{ buyer_id: id }, { user_id: id }, { buyer_email: id }],
+      },
+      include: {
+        addresses: true,
+        orders: {
+          take: 10,
+          orderBy: { order_created_at: 'desc' },
+        },
+        bookings: {
+          take: 10,
+          orderBy: { booking_created_at: 'desc' },
+        },
+      },
+    });
+
+    if (!buyer) {
+      throw new AppError(404, 'Buyer not found');
+    }
+
+    sendSuccess(res, 200, 'Internal buyer details fetched.', { buyer });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function patchInternalBuyerController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = String(req.params.id || '');
+    const body = req.body || {};
+
+    const existing = await prisma.buyerUser.findFirst({
+      where: {
+        OR: [{ buyer_id: id }, { user_id: id }],
+      },
+    });
+
+    if (!existing) {
+      throw new AppError(404, 'Buyer not found');
+    }
+
+    const updateData: any = {};
+    if (body.buyer_full_name !== undefined) updateData.buyer_full_name = body.buyer_full_name;
+    if (body.buyer_email !== undefined) updateData.buyer_email = body.buyer_email;
+    if (body.buyer_phone_number !== undefined) updateData.buyer_phone_number = body.buyer_phone_number;
+    if (body.buyer_email_verified !== undefined) updateData.buyer_email_verified = Boolean(body.buyer_email_verified);
+    if (body.buyer_phone_verified !== undefined) updateData.buyer_phone_verified = Boolean(body.buyer_phone_verified);
+    if (body.buyer_account_status !== undefined) updateData.buyer_account_status = body.buyer_account_status;
+
+    const updated = await prisma.buyerUser.update({
+      where: { buyer_id: existing.buyer_id },
+      data: updateData,
+      include: {
+        addresses: true,
+      },
+    });
+
+    sendSuccess(res, 200, 'Buyer updated successfully.', { buyer: updated });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteInternalBuyerController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = String(req.params.id || '');
+    const existing = await prisma.buyerUser.findFirst({
+      where: {
+        OR: [{ buyer_id: id }, { user_id: id }],
+      },
+    });
+
+    if (!existing) {
+      throw new AppError(404, 'Buyer not found');
+    }
+
+    await prisma.buyerUser.delete({
+      where: { buyer_id: existing.buyer_id },
+    });
+
+    sendSuccess(res, 200, `Buyer ${id} deleted successfully.`, { buyer_id: existing.buyer_id });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getInternalStatsController(
   req: Request,
   res: Response,

@@ -7,12 +7,12 @@ import { SortableTable } from '../../../components/ui/SortableTable';
 
 interface ServiceExecutor {
   _id: string;
-  employeeId: string;
-  fullName: string;
-  phone: string;
+  provider_id: string;
+  provider_name: string;
+  provider_phone_number: string;
   city: string;
-  status: string;
-  rating: number;
+  provider_status: string;
+  provider_rating: number;
   completedServices: number;
   earnings: number;
   serviceCategories: string[];
@@ -58,9 +58,9 @@ export default function ApprovedExecutorsPage() {
   };
 
   const filteredExecutors = useMemo(() => executors.filter((executor) =>
-    executor.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    executor.employeeId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    executor.phone.includes(searchQuery) ||
+    executor.provider_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    executor.provider_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    executor.provider_phone_number.includes(searchQuery) ||
     executor.city.toLowerCase().includes(searchQuery.toLowerCase())
   ), [executors, searchQuery]);
 
@@ -87,7 +87,7 @@ export default function ApprovedExecutorsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Active</p>
-              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{executors.filter((e) => e.status === 'active').length}</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{executors.filter((e) => e.provider_status === 'active').length}</p>
             </div>
             <Activity className="w-8 h-8 text-zinc-300" />
           </div>
@@ -97,7 +97,7 @@ export default function ApprovedExecutorsPage() {
             <div>
               <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Avg Rating</p>
               <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">
-                {executors.length > 0 ? (executors.reduce((sum, executor) => sum + executor.rating, 0) / executors.length).toFixed(1) : '0.0'}
+                {executors.length > 0 ? (executors.reduce((sum, executor) => sum + executor.provider_rating, 0) / executors.length).toFixed(1) : '0.0'}
               </p>
             </div>
             <Star className="w-8 h-8 text-zinc-300" />
@@ -190,11 +190,11 @@ export default function ApprovedExecutorsPage() {
                 key: 'employee',
                 label: 'Employee',
                 sortable: true,
-                accessor: (executor) => executor.fullName,
+                accessor: (executor) => executor.provider_name,
                 render: (executor) => (
                   <div>
-                    <p className="font-semibold text-zinc-900 text-xs sm:text-sm">{executor.fullName}</p>
-                    <p className="text-xs text-zinc-400 mt-0.5">{executor.employeeId}</p>
+                    <p className="font-semibold text-zinc-900 text-xs sm:text-sm">{executor.provider_name}</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">{executor.provider_id}</p>
                   </div>
                 ),
               },
@@ -202,10 +202,10 @@ export default function ApprovedExecutorsPage() {
                 key: 'contact',
                 label: 'Contact',
                 sortable: true,
-                accessor: (executor) => executor.phone,
+                accessor: (executor) => executor.provider_phone_number,
                 render: (executor) => (
                   <div className="text-xs sm:text-sm space-y-0.5">
-                    <p className="text-zinc-800">{executor.phone}</p>
+                    <p className="text-zinc-800">{executor.provider_phone_number}</p>
                     <p className="text-zinc-500 text-xs">{executor.city}</p>
                   </div>
                 ),
@@ -228,9 +228,9 @@ export default function ApprovedExecutorsPage() {
                 key: 'status',
                 label: 'Status',
                 sortable: true,
-                accessor: (executor) => executor.status,
+                accessor: (executor) => executor.provider_status,
                 render: (executor) => {
-                  const s = executor.status?.toLowerCase() || '';
+                  const s = executor.provider_status?.toLowerCase() || '';
                   const badgeClass = s === 'active'
                     ? 'border-zinc-900 bg-zinc-900 text-white'
                     : s === 'suspended'
@@ -238,7 +238,7 @@ export default function ApprovedExecutorsPage() {
                     : 'border-zinc-200 bg-zinc-50 text-zinc-500';
                   return (
                     <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wider ${badgeClass}`}>
-                      {executor.status.replace('_', ' ')}
+                      {executor.provider_status.replace('_', ' ')}
                     </span>
                   );
                 },
@@ -250,7 +250,7 @@ export default function ApprovedExecutorsPage() {
                 accessor: (executor) => executor.completedServices,
                 render: (executor) => (
                   <div className="text-xs sm:text-sm space-y-0.5">
-                    <p className="text-zinc-900 font-medium">★ {executor.rating.toFixed(1)}</p>
+                    <p className="text-zinc-900 font-medium">★ {executor.provider_rating.toFixed(1)}</p>
                     <p className="text-zinc-500 text-xs">{executor.completedServices} services</p>
                     <p className="text-zinc-500 text-xs">₹{executor.earnings.toLocaleString()}</p>
                   </div>
@@ -259,7 +259,7 @@ export default function ApprovedExecutorsPage() {
             ]}
             actions={(executor) => (
               <Link
-                href={`/service/approved-executors/${executor.employeeId}`}
+                href={`/service/approved-executors/${executor.provider_id}`}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-black text-white text-xs rounded-lg font-medium transition-colors shadow-sm"
               >
                 Manage

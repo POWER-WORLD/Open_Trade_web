@@ -70,8 +70,8 @@ function publicApplication(document: any) {
   const delivery_full_name = clean(document.delivery_full_name || document.fullName);
   const delivery_email = clean(document.delivery_email || document.email);
   const delivery_phone_number = clean(document.delivery_phone_number || document.phone);
-  const delivery_vehicle_type = clean(document.delivery_vehicle_type || draft.delivery_vehicle_type || draft.vehicleType || document.vehicleType);
-  const delivery_vehicle_number = clean(document.delivery_vehicle_number || draft.delivery_vehicle_number || draft.vehicleNumber || document.vehicleNumber);
+  const delivery_vehicle_type = clean(document.delivery_vehicle_type || draft.delivery_vehicle_type);
+  const delivery_vehicle_number = clean(document.delivery_vehicle_number || draft.delivery_vehicle_number);
   const delivery_id = (document.delivery_id || document.employeeId) ?? null;
   const delivery_status = String(document.delivery_status || document.status || 'pending');
 
@@ -85,18 +85,11 @@ function publicApplication(document: any) {
     delivery_status,
     applicationId: String(document.applicationId || document.applicationNumber || document._id),
     role: document.role,
-    fullName: delivery_full_name,
-    phone: delivery_phone_number,
-    email: delivery_email,
     address: clean(document.address),
     city: clean(document.city),
     state: clean(document.state),
     country: clean(document.country),
-    pincode: clean(document.pincode),
-    status: delivery_status,
-    employeeId: delivery_id,
-    vehicleType: delivery_vehicle_type,
-    vehicleNumber: delivery_vehicle_number,
+    address_pin_code: clean(document.address_pin_code),
     activatedAt: document.activatedAt ?? null,
     rejectionReason: document.rejectionReason ?? null,
     reviewNotes: document.reviewNotes ?? null,
@@ -119,15 +112,16 @@ function deliveryWorker(document: any, profile: any = {}) {
   const delivery_full_name = String(profile.delivery_full_name || document.delivery_full_name || profile.fullName || document.fullName || '');
   const delivery_email = String(profile.delivery_email || document.delivery_email || profile.email || document.email || '');
   const delivery_phone_number = String(profile.delivery_phone_number || document.delivery_phone_number || profile.phone || document.phone || '');
-  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || profile.vehicleType || document.vehicleType || '');
-  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || profile.vehicleNumber || document.vehicleNumber || '');
+  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || '');
+  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || '');
   const delivery_status = String(profile.delivery_status || document.delivery_status || profile.status || document.status || 'active');
   const delivery_rating = Number(profile.delivery_rating ?? document.delivery_rating ?? profile.customerRating ?? 0);
-  const delivery_latitude = profile.delivery_latitude ?? document.delivery_latitude ?? profile.currentLatitude ?? null;
-  const delivery_longitude = profile.delivery_longitude ?? document.delivery_longitude ?? profile.currentLongitude ?? null;
+  const delivery_latitude = profile.delivery_latitude ?? document.delivery_latitude ?? null;
+  const delivery_longitude = profile.delivery_longitude ?? document.delivery_longitude ?? null;
   const delivery_is_available = Boolean(profile.delivery_is_available ?? document.delivery_is_available ?? true);
 
   return {
+    _id: String(document._id || profile._id || delivery_id),
     delivery_id,
     delivery_full_name,
     delivery_email,
@@ -139,28 +133,18 @@ function deliveryWorker(document: any, profile: any = {}) {
     delivery_latitude,
     delivery_longitude,
     delivery_is_available,
-    _id: String(document._id || profile._id || delivery_id),
-    employeeId: delivery_id,
-    agentId: delivery_id,
-    fullName: delivery_full_name,
-    email: delivery_email,
-    phone: delivery_phone_number,
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
     profileImage: String(profile.profileImage || document.profileImage || ''),
-    vehicleType: delivery_vehicle_type,
-    vehicleNumber: delivery_vehicle_number,
     vehicleModel: String(profile.vehicleModel || document.vehicleModel || ''),
     deliveryType: String(profile.deliveryType || document.deliveryType || ''),
     operationalStatus: String(profile.operationalStatus || document.operationalStatus || ''),
     shiftInfo: profile.shiftInfo ?? document.shiftInfo ?? null,
     currentWorkload: Number(profile.currentWorkload ?? document.currentWorkload ?? 0),
     assignedRegions: normalizeList(profile.assignedRegions),
-    status: delivery_status,
     completedDeliveries: Number(profile.completedDeliveries ?? 0),
     failedDeliveries: Number(profile.failedDeliveries ?? 0),
-    customerRating: delivery_rating,
     deliveryCompletionRate: Number(profile.deliveryCompletionRate ?? 0),
     totalCODCollected: Number(profile.totalCODCollected ?? 0),
     totalEarnings: Number(profile.totalEarnings ?? 0),
@@ -191,6 +175,7 @@ function serviceWorker(document: any, profile: any = {}) {
   const provider_status = String(profile.provider_status || document.provider_status || profile.status || document.status || 'active');
 
   return {
+    _id: String(document._id || profile._id || provider_id),
     provider_id,
     provider_name,
     provider_email,
@@ -198,11 +183,6 @@ function serviceWorker(document: any, profile: any = {}) {
     provider_rating,
     provider_experience,
     provider_status,
-    _id: String(document._id || profile._id || provider_id),
-    employeeId: provider_id,
-    fullName: provider_name,
-    email: provider_email,
-    phone: provider_phone_number,
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
@@ -215,10 +195,8 @@ function serviceWorker(document: any, profile: any = {}) {
     supportedServiceTypes: normalizeList(profile.supportedServiceTypes || document.supportedServiceTypes),
     serviceCategories: normalizeList(profile.serviceCategories),
     assignedRegions: normalizeList(profile.assignedRegions),
-    status: provider_status,
     completedServices: Number(profile.completedServices ?? 0),
     earnings: Number(profile.earnings ?? 0),
-    rating: provider_rating,
     accountActivatedAt: profile.accountActivatedAt ?? document.accountActivatedAt ?? null,
     lastLoginAt: profile.lastLoginAt ?? null,
     lastLogoutAt: profile.lastLogoutAt ?? document.lastLogoutAt ?? null,
@@ -278,7 +256,7 @@ async function syncPrismaDeliveryAgent(delivery_id: string, body: Record<string,
       where: {
         OR: [
           { delivery_id },
-          { agentId: delivery_id },
+          { id: delivery_id },
         ],
       },
       data: updateData,
@@ -342,8 +320,8 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
   const fullName = body.delivery_full_name || body.fullName;
   const email = body.delivery_email || body.email;
   const phone = body.delivery_phone_number || body.phone;
-  const vehicleType = body.delivery_vehicle_type || body.vehicleType;
-  const vehicleNumber = body.delivery_vehicle_number || body.vehicleNumber;
+  const delivery_vehicle_type = body.delivery_vehicle_type;
+  const delivery_vehicle_number = body.delivery_vehicle_number;
   const profileImage = body.delivery_profile_image || body.profileImage;
 
   setIfDefined(updatePayload, 'delivery_full_name', fullName, clean);
@@ -359,10 +337,8 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
   setIfDefined(updatePayload, 'profileImage', profileImage, clean);
   setIfDefined(updatePayload, 'governmentId', body.governmentId, clean);
   setIfDefined(updatePayload, 'emergencyContact', body.emergencyContact);
-  setIfDefined(updatePayload, 'delivery_vehicle_type', vehicleType, clean);
-  setIfDefined(updatePayload, 'vehicleType', vehicleType, clean);
-  setIfDefined(updatePayload, 'delivery_vehicle_number', vehicleNumber, clean);
-  setIfDefined(updatePayload, 'vehicleNumber', vehicleNumber, clean);
+  setIfDefined(updatePayload, 'delivery_vehicle_type', delivery_vehicle_type, clean);
+  setIfDefined(updatePayload, 'delivery_vehicle_number', delivery_vehicle_number, clean);
   setIfDefined(updatePayload, 'vehicleModel', body.vehicleModel, clean);
   setIfDefined(updatePayload, 'deliveryType', body.deliveryType, clean);
   setIfDefined(updatePayload, 'operationalStatus', body.operationalStatus, clean);
@@ -411,7 +387,7 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
     await writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
       statusLogId: nextId('DLV-STS', await getDb().collection(DELIVERY_AGENT_STATUS_LOGS).countDocuments({})),
       employeeId,
-      agentId: String(worker._id || worker.agentId || employeeId),
+      delivery_id: employeeId,
       previousStatus,
       newStatus: status,
       reason,
@@ -759,6 +735,19 @@ async function createDeliveryAssignment(body: Record<string, unknown>, employeeI
   const assignmentId = nextId('DLV-ASG', await getDb().collection(DELIVERY_ASSIGNMENTS).countDocuments({}));
   const now = new Date().toISOString();
   const employeeId = clean(employeeIdOverride || body.employeeId);
+
+  if (employeeId) {
+    const worker = await getDb().collection(DELIVERY_WORKERS).findOne({
+      $or: [{ employeeId }, { delivery_id: employeeId }, { agentId: employeeId }],
+    });
+    if (worker) {
+      const workerStatus = String(worker.delivery_status || worker.status || 'active').toLowerCase();
+      if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
+        throw new Error(`Cannot assign order: Delivery agent ${employeeId} is currently ${workerStatus}.`);
+      }
+    }
+  }
+
   const document = {
     assignmentId,
     orderId: clean(body.orderId),
@@ -801,6 +790,19 @@ async function createServiceAssignment(body: Record<string, unknown>, employeeId
   const assignmentId = nextId('SRV-ASG', await getDb().collection(SERVICE_ASSIGNMENTS).countDocuments({}));
   const now = new Date().toISOString();
   const employeeId = clean(employeeIdOverride || body.employeeId);
+
+  if (employeeId) {
+    const worker = await getDb().collection(SERVICE_WORKERS).findOne({
+      $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }],
+    });
+    if (worker) {
+      const workerStatus = String(worker.provider_status || worker.status || 'active').toLowerCase();
+      if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
+        throw new Error(`Cannot assign request: Service executor ${employeeId} is currently ${workerStatus}.`);
+      }
+    }
+  }
+
   const document = {
     assignmentId,
     requestId: clean(body.requestId),
@@ -928,7 +930,7 @@ async function updateDeliveryWorkerStatus(employeeId: string, status: string, bo
   await writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
     statusLogId: nextId('DLV-STS', await getDb().collection(DELIVERY_AGENT_STATUS_LOGS).countDocuments({})),
     employeeId,
-    agentId: String(worker._id || worker.agentId || employeeId),
+    delivery_id: employeeId,
     previousStatus,
     newStatus: status,
     reason,
@@ -1037,7 +1039,7 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
     city: clean(body.city),
     state: clean(body.state),
     country: clean(body.country),
-    pincode: clean(body.pincode),
+    address_pin_code: clean(body.address_pin_code),
     status: 'pending',
     submittedAt: now,
     updatedAt: now,
@@ -1067,7 +1069,6 @@ async function approveApplication(collectionName: string, workerCollectionName: 
       data: {
         id: agentUuid,
         delivery_id: employeeId,
-        agentId: employeeId,
         delivery_full_name: application.delivery_full_name || application.fullName,
         name: application.delivery_full_name || application.fullName,
         delivery_email: application.delivery_email || application.email,
@@ -1103,8 +1104,8 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   const regions = normalizeList(body.assignedRegions || body.assignedZones);
   const categories = normalizeList(body.assignedCategories || body.serviceCategories);
   const isDelivery = prismaModel === 'deliveryAgent';
-  const resolvedVehicleType = (application.delivery_vehicle_type || application.draft?.delivery_vehicle_type || application.draft?.vehicleType || application.vehicleType) ?? null;
-  const resolvedVehicleNumber = (application.delivery_vehicle_number || application.draft?.delivery_vehicle_number || application.draft?.vehicleNumber || application.vehicleNumber) ?? null;
+  const resolvedVehicleType = (application.delivery_vehicle_type || application.draft?.delivery_vehicle_type) ?? null;
+  const resolvedVehicleNumber = (application.delivery_vehicle_number || application.draft?.delivery_vehicle_number) ?? null;
 
   // 2. Operational profile in Workforce Mongo (credentials excluded)
   await upsertWorkerProfile(workerCollectionName, employeeId, {
@@ -1138,8 +1139,6 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     lastLoginAt: null,
     online: false,
     assignedRegions: regions,
-    vehicleType: resolvedVehicleType,
-    vehicleNumber: resolvedVehicleNumber,
     serviceCategories: categories,
     completedDeliveries: 0,
     failedDeliveries: 0,
@@ -1247,7 +1246,7 @@ router.get('/delivery/applications/pending', async (req, res) => {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 20));
     const city = clean(req.query.city);
-    const delivery_vehicle_type = clean(req.query.delivery_vehicle_type || req.query.vehicleType);
+    const delivery_vehicle_type = clean(req.query.delivery_vehicle_type);
     const filter: Record<string, unknown> = {
       $or: [
         { delivery_status: { $in: ['pending', 'under_review'] } },
@@ -1261,9 +1260,7 @@ router.get('/delivery/applications/pending', async (req, res) => {
         {
           $or: [
             { delivery_vehicle_type: new RegExp(delivery_vehicle_type, 'i') },
-            { vehicleType: new RegExp(delivery_vehicle_type, 'i') },
             { 'draft.delivery_vehicle_type': new RegExp(delivery_vehicle_type, 'i') },
-            { 'draft.vehicleType': new RegExp(delivery_vehicle_type, 'i') },
           ],
         },
       ];

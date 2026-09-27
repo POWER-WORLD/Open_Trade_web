@@ -49,6 +49,29 @@ export const sellerApiClient = {
     const data = await fetchFromService(`${baseUrl}/api/internal/services`, env.SELLER_INTERNAL_API_KEY);
     return data?.data || [];
   },
+
+  async getSellerById(id: string) {
+    const baseUrl = env.SELLER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/sellers/${encodeURIComponent(id)}`, env.SELLER_INTERNAL_API_KEY);
+    return data?.data || null;
+  },
+
+  async updateSeller(id: string, payload: Record<string, unknown>) {
+    const baseUrl = env.SELLER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/sellers/${encodeURIComponent(id)}`, env.SELLER_INTERNAL_API_KEY, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return data?.data || null;
+  },
+
+  async deleteSeller(id: string) {
+    const baseUrl = env.SELLER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/sellers/${encodeURIComponent(id)}`, env.SELLER_INTERNAL_API_KEY, {
+      method: 'DELETE',
+    });
+    return data?.status === 'success';
+  },
 };
 
 export const buyerApiClient = {
@@ -56,6 +79,29 @@ export const buyerApiClient = {
     const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
     const data = await fetchFromService(`${baseUrl}/api/internal/buyers`, env.BUYER_INTERNAL_API_KEY);
     return data?.data?.buyers || [];
+  },
+
+  async getBuyerById(id: string) {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/buyers/${encodeURIComponent(id)}`, env.BUYER_INTERNAL_API_KEY);
+    return data?.data?.buyer || null;
+  },
+
+  async updateBuyer(id: string, payload: Record<string, unknown>) {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/buyers/${encodeURIComponent(id)}`, env.BUYER_INTERNAL_API_KEY, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return data?.data?.buyer || null;
+  },
+
+  async deleteBuyer(id: string) {
+    const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
+    const data = await fetchFromService(`${baseUrl}/api/internal/buyers/${encodeURIComponent(id)}`, env.BUYER_INTERNAL_API_KEY, {
+      method: 'DELETE',
+    });
+    return data?.status === 'success';
   },
 
   async getStats() {

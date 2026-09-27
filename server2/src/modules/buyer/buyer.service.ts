@@ -617,6 +617,16 @@ function parseAddressId(id: string): bigint {
   return parseNumericId(id);
 }
 
+async function ensureActiveBuyer(buyer_id: string): Promise<BuyerUser> {
+  const buyer = await prisma.buyerUser.findUnique({ where: { buyer_id } });
+  if (!buyer) throw new AppError(404, 'Buyer profile not found.');
+  const buyerStatus = String(buyer.buyer_account_status || 'active').toLowerCase();
+  if (['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(buyerStatus)) {
+    throw new AppError(403, `Your buyer account is currently ${buyer.buyer_account_status}. Operational buyer actions are restricted.`);
+  }
+  return buyer;
+}
+
 export const buyerService = {
   async getProfile(buyer_id: string): Promise<PublicBuyerUser> {
     const user = await authRepository.findByBuyerId(buyer_id);
@@ -1147,6 +1157,8 @@ export const buyerService = {
   },
 
   async addCartItem(buyer_id: string, payload: AddCartItemInput): Promise<BuyerCartItem> {
+    await ensureActiveBuyer(buyer_id);
+
     let resolvedTitle = payload.order_item_name ?? null;
     let resolvedPrice = payload.order_item_price ?? null;
     let resolvedCurrency = payload.order_item_currency ?? 'INR';
@@ -1249,6 +1261,7 @@ export const buyerService = {
     item_id: string,
     payload: UpdateCartQuantityInput,
   ): Promise<BuyerCartItem> {
+    await ensureActiveBuyer(buyer_id);
     const isNumeric = /^\d+$/.test(item_id);
     const existing = await prisma.buyerCart.findFirst({
       where: {
@@ -1781,6 +1794,8 @@ export const buyerService = {
   },
 
   async createOrder(buyer_id: string, payload: CreateOrderInput) {
+    const buyer = await ensureActiveBuyer(buyer_id);
+
     const address = await prisma.buyerAddress.findFirst({
       where: { address_id: parseAddressId(payload.address_id), buyer_id },
     });
@@ -2032,6 +2047,8 @@ export const buyerService = {
   },
 
   async createBooking(buyer_id: string, payload: CreateBookingInput) {
+    const buyer = await ensureActiveBuyer(buyer_id);
+
     const liveService = await marketplaceService.getServiceById(payload.service_id);
     if (!liveService) {
       throw new AppError(404, `Service with ID ${payload.service_id} was not found in catalog.`);

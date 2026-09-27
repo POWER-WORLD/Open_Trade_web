@@ -42,10 +42,10 @@ interface ApiResponse<T> {
 
 interface ServiceExecutorDetail {
   _id: string;
-  employeeId: string;
-  fullName: string;
-  email: string;
-  phone: string;
+  provider_id: string;
+  provider_name: string;
+  provider_email: string;
+  provider_phone_number: string;
   city: string;
   state: string;
   address?: string;
@@ -58,10 +58,10 @@ interface ServiceExecutorDetail {
   supportedServiceTypes: string[];
   serviceCategories: string[];
   assignedRegions: string[];
-  status: string;
+  provider_status: string;
   completedServices: number;
   earnings: number;
-  rating: number;
+  provider_rating: number;
   accountActivatedAt?: string | null;
   lastLoginAt?: string | null;
   lastLogoutAt?: string | null;
@@ -134,9 +134,9 @@ interface NotificationItem {
 }
 
 interface ProfileFormState {
-  fullName: string;
-  email: string;
-  phone: string;
+  provider_name: string;
+  provider_email: string;
+  provider_phone_number: string;
   city: string;
   state: string;
   address: string;
@@ -250,9 +250,9 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [profileForm, setProfileForm] = useState<ProfileFormState>({
-    fullName: '',
-    email: '',
-    phone: '',
+    provider_name: '',
+    provider_email: '',
+    provider_phone_number: '',
     city: '',
     state: '',
     address: '',
@@ -316,9 +316,9 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
     }
 
     setProfileForm({
-      fullName: detail.fullName || '',
-      email: detail.email || '',
-      phone: detail.phone || '',
+      provider_name: detail.provider_name || '',
+      provider_email: detail.provider_email || '',
+      provider_phone_number: detail.provider_phone_number || '',
       city: detail.city || '',
       state: detail.state || '',
       address: detail.address || '',
@@ -331,7 +331,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
       emergencyContactPhone: detail.emergencyContact?.phone || '',
     });
     setStatusForm({
-      status: detail.status || 'active',
+      status: detail.provider_status || 'active',
       reason: '',
       notes: '',
     });
@@ -344,7 +344,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         label: entry.action.replace(/_/g, ' '),
         description: entry.details?.reason ? String(entry.details.reason) : entry.details?.status ? `Status: ${String(entry.details.status)}` : `Admin: ${entry.adminId || 'system'}`,
         timestamp: entry.createdAt,
-        status: String(entry.details?.status || entry.details?.newStatus || detail?.status || 'active'),
+        status: String(entry.details?.status || entry.details?.newStatus || detail?.provider_status || 'active'),
         meta: entry.details?.assignmentId ? <span className="text-xs text-zinc-500">Assignment {String(entry.details.assignmentId)}</span> : null,
       })),
       ...statusLogs.map((entry, index) => ({
@@ -352,21 +352,21 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         label: entry.action ? entry.action.replace(/_/g, ' ') : 'Status update',
         description: entry.details?.reason ? String(entry.details.reason) : `Admin: ${entry.adminId || 'system'}`,
         timestamp: entry.createdAt,
-        status: String(entry.details?.newStatus || entry.details?.status || detail?.status || 'active'),
+        status: String(entry.details?.newStatus || entry.details?.status || detail?.provider_status || 'active'),
       })),
       ...notifications.map((entry, index) => ({
         id: `notification-${index}-${entry.createdAt || entry.title || 'notice'}`,
         label: entry.title || 'Notification',
         description: entry.body || entry.category || 'Operational notice',
         timestamp: entry.createdAt,
-        status: entry.severity || detail?.status || 'active',
+        status: entry.severity || detail?.provider_status || 'active',
       })),
     ];
 
     return events
       .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
       .slice(0, 12);
-  }, [activityLogs, detail?.status, notifications, statusLogs]);
+  }, [activityLogs, detail?.provider_status, notifications, statusLogs]);
 
   const activeAssignmentItems = useMemo<WorkforceAssignmentItem[]>(() => {
     return activeAssignments.map((assignment) => ({
@@ -432,7 +432,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
   const headerMetrics = useMemo<WorkforceMetric[]>(() => {
     return [
       { label: 'Completed', value: detail?.completedServices || 0, tone: 'emerald', description: 'Finished service orders' },
-      { label: 'Rating', value: Number(detail?.rating || 0).toFixed(1), tone: 'amber', description: 'Customer feedback score' },
+      { label: 'Rating', value: Number(detail?.provider_rating || 0).toFixed(1), tone: 'amber', description: 'Customer feedback score' },
       { label: 'Earnings', value: formatCurrency(detail?.earnings || 0), tone: 'blue', description: 'Gross revenue tracked' },
       { label: 'Experience', value: `${detail?.experienceYears || 0} years`, tone: 'slate', description: 'Time in the field' },
     ];
@@ -458,7 +458,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         icon: <Activity className="h-5 w-5" />,
         tone: 'blue' as const,
         sparkline: [12, 17, 14, 23, 26, 29, Number(current?.earnings || 0) / 1000],
-        trend: { value: Number(current?.rating || 0), direction: 'up' as const, label: 'rating' },
+        trend: { value: Number(current?.provider_rating || 0), direction: 'up' as const, label: 'rating' },
         details: 'Gross service revenue',
       },
       {
@@ -472,11 +472,11 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
       },
       {
         title: 'Rating',
-        value: Number(current?.rating || 0).toFixed(1),
+        value: Number(current?.provider_rating || 0).toFixed(1),
         icon: <Star className="h-5 w-5" />,
         tone: 'slate' as const,
-        sparkline: [72, 74, 76, 79, 81, 83, Number(current?.rating || 0) * 10],
-        trend: { value: Math.round(Number(current?.rating || 0) * 10), direction: 'up' as const, label: 'quality' },
+        sparkline: [72, 74, 76, 79, 81, 83, Number(current?.provider_rating || 0) * 10],
+        trend: { value: Math.round(Number(current?.provider_rating || 0) * 10), direction: 'up' as const, label: 'quality' },
         details: 'Customer satisfaction',
       },
     ];
@@ -489,9 +489,9 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: profileForm.fullName,
-          email: profileForm.email,
-          phone: profileForm.phone,
+          provider_name: profileForm.provider_name,
+          provider_email: profileForm.provider_email,
+          provider_phone_number: profileForm.provider_phone_number,
           city: profileForm.city,
           state: profileForm.state,
           address: profileForm.address,
@@ -749,11 +749,11 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
 
         <WorkforceProfileHeader
           imageUrl={detail.profileImage || null}
-          initials={initials(detail.fullName)}
-          employeeId={detail.employeeId}
-          fullName={detail.fullName}
+          initials={initials(detail.provider_name)}
+          employeeId={detail.provider_id}
+          fullName={detail.provider_name}
           subtitle={`${detail.city || 'Unassigned city'}${detail.state ? `, ${detail.state}` : ''}${detail.address ? ` • ${detail.address}` : ''}${detail.expertiseLevel ? ` • ${detail.expertiseLevel}` : ''}`}
-          status={detail.status}
+          status={detail.provider_status}
           online={Boolean(detail.online)}
           chips={headerChips}
           metrics={headerMetrics}
@@ -798,7 +798,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
                   <h2 className="text-lg font-semibold text-zinc-900">Operational details</h2>
                   <p className="mt-1 text-sm text-zinc-500">Service profile, coverage, and field readiness data.</p>
                 </div>
-                <WorkforceStatusBadge status={detail.status} online={Boolean(detail.online)} />
+                <WorkforceStatusBadge status={detail.provider_status} online={Boolean(detail.online)} />
               </div>
 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -915,7 +915,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
             <WorkforceSecurityPanel
               title="Security and session history"
               subtitle="Audit trail, device history, and protection signals."
-              accountStatus={detail.status}
+              accountStatus={detail.provider_status}
               online={Boolean(detail.online)}
               lastLoginAt={detail.lastLoginAt}
               passwordResetHistory={detail.passwordResetHistory?.map((event, index) => ({
@@ -952,16 +952,16 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
               <div className="mt-4 space-y-3">
                 <div>
                   <label className={labelClass}>Full name</label>
-                  <input value={profileForm.fullName} onChange={(event) => setProfileForm((current) => ({ ...current, fullName: event.target.value }))} className={listClass} />
+                  <input value={profileForm.provider_name} onChange={(event) => setProfileForm((current) => ({ ...current, provider_name: event.target.value }))} className={listClass} />
                 </div>
                 <div>
                   <label className={labelClass}>Email</label>
-                  <input value={profileForm.email} onChange={(event) => setProfileForm((current) => ({ ...current, email: event.target.value }))} className={listClass} />
+                  <input value={profileForm.provider_email} onChange={(event) => setProfileForm((current) => ({ ...current, provider_email: event.target.value }))} className={listClass} />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className={labelClass}>Phone</label>
-                    <input value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} className={listClass} />
+                    <input value={profileForm.provider_phone_number} onChange={(event) => setProfileForm((current) => ({ ...current, provider_phone_number: event.target.value }))} className={listClass} />
                   </div>
                   <div>
                     <label className={labelClass}>Experience years</label>
@@ -1152,7 +1152,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
               <div className="mt-4 space-y-3 text-sm text-zinc-600">
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3">
                   <p className="text-xs uppercase tracking-wide text-zinc-400">Current state</p>
-                  <p className="mt-1 font-medium text-zinc-900">{detail.status}</p>
+                  <p className="mt-1 font-medium text-zinc-900">{detail.provider_status}</p>
                 </div>
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3">
                   <p className="text-xs uppercase tracking-wide text-zinc-400">Last observed</p>

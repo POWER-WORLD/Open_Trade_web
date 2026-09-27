@@ -17,7 +17,7 @@ interface ApplicationDetail {
   address?: string;
   city?: string;
   state?: string;
-  postalCode?: string;
+  address_pin_code?: string;
   serviceCategories?: string[];
   experienceYears?: number;
   certifications?: Array<{ name: string; fileUrl: string }>;
@@ -172,7 +172,7 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ ap
                 </div>
                 <div>
                   <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold">Address</span>
-                  <span className="text-zinc-900 font-medium">{detail.address ? `${detail.address}, ${detail.city}, ${detail.state} ${detail.postalCode}` : '—'}</span>
+                  <span className="text-zinc-900 font-medium">{detail.address ? `${detail.address}, ${detail.city}, ${detail.state} ${detail.address_pin_code || ''}`.trim() : '—'}</span>
                 </div>
               </div>
             </section>

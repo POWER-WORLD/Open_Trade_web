@@ -10,25 +10,19 @@ import { Search, Filter, MapPin, Truck, Clock } from 'lucide-react';
 import Link from 'next/link';
 
 interface PendingApplication {
-  delivery_id?: string;
+  delivery_id: string;
   applicationId: string;
-  delivery_full_name?: string;
-  fullName: string;
-  delivery_phone_number?: string;
-  phone: string;
-  delivery_email?: string;
-  email: string;
+  delivery_full_name: string;
+  delivery_phone_number: string;
+  delivery_email: string;
   city: string;
   state: string;
-  delivery_vehicle_type?: string;
-  vehicleType: string;
+  delivery_vehicle_type: string;
   previousDeliveryExperience: string;
   submittedAt: string;
-  delivery_status?: string;
-  status: string;
+  delivery_status: string;
   draft?: {
     delivery_vehicle_type?: string;
-    vehicleType?: string;
     previousDeliveryExperience?: string;
     experience?: string;
   };
@@ -46,7 +40,7 @@ export default function PendingApplicationsPage() {
   const itemsPerPage = 20;
 
   const getVehicleType = (app: PendingApplication) =>
-    app.delivery_vehicle_type || app.vehicleType || app.draft?.delivery_vehicle_type || app.draft?.vehicleType || '';
+    app.delivery_vehicle_type || app.draft?.delivery_vehicle_type || '';
 
   const getExperience = (app: PendingApplication) =>
     app.previousDeliveryExperience || app.draft?.previousDeliveryExperience || app.draft?.experience || '';
@@ -80,11 +74,8 @@ export default function PendingApplicationsPage() {
   };
 
   const filteredApplications = applications.filter(app => {
-    const fullName = app.delivery_full_name || app.fullName || '';
-    const phone = app.delivery_phone_number || app.phone || '';
-    const email = app.delivery_email || app.email || '';
     const query = searchQuery.toLowerCase();
-    return fullName.toLowerCase().includes(query) || phone.includes(searchQuery) || email.toLowerCase().includes(query);
+    return app.delivery_full_name.toLowerCase().includes(query) || app.delivery_phone_number.includes(searchQuery) || app.delivery_email.toLowerCase().includes(query);
   });
 
   return (
@@ -221,17 +212,17 @@ export default function PendingApplicationsPage() {
                   </thead>
                   <tbody className="divide-y divide-zinc-200">
                     {filteredApplications.map((app) => (
-                      <tr key={app.delivery_id || app.applicationId} className="hover:bg-zinc-50/80 transition-colors">
+                      <tr key={app.applicationId} className="hover:bg-zinc-50/80 transition-colors">
                         <td className="px-6 py-4">
                           <div>
-                            <p className="font-semibold text-zinc-900">{app.delivery_full_name || app.fullName}</p>
+                            <p className="font-semibold text-zinc-900">{app.delivery_full_name}</p>
                             <p className="text-xs text-zinc-400 mt-0.5">{app.delivery_id || app.applicationId}</p>
                           </div>
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-xs sm:text-sm space-y-0.5">
-                            <p className="text-zinc-800">{app.delivery_phone_number || app.phone}</p>
-                            <p className="text-zinc-500 text-xs">{app.delivery_email || app.email}</p>
+                            <p className="text-zinc-800">{app.delivery_phone_number}</p>
+                            <p className="text-zinc-500 text-xs">{app.delivery_email}</p>
                           </div>
                         </td>
                         <td className="px-6 py-4">
@@ -273,12 +264,12 @@ export default function PendingApplicationsPage() {
             <div className="md:hidden space-y-3">
               {filteredApplications.map((app) => (
                 <div
-                  key={app.delivery_id || app.applicationId}
+                  key={app.applicationId}
                   className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm"
                 >
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className="font-semibold text-zinc-900 text-sm">{app.delivery_full_name || app.fullName}</h3>
+                      <h3 className="font-semibold text-zinc-900 text-sm">{app.delivery_full_name}</h3>
                       <p className="text-xs text-zinc-400 mt-0.5">{app.delivery_id || app.applicationId}</p>
                     </div>
                     <span className="px-2 py-0.5 rounded border border-zinc-200 bg-zinc-100 text-[10px] font-semibold uppercase tracking-wider text-zinc-800">
@@ -289,11 +280,11 @@ export default function PendingApplicationsPage() {
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
                       <p className="text-zinc-400">Phone</p>
-                      <p className="text-zinc-800 font-medium">{app.delivery_phone_number || app.phone}</p>
+                      <p className="text-zinc-800 font-medium">{app.delivery_phone_number}</p>
                     </div>
                     <div>
                       <p className="text-zinc-400">Email</p>
-                      <p className="text-zinc-800 font-medium truncate">{app.delivery_email || app.email}</p>
+                      <p className="text-zinc-800 font-medium truncate">{app.delivery_email}</p>
                     </div>
                     <div>
                       <p className="text-zinc-400">Location</p>

@@ -10,14 +10,14 @@ import { RotateCcw, Trash2, AlertCircle, Filter } from 'lucide-react';
 
 interface SuspendedExecutor {
   _id: string;
-  employeeId: string;
-  fullName: string;
-  phone: string;
-  email: string;
+  provider_id: string;
+  provider_name: string;
+  provider_phone_number: string;
+  provider_email: string;
   city: string;
   state: string;
-  status: string;
-  rating: number;
+  provider_status: string;
+  provider_rating: number;
   completedServices: number;
   suspensionReason?: string;
   suspendedAt?: string;
@@ -48,11 +48,11 @@ export default function SuspendedExecutorsPage() {
     }
   };
 
-  const handleReactivate = async (employeeId: string) => {
+  const handleReactivate = async (provider_id: string) => {
     if (!confirm('Are you sure you want to reactivate this executor?')) return;
 
     try {
-      const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
+      const response = await fetch(`/api/admin/service/executors/${provider_id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'active' }),
@@ -67,11 +67,11 @@ export default function SuspendedExecutorsPage() {
     }
   };
 
-  const handleDelete = async (employeeId: string) => {
+  const handleDelete = async (provider_id: string) => {
     if (!confirm('Are you sure you want to permanently delete this executor?')) return;
 
     try {
-      const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
+      const response = await fetch(`/api/admin/service/executors/${provider_id}`, {
         method: 'DELETE',
       });
 
@@ -164,25 +164,25 @@ export default function SuspendedExecutorsPage() {
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4 items-center">
                 <div>
-                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Employee ID</p>
-                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm mt-0.5">{executor.employeeId}</p>
+                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Provider ID</p>
+                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm mt-0.5">{executor.provider_id}</p>
                 </div>
 
                 <div>
                   <p className="text-[10px] text-zinc-400 uppercase font-semibold">Name</p>
-                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm mt-0.5">{executor.fullName}</p>
+                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm mt-0.5">{executor.provider_name}</p>
                 </div>
 
                 <div>
                   <p className="text-[10px] text-zinc-400 uppercase font-semibold">Contact</p>
                   <div className="mt-0.5 text-xs sm:text-sm">
-                    <p className="text-zinc-800">{executor.phone}</p>
-                    <p className="text-zinc-500 text-xs">{executor.email}</p>
+                    <p className="text-zinc-800">{executor.provider_phone_number}</p>
+                    <p className="text-zinc-500 text-xs">{executor.provider_email}</p>
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Status & History</p>
+                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Status &amp; History</p>
                   <div className="mt-0.5">
                     <span className="inline-block px-2 py-0.5 rounded border border-zinc-200 bg-zinc-100 text-[10px] font-semibold text-zinc-800 uppercase tracking-wider">
                       {filterStatus}
@@ -193,14 +193,14 @@ export default function SuspendedExecutorsPage() {
 
                 <div className="flex sm:flex-col gap-2">
                   <button
-                    onClick={() => handleReactivate(executor.employeeId)}
+                    onClick={() => handleReactivate(executor.provider_id)}
                     className="flex-1 px-3 py-1.5 bg-zinc-900 hover:bg-black text-white rounded-lg font-medium transition-colors text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Reactivate
                   </button>
                   <button
-                    onClick={() => handleDelete(executor.employeeId)}
+                    onClick={() => handleDelete(executor.provider_id)}
                     className="flex-1 px-3 py-1.5 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 rounded-lg font-medium transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

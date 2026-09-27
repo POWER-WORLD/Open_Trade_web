@@ -48,8 +48,8 @@ function requireInternalKey(req, res, next) {
 
 router.use(requireInternalKey);
 
-// Safe PostgreSQL query with short timeout to guarantee high performance and non-blocking operation
-const queryPgWithTimeout = async (queryText, params = [], timeoutMs = 1500) => {
+// Safe PostgreSQL query with resilient timeout to handle Neon serverless DB pooler latencies
+const queryPgWithTimeout = async (queryText, params = [], timeoutMs = 10000) => {
   try {
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error('PostgreSQL query timed out')), timeoutMs)
@@ -108,7 +108,7 @@ router.get('/marketplace/export', async (req, res, next) => {
 router.get('/sellers', async (req, res, next) => {
   try {
     const users = await queryPgWithTimeout(
-      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url, created_at, updated_at, seller_created_at, seller_updated_at FROM seller_users ORDER BY created_at DESC LIMIT 200`
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url, email_verified, phone_verified, seller_account_status, seller_verification_status, created_at, updated_at, seller_created_at, seller_updated_at FROM seller_users ORDER BY created_at DESC LIMIT 200`
     );
     const shops = await SellerShop.find({}).lean().exec();
     res.json({
@@ -117,6 +117,206 @@ router.get('/sellers', async (req, res, next) => {
         sellers: users,
         shops
       }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/internal/sellers/:id
+router.get('/sellers/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const users = await queryPgWithTimeout(
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url, email_verified, phone_verified, seller_account_status, seller_verification_status, created_at, updated_at, seller_created_at, seller_updated_at FROM seller_users WHERE user_id = $1 OR seller_id = $1 LIMIT 1`,
+      [id]
+    );
+    const user = users[0] || null;
+    const sId = user?.seller_id || user?.user_id || id;
+    const shop = await SellerShop.findOne({
+      $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }]
+    }).lean().exec();
+
+    if (!user && !shop) {
+      return res.status(404).json({ status: 'error', message: 'Seller not found' });
+    }
+
+    res.json({
+      status: 'success',
+      data: {
+        seller: user,
+        shop
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PATCH /api/internal/sellers/:id
+router.patch('/sellers/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const payload = req.body || {};
+
+    const users = await queryPgWithTimeout(
+      `SELECT user_id, seller_id FROM seller_users WHERE user_id = $1 OR seller_id = $1 LIMIT 1`,
+      [id]
+    );
+    const user = users[0] || null;
+
+    if (user) {
+      const fullName = payload.seller_full_name || payload.full_name;
+      const email = payload.seller_email || payload.email;
+      const phone = payload.seller_phone_number || payload.phone;
+      const emailVerified = payload.email_verified !== undefined ? Boolean(payload.email_verified) : undefined;
+      const phoneVerified = payload.phone_verified !== undefined ? Boolean(payload.phone_verified) : undefined;
+      const accountStatus = payload.seller_account_status || payload.account_status;
+      const verificationStatus = payload.seller_verification_status || payload.verification_status;
+
+      const updateFields = [];
+      const updateParams = [];
+      let idx = 1;
+
+      if (fullName !== undefined) {
+        updateFields.push(`full_name = $${idx}`, `seller_full_name = $${idx}`);
+        updateParams.push(fullName);
+        idx++;
+      }
+      if (email !== undefined) {
+        updateFields.push(`email = $${idx}`, `seller_email = $${idx}`);
+        updateParams.push(email);
+        idx++;
+      }
+      if (phone !== undefined) {
+        updateFields.push(`phone = $${idx}`, `seller_phone_number = $${idx}`);
+        updateParams.push(phone);
+        idx++;
+      }
+      if (emailVerified !== undefined) {
+        updateFields.push(`email_verified = $${idx}`);
+        updateParams.push(emailVerified);
+        idx++;
+      }
+      if (phoneVerified !== undefined) {
+        updateFields.push(`phone_verified = $${idx}`);
+        updateParams.push(phoneVerified);
+        idx++;
+      }
+      if (accountStatus !== undefined) {
+        updateFields.push(`seller_account_status = $${idx}`);
+        updateParams.push(accountStatus);
+        idx++;
+      }
+      if (verificationStatus !== undefined) {
+        updateFields.push(`seller_verification_status = $${idx}`);
+        updateParams.push(verificationStatus);
+        idx++;
+      }
+
+      if (updateFields.length > 0) {
+        updateFields.push(`updated_at = NOW()`);
+        updateParams.push(user.user_id);
+        const updateQuery = `UPDATE seller_users SET ${updateFields.join(', ')} WHERE user_id = $${idx} RETURNING *`;
+        await pgPool.query(updateQuery, updateParams);
+      }
+    }
+
+    const sId = user?.seller_id || user?.user_id || id;
+    const shopUpdate = {};
+    if (payload.shop_name) {
+      shopUpdate.shop_name = payload.shop_name;
+      shopUpdate.spaceName = payload.shop_name;
+      shopUpdate.space_name = payload.shop_name;
+    }
+    if (payload.shop_type) {
+      shopUpdate.shop_type = payload.shop_type;
+      shopUpdate.spaceType = payload.shop_type;
+      shopUpdate.space_type = payload.shop_type;
+    }
+    if (payload.shop_status) {
+      shopUpdate.shop_status = payload.shop_status;
+      shopUpdate.status = payload.shop_status;
+    } else if (payload.seller_account_status || payload.account_status || payload.status) {
+      const rawStatus = String(payload.seller_account_status || payload.account_status || payload.status).toLowerCase();
+      const derivedShopStatus = rawStatus === 'active' ? 'active' : (rawStatus === 'suspended' ? 'suspended' : 'inactive');
+      shopUpdate.shop_status = derivedShopStatus;
+      shopUpdate.status = derivedShopStatus;
+    }
+    if (Array.isArray(payload.categories)) {
+      shopUpdate.categories = payload.categories;
+    }
+    if (Array.isArray(payload.subcategories)) {
+      shopUpdate.subcategories = payload.subcategories;
+    }
+
+    if (Object.keys(shopUpdate).length > 0) {
+      await SellerShop.findOneAndUpdate(
+        { $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }] },
+        { $set: shopUpdate },
+        { new: true }
+      ).exec();
+
+      if (shopUpdate.shop_status) {
+        const itemStatus = shopUpdate.shop_status === 'active' ? 'active' : 'inactive';
+        await Promise.all([
+          Product.updateMany(
+            { $or: [{ seller_id: sId }, { shop_id: id }] },
+            { $set: { product_status: itemStatus } }
+          ).exec(),
+          Service.updateMany(
+            { $or: [{ provider_id: sId }, { shop_id: id }, { seller_id: sId }] },
+            { $set: { service_status: itemStatus } }
+          ).exec(),
+        ]).catch(() => null);
+      }
+    }
+
+    const updatedUsers = await queryPgWithTimeout(
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, seller_profile_image, profile_photo_url, email_verified, phone_verified, seller_account_status, seller_verification_status, created_at, updated_at, seller_created_at, seller_updated_at FROM seller_users WHERE user_id = $1 OR seller_id = $1 LIMIT 1`,
+      [id]
+    );
+    const updatedShop = await SellerShop.findOne({
+      $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }]
+    }).lean().exec();
+
+    res.json({
+      status: 'success',
+      message: 'Seller updated successfully',
+      data: {
+        seller: updatedUsers[0] || null,
+        shop: updatedShop
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /api/internal/sellers/:id
+router.delete('/sellers/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const users = await queryPgWithTimeout(
+      `SELECT user_id, seller_id FROM seller_users WHERE user_id = $1 OR seller_id = $1 LIMIT 1`,
+      [id]
+    );
+    const user = users[0] || null;
+    const sId = user?.seller_id || user?.user_id || id;
+
+    if (user) {
+      await pgPool.query(`DELETE FROM seller_users WHERE user_id = $1`, [user.user_id]);
+    } else {
+      await pgPool.query(`DELETE FROM seller_users WHERE seller_id = $1`, [id]);
+    }
+
+    await SellerShop.deleteOne({
+      $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }]
+    }).exec();
+
+    res.json({
+      status: 'success',
+      message: `Seller ${id} deleted successfully.`
     });
   } catch (error) {
     next(error);

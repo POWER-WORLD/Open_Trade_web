@@ -27,12 +27,9 @@ interface ApplicationDetail {
   city: string;
   state: string;
   country: string;
-  address_pin_code?: string;
-  pincode: string;
-  delivery_vehicle_type?: string;
-  vehicleType: string;
-  delivery_vehicle_number?: string;
-  vehicleNumber: string;
+  address_pin_code: string;
+  delivery_vehicle_type: string;
+  delivery_vehicle_number: string;
   vehicleModel?: string;
   previousDeliveryExperience: string;
   preferredDeliveryZones: string[];
@@ -343,7 +340,7 @@ export default function ApplicationDetailPage({
                 </div>
                 <div>
                   <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Pincode</p>
-                  <p className="text-zinc-900 font-medium mt-1">{application.address_pin_code || application.pincode || (application.draft as any)?.address_pin_code || application.draft?.pincode}</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.address_pin_code || (application.draft as any)?.address_pin_code}</p>
                 </div>
               </div>
             </div>
@@ -357,11 +354,11 @@ export default function ApplicationDetailPage({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Vehicle Type</p>
-                  <p className="text-zinc-900 font-medium mt-1 capitalize">{application.delivery_vehicle_type || application.vehicleType || application.draft?.delivery_vehicle_type || application.draft?.vehicleType}</p>
+                  <p className="text-zinc-900 font-medium mt-1 capitalize">{application.delivery_vehicle_type || application.draft?.delivery_vehicle_type}</p>
                 </div>
                 <div>
                   <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Vehicle Number</p>
-                  <p className="text-zinc-900 font-medium mt-1">{application.delivery_vehicle_number || application.vehicleNumber || application.draft?.delivery_vehicle_number || application.draft?.vehicleNumber}</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.delivery_vehicle_number || application.draft?.delivery_vehicle_number}</p>
                 </div>
                 {(application.vehicleModel || application.draft?.vehicleModel) && (
                   <div className="col-span-2">

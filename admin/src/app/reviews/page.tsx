@@ -4,14 +4,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { Star, Search, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface ReviewRecord {
-  review_id: string;
-  targetId: string;
-  targetType: string;
-  reviewerId: string;
-  rating: number;
-  comment: string;
-  status: string;
-  createdAt: string;
+  review_id?: string;
+  buyer_id?: string;
+  shop_id?: string;
+  product_id?: string;
+  service_id?: string;
+  review_rating?: number;
+  review_title?: string;
+  review_description?: string;
+  review_status?: string;
+  review_target_type?: string;
+  review_target_id?: string;
+  review_created_at?: string;
+  review_updated_at?: string;
 }
 
 export default function ReviewsPage() {
@@ -47,15 +52,21 @@ export default function ReviewsPage() {
   const filteredReviews = useMemo(() => {
     let result = reviews;
     if (typeFilter !== 'all') {
-      result = result.filter((r) => r.targetType?.toLowerCase() === typeFilter.toLowerCase());
+      result = result.filter((r) => {
+        const targetType = r.review_target_type || '';
+        return targetType.toLowerCase() === typeFilter.toLowerCase();
+      });
     }
     const query = searchTerm.trim().toLowerCase();
     if (query) {
       result = result.filter(
-        (r) =>
-          r.comment?.toLowerCase().includes(query) ||
-          r.reviewerId?.toLowerCase().includes(query) ||
-          r.targetId?.toLowerCase().includes(query)
+        (r) => {
+          const desc = (r.review_description || '').toLowerCase();
+          const title = (r.review_title || '').toLowerCase();
+          const reviewer = (r.buyer_id || '').toLowerCase();
+          const target = (r.review_target_id || r.product_id || r.service_id || r.shop_id || '').toLowerCase();
+          return desc.includes(query) || title.includes(query) || reviewer.includes(query) || target.includes(query);
+        }
       );
     }
     return result;
@@ -63,7 +74,7 @@ export default function ReviewsPage() {
 
   const avgRating = useMemo(() => {
     if (reviews.length === 0) return 0;
-    const sum = reviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
+    const sum = reviews.reduce((acc, r) => acc + (Number(r.review_rating) || 0), 0);
     return (sum / reviews.length).toFixed(1);
   }, [reviews]);
 
@@ -146,29 +157,38 @@ export default function ReviewsPage() {
             Loading reviews...
           </div>
         ) : filteredReviews.length > 0 ? (
-          filteredReviews.map((r, i) => (
-            <div key={r.review_id || i} className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: 5 }).map((_, idx) => (
-                    <Star
-                      key={idx}
-                      className={`w-4 h-4 ${idx < (r.rating || 5) ? 'fill-zinc-900 text-zinc-900' : 'text-zinc-200'}`}
-                    />
-                  ))}
-                  <span className="ml-2 text-xs font-semibold text-zinc-700">{r.rating}/5</span>
+          filteredReviews.map((r, i) => {
+            const review_id = r.review_id || String(i);
+            const review_rating = Number(r.review_rating || 5);
+            const target_type = r.review_target_type || (r.product_id ? 'product' : r.service_id ? 'service' : r.shop_id ? 'shop' : 'product');
+            const review_description = r.review_description || (r.review_title ? `[${r.review_title}]` : 'No written comment.');
+            const buyer_id = r.buyer_id || 'Buyer';
+            const target_id = r.review_target_id || r.product_id || r.service_id || r.shop_id || 'N/A';
+
+            return (
+              <div key={review_id} className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: 5 }).map((_, idx) => (
+                      <Star
+                        key={idx}
+                        className={`w-4 h-4 ${idx < review_rating ? 'fill-zinc-900 text-zinc-900' : 'text-zinc-200'}`}
+                      />
+                    ))}
+                    <span className="ml-2 text-xs font-semibold text-zinc-700">{review_rating}/5</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded border border-zinc-200 bg-zinc-100 text-[10px] uppercase tracking-wider font-semibold text-zinc-800">
+                    {target_type}
+                  </span>
                 </div>
-                <span className="px-2 py-0.5 rounded border border-zinc-200 bg-zinc-100 text-[10px] uppercase tracking-wider font-semibold text-zinc-800">
-                  {r.targetType || 'product'}
-                </span>
+                <p className="text-zinc-800 text-sm leading-relaxed">"{review_description}"</p>
+                <div className="flex items-center justify-between text-xs text-zinc-500 pt-3 border-t border-zinc-100">
+                  <span>By: {buyer_id}</span>
+                  <span>Target: {target_id}</span>
+                </div>
               </div>
-              <p className="text-zinc-800 text-sm leading-relaxed">"{r.comment || 'No written comment.'}"</p>
-              <div className="flex items-center justify-between text-xs text-zinc-500 pt-3 border-t border-zinc-100">
-                <span>By: {r.reviewerId || 'Buyer'}</span>
-                <span>Target: {r.targetId || 'N/A'}</span>
-              </div>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="col-span-2 py-12 text-center text-zinc-500 bg-white rounded-xl border border-zinc-200">
             No reviews found matching criteria.

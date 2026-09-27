@@ -13,18 +13,18 @@ import type { SortableColumn } from '@/components/ui/SortableTable';
 
 interface SuspendedAgentRecord {
   _id: string;
-  employeeId: string;
+  delivery_id: string;
   profileImage?: string;
-  fullName: string;
-  email: string;
-  phone: string;
+  delivery_full_name: string;
+  delivery_email: string;
+  delivery_phone_number: string;
   city: string;
   state: string;
   assignedRegions: string[];
-  status: string;
+  delivery_status: string;
   completedDeliveries: number;
   failedDeliveries: number;
-  customerRating: number;
+  delivery_rating: number;
   deliveryCompletionRate: number;
   totalCODCollected: number;
   totalEarnings: number;
@@ -60,7 +60,7 @@ const STATUS_OPTIONS: Array<{ label: string; value: StatusTarget }> = [
 const ITEMS_PER_PAGE = 15;
 
 function agentInitials(agent: SuspendedAgentRecord) {
-  return agent.fullName
+  return agent.delivery_full_name
     .split(' ')
     .map((value) => value.trim().charAt(0))
     .filter(Boolean)
@@ -109,9 +109,9 @@ export default function SuspendedAgentsPage() {
   );
 
   const summary = useMemo(() => {
-    const suspendedCount = agents.filter((agent) => agent.status === 'suspended').length;
-    const blockedCount = agents.filter((agent) => agent.status === 'blocked').length;
-    const inactiveCount = agents.filter((agent) => ['unavailable', 'inactive'].includes(agent.status)).length;
+    const suspendedCount = agents.filter((agent) => agent.delivery_status === 'suspended').length;
+    const blockedCount = agents.filter((agent) => agent.delivery_status === 'blocked').length;
+    const inactiveCount = agents.filter((agent) => ['unavailable', 'inactive'].includes(agent.delivery_status)).length;
     const averageCompletion = agents.length > 0
       ? agents.reduce((sum, agent) => sum + agent.deliveryCompletionRate, 0) / agents.length
       : 0;
@@ -147,7 +147,7 @@ export default function SuspendedAgentsPage() {
           return rows[0] || null;
         }
 
-        return rows.find((agent) => agent.employeeId === current.employeeId) || current;
+        return rows.find((agent) => agent.delivery_id === current.delivery_id) || current;
       });
     } catch (error) {
       console.error('Failed to fetch suspended agents:', error);
@@ -184,8 +184,8 @@ export default function SuspendedAgentsPage() {
   }, [loadAgents]);
 
   useEffect(() => {
-    void loadStatusLogs(selectedAgent?.employeeId);
-  }, [loadStatusLogs, selectedAgent?.employeeId]);
+    void loadStatusLogs(selectedAgent?.delivery_id);
+  }, [loadStatusLogs, selectedAgent?.delivery_id]);
 
   useEffect(() => {
     if (!selectedAgent) {
@@ -194,7 +194,7 @@ export default function SuspendedAgentsPage() {
 
     setStatusDraft((current) => ({
       ...current,
-      status: selectedAgent.status === 'blocked' ? 'blocked' : selectedAgent.status === 'unavailable' ? 'unavailable' : selectedAgent.status === 'active' ? 'active' : 'suspended',
+      status: selectedAgent.delivery_status === 'blocked' ? 'blocked' : selectedAgent.delivery_status === 'unavailable' ? 'unavailable' : selectedAgent.delivery_status === 'active' ? 'active' : 'suspended',
       reason: selectedAgent.statusReason || current.reason,
       notes: selectedAgent.statusNotes || current.notes,
     }));
@@ -210,12 +210,12 @@ export default function SuspendedAgentsPage() {
     setUpdating(true);
     try {
       const endpoint = statusDraft.status === 'active'
-        ? `${deliveryAdminRoutes.agents}/${selectedAgent.employeeId}/reactivate`
+        ? `${deliveryAdminRoutes.agents}/${selectedAgent.delivery_id}/reactivate`
         : statusDraft.status === 'blocked'
-          ? `${deliveryAdminRoutes.agents}/${selectedAgent.employeeId}/block`
+          ? `${deliveryAdminRoutes.agents}/${selectedAgent.delivery_id}/block`
           : statusDraft.status === 'suspended'
-            ? `${deliveryAdminRoutes.agents}/${selectedAgent.employeeId}/suspend`
-            : `${deliveryAdminRoutes.agents}/${selectedAgent.employeeId}`;
+            ? `${deliveryAdminRoutes.agents}/${selectedAgent.delivery_id}/suspend`
+            : `${deliveryAdminRoutes.agents}/${selectedAgent.delivery_id}`;
 
       const payload = await fetchDeliveryAdmin<{ data: { status: string } }>(endpoint, undefined, {
         method: 'PATCH',
@@ -229,12 +229,12 @@ export default function SuspendedAgentsPage() {
 
       setNotice({
         title: 'Status updated',
-        message: `${selectedAgent.fullName} is now ${statusLabel(statusDraft.status)}.`,
+        message: `${selectedAgent.delivery_full_name} is now ${statusLabel(statusDraft.status)}.`,
         tone: 'emerald',
       });
 
       await loadAgents();
-      await loadStatusLogs(selectedAgent.employeeId);
+      await loadStatusLogs(selectedAgent.delivery_id);
 
       if (payload?.data?.status) {
         setStatusDraft((current) => ({ ...current, reason: '', notes: '' }));
@@ -255,19 +255,19 @@ export default function SuspendedAgentsPage() {
       key: 'employee',
       label: 'Employee',
       sortable: true,
-      accessor: (agent) => agent.fullName,
+      accessor: (agent) => agent.delivery_full_name,
       render: (agent) => (
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-zinc-100">
             {agent.profileImage ? (
-              <img src={agent.profileImage} alt={agent.fullName} className="h-full w-full object-cover" />
+              <img src={agent.profileImage} alt={agent.delivery_full_name} className="h-full w-full object-cover" />
             ) : (
               <span className="text-xs font-semibold text-zinc-700">{agentInitials(agent)}</span>
             )}
           </div>
           <div>
-            <p className="font-semibold text-zinc-900">{agent.fullName}</p>
-            <p className="text-xs text-zinc-500">{agent.employeeId}</p>
+            <p className="font-semibold text-zinc-900">{agent.delivery_full_name}</p>
+            <p className="text-xs text-zinc-500">{agent.delivery_id}</p>
             <p className="text-xs text-zinc-400">{agent.city}, {agent.state}</p>
           </div>
         </div>
@@ -277,8 +277,8 @@ export default function SuspendedAgentsPage() {
       key: 'status',
       label: 'Status',
       sortable: true,
-      accessor: (agent) => agent.status,
-      render: (agent) => <DeliveryStatusBadge status={agent.status} online={false} />,
+      accessor: (agent) => agent.delivery_status,
+      render: (agent) => <DeliveryStatusBadge status={agent.delivery_status} online={false} />,
     },
     {
       key: 'reason',
@@ -298,7 +298,7 @@ export default function SuspendedAgentsPage() {
       render: (agent) => (
         <div className="space-y-1 text-sm">
           <p className="text-zinc-800">{agent.deliveryCompletionRate.toFixed(1)}% completion</p>
-          <p className="text-xs text-zinc-400">★ {agent.customerRating.toFixed(1)} • {agent.completedDeliveries} completed</p>
+          <p className="text-xs text-zinc-400">★ {agent.delivery_rating.toFixed(1)} • {agent.completedDeliveries} completed</p>
           <p className="text-xs text-zinc-400">₹{formatCurrency(agent.totalCODCollected)}</p>
         </div>
       ),
@@ -451,13 +451,13 @@ export default function SuspendedAgentsPage() {
               title="Inactive workforce roster"
               subtitle="Searchable table of suspended, blocked, and restricted agents"
               data={agents}
-              rowKey={(agent) => agent.employeeId}
+              rowKey={(agent) => agent.delivery_id}
               columns={columns}
               emptyState={emptyState}
               onRowClick={(agent) => {
                 setSelectedAgent(agent);
                 setStatusDraft({
-                  status: agent.status === 'blocked' ? 'blocked' : agent.status === 'unavailable' ? 'unavailable' : agent.status === 'active' ? 'active' : 'suspended',
+                  status: agent.delivery_status === 'blocked' ? 'blocked' : agent.delivery_status === 'unavailable' ? 'unavailable' : agent.delivery_status === 'active' ? 'active' : 'suspended',
                   reason: agent.statusReason || '',
                   notes: agent.statusNotes || '',
                 });
@@ -520,10 +520,10 @@ export default function SuspendedAgentsPage() {
           <div className="grid gap-4 lg:hidden">
             {agents.map((agent) => (
               <AgentMonitoringCard
-                key={agent.employeeId}
-                employeeId={agent.employeeId}
-                fullName={agent.fullName}
-                status={agent.status}
+                key={agent.delivery_id}
+                employeeId={agent.delivery_id}
+                fullName={agent.delivery_full_name}
+                status={agent.delivery_status}
                 city={agent.city}
                 state={agent.state}
                 assignedRegions={agent.assignedRegions}
@@ -534,7 +534,7 @@ export default function SuspendedAgentsPage() {
                 metricBadges={[
                   { label: 'Completed', value: agent.completedDeliveries },
                   { label: 'Failed', value: agent.failedDeliveries },
-                  { label: 'Rating', value: agent.customerRating.toFixed(1) },
+                  { label: 'Rating', value: agent.delivery_rating.toFixed(1) },
                   { label: 'COD', value: `₹${Math.round(agent.totalCODCollected).toLocaleString('en-IN')}` },
                 ]}
                 actions={(
@@ -567,9 +567,9 @@ export default function SuspendedAgentsPage() {
 
           {selectedAgent ? (
             <AgentMonitoringCard
-              employeeId={selectedAgent.employeeId}
-              fullName={selectedAgent.fullName}
-              status={selectedAgent.status}
+              employeeId={selectedAgent.delivery_id}
+              fullName={selectedAgent.delivery_full_name}
+              status={selectedAgent.delivery_status}
               city={selectedAgent.city}
               state={selectedAgent.state}
               assignedRegions={selectedAgent.assignedRegions}
@@ -593,7 +593,7 @@ export default function SuspendedAgentsPage() {
                 <p className="mt-1 text-sm text-zinc-500">Apply a controlled recovery, block, or suspension update with internal notes.</p>
               </div>
               <div className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-700">
-                {selectedAgent ? statusLabel(selectedAgent.status) : 'No selection'}
+                {selectedAgent ? statusLabel(selectedAgent.delivery_status) : 'No selection'}
               </div>
             </div>
 
@@ -669,7 +669,7 @@ export default function SuspendedAgentsPage() {
 
           <DeliveryTimelineCard
             title="Suspension timeline"
-            subtitle={selectedAgent ? `History for ${selectedAgent.fullName}` : 'Select an agent to review status changes'}
+            subtitle={selectedAgent ? `History for ${selectedAgent.delivery_full_name}` : 'Select an agent to review status changes'}
             events={selectedTimeline}
             emptyState={(
               <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-sm text-zinc-500">
@@ -680,9 +680,9 @@ export default function SuspendedAgentsPage() {
 
           {selectedAgent ? (
             <OperationalAlertCard
-              title={selectedAgent.status === 'blocked' ? 'Hard block active' : 'Review note'}
+              title={selectedAgent.delivery_status === 'blocked' ? 'Hard block active' : 'Review note'}
               message={selectedAgent.statusReason || 'No suspension reason is currently recorded.'}
-              tone={toneForStatus(selectedAgent.status)}
+              tone={toneForStatus(selectedAgent.delivery_status)}
               meta={selectedAgent.statusNotes || `Suspended by ${selectedAgent.suspendedBy || 'system'} • ${formatDateTime(selectedAgent.statusChangedAt)}`}
             />
           ) : null}

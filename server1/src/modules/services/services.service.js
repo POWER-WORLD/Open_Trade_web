@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Service } from './services.model.js';
+import { SellerShop } from '../account/entities/SellerShopEntity.js';
 import { PricePoliciesManagement } from '../pricePoliciesManagement/pricePoliciesManagement.model.js';
 import { createServiceId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
@@ -70,11 +71,22 @@ const migrateLegacyServiceDocument = async ({ serviceDocument, provider_id }) =>
   }
 };
 
+const ensureProviderActive = async (provider_id, seller_id) => {
+  const shop = await SellerShop.findOne({
+    $or: [{ shop_id: provider_id }, { shopId: provider_id }, { seller_id: provider_id }, { sellerId: provider_id }, { seller_id }]
+  }).lean();
+  if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || shop.status || '').toLowerCase())) {
+    throw new AppError(403, 'Your seller account or service provider profile is currently deactivated/suspended. Service operations are restricted.');
+  }
+};
+
 export class ServicesService {
   async addService({ provider_id, payload }) {
     if (!provider_id) {
       throw new AppError(400, 'provider_id is required');
     }
+
+    await ensureProviderActive(provider_id);
 
     let service = null;
 
@@ -296,6 +308,8 @@ export class ServicesService {
       throw new AppError(400, 'provider_id is required');
     }
 
+    await ensureProviderActive(provider_id, seller_id);
+
     const service = await Service.findOne({
       provider_id,
       ...buildIdentifierFilter(service_id)
@@ -361,6 +375,8 @@ export class ServicesService {
       throw new AppError(400, 'provider_id is required');
     }
 
+    await ensureProviderActive(provider_id, seller_id);
+
     const service = await Service.findOneAndDelete({
       provider_id,
       ...buildIdentifierFilter(service_id)
@@ -396,6 +412,8 @@ export class ServicesService {
     if (!provider_id) {
       throw new AppError(400, 'provider_id is required');
     }
+
+    await ensureProviderActive(provider_id, seller_id);
 
     const service = await Service.findOne({
       provider_id,

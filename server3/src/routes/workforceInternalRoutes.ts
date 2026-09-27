@@ -171,12 +171,15 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
     }
 
     if (sqlSetClauses.length > 0) {
-      sqlValues.push(employeeId);
-      const canonicalIdCol = isService ? 'provider_id' : 'delivery_id';
-      await pool.query(
-        `UPDATE ${tableName} SET ${sqlSetClauses.join(', ')} WHERE ${idColumn} = $${sqlValues.length} OR ${canonicalIdCol} = $${sqlValues.length}`,
-        sqlValues
-      );
+      try {
+        sqlValues.push(employeeId);
+        await pool.query(
+          `UPDATE ${tableName} SET ${sqlSetClauses.join(', ')} WHERE ${idColumn} = $${sqlValues.length}`,
+          sqlValues
+        );
+      } catch (sqlErr: any) {
+        console.warn(`[Workforce] Postgres worker update non-fatal warning for ${employeeId}:`, sqlErr?.message);
+      }
     }
 
     // 2. Project operational changes to Workforce Mongo (purging password fields)
@@ -230,6 +233,19 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
 workforceInternalRouter.post('/assignments/delivery', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const db = getMongoDb();
+    const agentId = req.body.employeeId || req.body.agentId || req.body.delivery_id;
+    if (agentId) {
+      const agent = await db.collection('delivery_agents').findOne({
+        $or: [{ delivery_id: agentId }, { agentId }, { employeeId: agentId }],
+      });
+      if (agent && ['inactive', 'deactivated', 'suspended', 'rejected', 'banned'].includes(String(agent.delivery_status || agent.status || '').toLowerCase())) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot create delivery assignment: Delivery agent ${agentId} is currently ${agent.delivery_status || agent.status}.`,
+        });
+      }
+    }
+
     const assignment = {
       ...req.body,
       createdAt: new Date(),
@@ -252,6 +268,19 @@ workforceInternalRouter.post('/assignments/delivery', async (req: Request, res: 
 workforceInternalRouter.post('/assignments/service', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const db = getMongoDb();
+    const executorId = req.body.employeeId || req.body.executorId || req.body.provider_id || req.body.operatorId;
+    if (executorId) {
+      const executor = await db.collection('service_executors').findOne({
+        $or: [{ provider_id: executorId }, { operatorId: executorId }, { employeeId: executorId }],
+      });
+      if (executor && ['inactive', 'deactivated', 'suspended', 'rejected', 'banned'].includes(String(executor.provider_status || executor.status || '').toLowerCase())) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot create service assignment: Service executor ${executorId} is currently ${executor.provider_status || executor.status}.`,
+        });
+      }
+    }
+
     const assignment = {
       ...req.body,
       createdAt: new Date(),

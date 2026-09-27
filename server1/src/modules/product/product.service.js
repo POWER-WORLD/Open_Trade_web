@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Product } from './product.model.js';
+import { SellerShop } from '../account/entities/SellerShopEntity.js';
 import { PriceInventoryManagement } from '../priceInventoryManagement/priceInventoryManagement.model.js';
 import { createProductId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
@@ -128,11 +129,22 @@ const buildAttributes = (payload = {}) => {
   return baseAttributes;
 };
 
+const ensureShopActive = async (shop_id, seller_id) => {
+  const shop = await SellerShop.findOne({
+    $or: [{ shop_id }, { shopId: shop_id }, { seller_id }, { sellerId: seller_id }]
+  }).lean();
+  if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || shop.status || '').toLowerCase())) {
+    throw new AppError(403, 'Your seller account or shop is currently deactivated/suspended. Product operations are restricted.');
+  }
+};
+
 export class ProductService {
   async addProduct({ seller_id, shop_id, payload }) {
     if (!shop_id) {
       throw new AppError(400, 'shop_id is required');
     }
+
+    await ensureShopActive(shop_id, seller_id);
 
     const attributes = buildAttributes(payload);
     let product = null;
@@ -330,6 +342,8 @@ export class ProductService {
       throw new AppError(400, 'shop_id is required');
     }
 
+    await ensureShopActive(shop_id, seller_id);
+
     const resolvedProduct = await Product.findOne({
       shop_id,
       ...buildIdentifierFilter(product_id)
@@ -398,6 +412,8 @@ export class ProductService {
       throw new AppError(400, 'shop_id is required');
     }
 
+    await ensureShopActive(shop_id, seller_id);
+
     const product = await Product.findOneAndDelete({
       shop_id,
       ...buildIdentifierFilter(product_id)
@@ -418,6 +434,8 @@ export class ProductService {
     if (!shop_id) {
       throw new AppError(400, 'shop_id is required');
     }
+
+    await ensureShopActive(shop_id, seller_id);
 
     const product = await Product.findOne({
       shop_id,

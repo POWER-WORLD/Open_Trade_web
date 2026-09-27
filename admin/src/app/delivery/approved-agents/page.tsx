@@ -13,24 +13,17 @@ import { SortableTable } from '../../../components/ui/SortableTable';
 interface DeliveryAgent {
   _id: string;
   delivery_id: string;
-  employeeId?: string;
   delivery_full_name: string;
-  fullName?: string;
   delivery_email: string;
-  email?: string;
   delivery_phone_number: string;
-  phone?: string;
   city: string;
   state: string;
   delivery_vehicle_type: string;
-  vehicleType?: string;
   assignedRegions: string[];
   delivery_status: string;
-  status?: string;
   completedDeliveries: number;
   failedDeliveries: number;
   delivery_rating: number;
-  customerRating?: number;
   deliveryCompletionRate: number;
   totalCODCollected: number;
   totalEarnings: number;
@@ -86,16 +79,12 @@ export default function ApprovedAgentsPage() {
   };
 
   const filteredAgents = useMemo(() => agents.filter(agent => {
-    const fullName = agent.delivery_full_name || agent.fullName || '';
-    const employeeId = agent.delivery_id || agent.employeeId || '';
-    const phone = agent.delivery_phone_number || agent.phone || '';
-    const email = agent.delivery_email || agent.email || '';
     const query = searchQuery.toLowerCase();
     return (
-      fullName.toLowerCase().includes(query) ||
-      employeeId.toLowerCase().includes(query) ||
-      phone.includes(searchQuery) ||
-      email.toLowerCase().includes(query)
+      agent.delivery_full_name.toLowerCase().includes(query) ||
+      agent.delivery_id.toLowerCase().includes(query) ||
+      agent.delivery_phone_number.includes(searchQuery) ||
+      agent.delivery_email.toLowerCase().includes(query)
     );
   }), [agents, searchQuery]);
 
@@ -125,7 +114,7 @@ export default function ApprovedAgentsPage() {
             <div>
               <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Active</p>
               <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">
-                {agents.filter(a => (a.delivery_status || a.status) === 'active').length}
+                {agents.filter(a => a.delivery_status === 'active').length}
               </p>
             </div>
             <Activity className="w-8 h-8 text-zinc-300" />
@@ -136,7 +125,7 @@ export default function ApprovedAgentsPage() {
             <div>
               <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Avg Rating</p>
               <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">
-                {agents.length > 0 ? (agents.reduce((sum, a) => sum + Number(a.delivery_rating ?? a.customerRating ?? 0), 0) / agents.length).toFixed(1) : 0}
+                {agents.length > 0 ? (agents.reduce((sum, a) => sum + Number(a.delivery_rating || 0), 0) / agents.length).toFixed(1) : 0}
               </p>
             </div>
             <Star className="w-8 h-8 text-zinc-300" />
@@ -228,11 +217,11 @@ export default function ApprovedAgentsPage() {
               key: 'employee',
               label: 'Employee',
               sortable: true,
-              accessor: (agent) => agent.delivery_full_name || agent.fullName || '',
+              accessor: (agent) => agent.delivery_full_name,
               render: (agent) => (
                 <div>
-                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm">{agent.delivery_full_name || agent.fullName}</p>
-                  <p className="text-xs text-zinc-400 mt-0.5">{agent.delivery_id || agent.employeeId}</p>
+                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm">{agent.delivery_full_name}</p>
+                  <p className="text-xs text-zinc-400 mt-0.5">{agent.delivery_id}</p>
                 </div>
               ),
             },
@@ -240,11 +229,11 @@ export default function ApprovedAgentsPage() {
               key: 'contact',
               label: 'Contact',
               sortable: true,
-              accessor: (agent) => agent.delivery_phone_number || agent.phone || '',
+              accessor: (agent) => agent.delivery_phone_number,
               render: (agent) => (
                 <div className="text-xs sm:text-sm space-y-0.5">
-                  <p className="text-zinc-800">{agent.delivery_phone_number || agent.phone}</p>
-                  <p className="text-zinc-500 text-xs">{agent.delivery_email || agent.email}</p>
+                  <p className="text-zinc-800">{agent.delivery_phone_number}</p>
+                  <p className="text-zinc-500 text-xs">{agent.delivery_email}</p>
                 </div>
               ),
             },
@@ -270,9 +259,9 @@ export default function ApprovedAgentsPage() {
               key: 'status',
               label: 'Status',
               sortable: true,
-              accessor: (agent) => agent.delivery_status || agent.status || '',
+              accessor: (agent) => agent.delivery_status,
               render: (agent) => {
-                const currentStatus = agent.delivery_status || agent.status || 'offline';
+                const currentStatus = agent.delivery_status || 'offline';
                 return (
                   <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wider ${statusColors[currentStatus] || statusColors.offline}`}>
                     {currentStatus.replace('_', ' ')}
@@ -287,7 +276,7 @@ export default function ApprovedAgentsPage() {
               accessor: (agent) => agent.completedDeliveries,
               render: (agent) => (
                 <div className="text-xs sm:text-sm space-y-0.5">
-                  <p className="text-zinc-900 font-medium">★ {Number(agent.delivery_rating ?? agent.customerRating ?? 0).toFixed(1)}</p>
+                  <p className="text-zinc-900 font-medium">★ {Number(agent.delivery_rating || 0).toFixed(1)}</p>
                   <p className="text-zinc-500 text-xs">{agent.completedDeliveries} deliveries</p>
                 </div>
               ),
@@ -295,7 +284,7 @@ export default function ApprovedAgentsPage() {
           ]}
           actions={(agent) => (
             <Link
-              href={`/delivery/approved-agents/${agent.delivery_id || agent.employeeId}`}
+              href={`/delivery/approved-agents/${agent.delivery_id}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-black text-white text-xs rounded-lg font-medium transition-colors shadow-sm"
             >
               Manage

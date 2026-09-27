@@ -430,6 +430,14 @@ export const deliveryService = {
     notes?: string,
     codCollectedAmount?: number,
   ) {
+    const agent = await queryOne<{ status: string }>(
+      'SELECT status FROM delivery_agents WHERE id = $1 OR agent_id = $1 LIMIT 1',
+      [String(agentDbId)]
+    );
+    if (agent && ['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(String(agent.status || '').toLowerCase())) {
+      throw new AppError(403, `Your delivery agent account is currently ${agent.status}. Operational delivery actions are disabled.`);
+    }
+
     const current = await queryOne<OrderState>(
       `SELECT order_id, delivery_status, status, otp, payment_type, cod_amount
        FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2`,

@@ -223,6 +223,11 @@ export class AuthService {
       throw new AppError(401, 'Invalid credentials');
     }
 
+    const accountStatus = String(user.seller_account_status || 'active').toLowerCase();
+    if (['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(accountStatus)) {
+      throw new AppError(403, `Your seller account is currently ${user.seller_account_status}. Access to the seller portal is restricted. Please contact marketplace administration.`);
+    }
+
     const isValid = await bcrypt.compare(password, user.password_hash);
     if (!isValid) {
       throw new AppError(401, 'Invalid credentials');

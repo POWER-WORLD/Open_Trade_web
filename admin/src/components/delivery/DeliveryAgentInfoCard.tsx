@@ -24,7 +24,6 @@ interface DeliveryAgentInfoCardProps {
   completedDeliveries: number;
   completionRate: number;
   delivery_vehicle_type?: string;
-  vehicleType: string;
 }
 
 export function DeliveryAgentInfoCard({
@@ -42,14 +41,13 @@ export function DeliveryAgentInfoCard({
   completedDeliveries,
   completionRate,
   delivery_vehicle_type,
-  vehicleType,
 }: DeliveryAgentInfoCardProps) {
   const resolvedId = delivery_id || employeeId;
   const resolvedFullName = delivery_full_name || fullName;
   const resolvedPhone = delivery_phone_number || phone;
   const resolvedStatus = delivery_status || status;
   const resolvedRating = delivery_rating !== undefined ? delivery_rating : rating;
-  const resolvedVehicleType = delivery_vehicle_type || vehicleType;
+  const resolvedVehicleType = delivery_vehicle_type || '';
 
   return (
     <Link href={`/delivery/approved-agents/${resolvedId}`}>

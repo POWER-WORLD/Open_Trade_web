@@ -110,6 +110,11 @@ export const authService = {
       throw new AppError(401, 'Invalid credentials.');
     }
 
+    const accountStatus = String(user.buyer_account_status || 'active').toLowerCase();
+    if (['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(accountStatus)) {
+      throw new AppError(403, `Your buyer account is currently ${user.buyer_account_status}. Access is restricted. Please contact customer support.`);
+    }
+
     const passwordMatches = await comparePassword(payload.password, user.buyer_password_hash);
 
     if (!passwordMatches) {

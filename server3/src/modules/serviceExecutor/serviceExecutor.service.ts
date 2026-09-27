@@ -123,6 +123,14 @@ export const serviceExecutorService = {
   },
 
   async updateBookingStatus(executorDbId: string | number, bookingId: string, nextStatus: string, otp?: string, notes?: string) {
+    const executor = await queryOne<{ status: string }>(
+      'SELECT status FROM service_operators WHERE id = $1 OR operator_id = $1 LIMIT 1',
+      [String(executorDbId)]
+    );
+    if (executor && ['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(String(executor.status || '').toLowerCase())) {
+      throw new AppError(403, `Your service executor account is currently ${executor.status}. Operational service actions are disabled.`);
+    }
+
     const current = await queryOne<{ booking_id: string; service_status: string | null; otp: string | null }>(
       'SELECT booking_id, service_status, otp FROM bookings WHERE booking_id = $1 AND assigned_executor_id = $2',
       [bookingId, executorDbId],

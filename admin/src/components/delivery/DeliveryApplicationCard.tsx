@@ -21,7 +21,6 @@ interface DeliveryApplicationCardProps {
   city: string;
   state: string;
   delivery_vehicle_type?: string;
-  vehicleType: string;
   submittedAt: string;
   delivery_status?: string;
   status: string;
@@ -39,7 +38,6 @@ export function DeliveryApplicationCard({
   city,
   state,
   delivery_vehicle_type,
-  vehicleType,
   submittedAt,
   delivery_status,
   status,
@@ -49,7 +47,7 @@ export function DeliveryApplicationCard({
   const resolvedPhone = delivery_phone_number || phone;
   const resolvedEmail = delivery_email || email;
   const resolvedStatus = delivery_status || status;
-  const resolvedVehicleType = delivery_vehicle_type || vehicleType;
+  const resolvedVehicleType = delivery_vehicle_type || 'vehicle';
 
   return (
     <Link href={`/delivery/pending-applications/${resolvedId}`}>
