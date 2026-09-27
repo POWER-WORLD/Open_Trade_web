@@ -48,7 +48,7 @@ export function ServiceCompletionUploader({ proof, busy, onSubmit }: ServiceComp
                     const url = await uploadImageToCloudinary(f);
                     urls.push(url);
                   } catch (err) {
-                    console.error("upload before image failed", err);
+                    console.error('[ServiceCompletionUploader] Before image upload failed:', err);
                   }
                 }
                 const existing = beforeImages.split(",").map((s) => s.trim()).filter(Boolean);
@@ -79,7 +79,7 @@ export function ServiceCompletionUploader({ proof, busy, onSubmit }: ServiceComp
                     const url = await uploadImageToCloudinary(f);
                     urls.push(url);
                   } catch (err) {
-                    console.error("upload after image failed", err);
+                    console.error('[ServiceCompletionUploader] After image upload failed:', err);
                   }
                 }
                 const existing = afterImages.split(",").map((s) => s.trim()).filter(Boolean);

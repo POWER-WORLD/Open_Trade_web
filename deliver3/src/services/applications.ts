@@ -72,10 +72,7 @@ export function serializeApplicationFiles(documents: Array<{ type: ApplicationUp
 
 export async function submitApplication(role: ApplicationRole, draft: DeliveryApplicationDraft | ServiceExecutorApplicationDraft, uploads: ApplicationUploadManifest[]) {
   const endpoint = role === "delivery-agent" ? "/applications/delivery-agent" : "/applications/service-executor";
-  console.log('[submitApplication] Starting API call to:', endpoint);
-  console.log('[submitApplication] Role:', role);
-  console.log('[submitApplication] Uploads count:', uploads.length);
-  
+
   const response = await apiRequest<ApiResponse<ApplicationSubmissionResult>>(endpoint, {
     method: "POST",
     body: JSON.stringify({
@@ -83,8 +80,7 @@ export async function submitApplication(role: ApplicationRole, draft: DeliveryAp
       uploads
     })
   });
-  
-  console.log('[submitApplication] API response received:', response.data);
+
   return response.data;
 }
 

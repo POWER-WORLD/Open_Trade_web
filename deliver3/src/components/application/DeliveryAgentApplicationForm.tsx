@@ -66,15 +66,12 @@ export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initial
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    console.log('[DeliveryAgentApplicationForm] handleSubmit called, currentStep:', currentStep);
-    
+
     if (currentStep < 3) {
-      console.log('[DeliveryAgentApplicationForm] Moving to next step');
       setCurrentStep((value) => value + 1);
       return;
     }
 
-    console.log('[DeliveryAgentApplicationForm] Submitting application');
     setBusy(true);
     try {
       const documents = [
@@ -82,11 +79,9 @@ export default function DeliveryAgentApplicationForm({ onSubmit, onBack, initial
         { type: "government_id" as const, label: "Government ID", files: governmentId },
         { type: "driving_license" as const, label: "Driving license", files: drivingLicense }
       ];
-      console.log('[DeliveryAgentApplicationForm] Documents to upload:', documents.map(d => ({ ...d, files: d.files.length + ' files' })));
       await onSubmit(form, documents);
-      console.log('[DeliveryAgentApplicationForm] onSubmit completed successfully');
     } catch (error) {
-      console.error('[DeliveryAgentApplicationForm] onSubmit error:', error);
+      console.error('[DeliveryAgentApplicationForm] Application submission failed:', error);
     } finally {
       setBusy(false);
     }

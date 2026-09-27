@@ -50,8 +50,7 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
                 const url = await uploadImageToCloudinary(file);
                 setPhotoUrl(url);
               } catch (err) {
-                console.error(err);
-                // keep fileName for user feedback
+                console.error('[DeliveryProofUploader] Cloudinary upload failed:', err);
               } finally {
                 setUploading(false);
               }

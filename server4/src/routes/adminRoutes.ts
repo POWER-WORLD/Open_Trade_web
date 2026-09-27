@@ -1214,7 +1214,7 @@ router.get('/cms/pages', async (req, res) => {
     const pages = await buyerApiClient.getCmsPages();
     res.json(pages);
   } catch (error) {
-    console.error(error);
+    console.error('[AdminRoutes] GET /cms/pages failed:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
@@ -1228,7 +1228,7 @@ router.get('/cms/pages/:key', async (req, res) => {
     }
     res.json(page);
   } catch (error) {
-    console.error(error);
+    console.error('[AdminRoutes] GET /cms/pages/:key failed:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
@@ -1240,7 +1240,7 @@ router.put('/cms/pages/:key', async (req, res) => {
     const result = await buyerApiClient.updateCmsPage(key, { title, content });
     res.json(result || { error: 'Failed to update CMS page.' });
   } catch (error) {
-    console.error(error);
+    console.error('[AdminRoutes] PUT /cms/pages/:key failed:', error);
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });

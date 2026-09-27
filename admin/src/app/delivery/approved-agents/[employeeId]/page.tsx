@@ -218,9 +218,7 @@ function pushToast(title: string, description: string, kind: 'success' | 'error'
   }
 
   if (kind === 'error') {
-    console.error(title, description);
-  } else {
-    console.log(title, description);
+    console.error('[Admin] Toast error:', title, description);
   }
 }
 
