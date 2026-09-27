@@ -37,13 +37,12 @@ async function bootstrap(): Promise<void> {
   initializeMessagesSocket(httpServer);
 
   server = httpServer.listen(env.port, () => {
-    console.log(`Server2 running on port: ${env.port}`);
-    console.log(`MONGO_DB connected: ${dbStatus.mongoConnected ? 'Yes' : 'No'}`);
-    console.log(`POSTGRE_DB connected: ${dbStatus.postgresConnected ? 'Yes' : 'No'}`);
-    console.log(`any error: ${lastError ? 'yes' : 'no'}`);
+    console.info(`[Server2] Running on port: ${env.port}`);
+    console.info(`[Server2] MongoDB connected: ${dbStatus.mongoConnected ? 'Yes' : 'No'}`);
+    console.info(`[Server2] PostgreSQL connected: ${dbStatus.postgresConnected ? 'Yes' : 'No'}`);
     if (lastError) {
-      console.log(`error message: ${lastError.message || lastError}`);
-      console.error('Full error details:', lastError);
+      console.error(`[Server2] Startup error: ${lastError.message || lastError}`);
+      console.error('[Server2] Full error details:', lastError);
     }
     // Start OTP expiry cleanup job after DB connections are confirmed
     scheduleOtpCleanup();
@@ -81,8 +80,7 @@ process.on('SIGTERM', () => {
 });
 
 void bootstrap().catch((err) => {
-  console.log("any error: yes");
-  console.log(`error message: ${err?.message || err}`);
-  console.error('Full error details:', err);
+  console.error(`[Server2] Bootstrap failed: ${err?.message || err}`);
+  console.error('[Server2] Full error details:', err);
   process.exit(1);
 });

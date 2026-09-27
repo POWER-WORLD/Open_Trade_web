@@ -226,7 +226,7 @@ export const DynamicCategoryForm: React.FC<DynamicCategoryFormProps> = ({
       reset();
     } catch (error) {
       toast.error('Failed to save product');
-      console.error(error);
+      console.error('[DynamicCategoryForm] Product save failed:', error);
     } finally {
       setSubmitting(false);
     }

@@ -514,7 +514,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         pushToast('Update failed', json.message || 'Unable to save profile changes.', 'error');
       }
     } catch (error) {
-      console.error(error);
+      console.error('[Admin/ServiceExecutor] Profile update failed:', error);
       pushToast('Update failed', 'Network or server error.', 'error');
     } finally {
       setSaving(null);
@@ -548,7 +548,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         pushToast('Status update failed', json.message || 'Unable to update status.', 'error');
       }
     } catch (error) {
-      console.error(error);
+      console.error('[Admin/ServiceExecutor] Status update failed:', error);
       pushToast('Status update failed', 'Network or server error.', 'error');
     } finally {
       setSaving(null);
@@ -583,7 +583,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         pushToast('Reset failed', json.message || 'Unable to reset password.', 'error');
       }
     } catch (error) {
-      console.error(error);
+      console.error('[Admin/ServiceExecutor] Password reset failed:', error);
       pushToast('Reset failed', 'Network or server error.', 'error');
     } finally {
       setSaving(null);
@@ -607,7 +607,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         pushToast('Logout failed', json.message || 'Unable to force logout.', 'error');
       }
     } catch (error) {
-      console.error(error);
+      console.error('[Admin/ServiceExecutor] Force logout failed:', error);
       pushToast('Logout failed', 'Network or server error.', 'error');
     } finally {
       setSaving(null);
@@ -635,7 +635,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         pushToast('Delete failed', json.message || 'Unable to delete the executor.', 'error');
       }
     } catch (error) {
-      console.error(error);
+      console.error('[Admin/ServiceExecutor] Account deletion failed:', error);
       pushToast('Delete failed', 'Network or server error.', 'error');
     } finally {
       setSaving(null);
@@ -685,7 +685,7 @@ export default function ManageServiceExecutorPage({ params }: { params: Promise<
         pushToast('Assignment failed', json.message || 'Unable to create assignment.', 'error');
       }
     } catch (error) {
-      console.error(error);
+      console.error('[Admin/ServiceExecutor] Assignment creation failed:', error);
       pushToast('Assignment failed', 'Network or server error.', 'error');
     } finally {
       setSaving(null);

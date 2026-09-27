@@ -96,21 +96,19 @@ const startServer = async () => {
   }
 
   app.listen(PORT, () => {
-    console.log(`Server4 running on port: ${PORT}`);
-    console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
-    console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
-    console.log(`any error: ${lastError ? 'yes' : 'no'}`);
+    console.info(`[Server4] Running on port: ${PORT}`);
+    console.info(`[Server4] MongoDB connected: ${mongoConnected ? 'Yes' : 'No'}`);
+    console.info(`[Server4] PostgreSQL connected: ${postgresConnected ? 'Yes' : 'No'}`);
     if (lastError) {
-      console.log(`error message: ${lastError.message || lastError}`);
-      console.error('Full error details:', lastError);
+      console.error(`[Server4] Startup error: ${lastError.message || lastError}`);
+      console.error('[Server4] Full error details:', lastError);
     }
   });
 };
 
 startServer().catch((err) => {
-  console.log("any error: yes");
-  console.log(`error message: ${err?.message || err}`);
-  console.error('Full error details:', err);
+  console.error(`[Server4] Bootstrap failed: ${err?.message || err}`);
+  console.error('[Server4] Full error details:', err);
   process.exit(1);
 });
 

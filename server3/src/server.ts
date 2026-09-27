@@ -29,13 +29,12 @@ async function bootstrap(): Promise<void> {
   }
 
   server = createServer(app).listen(env.port, () => {
-    console.log(`Server3 running on port: ${env.port}`);
-    console.log(`MONGO_DB connected: ${mongoConnected ? 'Yes' : 'No'}`);
-    console.log(`POSTGRE_DB connected: ${postgresConnected ? 'Yes' : 'No'}`);
-    console.log(`any error: ${lastError ? 'yes' : 'no'}`);
+    console.info(`[Server3] Running on port: ${env.port}`);
+    console.info(`[Server3] MongoDB connected: ${mongoConnected ? 'Yes' : 'No'}`);
+    console.info(`[Server3] PostgreSQL connected: ${postgresConnected ? 'Yes' : 'No'}`);
     if (lastError) {
-      console.log(`error message: ${lastError.message || lastError}`);
-      console.error('Full error details:', lastError);
+      console.error(`[Server3] Startup error: ${lastError.message || lastError}`);
+      console.error('[Server3] Full error details:', lastError);
     }
   });
 }
@@ -62,8 +61,7 @@ process.on('SIGTERM', () => {
 });
 
 void bootstrap().catch((err) => {
-  console.log("any error: yes");
-  console.log(`error message: ${err?.message || err}`);
-  console.error('Full error details:', err);
+  console.error(`[Server3] Bootstrap failed: ${err?.message || err}`);
+  console.error('[Server3] Full error details:', err);
   process.exit(1);
 });

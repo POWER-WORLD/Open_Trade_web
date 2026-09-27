@@ -230,7 +230,7 @@ export const DynamicServiceCategoryForm: React.FC<DynamicServiceCategoryFormProp
       reset();
     } catch (error) {
       toast.error('Failed to save service');
-      console.error(error);
+      console.error('[DynamicServiceCategoryForm] Service save failed:', error);
     } finally {
       setSubmitting(false);
     }

@@ -24,7 +24,6 @@ export const connectWorkforceMongoDB = async () => {
   const dbName = databaseConfig.mongo.workforce.databaseName || 'opentrade_workforce_db';
   try {
     workforceConnection = await mongoose.createConnection(uri, { dbName }).asPromise();
-    console.log('[MongoDB] Connected to shared Workforce DB (opentrade_workforce_db)');
   } catch (err: any) {
     console.warn('[MongoDB] Workforce secondary connection warning:', err.message);
   }
@@ -43,7 +42,6 @@ export const connectSellerMongoDB = async () => {
   const dbName = databaseConfig.mongo.seller.databaseName || 'opentrade_seller_db';
   try {
     sellerConnection = await mongoose.createConnection(uri, { dbName }).asPromise();
-    console.log('[MongoDB] Connected to shared Seller DB (opentrade_seller_db)');
   } catch (err: any) {
     console.warn('[MongoDB] Seller secondary connection warning:', err.message);
   }

@@ -60,7 +60,7 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ ap
       const json = await res.json();
       if (json.success) setDetail(json.data.application);
     } catch (err) {
-      console.error(err);
+      console.error('[Admin/ServiceApplications] Failed to fetch application detail:', err);
     } finally {
       setLoading(false);
     }
@@ -95,7 +95,7 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ ap
         (window as any).__PUSH_TOAST?.({ title: 'Approval failed', description: json.message || 'Unknown error', kind: 'error' });
       }
     } catch (err) {
-      console.error(err);
+      console.error('[Admin/ServiceApplications] Approval request failed:', err);
       (window as any).__PUSH_TOAST?.({ title: 'Approval error', description: 'Network or server error', kind: 'error' });
     } finally {
       setApproving(false);
@@ -120,7 +120,7 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ ap
         fetchDetail();
       } else (window as any).__PUSH_TOAST?.({ title: 'Reject failed', description: json.message || 'Unknown', kind: 'error' });
     } catch (err) {
-      console.error(err);
+      console.error('[Admin/ServiceApplications] Rejection request failed:', err);
       (window as any).__PUSH_TOAST?.({ title: 'Reject error', description: 'Network or server error', kind: 'error' });
     } finally {
       setRejecting(false);

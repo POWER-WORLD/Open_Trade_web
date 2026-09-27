@@ -36,7 +36,7 @@ const DashboardStatsPage: React.FC = () => {
         throw new Error(res?.message || 'Failed to fetch dashboard data');
       }
     } catch (err: any) {
-      console.error(err);
+      console.error('[DashboardStats] Failed to fetch dashboard stats:', err);
       toast.error(err?.message || 'Could not update dashboard data');
     } finally {
       setLoading(false);
