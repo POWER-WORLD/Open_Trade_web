@@ -33,42 +33,41 @@ export function ServiceApplicationCard({
 
   return (
     <Link href={`/service/pending-applications/${applicationId}`}>
-      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-all cursor-pointer">
+      <div className="bg-white border border-zinc-200 rounded-2xl p-5 hover:border-zinc-300 shadow-xs transition-all cursor-pointer space-y-3">
         <div className="flex justify-between items-start">
           <div>
-            <h3 className="font-semibold text-slate-100">{fullName}</h3>
-            <p className="text-xs text-slate-400 mt-1">{applicationId}</p>
+            <h3 className="font-semibold text-zinc-900">{fullName}</h3>
+            <p className="text-xs text-zinc-400 mt-0.5">{applicationId}</p>
           </div>
           <ExecutorStatusBadge status={status} />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mt-3 text-sm text-slate-300">
+        <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-slate-400">Phone</p>
-            <p className="font-medium text-slate-100">{phone}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Phone</p>
+            <p className="text-zinc-800 font-medium text-xs mt-0.5">{phone}</p>
           </div>
           <div>
-            <p className="text-slate-400">Email</p>
-            <p className="font-medium text-slate-100 truncate">{email}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Email</p>
+            <p className="text-zinc-800 font-medium text-xs truncate mt-0.5">{email}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-slate-500" />
+          <div className="flex items-center gap-1.5 text-xs text-zinc-600">
+            <MapPin className="w-3.5 h-3.5 text-zinc-400" />
             <span>{city}, {state}</span>
           </div>
-          <div className="">
-            <p className="text-slate-400">Experience</p>
-            <p className="font-medium text-slate-100">{experienceYears} yrs</p>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Experience</p>
+            <p className="text-zinc-800 font-medium text-xs mt-0.5">{experienceYears} yrs</p>
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-700/30 flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center gap-2">
+        <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-xs text-zinc-500">
+          <div className="flex items-center gap-1.5 text-zinc-400">
             <Calendar className="w-3.5 h-3.5" />
             {new Date(submittedAt).toLocaleDateString()}
           </div>
-          <div className="text-slate-300 text-xs text-right max-w-[60%] truncate">
-            {categories.length > 0 ? categories.join(', ') : 'Service categories pending'}
-            {experienceYears > 0 ? ` • ${experienceYears} yrs` : ''}
+          <div className="text-zinc-700 text-xs text-right max-w-[60%] truncate font-medium">
+            {categories.length > 0 ? categories.join(', ') : 'Categories pending'}
           </div>
         </div>
       </div>

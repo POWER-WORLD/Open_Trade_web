@@ -1,7 +1,7 @@
- 'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Search, User, Activity, Star, TrendingUp } from 'lucide-react';
+import { User, Activity, Star, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { SortableTable } from '../../../components/ui/SortableTable';
 
@@ -68,61 +68,61 @@ export default function ApprovedExecutorsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-slate-100">Approved Executors</h1>
-        <p className="text-slate-400">Manage and monitor active service executors</p>
+      <div className="space-y-1">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Approved Executors</h1>
+        <p className="text-xs sm:text-sm text-zinc-500">Manage and monitor active service executors</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Total Executors</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{totalCount}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Total Executors</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{totalCount}</p>
             </div>
-            <User className="w-10 h-10 text-indigo-500/30" />
+            <User className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Active</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{executors.filter((e) => e.status === 'active').length}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Active</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{executors.filter((e) => e.status === 'active').length}</p>
             </div>
-            <Activity className="w-10 h-10 text-green-500/30" />
+            <Activity className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Avg Rating</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Avg Rating</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">
                 {executors.length > 0 ? (executors.reduce((sum, executor) => sum + executor.rating, 0) / executors.length).toFixed(1) : '0.0'}
               </p>
             </div>
-            <Star className="w-10 h-10 text-yellow-500/30" />
+            <Star className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Total Services</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{executors.reduce((sum, executor) => sum + executor.completedServices, 0)}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Total Services</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{executors.reduce((sum, executor) => sum + executor.completedServices, 0)}</p>
             </div>
-            <TrendingUp className="w-10 h-10 text-blue-500/30" />
+            <TrendingUp className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4" role="search" aria-label="Approved executor filters">
-        <div className="md:col-span-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3" role="search" aria-label="Approved executor filters">
+        <div className="sm:col-span-2 md:col-span-1">
           <input
             type="text"
             placeholder="Search by name, ID, phone, city..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search service executors"
-            className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+            className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 shadow-sm"
           />
         </div>
         <div>
@@ -132,7 +132,7 @@ export default function ApprovedExecutorsPage() {
               setFilterCategory(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+            className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 shadow-sm"
           >
             <option value="">All Categories</option>
             {categories.map((category) => (
@@ -147,7 +147,7 @@ export default function ApprovedExecutorsPage() {
               setFilterStatus(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+            className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 shadow-sm"
           >
             <option value="">All Status</option>
             <option value="active">Active</option>
@@ -160,7 +160,7 @@ export default function ApprovedExecutorsPage() {
         <div>
           <button
             onClick={fetchExecutors}
-            className="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors"
+            className="w-full px-4 py-2 bg-zinc-900 hover:bg-black text-white text-xs sm:text-sm rounded-lg font-medium transition-colors shadow-sm cursor-pointer"
           >
             Refresh
           </button>
@@ -170,19 +170,19 @@ export default function ApprovedExecutorsPage() {
       <div className="space-y-4">
         {loading ? (
           <div className="text-center py-12">
-            <div className="inline-block w-8 h-8 border-4 border-slate-700 border-t-indigo-500 rounded-full animate-spin"></div>
+            <div className="inline-block w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full animate-spin"></div>
           </div>
         ) : filteredExecutors.length === 0 ? (
-          <div className="text-center py-12 bg-slate-800/30 rounded-lg border border-slate-700/50">
-            <p className="text-slate-400">No executors found</p>
+          <div className="text-center py-12 bg-white rounded-xl border border-zinc-200 shadow-sm">
+            <p className="text-zinc-500 text-sm">No executors found</p>
           </div>
         ) : (
           <SortableTable<ServiceExecutor>
             data={filteredExecutors}
             rowKey={(executor) => executor._id}
             emptyState={
-              <div className="text-center py-12 bg-slate-800/30 rounded-lg border border-slate-700/50">
-                <p className="text-slate-400">No executors found</p>
+              <div className="text-center py-12 bg-white rounded-xl border border-zinc-200 shadow-sm">
+                <p className="text-zinc-500 text-sm">No executors found</p>
               </div>
             }
             columns={[
@@ -193,8 +193,8 @@ export default function ApprovedExecutorsPage() {
                 accessor: (executor) => executor.fullName,
                 render: (executor) => (
                   <div>
-                    <p className="font-semibold text-slate-100">{executor.fullName}</p>
-                    <p className="text-xs text-slate-400 mt-1">{executor.employeeId}</p>
+                    <p className="font-semibold text-zinc-900 text-xs sm:text-sm">{executor.fullName}</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">{executor.employeeId}</p>
                   </div>
                 ),
               },
@@ -204,9 +204,9 @@ export default function ApprovedExecutorsPage() {
                 sortable: true,
                 accessor: (executor) => executor.phone,
                 render: (executor) => (
-                  <div className="text-sm space-y-1">
-                    <p className="text-slate-300">{executor.phone}</p>
-                    <p className="text-slate-400 text-xs">{executor.city}</p>
+                  <div className="text-xs sm:text-sm space-y-0.5">
+                    <p className="text-zinc-800">{executor.phone}</p>
+                    <p className="text-zinc-500 text-xs">{executor.city}</p>
                   </div>
                 ),
               },
@@ -216,10 +216,10 @@ export default function ApprovedExecutorsPage() {
                 render: (executor) => (
                   <div className="flex flex-wrap gap-1">
                     {executor.serviceCategories.slice(0, 2).map((category) => (
-                      <span key={category} className="px-2 py-1 bg-slate-700/50 text-slate-300 rounded text-xs">{category}</span>
+                      <span key={category} className="px-1.5 py-0.5 bg-zinc-100 border border-zinc-200 text-zinc-800 rounded text-[10px]">{category}</span>
                     ))}
                     {executor.serviceCategories.length > 2 && (
-                      <span className="px-2 py-1 bg-slate-700/50 text-slate-300 rounded text-xs">+{executor.serviceCategories.length - 2}</span>
+                      <span className="px-1.5 py-0.5 bg-zinc-100 border border-zinc-200 text-zinc-800 rounded text-[10px]">+{executor.serviceCategories.length - 2}</span>
                     )}
                   </div>
                 ),
@@ -229,11 +229,19 @@ export default function ApprovedExecutorsPage() {
                 label: 'Status',
                 sortable: true,
                 accessor: (executor) => executor.status,
-                render: (executor) => (
-                  <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${executor.status === 'active' ? 'bg-green-500/20 text-green-300 border-green-500/30' : executor.status === 'suspended' ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' : 'bg-slate-500/20 text-slate-300 border-slate-500/30'}`}>
-                    {executor.status.replace('_', ' ').toUpperCase()}
-                  </span>
-                ),
+                render: (executor) => {
+                  const s = executor.status?.toLowerCase() || '';
+                  const badgeClass = s === 'active'
+                    ? 'border-zinc-900 bg-zinc-900 text-white'
+                    : s === 'suspended'
+                    ? 'border-zinc-300 bg-zinc-100 text-zinc-800'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-500';
+                  return (
+                    <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wider ${badgeClass}`}>
+                      {executor.status.replace('_', ' ')}
+                    </span>
+                  );
+                },
               },
               {
                 key: 'metrics',
@@ -241,10 +249,10 @@ export default function ApprovedExecutorsPage() {
                 sortable: true,
                 accessor: (executor) => executor.completedServices,
                 render: (executor) => (
-                  <div className="text-sm space-y-1">
-                    <p className="text-slate-300">⭐ {executor.rating.toFixed(1)}</p>
-                    <p className="text-slate-400 text-xs">{executor.completedServices} services</p>
-                    <p className="text-slate-400 text-xs">₹{executor.earnings.toLocaleString()}</p>
+                  <div className="text-xs sm:text-sm space-y-0.5">
+                    <p className="text-zinc-900 font-medium">★ {executor.rating.toFixed(1)}</p>
+                    <p className="text-zinc-500 text-xs">{executor.completedServices} services</p>
+                    <p className="text-zinc-500 text-xs">₹{executor.earnings.toLocaleString()}</p>
                   </div>
                 ),
               },
@@ -252,7 +260,7 @@ export default function ApprovedExecutorsPage() {
             actions={(executor) => (
               <Link
                 href={`/service/approved-executors/${executor.employeeId}`}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-black text-white text-xs rounded-lg font-medium transition-colors shadow-sm"
               >
                 Manage
               </Link>
@@ -261,11 +269,11 @@ export default function ApprovedExecutorsPage() {
         )}
       </div>
 
-      <div className="flex items-center justify-between">
-        <div className="text-slate-400">Page {currentPage} of {Math.max(1, Math.ceil(totalCount / itemsPerPage))}</div>
+      <div className="flex items-center justify-between pt-2">
+        <div className="text-xs text-zinc-500">Page {currentPage} of {Math.max(1, Math.ceil(totalCount / itemsPerPage))}</div>
         <div className="flex gap-2">
-          <button onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} className="px-4 py-2 rounded-lg bg-slate-700 text-slate-200">Prev</button>
-          <button onClick={() => setCurrentPage((page) => Math.min(Math.max(1, Math.ceil(totalCount / itemsPerPage)), page + 1))} className="px-4 py-2 rounded-lg bg-indigo-600 text-white">Next</button>
+          <button onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 disabled:opacity-50 text-zinc-700 text-xs sm:text-sm font-medium transition-colors shadow-sm">Prev</button>
+          <button onClick={() => setCurrentPage((page) => Math.min(Math.max(1, Math.ceil(totalCount / itemsPerPage)), page + 1))} className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-black disabled:opacity-50 text-white text-xs sm:text-sm font-semibold transition-colors shadow-sm">Next</button>
         </div>
       </div>
     </div>

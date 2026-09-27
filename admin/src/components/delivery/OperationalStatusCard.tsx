@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
-import { operationalToneStyles, type OperationalTone } from '@/lib/deliveryAdmin';
+import { type OperationalTone } from '@/lib/deliveryAdmin';
 
 interface OperationalStatusCardProps {
   title: string;
@@ -29,26 +29,25 @@ export function OperationalStatusCard({
   footer,
   className = '',
 }: OperationalStatusCardProps) {
-  const style = operationalToneStyles[tone];
   const TrendIcon = trend?.direction === 'down' ? ArrowDownRight : trend?.direction === 'up' ? ArrowUpRight : Minus;
 
   return (
-    <div className={`rounded-2xl border ${style.border} ${style.shell} p-5 shadow-lg shadow-slate-950/20 ${className}`}>
+    <div className={`rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs hover:border-zinc-300 transition-all ${className}`}>
       <div className="flex items-start justify-between gap-4">
-        <div className="space-y-2">
-          <p className={`text-sm font-medium ${style.title}`}>{title}</p>
-          <p className={`text-3xl font-bold tracking-tight ${style.value}`}>{value}</p>
-          {description ? <p className="text-xs leading-5 text-slate-400">{description}</p> : null}
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">{title}</p>
+          <p className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900">{value}</p>
+          {description ? <p className="text-xs leading-5 text-zinc-500">{description}</p> : null}
         </div>
-        <div className={`flex h-12 w-12 items-center justify-center rounded-xl border ${style.border} ${style.icon}`}>
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-zinc-900 shrink-0">
           {icon}
         </div>
       </div>
 
-      {(trend || footer) && <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-700/50 pt-4">
+      {(trend || footer) && <div className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-200 pt-4">
         {trend ? (
-          <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${style.badge}`}>
-            <TrendIcon className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-800">
+            <TrendIcon className="h-3.5 w-3.5 text-zinc-900" />
             <span>
               {trend.direction === 'down' ? '-' : trend.direction === 'flat' ? '0' : '+'}{Math.abs(trend.value)}%
               {trend.label ? ` ${trend.label}` : ''}

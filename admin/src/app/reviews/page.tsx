@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
-import { 
-  Star, Search, RefreshCw, Filter, AlertCircle, 
-  MessageSquare, ThumbsUp, ShieldAlert, CheckCircle2 
-} from 'lucide-react';
+import { Star, Search, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface ReviewRecord {
   review_id: string;
@@ -74,30 +71,30 @@ export default function ReviewsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            <Star className="w-7 h-7 text-amber-400 fill-amber-400" />
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
+            <Star className="w-6 h-6 text-zinc-900 fill-zinc-900" />
             Reviews & Ratings Moderation
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-xs sm:text-sm text-zinc-500">
             Audit product, service, and shop reviews submitted by marketplace buyers.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="relative w-full sm:w-auto">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search comments, reviewer, target..."
-              className="w-72 rounded-xl border border-slate-700/50 bg-[#1e293b]/80 backdrop-blur-md py-2 pl-9 pr-4 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full sm:w-64 rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-sm transition-all focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
             />
           </div>
           <button
             type="button"
             onClick={() => setReloadToken((prev) => prev + 1)}
-            className="flex items-center gap-2 rounded-xl border border-slate-700/50 bg-[#1e293b]/80 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900"
           >
             <RefreshCw className="h-4 w-4" />
             Refresh
@@ -106,26 +103,26 @@ export default function ReviewsPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#1e293b]/80 backdrop-blur-xl p-5 rounded-2xl border border-slate-700/50 shadow-lg">
-          <p className="text-xs font-semibold text-slate-400">Total Reviews</p>
-          <h3 className="text-2xl font-bold text-white mt-1">{reviews.length.toLocaleString()}</h3>
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+          <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Reviews</p>
+          <h3 className="text-2xl font-bold text-zinc-900 mt-1">{reviews.length.toLocaleString()}</h3>
         </div>
-        <div className="bg-[#1e293b]/80 backdrop-blur-xl p-5 rounded-2xl border border-slate-700/50 shadow-lg">
-          <p className="text-xs font-semibold text-slate-400">Average Platform Rating</p>
-          <h3 className="text-2xl font-bold text-amber-400 mt-1 flex items-center gap-1">
-            {avgRating} <Star className="w-5 h-5 fill-amber-400" />
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+          <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Average Platform Rating</p>
+          <h3 className="text-2xl font-bold text-zinc-900 mt-1 flex items-center gap-1.5">
+            {avgRating} <Star className="w-5 h-5 fill-zinc-900 text-zinc-900" />
           </h3>
         </div>
-        <div className="bg-[#1e293b]/80 backdrop-blur-xl p-5 rounded-2xl border border-slate-700/50 shadow-lg">
-          <p className="text-xs font-semibold text-slate-400">Filtered Reviews</p>
-          <h3 className="text-2xl font-bold text-indigo-400 mt-1">{filteredReviews.length.toLocaleString()}</h3>
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+          <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Filtered Reviews</p>
+          <h3 className="text-2xl font-bold text-zinc-900 mt-1">{filteredReviews.length.toLocaleString()}</h3>
         </div>
-        <div className="bg-[#1e293b]/80 backdrop-blur-xl p-5 rounded-2xl border border-slate-700/50 shadow-lg">
-          <p className="text-xs font-semibold text-slate-400">Target Entity Filter</p>
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+          <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Target Entity Filter</p>
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg py-1 px-2 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            className="mt-1 w-full bg-white border border-zinc-200 rounded-lg py-1.5 px-2.5 text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
           >
             <option value="all">All Entity Types</option>
             <option value="product">Products</option>
@@ -136,44 +133,44 @@ export default function ReviewsPage() {
       </div>
 
       {error ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          <AlertCircle className="h-4 w-4 text-rose-400" />
+        <div className="flex items-center gap-3 rounded-xl border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-900">
+          <AlertCircle className="h-4 w-4 text-zinc-900 flex-shrink-0" />
           <span>{error}</span>
         </div>
       ) : null}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {isLoading ? (
-          <div className="col-span-2 py-12 text-center text-slate-400">
-            <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2" />
+          <div className="col-span-2 py-12 text-center text-zinc-500">
+            <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-zinc-700" />
             Loading reviews...
           </div>
         ) : filteredReviews.length > 0 ? (
           filteredReviews.map((r, i) => (
-            <div key={r.review_id || i} className="bg-[#1e293b]/80 backdrop-blur-xl p-5 rounded-2xl border border-slate-700/50 shadow-lg space-y-3">
+            <div key={r.review_id || i} className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1 text-amber-400">
+                <div className="flex items-center gap-1">
                   {Array.from({ length: 5 }).map((_, idx) => (
                     <Star
                       key={idx}
-                      className={`w-4 h-4 ${idx < (r.rating || 5) ? 'fill-amber-400 text-amber-400' : 'text-slate-600'}`}
+                      className={`w-4 h-4 ${idx < (r.rating || 5) ? 'fill-zinc-900 text-zinc-900' : 'text-zinc-200'}`}
                     />
                   ))}
-                  <span className="ml-2 text-xs font-semibold text-slate-300">{r.rating}/5</span>
+                  <span className="ml-2 text-xs font-semibold text-zinc-700">{r.rating}/5</span>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border border-indigo-500/20 bg-indigo-500/10 text-indigo-300">
+                <span className="px-2 py-0.5 rounded border border-zinc-200 bg-zinc-100 text-[10px] uppercase tracking-wider font-semibold text-zinc-800">
                   {r.targetType || 'product'}
                 </span>
               </div>
-              <p className="text-slate-200 text-sm italic">"{r.comment || 'No written comment.'}"</p>
-              <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-700/40">
+              <p className="text-zinc-800 text-sm leading-relaxed">"{r.comment || 'No written comment.'}"</p>
+              <div className="flex items-center justify-between text-xs text-zinc-500 pt-3 border-t border-zinc-100">
                 <span>By: {r.reviewerId || 'Buyer'}</span>
                 <span>Target: {r.targetId || 'N/A'}</span>
               </div>
             </div>
           ))
         ) : (
-          <div className="col-span-2 py-12 text-center text-slate-400 bg-[#1e293b]/80 rounded-2xl border border-slate-800">
+          <div className="col-span-2 py-12 text-center text-zinc-500 bg-white rounded-xl border border-zinc-200">
             No reviews found matching criteria.
           </div>
         )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { TrendingUp, Wrench, AlertCircle, Users, Clock, Star } from 'lucide-react';
+import { TrendingUp, Wrench, AlertCircle, Users } from 'lucide-react';
 import { Sparkline } from '../../../components/ui/Sparkline';
 
 interface AnalyticsData {
@@ -48,9 +48,9 @@ export default function ServiceAnalyticsPage() {
   ];
 
   const serviceStatusData = [
-    { name: 'Completed', value: analytics?.completedServices || 0, color: '#10b981' },
-    { name: 'Failed', value: analytics?.failedServices || 0, color: '#ef4444' },
-    { name: 'Active', value: analytics?.activeServices || 0, color: '#3b82f6' },
+    { name: 'Completed', value: analytics?.completedServices || 0 },
+    { name: 'Failed', value: analytics?.failedServices || 0 },
+    { name: 'Active', value: analytics?.activeServices || 0 },
   ];
 
   const executorPerformanceData = [
@@ -73,116 +73,116 @@ export default function ServiceAnalyticsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="inline-block w-8 h-8 border-4 border-slate-700 border-t-indigo-500 rounded-full animate-spin"></div>
+        <div className="inline-block w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full animate-spin"></div>
       </div>
     );
   }
 
-  const metricCard = (label: string, value: string | number, accent: string, icon: React.ReactNode) => (
-    <div className={`bg-gradient-to-br ${accent} border border-white/10 rounded-xl p-6`}>
+  const metricCard = (label: string, value: string | number, icon: React.ReactNode, sparklineValues: number[]) => (
+    <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium text-white/70">{label}</p>
-          <p className="text-3xl font-bold text-white mt-2">{value}</p>
+          <p className="text-xs uppercase tracking-wider font-semibold text-zinc-500">{label}</p>
+          <p className="text-2xl font-bold text-zinc-900 mt-1">{value}</p>
         </div>
-        <div className="text-white/35">{icon}</div>
+        <div className="text-zinc-300">{icon}</div>
       </div>
       <div className="mt-4 flex items-end justify-between gap-4">
-        <Sparkline values={label === 'Completed Services' ? kpiTrends.completed : label === 'Failed Services' ? kpiTrends.failed : label === 'Active Services' ? kpiTrends.active : label === 'Total Executors' ? kpiTrends.totalExecutors : label === 'Active Executors' ? kpiTrends.activeExecutors : kpiTrends.completionRate} color={label === 'Failed Services' ? '#f87171' : label === 'Active Services' ? '#60a5fa' : label === 'Completion Rate' ? '#818cf8' : '#34d399'} label={`${label} trend`} />
-        <span className="text-xs text-white/60">7-day trend</span>
+        <Sparkline values={sparklineValues} color="#18181b" label={`${label} trend`} />
+        <span className="text-[11px] text-zinc-400">7-day trend</span>
       </div>
     </div>
   );
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-slate-100">Service Analytics</h1>
-        <p className="text-slate-400">Monitor service execution metrics and executor performance</p>
+      <div className="space-y-1">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Service Analytics</h1>
+        <p className="text-xs sm:text-sm text-zinc-500">Monitor service execution metrics and executor performance</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {metricCard('Completed Services', analytics?.completedServices || 0, 'from-emerald-500/10 to-green-500/10', <Wrench className="w-12 h-12" />)}
-        {metricCard('Failed Services', analytics?.failedServices || 0, 'from-red-500/10 to-rose-500/10', <AlertCircle className="w-12 h-12" />)}
-        {metricCard('Active Services', analytics?.activeServices || 0, 'from-blue-500/10 to-cyan-500/10', <TrendingUp className="w-12 h-12" />)}
-        {metricCard('Total Executors', analytics?.totalExecutors || 0, 'from-purple-500/10 to-pink-500/10', <Users className="w-12 h-12" />)}
-        {metricCard('Active Executors', analytics?.activeExecutors || 0, 'from-yellow-500/10 to-orange-500/10', <Users className="w-12 h-12" />)}
-        {metricCard('Completion Rate', `${analytics?.completionRate || 0}%`, 'from-indigo-500/10 to-blue-500/10', <TrendingUp className="w-12 h-12" />)}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+        {metricCard('Completed Services', analytics?.completedServices || 0, <Wrench className="w-8 h-8" />, kpiTrends.completed)}
+        {metricCard('Failed Services', analytics?.failedServices || 0, <AlertCircle className="w-8 h-8" />, kpiTrends.failed)}
+        {metricCard('Active Services', analytics?.activeServices || 0, <TrendingUp className="w-8 h-8" />, kpiTrends.active)}
+        {metricCard('Total Executors', analytics?.totalExecutors || 0, <Users className="w-8 h-8" />, kpiTrends.totalExecutors)}
+        {metricCard('Active Executors', analytics?.activeExecutors || 0, <Users className="w-8 h-8" />, kpiTrends.activeExecutors)}
+        {metricCard('Completion Rate', `${analytics?.completionRate || 0}%`, <TrendingUp className="w-8 h-8" />, kpiTrends.completionRate)}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="text-lg font-semibold text-slate-100 mb-4">Weekly Service Trend</h3>
+        <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+          <h3 className="text-base font-bold text-zinc-900 mb-4">Weekly Service Trend</h3>
           <div className="space-y-3">
             {serviceTrendData.map((row) => (
               <div key={row.date} className="grid grid-cols-12 gap-3 items-center">
-                <div className="col-span-2 text-sm text-slate-400">{row.date}</div>
-                <div className="col-span-8 h-3 rounded-full bg-slate-700/50 overflow-hidden flex">
-                  <div className="bg-emerald-500/80" style={{ width: `${Math.min(100, row.completed)}%` }} />
-                  <div className="bg-red-500/80" style={{ width: `${Math.min(100, row.failed * 3)}%` }} />
+                <div className="col-span-2 text-xs text-zinc-500 font-medium">{row.date}</div>
+                <div className="col-span-8 h-2 rounded-full bg-zinc-100 overflow-hidden flex">
+                  <div className="bg-zinc-900" style={{ width: `${Math.min(100, row.completed)}%` }} />
+                  <div className="bg-zinc-400" style={{ width: `${Math.min(100, row.failed * 3)}%` }} />
                 </div>
-                <div className="col-span-2 text-xs text-slate-400 text-right">{row.completed} / {row.failed}</div>
+                <div className="col-span-2 text-xs text-zinc-500 text-right">{row.completed} / {row.failed}</div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="text-lg font-semibold text-slate-100 mb-4">Service Status Distribution</h3>
+        <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+          <h3 className="text-base font-bold text-zinc-900 mb-4">Service Status Distribution</h3>
           <div className="space-y-4">
             {serviceStatusData.map((entry) => (
               <div key={entry.name}>
-                <div className="flex items-center justify-between text-sm mb-2">
-                  <span className="text-slate-300">{entry.name}</span>
-                  <span className="text-slate-400">{entry.value}</span>
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="text-zinc-700 font-medium">{entry.name}</span>
+                  <span className="text-zinc-500">{entry.value}</span>
                 </div>
-                <div className="h-3 rounded-full bg-slate-700/50 overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, entry.value * 2)}%`, backgroundColor: entry.color }} />
+                <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-zinc-900" style={{ width: `${Math.min(100, entry.value * 2)}%` }} />
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6 lg:col-span-2">
-          <h3 className="text-lg font-semibold text-slate-100 mb-4">Zone Performance</h3>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm lg:col-span-2">
+          <h3 className="text-base font-bold text-zinc-900 mb-4">Zone Performance</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {executorPerformanceData.map((row) => (
-              <div key={row.zone} className="rounded-lg border border-slate-700/50 bg-slate-900/40 p-4">
-                <p className="text-slate-300 font-medium">{row.zone}</p>
-                <p className="mt-3 text-2xl font-bold text-slate-100">{row.completed}</p>
-                <p className="text-xs text-slate-400 mt-1">{row.active} active</p>
+              <div key={row.zone} className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+                <p className="text-zinc-500 text-xs font-semibold uppercase">{row.zone}</p>
+                <p className="mt-2 text-xl font-bold text-zinc-900">{row.completed}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">{row.active} active</p>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="font-semibold text-slate-100 mb-3">Average Metrics</h3>
-          <div className="space-y-2 text-sm">
-            <p className="text-slate-300">Avg Service Time: <strong>38 mins</strong></p>
-            <p className="text-slate-300">Avg Rating: <strong>4.7/5.0</strong></p>
-            <p className="text-slate-300">Jobs/Executor: <strong>14/day</strong></p>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm">
+          <h3 className="font-bold text-zinc-900 text-sm mb-3">Average Metrics</h3>
+          <div className="space-y-1.5 text-xs text-zinc-700">
+            <p>Avg Service Time: <strong className="text-zinc-900">38 mins</strong></p>
+            <p>Avg Rating: <strong className="text-zinc-900">4.7/5.0</strong></p>
+            <p>Jobs/Executor: <strong className="text-zinc-900">14/day</strong></p>
           </div>
         </div>
 
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="font-semibold text-slate-100 mb-3">Top Executors</h3>
-          <div className="space-y-2 text-sm">
-            <p className="text-slate-300">SRV-2026-0001 <strong className="text-green-400">95%</strong></p>
-            <p className="text-slate-300">SRV-2026-0003 <strong className="text-green-400">91%</strong></p>
-            <p className="text-slate-300">SRV-2026-0005 <strong className="text-green-400">88%</strong></p>
+        <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm">
+          <h3 className="font-bold text-zinc-900 text-sm mb-3">Top Executors</h3>
+          <div className="space-y-1.5 text-xs text-zinc-700">
+            <p>SRV-2026-0001 <strong className="text-zinc-900">95%</strong></p>
+            <p>SRV-2026-0003 <strong className="text-zinc-900">91%</strong></p>
+            <p>SRV-2026-0005 <strong className="text-zinc-900">88%</strong></p>
           </div>
         </div>
 
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-          <h3 className="font-semibold text-slate-100 mb-3">Alerts</h3>
-          <div className="space-y-2 text-sm">
-            <p className="text-yellow-300">• 2 executors below target</p>
-            <p className="text-red-300">• 4 unfinished services today</p>
-            <p className="text-blue-300">• Peak hours: 1-4 PM</p>
+        <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm">
+          <h3 className="font-bold text-zinc-900 text-sm mb-3">Alerts</h3>
+          <div className="space-y-1.5 text-xs text-zinc-600">
+            <p className="text-zinc-900">• 2 executors below target</p>
+            <p className="text-zinc-900">• 4 unfinished services today</p>
+            <p className="text-zinc-500">• Peak hours: 1-4 PM</p>
           </div>
         </div>
       </div>

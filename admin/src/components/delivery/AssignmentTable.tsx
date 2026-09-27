@@ -29,11 +29,11 @@ export function AssignmentTable<T>({
   className = '',
 }: AssignmentTableProps<T>) {
   return (
-    <section className={`rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-700/50 pb-4">
+    <section className={`rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs ${className}`}>
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
-          <h3 className="text-base font-semibold text-slate-100">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm text-slate-400">{subtitle}</p> : null}
+          <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
+          {subtitle ? <p className="mt-1 text-sm text-zinc-500">{subtitle}</p> : null}
         </div>
         {summary || null}
       </div>

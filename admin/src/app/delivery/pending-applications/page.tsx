@@ -6,7 +6,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Search, Filter, MapPin, Truck, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { Search, Filter, MapPin, Truck, Clock } from 'lucide-react';
 import Link from 'next/link';
 
 interface PendingApplication {
@@ -32,13 +32,6 @@ interface PendingApplication {
     previousDeliveryExperience?: string;
     experience?: string;
   };
-}
-
-interface ApplicationsData {
-  applications: PendingApplication[];
-  total: number;
-  page: number;
-  pages: number;
 }
 
 export default function PendingApplicationsPage() {
@@ -94,70 +87,67 @@ export default function PendingApplicationsPage() {
     return fullName.toLowerCase().includes(query) || phone.includes(searchQuery) || email.toLowerCase().includes(query);
   });
 
-  const statusBadgeStyles = {
-    pending: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
-    approved: 'bg-green-500/20 text-green-300 border-green-500/30',
-    rejected: 'bg-red-500/20 text-red-300 border-red-500/30',
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-slate-100">Pending Applications</h1>
-        <p className="text-slate-400">Review and manage delivery agent applications</p>
+      <div>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Pending Applications</h1>
+        <p className="mt-1 text-xs sm:text-sm text-zinc-500">Review and manage delivery agent applications</p>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Total Applications</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{totalCount}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Total Applications</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{totalCount}</p>
             </div>
-            <Clock className="w-10 h-10 text-yellow-500/30" />
+            <Clock className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Under Review</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{totalCount}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Under Review</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{totalCount}</p>
             </div>
-            <Clock className="w-10 h-10 text-blue-500/30" />
+            <Clock className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Page</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{currentPage}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Current Page</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{currentPage}</p>
             </div>
-            <Filter className="w-10 h-10 text-indigo-500/30" />
+            <Filter className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Items/Page</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{itemsPerPage}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Items/Page</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{itemsPerPage}</p>
             </div>
-            <Filter className="w-10 h-10 text-purple-500/30" />
+            <Filter className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
       </div>
 
       {/* Search and Filters */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="md:col-span-1">
-          <input
-            type="text"
-            placeholder="Search by name, email, phone..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
-          />
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="sm:col-span-2 md:col-span-1">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              placeholder="Search name, email, phone..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 shadow-sm"
+            />
+          </div>
         </div>
         <div>
           <select
@@ -166,7 +156,7 @@ export default function PendingApplicationsPage() {
               setFilterCity(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+            className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 shadow-sm"
           >
             <option value="">All Cities</option>
             <option value="Mumbai">Mumbai</option>
@@ -182,7 +172,7 @@ export default function PendingApplicationsPage() {
               setFilterVehicle(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+            className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 shadow-sm"
           >
             <option value="">All Vehicles</option>
             <option value="motorcycle">Motorcycle</option>
@@ -195,7 +185,7 @@ export default function PendingApplicationsPage() {
         <div>
           <button
             onClick={fetchApplications}
-            className="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors"
+            className="w-full px-4 py-2 bg-zinc-900 hover:bg-black text-white text-xs sm:text-sm rounded-lg font-medium transition-colors shadow-sm cursor-pointer"
           >
             Refresh
           </button>
@@ -206,120 +196,122 @@ export default function PendingApplicationsPage() {
       <div className="space-y-4">
         {loading ? (
           <div className="text-center py-12">
-            <div className="inline-block w-8 h-8 border-4 border-slate-700 border-t-indigo-500 rounded-full animate-spin"></div>
+            <div className="inline-block w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full animate-spin"></div>
           </div>
         ) : filteredApplications.length === 0 ? (
-          <div className="text-center py-12 bg-slate-800/30 rounded-lg border border-slate-700/50">
-            <p className="text-slate-400">No applications found</p>
+          <div className="text-center py-12 bg-white rounded-xl border border-zinc-200 shadow-sm">
+            <p className="text-zinc-500 text-sm">No applications found</p>
           </div>
         ) : (
           <>
             {/* Desktop View - Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-700/50">
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Applicant</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Contact</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Location</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Vehicle</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Experience</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-300 uppercase tracking-wider">Applied</th>
-                    <th className="px-1 py-3 text-right text-xs font-semibold text-slate-300 uppercase tracking-wider">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredApplications.map((app) => (
-                    <tr key={app.delivery_id || app.applicationId} className="border-b border-slate-700/30 hover:bg-slate-800/20 transition-colors">
-                      <td className="px-6 py-4">
-                        <div>
-                          <p className="font-semibold text-slate-100">{app.delivery_full_name || app.fullName}</p>
-                          <p className="text-xs text-slate-400 mt-1">{app.delivery_id || app.applicationId}</p>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm space-y-1">
-                          <p className="text-slate-300">{app.delivery_phone_number || app.phone}</p>
-                          <p className="text-slate-400 text-xs">{app.delivery_email || app.email}</p>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2 text-slate-300">
-                          <MapPin className="w-4 h-4 text-slate-500" />
-                          <span>{app.city}, {app.state}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <Truck className="w-4 h-4 text-blue-400" />
-                          <span className="capitalize text-slate-300">{getVehicleType(app)}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-slate-300">{getExperience(app)}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-xs text-slate-400">
-                          {new Date(app.submittedAt).toLocaleDateString()}
-                        </span>
-                      </td>
-                      <td className="px-1 py-4 flex justify-end">
-                        <Link
-                          href={`/delivery/pending-applications/${app.delivery_id || app.applicationId}`}
-                          className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg transition-colors"
-                        >
-                          Review
-                        </Link>
-                      </td>
+            <div className="hidden md:block overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs sm:text-sm text-left">
+                  <thead>
+                    <tr className="border-b border-zinc-200 bg-zinc-50/75 text-[11px] sm:text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                      <th className="px-6 py-3.5">Applicant</th>
+                      <th className="px-6 py-3.5">Contact</th>
+                      <th className="px-6 py-3.5">Location</th>
+                      <th className="px-6 py-3.5">Vehicle</th>
+                      <th className="px-6 py-3.5">Experience</th>
+                      <th className="px-6 py-3.5">Applied</th>
+                      <th className="px-6 py-3.5 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200">
+                    {filteredApplications.map((app) => (
+                      <tr key={app.delivery_id || app.applicationId} className="hover:bg-zinc-50/80 transition-colors">
+                        <td className="px-6 py-4">
+                          <div>
+                            <p className="font-semibold text-zinc-900">{app.delivery_full_name || app.fullName}</p>
+                            <p className="text-xs text-zinc-400 mt-0.5">{app.delivery_id || app.applicationId}</p>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-xs sm:text-sm space-y-0.5">
+                            <p className="text-zinc-800">{app.delivery_phone_number || app.phone}</p>
+                            <p className="text-zinc-500 text-xs">{app.delivery_email || app.email}</p>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-1.5 text-zinc-700">
+                            <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                            <span>{app.city}, {app.state}</span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-1.5 text-zinc-700">
+                            <Truck className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                            <span className="capitalize">{getVehicleType(app)}</span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-zinc-700">{getExperience(app) || 'None'}</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-xs text-zinc-500 whitespace-nowrap">
+                            {new Date(app.submittedAt).toLocaleDateString()}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <Link
+                            href={`/delivery/pending-applications/${app.delivery_id || app.applicationId}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-black text-white text-xs rounded-lg font-medium transition-colors shadow-sm"
+                          >
+                            Review
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {/* Mobile View - Cards */}
-            <div className="md:hidden space-y-4">
+            <div className="md:hidden space-y-3">
               {filteredApplications.map((app) => (
                 <div
                   key={app.delivery_id || app.applicationId}
-                  className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 space-y-3"
+                  className="bg-white border border-zinc-200 rounded-xl p-4 space-y-3 shadow-sm"
                 >
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className="font-semibold text-slate-100">{app.delivery_full_name || app.fullName}</h3>
-                      <p className="text-xs text-slate-400 mt-1">{app.delivery_id || app.applicationId}</p>
+                      <h3 className="font-semibold text-zinc-900 text-sm">{app.delivery_full_name || app.fullName}</h3>
+                      <p className="text-xs text-zinc-400 mt-0.5">{app.delivery_id || app.applicationId}</p>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${statusBadgeStyles.pending}`}>
+                    <span className="px-2 py-0.5 rounded border border-zinc-200 bg-zinc-100 text-[10px] font-semibold uppercase tracking-wider text-zinc-800">
                       Pending
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <p className="text-slate-400">Phone</p>
-                      <p className="text-slate-200 font-medium">{app.delivery_phone_number || app.phone}</p>
+                      <p className="text-zinc-400">Phone</p>
+                      <p className="text-zinc-800 font-medium">{app.delivery_phone_number || app.phone}</p>
                     </div>
                     <div>
-                      <p className="text-slate-400">Email</p>
-                      <p className="text-slate-200 font-medium text-xs truncate">{app.delivery_email || app.email}</p>
+                      <p className="text-zinc-400">Email</p>
+                      <p className="text-zinc-800 font-medium truncate">{app.delivery_email || app.email}</p>
                     </div>
                     <div>
-                      <p className="text-slate-400">Location</p>
-                      <p className="text-slate-200 font-medium">{app.city}, {app.state}</p>
+                      <p className="text-zinc-400">Location</p>
+                      <p className="text-zinc-800 font-medium">{app.city}, {app.state}</p>
                     </div>
                     <div>
-                      <p className="text-slate-400">Vehicle</p>
-                      <p className="text-slate-200 font-medium capitalize">{getVehicleType(app)}</p>
+                      <p className="text-zinc-400">Vehicle</p>
+                      <p className="text-zinc-800 font-medium capitalize">{getVehicleType(app)}</p>
                     </div>
-                    <div>
-                      <p className="text-slate-400">Experience</p>
-                      <p className="text-slate-200 font-medium">{getExperience(app)}</p>
+                    <div className="col-span-2">
+                      <p className="text-zinc-400">Experience</p>
+                      <p className="text-zinc-800 font-medium">{getExperience(app) || 'None'}</p>
                     </div>
                   </div>
 
                   <Link
                     href={`/delivery/pending-applications/${app.delivery_id || app.applicationId}`}
-                    className="block w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-center rounded-lg font-medium transition-colors"
+                    className="block w-full py-2 bg-zinc-900 hover:bg-black text-white text-center rounded-lg text-xs font-medium transition-colors shadow-sm"
                   >
                     Review Application
                   </Link>
@@ -332,11 +324,11 @@ export default function PendingApplicationsPage() {
 
       {/* Pagination */}
       {!loading && Math.ceil(totalCount / itemsPerPage) > 1 && (
-        <div className="flex justify-center items-center gap-2 mt-8">
+        <div className="flex justify-center items-center gap-2 mt-6">
           <button
             onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="px-4 py-2 bg-slate-800/50 hover:bg-slate-800 text-slate-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="px-3 py-1.5 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 text-xs sm:text-sm rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
           >
             Previous
           </button>
@@ -347,10 +339,10 @@ export default function PendingApplicationsPage() {
                 <button
                   key={page}
                   onClick={() => setCurrentPage(page)}
-                  className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
                     currentPage === page
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'
+                      ? 'bg-zinc-900 text-white font-semibold'
+                      : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100'
                   }`}
                 >
                   {page}
@@ -360,7 +352,7 @@ export default function PendingApplicationsPage() {
           <button
             onClick={() => setCurrentPage(p => Math.min(Math.ceil(totalCount / itemsPerPage), p + 1))}
             disabled={currentPage === Math.ceil(totalCount / itemsPerPage)}
-            className="px-4 py-2 bg-slate-800/50 hover:bg-slate-800 text-slate-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="px-3 py-1.5 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 text-xs sm:text-sm rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
           >
             Next
           </button>

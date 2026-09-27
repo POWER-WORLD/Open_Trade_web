@@ -198,9 +198,9 @@ interface PasswordFormState {
   confirmPassword: string;
 }
 
-const listClass = 'w-full rounded-xl border border-slate-700/60 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40';
-const panelClass = 'rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 shadow-lg shadow-slate-950/20';
-const labelClass = 'text-xs font-semibold uppercase tracking-[0.22em] text-slate-500';
+const listClass = 'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900';
+const panelClass = 'rounded-xl border border-zinc-200 bg-white p-5 shadow-sm';
+const labelClass = 'text-xs font-semibold uppercase tracking-wider text-zinc-500';
 
 function splitList(value: string) {
   return value
@@ -359,7 +359,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
         description: entry.details?.reason ? String(entry.details.reason) : entry.details?.status ? `Status: ${String(entry.details.status)}` : `Admin: ${entry.adminId || 'system'}`,
         timestamp: entry.createdAt,
         status: String(entry.details?.status || entry.details?.newStatus || detail?.status || 'active'),
-        meta: entry.details?.assignmentId ? <span className="text-xs text-slate-400">Assignment {String(entry.details.assignmentId)}</span> : null,
+        meta: entry.details?.assignmentId ? <span className="text-xs text-zinc-500">Assignment {String(entry.details.assignmentId)}</span> : null,
       })),
       ...statusLogs.map((entry, index) => ({
         id: `status-${index}-${entry.createdAt || entry.action}`,
@@ -390,7 +390,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
       status: assignment.status,
       tone: assignment.status === 'delivered' ? 'emerald' : assignment.status === 'failed' ? 'rose' : assignment.status === 'delayed' ? 'amber' : 'blue',
       meta: (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
           <span>{assignment.deliveryZone || 'No zone'}</span>
           <span>Priority: {assignment.priority || 'normal'}</span>
           {assignment.isCOD ? <span>COD {formatCurrency(assignment.codAmount || 0)}</span> : <span>Non-COD</span>}
@@ -407,7 +407,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
       status: assignment.status,
       tone: assignment.status === 'delivered' ? 'emerald' : assignment.status === 'failed' ? 'rose' : assignment.status === 'cancelled' ? 'slate' : 'blue',
       meta: (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
           <span>Assigned {formatRelativeTime(assignment.assignedAt || assignment.createdAt)}</span>
           {assignment.failedAt ? <span>Failed {formatDateTime(assignment.failedAt)}</span> : null}
           {assignment.cancelledAt ? <span>Cancelled {formatDateTime(assignment.cancelledAt)}</span> : null}
@@ -424,7 +424,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
       status: settlement.status,
       tone: settlement.status === 'settled' ? 'emerald' : settlement.status === 'flagged' ? 'rose' : 'amber',
       meta: (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
           <span>{formatCurrency(settlement.amount || 0)}</span>
           <span>{formatRelativeTime(settlement.processedAt || settlement.createdAt)}</span>
         </div>
@@ -725,16 +725,16 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-indigo-500" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
       </div>
     );
   }
 
   if (!detail) {
     return (
-      <div className="space-y-4 py-8 text-center">
-        <p className="text-slate-400">Delivery agent not found.</p>
-        <Link href="/delivery/approved-agents" className="inline-flex items-center gap-2 rounded-lg border border-slate-700/50 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800/50">
+      <div className="space-y-4 py-8 text-center bg-white rounded-xl border border-zinc-200 shadow-sm">
+        <p className="text-zinc-500 text-sm">Delivery agent not found.</p>
+        <Link href="/delivery/approved-agents" className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-4 py-2 text-xs sm:text-sm font-medium text-zinc-900 hover:bg-zinc-100">
           <ArrowLeft className="h-4 w-4" />
           Back to approved agents
         </Link>
@@ -746,14 +746,14 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
     <ToastProvider>
       <div className="space-y-6 pb-10">
         <div className="flex items-center justify-between gap-3">
-          <Link href="/delivery/approved-agents" className="inline-flex items-center gap-2 rounded-lg border border-slate-700/50 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800/50">
+          <Link href="/delivery/approved-agents" className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-zinc-700 hover:bg-zinc-100 shadow-sm">
             <ArrowLeft className="h-4 w-4" />
             Back
           </Link>
           <button
             type="button"
             onClick={() => void loadData()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700/50 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800/50"
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-zinc-700 hover:bg-zinc-100 shadow-sm cursor-pointer"
           >
             <RefreshCw className="h-4 w-4" />
             Refresh
@@ -772,16 +772,16 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
           metrics={headerMetrics}
           actions={
             <>
-              <button type="button" onClick={() => void handleForceLogout()} className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-100 hover:bg-amber-500/20">
-                <Unlock className="h-4 w-4" />
+              <button type="button" onClick={() => void handleForceLogout()} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-200 cursor-pointer">
+                <Unlock className="h-3.5 w-3.5" />
                 Force logout
               </button>
-              <button type="button" onClick={() => document.getElementById('profile-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="inline-flex items-center gap-2 rounded-xl border border-slate-700/60 bg-slate-900/50 px-4 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-800/80">
-                <Edit3 className="h-4 w-4" />
+              <button type="button" onClick={() => document.getElementById('profile-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black cursor-pointer shadow-sm">
+                <Edit3 className="h-3.5 w-3.5" />
                 Edit profile
               </button>
-              <button type="button" onClick={() => void handleDelete()} className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-500/20">
-                <Trash2 className="h-4 w-4" />
+              <button type="button" onClick={() => void handleDelete()} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer">
+                <Trash2 className="h-3.5 w-3.5" />
                 Delete
               </button>
             </>
@@ -799,8 +799,8 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
             <section className={panelClass}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-100">Operational details</h2>
-                  <p className="mt-1 text-sm text-slate-400">Core profile data and the current operating posture for this delivery agent.</p>
+                  <h2 className="text-lg font-semibold text-zinc-900">Operational details</h2>
+                  <p className="mt-1 text-sm text-zinc-500">Core profile data and the current operating posture for this delivery agent.</p>
                 </div>
                 <WorkforceStatusBadge status={detail.status} online={Boolean(detail.online)} />
               </div>
@@ -808,23 +808,23 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 <div>
                   <p className={labelClass}>Account activated</p>
-                  <p className="mt-2 text-sm text-slate-100">{formatDateTime(detail.accountActivatedAt)}</p>
-                  <p className="mt-1 text-xs text-slate-500">{formatRelativeTime(detail.accountActivatedAt)}</p>
+                  <p className="mt-2 text-sm text-zinc-900">{formatDateTime(detail.accountActivatedAt)}</p>
+                  <p className="mt-1 text-xs text-zinc-400">{formatRelativeTime(detail.accountActivatedAt)}</p>
                 </div>
                 <div>
                   <p className={labelClass}>Last login</p>
-                  <p className="mt-2 text-sm text-slate-100">{formatDateTime(detail.lastLoginAt)}</p>
-                  <p className="mt-1 text-xs text-slate-500">{formatRelativeTime(detail.lastLoginAt)}</p>
+                  <p className="mt-2 text-sm text-zinc-900">{formatDateTime(detail.lastLoginAt)}</p>
+                  <p className="mt-1 text-xs text-zinc-400">{formatRelativeTime(detail.lastLoginAt)}</p>
                 </div>
                 <div>
                   <p className={labelClass}>Last logout</p>
-                  <p className="mt-2 text-sm text-slate-100">{formatDateTime(detail.lastLogoutAt)}</p>
-                  <p className="mt-1 text-xs text-slate-500">{formatRelativeTime(detail.lastLogoutAt)}</p>
+                  <p className="mt-2 text-sm text-zinc-900">{formatDateTime(detail.lastLogoutAt)}</p>
+                  <p className="mt-1 text-xs text-zinc-400">{formatRelativeTime(detail.lastLogoutAt)}</p>
                 </div>
                 <div>
                   <p className={labelClass}>Current workload</p>
-                  <p className="mt-2 text-sm text-slate-100">{detail.currentWorkload ?? 0} active items</p>
-                  <p className="mt-1 text-xs text-slate-500">{detail.operationalStatus || 'No operational status set'}</p>
+                  <p className="mt-2 text-sm text-zinc-900">{detail.currentWorkload ?? 0} active items</p>
+                  <p className="mt-1 text-xs text-zinc-400">{detail.operationalStatus || 'No operational status set'}</p>
                 </div>
               </div>
 
@@ -833,16 +833,16 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
                   <p className={labelClass}>Assigned regions</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {detail.assignedRegions.length > 0 ? detail.assignedRegions.map((region) => (
-                      <span key={region} className="inline-flex items-center rounded-full border border-slate-700/50 bg-slate-900/50 px-3 py-1 text-xs font-semibold text-slate-200">
+                      <span key={region} className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-semibold text-zinc-700">
                         {region}
                       </span>
-                    )) : <span className="text-sm text-slate-500">No regions mapped</span>}
+                    )) : <span className="text-sm text-zinc-400">No regions mapped</span>}
                   </div>
                 </div>
                 <div>
                   <p className={labelClass}>Status notes</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-300">{detail.statusReason || detail.statusNotes || 'No status notes available.'}</p>
-                  {detail.deletedAt ? <p className="mt-2 text-xs text-rose-300">Deleted {formatDateTime(detail.deletedAt)} by {detail.deletedBy || 'admin'}</p> : null}
+                  <p className="mt-2 text-sm leading-6 text-zinc-600">{detail.statusReason || detail.statusNotes || 'No status notes available.'}</p>
+                  {detail.deletedAt ? <p className="mt-2 text-xs text-zinc-500">Deleted {formatDateTime(detail.deletedAt)} by {detail.deletedBy || 'admin'}</p> : null}
                 </div>
               </div>
             </section>
@@ -851,28 +851,28 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
               title="Active deliveries"
               subtitle="Assignments currently in progress or awaiting action."
               items={activeDeliveryItems}
-              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No active deliveries found for this agent.</div>}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-sm text-zinc-500">No active deliveries found for this agent.</div>}
             />
 
             <WorkforceAssignmentPanel
               title="Assignment history"
               subtitle="Recent delivery work items tied to this agent."
               items={assignmentHistoryItems}
-              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No assignment history found.</div>}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-sm text-zinc-500">No assignment history found.</div>}
             />
 
             <WorkforceAssignmentPanel
               title="COD settlements"
               subtitle="Recent settlement batches and collection status."
               items={codSettlementItems}
-              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No COD settlement batches found.</div>}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-sm text-zinc-500">No COD settlement batches found.</div>}
             />
 
             <WorkforceActivityTimeline
               title="Activity timeline"
               subtitle="Merged operational events, status changes, and notifications."
               events={timelineEvents}
-              emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No activity available yet.</div>}
+              emptyState={<div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-sm text-zinc-500">No activity available yet.</div>}
             />
 
             <WorkforceSecurityPanel
@@ -906,10 +906,10 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
             <section id="profile-editor" className={panelClass}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-100">Profile editor</h3>
-                  <p className="mt-1 text-sm text-slate-400">Adjust core identity and operational coverage for the agent.</p>
+                  <h3 className="text-lg font-semibold text-zinc-900">Profile editor</h3>
+                  <p className="mt-1 text-sm text-zinc-500">Adjust core identity and operational coverage for the agent.</p>
                 </div>
-                <UserCog className="h-5 w-5 text-slate-500" />
+                <UserCog className="h-5 w-5 text-zinc-400" />
               </div>
 
               <div className="mt-4 space-y-3">
@@ -959,7 +959,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
                 </div>
               </div>
 
-              <button type="button" disabled={saving === 'profile'} onClick={() => void handleProfileSave()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="button" disabled={saving === 'profile'} onClick={() => void handleProfileSave()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer shadow-sm">
                 <Edit3 className="h-4 w-4" />
                 {saving === 'profile' ? 'Saving profile...' : 'Save profile'}
               </button>
@@ -968,10 +968,10 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
             <section className={panelClass}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-100">Status management</h3>
-                  <p className="mt-1 text-sm text-slate-400">Update operational state and the reason trail.</p>
+                  <h3 className="text-lg font-semibold text-zinc-900">Status management</h3>
+                  <p className="mt-1 text-sm text-zinc-500">Update operational state and the reason trail.</p>
                 </div>
-                <Clock3 className="h-5 w-5 text-slate-500" />
+                <Clock3 className="h-5 w-5 text-zinc-400" />
               </div>
 
               <div className="mt-4 space-y-3">
@@ -995,7 +995,7 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
                 </div>
               </div>
 
-              <button type="button" disabled={saving === 'status'} onClick={() => void handleStatusApply()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="button" disabled={saving === 'status'} onClick={() => void handleStatusApply()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer shadow-sm">
                 <ShieldCheck className="h-4 w-4" />
                 {saving === 'status' ? 'Updating status...' : 'Apply status'}
               </button>
@@ -1004,10 +1004,10 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
             <section className={panelClass}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-100">Security actions</h3>
-                  <p className="mt-1 text-sm text-slate-400">Reset credentials or terminate the current session.</p>
+                  <h3 className="text-lg font-semibold text-zinc-900">Security actions</h3>
+                  <p className="mt-1 text-sm text-zinc-500">Reset credentials or terminate the current session.</p>
                 </div>
-                <Shield className="h-5 w-5 text-slate-500" />
+                <Shield className="h-5 w-5 text-zinc-400" />
               </div>
 
               <div className="mt-4 space-y-3">
@@ -1022,11 +1022,11 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button type="button" disabled={saving === 'password'} onClick={() => void handleResetPassword()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" disabled={saving === 'password'} onClick={() => void handleResetPassword()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer shadow-sm">
                   <Unlock className="h-4 w-4" />
                   {saving === 'password' ? 'Resetting...' : 'Reset password'}
                 </button>
-                <button type="button" disabled={saving === 'logout'} onClick={() => void handleForceLogout()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-100 transition-colors hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" disabled={saving === 'logout'} onClick={() => void handleForceLogout()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer">
                   <ShieldCheck className="h-4 w-4" />
                   {saving === 'logout' ? 'Logging out...' : 'Force logout'}
                 </button>
@@ -1036,10 +1036,10 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
             <section className={panelClass}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-100">Create assignment</h3>
-                  <p className="mt-1 text-sm text-slate-400">Dispatch a new delivery order directly to this agent.</p>
+                  <h3 className="text-lg font-semibold text-zinc-900">Create assignment</h3>
+                  <p className="mt-1 text-sm text-zinc-500">Dispatch a new delivery order directly to this agent.</p>
                 </div>
-                <Package className="h-5 w-5 text-slate-500" />
+                <Package className="h-5 w-5 text-zinc-400" />
               </div>
 
               <div className="mt-4 space-y-3">
@@ -1091,13 +1091,13 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
                   <label className={labelClass}>Workload notes</label>
                   <textarea value={assignmentForm.workloadNotes} onChange={(event) => setAssignmentForm((current) => ({ ...current, workloadNotes: event.target.value }))} className={`${listClass} min-h-20`} />
                 </div>
-                <label className="flex items-center gap-2 rounded-xl border border-slate-700/60 bg-slate-900/50 px-3 py-2 text-sm text-slate-200">
-                  <input type="checkbox" checked={assignmentForm.isCOD} onChange={(event) => setAssignmentForm((current) => ({ ...current, isCOD: event.target.checked }))} className="h-4 w-4 rounded border-slate-600 bg-slate-800 text-indigo-500" />
+                <label className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-800">
+                  <input type="checkbox" checked={assignmentForm.isCOD} onChange={(event) => setAssignmentForm((current) => ({ ...current, isCOD: event.target.checked }))} className="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900" />
                   Cash on delivery
                 </label>
               </div>
 
-              <button type="button" disabled={saving === 'assignment'} onClick={() => void handleCreateAssignment()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="button" disabled={saving === 'assignment'} onClick={() => void handleCreateAssignment()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer shadow-sm">
                 <Package className="h-4 w-4" />
                 {saving === 'assignment' ? 'Creating...' : 'Create assignment'}
               </button>
@@ -1106,24 +1106,24 @@ export default function ManageDeliveryAgentPage({ params }: { params: Promise<{ 
             <section className={panelClass}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-100">Quick checks</h3>
-                  <p className="mt-1 text-sm text-slate-400">Fast signals for daily operations.</p>
+                  <h3 className="text-lg font-semibold text-zinc-900">Quick checks</h3>
+                  <p className="mt-1 text-sm text-zinc-500">Fast signals for daily operations.</p>
                 </div>
-                <MapPin className="h-5 w-5 text-slate-500" />
+                <MapPin className="h-5 w-5 text-zinc-400" />
               </div>
 
-              <div className="mt-4 space-y-3 text-sm text-slate-300">
-                <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Current state</p>
-                  <p className="mt-1 font-medium text-slate-100">{detail.status}</p>
+              <div className="mt-4 space-y-3 text-sm text-zinc-600">
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3">
+                  <p className="text-xs uppercase tracking-wide text-zinc-400">Current state</p>
+                  <p className="mt-1 font-medium text-zinc-900">{detail.status}</p>
                 </div>
-                <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Last observed</p>
-                  <p className="mt-1 font-medium text-slate-100">{detail.lastLoginAt ? formatDateTime(detail.lastLoginAt) : 'No login recorded'}</p>
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3">
+                  <p className="text-xs uppercase tracking-wide text-zinc-400">Last observed</p>
+                  <p className="mt-1 font-medium text-zinc-900">{detail.lastLoginAt ? formatDateTime(detail.lastLoginAt) : 'No login recorded'}</p>
                 </div>
-                <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                  <p className="text-xs uppercase tracking-wide text-slate-500">COD profile</p>
-                  <p className="mt-1 font-medium text-slate-100">{codSummary ? `${formatCurrency(codSummary.totalCollected)} collected` : 'Summary unavailable'}</p>
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-3">
+                  <p className="text-xs uppercase tracking-wide text-zinc-400">COD profile</p>
+                  <p className="mt-1 font-medium text-zinc-900">{codSummary ? `${formatCurrency(codSummary.totalCollected)} collected` : 'Summary unavailable'}</p>
                 </div>
               </div>
             </section>

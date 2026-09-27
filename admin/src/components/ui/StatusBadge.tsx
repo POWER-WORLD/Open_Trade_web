@@ -43,7 +43,7 @@ export function createStatusBadge({ tones, fallbackTone, uppercase = false, size
         aria-label={`Status: ${label.toLowerCase()}`}
         className={`inline-flex items-center gap-2 rounded-full border font-semibold ${sizeClasses} ${tone.bg} ${tone.text} ${tone.border} ${className}`}
       >
-        <span className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-300 ring-1 ring-emerald-400' : 'bg-transparent'}`} aria-hidden />
+        <span className={`h-2 w-2 rounded-full ${online ? 'bg-zinc-900 ring-1 ring-zinc-400' : 'bg-transparent'}`} aria-hidden />
         <span>{label}</span>
       </span>
     );

@@ -258,17 +258,17 @@ export default function SuspendedAgentsPage() {
       accessor: (agent) => agent.fullName,
       render: (agent) => (
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-slate-700 bg-slate-900/70">
+          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-zinc-100">
             {agent.profileImage ? (
               <img src={agent.profileImage} alt={agent.fullName} className="h-full w-full object-cover" />
             ) : (
-              <span className="text-sm font-semibold text-slate-200">{agentInitials(agent)}</span>
+              <span className="text-xs font-semibold text-zinc-700">{agentInitials(agent)}</span>
             )}
           </div>
           <div>
-            <p className="font-semibold text-slate-100">{agent.fullName}</p>
-            <p className="text-xs text-slate-400">{agent.employeeId}</p>
-            <p className="text-xs text-slate-500">{agent.city}, {agent.state}</p>
+            <p className="font-semibold text-zinc-900">{agent.fullName}</p>
+            <p className="text-xs text-zinc-500">{agent.employeeId}</p>
+            <p className="text-xs text-zinc-400">{agent.city}, {agent.state}</p>
           </div>
         </div>
       ),
@@ -285,8 +285,8 @@ export default function SuspendedAgentsPage() {
       label: 'Reason',
       render: (agent) => (
         <div className="space-y-1 text-sm">
-          <p className="text-slate-200">{agent.statusReason || 'Not recorded'}</p>
-          <p className="text-xs text-slate-500">{agent.statusNotes || 'No internal note recorded'}</p>
+          <p className="text-zinc-800">{agent.statusReason || 'Not recorded'}</p>
+          <p className="text-xs text-zinc-400">{agent.statusNotes || 'No internal note recorded'}</p>
         </div>
       ),
     },
@@ -297,9 +297,9 @@ export default function SuspendedAgentsPage() {
       accessor: (agent) => agent.deliveryCompletionRate,
       render: (agent) => (
         <div className="space-y-1 text-sm">
-          <p className="text-slate-200">{agent.deliveryCompletionRate.toFixed(1)}% completion</p>
-          <p className="text-xs text-slate-500">⭐ {agent.customerRating.toFixed(1)} • {agent.completedDeliveries} completed</p>
-          <p className="text-xs text-slate-500">₹{formatCurrency(agent.totalCODCollected)}</p>
+          <p className="text-zinc-800">{agent.deliveryCompletionRate.toFixed(1)}% completion</p>
+          <p className="text-xs text-zinc-400">★ {agent.customerRating.toFixed(1)} • {agent.completedDeliveries} completed</p>
+          <p className="text-xs text-zinc-400">₹{formatCurrency(agent.totalCODCollected)}</p>
         </div>
       ),
     },
@@ -309,12 +309,12 @@ export default function SuspendedAgentsPage() {
       render: (agent) => (
         <div className="flex flex-wrap gap-1.5">
           {agent.assignedRegions.slice(0, 2).map((region) => (
-            <span key={region} className="rounded-full border border-slate-700/60 bg-slate-900/50 px-2 py-1 text-[11px] text-slate-300">
+            <span key={region} className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
               {region}
             </span>
           ))}
           {agent.assignedRegions.length > 2 ? (
-            <span className="rounded-full border border-slate-700/60 bg-slate-900/50 px-2 py-1 text-[11px] text-slate-400">
+            <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
               +{agent.assignedRegions.length - 2}
             </span>
           ) : null}
@@ -324,7 +324,7 @@ export default function SuspendedAgentsPage() {
   ];
 
   const emptyState = (
-    <div className="rounded-2xl border border-dashed border-slate-700/60 bg-slate-800/30 px-6 py-12 text-center text-slate-400">
+    <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-12 text-center text-zinc-500">
       No agents matched the current suspension filter.
     </div>
   );
@@ -335,14 +335,14 @@ export default function SuspendedAgentsPage() {
     <div className="space-y-6">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-rose-200">
+          <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-800">
             <ShieldAlert className="h-3.5 w-3.5" />
             Delivery Agent Control Center
           </div>
         </div>
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold text-slate-100">Suspended Agents</h1>
-          <p className="max-w-3xl text-slate-400">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900">Suspended Agents</h1>
+          <p className="max-w-3xl text-sm text-zinc-500">
             Manage blocked, suspended, restricted, and inactive delivery agents with a status timeline, internal notes, and direct recovery actions.
           </p>
         </div>
@@ -379,30 +379,30 @@ export default function SuspendedAgentsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-700/50 bg-slate-800/50 p-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.9fr)]">
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm lg:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.9fr)]">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3 md:col-span-1">
-            <Search className="h-4 w-4 text-slate-500" />
+          <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm md:col-span-1">
+            <Search className="h-4 w-4 text-zinc-400" />
             <input
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Search by name, employee ID, phone, email"
-              className="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+              placeholder="Search name, ID, phone, email"
+              className="w-full bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
             />
           </label>
 
-          <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3">
-            <Filter className="h-4 w-4 text-slate-500" />
+          <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
+            <Filter className="h-4 w-4 text-zinc-400" />
             <select
               value={filterStatus}
               onChange={(event) => {
                 setFilterStatus(event.target.value as StatusTarget | '');
                 setCurrentPage(1);
               }}
-              className="w-full bg-transparent text-sm text-slate-100 focus:outline-none"
+              className="w-full bg-transparent text-sm text-zinc-900 focus:outline-none cursor-pointer"
             >
               <option value="">All statuses</option>
               {STATUS_OPTIONS.map((option) => (
@@ -411,15 +411,15 @@ export default function SuspendedAgentsPage() {
             </select>
           </label>
 
-          <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3">
-            <MapPin className="h-4 w-4 text-slate-500" />
+          <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
+            <MapPin className="h-4 w-4 text-zinc-400" />
             <select
               value={filterRegion}
               onChange={(event) => {
                 setFilterRegion(event.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-transparent text-sm text-slate-100 focus:outline-none"
+              className="w-full bg-transparent text-sm text-zinc-900 focus:outline-none cursor-pointer"
             >
               <option value="">All regions</option>
               {regionOptions.map((region) => (
@@ -433,7 +433,7 @@ export default function SuspendedAgentsPage() {
           <button
             type="button"
             onClick={() => void loadAgents()}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3 text-sm font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-900/70"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 shadow-sm cursor-pointer"
           >
             Refresh
           </button>
@@ -443,8 +443,8 @@ export default function SuspendedAgentsPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(360px,1fr)]">
         <div className="space-y-4">
           {loading ? (
-            <div className="flex items-center justify-center rounded-2xl border border-slate-700/50 bg-slate-800/50 py-16">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-700 border-t-indigo-500" />
+            <div className="flex items-center justify-center rounded-2xl border border-zinc-200 bg-white py-16 shadow-sm">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
             </div>
           ) : (
             <AssignmentTable
@@ -471,9 +471,9 @@ export default function SuspendedAgentsPage() {
                       setSelectedAgent(agent);
                       setStatusDraft({ status: 'active', reason: agent.statusReason || 'Reactivation requested', notes: agent.statusNotes || '' });
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-200 cursor-pointer"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-3 w-3" />
                     Reactivate
                   </button>
                   <button
@@ -483,9 +483,9 @@ export default function SuspendedAgentsPage() {
                       setSelectedAgent(agent);
                       setStatusDraft({ status: 'blocked', reason: agent.statusReason || 'Policy block', notes: agent.statusNotes || '' });
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-200 transition hover:bg-rose-500/20"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-100 cursor-pointer"
                   >
-                    <Ban className="h-3.5 w-3.5" />
+                    <Ban className="h-3 w-3" />
                     Block
                   </button>
                 </div>
@@ -493,7 +493,7 @@ export default function SuspendedAgentsPage() {
             />
           )}
 
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-700/50 bg-slate-800/50 px-4 py-3 text-sm text-slate-400">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs sm:text-sm text-zinc-600 shadow-sm">
             <span>
               Showing {agents.length} of {totalCount} records on page {currentPage}
             </span>
@@ -502,7 +502,7 @@ export default function SuspendedAgentsPage() {
                 type="button"
                 onClick={() => setCurrentPage((value) => Math.max(1, value - 1))}
                 disabled={currentPage === 1}
-                className="rounded-lg border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 Previous
               </button>
@@ -510,7 +510,7 @@ export default function SuspendedAgentsPage() {
                 type="button"
                 onClick={() => setCurrentPage((value) => value + 1)}
                 disabled={agents.length < ITEMS_PER_PAGE}
-                className="rounded-lg border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 Next
               </button>
@@ -539,14 +539,14 @@ export default function SuspendedAgentsPage() {
                 ]}
                 actions={(
                   <>
-                    <button type="button" onClick={() => setSelectedAgent(agent)} className="rounded-lg border border-slate-700/60 bg-slate-900/50 px-3 py-2 text-xs font-medium text-slate-200">Review</button>
+                    <button type="button" onClick={() => setSelectedAgent(agent)} className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer">Review</button>
                     <button
                       type="button"
                       onClick={() => {
                         setSelectedAgent(agent);
                         setStatusDraft({ status: 'active', reason: agent.statusReason || 'Reactivation requested', notes: agent.statusNotes || '' });
                       }}
-                      className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-200"
+                      className="rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-200 cursor-pointer"
                     >
                       Reactivate
                     </button>
@@ -586,24 +586,24 @@ export default function SuspendedAgentsPage() {
             />
           ) : null}
 
-          <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
+          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-100">Status Action Workflow</h3>
-                <p className="mt-1 text-sm text-slate-400">Apply a controlled recovery, block, or suspension update with internal notes.</p>
+                <h3 className="text-base font-semibold text-zinc-900">Status Action Workflow</h3>
+                <p className="mt-1 text-sm text-zinc-500">Apply a controlled recovery, block, or suspension update with internal notes.</p>
               </div>
-              <div className="rounded-full border border-slate-700/50 bg-slate-900/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+              <div className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-700">
                 {selectedAgent ? statusLabel(selectedAgent.status) : 'No selection'}
               </div>
             </div>
 
             <div className="mt-4 space-y-4">
-              <label className="block text-sm font-medium text-slate-300">
+              <label className="block text-sm font-medium text-zinc-700">
                 Target status
                 <select
                   value={statusDraft.status}
                   onChange={(event) => setStatusDraft((current) => ({ ...current, status: event.target.value as StatusTarget }))}
-                  className="mt-2 w-full rounded-xl border border-slate-700/50 bg-slate-900/50 px-4 py-3 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="mt-2 w-full rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400 cursor-pointer"
                 >
                   {STATUS_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
@@ -611,25 +611,25 @@ export default function SuspendedAgentsPage() {
                 </select>
               </label>
 
-              <label className="block text-sm font-medium text-slate-300">
+              <label className="block text-sm font-medium text-zinc-700">
                 Suspension reason
                 <textarea
                   value={statusDraft.reason}
                   onChange={(event) => setStatusDraft((current) => ({ ...current, reason: event.target.value }))}
                   rows={3}
                   placeholder="Suspicious activity, COD fraud, repeated complaints, inactivity, policy violation..."
-                  className="mt-2 w-full rounded-xl border border-slate-700/50 bg-slate-900/50 px-4 py-3 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="mt-2 w-full rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400"
                 />
               </label>
 
-              <label className="block text-sm font-medium text-slate-300">
+              <label className="block text-sm font-medium text-zinc-700">
                 Internal notes
                 <textarea
                   value={statusDraft.notes}
                   onChange={(event) => setStatusDraft((current) => ({ ...current, notes: event.target.value }))}
                   rows={3}
                   placeholder="Operational context, escalation notes, or follow-up instructions"
-                  className="mt-2 w-full rounded-xl border border-slate-700/50 bg-slate-900/50 px-4 py-3 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="mt-2 w-full rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400"
                 />
               </label>
 
@@ -637,21 +637,21 @@ export default function SuspendedAgentsPage() {
                 <button
                   type="button"
                   onClick={() => setStatusDraft((current) => ({ ...current, status: 'suspended' }))}
-                  className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm font-medium text-yellow-100 transition hover:bg-yellow-500/20"
+                  className="rounded-xl border border-zinc-200 bg-zinc-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200 cursor-pointer"
                 >
                   Suspend
                 </button>
                 <button
                   type="button"
                   onClick={() => setStatusDraft((current) => ({ ...current, status: 'active' }))}
-                  className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-100 transition hover:bg-emerald-500/20"
+                  className="rounded-xl border border-zinc-200 bg-zinc-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200 cursor-pointer"
                 >
                   Reactivate
                 </button>
                 <button
                   type="button"
                   onClick={() => setStatusDraft((current) => ({ ...current, status: 'blocked' }))}
-                  className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-100 transition hover:bg-rose-500/20"
+                  className="rounded-xl border border-zinc-200 bg-zinc-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200 cursor-pointer"
                 >
                   Permanently block
                 </button>
@@ -659,7 +659,7 @@ export default function SuspendedAgentsPage() {
                   type="button"
                   onClick={() => void handleStatusChange()}
                   disabled={!selectedAgent || updating}
-                  className="rounded-xl border border-indigo-500/30 bg-indigo-500/20 px-4 py-3 text-sm font-semibold text-indigo-50 transition hover:bg-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-xl bg-zinc-900 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {updating ? 'Applying...' : 'Apply action'}
                 </button>
@@ -672,7 +672,7 @@ export default function SuspendedAgentsPage() {
             subtitle={selectedAgent ? `History for ${selectedAgent.fullName}` : 'Select an agent to review status changes'}
             events={selectedTimeline}
             emptyState={(
-              <div className="rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">
+              <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-sm text-zinc-500">
                 No status history recorded for the selected agent yet.
               </div>
             )}

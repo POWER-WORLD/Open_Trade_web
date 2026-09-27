@@ -48,7 +48,6 @@ interface ApplicationDetail {
   draft?: (Partial<Omit<ApplicationDetail, 'draft'>> & Record<string, unknown>);
 }
 
-
 export default function ApplicationDetailPage({
   params,
 }: {
@@ -67,7 +66,6 @@ export default function ApplicationDetailPage({
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [approvalResult, setApprovalResult] = useState<{ employeeId: string; temporaryPassword: string } | null>(null);
-
 
   // Form states
   const [approvalData, setApprovalData] = useState({
@@ -117,7 +115,6 @@ export default function ApplicationDetailPage({
       const data = await response.json();
 
       if (data.success) {
-        // backend returns { data: { application: { ... } } }
         setApplication(data.data?.application || data.data);
       }
     } catch (error) {
@@ -150,10 +147,12 @@ export default function ApplicationDetailPage({
     setApproving(true);
     try {
       const response = await fetch(`/api/admin/delivery/applications/${applicationId}/approve`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
-          password,
+          temporaryPassword: password,
           assignedRegions,
           reviewNotes,
         }),
@@ -164,21 +163,19 @@ export default function ApplicationDetailPage({
       if (data.success) {
         setApprovalResult({
           employeeId: data.data.employeeId,
-          temporaryPassword: data.data.temporaryPassword,
+          temporaryPassword: data.data.temporaryPassword || password,
         });
         (window as any).__PUSH_TOAST?.({
-          title: 'Approved',
-          description: `Employee ID: ${data.data.employeeId} | Temp password: ${data.data.temporaryPassword}`,
+          title: 'Application Approved',
+          description: `Employee ID: ${data.data.employeeId}`,
           kind: 'success',
         });
-        setShowApprovalForm(false);
-        setApprovalOpen(false);
       } else {
-        (window as any).__PUSH_TOAST?.({ title: 'Approval failed', description: data.message || 'Unknown', kind: 'error' });
+        alert(data.error || 'Failed to approve application');
       }
     } catch (error) {
-      console.error('Approval error:', error);
-      (window as any).__PUSH_TOAST?.({ title: 'Approval error', description: 'Network or server error', kind: 'error' });
+      console.error('Failed to approve application:', error);
+      alert('Failed to approve application');
     } finally {
       setApproving(false);
     }
@@ -186,29 +183,37 @@ export default function ApplicationDetailPage({
 
   const handleReject = async () => {
     if (!rejectionData.reason) {
-      alert('Please provide a rejection reason');
+      alert('Please provide a reason for rejection');
       return;
     }
 
     setRejecting(true);
     try {
       const response = await fetch(`/api/admin/delivery/applications/${applicationId}/reject`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(rejectionData),
       });
 
       const data = await response.json();
 
       if (data.success) {
-        alert('Application rejected');
-        router.push('/delivery/pending-applications');
+        (window as any).__PUSH_TOAST?.({
+          title: 'Application Rejected',
+          description: 'The applicant has been notified.',
+          kind: 'error',
+        });
+        setTimeout(() => {
+          router.push('/delivery/pending-applications');
+        }, 1500);
       } else {
-        alert('Failed to reject application');
+        alert(data.error || 'Failed to reject application');
       }
     } catch (error) {
-      console.error('Rejection error:', error);
-      alert('Error rejecting application');
+      console.error('Failed to reject application:', error);
+      alert('Failed to reject application');
     } finally {
       setRejecting(false);
     }
@@ -216,17 +221,17 @@ export default function ApplicationDetailPage({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="inline-block w-8 h-8 border-4 border-slate-700 border-t-indigo-500 rounded-full animate-spin"></div>
+      <div className="flex justify-center items-center min-h-[400px]">
+        <div className="w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full animate-spin"></div>
       </div>
     );
   }
 
   if (!application) {
     return (
-      <div className="text-center py-12">
-        <p className="text-slate-400">Application not found</p>
-        <Link href="/delivery/pending-applications" className="text-indigo-400 hover:text-indigo-300 mt-4 inline-block">
+      <div className="text-center py-12 bg-white rounded-xl border border-zinc-200 shadow-sm">
+        <p className="text-zinc-500">Application not found</p>
+        <Link href="/delivery/pending-applications" className="mt-4 inline-block text-zinc-900 underline font-medium">
           Back to Applications
         </Link>
       </div>
@@ -237,25 +242,29 @@ export default function ApplicationDetailPage({
     <ToastProvider>
       <div className="space-y-6">
         {approvalResult ? (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="rounded-xl border border-zinc-900 bg-zinc-900 p-5 text-white shadow-sm">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="font-semibold">Delivery agent approved</p>
-                <p className="mt-1 text-emerald-100/90">Employee ID: {approvalResult.employeeId}</p>
-                <p className="mt-1 text-emerald-100/90">Temporary password: {approvalResult.temporaryPassword}</p>
+                <p className="text-xs uppercase tracking-wider font-semibold text-zinc-400">Application Approved</p>
+                <h2 className="text-lg sm:text-xl font-bold mt-0.5">Delivery Agent Created Successfully</h2>
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+                  <span className="rounded bg-zinc-800 px-2.5 py-1">Employee ID: <strong className="font-mono text-white">{approvalResult.employeeId}</strong></span>
+                  <span className="rounded bg-zinc-800 px-2.5 py-1">Temporary Password: <strong className="font-mono text-white">{approvalResult.temporaryPassword}</strong></span>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void copyText(approvalResult.temporaryPassword)}
-                  className="rounded-lg border border-emerald-400/40 px-3 py-2 font-medium text-emerald-50 hover:bg-emerald-400/10"
+                  className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs sm:text-sm font-medium text-white hover:bg-zinc-700 cursor-pointer"
                 >
                   Copy password
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push('/delivery/pending-applications')}
-                  className="rounded-lg bg-emerald-500 px-3 py-2 font-medium text-white hover:bg-emerald-400"
+                  className="rounded-lg bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-zinc-900 hover:bg-zinc-100 cursor-pointer"
                 >
                   Back to applications
                 </button>
@@ -265,16 +274,16 @@ export default function ApplicationDetailPage({
         ) : null}
 
         {/* Header */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <Link
             href="/delivery/pending-applications"
-            className="p-2 hover:bg-slate-800/50 rounded-lg transition-colors"
+            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-700 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <h1 className="text-3xl font-bold text-slate-100">Application Review</h1>
-            <p className="text-slate-400 mt-1">ID: {application.delivery_id || application.applicationId}</p>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Application Review</h1>
+            <p className="text-xs sm:text-sm text-zinc-500 mt-0.5 font-mono">ID: {application.delivery_id || application.applicationId}</p>
           </div>
         </div>
 
@@ -282,161 +291,160 @@ export default function ApplicationDetailPage({
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Personal Information */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-                <User className="w-5 h-5 text-indigo-400" />
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h2 className="text-base sm:text-lg font-bold text-zinc-900 mb-4 flex items-center gap-2">
+                <User className="w-4 h-4 text-zinc-900" />
                 Personal Information
               </h2>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <p className="text-slate-400 text-sm">Full Name</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.delivery_full_name || application.fullName || application.draft?.delivery_full_name || application.draft?.fullName}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Full Name</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.delivery_full_name || application.fullName || application.draft?.delivery_full_name || application.draft?.fullName}</p>
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Phone</p>
-                  <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-slate-500" />
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Phone</p>
+                  <p className="text-zinc-900 font-medium mt-1 flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-zinc-400" />
                     {application.delivery_phone_number || application.phone || application.draft?.delivery_phone_number || application.draft?.phone}
                   </p>
                 </div>
-                <div className="col-span-2">
-                  <p className="text-slate-400 text-sm">Email</p>
-                  <p className="text-slate-100 font-medium mt-1 flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-slate-500" />
+                <div className="col-span-1 sm:col-span-2">
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Email</p>
+                  <p className="text-zinc-900 font-medium mt-1 flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-zinc-400" />
                     {application.delivery_email || application.email || application.draft?.delivery_email || application.draft?.email}
                   </p>
                 </div>
-                <div className="col-span-2">
-                  <p className="text-slate-400 text-sm">Address</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.address || application.draft?.address}</p>
+                <div className="col-span-1 sm:col-span-2">
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Address</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.address || application.draft?.address}</p>
                 </div>
               </div>
             </div>
 
             {/* Address Information */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-indigo-400" />
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h2 className="text-base sm:text-lg font-bold text-zinc-900 mb-4 flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-zinc-900" />
                 Address Information
               </h2>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-slate-400 text-sm">City</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.city || application.draft?.city}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">City</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.city || application.draft?.city}</p>
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">State</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.state || application.draft?.state}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">State</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.state || application.draft?.state}</p>
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Country</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.country || application.draft?.country}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Country</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.country || application.draft?.country}</p>
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Pincode</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.address_pin_code || application.pincode || (application.draft as any)?.address_pin_code || application.draft?.pincode}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Pincode</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.address_pin_code || application.pincode || (application.draft as any)?.address_pin_code || application.draft?.pincode}</p>
                 </div>
               </div>
             </div>
 
             {/* Vehicle Details */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-                <Truck className="w-5 h-5 text-indigo-400" />
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h2 className="text-base sm:text-lg font-bold text-zinc-900 mb-4 flex items-center gap-2">
+                <Truck className="w-4 h-4 text-zinc-900" />
                 Vehicle Details
               </h2>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-slate-400 text-sm">Vehicle Type</p>
-                  <p className="text-slate-100 font-medium mt-1 capitalize">{application.delivery_vehicle_type || application.vehicleType || application.draft?.delivery_vehicle_type || application.draft?.vehicleType}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Vehicle Type</p>
+                  <p className="text-zinc-900 font-medium mt-1 capitalize">{application.delivery_vehicle_type || application.vehicleType || application.draft?.delivery_vehicle_type || application.draft?.vehicleType}</p>
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Vehicle Number</p>
-                  <p className="text-slate-100 font-medium mt-1">{application.delivery_vehicle_number || application.vehicleNumber || application.draft?.delivery_vehicle_number || application.draft?.vehicleNumber}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Vehicle Number</p>
+                  <p className="text-zinc-900 font-medium mt-1">{application.delivery_vehicle_number || application.vehicleNumber || application.draft?.delivery_vehicle_number || application.draft?.vehicleNumber}</p>
                 </div>
                 {(application.vehicleModel || application.draft?.vehicleModel) && (
                   <div className="col-span-2">
-                    <p className="text-slate-400 text-sm">Vehicle Model</p>
-                    <p className="text-slate-100 font-medium mt-1">{application.vehicleModel || application.draft?.vehicleModel}</p>
+                    <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Vehicle Model</p>
+                    <p className="text-zinc-900 font-medium mt-1">{application.vehicleModel || application.draft?.vehicleModel}</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Delivery Experience */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-indigo-400" />
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h2 className="text-base sm:text-lg font-bold text-zinc-900 mb-4 flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-zinc-900" />
                 Delivery Experience & Preferences
               </h2>
               <div className="space-y-4">
                 <div>
-                  <p className="text-slate-400 text-sm">Previous Delivery Experience</p>
-                  <p className="text-slate-100 font-medium mt-1">{String(application.previousDeliveryExperience || application.draft?.previousDeliveryExperience || application.draft?.experience || '')}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Previous Delivery Experience</p>
+                  <p className="text-zinc-900 font-medium mt-1">{String(application.previousDeliveryExperience || application.draft?.previousDeliveryExperience || application.draft?.experience || 'None')}</p>
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Preferred Delivery Zones</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Preferred Delivery Zones</p>
                   <div className="flex flex-wrap gap-2 mt-2">
-                    {toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones ).length > 0 ? (
+                    {toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones).length > 0 ? (
                       toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones || application.draft?.assignedRegions).map((zone) => (
-                        <span key={zone} className="px-3 py-1 bg-indigo-500/20 text-indigo-300 rounded-full text-sm border border-indigo-500/30">
+                        <span key={zone} className="px-2.5 py-0.5 bg-zinc-100 text-zinc-800 rounded border border-zinc-200 text-xs font-medium">
                           {zone}
                         </span>
                       ))
                     ) : (
-                      <span className="text-slate-400 text-sm italic">Not provided</span>
+                      <span className="text-zinc-400 text-xs italic">Not provided</span>
                     )}
                   </div>
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Language Preferences</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Language Preferences</p>
                   <div className="flex flex-wrap gap-2 mt-2">
                     {toArray(application.languagePreferences || application.draft?.languagePreferences).length > 0 ? (
                       toArray(application.languagePreferences || application.draft?.languagePreferences).map((lang) => (
-                        <span key={lang} className="px-3 py-1 bg-purple-500/20 text-purple-300 rounded-full text-sm border border-purple-500/30">
+                        <span key={lang} className="px-2.5 py-0.5 bg-zinc-100 text-zinc-800 rounded border border-zinc-200 text-xs font-medium">
                           {lang}
                         </span>
                       ))
                     ) : (
-                      <span className="text-slate-400 text-sm italic">Not provided</span>
+                      <span className="text-zinc-400 text-xs italic">Not provided</span>
                     )}
                   </div>
-
                 </div>
                 <div>
-                  <p className="text-slate-400 text-sm">Availability</p>
-                  <p className="text-slate-100 font-medium mt-1 capitalize">{application.availability || application.draft?.availability}</p>
+                  <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Availability</p>
+                  <p className="text-zinc-900 font-medium mt-1 capitalize">{application.availability || application.draft?.availability}</p>
                 </div>
               </div>
             </div>
 
             {/* Emergency Contact */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-                <Heart className="w-5 h-5 text-indigo-400" />
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h2 className="text-base sm:text-lg font-bold text-zinc-900 mb-4 flex items-center gap-2">
+                <Heart className="w-4 h-4 text-zinc-900" />
                 Emergency Contact
               </h2>
-              <p className="text-slate-100 font-medium">{application.emergencyContact || application.draft?.emergencyContact}</p>
+              <p className="text-zinc-900 font-medium">{application.emergencyContact || application.draft?.emergencyContact || 'None'}</p>
             </div>
 
             {/* Documents */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-6">
-              <h2 className="text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-                <Files className="w-5 h-5 text-indigo-400" />
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h2 className="text-base sm:text-lg font-bold text-zinc-900 mb-4 flex items-center gap-2">
+                <Files className="w-4 h-4 text-zinc-900" />
                 Uploaded Documents
               </h2>
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {!application?.uploads || application.uploads.length === 0 ? (
-                  <p className="text-slate-400">No documents uploaded</p>
+                  <p className="text-zinc-400 text-sm">No documents uploaded</p>
                 ) : (
                   application.uploads.map((upload, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-3 bg-slate-700/30 rounded-lg border border-slate-600/50">
-                      <div className="flex items-center gap-3">
-                        <FileText className="w-4 h-4 text-indigo-400" />
-                        <span className="text-slate-300 font-medium">{upload.fileName}</span>
-                        <span className="text-xs text-slate-500 capitalize">({upload.type})</span>
+                    <div key={idx} className="flex items-center justify-between p-3 bg-zinc-50 rounded-lg border border-zinc-200">
+                      <div className="flex items-center gap-2.5">
+                        <FileText className="w-4 h-4 text-zinc-700" />
+                        <span className="text-zinc-900 font-medium text-xs sm:text-sm">{upload.fileName}</span>
+                        <span className="text-xs text-zinc-500 capitalize">({upload.type})</span>
                       </div>
-                      <button onClick={() => { setLightboxIndex(idx); setLightboxOpen(true); }} className="text-indigo-400 hover:text-indigo-300 text-sm font-medium" aria-label={`Open ${upload.fileName}`}>
+                      <button onClick={() => { setLightboxIndex(idx); setLightboxOpen(true); }} className="text-zinc-900 hover:underline text-xs font-semibold" aria-label={`Open ${upload.fileName}`}>
                         View
                       </button>
                     </div>
@@ -450,24 +458,24 @@ export default function ApplicationDetailPage({
           <div className="space-y-4">
             {/* Approval Form */}
             {!showRejectionForm && (
-              <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/30 rounded-xl p-6 space-y-4">
-                <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+              <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-4">
+                <h3 className="font-bold text-zinc-900 text-sm sm:text-base flex items-center gap-2">
+                  <span className="w-2 h-2 bg-zinc-900 rounded-full"></span>
                   Approve Application
                 </h3>
 
                 {!showApprovalForm ? (
-                  <div className="flex gap-2">
-                    <button onClick={() => setApprovalOpen(true)} className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium">Open Approve Modal</button>
-                    <button onClick={() => setShowApprovalForm(true)} className="flex-1 px-4 py-2.5 bg-slate-700 text-slate-200 rounded-lg">Inline Form</button>
+                  <div className="flex flex-col gap-2">
+                    <button onClick={() => setApprovalOpen(true)} className="w-full px-4 py-2 bg-zinc-900 hover:bg-black text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors shadow-sm cursor-pointer">Open Approval Modal</button>
+                    <button onClick={() => setShowApprovalForm(true)} className="w-full px-4 py-2 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 rounded-lg text-xs sm:text-sm font-medium transition-colors shadow-sm cursor-pointer">Inline Form</button>
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     <div>
-                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-2">
                         Assigned Regions
                       </label>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         {regions.map(region => (
                           <label key={region} className="flex items-center gap-2 cursor-pointer">
                             <input
@@ -486,58 +494,58 @@ export default function ApplicationDetailPage({
                                   });
                                 }
                               }}
-                              className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-indigo-600 cursor-pointer"
+                              className="w-4 h-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
                             />
-                            <span className="text-slate-300">{region}</span>
+                            <span className="text-zinc-700 text-xs sm:text-sm">{region}</span>
                           </label>
                         ))}
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-slate-300 mb-2">
-                        Password
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                        Temporary Password
                       </label>
                       <input
                         type="password"
                         value={approvalData.password}
                         onChange={(e) => setApprovalData({ ...approvalData, password: e.target.value })}
-                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50"
+                        className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
                         placeholder="Set agent password"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">
                         Confirm Password
                       </label>
                       <input
                         type="password"
                         value={approvalData.confirmPassword}
                         onChange={(e) => setApprovalData({ ...approvalData, confirmPassword: e.target.value })}
-                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50"
+                        className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
                         placeholder="Confirm password"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">
                         Review Notes (Optional)
                       </label>
                       <textarea
                         value={approvalData.reviewNotes}
                         onChange={(e) => setApprovalData({ ...approvalData, reviewNotes: e.target.value })}
-                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500/50 text-sm"
-                        rows={3}
+                        className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
+                        rows={2}
                         placeholder="Add any notes..."
                       ></textarea>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 pt-1">
                       <button
                         onClick={() => void handleApprove()}
                         disabled={approving}
-                        className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+                        className="flex-1 px-3 py-2 bg-zinc-900 hover:bg-black disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors shadow-sm cursor-pointer"
                       >
                         {approving ? 'Approving...' : 'Confirm Approval'}
                       </button>
@@ -546,7 +554,7 @@ export default function ApplicationDetailPage({
                           setShowApprovalForm(false);
                           setApprovalData({ password: '', confirmPassword: '', assignedRegions: [], reviewNotes: '' });
                         }}
-                        className="flex-1 px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium transition-colors"
+                        className="flex-1 px-3 py-2 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -558,39 +566,39 @@ export default function ApplicationDetailPage({
 
             {/* Rejection Form */}
             {!showApprovalForm && (
-              <div className="bg-gradient-to-br from-red-500/10 to-rose-500/10 border border-red-500/30 rounded-xl p-6 space-y-4">
-                <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-                  <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+              <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-4">
+                <h3 className="font-bold text-zinc-900 text-sm sm:text-base flex items-center gap-2">
+                  <span className="w-2 h-2 bg-zinc-400 rounded-full"></span>
                   Reject Application
                 </h3>
 
                 {!showRejectionForm ? (
                   <button
                     onClick={() => setShowRejectionForm(true)}
-                    className="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
+                    className="w-full px-4 py-2 bg-white border border-zinc-300 hover:bg-zinc-100 text-zinc-800 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-sm"
                   >
                     Reject Application
                   </button>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     <div>
-                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">
                         Rejection Reason *
                       </label>
                       <textarea
                         value={rejectionData.reason}
                         onChange={(e) => setRejectionData({ ...rejectionData, reason: e.target.value })}
-                        className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-500/50"
-                        rows={4}
+                        className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
+                        rows={3}
                         placeholder="Explain why application is being rejected..."
                       ></textarea>
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-slate-300 mb-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1">
                         Request Resubmission For
                       </label>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         {documentTypes.map(doc => (
                           <label key={doc} className="flex items-center gap-2 cursor-pointer">
                             <input
@@ -609,19 +617,19 @@ export default function ApplicationDetailPage({
                                   });
                                 }
                               }}
-                              className="w-4 h-4 rounded bg-slate-700 border-slate-600 text-red-600 cursor-pointer"
+                              className="w-4 h-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
                             />
-                            <span className="text-slate-300 capitalize">{doc.replace('_', ' ')}</span>
+                            <span className="text-zinc-700 text-xs sm:text-sm capitalize">{doc.replace('_', ' ')}</span>
                           </label>
                         ))}
                       </div>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 pt-1">
                       <button
                         onClick={handleReject}
                         disabled={rejecting}
-                        className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+                        className="flex-1 px-3 py-2 bg-zinc-900 hover:bg-black disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors shadow-sm cursor-pointer"
                       >
                         {rejecting ? 'Rejecting...' : 'Confirm Rejection'}
                       </button>
@@ -630,7 +638,7 @@ export default function ApplicationDetailPage({
                           setShowRejectionForm(false);
                           setRejectionData({ reason: '', resubmissionRequiredFor: [] });
                         }}
-                        className="flex-1 px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg font-medium transition-colors"
+                        className="flex-1 px-3 py-2 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -641,13 +649,14 @@ export default function ApplicationDetailPage({
             )}
 
             {/* Info Card */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
-              <p className="text-xs text-slate-400">
-                <strong>Application Date:</strong> {new Date(application.submittedAt).toLocaleDateString()}
+            <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-sm">
+              <p className="text-xs text-zinc-500">
+                <strong className="text-zinc-900">Application Date:</strong> {new Date(application.submittedAt).toLocaleDateString()}
               </p>
             </div>
           </div>
         </div>
+
         <LightboxViewer
           images={(application?.uploads || []).map(u => u.url)}
           initialIndex={lightboxIndex}
@@ -655,16 +664,29 @@ export default function ApplicationDetailPage({
           onClose={() => setLightboxOpen(false)}
         />
 
-        <DeliveryApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultRegions={toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones || application.draft?.assignedRegions)} onApprove={async ({ password, assignedRegions: r, reviewNotes: rn }) => {
-          await handleApprove({
-            password,
-            assignedRegions: r,
-            reviewNotes: rn ?? approvalData.reviewNotes,
-          });
-        }} />
+        <DeliveryApprovalModal
+          open={approvalOpen}
+          onClose={() => setApprovalOpen(false)}
+          defaultRegions={toArray(application.preferredDeliveryZones || application.draft?.preferredDeliveryZones || application.draft?.assignedRegions)}
+          onApprove={async ({ password, assignedRegions: r, reviewNotes: rn }) => {
+            await handleApprove({
+              password,
+              assignedRegions: r,
+              reviewNotes: rn ?? approvalData.reviewNotes,
+            });
+          }}
+        />
 
-        <ConfirmDialog open={confirmOpen} title="Request Changes" description="Send a request for changes to the applicant." onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' }); }} />
-
+        <ConfirmDialog
+          open={confirmOpen}
+          title="Request Changes"
+          description="Send a request for changes to the applicant."
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' });
+          }}
+        />
       </div>
     </ToastProvider>
   );

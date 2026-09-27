@@ -53,47 +53,47 @@ export function DeliveryAgentInfoCard({
 
   return (
     <Link href={`/delivery/approved-agents/${resolvedId}`}>
-      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-all hover:border-slate-600/50 cursor-pointer space-y-3">
+      <div className="bg-white border border-zinc-200 rounded-2xl p-5 hover:border-zinc-300 shadow-xs transition-all cursor-pointer space-y-3">
         <div className="flex justify-between items-start">
           <div>
-            <h3 className="font-semibold text-slate-100">{resolvedFullName}</h3>
-            <p className="text-xs text-slate-400 mt-1">{resolvedId}</p>
+            <h3 className="font-semibold text-zinc-900">{resolvedFullName}</h3>
+            <p className="text-xs text-zinc-400 mt-0.5">{resolvedId}</p>
           </div>
           <DeliveryStatusBadge status={resolvedStatus} />
         </div>
 
         <div className="space-y-2 text-sm">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-400">
-              <Truck className="w-4 h-4" />
+            <div className="flex items-center gap-2 text-zinc-500">
+              <Truck className="w-4 h-4 text-zinc-400" />
               <span>Deliveries</span>
             </div>
-            <span className="font-semibold text-slate-200">{completedDeliveries}</span>
+            <span className="font-semibold text-zinc-900">{completedDeliveries}</span>
           </div>
 
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-400">
-              <Star className="w-4 h-4" />
+            <div className="flex items-center gap-2 text-zinc-500">
+              <Star className="w-4 h-4 text-zinc-400" />
               <span>Rating</span>
             </div>
-            <span className="font-semibold text-yellow-300">⭐ {resolvedRating.toFixed(1)}</span>
+            <span className="font-semibold text-zinc-900">{resolvedRating.toFixed(1)} / 5.0</span>
           </div>
 
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-400">
-              <TrendingUp className="w-4 h-4" />
+            <div className="flex items-center gap-2 text-zinc-500">
+              <TrendingUp className="w-4 h-4 text-zinc-400" />
               <span>Completion</span>
             </div>
-            <span className="font-semibold text-green-300">{completionRate}%</span>
+            <span className="font-semibold text-zinc-900">{completionRate}%</span>
           </div>
 
-          <div className="flex items-center gap-2 text-slate-400">
-            <MapPin className="w-4 h-4" />
+          <div className="flex items-center gap-2 text-zinc-500 text-xs">
+            <MapPin className="w-3.5 h-3.5 text-zinc-400" />
             <span>{city}</span>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-600/30 text-xs text-slate-400">
+        <div className="pt-2 border-t border-zinc-200 text-xs text-zinc-400 font-mono">
           {resolvedPhone}
         </div>
       </div>

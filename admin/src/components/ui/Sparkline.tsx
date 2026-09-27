@@ -8,7 +8,7 @@ interface SparklineProps {
   label?: string;
 }
 
-export function Sparkline({ values, color = '#818cf8', height = 32, width = 120, label }: SparklineProps) {
+export function Sparkline({ values, color = '#09090b', height = 32, width = 120, label }: SparklineProps) {
   const points = values.length > 1
     ? values.map((value, index) => {
         const x = (index / (values.length - 1)) * width;

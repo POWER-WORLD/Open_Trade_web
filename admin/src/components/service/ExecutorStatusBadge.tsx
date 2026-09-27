@@ -6,29 +6,24 @@ interface ExecutorStatusBadgeProps {
   online?: boolean;
 }
 
-const styles: Record<string, string> = {
-  active: 'bg-green-500/20 text-green-300 border-green-500/30',
-  suspended: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
-  blocked: 'bg-red-500/20 text-red-300 border-red-500/30',
-  unavailable: 'bg-gray-500/20 text-gray-300 border-gray-500/30',
-  offline: 'bg-slate-500/20 text-slate-300 border-slate-500/30',
-  on_service: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  pending: 'bg-yellow-600/20 text-yellow-300 border-yellow-600/30',
-};
 
 export function ExecutorStatusBadge({ status, className = '', online = false }: ExecutorStatusBadgeProps) {
   const map: Record<string, { text: string; className: string }> = {
-    active: { text: 'Active', className: 'bg-green-600 text-white' },
-    pending: { text: 'Pending', className: 'bg-yellow-500 text-black' },
-    suspended: { text: 'Suspended', className: 'bg-red-600 text-white' },
+    active: { text: 'Active', className: 'bg-zinc-900 text-white border border-zinc-900 font-medium' },
+    on_service: { text: 'On Service', className: 'bg-zinc-100 text-zinc-900 border border-zinc-300 font-semibold' },
+    pending: { text: 'Pending', className: 'bg-zinc-100 text-zinc-700 border border-zinc-200 font-medium' },
+    suspended: { text: 'Suspended', className: 'bg-zinc-50 text-zinc-600 border border-zinc-300 font-normal' },
+    blocked: { text: 'Blocked', className: 'bg-zinc-50 text-zinc-500 border border-zinc-200 line-through' },
+    offline: { text: 'Offline', className: 'bg-zinc-50 text-zinc-400 border border-zinc-200' },
   };
 
-  const item = map[status] || { text: status, className: 'bg-slate-700 text-white' };
+  const normalized = String(status || '').toLowerCase();
+  const item = map[normalized] || { text: status ? status.replace(/_/g, ' ') : 'Unknown', className: 'bg-zinc-100 text-zinc-800 border border-zinc-200' };
 
   return (
-    <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm ${item.className}`} role="status" aria-label={`Status: ${item.text}`}>
-      <span className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-300 ring-1 ring-emerald-400' : 'bg-transparent'}`} aria-hidden />
-      <span>{item.text}</span>
+    <span className={`inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs ${item.className} ${className}`} role="status" aria-label={`Status: ${item.text}`}>
+      <span className={`h-2 w-2 rounded-full ${online ? 'bg-zinc-900 ring-1 ring-zinc-400' : 'bg-transparent'}`} aria-hidden />
+      <span className="capitalize">{item.text}</span>
     </span>
   );
 }

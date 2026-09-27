@@ -24,17 +24,17 @@ interface ActivityFeedCardProps {
 
 export function ActivityFeedCard({ title, subtitle, items, emptyState, className = '' }: ActivityFeedCardProps) {
   return (
-    <section className={`rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 ${className}`}>
+    <section className={`rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-slate-100">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm text-slate-400">{subtitle}</p> : null}
+          <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
+          {subtitle ? <p className="mt-1 text-sm text-zinc-500">{subtitle}</p> : null}
         </div>
-        <ChevronRight className="h-5 w-5 text-slate-500" />
+        <ChevronRight className="h-5 w-5 text-zinc-400" />
       </div>
 
       {items.length === 0 ? (
-        emptyState || <div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No activity yet.</div>
+        emptyState || <div className="mt-4 rounded-xl border border-dashed border-zinc-200 px-4 py-6 text-sm text-zinc-500">No activity yet.</div>
       ) : (
         <div className="mt-4 space-y-3">
           {items.map((item) => {
@@ -42,20 +42,20 @@ export function ActivityFeedCard({ title, subtitle, items, emptyState, className
             const style = operationalToneStyles[tone];
 
             return (
-              <article key={item.id} className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-4">
+              <article key={item.id} className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-4">
                 <div className="flex items-start gap-3">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${style.border} ${style.shell}`}>
-                    {item.icon || <Clock3 className={`h-4 w-4 ${style.icon}`} />}
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white`}>
+                    {item.icon || <Clock3 className="h-4 w-4 text-zinc-900" />}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="text-sm font-semibold text-slate-100">{item.title}</h4>
-                      <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${style.badge}`}>
+                      <h4 className="text-sm font-semibold text-zinc-900">{item.title}</h4>
+                      <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${style.badge}`}>
                         {tone}
                       </span>
                     </div>
-                    {item.description ? <p className="text-sm leading-5 text-slate-400">{item.description}</p> : null}
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                    {item.description ? <p className="text-sm leading-5 text-zinc-600">{item.description}</p> : null}
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
                       <span className="inline-flex items-center gap-1.5">
                         <Clock3 className="h-3.5 w-3.5" />
                         {formatDateTime(item.timestamp)}
@@ -72,3 +72,4 @@ export function ActivityFeedCard({ title, subtitle, items, emptyState, className
     </section>
   );
 }
+

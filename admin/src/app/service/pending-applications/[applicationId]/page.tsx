@@ -48,7 +48,6 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ ap
   const certifications = detail?.certifications ?? [];
   const documents = detail?.documents ?? [];
   const portfolio = detail?.portfolio ?? [];
-  const preferredZones = detail?.preferredZones ?? [];
 
   useEffect(() => {
     fetchDetail();
@@ -128,102 +127,164 @@ export default function ApplicationDetailPage({ params }: { params: Promise<{ ap
     }
   };
 
-  if (loading) return <div className="text-slate-400">Loading...</div>;
-  if (!detail) return <div className="text-slate-400">Application not found</div>;
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <div className="w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+  if (!detail) {
+    return (
+      <div className="text-center py-12 bg-white rounded-xl border border-zinc-200 shadow-sm">
+        <p className="text-zinc-500">Application not found</p>
+      </div>
+    );
+  }
 
   return (
     <ToastProvider>
       <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">{detail.fullName}</h1>
-          <p className="text-slate-400">{detail.applicationId} • Submitted: {new Date(detail.submittedAt).toLocaleString()}</p>
-        </div>
-        <ExecutorStatusBadge status={detail.status} />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-4">
-          <section className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-            <h3 className="font-semibold text-slate-200">Personal Information</h3>
-            <div className="mt-3 text-slate-300">
-              <p><strong>Email:</strong> {detail.email}</p>
-              <p><strong>Phone:</strong> {detail.phone}</p>
-              <p><strong>DOB:</strong> {detail.dob || '—'}</p>
-              <p><strong>Address:</strong> {detail.address}, {detail.city}, {detail.state} {detail.postalCode}</p>
-            </div>
-          </section>
-
-          <section className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-            <h3 className="font-semibold text-slate-200">Service Skills & Experience</h3>
-            <div className="mt-3 text-slate-300">
-              <p className="font-medium">Categories: {serviceCategories.length > 0 ? serviceCategories.join(', ') : 'Not provided yet'}</p>
-              <p className="mt-2">Experience: {detail.experienceYears ?? 0} years</p>
-              <div className="mt-3">
-                <h4 className="text-sm text-slate-300 font-semibold">Certifications</h4>
-                <ul className="mt-2 space-y-2">
-                  {certifications.length > 0 ? certifications.map((c) => (
-                    <li key={c.name} className="text-slate-300">
-                      <a href={c.fileUrl} target="_blank" className="text-indigo-400 underline">{c.name}</a>
-                    </li>
-                  )) : <li className="text-slate-400">No certifications uploaded</li>}
-                </ul>
-              </div>
-            </div>
-          </section>
-
-          <section className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-            <h3 className="font-semibold text-slate-200">Portfolio</h3>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {portfolio.length === 0 ? (
-                <p className="text-slate-400">No portfolio images uploaded</p>
-              ) : (
-                portfolio.map((url, idx) => (
-                  <button key={idx} onClick={() => { setLightboxIndex(idx); setLightboxOpen(true); }} className="block rounded overflow-hidden" aria-label={`Open portfolio image ${idx + 1}`}>
-                    <img src={url} alt={`portfolio-${idx}`} className="w-full h-28 object-cover" />
-                  </button>
-                ))
-              )}
-            </div>
-          </section>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">{detail.fullName}</h1>
+            <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">ID: {detail.applicationId} • Submitted: {new Date(detail.submittedAt).toLocaleString()}</p>
+          </div>
+          <ExecutorStatusBadge status={detail.status} />
         </div>
 
-        <aside className="space-y-4">
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-            <h4 className="font-semibold text-slate-200">Approval</h4>
-            <div className="mt-3">
-              <p className="text-slate-300">Use the approval modal to set password, assign zones and categories.</p>
-              <div className="mt-3 flex gap-2">
-                <button onClick={() => setApprovalOpen(true)} className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded">Open Approve Modal</button>
-                <button onClick={() => setConfirmOpen(true)} className="flex-1 px-4 py-2 bg-slate-700 text-slate-200 rounded">Request Changes</button>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-5">
+            <section className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h3 className="text-base font-bold text-zinc-900 mb-3">Personal Information</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                <div>
+                  <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold">Email</span>
+                  <span className="text-zinc-900 font-medium">{detail.email}</span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold">Phone</span>
+                  <span className="text-zinc-900 font-medium">{detail.phone}</span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold">DOB</span>
+                  <span className="text-zinc-900 font-medium">{detail.dob || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold">Address</span>
+                  <span className="text-zinc-900 font-medium">{detail.address ? `${detail.address}, ${detail.city}, ${detail.state} ${detail.postalCode}` : '—'}</span>
+                </div>
+              </div>
+            </section>
+
+            <section className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h3 className="text-base font-bold text-zinc-900 mb-3">Service Skills & Experience</h3>
+              <div className="space-y-3 text-xs sm:text-sm">
+                <div>
+                  <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold">Categories</span>
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {serviceCategories.length > 0 ? (
+                      serviceCategories.map((c) => (
+                        <span key={c} className="px-2 py-0.5 bg-zinc-100 border border-zinc-200 text-zinc-800 rounded text-xs">
+                          {c}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-zinc-400">Not provided yet</span>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold">Experience</span>
+                  <span className="text-zinc-900 font-medium">{detail.experienceYears ?? 0} years</span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 block uppercase tracking-wider text-[11px] font-semibold mb-1">Certifications</span>
+                  <ul className="space-y-1">
+                    {certifications.length > 0 ? certifications.map((c) => (
+                      <li key={c.name} className="text-zinc-800">
+                        <a href={c.fileUrl} target="_blank" rel="noreferrer" className="text-zinc-900 underline font-medium hover:text-black">
+                          {c.name}
+                        </a>
+                      </li>
+                    )) : <li className="text-zinc-400 text-xs">No certifications uploaded</li>}
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <section className="bg-white border border-zinc-200 rounded-xl p-5 sm:p-6 shadow-sm">
+              <h3 className="text-base font-bold text-zinc-900 mb-3">Portfolio</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {portfolio.length === 0 ? (
+                  <p className="text-zinc-400 text-xs col-span-full">No portfolio images uploaded</p>
+                ) : (
+                  portfolio.map((url, idx) => (
+                    <button key={idx} onClick={() => { setLightboxIndex(idx); setLightboxOpen(true); }} className="block rounded-lg overflow-hidden border border-zinc-200" aria-label={`Open portfolio image ${idx + 1}`}>
+                      <img src={url} alt={`portfolio-${idx}`} className="w-full h-24 object-cover" />
+                    </button>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
+
+          <aside className="space-y-4">
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
+              <h4 className="font-bold text-zinc-900 text-sm sm:text-base">Approval</h4>
+              <p className="text-zinc-500 text-xs leading-relaxed">Use the approval modal to set password, assign zones and categories.</p>
+              <div className="flex flex-col gap-2 pt-1">
+                <button onClick={() => setApprovalOpen(true)} className="w-full px-4 py-2 bg-zinc-900 hover:bg-black text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors shadow-sm cursor-pointer">Open Approval Modal</button>
+                <button onClick={() => setConfirmOpen(true)} className="w-full px-4 py-2 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">Request Changes</button>
               </div>
             </div>
-          </div>
 
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-            <h4 className="font-semibold text-slate-200">Reject</h4>
-            <textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="Reason for rejection" className="w-full mt-2 px-3 py-2 rounded bg-slate-700/40 text-slate-100" />
-            <div className="flex gap-2 mt-3">
-              <button onClick={handleReject} disabled={rejecting} className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded">{rejecting ? 'Rejecting...' : 'Reject'}</button>
-              <button onClick={() => {}} className="flex-1 px-4 py-2 bg-slate-700 text-slate-200 rounded">Ask for Resubmission</button>
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
+              <h4 className="font-bold text-zinc-900 text-sm sm:text-base">Reject</h4>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Reason for rejection..."
+                className="w-full px-3 py-2 rounded-lg border border-zinc-200 text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
+                rows={3}
+              />
+              <div className="flex flex-col gap-2">
+                <button onClick={handleReject} disabled={rejecting} className="w-full px-4 py-2 bg-zinc-900 hover:bg-black disabled:opacity-50 text-white rounded-lg text-xs sm:text-sm font-semibold transition-colors shadow-sm cursor-pointer">
+                  {rejecting ? 'Rejecting...' : 'Confirm Rejection'}
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4">
-            <h4 className="font-semibold text-slate-200">Contact</h4>
-            <p className="text-slate-300">Emergency: {detail.emergencyContact?.name || '—'} • {detail.emergencyContact?.phone || '—'}</p>
-            <p className="mt-2 text-slate-400 text-xs">Application timeline available in activity logs</p>
-          </div>
-        </aside>
-      </div>
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-2">
+              <h4 className="font-bold text-zinc-900 text-sm">Emergency Contact</h4>
+              <p className="text-zinc-700 text-xs">{detail.emergencyContact?.name || '—'} • {detail.emergencyContact?.phone || '—'}</p>
+              <p className="text-zinc-400 text-[11px] pt-1 border-t border-zinc-100">Application timeline available in activity logs</p>
+            </div>
+          </aside>
+        </div>
+
         <LightboxViewer images={portfolio} initialIndex={lightboxIndex} open={lightboxOpen} onClose={() => setLightboxOpen(false)} />
 
-        <ServiceApprovalModal open={approvalOpen} onClose={() => setApprovalOpen(false)} defaultZones={detail.preferredZones} defaultCategories={detail.serviceCategories} onApprove={async ({ password, assignedZones: z, assignedCategories: c }) => {
-          await handleApprove({ password, assignedZones: z, assignedCategories: c });
-        }} />
+        <ServiceApprovalModal
+          open={approvalOpen}
+          onClose={() => setApprovalOpen(false)}
+          defaultZones={detail.preferredZones}
+          defaultCategories={detail.serviceCategories}
+          onApprove={async ({ password, assignedZones: z, assignedCategories: c }) => {
+            await handleApprove({ password, assignedZones: z, assignedCategories: c });
+          }}
+        />
 
-        <ConfirmDialog open={confirmOpen} title="Request Changes" description="Send a request for changes to the applicant." onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' }); }} />
-
+        <ConfirmDialog
+          open={confirmOpen}
+          title="Request Changes"
+          description="Send a request for changes to the applicant."
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            (window as any).__PUSH_TOAST?.({ title: 'Change request sent', kind: 'info' });
+          }}
+        />
       </div>
     </ToastProvider>
   );

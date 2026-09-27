@@ -114,11 +114,9 @@ export default function AdminCmsPage() {
         throw new Error(payload?.error || "Failed to load pages.");
       }
 
-      // Payload structure contains { users: [...], count: X } due to admin proxy format
       const loadedList = Array.isArray(payload?.users) ? payload.users : [];
       setPages(loadedList);
 
-      // Auto-load selected page details
       const activePage = loadedList.find((p: any) => p.key === selectedKey);
       if (activePage) {
         setEditorTitle(activePage.title);
@@ -139,7 +137,6 @@ export default function AdminCmsPage() {
     void loadPages();
   }, [selectedKey]);
 
-  // Handle page select
   const handleSelectPage = (key: string) => {
     setSelectedKey(key);
     setViewMode("edit");
@@ -147,7 +144,6 @@ export default function AdminCmsPage() {
     setError("");
   };
 
-  // Seed DB with defaults
   const handleSeedAll = async () => {
     setSeeding(true);
     setError("");
@@ -155,7 +151,6 @@ export default function AdminCmsPage() {
     try {
       let count = 0;
       for (const meta of DEFAULT_PAGES_META) {
-        // Only seed if not already present
         const alreadyExists = pages.some(p => p.key === meta.key && p.content.trim().length > 0);
         if (!alreadyExists) {
           const payload = {
@@ -179,7 +174,6 @@ export default function AdminCmsPage() {
     }
   };
 
-  // Save current page
   const handleSave = async () => {
     if (!editorTitle.trim() || !editorContent.trim()) {
       setError("Title and Content cannot be empty.");
@@ -206,10 +200,7 @@ export default function AdminCmsPage() {
       }
 
       setSuccessMsg(`"${editorTitle}" updated successfully!`);
-      
-      // Auto clear alert
       setTimeout(() => setSuccessMsg(""), 3500);
-      
       await loadPages(false);
     } catch (err: any) {
       setError(err.message || "Failed to save data.");
@@ -218,7 +209,6 @@ export default function AdminCmsPage() {
     }
   };
 
-  // Reset current selection
   const handleResetToDefault = () => {
     const meta = DEFAULT_PAGES_META.find(p => p.key === selectedKey);
     if (meta) {
@@ -228,7 +218,6 @@ export default function AdminCmsPage() {
     }
   };
 
-  // Filter pages lists
   const filteredMeta = DEFAULT_PAGES_META.filter(p => {
     const term = searchTerm.toLowerCase();
     return p.title.toLowerCase().includes(term) || p.key.toLowerCase().includes(term) || p.group.toLowerCase().includes(term);
@@ -238,28 +227,28 @@ export default function AdminCmsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            <FileText className="text-indigo-400 h-7 w-7" />
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
+            <FileText className="text-zinc-900 h-6 w-6" />
             Footer Pages &amp; CMS
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-xs sm:text-sm text-zinc-500">
             Publish, edit, and organize content pages dynamically rendered on the buyer frontend.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
             onClick={handleSeedAll}
             disabled={seeding || isLoading}
-            className="flex items-center gap-2 rounded-lg border border-indigo-500/20 bg-indigo-500/10 px-4 py-2 text-sm text-indigo-300 transition-all hover:bg-indigo-500/20 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
           >
-            {seeding ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
+            {seeding ? <RefreshCw className="h-4 w-4 animate-spin text-zinc-700" /> : <Layers className="h-4 w-4" />}
             {seeding ? "Seeding..." : "Seed Default Templates"}
           </button>
           <button
             onClick={() => void loadPages()}
             disabled={isLoading}
-            className="flex items-center gap-2 rounded-lg border border-slate-700 bg-[#1e293b] px-4 py-2 text-sm text-slate-300 transition-all hover:bg-slate-800 active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
           >
             <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
@@ -268,44 +257,43 @@ export default function AdminCmsPage() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200 animate-fadeIn">
-          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+        <div className="flex items-start gap-3 rounded-xl border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-zinc-900" />
           <p className="leading-relaxed">{error}</p>
         </div>
       )}
 
       {successMsg && (
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200 animate-fadeIn">
-          <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-          <p className="leading-relaxed">{successMsg}</p>
+        <div className="flex items-start gap-3 rounded-xl border border-zinc-900 bg-zinc-900 px-4 py-3 text-sm text-white">
+          <CheckCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-white" />
+          <p className="leading-relaxed font-medium">{successMsg}</p>
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        
         {/* Navigation Sidebar */}
-        <div className="flex flex-col rounded-2xl border border-slate-800 bg-[#1e293b] overflow-hidden h-[700px] shadow-xl">
-          <div className="p-4 border-b border-slate-800">
+        <div className="flex flex-col rounded-xl border border-zinc-200 bg-white overflow-hidden h-[700px] shadow-sm">
+          <div className="p-4 border-b border-zinc-200 bg-zinc-50/50">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search CMS pages..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-9 pr-4 text-xs sm:text-sm text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all"
+                className="w-full rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
               />
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-3 scrollbar-thin">
+          <div className="flex-1 overflow-y-auto p-2 space-y-3">
             {["Get to Know Us", "For Sellers", "Payment & Shipping", "Legal"].map((grp) => {
               const grpItems = filteredMeta.filter(item => item.group === grp);
               if (grpItems.length === 0) return null;
 
               return (
                 <div key={grp} className="space-y-1">
-                  <h4 className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <h4 className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                     {grp}
                   </h4>
                   <div className="space-y-0.5">
@@ -317,23 +305,23 @@ export default function AdminCmsPage() {
                         <button
                           key={meta.key}
                           onClick={() => handleSelectPage(meta.key)}
-                          className={`flex w-full items-center justify-between px-3 py-2 text-left rounded-lg transition-all cursor-pointer ${
+                          className={`flex w-full items-center justify-between px-3 py-2 text-left rounded-lg transition-colors cursor-pointer text-xs sm:text-sm ${
                             isActive
-                              ? "bg-indigo-600 text-white font-medium shadow-md shadow-indigo-600/10"
-                              : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40"
+                              ? "bg-zinc-900 text-white font-medium"
+                              : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="text-xs shrink-0 text-slate-500">
+                            <span className="text-xs shrink-0 text-zinc-400">
                               <i className={meta.icon} />
                             </span>
-                            <span className="text-xs sm:text-sm truncate">{meta.title}</span>
+                            <span className="truncate">{meta.title}</span>
                           </div>
                           {hasData && (
-                            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold border ${
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold border uppercase tracking-wider ${
                               isActive 
-                                ? "bg-white/20 border-white/20 text-white" 
-                                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+                                ? "bg-white/20 border-white/30 text-white" 
+                                : "bg-zinc-100 border-zinc-200 text-zinc-700"
                             }`}>
                               Live
                             </span>
@@ -349,22 +337,21 @@ export default function AdminCmsPage() {
         </div>
 
         {/* Editor & Preview Workspace */}
-        <div className="lg:col-span-2 flex flex-col rounded-2xl border border-slate-800 bg-[#1e293b] overflow-hidden h-[700px] shadow-xl">
-          
+        <div className="lg:col-span-2 flex flex-col rounded-xl border border-zinc-200 bg-white overflow-hidden h-[700px] shadow-sm">
           {/* Header Workspace Options */}
-          <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/40 px-4 py-3 sm:px-6">
+          <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50/75 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex rounded-lg bg-indigo-500/15 p-1.5 text-indigo-400 text-xs font-bold font-mono">
+              <span className="inline-flex rounded-md bg-zinc-100 border border-zinc-200 px-2 py-1 text-zinc-800 text-xs font-semibold font-mono">
                 /{selectedKey}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+              <div className="flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5">
                 <button
                   onClick={() => setViewMode("edit")}
-                  className={`flex items-center gap-1 px-3 py-1 text-xs rounded-md transition-all cursor-pointer ${
-                    viewMode === "edit" ? "bg-indigo-500 text-white shadow-sm font-medium" : "text-slate-400 hover:text-slate-200"
+                  className={`flex items-center gap-1 px-3 py-1 text-xs rounded-md transition-colors cursor-pointer ${
+                    viewMode === "edit" ? "bg-zinc-900 text-white shadow-sm font-medium" : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
                   <Edit2 className="h-3 w-3" />
@@ -372,8 +359,8 @@ export default function AdminCmsPage() {
                 </button>
                 <button
                   onClick={() => setViewMode("preview")}
-                  className={`flex items-center gap-1 px-3 py-1 text-xs rounded-md transition-all cursor-pointer ${
-                    viewMode === "preview" ? "bg-indigo-500 text-white shadow-sm font-medium" : "text-slate-400 hover:text-slate-200"
+                  className={`flex items-center gap-1 px-3 py-1 text-xs rounded-md transition-colors cursor-pointer ${
+                    viewMode === "preview" ? "bg-zinc-900 text-white shadow-sm font-medium" : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
                   <Eye className="h-3 w-3" />
@@ -383,7 +370,7 @@ export default function AdminCmsPage() {
 
               <button
                 onClick={handleResetToDefault}
-                className="flex items-center gap-1 rounded-lg border border-slate-700 bg-[#1e293b] px-3 py-1 text-xs text-slate-300 transition-colors hover:bg-slate-800 cursor-pointer"
+                className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-1 text-xs text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
                 title="Reset editor to standard defaults"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -393,7 +380,7 @@ export default function AdminCmsPage() {
               <button
                 onClick={handleSave}
                 disabled={isSaving || isLoading}
-                className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white transition-all hover:bg-indigo-500 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 cursor-pointer shadow-md shadow-indigo-600/10"
+                className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors hover:bg-black disabled:opacity-50 cursor-pointer"
               >
                 {isSaving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                 Save Page
@@ -404,10 +391,10 @@ export default function AdminCmsPage() {
           {/* Body Workspace */}
           <div className="flex-1 overflow-hidden relative">
             {isLoading ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-slate-900/10 backdrop-blur-sm z-30">
+              <div className="absolute inset-0 flex items-center justify-center bg-white/70 backdrop-blur-sm z-30">
                 <div className="flex flex-col items-center gap-2">
-                  <RefreshCw className="h-8 w-8 text-indigo-500 animate-spin" />
-                  <span className="text-slate-400 text-sm">Loading page metadata...</span>
+                  <RefreshCw className="h-6 w-6 text-zinc-700 animate-spin" />
+                  <span className="text-zinc-500 text-sm">Loading page metadata...</span>
                 </div>
               </div>
             ) : null}
@@ -415,7 +402,7 @@ export default function AdminCmsPage() {
             {viewMode === "edit" ? (
               <div className="flex flex-col h-full p-4 space-y-4">
                 <div className="space-y-1">
-                  <label htmlFor="page-title-input" className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  <label htmlFor="page-title-input" className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Page Title
                   </label>
                   <input
@@ -424,14 +411,14 @@ export default function AdminCmsPage() {
                     value={editorTitle}
                     onChange={(e) => setEditorTitle(e.target.value)}
                     placeholder="Enter visual page title"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-semibold"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 font-semibold"
                   />
                 </div>
 
                 <div className="flex-1 flex flex-col space-y-1 min-h-0">
-                  <label htmlFor="page-content-input" className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex justify-between">
+                  <label htmlFor="page-content-input" className="text-xs font-semibold text-zinc-500 uppercase tracking-wider flex justify-between">
                     <span>Page Content (Markdown Enabled)</span>
-                    <span className="text-[10px] text-slate-500 lowercase">
+                    <span className="text-[10px] text-zinc-400 lowercase">
                       {editorContent.split(/\s+/).filter(Boolean).length} words / {editorContent.length} chars
                     </span>
                   </label>
@@ -440,36 +427,36 @@ export default function AdminCmsPage() {
                     value={editorContent}
                     onChange={(e) => setEditorContent(e.target.value)}
                     placeholder="# Write your page Markdown headers and content here..."
-                    className="w-full flex-1 rounded-xl border border-slate-700 bg-slate-950 p-4 text-xs sm:text-sm text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-mono leading-relaxed resize-none scrollbar-thin overflow-y-auto"
+                    className="w-full flex-1 rounded-lg border border-zinc-200 bg-white p-4 text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 font-mono leading-relaxed resize-none overflow-y-auto"
                   />
                 </div>
               </div>
             ) : (
-              <div className="h-full overflow-y-auto p-6 scrollbar-thin bg-slate-950 text-slate-200">
+              <div className="h-full overflow-y-auto p-6 bg-zinc-50 text-zinc-900">
                 <div className="max-w-2xl mx-auto space-y-6">
                   {/* Mock Page Canvas */}
-                  <div className="border-b border-slate-800 pb-4">
-                    <span className="inline-flex rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-400 border border-indigo-500/20 mb-3 uppercase tracking-wider font-semibold">
+                  <div className="border-b border-zinc-200 pb-4">
+                    <span className="inline-flex rounded border border-zinc-900 bg-zinc-900 px-2.5 py-0.5 text-[10px] font-semibold text-white uppercase tracking-wider mb-3">
                       Live Preview
                     </span>
-                    <h1 className="text-3xl font-extrabold text-white tracking-tight">{editorTitle || "Untitled Page"}</h1>
-                    <p className="text-xs text-slate-500 mt-2 font-mono">
+                    <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">{editorTitle || "Untitled Page"}</h1>
+                    <p className="text-xs text-zinc-500 mt-2 font-mono">
                       Path: /info/{selectedKey} • Last updated: Just now
                     </p>
                   </div>
 
-                  <div className="prose prose-invert max-w-none text-slate-300 leading-relaxed text-sm sm:text-base space-y-4">
+                  <div className="text-zinc-800 leading-relaxed text-sm sm:text-base space-y-4">
                     {editorContent ? (
                       editorContent.split("\n\n").map((block, idx) => {
                         const trimmed = block.trim();
                         if (trimmed.startsWith("# ")) {
-                          return <h1 key={idx} className="text-2xl font-bold text-white pt-2 border-b border-slate-800/40 pb-1">{trimmed.substring(2)}</h1>;
+                          return <h1 key={idx} className="text-xl sm:text-2xl font-bold text-zinc-900 pt-2 border-b border-zinc-200 pb-1">{trimmed.substring(2)}</h1>;
                         }
                         if (trimmed.startsWith("## ")) {
-                          return <h2 key={idx} className="text-xl font-bold text-slate-100 pt-2">{trimmed.substring(3)}</h2>;
+                          return <h2 key={idx} className="text-lg sm:text-xl font-bold text-zinc-900 pt-2">{trimmed.substring(3)}</h2>;
                         }
                         if (trimmed.startsWith("### ")) {
-                          return <h3 key={idx} className="text-lg font-bold text-slate-200 pt-1">{trimmed.substring(4)}</h3>;
+                          return <h3 key={idx} className="text-base sm:text-lg font-bold text-zinc-900 pt-1">{trimmed.substring(4)}</h3>;
                         }
                         if (trimmed.startsWith("* ") || trimmed.startsWith("- ")) {
                           return (
@@ -489,7 +476,6 @@ export default function AdminCmsPage() {
                             </ol>
                           );
                         }
-                        // Handle formatting like **text**
                         return (
                           <p key={idx} className="whitespace-pre-line leading-relaxed">
                             {trimmed}
@@ -497,8 +483,8 @@ export default function AdminCmsPage() {
                         );
                       })
                     ) : (
-                      <div className="flex flex-col items-center py-10 text-center text-slate-500 gap-2">
-                        <AlertCircle className="h-10 w-10 text-slate-600" />
+                      <div className="flex flex-col items-center py-10 text-center text-zinc-400 gap-2">
+                        <AlertCircle className="h-10 w-10 text-zinc-300" />
                         <p>No content written for this page yet.</p>
                       </div>
                     )}
@@ -506,7 +492,6 @@ export default function AdminCmsPage() {
                 </div>
               </div>
             )}
-
           </div>
         </div>
       </div>

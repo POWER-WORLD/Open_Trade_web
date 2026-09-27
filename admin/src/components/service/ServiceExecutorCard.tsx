@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Star, Truck } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { ExecutorStatusBadge } from './ExecutorStatusBadge';
 
 interface Props {
@@ -29,40 +29,40 @@ export function ServiceExecutorCard({
 }: Props) {
   return (
     <Link href={`/service/approved-executors/${employeeId}`}>
-      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-all cursor-pointer">
+      <div className="bg-white border border-zinc-200 rounded-2xl p-5 hover:border-zinc-300 shadow-xs transition-all cursor-pointer space-y-3">
         <div className="flex justify-between items-start">
           <div>
-            <h3 className="font-semibold text-slate-100">{fullName}</h3>
-            <p className="text-xs text-slate-400 mt-1">{employeeId}</p>
+            <h3 className="font-semibold text-zinc-900">{fullName}</h3>
+            <p className="text-xs text-zinc-400 mt-0.5">{employeeId}</p>
           </div>
           <ExecutorStatusBadge status={status} />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mt-3 text-sm text-slate-300">
+        <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-slate-400">Services</p>
-            <p className="font-medium text-slate-100">{serviceCategories.join(', ')}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Services</p>
+            <p className="font-medium text-zinc-800 text-xs mt-0.5 truncate">{serviceCategories.join(', ') || 'General'}</p>
           </div>
           <div>
-            <p className="text-slate-400">Contact</p>
-            <p className="font-medium text-slate-100">{phone}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Contact</p>
+            <p className="font-medium text-zinc-800 text-xs mt-0.5">{phone}</p>
           </div>
           <div>
-            <p className="text-slate-400">Completed</p>
-            <p className="font-medium text-slate-100">{completedServices}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Completed</p>
+            <p className="font-semibold text-zinc-900 mt-0.5">{completedServices}</p>
           </div>
           <div>
-            <p className="text-slate-400">Earnings</p>
-            <p className="font-medium text-slate-100">₹{earnings}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Earnings</p>
+            <p className="font-semibold text-zinc-900 mt-0.5">₹{earnings}</p>
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-700/30 flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <Star className="w-3.5 h-3.5 text-yellow-300" />
-            <span className="text-slate-200">{rating.toFixed(1)}</span>
+        <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-xs text-zinc-500">
+          <div className="flex items-center gap-1.5">
+            <Star className="w-3.5 h-3.5 fill-zinc-900 text-zinc-900" />
+            <span className="font-semibold text-zinc-900">{rating.toFixed(1)} / 5.0</span>
           </div>
-          <div className="text-slate-300 text-xs">{city}</div>
+          <div className="text-zinc-600 font-medium">{city}</div>
         </div>
       </div>
     </Link>

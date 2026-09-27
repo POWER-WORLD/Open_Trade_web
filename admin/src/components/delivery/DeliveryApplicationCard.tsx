@@ -53,40 +53,40 @@ export function DeliveryApplicationCard({
 
   return (
     <Link href={`/delivery/pending-applications/${resolvedId}`}>
-      <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-all hover:border-slate-600/50 cursor-pointer space-y-3">
+      <div className="bg-white border border-zinc-200 rounded-2xl p-5 hover:border-zinc-300 shadow-xs transition-all cursor-pointer space-y-3">
         <div className="flex justify-between items-start">
           <div>
-            <h3 className="font-semibold text-slate-100">{resolvedFullName}</h3>
-            <p className="text-xs text-slate-400 mt-1">{resolvedId}</p>
+            <h3 className="font-semibold text-zinc-900">{resolvedFullName}</h3>
+            <p className="text-xs text-zinc-400 mt-0.5">{resolvedId}</p>
           </div>
           <DeliveryStatusBadge status={resolvedStatus} />
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-slate-400">Phone</p>
-            <p className="text-slate-200 font-medium">{resolvedPhone}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Phone</p>
+            <p className="text-zinc-800 font-medium text-xs mt-0.5">{resolvedPhone}</p>
           </div>
           <div>
-            <p className="text-slate-400">Email</p>
-            <p className="text-slate-200 font-medium text-xs truncate">{resolvedEmail}</p>
+            <p className="text-xs uppercase tracking-wide text-zinc-400 font-medium">Email</p>
+            <p className="text-zinc-800 font-medium text-xs truncate mt-0.5">{resolvedEmail}</p>
           </div>
-          <div className="flex items-center gap-1">
-            <MapPin className="w-4 h-4 text-slate-500" />
-            <span className="text-slate-300">{city}, {state}</span>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-600">
+            <MapPin className="w-3.5 h-3.5 text-zinc-400" />
+            <span>{city}, {state}</span>
           </div>
-          <div className="flex items-center gap-1">
-            <Truck className="w-4 h-4 text-slate-500" />
-            <span className="text-slate-300 capitalize">{resolvedVehicleType}</span>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-600">
+            <Truck className="w-3.5 h-3.5 text-zinc-400" />
+            <span className="capitalize">{resolvedVehicleType}</span>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-600/30 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-1 text-slate-400">
+        <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1 text-zinc-400">
             <Calendar className="w-3.5 h-3.5" />
             {new Date(submittedAt).toLocaleDateString()}
           </div>
-          <span className="text-indigo-400 font-medium">Review →</span>
+          <span className="text-zinc-900 font-semibold group-hover:underline">Review →</span>
         </div>
       </div>
     </Link>

@@ -76,14 +76,14 @@ function settlementBadge(status?: string) {
   const normalized = String(status || 'pending').toLowerCase();
 
   if (normalized === 'settled') {
-    return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200';
+    return 'border-zinc-900 bg-zinc-900 text-white';
   }
 
   if (normalized === 'flagged') {
-    return 'border-rose-500/30 bg-rose-500/10 text-rose-200';
+    return 'border-zinc-300 bg-zinc-100 text-zinc-900 font-semibold';
   }
 
-  return 'border-amber-500/30 bg-amber-500/10 text-amber-200';
+  return 'border-zinc-200 bg-zinc-50 text-zinc-700';
 }
 
 export default function CODManagementPage() {
@@ -170,8 +170,8 @@ export default function CODManagementPage() {
       accessor: (batch) => batch.settlementBatchId,
       render: (batch) => (
         <div className="space-y-1">
-          <p className="font-semibold text-slate-100">{batch.settlementBatchId}</p>
-          <p className="text-xs text-slate-400">{batch.processedBy}</p>
+          <p className="font-semibold text-zinc-900">{batch.settlementBatchId}</p>
+          <p className="text-xs text-zinc-500">{batch.processedBy}</p>
         </div>
       ),
     },
@@ -184,8 +184,8 @@ export default function CODManagementPage() {
         const agent = batch.employeeId ? agentMap.get(batch.employeeId) : null;
         return (
           <div className="space-y-1">
-            <p className="font-semibold text-slate-100">{agent?.fullName || batch.employeeId || 'All agents'}</p>
-            <p className="text-xs text-slate-400">{agent ? `${agent.city}, ${agent.state}` : 'Batch settlement'}</p>
+            <p className="font-semibold text-zinc-900">{agent?.fullName || batch.employeeId || 'All agents'}</p>
+            <p className="text-xs text-zinc-500">{agent ? `${agent.city}, ${agent.state}` : 'Batch settlement'}</p>
           </div>
         );
       },
@@ -197,8 +197,8 @@ export default function CODManagementPage() {
       accessor: (batch) => batch.totalAmount,
       render: (batch) => (
         <div className="space-y-1">
-          <p className="font-semibold text-slate-100">{formatCurrency(batch.totalAmount)}</p>
-          <p className="text-xs text-slate-500">{batch.settledCount} assignments</p>
+          <p className="font-semibold text-zinc-900">{formatCurrency(batch.totalAmount)}</p>
+          <p className="text-xs text-zinc-500">{batch.settledCount} assignments</p>
         </div>
       ),
     },
@@ -220,8 +220,8 @@ export default function CODManagementPage() {
       accessor: (batch) => batch.processedAt,
       render: (batch) => (
         <div className="space-y-1 text-sm">
-          <p className="text-slate-200">{formatDateTime(batch.processedAt)}</p>
-          <p className="text-xs text-slate-500">{batch.notes}</p>
+          <p className="text-zinc-700">{formatDateTime(batch.processedAt)}</p>
+          <p className="text-xs text-zinc-500">{batch.notes}</p>
         </div>
       ),
     },
@@ -243,14 +243,14 @@ export default function CODManagementPage() {
                 ? current.filter((id) => id !== assignment.assignmentId)
                 : [...current, assignment.assignmentId]);
             }}
-            className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-700 text-indigo-600"
+            className="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
           />
           <div className="space-y-1">
-            <p className="font-semibold text-slate-100">{assignment.orderId}</p>
-            <p className="text-xs text-slate-400">{assignment.assignmentId}</p>
-            <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-400">
-              <span className="rounded-full border border-slate-700/60 bg-slate-900/40 px-2 py-1">{assignment.deliveryZone || 'Unzoned'}</span>
-              <span className="rounded-full border border-slate-700/60 bg-slate-900/40 px-2 py-1 capitalize">{assignment.priority || 'normal'}</span>
+            <p className="font-semibold text-zinc-900">{assignment.orderId}</p>
+            <p className="text-xs text-zinc-500">{assignment.assignmentId}</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-zinc-500">
+              <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-medium text-zinc-700">{assignment.deliveryZone || 'Unzoned'}</span>
+              <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-medium text-zinc-700 capitalize">{assignment.priority || 'normal'}</span>
             </div>
           </div>
         </div>
@@ -265,8 +265,8 @@ export default function CODManagementPage() {
         const agent = agentMap.get(assignment.employeeId);
         return (
           <div className="space-y-1">
-            <p className="font-semibold text-slate-100">{agent?.fullName || assignment.employeeId}</p>
-            <p className="text-xs text-slate-400">{agent ? `${agent.city}, ${agent.state}` : 'Profile pending'}</p>
+            <p className="font-semibold text-zinc-900">{agent?.fullName || assignment.employeeId}</p>
+            <p className="text-xs text-zinc-500">{agent ? `${agent.city}, ${agent.state}` : 'Profile pending'}</p>
             {agent ? <DeliveryStatusBadge status={agent.status} online={agent.status === 'active' || agent.status === 'on_delivery'} /> : null}
           </div>
         );
@@ -279,8 +279,8 @@ export default function CODManagementPage() {
       accessor: (assignment) => assignment.codAmount || 0,
       render: (assignment) => (
         <div className="space-y-1">
-          <p className="font-semibold text-slate-100">{formatCurrency(assignment.codAmount || 0)}</p>
-          <p className="text-xs text-slate-500">{formatDateTime(assignment.assignedAt)}</p>
+          <p className="font-semibold text-zinc-900">{formatCurrency(assignment.codAmount || 0)}</p>
+          <p className="text-xs text-zinc-400">{formatDateTime(assignment.assignedAt)}</p>
         </div>
       ),
     },
@@ -289,9 +289,9 @@ export default function CODManagementPage() {
       label: 'Delivery',
       render: (assignment) => (
         <div className="space-y-1 text-sm">
-          <p className="text-slate-200">{assignment.customerName}</p>
-          <p className="text-xs text-slate-400">{assignment.customerPhone}</p>
-          <p className="text-xs text-slate-500">{assignment.estimatedDeliveryTime || 'ETA pending'}</p>
+          <p className="text-zinc-800">{assignment.customerName}</p>
+          <p className="text-xs text-zinc-500">{assignment.customerPhone}</p>
+          <p className="text-xs text-zinc-400">{assignment.estimatedDeliveryTime || 'ETA pending'}</p>
         </div>
       ),
     },
@@ -302,23 +302,23 @@ export default function CODManagementPage() {
       accessor: (assignment) => String(assignment.codSettlementStatus || 'pending'),
       render: (assignment) => (
         <div className="space-y-2">
-          <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${settlementBadge(assignment.codSettlementStatus)}`}>
+          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${settlementBadge(assignment.codSettlementStatus)}`}>
             {assignment.codSettlementStatus || 'pending'}
           </span>
-          <p className="text-xs text-slate-500">{assignment.codSettledAt ? `Settled ${formatDateTime(assignment.codSettledAt)}` : 'Awaiting settlement'}</p>
+          <p className="text-xs text-zinc-400">{assignment.codSettledAt ? `Settled ${formatDateTime(assignment.codSettledAt)}` : 'Awaiting settlement'}</p>
         </div>
       ),
     },
   ];
 
   const assignmentEmptyState = (
-    <div className="rounded-2xl border border-dashed border-slate-700/60 bg-slate-800/30 px-6 py-12 text-center text-slate-400">
+    <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-12 text-center text-zinc-500">
       No COD assignments matched the current filters.
     </div>
   );
 
   const settlementEmptyState = (
-    <div className="rounded-2xl border border-dashed border-slate-700/60 bg-slate-800/30 px-6 py-10 text-center text-slate-400">
+    <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-10 text-center text-zinc-500">
       No settlement batches available for the selected filters.
     </div>
   );
@@ -452,13 +452,13 @@ export default function CODManagementPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <div className="inline-flex items-center gap-2 rounded-full border border-yellow-500/30 bg-yellow-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-yellow-200">
+        <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-700">
           <ShieldAlert className="h-3.5 w-3.5" />
           COD settlement control
         </div>
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold text-slate-100">COD Management</h1>
-          <p className="max-w-3xl text-slate-400">Track cash-on-delivery collections, settle batches, and audit reconciliation history with a live operational workflow.</p>
+          <h1 className="text-3xl font-bold text-zinc-900">COD Management</h1>
+          <p className="max-w-3xl text-zinc-500">Track cash-on-delivery collections, settle batches, and audit reconciliation history with a live operational workflow.</p>
         </div>
       </div>
 
@@ -495,23 +495,23 @@ export default function CODManagementPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,0.9fr)]">
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-700/50 bg-slate-800/50 p-4 md:grid-cols-3">
-            <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3 md:col-span-1">
-              <Search className="h-4 w-4 text-slate-500" />
+          <div className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm md:grid-cols-3">
+            <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm md:col-span-1">
+              <Search className="h-4 w-4 text-zinc-400" />
               <input
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search orders, customers, agents"
-                className="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                className="w-full bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
               />
             </label>
 
-            <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3">
-              <Filter className="h-4 w-4 text-slate-500" />
+            <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
+              <Filter className="h-4 w-4 text-zinc-400" />
               <select
                 value={filterEmployee}
                 onChange={(event) => setFilterEmployee(event.target.value)}
-                className="w-full bg-transparent text-sm text-slate-100 focus:outline-none"
+                className="w-full bg-transparent text-sm text-zinc-900 focus:outline-none cursor-pointer"
               >
                 <option value="">All agents</option>
                 {agents.map((agent) => (
@@ -520,12 +520,12 @@ export default function CODManagementPage() {
               </select>
             </label>
 
-            <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3">
-              <SplitSquareHorizontal className="h-4 w-4 text-slate-500" />
+            <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
+              <SplitSquareHorizontal className="h-4 w-4 text-zinc-400" />
               <select
                 value={filterSettlementState}
                 onChange={(event) => setFilterSettlementState(event.target.value as SettlementFilter)}
-                className="w-full bg-transparent text-sm text-slate-100 focus:outline-none"
+                className="w-full bg-transparent text-sm text-zinc-900 focus:outline-none cursor-pointer"
               >
                 <option value="all">All settlement states</option>
                 <option value="pending">Pending</option>
@@ -545,7 +545,7 @@ export default function CODManagementPage() {
             <OperationalAlertCard
               title="Processing shortcuts"
               message="Use the current queue selection or an employee backlog to close settlement batches quickly."
-              tone="cyan"
+              tone="slate"
               meta={`${pendingQueue.length} visible pending COD rows`}
             />
           </div>
@@ -558,8 +558,8 @@ export default function CODManagementPage() {
             columns={assignmentColumns}
             emptyState={assignmentEmptyState}
             summary={
-              <div className="flex items-center gap-2 rounded-full border border-slate-700/50 bg-slate-900/40 px-3 py-1 text-xs text-slate-400">
-                <Users className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs text-zinc-700 font-medium">
+                <Users className="h-3.5 w-3.5 text-zinc-500" />
                 {selectedAssignmentIds.length} selected
               </div>
             }
@@ -574,7 +574,7 @@ export default function CODManagementPage() {
                     event.stopPropagation();
                     setSelectedAssignmentIds((current) => current.includes(assignment.assignmentId) ? current.filter((id) => id !== assignment.assignmentId) : [...current, assignment.assignmentId]);
                   }}
-                  className="rounded-lg border border-slate-700/60 bg-slate-900/50 px-3 py-2 text-xs font-medium text-slate-200"
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 cursor-pointer"
                 >
                   {selectedAssignmentIds.includes(assignment.assignmentId) ? 'Unselect' : 'Select'}
                 </button>
@@ -584,7 +584,7 @@ export default function CODManagementPage() {
                     event.stopPropagation();
                     setSelectedSettlementId(assignment.codSettlementBatchId || '');
                   }}
-                  className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-medium text-indigo-200"
+                  className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer shadow-xs"
                 >
                   Inspect
                 </button>
@@ -592,12 +592,12 @@ export default function CODManagementPage() {
             )}
           />
 
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-700/50 bg-slate-800/50 px-4 py-3 text-sm text-slate-400">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs sm:text-sm text-zinc-600 shadow-sm">
             <span>{filteredAssignments.length} COD rows visible</span>
             <button
               type="button"
               onClick={() => setSelectedAssignmentIds(filteredAssignments.filter((assignment) => String(assignment.codSettlementStatus || 'pending') !== 'settled').map((assignment) => assignment.assignmentId))}
-              className="rounded-lg border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200"
+              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer shadow-xs"
             >
               Select visible pending
             </button>
@@ -611,28 +611,28 @@ export default function CODManagementPage() {
             events={workflowEvents}
           />
 
-          <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 space-y-4">
+          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-100">Batch processing</h3>
-                <p className="mt-1 text-sm text-slate-400">Process selected rows or the current backlog for one employee.</p>
+                <h3 className="text-base font-semibold text-zinc-900">Batch processing</h3>
+                <p className="mt-1 text-sm text-zinc-500">Process selected rows or the current backlog for one employee.</p>
               </div>
               <button
                 type="button"
                 onClick={() => void loadCODDashboard()}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 shadow-xs cursor-pointer"
               >
                 <RefreshCcw className="h-3.5 w-3.5" />
                 Refresh
               </button>
             </div>
 
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-zinc-700">
               Settlement agent
               <select
                 value={filterEmployee}
                 onChange={(event) => setFilterEmployee(event.target.value)}
-                className="mt-2 w-full rounded-xl border border-slate-700/50 bg-slate-900/50 px-4 py-3 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                className="mt-2 w-full rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400 cursor-pointer"
               >
                 <option value="">All agents</option>
                 {agents.map((agent) => (
@@ -646,7 +646,7 @@ export default function CODManagementPage() {
                 type="button"
                 onClick={() => void processSettlement('settled', selectedAssignmentIds.length > 0 ? selectedAssignmentIds : pendingQueue.map((assignment) => assignment.assignmentId), filterEmployee || undefined)}
                 disabled={processing}
-                className="rounded-xl border border-emerald-500/30 bg-emerald-500/20 px-4 py-3 text-sm font-semibold text-emerald-50 transition hover:bg-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl bg-zinc-900 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer shadow-sm"
               >
                 {processing ? 'Processing...' : 'Settle batch'}
               </button>
@@ -654,16 +654,16 @@ export default function CODManagementPage() {
                 type="button"
                 onClick={() => void processSettlement('flagged', selectedAssignmentIds, filterEmployee || undefined)}
                 disabled={processing || selectedAssignmentIds.length === 0}
-                className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-100 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl border border-zinc-200 bg-zinc-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 Flag selected
               </button>
             </div>
 
-            <div className="rounded-xl border border-slate-700/50 bg-slate-900/40 p-4 text-sm text-slate-400">
-              <p className="font-medium text-slate-200">Settlement batch hint</p>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 text-xs text-zinc-600">
+              <p className="font-semibold text-zinc-900">Settlement batch hint</p>
               <p className="mt-1">Selected rows: {selectedAssignmentIds.length}. Visible pending queue: {pendingQueue.length}.</p>
-              <p className="mt-2 text-xs text-slate-500">The backend will persist the batch under the <span className="font-semibold text-slate-300">delivery_cod_settlements</span> collection and stamp each assignment with a batch ID.</p>
+              <p className="mt-2 text-zinc-500">The backend will persist the batch under the <span className="font-medium text-zinc-800">delivery_cod_settlements</span> collection and stamp each assignment with a batch ID.</p>
             </div>
           </section>
 
@@ -676,7 +676,7 @@ export default function CODManagementPage() {
             emptyState={settlementEmptyState}
           />
 
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-700/50 bg-slate-800/50 px-4 py-3 text-sm text-slate-400">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs sm:text-sm text-zinc-600 shadow-sm">
             <span>
               Showing {settlements.length} of {settlementTotal} batches on page {settlementPage}
             </span>
@@ -685,7 +685,7 @@ export default function CODManagementPage() {
                 type="button"
                 onClick={() => setSettlementPage((value) => Math.max(1, value - 1))}
                 disabled={settlementPage === 1}
-                className="rounded-lg border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 Previous
               </button>
@@ -693,7 +693,7 @@ export default function CODManagementPage() {
                 type="button"
                 onClick={() => setSettlementPage((value) => Math.min(settlementPages, value + 1))}
                 disabled={settlementPage === settlementPages}
-                className="rounded-lg border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 Next
               </button>
@@ -701,7 +701,7 @@ export default function CODManagementPage() {
           </div>
 
           {settlementLoading ? (
-            <div className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 text-sm text-slate-400">Loading settlement history...</div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 text-sm text-zinc-500 shadow-sm">Loading settlement history...</div>
           ) : null}
         </div>
       </div>

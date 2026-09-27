@@ -5,8 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { buyerApi } from "@/services/api";
-import { getUser, isAuthenticated, logout } from "@/services/auth";
-import type { BuyerAddress, BuyerCartItem } from "@/types/account";
+import {
+  AUTH_CHANGED_EVENT_NAME,
+  getBuyerDisplayName,
+  getBuyerGreetingName,
+  getUser,
+  isAuthenticated,
+  logout,
+  setUser,
+} from "@/services/auth";
+import type { BuyerAddress, BuyerCartItem, BuyerProfile, BuyerUser } from "@/types/account";
 
 type NavbarRowTwoProps = {
   onOpenMobileMenu: () => void;
@@ -36,14 +44,9 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
     };
 
     const syncNavbarState = async () => {
-      const user = getUser();
+      const user = getUser() as BuyerUser | null;
       const authenticated = isAuthenticated();
-      const resolvedName =
-        user?.full_name ||
-        user?.fullName ||
-        user?.name ||
-        user?.email ||
-        "Buyer";
+      const resolvedName = getBuyerDisplayName(user);
 
       if (!isMounted) {
         return;
@@ -57,13 +60,34 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
         return;
       }
 
-      const [addressesResult, cartResult] = await Promise.allSettled([
+      const [addressesResult, cartResult, profileResult] = await Promise.allSettled([
         buyerApi.getAddresses(),
         buyerApi.getCart(),
+        buyerApi.getProfile(),
       ]);
 
       if (!isMounted) {
         return;
+      }
+
+      if (profileResult.status === "fulfilled") {
+        const profile = profileResult.value?.data?.profile as BuyerProfile | undefined;
+        if (profile?.buyer_full_name) {
+          const profileFullName = profile.buyer_full_name.trim();
+          if (profileFullName) {
+            setUserDisplayName(profileFullName);
+
+            const currentUser = (getUser() || {}) as BuyerUser;
+            if (currentUser.buyer_full_name !== profileFullName) {
+              setUser({
+                ...currentUser,
+                buyer_full_name: profileFullName,
+                buyer_email: profile.buyer_email || currentUser.buyer_email,
+                buyer_phone_number: profile.buyer_phone_number || currentUser.buyer_phone_number,
+              });
+            }
+          }
+        }
       }
 
       if (addressesResult.status === "fulfilled") {
@@ -111,12 +135,14 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
     window.addEventListener("storage", handleSync);
     window.addEventListener("focus", handleSync);
     window.addEventListener(CART_UPDATED_EVENT_NAME, handleSync);
+    window.addEventListener(AUTH_CHANGED_EVENT_NAME, handleSync);
 
     return () => {
       isMounted = false;
       window.removeEventListener("storage", handleSync);
       window.removeEventListener("focus", handleSync);
       window.removeEventListener(CART_UPDATED_EVENT_NAME, handleSync);
+      window.removeEventListener(AUTH_CHANGED_EVENT_NAME, handleSync);
     };
   }, []);
 
@@ -242,7 +268,7 @@ function NavbarActions({
 }: NavbarActionsProps) {
   const router = useRouter();
 
-  const greetingName = useMemo(() => userDisplayName.split(" ")[0] || "Buyer", [userDisplayName]);
+  const greetingName = useMemo(() => getBuyerGreetingName(userDisplayName), [userDisplayName]);
   const cartHref = loggedIn ? "/cart" : "/login?redirectAfterLogin=%2Fcart";
 
   const handleLogout = () => {

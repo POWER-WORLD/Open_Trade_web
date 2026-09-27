@@ -266,28 +266,28 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
   }, [items, scope, searchTerm]);
 
   return (
-    <div className="space-y-4 sm:space-y-6 animate-fade-in opacity-0">
+    <div className="space-y-4 sm:space-y-6 animate-fade-in">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">{meta.title}</h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-400">{meta.subtitle}</p>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">{meta.title}</h2>
+          <p className="mt-1 text-xs sm:text-sm text-zinc-500">{meta.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder={`Search ${scope}...`}
-              className="w-full sm:w-64 rounded-xl border border-slate-700/50 bg-[#1e293b]/80 backdrop-blur-md py-2 pl-9 pr-4 text-[13px] sm:text-sm text-slate-200 transition-all focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 placeholder:text-slate-500 shadow-sm"
+              className="w-full sm:w-64 rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-4 text-[13px] sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 shadow-xs"
             />
           </div>
           <button
             type="button"
             onClick={() => setReloadToken((value) => value + 1)}
-            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-slate-700/50 bg-[#1e293b]/80 backdrop-blur-md px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-slate-300 transition-all hover:bg-slate-800 hover:text-white hover:border-slate-600 shadow-sm"
+            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Refresh
@@ -295,7 +295,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
           <button
             type="button"
             onClick={() => setSearchTerm('')}
-            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-slate-700/50 bg-[#1e293b]/80 backdrop-blur-md px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-slate-300 transition-all hover:bg-slate-800 hover:text-white hover:border-slate-600 shadow-sm"
+            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
           >
             <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Clear
@@ -305,67 +305,64 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {[
-          { label: 'Total', value: items.length.toLocaleString(), gradient: 'from-blue-500/10 to-transparent' },
-          { label: 'Visible', value: visibleItems.length.toLocaleString(), gradient: 'from-indigo-500/10 to-transparent' },
-          { label: 'Source', value: `server2 /api/${meta.endpoint}`, gradient: 'from-emerald-500/10 to-transparent', isText: true },
-          { label: 'Mode', value: 'Buyer API mirror', gradient: 'from-purple-500/10 to-transparent', isText: true },
+          { label: 'Total', value: items.length.toLocaleString() },
+          { label: 'Visible', value: visibleItems.length.toLocaleString() },
+          { label: 'Source', value: `server2 /api/${meta.endpoint}`, isText: true },
+          { label: 'Mode', value: 'Buyer API mirror', isText: true },
         ].map((stat, index) => (
-          <div key={index} className="bg-[#1e293b]/80 backdrop-blur-xl p-4 sm:p-5 rounded-2xl border border-slate-700/50 shadow-lg relative overflow-hidden group hover:border-slate-600 transition-all hover:-translate-y-0.5">
-            <div className={`absolute inset-0 bg-gradient-to-br ${stat.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
-            <div className="relative z-10">
-              <p className="text-[10px] sm:text-xs uppercase tracking-wider font-semibold text-slate-500">{stat.label}</p>
-              <p className={`mt-1 sm:mt-1.5 font-bold text-white tracking-tight ${stat.isText ? 'text-xs sm:text-sm' : 'text-xl sm:text-2xl'}`}>{stat.value}</p>
-            </div>
+          <div key={index} className="bg-white p-4 sm:p-5 rounded-2xl border border-zinc-200 shadow-xs relative overflow-hidden transition-all hover:border-zinc-300">
+            <p className="text-[10px] sm:text-xs uppercase tracking-wider font-semibold text-zinc-400">{stat.label}</p>
+            <p className={`mt-1 sm:mt-1.5 font-bold text-zinc-900 tracking-tight ${stat.isText ? 'text-xs sm:text-sm' : 'text-xl sm:text-2xl'}`}>{stat.value}</p>
           </div>
         ))}
       </div>
 
       {error ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+        <div className="flex items-start gap-3 rounded-2xl border border-zinc-300 bg-zinc-100 px-4 py-3 text-sm text-zinc-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-zinc-900" />
           <div>
-            <p className="font-medium">Could not load {scope}.</p>
-            <p className="text-rose-200/80">{error}</p>
+            <p className="font-semibold">Could not load {scope}.</p>
+            <p className="text-zinc-600">{error}</p>
           </div>
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-700/50 bg-[#1e293b]/80 backdrop-blur-xl shadow-lg">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left whitespace-nowrap sm:whitespace-normal">
             <thead>
-              <tr className="border-b border-slate-700/50 bg-slate-800/30 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-zinc-200 bg-zinc-50/80 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-600">
                 {scope === 'products' ? (
                   <>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Product</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Seller</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Category</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Pricing</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Stock / Sold</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Status</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Created</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4 text-right">Actions</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Product</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Seller</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Category</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Pricing</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Stock / Sold</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Status</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Created</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5 text-right">Actions</th>
                   </>
                 ) : (
                   <>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Service</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Provider</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Category</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Pricing</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Availability</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Status</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4">Created</th>
-                    <th className="px-4 sm:px-6 py-3 sm:py-4 text-right">Actions</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Service</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Provider</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Category</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Pricing</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Availability</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Status</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5">Created</th>
+                    <th className="px-4 sm:px-6 py-3 sm:py-3.5 text-right">Actions</th>
                   </>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-700/50">
+            <tbody className="divide-y divide-zinc-100">
               {isLoading ? (
                 <tr>
-                  <td className="px-6 py-10 text-center text-sm text-slate-400" colSpan={8}>
+                  <td className="px-6 py-12 text-center text-sm text-zinc-400" colSpan={8}>
                     <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      <RefreshCw className="h-4 w-4 animate-spin text-zinc-900" />
                       Loading {scope}...
                     </div>
                   </td>
@@ -383,57 +380,55 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                   const tags = getCatalogTags(item);
                   const status = toText(item.status, 'active');
                   const statusClass = status.toLowerCase() === 'active'
-                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-                    : status.toLowerCase() === 'inactive'
-                      ? 'border-rose-500/20 bg-rose-500/10 text-rose-400'
-                      : 'border-slate-500/20 bg-slate-500/10 text-slate-300';
+                    ? 'border-zinc-900 bg-zinc-900 text-white font-medium'
+                    : 'border-zinc-200 bg-zinc-100 text-zinc-700 font-normal';
 
                   return (
-                    <tr key={`${scope}-${isProduct ? getProductId(item) : getServiceId(item)}`} className="transition-colors hover:bg-slate-800/30 group">
+                    <tr key={`${scope}-${isProduct ? getProductId(item) : getServiceId(item)}`} className="transition-colors hover:bg-zinc-50/80 group">
                       {isProduct ? (
                         <>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-amber-500/80 to-orange-500/80 font-bold text-white shadow-sm ring-1 ring-white/10">
-                                {imageSource ? <img src={imageSource} alt={title} className="h-full w-full object-cover" /> : <Package className="h-4 w-4" />}
+                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 text-zinc-800 font-bold border border-zinc-200 shrink-0">
+                                {imageSource ? <img src={imageSource} alt={title} className="h-full w-full object-cover" /> : <Package className="h-4 w-4 text-zinc-600" />}
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
-                                <p className="truncate text-[13px] font-semibold text-slate-200">{title}</p>
-                                <p className="truncate text-[11px] text-slate-500">{description || 'Product listing'}</p>
+                                <p className="truncate text-[13px] font-semibold text-zinc-900">{title}</p>
+                                <p className="truncate text-[11px] text-zinc-400">{description || 'Product listing'}</p>
                               </div>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="min-w-0 max-w-[140px] sm:max-w-[180px]">
-                              <p className="truncate text-[13px] font-medium text-slate-300">{owner}</p>
-                              <p className="text-[11px] text-slate-500">{toText(item.sellerId || item.shopId, 'Unknown shop')}</p>
+                              <p className="truncate text-[13px] font-medium text-zinc-800">{owner}</p>
+                              <p className="text-[11px] text-zinc-400">{toText(item.sellerId || item.shopId, 'Unknown shop')}</p>
                             </div>
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-slate-300">
-                            <div className="truncate max-w-[150px]">{category}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500 truncate max-w-[150px]">{subCategory}</div>
-                            {tags.length > 0 ? <div className="mt-1 text-[10px] text-slate-500 truncate max-w-[150px]">{tags.slice(0, 3).join(', ')}</div> : null}
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
+                            <div className="truncate max-w-[150px] font-medium">{category}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400 truncate max-w-[150px]">{subCategory}</div>
+                            {tags.length > 0 ? <div className="mt-1 text-[10px] text-zinc-400 truncate max-w-[150px]">{tags.slice(0, 3).join(', ')}</div> : null}
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-slate-300">
-                            <div className="font-semibold text-slate-100">{getProductPrice(item)}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">{item.pricing?.discountPrice ? `Discounted: ${formatCurrency(Number(item.pricing.discountPrice), String(item.pricing?.currency ?? 'USD'))}` : 'No discount'}</div>
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
+                            <div className="font-semibold text-zinc-900">{getProductPrice(item)}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400">{item.pricing?.discountPrice ? `Discounted: ${formatCurrency(Number(item.pricing.discountPrice), String(item.pricing?.currency ?? 'USD'))}` : 'Regular'}</div>
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-slate-300">
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
                             <div>Stock: {getProductStock(item).quantity.toLocaleString()}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">Sold: {getProductStock(item).soldCount.toLocaleString()}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400">Sold: {getProductStock(item).soldCount.toLocaleString()}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
-                            <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${statusClass}`}>
+                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${statusClass}`}>
                               {status}
                             </span>
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[11px] sm:text-[12px] text-slate-400 whitespace-nowrap">{normalizeDate(createdAt)}</td>
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[11px] sm:text-[12px] text-zinc-500 whitespace-nowrap">{normalizeDate(createdAt)}</td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-right">
                             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                              <button type="button" className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-indigo-400/10 hover:text-indigo-400">
+                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
                                 <Edit className="h-4 w-4" />
                               </button>
-                              <button type="button" className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-rose-400/10 hover:text-rose-400">
+                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -443,48 +438,48 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                         <>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-violet-500/80 to-fuchsia-500/80 font-bold text-white shadow-sm ring-1 ring-white/10">
-                                {imageSource ? <img src={imageSource} alt={title} className="h-full w-full object-cover" /> : <Wrench className="h-4 w-4" />}
+                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 text-zinc-800 font-bold border border-zinc-200 shrink-0">
+                                {imageSource ? <img src={imageSource} alt={title} className="h-full w-full object-cover" /> : <Wrench className="h-4 w-4 text-zinc-600" />}
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
-                                <p className="truncate text-[13px] font-semibold text-slate-200">{title}</p>
-                                <p className="truncate text-[11px] text-slate-500">{description || 'Service listing'}</p>
+                                <p className="truncate text-[13px] font-semibold text-zinc-900">{title}</p>
+                                <p className="truncate text-[11px] text-zinc-400">{description || 'Service listing'}</p>
                               </div>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="min-w-0 max-w-[140px] sm:max-w-[180px]">
-                              <p className="truncate text-[13px] font-medium text-slate-300">{owner}</p>
-                              <p className="text-[11px] text-slate-500">{toText(item.providerId || item.shopId, 'Unknown provider')}</p>
+                              <p className="truncate text-[13px] font-medium text-zinc-800">{owner}</p>
+                              <p className="text-[11px] text-zinc-400">{toText(item.providerId || item.shopId, 'Unknown provider')}</p>
                             </div>
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-slate-300">
-                            <div className="truncate max-w-[150px]">{category}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500 truncate max-w-[150px]">{subCategory}</div>
-                            {tags.length > 0 ? <div className="mt-1 text-[10px] text-slate-500 truncate max-w-[150px]">{tags.slice(0, 3).join(', ')}</div> : null}
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
+                            <div className="truncate max-w-[150px] font-medium">{category}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400 truncate max-w-[150px]">{subCategory}</div>
+                            {tags.length > 0 ? <div className="mt-1 text-[10px] text-zinc-400 truncate max-w-[150px]">{tags.slice(0, 3).join(', ')}</div> : null}
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-slate-300">
-                            <div className="font-semibold text-slate-100">{getServicePriceSummary(item).price}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">{getServicePriceSummary(item).type} pricing</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">Inspection: {getServicePriceSummary(item).inspectionFee}</div>
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
+                            <div className="font-semibold text-zinc-900">{getServicePriceSummary(item).price}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400">{getServicePriceSummary(item).type} pricing</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400">Inspection: {getServicePriceSummary(item).inspectionFee}</div>
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-slate-300">
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
                             <div>Duration: {getServiceDuration(item) ? `${getServiceDuration(item)} min` : 'N/A'}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">Days: {summarizeList(getServiceAvailability(item).days)}</div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">Areas: {summarizeList(getServiceAvailability(item).serviceAreas)}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400">Days: {summarizeList(getServiceAvailability(item).days)}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400">Areas: {summarizeList(getServiceAvailability(item).serviceAreas)}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
-                            <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${statusClass}`}>
+                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${statusClass}`}>
                               {status}
                             </span>
                           </td>
-                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[11px] sm:text-[12px] text-slate-400 whitespace-nowrap">{normalizeDate(createdAt)}</td>
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-[11px] sm:text-[12px] text-zinc-500 whitespace-nowrap">{normalizeDate(createdAt)}</td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-right">
                             <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                              <button type="button" className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-indigo-400/10 hover:text-indigo-400">
+                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
                                 <Edit className="h-4 w-4" />
                               </button>
-                              <button type="button" className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-rose-400/10 hover:text-rose-400">
+                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
@@ -496,7 +491,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                 })
               ) : (
                 <tr>
-                  <td className="px-6 py-10 text-center text-sm text-slate-400" colSpan={8}>
+                  <td className="px-6 py-12 text-center text-sm text-zinc-500" colSpan={8}>
                     No {scope} found.
                   </td>
                 </tr>
@@ -505,12 +500,12 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
           </table>
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-700/50 bg-slate-800/20 px-4 sm:px-6 py-4">
-          <p className="text-[11px] sm:text-xs text-slate-500">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-zinc-200 bg-zinc-50/50 px-4 sm:px-6 py-3.5">
+          <p className="text-[11px] sm:text-xs text-zinc-500">
             Showing {visibleItems.length} of {items.length} {scope}
           </p>
-          <p className="text-[11px] sm:text-xs text-slate-500">
-            {scope === 'products' ? 'Live product records from buyer2 marketplace collections' : 'Live service records from buyer2 marketplace collections'}
+          <p className="text-[11px] sm:text-xs text-zinc-400">
+            {scope === 'products' ? 'Live product records' : 'Live service records'}
           </p>
         </div>
       </div>

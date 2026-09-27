@@ -156,9 +156,9 @@ export default function DeliveryAnalyticsPage() {
 
   const assignmentStatusData = useMemo(() => {
     const buckets = [
-      { name: 'Active', value: assignments.filter((assignment) => ['assigned', 'accepted', 'picked_up', 'in_transit', 'near_destination', 'delayed'].includes(assignment.status)).length, color: '#3b82f6' },
-      { name: 'Completed', value: assignments.filter((assignment) => ['delivered', 'completed'].includes(assignment.status)).length, color: '#10b981' },
-      { name: 'Failed', value: assignments.filter((assignment) => ['failed', 'cancelled'].includes(assignment.status)).length, color: '#f43f5e' },
+      { name: 'Active', value: assignments.filter((assignment) => ['assigned', 'accepted', 'picked_up', 'in_transit', 'near_destination', 'delayed'].includes(assignment.status)).length, color: '#09090b' },
+      { name: 'Completed', value: assignments.filter((assignment) => ['delivered', 'completed'].includes(assignment.status)).length, color: '#71717a' },
+      { name: 'Failed', value: assignments.filter((assignment) => ['failed', 'cancelled'].includes(assignment.status)).length, color: '#d4d4d8' },
     ];
 
     return buckets.filter((bucket) => bucket.value > 0);
@@ -169,7 +169,7 @@ export default function DeliveryAnalyticsPage() {
     return statuses.map((status, index) => ({
       name: status.replace(/_/g, ' '),
       value: agents.filter((agent) => agent.status === status).length,
-      color: ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#94a3b8', '#64748b'][index],
+      color: ['#09090b', '#27272a', '#52525b', '#71717a', '#a1a1aa', '#d4d4d8'][index],
     })).filter((entry) => entry.value > 0);
   }, [agents]);
 
@@ -244,7 +244,7 @@ export default function DeliveryAnalyticsPage() {
   if (loading && !analytics) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-700 border-t-indigo-500" />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-zinc-200 border-t-zinc-900" />
       </div>
     );
   }
@@ -253,20 +253,20 @@ export default function DeliveryAnalyticsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-200">
+          <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-700">
             <Activity className="h-3.5 w-3.5" />
             Delivery intelligence
           </div>
           <div className="space-y-1">
-            <h1 className="text-3xl font-bold text-slate-100">Delivery Analytics</h1>
-            <p className="max-w-3xl text-slate-400">Live operational metrics, agent health, delivery health, and cash reconciliation in one analytics surface.</p>
+            <h1 className="text-3xl font-bold text-zinc-900">Delivery Analytics</h1>
+            <p className="max-w-3xl text-zinc-500">Live operational metrics, agent health, delivery health, and cash reconciliation in one analytics surface.</p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => void loadAnalytics()}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3 text-sm font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-900/70"
+          className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 shadow-xs transition hover:bg-zinc-50 cursor-pointer"
         >
           <RefreshCcw className="h-4 w-4" />
           Refresh snapshot
@@ -283,13 +283,13 @@ export default function DeliveryAnalyticsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-slate-100">Assignment mix</h3>
-              <p className="mt-1 text-sm text-slate-400">Live split across active, completed, and failed delivery states.</p>
+              <h3 className="text-base font-semibold text-zinc-900">Assignment mix</h3>
+              <p className="mt-1 text-sm text-zinc-500">Live split across active, completed, and failed delivery states.</p>
             </div>
-            <TrendingUp className="h-5 w-5 text-slate-500" />
+            <TrendingUp className="h-5 w-5 text-zinc-400" />
           </div>
 
           <div className="mt-4 h-[320px]">
@@ -300,29 +300,29 @@ export default function DeliveryAnalyticsPage() {
                     <Cell key={entry.name} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e4e4e7', borderRadius: 12, color: '#09090b', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }} />
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-slate-100">Worker health</h3>
-              <p className="mt-1 text-sm text-slate-400">Current health state of the delivery workforce by status.</p>
+              <h3 className="text-base font-semibold text-zinc-900">Worker health</h3>
+              <p className="mt-1 text-sm text-zinc-500">Current health state of the delivery workforce by status.</p>
             </div>
-            <Users className="h-5 w-5 text-slate-500" />
+            <Users className="h-5 w-5 text-zinc-400" />
           </div>
 
           <div className="mt-4 h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={agentHealthData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis dataKey="name" stroke="#94a3b8" />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#f4f4f5" />
+                <XAxis dataKey="name" stroke="#71717a" />
+                <YAxis stroke="#71717a" />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e4e4e7', borderRadius: 12, color: '#09090b', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }} />
                 <Legend />
                 <Bar dataKey="value" radius={[10, 10, 0, 0]}>
                   {agentHealthData.map((entry) => (
@@ -334,48 +334,48 @@ export default function DeliveryAnalyticsPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 xl:col-span-2">
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm xl:col-span-2">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-slate-100">Operational activity trend</h3>
-              <p className="mt-1 text-sm text-slate-400">Recent delivery activity, completion, and failure volume.</p>
+              <h3 className="text-base font-semibold text-zinc-900">Operational activity trend</h3>
+              <p className="mt-1 text-sm text-zinc-500">Recent delivery activity, completion, and failure volume.</p>
             </div>
-            <Clock3 className="h-5 w-5 text-slate-500" />
+            <Clock3 className="h-5 w-5 text-zinc-400" />
           </div>
 
           <div className="mt-4 h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={activitySeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis dataKey="label" stroke="#94a3b8" />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#f4f4f5" />
+                <XAxis dataKey="label" stroke="#71717a" />
+                <YAxis stroke="#71717a" />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e4e4e7', borderRadius: 12, color: '#09090b', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }} />
                 <Legend />
-                <Area type="monotone" dataKey="total" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.2} />
-                <Area type="monotone" dataKey="completed" stroke="#10b981" fill="#10b981" fillOpacity={0.2} />
-                <Area type="monotone" dataKey="failed" stroke="#f43f5e" fill="#f43f5e" fillOpacity={0.2} />
+                <Area type="monotone" dataKey="total" stroke="#09090b" fill="#09090b" fillOpacity={0.12} />
+                <Area type="monotone" dataKey="completed" stroke="#71717a" fill="#71717a" fillOpacity={0.08} />
+                <Area type="monotone" dataKey="failed" stroke="#d4d4d8" fill="#d4d4d8" fillOpacity={0.05} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5 xl:col-span-1">
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm xl:col-span-1">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-base font-semibold text-slate-100">Regional load</h3>
-              <p className="mt-1 text-sm text-slate-400">Assignment pressure by region or coverage cluster.</p>
+              <h3 className="text-base font-semibold text-zinc-900">Regional load</h3>
+              <p className="mt-1 text-sm text-zinc-500">Assignment pressure by region or coverage cluster.</p>
             </div>
-            <Package className="h-5 w-5 text-slate-500" />
+            <Package className="h-5 w-5 text-zinc-400" />
           </div>
 
           <div className="mt-4 h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={regionData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis type="number" stroke="#94a3b8" />
-                <YAxis type="category" dataKey="region" stroke="#94a3b8" width={120} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #475569', borderRadius: 12 }} />
-                <Bar dataKey="value" fill="#8b5cf6" radius={[0, 10, 10, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#f4f4f5" />
+                <XAxis type="number" stroke="#71717a" />
+                <YAxis type="category" dataKey="region" stroke="#71717a" width={120} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e4e4e7', borderRadius: 12, color: '#09090b', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }} />
+                <Bar dataKey="value" fill="#18181b" radius={[0, 10, 10, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -387,7 +387,7 @@ export default function DeliveryAnalyticsPage() {
           title="Recent operational activity"
           subtitle="Latest events from delivery operations, COD processing, and workforce control"
           items={recentFeedItems}
-          emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No recent activity recorded.</div>}
+          emptyState={<div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-center text-sm text-zinc-500">No recent activity recorded.</div>}
         />
 
         <div className="space-y-4">
@@ -400,24 +400,24 @@ export default function DeliveryAnalyticsPage() {
             meta={lastUpdated ? `Snapshot updated ${formatDateTime(lastUpdated)}` : 'Live snapshot'}
           />
 
-          <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
-            <h3 className="text-base font-semibold text-slate-100">Snapshot highlights</h3>
+          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <h3 className="text-base font-semibold text-zinc-900">Snapshot highlights</h3>
             <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Completion rate</p>
-                <p className="mt-1 text-lg font-semibold text-slate-100">{completionRate.toFixed(1)}%</p>
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <p className="text-xs uppercase tracking-wide text-zinc-500">Completion rate</p>
+                <p className="mt-1 text-lg font-semibold text-zinc-900">{completionRate.toFixed(1)}%</p>
               </div>
-              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">COD pending</p>
-                <p className="mt-1 text-lg font-semibold text-slate-100">{codSummary ? formatCurrency(codSummary.pending) : formatCurrency(0)}</p>
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <p className="text-xs uppercase tracking-wide text-zinc-500">COD pending</p>
+                <p className="mt-1 text-lg font-semibold text-zinc-900">{codSummary ? formatCurrency(codSummary.pending) : formatCurrency(0)}</p>
               </div>
-              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">COD settlement rate</p>
-                <p className="mt-1 text-lg font-semibold text-slate-100">{codSummary ? `${codSummary.settlementRate.toFixed(1)}%` : '0.0%'}</p>
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <p className="text-xs uppercase tracking-wide text-zinc-500">COD settlement rate</p>
+                <p className="mt-1 text-lg font-semibold text-zinc-900">{codSummary ? `${codSummary.settlementRate.toFixed(1)}%` : '0.0%'}</p>
               </div>
-              <div className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Last update</p>
-                <p className="mt-1 text-lg font-semibold text-slate-100">{lastUpdated ? formatDateTime(lastUpdated) : 'N/A'}</p>
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <p className="text-xs uppercase tracking-wide text-zinc-500">Last update</p>
+                <p className="mt-1 text-lg font-semibold text-zinc-900">{lastUpdated ? formatDateTime(lastUpdated) : 'N/A'}</p>
               </div>
             </div>
           </section>

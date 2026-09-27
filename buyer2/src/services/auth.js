@@ -4,12 +4,14 @@ const USER_STORAGE_KEY = 'buyer_auth_user';
 const REDIRECT_AFTER_LOGIN_KEY = 'buyer_redirect_after_login';
 const AUTH_NOTICE_KEY = 'buyer_auth_notice';
 
+export const AUTH_CHANGED_EVENT_NAME = 'buyer:auth-changed';
+
 function notifyAuthChanged() {
   if (typeof window === 'undefined') {
     return;
   }
 
-  window.dispatchEvent(new Event('buyer:auth-changed'));
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT_NAME));
 }
 
 export function getToken() {
@@ -159,4 +161,54 @@ export function logout() {
 
 export function isAuthenticated() {
   return Boolean(getToken());
+}
+
+export function getBuyerDisplayName(user) {
+  if (!user || typeof user !== 'object') {
+    return 'Buyer';
+  }
+
+  const rawBuyerFullName = typeof user.buyer_full_name === 'string' ? user.buyer_full_name.trim() : '';
+  if (rawBuyerFullName) {
+    return rawBuyerFullName;
+  }
+
+  const rawBuyerEmail = typeof user.buyer_email === 'string' ? user.buyer_email.trim() : '';
+  if (rawBuyerEmail) {
+    const emailPrefix = rawBuyerEmail.split('@')[0]?.trim();
+    if (emailPrefix) {
+      return emailPrefix;
+    }
+  }
+
+  const legacyFullName =
+    (typeof user.full_name === 'string' && user.full_name.trim()) ||
+    (typeof user.fullName === 'string' && user.fullName.trim()) ||
+    (typeof user.name === 'string' && user.name.trim()) ||
+    '';
+  if (legacyFullName) {
+    return legacyFullName;
+  }
+
+  const legacyEmail = typeof user.email === 'string' ? user.email.trim() : '';
+  if (legacyEmail) {
+    const emailPrefix = legacyEmail.split('@')[0]?.trim();
+    if (emailPrefix) {
+      return emailPrefix;
+    }
+  }
+
+  return 'Buyer';
+}
+
+export function getBuyerGreetingName(nameOrUser) {
+  const name = typeof nameOrUser === 'string' ? nameOrUser : getBuyerDisplayName(nameOrUser);
+  const trimmed = (name || '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'buyer') {
+    return 'Buyer';
+  }
+
+  const baseName = trimmed.includes('@') ? trimmed.split('@')[0] : trimmed;
+  const firstName = baseName.split(/\s+/)[0];
+  return firstName || 'Buyer';
 }

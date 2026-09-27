@@ -1,29 +1,32 @@
 /**
- * Suspended Executors Management Page
- * Manage and reactivate suspended/blocked service executors
+ * Suspended Service Executors Management Page
+ * Review, reactivate, or delete suspended/blocked executors
  */
 
 'use client';
 
 import { useState, useEffect } from 'react';
-import { AlertCircle, RotateCcw, Trash2, Filter } from 'lucide-react';
+import { RotateCcw, Trash2, AlertCircle, Filter } from 'lucide-react';
 
 interface SuspendedExecutor {
   _id: string;
   employeeId: string;
   fullName: string;
-  email: string;
   phone: string;
+  email: string;
   city: string;
+  state: string;
   status: string;
-  accountActivatedAt: string;
+  rating: number;
   completedServices: number;
+  suspensionReason?: string;
+  suspendedAt?: string;
 }
 
 export default function SuspendedExecutorsPage() {
   const [executors, setExecutors] = useState<SuspendedExecutor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterStatus, setFilterStatus] = useState('suspended');
+  const [filterStatus, setFilterStatus] = useState<'suspended' | 'blocked' | 'unavailable'>('suspended');
 
   useEffect(() => {
     fetchSuspendedExecutors();
@@ -32,32 +35,27 @@ export default function SuspendedExecutorsPage() {
   const fetchSuspendedExecutors = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        status: filterStatus,
-        limit: '100',
-      });
-
-      const response = await fetch(`/api/admin/service/executors?${params}`);
+      const response = await fetch(`/api/admin/service/executors?status=${filterStatus}`);
       const data = await response.json();
 
       if (data.success) {
         setExecutors(data.data.executors || []);
       }
     } catch (error) {
-      console.error('Failed to fetch executors:', error);
+      console.error('Failed to fetch suspended executors:', error);
     } finally {
       setLoading(false);
     }
   };
 
   const handleReactivate = async (employeeId: string) => {
+    if (!confirm('Are you sure you want to reactivate this executor?')) return;
+
     try {
       const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'active',
-        }),
+        body: JSON.stringify({ status: 'active' }),
       });
 
       if (response.ok) {
@@ -70,7 +68,8 @@ export default function SuspendedExecutorsPage() {
   };
 
   const handleDelete = async (employeeId: string) => {
-    if (!confirm('Are you sure you want to delete this executor?')) return;
+    if (!confirm('Are you sure you want to permanently delete this executor?')) return;
+
     try {
       const response = await fetch(`/api/admin/service/executors/${employeeId}`, {
         method: 'DELETE',
@@ -88,146 +87,123 @@ export default function SuspendedExecutorsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-slate-100">Suspended Executors</h1>
-        <p className="text-slate-400">Manage suspended and blocked service executors</p>
+      <div>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Suspended Executors</h1>
+        <p className="mt-1 text-xs sm:text-sm text-zinc-500">Manage suspended and blocked service executors</p>
       </div>
 
       {/* Status Filter */}
-      <div className="flex flex-wrap gap-4">
-        <button
-          onClick={() => setFilterStatus('suspended')}
-          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${
-            filterStatus === 'suspended'
-              ? 'bg-yellow-600 text-white'
-              : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'
-          }`}
-        >
-          Suspended
-        </button>
-        <button
-          onClick={() => setFilterStatus('blocked')}
-          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${
-            filterStatus === 'blocked'
-              ? 'bg-red-600 text-white'
-              : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'
-          }`}
-        >
-          Blocked
-        </button>
-        <button
-          onClick={() => setFilterStatus('unavailable')}
-          className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${
-            filterStatus === 'unavailable'
-              ? 'bg-gray-600 text-white'
-              : 'bg-slate-800/50 text-slate-300 hover:bg-slate-800'
-          }`}
-        >
-          Unavailable
-        </button>
+      <div className="flex flex-wrap gap-2">
+        {(['suspended', 'blocked', 'unavailable'] as const).map((status) => (
+          <button
+            key={status}
+            onClick={() => setFilterStatus(status)}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+              filterStatus === status
+                ? 'bg-zinc-900 text-white shadow-sm font-semibold'
+                : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+            }`}
+          >
+            {status.charAt(0).toUpperCase() + status.slice(1)}
+          </button>
+        ))}
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Total {filterStatus.charAt(0).toUpperCase() + filterStatus.slice(1)}</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{executors.length}</p>
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Total {filterStatus}</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">{executors.length}</p>
             </div>
-            <AlertCircle className="w-10 h-10 text-red-500/30" />
+            <AlertCircle className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Avg Completed Services</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Avg Completed Services</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">
                 {executors.length > 0 
                   ? Math.round(executors.reduce((sum, e) => sum + e.completedServices, 0) / executors.length)
                   : 0}
               </p>
             </div>
-            <Filter className="w-10 h-10 text-blue-500/30" />
+            <Filter className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-slate-400 text-sm font-medium">Total Services</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">
+              <p className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Total Services</p>
+              <p className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1">
                 {executors.reduce((sum, e) => sum + e.completedServices, 0)}
               </p>
             </div>
-            <Filter className="w-10 h-10 text-purple-500/30" />
+            <Filter className="w-8 h-8 text-zinc-300" />
           </div>
         </div>
       </div>
 
       {/* Executors List */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         {loading ? (
           <div className="text-center py-12">
-            <div className="inline-block w-8 h-8 border-4 border-slate-700 border-t-indigo-500 rounded-full animate-spin"></div>
+            <div className="inline-block w-8 h-8 border-2 border-zinc-200 border-t-zinc-900 rounded-full animate-spin"></div>
           </div>
         ) : executors.length === 0 ? (
-          <div className="text-center py-12 bg-slate-800/30 rounded-lg border border-slate-700/50">
-            <p className="text-slate-400">No {filterStatus} executors found</p>
+          <div className="text-center py-12 bg-white rounded-xl border border-zinc-200 shadow-sm">
+            <p className="text-zinc-500 text-sm">No {filterStatus} executors found</p>
           </div>
         ) : (
           executors.map((executor) => (
             <div
               key={executor._id}
-              className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 hover:bg-slate-800/70 transition-colors"
+              className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-5 shadow-sm hover:bg-zinc-50/50 transition-colors"
             >
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4 items-center">
                 <div>
-                  <p className="text-xs text-slate-400 uppercase">Employee ID</p>
-                  <p className="font-semibold text-slate-100 mt-1">{executor.employeeId}</p>
+                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Employee ID</p>
+                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm mt-0.5">{executor.employeeId}</p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-400 uppercase">Name</p>
-                  <p className="font-semibold text-slate-100 mt-1">{executor.fullName}</p>
+                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Name</p>
+                  <p className="font-semibold text-zinc-900 text-xs sm:text-sm mt-0.5">{executor.fullName}</p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-400 uppercase">Contact</p>
-                  <div className="mt-1">
-                    <p className="text-slate-200 text-sm">{executor.phone}</p>
-                    <p className="text-slate-400 text-xs">{executor.email}</p>
+                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Contact</p>
+                  <div className="mt-0.5 text-xs sm:text-sm">
+                    <p className="text-zinc-800">{executor.phone}</p>
+                    <p className="text-zinc-500 text-xs">{executor.email}</p>
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-400 uppercase">Status & History</p>
-                  <div className="mt-1">
-                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold border ${
-                      filterStatus === 'suspended' 
-                        ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30'
-                        : filterStatus === 'blocked'
-                        ? 'bg-red-500/20 text-red-300 border-red-500/30'
-                        : 'bg-gray-500/20 text-gray-300 border-gray-500/30'
-                    }`}>
-                      {filterStatus.toUpperCase()}
+                  <p className="text-[10px] text-zinc-400 uppercase font-semibold">Status & History</p>
+                  <div className="mt-0.5">
+                    <span className="inline-block px-2 py-0.5 rounded border border-zinc-200 bg-zinc-100 text-[10px] font-semibold text-zinc-800 uppercase tracking-wider">
+                      {filterStatus}
                     </span>
-                    <p className="text-slate-400 text-xs mt-1">{executor.completedServices} services</p>
+                    <p className="text-zinc-500 text-xs mt-1">{executor.completedServices} services</p>
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2">
+                <div className="flex sm:flex-col gap-2">
                   <button
                     onClick={() => handleReactivate(executor.employeeId)}
-                    className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors text-sm flex items-center justify-center gap-2"
+                    className="flex-1 px-3 py-1.5 bg-zinc-900 hover:bg-black text-white rounded-lg font-medium transition-colors text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    <RotateCcw className="w-3.5 h-3.5" />
                     Reactivate
                   </button>
                   <button
                     onClick={() => handleDelete(executor.employeeId)}
-                    className="flex-1 px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-lg font-medium transition-colors text-sm flex items-center justify-center gap-2"
+                    className="flex-1 px-3 py-1.5 bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-700 rounded-lg font-medium transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     Delete
                   </button>
                 </div>

@@ -196,20 +196,20 @@ export default function ActivityMonitoringPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">
+          <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-700">
             <Activity className="h-3.5 w-3.5" />
             Delivery incident console
           </div>
           <div className="space-y-1">
-            <h1 className="text-3xl font-bold text-slate-100">Activity Monitoring</h1>
-            <p className="max-w-3xl text-slate-400">Monitor delivery agent activity, operational events, and critical incidents as a live feed.</p>
+            <h1 className="text-3xl font-bold text-zinc-900">Activity Monitoring</h1>
+            <p className="max-w-3xl text-zinc-500">Monitor delivery agent activity, operational events, and critical incidents as a live feed.</p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => void loadActivities()}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3 text-sm font-medium text-slate-100 transition hover:border-slate-600 hover:bg-slate-900/70"
+          className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 shadow-xs transition hover:bg-zinc-50 cursor-pointer"
         >
           <RefreshCcw className="h-4 w-4" />
           Refresh stream
@@ -223,9 +223,9 @@ export default function ActivityMonitoringPage() {
         <AnalyticsOverviewCard title="Critical events" value={criticalEvents} icon={<AlertTriangle className="h-5 w-5" />} tone="rose" sparkline={criticalTrend} trend={trendFromSeries(criticalTrend)} details="Suspensions, failures, and status escalation events" />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-700/50 bg-slate-800/50 p-4 md:grid-cols-3">
-        <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3 md:col-span-1">
-          <Search className="h-4 w-4 text-slate-500" />
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm md:grid-cols-3">
+        <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 md:col-span-1">
+          <Search className="h-4 w-4 text-zinc-400" />
           <input
             value={searchQuery}
             onChange={(event) => {
@@ -233,19 +233,19 @@ export default function ActivityMonitoringPage() {
               setCurrentPage(1);
             }}
             placeholder="Search activity, employee IDs, reasons"
-            className="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            className="w-full bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
           />
         </label>
 
-        <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3">
-          <Filter className="h-4 w-4 text-slate-500" />
+        <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5">
+          <Filter className="h-4 w-4 text-zinc-400" />
           <select
             value={filterType}
             onChange={(event) => {
               setFilterType(event.target.value);
               setCurrentPage(1);
             }}
-            className="w-full bg-transparent text-sm text-slate-100 focus:outline-none"
+            className="w-full bg-transparent text-sm text-zinc-900 focus:outline-none cursor-pointer"
           >
             <option value="">All activity types</option>
             {activityTypes.map((type) => (
@@ -254,15 +254,15 @@ export default function ActivityMonitoringPage() {
           </select>
         </label>
 
-        <label className="flex items-center gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 px-4 py-3">
-          <Users className="h-4 w-4 text-slate-500" />
+        <label className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5">
+          <Users className="h-4 w-4 text-zinc-400" />
           <select
             value={filterEmployee}
             onChange={(event) => {
               setFilterEmployee(event.target.value);
               setCurrentPage(1);
             }}
-            className="w-full bg-transparent text-sm text-slate-100 focus:outline-none"
+            className="w-full bg-transparent text-sm text-zinc-900 focus:outline-none cursor-pointer"
           >
             <option value="">All employees</option>
             {agents.map((agent) => (
@@ -277,7 +277,7 @@ export default function ActivityMonitoringPage() {
           title="Activity stream"
           subtitle="Filter by employee, type, or text search to isolate the incident you need"
           items={feedItems}
-          emptyState={<div className="mt-4 rounded-xl border border-dashed border-slate-700/60 px-4 py-6 text-sm text-slate-400">No activities found.</div>}
+          emptyState={<div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-6 text-center text-sm text-zinc-500">No activities found.</div>}
         />
 
         <div className="space-y-4">
@@ -298,25 +298,25 @@ export default function ActivityMonitoringPage() {
             description={`Showing ${activities.length} of ${totalCount} activity records on page ${currentPage}`}
           />
 
-          <section className="rounded-2xl border border-slate-700/50 bg-slate-800/50 p-5">
-            <h3 className="text-base font-semibold text-slate-100">Top activity types</h3>
+          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <h3 className="text-base font-semibold text-zinc-900">Top activity types</h3>
             <div className="mt-4 space-y-3">
               {typeCounts.length > 0 ? typeCounts.map((entry) => (
-                <div key={entry.type} className="rounded-xl border border-slate-700/40 bg-slate-900/40 p-3">
-                  <div className="flex items-center justify-between gap-3 text-sm text-slate-300">
+                <div key={entry.type} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                  <div className="flex items-center justify-between gap-3 text-sm text-zinc-700">
                     <span>{entry.type.replace(/_/g, ' ').toUpperCase()}</span>
-                    <span className="font-semibold text-slate-100">{entry.count}</span>
+                    <span className="font-semibold text-zinc-900">{entry.count}</span>
                   </div>
                 </div>
               )) : (
-                <p className="text-sm text-slate-400">No activity types to summarize yet.</p>
+                <p className="text-sm text-zinc-500">No activity types to summarize yet.</p>
               )}
             </div>
           </section>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-700/50 bg-slate-800/50 px-4 py-3 text-sm text-slate-400">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-600 shadow-sm">
         <span>
           Showing {activities.length} of {totalCount} records on page {currentPage}
         </span>
@@ -325,7 +325,7 @@ export default function ActivityMonitoringPage() {
             type="button"
             onClick={() => setCurrentPage((value) => Math.max(1, value - 1))}
             disabled={currentPage === 1}
-            className="rounded-lg border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             Previous
           </button>
@@ -333,7 +333,7 @@ export default function ActivityMonitoringPage() {
             type="button"
             onClick={() => setCurrentPage((value) => Math.min(pageCount, value + 1))}
             disabled={currentPage === pageCount}
-            className="rounded-lg border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             Next
           </button>

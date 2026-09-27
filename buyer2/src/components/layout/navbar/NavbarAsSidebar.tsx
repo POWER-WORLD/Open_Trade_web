@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { getUser, isAuthenticated, logout } from "@/services/auth";
+import {
+	AUTH_CHANGED_EVENT_NAME,
+	getBuyerDisplayName,
+	getBuyerGreetingName,
+	getUser,
+	isAuthenticated,
+	logout,
+} from "@/services/auth";
+import type { BuyerUser } from "@/types/account";
 
 type NavbarAsSidebarProps = {
 	isOpen: boolean;
@@ -61,8 +69,8 @@ export function NavbarAsSidebar({ isOpen, onClose }: NavbarAsSidebarProps) {
 
 	useEffect(() => {
 		const syncAuthState = () => {
-			const user = getUser();
-			const resolvedName = user?.full_name || user?.fullName || user?.name || user?.email || "Buyer";
+			const user = getUser() as BuyerUser | null;
+			const resolvedName = getBuyerDisplayName(user);
 
 			setLoggedIn(isAuthenticated());
 			setUserDisplayName(resolvedName);
@@ -72,14 +80,16 @@ export function NavbarAsSidebar({ isOpen, onClose }: NavbarAsSidebarProps) {
 
 		window.addEventListener("storage", syncAuthState);
 		window.addEventListener("focus", syncAuthState);
+		window.addEventListener(AUTH_CHANGED_EVENT_NAME, syncAuthState);
 
 		return () => {
 			window.removeEventListener("storage", syncAuthState);
 			window.removeEventListener("focus", syncAuthState);
+			window.removeEventListener(AUTH_CHANGED_EVENT_NAME, syncAuthState);
 		};
 	}, []);
 
-	const greetingName = useMemo(() => userDisplayName.split(" ")[0] || "Buyer", [userDisplayName]);
+	const greetingName = useMemo(() => getBuyerGreetingName(userDisplayName), [userDisplayName]);
 
 	const handleLogout = () => {
 		logout();

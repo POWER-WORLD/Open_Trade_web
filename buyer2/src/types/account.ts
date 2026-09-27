@@ -8,6 +8,26 @@ export type BuyerPreferences = {
   };
 };
 
+export type BuyerUser = {
+  buyer_id: string;
+  user_id?: string;
+  buyer_full_name?: string;
+  buyer_email?: string;
+  buyer_phone_number?: string;
+  buyer_profile_image?: string | null;
+  buyer_email_verified?: boolean;
+  buyer_phone_verified?: boolean;
+  buyer_account_status?: string;
+  buyer_created_at?: string;
+  buyer_updated_at?: string;
+  buyer_loyalty_tier?: string;
+  buyer_loyalty_points?: number;
+  full_name?: string;
+  fullName?: string;
+  name?: string;
+  email?: string;
+};
+
 export type BuyerProfile = {
   buyer_id: string;
   user_id: string;

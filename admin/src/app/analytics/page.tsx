@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { 
-  Activity, TrendingUp, Users, ShoppingCart, DollarSign, 
-  RefreshCw, Store, Truck, CalendarCheck 
+  Activity, TrendingUp, ShoppingCart
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell 
+  ResponsiveContainer, BarChart, Bar
 } from 'recharts';
 
 const defaultMonthlyTrends = [
@@ -18,8 +17,6 @@ const defaultMonthlyTrends = [
   { name: 'May', revenue: 42000, orders: 980, buyers: 580 },
   { name: 'Jun', revenue: 56000, orders: 1250, buyers: 760 },
 ];
-
-const COLORS = ['#818cf8', '#34d399', '#f43f5e', '#38bdf8'];
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<any>(null);
@@ -47,11 +44,11 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            <Activity className="w-7 h-7 text-indigo-400" />
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
+            <Activity className="w-6 h-6 text-zinc-900" />
             System Analytics & Insights
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-xs sm:text-sm text-zinc-500">
             Real-time metric telemetry, order velocity, and platform ecosystem stats.
           </p>
         </div>
@@ -59,14 +56,14 @@ export default function AnalyticsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Revenue Velocity Chart */}
-        <div className="bg-[#1e293b]/80 backdrop-blur-xl p-6 rounded-2xl border border-slate-700/50 shadow-lg">
+        <div className="bg-white p-6 rounded-xl border border-zinc-200 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="text-lg font-bold text-white">Revenue Growth Trend</h3>
-              <p className="text-xs text-slate-400">Gross transaction revenue trajectory</p>
+              <h3 className="text-base sm:text-lg font-bold text-zinc-900">Revenue Growth Trend</h3>
+              <p className="text-xs text-zinc-500">Gross transaction revenue trajectory</p>
             </div>
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4 text-emerald-400" />
+            <div className="w-8 h-8 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4 text-zinc-900" />
             </div>
           </div>
           <div className="h-[260px] w-full">
@@ -74,53 +71,53 @@ export default function AnalyticsPage() {
               <AreaChart data={trends} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#18181b" stopOpacity={0.25}/>
+                    <stop offset="95%" stopColor="#18181b" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} axisLine={false} tickLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} axisLine={false} tickLine={false} tickFormatter={(val) => `$${val}`} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem' }} />
-                <Area type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorRev)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#f4f4f5" vertical={false} />
+                <XAxis dataKey="name" stroke="#71717a" fontSize={11} axisLine={false} tickLine={false} />
+                <YAxis stroke="#71717a" fontSize={11} axisLine={false} tickLine={false} tickFormatter={(val) => `$${val}`} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e4e4e7', borderRadius: '0.5rem', color: '#09090b', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }} />
+                <Area type="monotone" dataKey="revenue" stroke="#18181b" strokeWidth={2} fillOpacity={1} fill="url(#colorRev)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* Order Volume Chart */}
-        <div className="bg-[#1e293b]/80 backdrop-blur-xl p-6 rounded-2xl border border-slate-700/50 shadow-lg">
+        <div className="bg-white p-6 rounded-xl border border-zinc-200 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="text-lg font-bold text-white">Monthly Order Volume</h3>
-              <p className="text-xs text-slate-400">Total completed marketplace orders</p>
+              <h3 className="text-base sm:text-lg font-bold text-zinc-900">Monthly Order Volume</h3>
+              <p className="text-xs text-zinc-500">Total completed marketplace orders</p>
             </div>
-            <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center">
-              <ShoppingCart className="w-4 h-4 text-indigo-400" />
+            <div className="w-8 h-8 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center">
+              <ShoppingCart className="w-4 h-4 text-zinc-900" />
             </div>
           </div>
           <div className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trends} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} axisLine={false} tickLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem' }} />
-                <Bar dataKey="orders" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#f4f4f5" vertical={false} />
+                <XAxis dataKey="name" stroke="#71717a" fontSize={11} axisLine={false} tickLine={false} />
+                <YAxis stroke="#71717a" fontSize={11} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e4e4e7', borderRadius: '0.5rem', color: '#09090b', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }} />
+                <Bar dataKey="orders" fill="#18181b" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      <div className="bg-[#1e293b]/80 backdrop-blur-xl p-6 rounded-2xl border border-slate-700/50 shadow-lg">
-        <h3 className="text-lg font-bold text-white mb-1">User Ecosystem Distribution</h3>
-        <p className="text-xs text-slate-400 mb-6">Active buyer, seller, provider, and delivery agent breakdown</p>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-center">
-          {userDist.map((item: any, idx: number) => (
-            <div key={item.name} className="p-4 rounded-xl bg-slate-800/40 border border-slate-700/40">
-              <p className="text-xs font-semibold text-slate-400">{item.name}</p>
-              <p className="text-2xl font-bold text-white mt-1">{item.count.toLocaleString()}</p>
+      <div className="bg-white p-6 rounded-xl border border-zinc-200 shadow-sm">
+        <h3 className="text-base sm:text-lg font-bold text-zinc-900 mb-1">User Ecosystem Distribution</h3>
+        <p className="text-xs text-zinc-500 mb-6">Active buyer, seller, provider, and delivery agent breakdown</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-center">
+          {userDist.map((item: any) => (
+            <div key={item.name} className="p-4 rounded-lg bg-zinc-50 border border-zinc-200">
+              <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">{item.name}</p>
+              <p className="text-2xl font-bold text-zinc-900 mt-1">{item.count.toLocaleString()}</p>
             </div>
           ))}
         </div>

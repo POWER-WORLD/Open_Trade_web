@@ -6,11 +6,21 @@ import { sellerApiClient, buyerApiClient, workforceApiClient } from '../services
 
 const router = Router();
 
-const SELLER_TYPE_LABELS: Record<string, string> = {
-  goods: 'Goods Seller',
-  services: 'Service Seller',
-  hybrid_seller: 'Hybrid Seller',
+const SELLER_TYPE_DISPLAY_LABELS: Record<'goods' | 'services' | 'hybrid_seller', string> = {
+  goods: 'Goods seller',
+  services: 'Services seller',
+  hybrid_seller: 'Hybrid seller',
 };
+
+function normalizeSellerSpaceType(value: unknown): 'goods' | 'services' | 'hybrid_seller' {
+  if (!value) return 'goods';
+  const str = String(value).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (['goods', 'good', 'goods_seller', 'product', 'products', 'retail'].includes(str)) return 'goods';
+  if (['services', 'service', 'service_seller', 'services_seller', 'service_provider'].includes(str)) return 'services';
+  if (['hybrid', 'hybrid_seller'].includes(str) || str.includes('hybrid')) return 'hybrid_seller';
+  if (str.includes('service')) return 'services';
+  return 'goods';
+}
 
 function normalizeList(value: unknown) {
   if (!Array.isArray(value)) {
@@ -21,18 +31,17 @@ function normalizeList(value: unknown) {
 }
 
 function getSellerTypeLabel(spaceType?: string | null) {
-  if (!spaceType) {
-    return 'Seller';
-  }
-
-  return SELLER_TYPE_LABELS[String(spaceType)] || String(spaceType).replace(/_/g, ' ');
+  const normalized = normalizeSellerSpaceType(spaceType);
+  return SELLER_TYPE_DISPLAY_LABELS[normalized];
 }
 
 function mapBuyerUser(user: any) {
-  const buyerId = user.buyer_id || user.buyerId || user.userId;
-  const fullName = user.buyer_full_name || user.fullName;
-  const email = user.buyer_email || user.email;
-  const phone = user.buyer_phone_number || user.phone;
+  const buyerId = user.buyer_id || user.buyerId || user.userId || user.id || user._id;
+  const fullName = user.buyer_full_name || user.fullName || user.name || 'Buyer';
+  const email = user.buyer_email || user.email || '';
+  const phone = user.buyer_phone_number || user.phone || user.phoneNumber || '';
+  const createdAt = user.buyer_created_at || user.created_at || user.createdAt || user.joinedAt || user.joiningDate;
+  const updatedAt = user.buyer_updated_at || user.updated_at || user.updatedAt;
 
   return {
     // Canonical fields (SSOT)
@@ -42,8 +51,8 @@ function mapBuyerUser(user: any) {
     buyer_phone_number: phone,
     buyer_email_verified: Boolean(user.buyer_email_verified ?? user.emailVerified),
     buyer_phone_verified: Boolean(user.buyer_phone_verified ?? user.phoneVerified),
-    buyer_created_at: user.buyer_created_at || user.createdAt,
-    buyer_updated_at: user.buyer_updated_at || user.updatedAt,
+    buyer_created_at: createdAt,
+    buyer_updated_at: updatedAt,
 
     recordType: 'buyer',
     accountType: 'buyer',
@@ -52,22 +61,29 @@ function mapBuyerUser(user: any) {
     fullName: fullName,
     email: email,
     phone: phone,
-    emailVerified: Boolean(user.emailVerified),
-    phoneVerified: Boolean(user.phoneVerified),
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
+    emailVerified: Boolean(user.buyer_email_verified ?? user.emailVerified),
+    phoneVerified: Boolean(user.buyer_phone_verified ?? user.phoneVerified),
+    createdAt: createdAt,
+    updatedAt: updatedAt,
   };
 }
 
 function mapSellerUser(user: any, shop: any) {
-  const sellerId = shop?.seller_id || shop?.sellerId || user.seller_id || user.sellerId || user.userId;
-  const fullName = user.seller_full_name || user.fullName;
-  const email = user.seller_email || user.email;
-  const phone = user.seller_phone_number || user.phone;
-  const shopName = shop?.shop_name || shop?.spaceName || '';
+  const sellerId = shop?.seller_id || shop?.sellerId || user.seller_id || user.sellerId || user.userId || user.id || user._id;
+  const fullName = user.seller_full_name || user.fullName || user.name || 'Seller';
+  const email = user.seller_email || user.email || '';
+  const phone = user.seller_phone_number || user.phone || user.phoneNumber || '';
+  const shopName = shop?.shop_name || shop?.spaceName || shop?.name || '';
   const shopStatus = shop?.shop_status || shop?.status || 'active';
   const categories = normalizeList(shop?.categories);
   const subcategories = normalizeList(shop?.subcategories);
+
+  const rawType = shop?.spaceType || shop?.space_type || shop?.shop_type || shop?.shopType || user.spaceType || user.space_type || user.seller_type || user.type || 'goods';
+  const normalizedSpaceType = normalizeSellerSpaceType(rawType);
+  const sellerTypeLabel = SELLER_TYPE_DISPLAY_LABELS[normalizedSpaceType];
+
+  const createdAt = user.seller_created_at || user.created_at || user.createdAt || shop?.created_at || shop?.createdAt || user.joinedAt;
+  const updatedAt = user.seller_updated_at || user.updated_at || user.updatedAt || shop?.updated_at || shop?.updatedAt;
 
   return {
     // Canonical fields (SSOT)
@@ -78,8 +94,8 @@ function mapSellerUser(user: any, shop: any) {
     shop_id: shop?.shop_id || shop?.shopId || '',
     shop_name: shopName,
     shop_status: shopStatus,
-    seller_created_at: user.seller_created_at || user.createdAt,
-    seller_updated_at: user.seller_updated_at || user.updatedAt,
+    seller_created_at: createdAt,
+    seller_updated_at: updatedAt,
 
     recordType: 'seller',
     accountType: 'seller',
@@ -88,23 +104,25 @@ function mapSellerUser(user: any, shop: any) {
     fullName: fullName,
     email: email,
     phone: phone,
-    emailVerified: Boolean(user.emailVerified),
-    phoneVerified: Boolean(user.phoneVerified),
+    emailVerified: Boolean(user.seller_email_verified ?? user.emailVerified),
+    phoneVerified: Boolean(user.seller_phone_verified ?? user.phoneVerified),
     spaceName: shopName,
-    spaceType: shop?.spaceType || 'unknown',
-    sellerTypeLabel: getSellerTypeLabel(shop?.spaceType),
+    spaceType: normalizedSpaceType,
+    sellerTypeLabel: sellerTypeLabel,
     categories,
     subcategories,
     shopStatus: shopStatus,
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
   };
 }
 
-function sortByCreatedAtDesc<T extends { createdAt?: Date | string | null }>(items: T[]) {
+function sortByCreatedAtDesc<T extends { createdAt?: Date | string | null; buyer_created_at?: string; seller_created_at?: string }>(items: T[]) {
   return [...items].sort((left, right) => {
-    const leftTime = left.createdAt ? new Date(left.createdAt).getTime() : 0;
-    const rightTime = right.createdAt ? new Date(right.createdAt).getTime() : 0;
+    const leftRaw = left.createdAt || left.buyer_created_at || left.seller_created_at;
+    const rightRaw = right.createdAt || right.buyer_created_at || right.seller_created_at;
+    const leftTime = leftRaw ? new Date(leftRaw).getTime() : 0;
+    const rightTime = rightRaw ? new Date(rightRaw).getTime() : 0;
     return rightTime - leftTime;
   });
 }
@@ -174,8 +192,8 @@ function mapDeliveryUser(worker: any) {
     phoneVerified: true,
     spaceType: 'delivery_agent',
     sellerTypeLabel: 'Delivery Agent',
-    createdAt: worker.accountActivatedAt || worker.createdAt,
-    updatedAt: worker.updatedAt,
+    createdAt: worker.accountActivatedAt || worker.createdAt || worker.created_at || worker.joinedAt,
+    updatedAt: worker.updatedAt || worker.updated_at,
   };
 }
 
@@ -193,8 +211,8 @@ function mapServiceUser(worker: any) {
     phoneVerified: true,
     spaceType: 'service_executor',
     sellerTypeLabel: 'Service Executor',
-    createdAt: worker.accountActivatedAt || worker.createdAt,
-    updatedAt: worker.updatedAt,
+    createdAt: worker.accountActivatedAt || worker.createdAt || worker.created_at || worker.joinedAt,
+    updatedAt: worker.updatedAt || worker.updated_at,
   };
 }
 
