@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { FileText, Save, Eye, Edit2, RotateCcw, AlertCircle, CheckCircle, Search, RefreshCw, Layers } from "lucide-react";
+import { SectionHeader } from "@/components/ui/SectionHeader";
 
 interface CmsPage {
   key: string;
@@ -225,36 +226,32 @@ export default function AdminCmsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
-            <FileText className="text-zinc-900 h-6 w-6" />
-            Footer Pages &amp; CMS
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-zinc-500">
-            Publish, edit, and organize content pages dynamically rendered on the buyer frontend.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <button
-            onClick={handleSeedAll}
-            disabled={seeding || isLoading}
-            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
-          >
-            {seeding ? <RefreshCw className="h-4 w-4 animate-spin text-zinc-700" /> : <Layers className="h-4 w-4" />}
-            {seeding ? "Seeding..." : "Seed Default Templates"}
-          </button>
-          <button
-            onClick={() => void loadPages()}
-            disabled={isLoading}
-            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
-        </div>
-      </div>
+      <SectionHeader
+        breadcrumbs={[{ label: 'Content Management' }]}
+        icon={FileText}
+        title="Footer Pages & CMS"
+        subtitle="Publish, edit, and organize content pages dynamically rendered on the buyer frontend."
+        actions={
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button
+              onClick={handleSeedAll}
+              disabled={seeding || isLoading}
+              className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
+            >
+              {seeding ? <RefreshCw className="h-4 w-4 animate-spin text-zinc-700" /> : <Layers className="h-4 w-4" />}
+              {seeding ? "Seeding..." : "Seed Default Templates"}
+            </button>
+            <button
+              onClick={() => void loadPages()}
+              disabled={isLoading}
+              className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+          </div>
+        }
+      />
 
       {error && (
         <div className="flex items-start gap-3 rounded-xl border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-900">
@@ -434,7 +431,7 @@ export default function AdminCmsPage() {
             ) : (
               <div className="h-full overflow-y-auto p-6 bg-zinc-50 text-zinc-900">
                 <div className="max-w-2xl mx-auto space-y-6">
-                  {/* Mock Page Canvas */}
+                  {/* Live Page Preview Canvas */}
                   <div className="border-b border-zinc-200 pb-4">
                     <span className="inline-flex rounded border border-zinc-900 bg-zinc-900 px-2.5 py-0.5 text-[10px] font-semibold text-white uppercase tracking-wider mb-3">
                       Live Preview

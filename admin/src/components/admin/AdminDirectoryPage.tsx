@@ -4,28 +4,25 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
-  Ban,
   CheckCircle,
   Eye,
   Filter,
-  Power,
   RefreshCw,
   Search,
-  ShieldAlert,
   ShoppingBag,
   Store,
-  Trash2,
-  Truck,
-  UserCog,
   Users,
   X,
   XCircle,
 } from 'lucide-react';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Skeleton } from '@/components/ui/LoadingSkeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export type DirectoryScope = 'users' | 'buyers' | 'sellers';
 
 export type SellerTypeKey = 'goods' | 'services' | 'hybrid_seller';
-export type UserRoleFilterKey = 'all' | 'sellers' | 'buyers' | 'delivery' | 'service';
+export type UserRoleFilterKey = 'all' | 'sellers' | 'buyers';
 export type StatusFilterKey = 'all' | 'active' | 'inactive' | 'suspended';
 
 export const SELLER_TYPE_DISPLAY: Record<SellerTypeKey, string> = {
@@ -35,8 +32,8 @@ export const SELLER_TYPE_DISPLAY: Record<SellerTypeKey, string> = {
 };
 
 export type DirectoryRecord = {
-  record_type?: 'buyer' | 'seller' | 'delivery' | 'service';
-  account_type?: 'buyer' | 'seller' | 'delivery_agent' | 'service_executor';
+  record_type?: 'buyer' | 'seller' | 'user';
+  account_type?: 'buyer' | 'seller' | 'user';
   recordType?: string;
   accountType?: string;
 
@@ -79,26 +76,6 @@ export type DirectoryRecord = {
   shop_categories?: string[];
   shop_subcategories?: string[];
 
-  delivery_id?: string;
-  delivery_full_name?: string;
-  delivery_email?: string;
-  delivery_phone_number?: string;
-  delivery_status?: string;
-  delivery_created_at?: string;
-  delivery_updated_at?: string;
-  delivery_email_verified?: boolean;
-  delivery_phone_verified?: boolean;
-
-  provider_id?: string;
-  provider_name?: string;
-  provider_email?: string;
-  provider_phone_number?: string;
-  provider_status?: string;
-  provider_created_at?: string;
-  provider_updated_at?: string;
-  provider_email_verified?: boolean;
-  provider_phone_verified?: boolean;
-
   // Fallbacks
   fullName?: string;
   email?: string;
@@ -114,7 +91,7 @@ export type DirectoryRecord = {
 const SCOPE_META: Record<DirectoryScope, { title: string; subtitle: string; endpoint: string }> = {
   users: {
     title: 'All Users',
-    subtitle: 'Every registered seller, buyer, and service partner across the marketplace.',
+    subtitle: 'Every registered seller and buyer across the marketplace.',
     endpoint: 'users',
   },
   buyers: {
@@ -147,24 +124,6 @@ export function isBuyerItem(item: Partial<DirectoryRecord>): boolean {
   );
 }
 
-export function isDeliveryItem(item: Partial<DirectoryRecord>): boolean {
-  return (
-    item.record_type === 'delivery' ||
-    item.account_type === 'delivery_agent' ||
-    item.recordType === 'delivery' ||
-    Boolean(item.delivery_id)
-  );
-}
-
-export function isServiceItem(item: Partial<DirectoryRecord>): boolean {
-  return (
-    item.record_type === 'service' ||
-    item.account_type === 'service_executor' ||
-    item.recordType === 'service' ||
-    Boolean(item.provider_id)
-  );
-}
-
 export function normalizeSellerType(item: Partial<DirectoryRecord>): { key: SellerTypeKey; label: string } {
   const rawType = String(item.shop_type || item.shopType || 'goods').toLowerCase().trim();
   if (rawType.includes('service')) {
@@ -180,8 +139,6 @@ export function formatJoinedDate(item: DirectoryRecord): { dateStr: string; time
   const rawDate =
     item.buyer_created_at ||
     item.seller_created_at ||
-    item.delivery_created_at ||
-    item.provider_created_at ||
     item.created_at ||
     item.createdAt;
 
@@ -222,102 +179,33 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
   const [userRoleFilter, setUserRoleFilter] = useState<UserRoleFilterKey>('all');
   const [sellerTypeFilter, setSellerTypeFilter] = useState<'all' | SellerTypeKey>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('all');
-  const [actionStatusId, setActionStatusId] = useState<string | null>(null);
-  const [statusActionMessage, setStatusActionMessage] = useState<string | null>(null);
-  const [statusActionError, setStatusActionError] = useState<string | null>(null);
   const router = useRouter();
   const [reloadToken, setReloadToken] = useState(0);
-  const [actionNotification, setActionNotification] = useState<string | null>(null);
+  const [actionNotification, setActionNotification] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('deleted') === '1') {
+        window.history.replaceState({}, '', window.location.pathname);
+        return 'User account was successfully deleted.';
+      }
+    }
+    return null;
+  });
 
   const isUsersScope = scope === 'users';
   const isBuyerScope = scope === 'buyers';
   const isSellerScope = scope === 'sellers';
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('deleted') === '1') {
-        setActionNotification('User account was successfully deleted.');
-        window.history.replaceState({}, '', window.location.pathname);
-      }
-    }
-  }, []);
-
   const navigateToUserDetails = (item: DirectoryRecord) => {
     const isSeller = isSellerItem(item);
-    const isBuyer = isBuyerItem(item);
-    const isDelivery = isDeliveryItem(item);
-    const isService = isServiceItem(item);
-
     const targetId = isSeller
-      ? (item.seller_id || item.sellerId || item.user_id || item.userId || item.shop_id || '')
-      : isDelivery
-      ? (item.delivery_id || item.user_id || '')
-      : isService
-      ? (item.provider_id || item.user_id || '')
+      ? (item.seller_id || item.sellerId || item.shop_id || item.user_id || item.userId || '')
       : (item.buyer_id || item.buyerId || item.user_id || item.userId || '');
 
-    const role = isSeller ? 'seller' : isDelivery ? 'delivery' : isService ? 'service' : 'buyer';
+    const role = isSeller ? 'seller' : 'buyer';
 
     if (targetId) {
       router.push(`/users/${encodeURIComponent(targetId)}?type=${role}`);
-    }
-  };
-
-  const handleToggleStatus = async (item: DirectoryRecord) => {
-    const isSeller = isSellerItem(item);
-    const isBuyer = isBuyerItem(item);
-    const isDelivery = isDeliveryItem(item);
-    const isService = isServiceItem(item);
-
-    const recordType = isSeller ? 'seller' : isBuyer ? 'buyer' : isDelivery ? 'delivery' : isService ? 'service' : 'user';
-    const targetId = isSeller
-      ? (item.seller_id || item.sellerId || item.user_id || item.userId || item.shop_id || '')
-      : isDelivery
-      ? (item.delivery_id || item.user_id || '')
-      : isService
-      ? (item.provider_id || item.user_id || '')
-      : (item.buyer_id || item.buyerId || item.user_id || item.userId || '');
-
-    const currentStatus = String(
-      item.seller_account_status ||
-      item.buyer_account_status ||
-      item.delivery_status ||
-      item.provider_status ||
-      item.shop_status ||
-      'active'
-    ).toLowerCase();
-
-    const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
-
-    setActionStatusId(targetId);
-    setStatusActionMessage(null);
-    setStatusActionError(null);
-
-    try {
-      const response = await fetch(`/api/admin/users/${encodeURIComponent(targetId)}/status?type=${recordType}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: nextStatus,
-          reason: `Admin quick toggled status to ${nextStatus}`,
-          record_type: recordType,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || data?.message || 'Failed to update status.');
-      }
-
-      setStatusActionMessage(`Account ${targetId} status updated to ${nextStatus.toUpperCase()}`);
-      setTimeout(() => setStatusActionMessage(null), 4000);
-      setReloadToken((prev) => prev + 1);
-    } catch (err: any) {
-      setStatusActionError(err?.message || 'Error updating status.');
-      setTimeout(() => setStatusActionError(null), 4000);
-    } finally {
-      setActionStatusId(null);
     }
   };
 
@@ -354,19 +242,11 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
       all: items.length,
       sellers: 0,
       buyers: 0,
-      delivery: 0,
-      service: 0,
     };
 
     items.forEach((item) => {
       if (isSellerItem(item)) {
         counts.sellers += 1;
-      } else if (isBuyerItem(item)) {
-        counts.buyers += 1;
-      } else if (isDeliveryItem(item)) {
-        counts.delivery += 1;
-      } else if (isServiceItem(item)) {
-        counts.service += 1;
       } else {
         counts.buyers += 1;
       }
@@ -396,8 +276,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
       const st = String(
         item.seller_account_status ||
         item.buyer_account_status ||
-        item.delivery_status ||
-        item.provider_status ||
+        item.account_status ||
         item.shop_status ||
         'active'
       ).toLowerCase();
@@ -425,10 +304,6 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
         result = result.filter(isSellerItem);
       } else if (userRoleFilter === 'buyers') {
         result = result.filter(isBuyerItem);
-      } else if (userRoleFilter === 'delivery') {
-        result = result.filter(isDeliveryItem);
-      } else if (userRoleFilter === 'service') {
-        result = result.filter(isServiceItem);
       }
     }
 
@@ -443,8 +318,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
         const itemStatus = String(
           item.seller_account_status ||
           item.buyer_account_status ||
-          item.delivery_status ||
-          item.provider_status ||
+          item.account_status ||
           item.shop_status ||
           'active'
         ).toLowerCase();
@@ -477,26 +351,18 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
         item.buyer_full_name,
         item.seller_full_name,
         item.fullName,
-        item.delivery_full_name,
-        item.provider_name,
         item.buyer_email,
         item.seller_email,
         item.email,
-        item.delivery_email,
-        item.provider_email,
         item.buyer_phone_number,
         item.seller_phone_number,
         item.phone,
-        item.delivery_phone_number,
-        item.provider_phone_number,
         item.buyer_id,
         item.buyerId,
         item.seller_id,
         item.sellerId,
         item.user_id,
         item.userId,
-        item.delivery_id,
-        item.provider_id,
         item.shop_name,
         item.shopName,
         typeInfo.label,
@@ -511,86 +377,79 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
       return searchableText.includes(normalizedSearch);
     });
-  }, [items, isUsersScope, isSellerScope, userRoleFilter, sellerTypeFilter, searchTerm]);
+  }, [items, isUsersScope, isSellerScope, userRoleFilter, sellerTypeFilter, statusFilter, searchTerm]);
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">{meta.title}</h2>
-          <p className="mt-1 text-xs sm:text-sm text-zinc-500">{meta.subtitle}</p>
-        </div>
+      <SectionHeader
+        breadcrumbs={[{ label: meta.title }]}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        badge={
+          <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
+            {items.length} accounts
+          </span>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="relative w-full sm:w-auto">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder={`Search ${scope}...`}
+                className="w-full sm:w-64 rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-4 text-[13px] sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 shadow-xs"
+              />
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder={`Search ${scope}...`}
-              className="w-full sm:w-64 rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-4 text-[13px] sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 shadow-xs"
-            />
-          </div>
+            {(isSellerScope || (isUsersScope && userRoleFilter === 'sellers')) ? (
+              <select
+                value={sellerTypeFilter}
+                onChange={(event) => setSellerTypeFilter(event.target.value as 'all' | SellerTypeKey)}
+                className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 shadow-xs focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
+              >
+                <option value="all">All Seller Types</option>
+                <option value="goods">Goods seller</option>
+                <option value="services">Services seller</option>
+                <option value="hybrid_seller">Hybrid seller</option>
+              </select>
+            ) : null}
 
-          {(isSellerScope || (isUsersScope && userRoleFilter === 'sellers')) ? (
-            <select
-              value={sellerTypeFilter}
-              onChange={(event) => setSellerTypeFilter(event.target.value as 'all' | SellerTypeKey)}
-              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 shadow-xs focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
+            <button
+              type="button"
+              onClick={() => setReloadToken((prev) => prev + 1)}
+              disabled={isLoading}
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer disabled:opacity-50"
             >
-              <option value="all">All Seller Types</option>
-              <option value="goods">Goods seller</option>
-              <option value="services">Services seller</option>
-              <option value="hybrid_seller">Hybrid seller</option>
-            </select>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => setReloadToken((prev) => prev + 1)}
-            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin' : ''}`} />
-            Reload
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchTerm('');
-              setUserRoleFilter('all');
-              setSellerTypeFilter('all');
-              setStatusFilter('all');
-            }}
-            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
-          >
-            <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            Clear
-          </button>
-        </div>
-      </div>
+              <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin' : ''}`} />
+              Reload
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm('');
+                setUserRoleFilter('all');
+                setSellerTypeFilter('all');
+                setStatusFilter('all');
+              }}
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
+            >
+              <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Clear
+            </button>
+          </div>
+        }
+      />
 
       {/* Notifications */}
-      {statusActionMessage && (
+      {actionNotification && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm text-emerald-900 animate-fade-in shadow-xs">
           <div className="flex items-center gap-2">
             <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span className="font-medium">{statusActionMessage}</span>
+            <span className="font-medium">{actionNotification}</span>
           </div>
-          <button onClick={() => setStatusActionMessage(null)} className="text-emerald-700 hover:text-emerald-950">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {statusActionError && (
-        <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-900 animate-fade-in shadow-xs">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
-            <span className="font-medium">{statusActionError}</span>
-          </div>
-          <button onClick={() => setStatusActionError(null)} className="text-red-700 hover:text-red-950">
+          <button onClick={() => setActionNotification(null)} className="text-emerald-700 hover:text-emerald-950">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -667,42 +526,6 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
               {userRoleCounts.buyers}
             </span>
           </button>
-
-          {userRoleCounts.delivery > 0 && (
-            <button
-              type="button"
-              onClick={() => setUserRoleFilter('delivery')}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                userRoleFilter === 'delivery'
-                  ? 'bg-zinc-900 text-white shadow-xs'
-                  : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-              }`}
-            >
-              <Truck className="h-3.5 w-3.5" />
-              <span>Delivery Agents</span>
-              <span className="rounded-full px-1.5 py-0.5 text-[10px] bg-zinc-100 text-zinc-600">
-                {userRoleCounts.delivery}
-              </span>
-            </button>
-          )}
-
-          {userRoleCounts.service > 0 && (
-            <button
-              type="button"
-              onClick={() => setUserRoleFilter('service')}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                userRoleFilter === 'service'
-                  ? 'bg-zinc-900 text-white shadow-xs'
-                  : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-              }`}
-            >
-              <UserCog className="h-3.5 w-3.5" />
-              <span>Service Executors</span>
-              <span className="rounded-full px-1.5 py-0.5 text-[10px] bg-zinc-100 text-zinc-600">
-                {userRoleCounts.service}
-              </span>
-            </button>
-          )}
         </div>
       )}
 
@@ -906,51 +729,46 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {isLoading ? (
-                <tr>
-                  <td className="px-6 py-12 text-center text-sm text-zinc-400" colSpan={7}>
-                    <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="h-4 w-4 animate-spin text-zinc-900" />
-                      Loading {scope}...
-                    </div>
-                  </td>
-                </tr>
+                Array.from({ length: 6 }).map((_, rIdx) => (
+                  <tr key={`skel-row-${rIdx}`} className="border-b border-zinc-100">
+                    <td className="px-4 sm:px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="h-9 w-9 rounded-full shrink-0" />
+                        <div className="space-y-1.5 flex-1">
+                          <Skeleton className="h-4 w-32 rounded" />
+                          <Skeleton className="h-3 w-20 rounded" />
+                        </div>
+                      </div>
+                    </td>
+                    {Array.from({ length: (scope === 'users' ? 8 : isBuyerScope ? 6 : 7) - 2 }).map((_, cIdx) => (
+                      <td key={`skel-cell-${rIdx}-${cIdx}`} className="px-4 sm:px-6 py-4">
+                        <Skeleton className="h-4 w-24 rounded" />
+                      </td>
+                    ))}
+                    <td className="px-4 sm:px-6 py-4 text-right">
+                      <Skeleton className="h-7 w-7 rounded-lg ml-auto" />
+                    </td>
+                  </tr>
+                ))
               ) : visibleItems.length > 0 ? (
                 visibleItems.map((item) => {
                   const isSeller = isSellerItem(item);
                   const isBuyer = isBuyerItem(item);
-                  const isDelivery = isDeliveryItem(item);
-                  const isService = isServiceItem(item);
 
                   const displayName = isSeller
                     ? item.seller_full_name || item.fullName || 'Seller'
-                    : isDelivery
-                    ? item.delivery_full_name || 'Delivery Agent'
-                    : isService
-                    ? item.provider_name || 'Service Executor'
                     : item.buyer_full_name || item.fullName || 'Buyer';
 
                   const displayEmail = isSeller
                     ? item.seller_email || item.email || ''
-                    : isDelivery
-                    ? item.delivery_email || ''
-                    : isService
-                    ? item.provider_email || ''
                     : item.buyer_email || item.email || '';
 
                   const displayPhone = isSeller
                     ? item.seller_phone_number || item.phone || ''
-                    : isDelivery
-                    ? item.delivery_phone_number || ''
-                    : isService
-                    ? item.provider_phone_number || ''
                     : item.buyer_phone_number || item.phone || '';
 
                   const displayId = isSeller
                     ? item.seller_id || item.sellerId || item.user_id || item.userId || ''
-                    : isDelivery
-                    ? item.delivery_id || ''
-                    : isService
-                    ? item.provider_id || ''
                     : item.buyer_id || item.buyerId || item.user_id || item.userId || '';
 
                   const initials = displayName.charAt(0)?.toUpperCase() || (isSeller ? 'S' : 'B');
@@ -958,24 +776,16 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
                   const typeLabel = isSeller
                     ? sellerTypeInfo.label
-                    : isDelivery
-                    ? 'Delivery Agent'
-                    : isService
-                    ? 'Service Executor'
                     : 'Buyer';
 
                   const isEmailVerified = Boolean(
                     item.seller_email_verified ??
-                    item.buyer_email_verified ??
-                    item.delivery_email_verified ??
-                    item.provider_email_verified
+                    item.buyer_email_verified
                   );
 
                   const isPhoneVerified = Boolean(
                     item.seller_phone_verified ??
-                    item.buyer_phone_verified ??
-                    item.delivery_phone_verified ??
-                    item.provider_phone_verified
+                    item.buyer_phone_verified
                   );
 
                   const categories = item.shop_categories || item.categories || [];
@@ -1048,8 +858,6 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                               const rawStatus = String(
                                 item.seller_account_status ||
                                 item.buyer_account_status ||
-                                item.delivery_status ||
-                                item.provider_status ||
                                 item.shop_status ||
                                 'active'
                               ).toLowerCase();
@@ -1111,43 +919,11 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                             className="px-4 sm:px-6 py-3 sm:py-4 text-right"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                              {(() => {
-                                const rawStatus = String(
-                                  item.seller_account_status ||
-                                  item.buyer_account_status ||
-                                  item.delivery_status ||
-                                  item.provider_status ||
-                                  item.shop_status ||
-                                  'active'
-                                ).toLowerCase();
-                                const isBusy = actionStatusId === displayId;
-                                return (
-                                  <button
-                                    type="button"
-                                    title={rawStatus === 'active' ? 'Deactivate this user' : 'Activate this user'}
-                                    onClick={() => void handleToggleStatus(item)}
-                                    disabled={isBusy}
-                                    className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
-                                      rawStatus === 'active'
-                                        ? 'text-amber-600 hover:bg-amber-50'
-                                        : 'text-emerald-600 hover:bg-emerald-50'
-                                    }`}
-                                  >
-                                    {isBusy ? (
-                                      <RefreshCw className="h-4 w-4 animate-spin text-zinc-600" />
-                                    ) : rawStatus === 'active' ? (
-                                      <Ban className="h-4 w-4" />
-                                    ) : (
-                                      <CheckCircle className="h-4 w-4" />
-                                    )}
-                                  </button>
-                                );
-                              })()}
-
+                            <div className="flex items-center justify-end">
                               <button
                                 type="button"
                                 title="View User Details"
+                                aria-label="View User Details"
                                 onClick={() => navigateToUserDetails(item)}
                                 className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
                               >
@@ -1224,40 +1000,11 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                             className="px-4 sm:px-6 py-3 sm:py-4 text-right"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                              {(() => {
-                                const rawStatus = String(
-                                  item.buyer_account_status ||
-                                  item.account_status ||
-                                  'active'
-                                ).toLowerCase();
-                                const isBusy = actionStatusId === (item.buyer_id || item.buyerId || item.user_id);
-                                return (
-                                  <button
-                                    type="button"
-                                    title={rawStatus === 'active' ? 'Deactivate this buyer' : 'Activate this buyer'}
-                                    onClick={() => void handleToggleStatus(item)}
-                                    disabled={isBusy}
-                                    className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
-                                      rawStatus === 'active'
-                                        ? 'text-amber-600 hover:bg-amber-50'
-                                        : 'text-emerald-600 hover:bg-emerald-50'
-                                    }`}
-                                  >
-                                    {isBusy ? (
-                                      <RefreshCw className="h-4 w-4 animate-spin text-zinc-600" />
-                                    ) : rawStatus === 'active' ? (
-                                      <Ban className="h-4 w-4" />
-                                    ) : (
-                                      <CheckCircle className="h-4 w-4" />
-                                    )}
-                                  </button>
-                                );
-                              })()}
-
+                            <div className="flex items-center justify-end">
                               <button
                                 type="button"
                                 title="View Buyer Details"
+                                aria-label="View Buyer Details"
                                 onClick={() => navigateToUserDetails(item)}
                                 className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
                               >
@@ -1352,40 +1099,11 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                             className="px-4 sm:px-6 py-3 sm:py-4 text-right"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                              {(() => {
-                                const rawStatus = String(
-                                  item.seller_account_status ||
-                                  item.shop_status ||
-                                  'active'
-                                ).toLowerCase();
-                                const isBusy = actionStatusId === (item.seller_id || item.sellerId || item.shop_id);
-                                return (
-                                  <button
-                                    type="button"
-                                    title={rawStatus === 'active' ? 'Deactivate this seller' : 'Activate this seller'}
-                                    onClick={() => void handleToggleStatus(item)}
-                                    disabled={isBusy}
-                                    className={`rounded-lg p-1.5 transition-colors cursor-pointer ${
-                                      rawStatus === 'active'
-                                        ? 'text-amber-600 hover:bg-amber-50'
-                                        : 'text-emerald-600 hover:bg-emerald-50'
-                                    }`}
-                                  >
-                                    {isBusy ? (
-                                      <RefreshCw className="h-4 w-4 animate-spin text-zinc-600" />
-                                    ) : rawStatus === 'active' ? (
-                                      <Ban className="h-4 w-4" />
-                                    ) : (
-                                      <CheckCircle className="h-4 w-4" />
-                                    )}
-                                  </button>
-                                );
-                              })()}
-
+                            <div className="flex items-center justify-end">
                               <button
                                 type="button"
                                 title="View Seller Details"
+                                aria-label="View Seller Details"
                                 onClick={() => navigateToUserDetails(item)}
                                 className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
                               >
@@ -1400,8 +1118,12 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                 })
               ) : (
                 <tr>
-                  <td className="px-6 py-12 text-center text-sm text-zinc-500" colSpan={7}>
-                    No {scope} found matching your filters.
+                  <td className="p-0" colSpan={scope === 'users' ? 8 : isBuyerScope ? 6 : 7}>
+                    <EmptyState
+                      icon={scope === 'sellers' ? Store : scope === 'buyers' ? ShoppingBag : Users}
+                      title={`No ${scope} found`}
+                      description={searchTerm ? `No ${scope} match your current search query or filter.` : `No registered ${scope} accounts exist yet.`}
+                    />
                   </td>
                 </tr>
               )}

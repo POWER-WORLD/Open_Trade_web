@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Edit, Filter, Package, RefreshCw, Search, Trash2, Wrench } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, Eye, Filter, Package, RefreshCw, Search, Wrench } from 'lucide-react';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Skeleton } from '@/components/ui/LoadingSkeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 type CatalogScope = 'products' | 'services';
 type CatalogRecord = Record<string, any>;
@@ -187,6 +191,7 @@ function getCatalogCreatedAt(item: CatalogRecord) {
 }
 
 export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
+  const router = useRouter();
   const meta = SCOPE_META[scope];
   const [items, setItems] = useState<CatalogRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -255,41 +260,48 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">{meta.title}</h2>
-          <p className="mt-1 text-xs sm:text-sm text-zinc-500">{meta.subtitle}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder={`Search ${scope}...`}
-              className="w-full sm:w-64 rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-4 text-[13px] sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 shadow-xs"
-            />
+      <SectionHeader
+        breadcrumbs={[{ label: 'Catalog' }, { label: meta.title }]}
+        icon={scope === 'products' ? Package : Wrench}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        badge={
+          <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
+            {items.length} {scope}
+          </span>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="relative w-full sm:w-auto">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder={`Search ${scope}...`}
+                className="w-full sm:w-64 rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-4 text-[13px] sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 shadow-xs"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setReloadToken((value) => value + 1)}
+              disabled={isLoading}
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
+            >
+              <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Clear
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setReloadToken((value) => value + 1)}
-            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setSearchTerm('')}
-            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
-          >
-            <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            Clear
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {[
@@ -347,14 +359,27 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {isLoading ? (
-                <tr>
-                  <td className="px-6 py-12 text-center text-sm text-zinc-400" colSpan={8}>
-                    <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="h-4 w-4 animate-spin text-zinc-900" />
-                      Loading {scope}...
-                    </div>
-                  </td>
-                </tr>
+                Array.from({ length: 5 }).map((_, rIdx) => (
+                  <tr key={`skel-row-${rIdx}`} className="border-b border-zinc-100">
+                    <td className="px-4 sm:px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="h-9 w-9 rounded-lg shrink-0" />
+                        <div className="space-y-1.5 flex-1">
+                          <Skeleton className="h-4 w-32 rounded" />
+                          <Skeleton className="h-3 w-20 rounded" />
+                        </div>
+                      </div>
+                    </td>
+                    {Array.from({ length: 6 }).map((_, cIdx) => (
+                      <td key={`skel-cell-${rIdx}-${cIdx}`} className="px-4 sm:px-6 py-4">
+                        <Skeleton className="h-4 w-24 rounded" />
+                      </td>
+                    ))}
+                    <td className="px-4 sm:px-6 py-4 text-right">
+                      <Skeleton className="h-7 w-7 rounded-lg ml-auto" />
+                    </td>
+                  </tr>
+                ))
               ) : visibleItems.length > 0 ? (
                 visibleItems.map((item) => {
                   const isProduct = scope === 'products';
@@ -412,12 +437,20 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[11px] sm:text-[12px] text-zinc-500 whitespace-nowrap">{normalizeDate(createdAt)}</td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
-                                <Edit className="h-4 w-4" />
-                              </button>
-                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
-                                <Trash2 className="h-4 w-4" />
+                            <div className="flex items-center justify-end">
+                              <button
+                                type="button"
+                                title="View Product Seller Action Page"
+                                aria-label="View Product Seller Action Page"
+                                onClick={() => {
+                                  const sellerId = item.seller_id || item.sellerId || '';
+                                  if (sellerId) {
+                                    router.push(`/users/${encodeURIComponent(sellerId)}?type=seller`);
+                                  }
+                                }}
+                                className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
+                              >
+                                <Eye className="h-4 w-4" />
                               </button>
                             </div>
                           </td>
@@ -463,12 +496,20 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[11px] sm:text-[12px] text-zinc-500 whitespace-nowrap">{normalizeDate(createdAt)}</td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
-                                <Edit className="h-4 w-4" />
-                              </button>
-                              <button type="button" className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer">
-                                <Trash2 className="h-4 w-4" />
+                            <div className="flex items-center justify-end">
+                              <button
+                                type="button"
+                                title="View Service Provider Action Page"
+                                aria-label="View Service Provider Action Page"
+                                onClick={() => {
+                                  const targetId = item.provider_id || item.providerId || item.user_id;
+                                  if (targetId) {
+                                    router.push(`/users/${encodeURIComponent(targetId)}`);
+                                  }
+                                }}
+                                className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
+                              >
+                                <Eye className="h-4 w-4" />
                               </button>
                             </div>
                           </td>
@@ -479,8 +520,12 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                 })
               ) : (
                 <tr>
-                  <td className="px-6 py-12 text-center text-sm text-zinc-500" colSpan={8}>
-                    No {scope} found.
+                  <td className="p-0" colSpan={8}>
+                    <EmptyState
+                      icon={scope === 'products' ? Package : Wrench}
+                      title={`No ${scope} found`}
+                      description={searchTerm ? `No ${scope} match your current search query.` : `No ${scope} listings currently exist.`}
+                    />
                   </td>
                 </tr>
               )}

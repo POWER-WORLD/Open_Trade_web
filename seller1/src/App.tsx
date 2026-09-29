@@ -86,6 +86,18 @@ import BusinessDetailsPage from './pages/settings/BusinessDetailsPage';
 import BankDetailsPage from './pages/settings/BankDetailsPage';
 import SecurityPage from './pages/settings/SecurityPage';
 
+// Delivery Fleet Pages (Goods & Hybrid sellers)
+import DeliveryAgentsPage from './pages/fleet/DeliveryAgentsPage';
+import DeliveryApplicationsPage from './pages/fleet/DeliveryApplicationsPage';
+import DeliveryAssignmentsPage from './pages/fleet/DeliveryAssignmentsPage';
+import DeliveryAnalyticsPage from './pages/fleet/DeliveryAnalyticsPage';
+
+// Service Workforce Pages (Service & Hybrid sellers)
+import ServiceExecutorsPage from './pages/workforce/ServiceExecutorsPage';
+import ServiceApplicationsPage from './pages/workforce/ServiceApplicationsPage';
+import ServiceAssignmentsPage from './pages/workforce/ServiceAssignmentsPage';
+import ServiceWorkforceAnalyticsPage from './pages/workforce/ServiceWorkforceAnalyticsPage';
+
 const PlaceholderPage = ({ title }: { title: string }) => (
   <div className="p-8 text-center">
     <h1 className="text-2xl font-bold text-gray-900 mb-4">{title}</h1>
@@ -209,6 +221,18 @@ function App() {
           <Route path="/seller/settings/bank" element={<ProtectedRoute><SellerLayout><BankDetailsPage /></SellerLayout></ProtectedRoute>} />
           <Route path="/seller/settings/security" element={<ProtectedRoute><SellerLayout><SecurityPage /></SellerLayout></ProtectedRoute>} />
           
+          {/* Delivery Fleet - Goods & Hybrid sellers */}
+          <Route path="/seller/fleet/agents" element={<ProtectedRoute><SellerLayout><DeliveryAgentsPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/fleet/applications" element={<ProtectedRoute><SellerLayout><DeliveryApplicationsPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/fleet/assignments" element={<ProtectedRoute><SellerLayout><DeliveryAssignmentsPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/fleet/analytics" element={<ProtectedRoute><SellerLayout><DeliveryAnalyticsPage /></SellerLayout></ProtectedRoute>} />
+
+          {/* Service Workforce - Service & Hybrid sellers */}
+          <Route path="/seller/workforce/executors" element={<ProtectedRoute><SellerLayout><ServiceExecutorsPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/workforce/applications" element={<ProtectedRoute><SellerLayout><ServiceApplicationsPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/workforce/assignments" element={<ProtectedRoute><SellerLayout><ServiceAssignmentsPage /></SellerLayout></ProtectedRoute>} />
+          <Route path="/seller/workforce/analytics" element={<ProtectedRoute><SellerLayout><ServiceWorkforceAnalyticsPage /></SellerLayout></ProtectedRoute>} />
+
           {/* 404 Fallback */}
           <Route path="*" element={<div className="p-10 text-center"><h1>404 - Page Not Found</h1></div>} />
         </Routes>

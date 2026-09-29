@@ -19,6 +19,7 @@ import sellerBookingRoutes from './routes/sellerBookingRoutes.js';
 import financialRoutes from './routes/financialRoutes.js';
 import sellerInternalRoutes from './routes/sellerInternalRoutes.js';
 import sellerDashboardRoutes from './routes/sellerDashboardRoutes.js';
+import sellerWorkforceRoutes from './routes/sellerWorkforceRoutes.js';
 import productRoutes from './modules/product/product.routes.js';
 import servicesRoutes from './modules/services/services.routes.js';
 import priceInventoryManagementRoutes from './modules/priceInventoryManagement/priceInventoryManagement.index.js';
@@ -159,6 +160,7 @@ app.use('/api/seller/orders', sellerOrderRoutes);
 app.use('/api/seller/bookings', sellerBookingRoutes);
 app.use('/api/financial', financialRoutes);
 app.use('/api/seller/dashboard', sellerDashboardRoutes);
+app.use('/api/seller/workforce', sellerWorkforceRoutes);
 app.use('/api/internal', sellerInternalRoutes);
 
 app.use(notFoundHandler);

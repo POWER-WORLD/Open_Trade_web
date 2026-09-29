@@ -1,6 +1,10 @@
 import { CORE_MODULES } from './modules/coreModules';
 import { GOODS_MODULES } from './modules/goodsModules';
 import { SERVICE_MODULES } from './modules/serviceModules';
+import { DELIVERY_FLEET_MODULES, DELIVERY_FLEET_MODULE } from './modules/deliveryFleetModule';
+import { SERVICE_WORKFORCE_MODULES, SERVICE_WORKFORCE_MODULE } from './modules/serviceWorkforceModule';
+
+export { DELIVERY_FLEET_MODULE, SERVICE_WORKFORCE_MODULE, DELIVERY_FLEET_MODULES, SERVICE_WORKFORCE_MODULES };
 
 export const SPACE_TYPES = {
   GOODS: 'goods',
@@ -29,12 +33,13 @@ export const normalizeSpaceType = (spaceType) => {
 };
 
 // Define sidebar sections in display order
-// For Goods Sellers
+// For Goods Sellers: Shows "Delivery Fleet" section only
 export const GOODS_SIDEBAR_SECTIONS = [
   'Dashboard',
   'Sales Management',
   'Catalog',
   'Operations',
+  'Delivery Fleet',
   'Marketing',
   'Performance',
   'Financial',
@@ -43,12 +48,13 @@ export const GOODS_SIDEBAR_SECTIONS = [
   'Account'
 ];
 
-// For Service Providers
+// For Service Providers: Shows "Service Workforce" section only
 export const SERVICE_SIDEBAR_SECTIONS = [
   'Dashboard',
   'Sales Management',
   'Catalog',
   'Operations',
+  'Service Workforce',
   'Marketing',
   'Performance',
   'Financial',
@@ -57,12 +63,14 @@ export const SERVICE_SIDEBAR_SECTIONS = [
   'Account'
 ];
 
-// For Hybrid Sellers (organized differently)
+// For Hybrid Sellers: Shows BOTH "Delivery Fleet" and "Service Workforce" sections
 export const HYBRID_SIDEBAR_SECTIONS = [
   'Dashboard',
   'Sales Management',
   'Catalog',
   'Operations',
+  'Delivery Fleet',
+  'Service Workforce',
   'Marketing',
   'Performance',
   'Financial',
@@ -74,22 +82,27 @@ export const HYBRID_SIDEBAR_SECTIONS = [
 export const MODULE_REGISTRY = {
   CORE: CORE_MODULES,
   GOODS: GOODS_MODULES,
-  SERVICES: SERVICE_MODULES
+  SERVICES: SERVICE_MODULES,
+  DELIVERY_FLEET: DELIVERY_FLEET_MODULES,
+  SERVICE_WORKFORCE: SERVICE_WORKFORCE_MODULES
 };
 
 export const getModulesBySpaceType = (spaceType) => {
   const normalizedSpaceType = normalizeSpaceType(spaceType);
 
   if (normalizedSpaceType === SPACE_TYPES.GOODS) {
-    return [...CORE_MODULES, ...GOODS_MODULES];
+    // Goods sellers: core + goods-specific + delivery fleet modules
+    return [...CORE_MODULES, ...GOODS_MODULES, ...DELIVERY_FLEET_MODULES];
   }
 
   if (normalizedSpaceType === SPACE_TYPES.SERVICES) {
-    return [...CORE_MODULES, ...SERVICE_MODULES];
+    // Service sellers: core + service-specific + service workforce modules
+    return [...CORE_MODULES, ...SERVICE_MODULES, ...SERVICE_WORKFORCE_MODULES];
   }
 
   if (normalizedSpaceType === SPACE_TYPES.HYBRID) {
-    return [...CORE_MODULES, ...GOODS_MODULES, ...SERVICE_MODULES];
+    // Hybrid sellers: core + both goods and services + both fleet & workforce sections
+    return [...CORE_MODULES, ...GOODS_MODULES, ...SERVICE_MODULES, ...DELIVERY_FLEET_MODULES, ...SERVICE_WORKFORCE_MODULES];
   }
 
   return [...CORE_MODULES];

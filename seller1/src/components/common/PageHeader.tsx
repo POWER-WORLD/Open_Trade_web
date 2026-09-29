@@ -9,6 +9,7 @@ export interface BreadcrumbItem {
 interface PageHeaderProps {
   title: string;
   subtitle?: string;
+  description?: string;
   breadcrumbs?: BreadcrumbItem[];
   badgeText?: string;
   badgeIcon?: React.ReactNode;
@@ -20,6 +21,7 @@ interface PageHeaderProps {
 export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   subtitle,
+  description,
   breadcrumbs,
   badgeText,
   badgeIcon,
@@ -52,6 +54,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     );
   };
 
+  const displaySubtitle = subtitle || description;
+
   // 1. Simple layout variant
   if (variant === 'simple') {
     return (
@@ -65,8 +69,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             </div>
           )}
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-          {subtitle && (
-            <p className="text-sm text-slate-500">{subtitle}</p>
+          {displaySubtitle && (
+            <p className="text-sm text-slate-500">{displaySubtitle}</p>
           )}
         </div>
         {actions && (
@@ -92,9 +96,9 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             </div>
           )}
           <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{title}</h1>
-          {subtitle && (
+          {displaySubtitle && (
             <p className="max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
-              {subtitle}
+              {displaySubtitle}
             </p>
           )}
         </div>

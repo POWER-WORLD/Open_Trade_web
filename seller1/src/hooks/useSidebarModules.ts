@@ -15,7 +15,11 @@ export const useSidebarModules = (sellerProfile) => {
       sellerProfile.shop_type ||
       sellerProfile.shopType ||
       sellerProfile.seller_type ||
-      sellerProfile.sellerType;
+      sellerProfile.sellerType ||
+      (sellerProfile.shop as any)?.space_type ||
+      (sellerProfile.shop as any)?.spaceType ||
+      (sellerProfile.shop as any)?.shop_type ||
+      (sellerProfile.shop as any)?.shopType;
     const sellerSpaceType = normalizeSpaceType(spaceType);
     
     // 1. Gather relevant modules based on space type (core + type-specific)
@@ -24,7 +28,7 @@ export const useSidebarModules = (sellerProfile) => {
 
     // 2. Deduplicate modules by ID, merging submenus for same-ID modules deduplicating by route
     const moduleMap = new Map();
-    availableModules.forEach(module => {
+    availableModules.forEach((module: any) => {
       if (moduleMap.has(module.id)) {
         const existing = moduleMap.get(module.id);
         if (module.submenus && module.submenus.length > 0) {
@@ -37,7 +41,7 @@ export const useSidebarModules = (sellerProfile) => {
         moduleMap.set(module.id, { ...module, submenus: [...(module.submenus || [])] });
       }
     });
-    const uniqueModules = Array.from(moduleMap.values());
+    const uniqueModules: any[] = Array.from(moduleMap.values());
 
     // 3. Organize into sections based on seller type
     const organizedSections = sectionOrder.map(sectionName => {

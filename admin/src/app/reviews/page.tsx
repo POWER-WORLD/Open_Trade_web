@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Star, Search, RefreshCw, AlertCircle } from 'lucide-react';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { CardGridSkeleton } from '@/components/ui/LoadingSkeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface ReviewRecord {
   review_id?: string;
@@ -80,55 +83,57 @@ export default function ReviewsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
-            <Star className="w-6 h-6 text-zinc-900 fill-zinc-900" />
-            Reviews & Ratings Moderation
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-zinc-500">
-            Audit product, service, and shop reviews submitted by marketplace buyers.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search comments, reviewer, target..."
-              className="w-full sm:w-64 rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-sm transition-all focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
-            />
+      <SectionHeader
+        breadcrumbs={[{ label: 'Reviews' }]}
+        icon={Star}
+        title="Reviews & Ratings Moderation"
+        subtitle="Audit product, service, and shop reviews submitted by marketplace buyers."
+        badge={
+          <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
+            {reviews.length} total
+          </span>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="relative w-full sm:w-auto">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search comments, reviewer, target..."
+                className="w-full sm:w-64 rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-xs transition-all focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setReloadToken((prev) => prev + 1)}
+              disabled={isLoading}
+              className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setReloadToken((prev) => prev + 1)}
-            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Reviews</p>
           <h3 className="text-2xl font-bold text-zinc-900 mt-1">{reviews.length.toLocaleString()}</h3>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Average Platform Rating</p>
           <h3 className="text-2xl font-bold text-zinc-900 mt-1 flex items-center gap-1.5">
             {avgRating} <Star className="w-5 h-5 fill-zinc-900 text-zinc-900" />
           </h3>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Filtered Reviews</p>
           <h3 className="text-2xl font-bold text-zinc-900 mt-1">{filteredReviews.length.toLocaleString()}</h3>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Target Entity Filter</p>
           <select
             value={typeFilter}
@@ -150,14 +155,11 @@ export default function ReviewsPage() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {isLoading ? (
-          <div className="col-span-2 py-12 text-center text-zinc-500">
-            <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-zinc-700" />
-            Loading reviews...
-          </div>
-        ) : filteredReviews.length > 0 ? (
-          filteredReviews.map((r, i) => {
+      {isLoading ? (
+        <CardGridSkeleton count={4} />
+      ) : filteredReviews.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredReviews.map((r, i) => {
             const review_id = r.review_id || String(i);
             const review_rating = Number(r.review_rating || 5);
             const target_type = r.review_target_type || (r.product_id ? 'product' : r.service_id ? 'service' : r.shop_id ? 'shop' : 'product');
@@ -166,7 +168,7 @@ export default function ReviewsPage() {
             const target_id = r.review_target_id || r.product_id || r.service_id || r.shop_id || 'N/A';
 
             return (
-              <div key={review_id} className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm space-y-3">
+              <div key={review_id} className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
                     {Array.from({ length: 5 }).map((_, idx) => (
@@ -188,13 +190,15 @@ export default function ReviewsPage() {
                 </div>
               </div>
             );
-          })
-        ) : (
-          <div className="col-span-2 py-12 text-center text-zinc-500 bg-white rounded-xl border border-zinc-200">
-            No reviews found matching criteria.
-          </div>
-        )}
-      </div>
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Star}
+          title="No reviews found"
+          description={searchTerm || typeFilter !== 'all' ? "No reviews match your selected search query or entity filter." : "There are currently no reviews submitted on the platform."}
+        />
+      )}
     </div>
   );
 }

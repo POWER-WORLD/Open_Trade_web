@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Search, RefreshCw, AlertCircle } from 'lucide-react';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { TableSkeleton } from '@/components/ui/LoadingSkeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface BookingRecord {
   booking_id?: string;
@@ -90,53 +93,55 @@ export default function BookingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
-            <CalendarCheck className="w-6 h-6 text-zinc-900" />
-            Bookings Management
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-zinc-500">
-            Monitor and manage service provider bookings across buyers and service executors.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search booking ID, buyer, provider..."
-              className="w-full sm:w-64 rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-sm transition-all focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
-            />
+      <SectionHeader
+        breadcrumbs={[{ label: 'Bookings' }]}
+        icon={CalendarCheck}
+        title="Bookings Management"
+        subtitle="Monitor and manage service bookings across buyers and registered service providers."
+        badge={
+          <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
+            {bookings.length} total
+          </span>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="relative w-full sm:w-auto">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search booking ID, buyer, provider..."
+                className="w-full sm:w-64 rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-xs transition-all focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setReloadToken((prev) => prev + 1)}
+              disabled={isLoading}
+              className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setReloadToken((prev) => prev + 1)}
-            className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Bookings</p>
           <h3 className="text-2xl font-bold text-zinc-900 mt-1">{bookings.length.toLocaleString()}</h3>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Booking Value</p>
           <h3 className="text-2xl font-bold text-zinc-900 mt-1">${totalValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Filtered Count</p>
           <h3 className="text-2xl font-bold text-zinc-900 mt-1">{filteredBookings.length.toLocaleString()}</h3>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
+        <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Status Filter</p>
           <select
             value={statusFilter}
@@ -160,32 +165,25 @@ export default function BookingsPage() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs sm:text-sm whitespace-nowrap sm:whitespace-normal">
-            <thead>
-              <tr className="border-b border-zinc-200 bg-zinc-50/75 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                <th className="px-4 sm:px-6 py-3 sm:py-4">Booking ID</th>
-                <th className="px-4 sm:px-6 py-3 sm:py-4">Buyer ID</th>
-                <th className="px-4 sm:px-6 py-3 sm:py-4">Provider ID</th>
-                <th className="px-4 sm:px-6 py-3 sm:py-4">Service ID</th>
-                <th className="px-4 sm:px-6 py-3 sm:py-4">Fee / Price</th>
-                <th className="px-4 sm:px-6 py-3 sm:py-4">Status</th>
-                <th className="px-4 sm:px-6 py-3 sm:py-4">Date</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-10 text-center text-zinc-500">
-                    <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="h-4 w-4 animate-spin text-zinc-700" />
-                      Loading bookings...
-                    </div>
-                  </td>
+      {isLoading ? (
+        <TableSkeleton columns={7} rows={6} />
+      ) : filteredBookings.length > 0 ? (
+        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs sm:text-sm whitespace-nowrap sm:whitespace-normal">
+              <thead>
+                <tr className="border-b border-zinc-200 bg-zinc-50/75 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  <th className="px-4 sm:px-6 py-3 sm:py-4">Booking ID</th>
+                  <th className="px-4 sm:px-6 py-3 sm:py-4">Buyer ID</th>
+                  <th className="px-4 sm:px-6 py-3 sm:py-4">Provider ID</th>
+                  <th className="px-4 sm:px-6 py-3 sm:py-4">Service ID</th>
+                  <th className="px-4 sm:px-6 py-3 sm:py-4">Fee / Price</th>
+                  <th className="px-4 sm:px-6 py-3 sm:py-4">Status</th>
+                  <th className="px-4 sm:px-6 py-3 sm:py-4">Date</th>
                 </tr>
-              ) : filteredBookings.length > 0 ? (
-                filteredBookings.map((b) => {
+              </thead>
+              <tbody className="divide-y divide-zinc-200">
+                {filteredBookings.map((b) => {
                   const booking_id = b.booking_id || 'n/a';
                   const buyer_id = b.buyer_id || 'N/A';
                   const provider_id = b.provider_id || 'N/A';
@@ -213,18 +211,18 @@ export default function BookingsPage() {
                       </td>
                     </tr>
                   );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={7} className="px-6 py-10 text-center text-zinc-500">
-                    No bookings found matching criteria.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      ) : (
+        <EmptyState
+          icon={CalendarCheck}
+          title="No bookings found"
+          description={searchTerm || statusFilter !== 'all' ? "No bookings match your selected search query or status filter." : "There are currently no bookings recorded in the system."}
+        />
+      )}
     </div>
   );
 }
