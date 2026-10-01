@@ -93,7 +93,7 @@ export function useMainSection<T>({
   const [activeCategory, setActiveCategory] = useState("all");
   const [minRating, setMinRating] = useState(0);
   const [priceMin, setPriceMin] = useState(0);
-  const [priceMax, setPriceMax] = useState(5000);
+  const [priceMax, setPriceMax] = useState(0);
   const [availableOnly, setAvailableOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [maxItemsPerPage, setMaxItemsPerPage] = useState(defaultItemsPerPage);
@@ -193,8 +193,13 @@ export function useMainSection<T>({
 
           if (supportsPriceFilter) {
             const price = resolvedPrice(item);
-            if (typeof price === "number" && (price < priceMin || price > priceMax)) {
-              return false;
+            if (typeof price === "number") {
+              if (priceMin > 0 && price < priceMin) {
+                return false;
+              }
+              if (priceMax > 0 && price > priceMax) {
+                return false;
+              }
             }
           }
 

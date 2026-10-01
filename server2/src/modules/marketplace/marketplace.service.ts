@@ -1,7 +1,6 @@
 import mongoose from 'mongoose';
 
-import { prisma } from '../../config/db';
-import { connectMongoWithRetry } from '../../config/db';
+import { prisma, pgPool, connectMongoWithRetry } from '../../config/db';
 import { logger } from '../../config/logger';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
@@ -401,7 +400,7 @@ interface CatalogCache {
 }
 
 let catalogCache: CatalogCache | null = null;
-const CACHE_TTL_MS = 300000; // 5 minutes TTL (invalidated instantly by sync events)
+const CACHE_TTL_MS = 0; // 0ms TTL: always query fresh authoritative data from shared database
 
 async function waitForMongo(maxWaitMs = 5000): Promise<typeof mongoose.connection.db | null> {
   const start = Date.now();
@@ -425,27 +424,22 @@ async function waitForMongo(maxWaitMs = 5000): Promise<typeof mongoose.connectio
 
 async function fetchSellerUsersMap(): Promise<Map<string, any>> {
   const sellerMap = new Map<string, any>();
-  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
-  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
-    const res = await fetch(`${sellerBackendUrl}/api/internal/sellers`, {
-      headers: { 'x-internal-service-key': internalKey },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (res.ok) {
-      const data: any = await res.json();
-      const sellers = data?.data?.sellers || [];
-      for (const s of sellers) {
-        if (s.seller_id) sellerMap.set(String(s.seller_id).toLowerCase(), s);
-        if (s.user_id) sellerMap.set(String(s.user_id).toLowerCase(), s);
-      }
+    // Shared Database Architecture: Query PostgreSQL directly from shared Neon database
+    const res = await pgPool.query(
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email,
+              seller_phone_number, phone, seller_profile_image, profile_photo_url,
+              seller_verification_status, email_verified, phone_verified,
+              seller_account_status, created_at
+       FROM seller_users`
+    );
+    for (const s of res.rows) {
+      if (s.seller_id) sellerMap.set(String(s.seller_id).toLowerCase(), s);
+      if (s.user_id) sellerMap.set(String(s.user_id).toLowerCase(), s);
     }
-  } catch {
-    // Non-blocking: will fall back cleanly to MongoDB shopDoc.ownerName / shopDoc.ownerPhotoUrl
+  } catch (err: any) {
+    logger.warn({ err: err?.message || err }, '[Marketplace] Direct query to shared PostgreSQL seller_users table failed, falling back to embedded shopDoc details');
   }
   return sellerMap;
 }
@@ -690,18 +684,19 @@ function buildMarketplaceProduct(
   const errors: string[] = [];
   const now = new Date();
 
-  const id = asString(productDoc.product_id);
-  const shopId = asString(productDoc.shop_id);
+  const id = asString(productDoc.product_id || productDoc.productId || productDoc._id);
+  const shopId = asString(productDoc.shop_id || productDoc.shopId);
+  const sellerId = asString(productDoc.seller_id || productDoc.sellerId || shopDoc?.seller_id || shopDoc?.sellerId);
 
   if (!id) errors.push('Product ID is missing.');
   if (!shopId) errors.push('Shop ID is missing.');
 
   const attributes = asRecord(productDoc.attributes);
-  const productName = asString(productDoc.product_name).trim();
+  const productName = asString(productDoc.product_name || productDoc.productName || productDoc.name).trim();
   if (!productName) errors.push('Product Name is required.');
 
-  const category = asString(productDoc.product_category_id, 'general');
-  const subCategory = asString(productDoc.product_subcategory_id, '');
+  const category = asString(productDoc.product_category_id || productDoc.categoryId || productDoc.category, 'general');
+  const subCategory = asString(productDoc.product_subcategory_id || productDoc.subcategoryId || productDoc.subcategory, '');
 
   const imageList = asImageArray(productDoc.product_images);
   const thumbnail = imageList[0] || shopDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
@@ -764,8 +759,7 @@ function buildMarketplaceProduct(
     if (value) specifications[label] = value;
   }
 
-  const sellerId = asString(productDoc.seller_id || shopDoc?.seller_id);
-  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id || shopDoc?.sellerId);
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
@@ -774,11 +768,12 @@ function buildMarketplaceProduct(
     ? reviewsSummary.totalReviews
     : seededInt(`${id}:reviews`, 8, 980);
 
-  const resolvedSlug = asString(productDoc.product_slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product');
-  const resolvedBrand = asString(productDoc.product_brand_id || shopDoc?.shop_name || 'Marketplace Seller');
-  const resolvedStatus = mapStatus(productDoc.product_status, 'draft');
-  const resolvedVisibility = asString(productDoc.product_visibility, 'public');
-  const resolvedDescription = asString(productDoc.product_description, `${productName} listing`);
+  const resolvedSlug = asString(productDoc.product_slug || productDoc.slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product');
+  const resolvedBrand = asString(productDoc.product_brand_id || productDoc.brand || shopDoc?.shop_name || 'Marketplace Seller');
+  const rawProductStatus = productDoc.product_status || productDoc.status || 'active';
+  const resolvedStatus = mapStatus(rawProductStatus, 'published');
+  const resolvedVisibility = asString(productDoc.product_visibility || productDoc.visibility, 'public');
+  const resolvedDescription = asString(productDoc.product_description || productDoc.description, `${productName} listing`);
 
   const images = imageList.length > 0 ? imageList : [thumbnail];
 
@@ -857,18 +852,19 @@ function buildMarketplaceService(
   const errors: string[] = [];
   const now = new Date();
 
-  const id = asString(serviceDoc.service_id);
-  const providerId = asString(serviceDoc.provider_id || serviceDoc.shop_id);
+  const id = asString(serviceDoc.service_id || serviceDoc.serviceId || serviceDoc._id);
+  const providerId = asString(serviceDoc.provider_id || serviceDoc.providerId || serviceDoc.shop_id || serviceDoc.shopId);
+  const sellerId = asString(serviceDoc.seller_id || serviceDoc.sellerId || providerDoc?.seller_id || providerDoc?.sellerId);
 
   if (!id) errors.push('Service ID is missing.');
   if (!providerId) errors.push('Provider ID is missing.');
 
   const attributes = asRecord(serviceDoc.attributes);
-  const serviceName = asString(serviceDoc.service_name).trim();
+  const serviceName = asString(serviceDoc.service_name || serviceDoc.serviceName || serviceDoc.name).trim();
   if (!serviceName) errors.push('Service Name is required.');
 
-  const category = asString(serviceDoc.service_category_id, 'professional_service');
-  const subCategory = asString(serviceDoc.service_subcategory_id, category);
+  const category = asString(serviceDoc.service_category_id || serviceDoc.categoryId || serviceDoc.category, 'professional_service');
+  const subCategory = asString(serviceDoc.service_subcategory_id || serviceDoc.subcategoryId || serviceDoc.subcategory, category);
   const imageList = asImageArray(serviceDoc.service_images);
   const thumbnail = imageList[0] || providerDoc?.provider_logo_url || providerDoc?.shop_logo_url || FALLBACK_THUMBNAIL_IMAGE;
 
@@ -904,8 +900,7 @@ function buildMarketplaceService(
   const location = serviceDoc.location;
   const locationList = typeof location === 'string' ? [location] : asStringArray(location);
   const serviceAreas = locationList.length > 0 ? locationList : asStringArray(attributes.serviceAreas);
-  const sellerId = asString(serviceDoc.seller_id || providerDoc?.seller_id);
-  const sellerUserId = asString(sellerUser?.user_id || providerDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id || providerDoc?.seller_id || providerDoc?.sellerId);
   const createdAt = toIsoDate(serviceDoc.service_created_at || serviceDoc.createdAt, now);
   const updatedAt = toIsoDate(serviceDoc.service_updated_at || serviceDoc.updatedAt, now);
 
@@ -937,10 +932,11 @@ function buildMarketplaceService(
     pricing.discountPercent = roundPrice(discountPercent);
   }
 
-  const resolvedSlug = asString(serviceDoc.service_slug) || slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service');
-  const resolvedStatus = mapStatus(serviceDoc.service_status, 'draft');
-  const resolvedVisibility = asString(serviceDoc.service_visibility, 'public');
-  const resolvedDescription = asString(serviceDoc.service_description, `${serviceName} service listing`);
+  const resolvedSlug = asString(serviceDoc.service_slug || serviceDoc.slug) || slugify(`${serviceName || 'service'}-${id.slice(-6)}`, 'service');
+  const rawServiceStatus = serviceDoc.service_status || serviceDoc.status || 'active';
+  const resolvedStatus = mapStatus(rawServiceStatus, 'published');
+  const resolvedVisibility = asString(serviceDoc.service_visibility || serviceDoc.visibility, 'public');
+  const resolvedDescription = asString(serviceDoc.service_description || serviceDoc.description, `${serviceName} service listing`);
   const images = imageList.length > 0 ? imageList : [thumbnail];
 
   const dto: any = {
@@ -1009,18 +1005,18 @@ function buildMarketplaceShop(
   const now = new Date();
 
   const shopId = asString(shopDoc.shop_id || shopDoc.shopId || shopDoc._id);
-  const sellerId = asString(shopDoc.seller_id) || shopId;
+  const sellerId = asString(shopDoc.seller_id || shopDoc.sellerId) || shopId;
 
   if (!shopId) errors.push('Shop ID is missing.');
 
-  const shopName = asString(shopDoc.shop_name || shopDoc.spaceName || shopDoc.name).trim() || `Shop ${shopId.slice(-6)}`;
+  const shopName = asString(shopDoc.shop_name || shopDoc.spaceName || shopDoc.space_name || shopDoc.name).trim() || `Shop ${shopId.slice(-6)}`;
   const rawShopType = shopDoc.spaceType || shopDoc.shop_type || shopDoc.shopType || shopDoc.space_type || shopDoc.type;
   const shop_type = resolveShopType(rawShopType);
 
   const categories = asStringArray(shopDoc.categories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
   const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress || shopDoc.address);
   const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id || shopDoc?.sellerId);
 
   const logoImage = asString(shopDoc.shop_logo_url || shopDoc.logo_url || shopDoc.logo, FALLBACK_THUMBNAIL_IMAGE);
   const bannerImage = asString(shopDoc.shop_banner_url || shopDoc.banner_url || shopDoc.banner, FALLBACK_BANNER_IMAGE);
@@ -1067,9 +1063,9 @@ function buildMarketplaceShop(
     : seededInt(`${shopId}:reviews`, 25, 1450);
 
   const resolvedSlug = asString(shopDoc.shop_slug || shopDoc.slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
-  const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status, 'draft');
+  const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status || shopDoc.space_status, 'active');
   const resolvedVisibility = asString(shopDoc.shop_visibility || shopDoc.visibility, 'public');
-  const resolvedDescription = asString(shopDoc.shop_description || shopDoc.description, `${shopName} marketplace storefront.`);
+  const resolvedDescription = asString(shopDoc.shop_description || shopDoc.spaceDescription || shopDoc.description, `${shopName} marketplace storefront.`);
 
   const dto: any = {
     // Canonical fields
@@ -1179,11 +1175,11 @@ function buildMarketplaceProvider(
   const now = new Date();
 
   const shopId = asString(shopDoc.provider_id || shopDoc.shop_id || shopDoc.shopId || shopDoc._id);
-  const sellerId = asString(shopDoc.seller_id) || shopId;
+  const sellerId = asString(shopDoc.seller_id || shopDoc.sellerId) || shopId;
 
   if (!shopId) errors.push('Provider ID is missing.');
 
-  const providerName = asString(shopDoc.provider_name || shopDoc.shop_name || shopDoc.spaceName || shopDoc.name).trim() || `Provider ${shopId.slice(-6)}`;
+  const providerName = asString(shopDoc.provider_name || shopDoc.shop_name || shopDoc.spaceName || shopDoc.space_name || shopDoc.name).trim() || `Provider ${shopId.slice(-6)}`;
   const rawShopType = shopDoc.spaceType || shopDoc.shop_type || shopDoc.shopType || shopDoc.space_type || shopDoc.type;
   const shop_type = resolveShopType(rawShopType);
 
@@ -1191,7 +1187,7 @@ function buildMarketplaceProvider(
   const providerCategories = categories.length > 0 ? categories : ['professional_service'];
   const storeAddress = asRecord(shopDoc.store_address || shopDoc.storeAddress || shopDoc.address);
   const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id || shopDoc?.sellerId);
 
   const logoImage = asString(shopDoc.provider_logo_url || shopDoc.shop_logo_url || shopDoc.logo_url || shopDoc.logo, FALLBACK_THUMBNAIL_IMAGE);
   const bannerImage = asString(shopDoc.provider_banner_url || shopDoc.shop_banner_url || shopDoc.banner_url || shopDoc.banner, FALLBACK_BANNER_IMAGE);
@@ -1238,10 +1234,10 @@ function buildMarketplaceProvider(
     : seededInt(`${shopId}:reviews`, 25, 1450);
 
   const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
-  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status, 'draft');
-  const resolvedDescription = asString(shopDoc.provider_description || shopDoc.shop_description || shopDoc.description, `${providerName} service provider profile.`);
-  const resolvedEmail = asString(shopDoc.provider_email || shopDoc.shop_email || sellerUser?.seller_email, '');
-  const resolvedPhone = asString(shopDoc.provider_phone_number || shopDoc.shop_phone_number || sellerUser?.seller_phone_number, '');
+  const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status || shopDoc.space_status, 'active');
+  const resolvedDescription = asString(shopDoc.provider_description || shopDoc.shop_description || shopDoc.spaceDescription || shopDoc.description, `${providerName} service provider profile.`);
+  const resolvedEmail = asString(shopDoc.provider_email || shopDoc.shop_email || shopDoc.business_email || sellerUser?.seller_email, '');
+  const resolvedPhone = asString(shopDoc.provider_phone_number || shopDoc.shop_phone_number || shopDoc.business_phone || sellerUser?.seller_phone_number, '');
 
   const dto: any = {
     // Canonical fields
@@ -1362,14 +1358,14 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
   }
 
   try {
-    // Visibility system: seller1 only stores 'active' | 'inactive' on products/services.
-    // Shops also use 'draft' | 'suspended' | 'archived'.
-    // We do NOT filter on `visibility` because that field does not exist in seller1 schemas.
+    // Visibility filter: include items with explicit active/published/approved status
+    // OR documents that do not have an explicit status field yet.
     const activeShopFilter = {
       $or: [
         { status: { $in: ['active', 'published', 'approved'] } },
         { shop_status: { $in: ['active', 'published', 'approved'] } },
         { provider_status: { $in: ['active', 'published', 'approved'] } },
+        { $and: [{ status: { $exists: false } }, { shop_status: { $exists: false } }] },
       ],
     };
 
@@ -1378,6 +1374,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         { status: { $in: ['active', 'published', 'approved'] } },
         { product_status: { $in: ['active', 'published', 'approved'] } },
         { service_status: { $in: ['active', 'published', 'approved'] } },
+        { $and: [{ status: { $exists: false } }, { product_status: { $exists: false } }, { service_status: { $exists: false } }] },
       ],
     };
 
@@ -1403,7 +1400,16 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
     for (const shop of shops) {
       const shopId = asString(shop.shop_id || shop.shopId || shop.provider_id || shop._id);
       if (!shopId) {
-        logger.warn(`[Marketplace] Shop skipped — missing id on doc _id=${shop?._id}`);
+        logger.warn(
+          `[Marketplace] ${JSON.stringify({
+            code: 'MARKETPLACE_SHOP_INVALID',
+            entity_id: String(shop?._id || 'unknown'),
+            field: 'shop_id',
+            reason: 'Missing shop_id, shopId, provider_id, and _id on MongoDB document',
+            source: 'server2/marketplace.service',
+            timestamp: new Date().toISOString(),
+          })}`
+        );
         continue;
       }
       const productsCount = products.filter(
@@ -1429,9 +1435,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       // Service providers: services-only OR hybrid OR if shop has active services listed
       const isServices = isServiceOnly || isHybrid || servicesCount > 0;
 
-      const sellerUser =
-        (shop.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
-        null;
+      const sellerKey = String(shop.seller_id || shop.sellerId || '').toLowerCase();
+      const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
 
       if (isGoods) {
         const revSummary = getSummary('shop', shopId);
@@ -1439,60 +1444,113 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Shop ${shopId} ("${shop.shop_name || 'Unnamed Shop'}") dropped — validation errors: ${errors.join(' | ')}`);
+          logger.warn(
+            `[Marketplace] ${JSON.stringify({
+              code: 'MARKETPLACE_SHOP_INVALID',
+              shop_id: shopId,
+              name: shop.shop_name || shop.spaceName || 'Unnamed Shop',
+              errors,
+              source: 'server2/marketplace.service',
+              timestamp: new Date().toISOString(),
+            })}`
+          );
         }
       }
 
       if (isServices) {
-        const revSummary = getSummary('provider', shop.provider_id || shopId);
+        const providerId = asString(shop.provider_id || shopId);
+        const revSummary = getSummary('provider', providerId);
         const { dto, isValid, errors } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
         } else if (!isValid) {
-          logger.warn(`[Marketplace] Provider ${shop.provider_id || shopId} ("${shop.provider_name || shop.shop_name || 'Unnamed Provider'}") dropped — validation errors: ${errors.join(' | ')}`);
+          logger.warn(
+            `[Marketplace] ${JSON.stringify({
+              code: 'MARKETPLACE_PROVIDER_INVALID',
+              provider_id: providerId,
+              name: shop.provider_name || shop.shop_name || 'Unnamed Provider',
+              errors,
+              source: 'server2/marketplace.service',
+              timestamp: new Date().toISOString(),
+            })}`
+          );
         }
       }
     }
 
     const mappedProducts: ProductData[] = [];
     for (const prod of products) {
-      if (!prod?.product_id) {
-        logger.warn(`[Marketplace] Product skipped — missing product_id on doc _id=${prod?._id}`);
+      const prodId = asString(prod.product_id || prod.productId || prod._id);
+      if (!prodId) {
+        logger.warn(
+          `[Marketplace] ${JSON.stringify({
+            code: 'MARKETPLACE_PRODUCT_INVALID',
+            entity_id: String(prod?._id || 'unknown'),
+            field: 'product_id',
+            reason: 'Missing product_id, productId, and _id on MongoDB document',
+            source: 'server2/marketplace.service',
+            timestamp: new Date().toISOString(),
+          })}`
+        );
         continue;
       }
-      const inv = inventories.find((i: any) => (i.productId || i.product_id) === (prod.product_id || prod.productId)) || null;
+      const inv = inventories.find((i: any) => (i.productId || i.product_id) === prodId) || null;
       const shop = shops.find((s: any) => (s.shop_id || s.shopId) === (prod.shop_id || prod.shopId)) || null;
-      const prodSellerUser =
-        (prod.seller_id && sellerMap.get(String(prod.seller_id).toLowerCase())) ||
-        (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
-        null;
-      const revSummary = getSummary('product', prod.product_id);
+      const prodSellerKey = String(prod.seller_id || prod.sellerId || shop?.seller_id || shop?.sellerId || '').toLowerCase();
+      const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
+      const revSummary = getSummary('product', prodId);
       const { dto, isValid, errors } = buildMarketplaceProduct(prod, inv, shop, revSummary, prodSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedProducts.push(dto as any);
       } else if (!isValid) {
-        logger.warn(`[Marketplace] Product ${prod.product_id} ("${prod.product_name || 'Unnamed Product'}") dropped — validation errors: ${errors.join(' | ')}`);
+        logger.warn(
+          `[Marketplace] ${JSON.stringify({
+            code: 'MARKETPLACE_PRODUCT_INVALID',
+            product_id: prodId,
+            name: prod.product_name || prod.productName || 'Unnamed Product',
+            errors,
+            source: 'server2/marketplace.service',
+            timestamp: new Date().toISOString(),
+          })}`
+        );
       }
     }
 
     const mappedServices: ServiceData[] = [];
     for (const serv of services) {
-      if (!serv?.service_id) {
-        logger.warn(`[Marketplace] Service skipped — missing service_id on doc _id=${serv?._id}`);
+      const servId = asString(serv.service_id || serv.serviceId || serv._id);
+      if (!servId) {
+        logger.warn(
+          `[Marketplace] ${JSON.stringify({
+            code: 'MARKETPLACE_SERVICE_INVALID',
+            entity_id: String(serv?._id || 'unknown'),
+            field: 'service_id',
+            reason: 'Missing service_id, serviceId, and _id on MongoDB document',
+            source: 'server2/marketplace.service',
+            timestamp: new Date().toISOString(),
+          })}`
+        );
         continue;
       }
-      const policy = policies.find((p: any) => (p.serviceId || p.service_id) === (serv.service_id || serv.serviceId)) || null;
+      const policy = policies.find((p: any) => (p.serviceId || p.service_id) === servId) || null;
       const shop = shops.find((s: any) => (s.shop_id || s.shopId || s.provider_id || s.id) === (serv.provider_id || serv.shop_id || serv.providerId || serv.shopId)) || null;
-      const servSellerUser =
-        (serv.seller_id && sellerMap.get(String(serv.seller_id).toLowerCase())) ||
-        (shop?.seller_id && sellerMap.get(String(shop.seller_id).toLowerCase())) ||
-        null;
-      const revSummary = getSummary('service', serv.service_id);
+      const servSellerKey = String(serv.seller_id || serv.sellerId || shop?.seller_id || shop?.sellerId || '').toLowerCase();
+      const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
+      const revSummary = getSummary('service', servId);
       const { dto, isValid, errors } = buildMarketplaceService(serv, policy, shop, revSummary, servSellerUser);
       if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
         mappedServices.push(dto as any);
       } else if (!isValid) {
-        logger.warn(`[Marketplace] Service ${serv.service_id} ("${serv.service_name || 'Unnamed Service'}") dropped — validation errors: ${errors.join(' | ')}`);
+        logger.warn(
+          `[Marketplace] ${JSON.stringify({
+            code: 'MARKETPLACE_SERVICE_INVALID',
+            service_id: servId,
+            name: serv.service_name || serv.serviceName || 'Unnamed Service',
+            errors,
+            source: 'server2/marketplace.service',
+            timestamp: new Date().toISOString(),
+          })}`
+        );
       }
     }
 
@@ -1543,6 +1601,43 @@ export const marketplaceService = {
     );
 
     if (!found) {
+      try {
+        const db = mongoose.connection.db;
+        if (db) {
+          const shop = await db.collection('shops').findOne({
+            $or: [{ shop_id: target }, { shopId: target }, { slug: target }, { shop_slug: target }]
+          });
+          if (shop) {
+            const shopId = asString(shop.shop_id || shop.shopId || shop._id);
+            const [sellerMap, productsCount] = await Promise.all([
+              fetchSellerUsersMap(),
+              db.collection('products').countDocuments({
+                $and: [
+                  { $or: [{ shop_id: shopId }, { shopId: shopId }] },
+                  {
+                    $or: [
+                      { status: { $in: ['active', 'published', 'approved'] } },
+                      { product_status: { $in: ['active', 'published', 'approved'] } },
+                    ],
+                  },
+                ],
+              }),
+            ]);
+            const sellerKey = String(shop.seller_id || shop.sellerId || '').toLowerCase();
+            const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
+            const revSummary = await getReviewsSummary('shop', shopId);
+            const { dto, isValid } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
+            if (isValid) {
+              found = dto as any;
+            }
+          }
+        }
+      } catch (err) {
+        logger.warn(`Direct shop lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+
+    if (!found) {
       catalogCache = null;
       catalog = await getOrFetchCatalog();
       found = catalog.shops.find(
@@ -1567,29 +1662,31 @@ export const marketplaceService = {
 
     let catalog = await getOrFetchCatalog();
     let found = catalog.products.find(
-      (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+      (p) => (p.id && p.id.toLowerCase() === target) || (p.product_id && p.product_id.toLowerCase() === target) || (p.slug && p.slug.toLowerCase() === target)
     );
 
     if (!found) {
-      // Live on-demand lookup from Shared MongoDB (Option A: Single Source of Truth)
+      // Live on-demand lookup from Shared MongoDB (Single Source of Truth)
       try {
         const db = mongoose.connection.db;
         if (db) {
           const product = await db.collection('products').findOne({
-            $or: [{ product_id: target }, { slug: target }]
+            $or: [{ product_id: target }, { productId: target }, { slug: target }]
           });
-          if (product?.product_id) {
-            const [inventory, shop] = await Promise.all([
-              db.collection('price_inventory_management').findOne({ productId: product.product_id }),
-              db.collection('shops').findOne({ shopId: product.shopId }),
+          if (product) {
+            const prodId = asString(product.product_id || product.productId || product._id);
+            const shopId = asString(product.shop_id || product.shopId);
+            const [inventory, shop, sellerMap] = await Promise.all([
+              db.collection('price_inventory_management').findOne({ $or: [{ productId: prodId }, { product_id: prodId }] }),
+              db.collection('shops').findOne({ $or: [{ shop_id: shopId }, { shopId: shopId }] }),
+              fetchSellerUsersMap(),
             ]);
-            const revSummary = await getReviewsSummary('product', product.product_id);
-            const { dto, isValid } = buildMarketplaceProduct(product, inventory, shop, revSummary, null);
+            const prodSellerKey = String(product.seller_id || product.sellerId || shop?.seller_id || shop?.sellerId || '').toLowerCase();
+            const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
+            const revSummary = await getReviewsSummary('product', prodId);
+            const { dto, isValid } = buildMarketplaceProduct(product, inventory, shop, revSummary, prodSellerUser);
             if (isValid) {
               found = dto as any;
-              if (catalogCache && found) {
-                catalogCache.products.push(found);
-              }
             }
           }
         }
@@ -1603,7 +1700,7 @@ export const marketplaceService = {
       catalogCache = null;
       catalog = await getOrFetchCatalog();
       found = catalog.products.find(
-        (p) => p.id.toLowerCase() === target || p.slug.toLowerCase() === target
+        (p) => (p.id && p.id.toLowerCase() === target) || (p.product_id && p.product_id.toLowerCase() === target) || (p.slug && p.slug.toLowerCase() === target)
       );
     }
 
@@ -1621,14 +1718,43 @@ export const marketplaceService = {
 
     let catalog = await getOrFetchCatalog();
     let found = catalog.services.find(
-      (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
+      (s) => (s.id && s.id.toLowerCase() === target) || (s.service_id && s.service_id.toLowerCase() === target) || (s.slug && s.slug.toLowerCase() === target)
     );
+
+    if (!found) {
+      try {
+        const db = mongoose.connection.db;
+        if (db) {
+          const service = await db.collection('services').findOne({
+            $or: [{ service_id: target }, { serviceId: target }, { slug: target }]
+          });
+          if (service) {
+            const servId = asString(service.service_id || service.serviceId || service._id);
+            const shopId = asString(service.provider_id || service.shop_id || service.providerId || service.shopId);
+            const [policy, shop, sellerMap] = await Promise.all([
+              db.collection('price_policies_management').findOne({ $or: [{ serviceId: servId }, { service_id: servId }] }),
+              db.collection('shops').findOne({ $or: [{ shop_id: shopId }, { shopId: shopId }, { provider_id: shopId }] }),
+              fetchSellerUsersMap(),
+            ]);
+            const servSellerKey = String(service.seller_id || service.sellerId || shop?.seller_id || shop?.sellerId || '').toLowerCase();
+            const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
+            const revSummary = await getReviewsSummary('service', servId);
+            const { dto, isValid } = buildMarketplaceService(service, policy, shop, revSummary, servSellerUser);
+            if (isValid) {
+              found = dto as any;
+            }
+          }
+        }
+      } catch (err) {
+        logger.warn(`Direct service lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
 
     if (!found) {
       catalogCache = null;
       catalog = await getOrFetchCatalog();
       found = catalog.services.find(
-        (s) => s.id.toLowerCase() === target || s.slug.toLowerCase() === target
+        (s) => (s.id && s.id.toLowerCase() === target) || (s.service_id && s.service_id.toLowerCase() === target) || (s.slug && s.slug.toLowerCase() === target)
       );
     }
 
@@ -1651,6 +1777,43 @@ export const marketplaceService = {
         (p.provider_id && p.provider_id.toLowerCase() === target) ||
         (p.slug && p.slug.toLowerCase() === target)
     );
+
+    if (!found) {
+      try {
+        const db = mongoose.connection.db;
+        if (db) {
+          const shop = await db.collection('shops').findOne({
+            $or: [{ provider_id: target }, { shop_id: target }, { shopId: target }, { slug: target }, { provider_slug: target }]
+          });
+          if (shop) {
+            const providerId = asString(shop.provider_id || shop.shop_id || shop.shopId || shop._id);
+            const [sellerMap, servicesCount] = await Promise.all([
+              fetchSellerUsersMap(),
+              db.collection('services').countDocuments({
+                $and: [
+                  { $or: [{ provider_id: providerId }, { shop_id: providerId }, { providerId: providerId }, { shopId: providerId }] },
+                  {
+                    $or: [
+                      { status: { $in: ['active', 'published', 'approved'] } },
+                      { service_status: { $in: ['active', 'published', 'approved'] } },
+                    ],
+                  },
+                ],
+              }),
+            ]);
+            const sellerKey = String(shop.seller_id || shop.sellerId || '').toLowerCase();
+            const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
+            const revSummary = await getReviewsSummary('provider', providerId);
+            const { dto, isValid } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
+            if (isValid) {
+              found = dto as any;
+            }
+          }
+        }
+      } catch (err) {
+        logger.warn(`Direct provider lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
 
     if (!found) {
       catalogCache = null;

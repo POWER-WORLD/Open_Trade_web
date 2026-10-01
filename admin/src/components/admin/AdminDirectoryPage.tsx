@@ -455,228 +455,296 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
         </div>
       )}
 
-      {/* Role Filter Tabs for "All Users" scope */}
-      {isUsersScope && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-3">
-          <button
-            type="button"
-            onClick={() => {
-              setUserRoleFilter('all');
-              setSellerTypeFilter('all');
-            }}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              userRoleFilter === 'all'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            <span>All Users</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                userRoleFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'
-              }`}
-            >
-              {userRoleCounts.all}
-            </span>
-          </button>
+      {/* Unified Filter Pills Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3.5">
+        {/* Left Filter Group: Role / Specialization */}
+        {(isUsersScope || isSellerScope) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isUsersScope ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserRoleFilter('all');
+                    setSellerTypeFilter('all');
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    userRoleFilter === 'all'
+                      ? 'bg-zinc-900 text-white shadow-xs'
+                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>All Users</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      userRoleFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'
+                    }`}
+                  >
+                    {userRoleCounts.all}
+                  </span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setUserRoleFilter('sellers');
-              setSellerTypeFilter('all');
-            }}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              userRoleFilter === 'sellers'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-            }`}
-          >
-            <Store className="h-3.5 w-3.5" />
-            <span>Registered Sellers</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                userRoleFilter === 'sellers' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'
-              }`}
-            >
-              {userRoleCounts.sellers}
-            </span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserRoleFilter('sellers');
+                    setSellerTypeFilter('all');
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    userRoleFilter === 'sellers'
+                      ? 'bg-zinc-900 text-white shadow-xs'
+                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <Store className="h-3.5 w-3.5" />
+                  <span>Registered Sellers</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      userRoleFilter === 'sellers' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'
+                    }`}
+                  >
+                    {userRoleCounts.sellers}
+                  </span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setUserRoleFilter('buyers');
-              setSellerTypeFilter('all');
-            }}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              userRoleFilter === 'buyers'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-            }`}
-          >
-            <ShoppingBag className="h-3.5 w-3.5" />
-            <span>Registered Buyers</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                userRoleFilter === 'buyers' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'
-              }`}
-            >
-              {userRoleCounts.buyers}
-            </span>
-          </button>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserRoleFilter('buyers');
+                    setSellerTypeFilter('all');
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    userRoleFilter === 'buyers'
+                      ? 'bg-zinc-900 text-white shadow-xs'
+                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                  <span>Registered Buyers</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      userRoleFilter === 'buyers' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'
+                    }`}
+                  >
+                    {userRoleCounts.buyers}
+                  </span>
+                </button>
 
-      {/* Seller Type Pills (if Seller scope OR Sellers role tab selected in All Users) */}
-      {(isSellerScope || (isUsersScope && userRoleFilter === 'sellers')) && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-zinc-500 mr-1">Seller Specialization:</span>
-          <button
-            type="button"
-            onClick={() => setSellerTypeFilter('all')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-              sellerTypeFilter === 'all'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
-            }`}
-          >
-            <span>All Types</span>
-            <span className={`text-[10px] ${sellerTypeFilter === 'all' ? 'text-zinc-300' : 'text-zinc-500'}`}>
-              ({sellerTypeCounts.all})
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSellerTypeFilter('goods')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-              sellerTypeFilter === 'goods'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
-            }`}
-          >
-            <span>Goods seller</span>
-            <span className={`text-[10px] ${sellerTypeFilter === 'goods' ? 'text-zinc-300' : 'text-zinc-500'}`}>
-              ({sellerTypeCounts.goods})
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSellerTypeFilter('services')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-              sellerTypeFilter === 'services'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
-            }`}
-          >
-            <span>Services seller</span>
-            <span className={`text-[10px] ${sellerTypeFilter === 'services' ? 'text-zinc-300' : 'text-zinc-500'}`}>
-              ({sellerTypeCounts.services})
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSellerTypeFilter('hybrid_seller')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-              sellerTypeFilter === 'hybrid_seller'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
-            }`}
-          >
-            <span>Hybrid seller</span>
-            <span className={`text-[10px] ${sellerTypeFilter === 'hybrid_seller' ? 'text-zinc-300' : 'text-zinc-500'}`}>
-              ({sellerTypeCounts.hybrid_seller})
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* Account Status Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-zinc-100 pb-3">
-        <span className="text-xs font-semibold text-zinc-500 mr-1 flex items-center gap-1">
-          <Filter className="h-3 w-3" />
-          Status:
-        </span>
-        <button
-          type="button"
-          onClick={() => setStatusFilter('all')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-            statusFilter === 'all'
-              ? 'bg-zinc-900 text-white shadow-xs'
-              : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-          }`}
-        >
-          <span>All Statuses</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${statusFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-            {statusCounts.all}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('active')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-            statusFilter === 'active'
-              ? 'bg-emerald-700 text-white shadow-xs'
-              : 'border border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-100'
-          }`}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          <span>Active</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${statusFilter === 'active' ? 'bg-emerald-800 text-white' : 'bg-emerald-100 text-emerald-800'}`}>
-            {statusCounts.active}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('inactive')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-            statusFilter === 'inactive'
-              ? 'bg-zinc-700 text-white shadow-xs'
-              : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
-          }`}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
-          <span>Inactive / Deactivated</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${statusFilter === 'inactive' ? 'bg-zinc-800 text-white' : 'bg-zinc-200 text-zinc-700'}`}>
-            {statusCounts.inactive}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('suspended')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-            statusFilter === 'suspended'
-              ? 'bg-amber-700 text-white shadow-xs'
-              : 'border border-amber-200 bg-amber-50/60 text-amber-800 hover:bg-amber-100'
-          }`}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-          <span>Suspended / Banned</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${statusFilter === 'suspended' ? 'bg-amber-800 text-white' : 'bg-amber-100 text-amber-800'}`}>
-            {statusCounts.suspended}
-          </span>
-        </button>
-      </div>
-
-      {actionNotification ? (
-        <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 animate-fade-in shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span className="font-semibold">{actionNotification}</span>
+                {userRoleFilter === 'sellers' && (
+                  <>
+                    <div className="hidden sm:block h-4 w-px bg-zinc-200 shrink-0 mx-0.5" aria-hidden="true" />
+                    <span className="text-xs font-medium text-zinc-500 mr-0.5">Type:</span>
+                    <button
+                      type="button"
+                      onClick={() => setSellerTypeFilter('all')}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                        sellerTypeFilter === 'all'
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <span>All</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                        {sellerTypeCounts.all}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSellerTypeFilter('goods')}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                        sellerTypeFilter === 'goods'
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <span>Goods</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'goods' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                        {sellerTypeCounts.goods}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSellerTypeFilter('services')}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                        sellerTypeFilter === 'services'
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <span>Services</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'services' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                        {sellerTypeCounts.services}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSellerTypeFilter('hybrid_seller')}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                        sellerTypeFilter === 'hybrid_seller'
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <span>Hybrid</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'hybrid_seller' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                        {sellerTypeCounts.hybrid_seller}
+                      </span>
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="text-xs font-medium text-zinc-500 mr-1">Specialization:</span>
+                <button
+                  type="button"
+                  onClick={() => setSellerTypeFilter('all')}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                    sellerTypeFilter === 'all'
+                      ? 'bg-zinc-900 text-white shadow-xs'
+                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <span>All Types</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                    {sellerTypeCounts.all}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSellerTypeFilter('goods')}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                    sellerTypeFilter === 'goods'
+                      ? 'bg-zinc-900 text-white shadow-xs'
+                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <span>Goods seller</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'goods' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                    {sellerTypeCounts.goods}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSellerTypeFilter('services')}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                    sellerTypeFilter === 'services'
+                      ? 'bg-zinc-900 text-white shadow-xs'
+                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <span>Services seller</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'services' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                    {sellerTypeCounts.services}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSellerTypeFilter('hybrid_seller')}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                    sellerTypeFilter === 'hybrid_seller'
+                      ? 'bg-zinc-900 text-white shadow-xs'
+                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                  }`}
+                >
+                  <span>Hybrid seller</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'hybrid_seller' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                    {sellerTypeCounts.hybrid_seller}
+                  </span>
+                </button>
+              </>
+            )}
           </div>
+        )}
+
+        {/* Right Filter Group: Account Status Pills */}
+        <div className={`flex flex-wrap items-center gap-1.5 sm:gap-2 ${!isUsersScope && !isSellerScope ? 'w-full' : ''}`}>
+          <span className="text-xs font-medium text-zinc-500 mr-1 flex items-center gap-1.5">
+            <Filter className="h-3.5 w-3.5 text-zinc-400" />
+            <span>Status:</span>
+          </span>
+
           <button
             type="button"
-            onClick={() => setActionNotification(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-medium text-xs cursor-pointer"
+            onClick={() => setStatusFilter('all')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              statusFilter === 'all'
+                ? 'bg-zinc-900 text-white shadow-xs'
+                : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+            }`}
           >
-            Dismiss
+            <span>All Statuses</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                statusFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'
+              }`}
+            >
+              {statusCounts.all}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('active')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              statusFilter === 'active'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'border border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-100'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${statusFilter === 'active' ? 'bg-white' : 'bg-emerald-500'}`} />
+            <span>Active</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                statusFilter === 'active' ? 'bg-emerald-800 text-white' : 'bg-emerald-100 text-emerald-800'
+              }`}
+            >
+              {statusCounts.active}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('inactive')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              statusFilter === 'inactive'
+                ? 'bg-zinc-700 text-white shadow-xs'
+                : 'border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${statusFilter === 'inactive' ? 'bg-white' : 'bg-zinc-400'}`} />
+            <span>Inactive / Deactivated</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                statusFilter === 'inactive' ? 'bg-zinc-800 text-white' : 'bg-zinc-200 text-zinc-700'
+              }`}
+            >
+              {statusCounts.inactive}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter('suspended')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              statusFilter === 'suspended'
+                ? 'bg-amber-700 text-white shadow-xs'
+                : 'border border-amber-200 bg-amber-50/60 text-amber-800 hover:bg-amber-100'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${statusFilter === 'suspended' ? 'bg-white' : 'bg-amber-500'}`} />
+            <span>Suspended / Banned</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                statusFilter === 'suspended' ? 'bg-amber-800 text-white' : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {statusCounts.suspended}
+            </span>
           </button>
         </div>
-      ) : null}
+      </div>
 
       {error ? (
         <div className="flex items-start gap-3 rounded-2xl border border-zinc-300 bg-zinc-100 px-4 py-3 text-sm text-zinc-900">

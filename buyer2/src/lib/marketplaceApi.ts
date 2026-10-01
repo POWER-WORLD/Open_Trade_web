@@ -183,14 +183,12 @@ export async function fetchMarketplaceCollection<TItem>(
 
   try {
     const fetchOptions: RequestInit & { next?: { tags?: string[] } } = {
-      cache: "no-store" as RequestCache,
+      cache: "no-store",
     };
 
-    // Attach revalidation tags when provided (Next.js App Router feature)
+    // Attach revalidation tags when provided for tag-based invalidation listeners
     if (options.tags?.length) {
       fetchOptions.next = { tags: options.tags };
-      // When using tags for revalidation, allow caching
-      delete fetchOptions.cache;
     }
 
     const response = await fetch(url, fetchOptions);

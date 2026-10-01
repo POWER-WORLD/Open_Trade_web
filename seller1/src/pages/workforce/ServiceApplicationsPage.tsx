@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Clock,
   Search,
@@ -15,6 +15,11 @@ import {
   Briefcase,
   Award,
   CheckCircle2,
+  ShieldCheck,
+  AlertTriangle,
+  RotateCcw,
+  Sparkles,
+  Layers,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,12 +31,16 @@ import {
   submitServiceApplication,
   ServiceApplication,
 } from '@/services/workforceService';
+import { ApplicationVerificationModal } from '@/components/workforce/ApplicationVerificationModal';
 
-const STATUS_STYLES: Record<string, string> = {
-  pending: 'bg-amber-50 text-amber-700 border border-amber-200',
-  under_review: 'bg-blue-50 text-blue-700 border border-blue-200',
-  approved: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  rejected: 'bg-rose-50 text-rose-700 border border-rose-200',
+// ─── Status Visual Styles ────────────────────────────────────────────────────
+
+const STATUS_STYLES: Record<string, { badge: string; border: string; label: string }> = {
+  pending: { badge: 'bg-amber-50 text-amber-700 border-amber-200', border: 'hover:border-amber-400', label: 'Pending Review' },
+  under_review: { badge: 'bg-blue-50 text-blue-700 border-blue-200', border: 'hover:border-blue-400', label: 'Under Review' },
+  resubmission_required: { badge: 'bg-purple-50 text-purple-700 border-purple-200', border: 'hover:border-purple-400', label: 'Resubmission Requested' },
+  approved: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', border: 'hover:border-emerald-400', label: 'Approved & Active' },
+  rejected: { badge: 'bg-rose-50 text-rose-700 border-rose-200', border: 'hover:border-rose-400', label: 'Rejected' },
 };
 
 // ─── Application Card ─────────────────────────────────────────────────────────
@@ -43,32 +52,45 @@ function ApplicationCard({
   application: ServiceApplication;
   onSelect: (app: ServiceApplication) => void;
 }) {
-  const status = (application.status || application.delivery_status || 'pending').toLowerCase();
-  const statusClass = STATUS_STYLES[status] || STATUS_STYLES.pending;
-  const fullName = application.fullName || application.delivery_full_name || 'Applicant';
-  const email = application.email || application.delivery_email || '—';
-  const phone = application.phone || application.delivery_phone_number || '—';
+  const status = (application.status || application.delivery_status || (application as any).provider_status || 'pending').toLowerCase();
+  const style = STATUS_STYLES[status] || STATUS_STYLES.pending;
+  const fullName = application.fullName || application.delivery_full_name || application.provider_name || 'Applicant';
+  const email = application.email || application.delivery_email || application.provider_email || '—';
+  const phone = application.phone || application.delivery_phone_number || application.provider_phone_number || '—';
+  const draft = (application.draft as Record<string, any>) || {};
+  const skills = draft.skills || (application.serviceCategories || []).join(', ') || 'General Service Technician';
+  const experience = draft.yearsOfExperience || application.experienceYears || '2+ yrs';
+
+  // Calculate algorithmic trust score
+  const trustScore = useMemo(() => {
+    let score = 30;
+    if (phone && phone.length >= 10) score += 20;
+    if (email && email.includes('@')) score += 15;
+    if (application.uploads && application.uploads.length > 0) score += 20;
+    if (draft.certifications) score += 15;
+    return Math.min(score, 100);
+  }, [application, phone, email, draft]);
 
   return (
     <div
       onClick={() => onSelect(application)}
-      className="group bg-white border border-slate-200/80 rounded-2xl shadow-sm hover:shadow-lg hover:border-teal-300 transition-all duration-200 p-5 cursor-pointer relative overflow-hidden flex flex-col justify-between"
+      className={`group bg-white border border-slate-200/90 rounded-2xl shadow-sm hover:shadow-xl ${style.border} transition-all duration-200 p-5 cursor-pointer relative overflow-hidden flex flex-col justify-between`}
     >
       <div>
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center flex-shrink-0 text-white shadow-sm group-hover:scale-105 transition-transform">
-              <Clock className="w-5 h-5" />
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 flex items-center justify-center flex-shrink-0 text-white shadow-sm group-hover:scale-105 transition-transform">
+              <Wrench className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-semibold text-slate-900 text-sm group-hover:text-teal-600 transition-colors">
+              <h3 className="font-bold text-slate-900 text-sm group-hover:text-teal-600 transition-colors">
                 {fullName}
               </h3>
               <p className="text-xs text-slate-400 font-mono">{application.applicationId}</p>
             </div>
           </div>
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${statusClass}`}>
-            {status.replace(/_/g, ' ')}
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${style.badge}`}>
+            {style.label}
           </span>
         </div>
 
@@ -85,191 +107,32 @@ function ApplicationCard({
             <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
             <span>{[application.city, application.state].filter(Boolean).join(', ') || '—'}</span>
           </div>
-          {application.experienceYears !== undefined && application.experienceYears > 0 && (
-            <div className="flex items-center gap-2">
-              <Briefcase className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-              <span>{application.experienceYears} Years Experience</span>
+          <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center gap-1.5 truncate max-w-[180px]">
+              <Briefcase className="w-3.5 h-3.5 text-teal-600 flex-shrink-0" />
+              <span className="capitalize font-semibold text-slate-800 truncate">{skills}</span>
             </div>
-          )}
-        </div>
-
-        {application.serviceCategories && application.serviceCategories.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1">
-            {application.serviceCategories.slice(0, 3).map((cat, i) => (
-              <span key={i} className="text-[11px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded-lg border border-teal-100 font-medium">
-                {cat}
-              </span>
-            ))}
+            <span className="font-mono text-[11px] text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+              Exp: {experience}
+            </span>
           </div>
-        )}
+        </div>
       </div>
 
-      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Submitted</span>
-        <span className="font-medium text-slate-600">
-          {application.submittedAt ? new Date(application.submittedAt).toLocaleDateString() : 'Recent'}
+      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
+        <div className="flex items-center gap-1 text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-md">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Trust: {trustScore}%</span>
+        </div>
+        <span className="text-teal-600 font-bold group-hover:underline flex items-center gap-1">
+          Inspect & Verify →
         </span>
       </div>
     </div>
   );
 }
 
-// ─── Application Detail Modal ─────────────────────────────────────────────────
-
-function ApplicationDetailModal({
-  application,
-  onClose,
-}: {
-  application: ServiceApplication | null;
-  onClose: () => void;
-}) {
-  if (!application) return null;
-
-  const fullName = application.fullName || application.delivery_full_name || 'Applicant';
-  const email = application.email || application.delivery_email || '—';
-  const phone = application.phone || application.delivery_phone_number || '—';
-  const status = (application.status || application.delivery_status || 'pending').toLowerCase();
-  const draft = (application.draft as Record<string, any>) || {};
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-teal-600 to-cyan-600 p-6 text-white relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
-            aria-label="Close modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-inner">
-              <Wrench className="w-7 h-7 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold">{fullName}</h2>
-                <span className="bg-white/20 text-white text-xs px-2.5 py-0.5 rounded-full capitalize">
-                  {status.replace(/_/g, ' ')}
-                </span>
-              </div>
-              <p className="text-teal-100 text-sm font-mono mt-0.5">{application.applicationId}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto text-sm">
-          {/* Contact Details */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Contact & Address</h3>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2">
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <Mail className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                <span>{email}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-slate-700">
-                <Phone className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>{phone}</span>
-              </div>
-              <div className="flex items-start gap-2.5 text-slate-700">
-                <MapPin className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-                <span>
-                  {[application.address || draft.address, application.city, application.state, application.country || 'India', application.pincode || draft.pincode]
-                    .filter(Boolean)
-                    .join(', ')}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Professional Details */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Professional Profile</h3>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 grid grid-cols-2 gap-3">
-              <div>
-                <span className="text-xs text-slate-500">Experience</span>
-                <p className="font-semibold text-slate-800 mt-0.5">{application.experienceYears || draft.yearsOfExperience || 0} Years</p>
-              </div>
-              <div>
-                <span className="text-xs text-slate-500">Availability</span>
-                <p className="font-semibold text-slate-800 capitalize mt-0.5">{application.availability || draft.availability || 'Full-time'}</p>
-              </div>
-              {draft.emergencyContact && (
-                <div>
-                  <span className="text-xs text-slate-500">Emergency Contact</span>
-                  <p className="font-semibold text-slate-800 mt-0.5">{draft.emergencyContact}</p>
-                </div>
-              )}
-              {draft.previousCompanyDetails && (
-                <div>
-                  <span className="text-xs text-slate-500">Prior Experience</span>
-                  <p className="font-semibold text-slate-800 mt-0.5">{draft.previousCompanyDetails}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Categories & Skills */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Expertise & Skills</h3>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5">
-              {draft.skills && (
-                <div>
-                  <span className="text-xs text-slate-500">Skills</span>
-                  <p className="text-slate-800 mt-0.5 font-medium">{draft.skills}</p>
-                </div>
-              )}
-              {draft.certifications && (
-                <div>
-                  <span className="text-xs text-slate-500">Certifications</span>
-                  <p className="text-slate-800 mt-0.5">{draft.certifications}</p>
-                </div>
-              )}
-              {application.serviceCategories && application.serviceCategories.length > 0 && (
-                <div>
-                  <span className="text-xs text-slate-500">Categories</span>
-                  <div className="flex flex-wrap gap-1.5 mt-1">
-                    {application.serviceCategories.map((c, i) => (
-                      <span key={i} className="px-2.5 py-0.5 bg-teal-100 text-teal-800 rounded-full text-xs font-medium">
-                        {c}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {draft.portfolioNote && (
-                <div>
-                  <span className="text-xs text-slate-500">Portfolio Notes</span>
-                  <p className="text-slate-800 mt-0.5 italic">{draft.portfolioNote}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Submission Info */}
-          <div className="text-xs text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100">
-            <span>Submitted: {application.submittedAt ? new Date(application.submittedAt).toLocaleString() : 'Recent'}</span>
-            <span className="font-mono">OpenTrade Ops Verified</span>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 transition-colors"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── New Service Application Modal ────────────────────────────────────────────
+// ─── Manual Onboard Modal ─────────────────────────────────────────────────────
 
 interface NewServiceModalProps {
   isOpen: boolean;
@@ -291,13 +154,13 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
     pincode: '',
     emergencyContact: '',
     availability: 'full_time',
-    skills: 'Appliance Servicing, Diagnostics, Repair',
+    skills: 'AC Service & Repair, Electrician',
+    serviceCategories: 'Home Appliances, Electrical',
     yearsOfExperience: '3',
-    certifications: 'Professional Skill Certification',
-    serviceCategories: 'Appliance Service, Electrical Repair',
-    preferredWorkingZones: 'North & East City Zones',
-    previousCompanyDetails: 'Self-employed Technician (3 years)',
-    portfolioNote: 'Verified service technician with 500+ job completions',
+    certifications: 'National Trade Certificate (NTC)',
+    preferredWorkingZones: 'North & Central Districts',
+    previousCompanyDetails: 'Self Employed / Urban Company Partner',
+    portfolioNote: 'Certified technician with 3 years on-field appliance troubleshooting experience.',
   });
 
   if (!isOpen) return null;
@@ -310,30 +173,19 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
     e.preventDefault();
     if (!token) return;
 
-    if (!formData.fullName || !formData.phone || !formData.email || !formData.city) {
+    if (!formData.fullName || !formData.phone || !formData.email || !formData.city || !formData.skills) {
       toast.error('Please complete all required fields');
       return;
     }
 
     setSubmitting(true);
     try {
-      const response = await submitServiceApplication(
-        {
-          ...formData,
-          uploads: [],
-        },
-        token
-      );
-
-      if (response?.success !== false) {
-        toast.success('Service executor application submitted successfully!');
-        onSuccess();
-        onClose();
-      } else {
-        toast.error((response as any)?.message || 'Failed to submit application');
-      }
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to submit application');
+      await submitServiceApplication(formData, token);
+      toast.success('Service executor candidate registered successfully');
+      onSuccess();
+      onClose();
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to submit application');
     } finally {
       setSubmitting(false);
     }
@@ -342,44 +194,52 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
-        <div className="bg-gradient-to-r from-teal-600 to-cyan-600 p-5 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Wrench className="w-5 h-5" />
-            <h2 className="text-base font-bold">Register Service Executor Candidate</h2>
-          </div>
-          <button onClick={onClose} className="p-1 rounded-full bg-white/20 hover:bg-white/30 text-white">
-            <X className="w-4 h-4" />
+        <div className="bg-gradient-to-r from-teal-700 to-emerald-700 p-6 text-white relative">
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
+          >
+            <X className="w-5 h-5" />
           </button>
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center">
+              <Wrench className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold">Manual Technician Onboarding</h2>
+              <p className="text-teal-100 text-xs">Directly register a service executor candidate</p>
+            </div>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-slate-700 font-medium mb-1">Full Name *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Full Legal Name *</label>
               <input
                 type="text"
                 name="fullName"
                 required
                 value={formData.fullName}
                 onChange={handleChange}
-                placeholder="e.g. Ramesh Iyer"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
+                placeholder="Technician Full Name"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-medium mb-1">Phone Number *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Phone Number *</label>
               <input
                 type="tel"
                 name="phone"
                 required
                 value={formData.phone}
                 onChange={handleChange}
-                placeholder="10-digit phone"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
+                placeholder="10-digit number"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-medium mb-1">Email Address *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Email Address *</label>
               <input
                 type="email"
                 name="email"
@@ -387,22 +247,34 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="name@service.com"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500"
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-slate-700 font-medium mb-1">Street Address</label>
+              <label className="block text-slate-700 font-semibold mb-1">Primary Trade & Skills *</label>
               <input
                 type="text"
-                name="address"
-                value={formData.address}
+                name="skills"
+                required
+                value={formData.skills}
                 onChange={handleChange}
-                placeholder="Street address"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
+                placeholder="e.g. AC Repair, Electrical Wiring, Plumbing"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-medium mb-1">City *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Years of Experience</label>
+              <input
+                type="number"
+                name="yearsOfExperience"
+                value={formData.yearsOfExperience}
+                onChange={handleChange}
+                placeholder="e.g. 3"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1">City *</label>
               <input
                 type="text"
                 name="city"
@@ -410,64 +282,18 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
                 value={formData.city}
                 onChange={handleChange}
                 placeholder="e.g. Bengaluru"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 font-medium mb-1">State</label>
-              <input
-                type="text"
-                name="state"
-                value={formData.state}
-                onChange={handleChange}
-                placeholder="e.g. Karnataka"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 font-medium mb-1">Years of Experience</label>
-              <input
-                type="number"
-                name="yearsOfExperience"
-                value={formData.yearsOfExperience}
-                onChange={handleChange}
-                placeholder="3"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-700 font-medium mb-1">Availability</label>
-              <select
-                name="availability"
-                value={formData.availability}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500 bg-white"
-              >
-                <option value="full_time">Full Time</option>
-                <option value="part_time">Part Time</option>
-                <option value="weekend">Weekends Only</option>
-              </select>
-            </div>
-            <div className="col-span-2">
-              <label className="block text-slate-700 font-medium mb-1">Service Categories</label>
-              <input
-                type="text"
-                name="serviceCategories"
-                value={formData.serviceCategories}
-                onChange={handleChange}
-                placeholder="e.g. Electrical Repair, Appliance Service, Plumbing"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500"
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-slate-700 font-medium mb-1">Skills & Certifications</label>
+              <label className="block text-slate-700 font-semibold mb-1">Certifications / Trade Degrees</label>
               <input
                 type="text"
-                name="skills"
-                value={formData.skills}
+                name="certifications"
+                value={formData.certifications}
                 onChange={handleChange}
-                placeholder="e.g. HVAC, Circuit board diagnostics, Solar install"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
+                placeholder="e.g. ITI, Diploma, Brand Certified"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500"
               />
             </div>
           </div>
@@ -476,16 +302,16 @@ function NewServiceModal({ isOpen, onClose, onSuccess }: NewServiceModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition-colors"
+              className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-semibold transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-semibold transition-colors disabled:opacity-50"
+              className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-colors disabled:opacity-50"
             >
-              {submitting ? 'Submitting...' : 'Submit Application'}
+              {submitting ? 'Registering...' : 'Register Candidate'}
             </button>
           </div>
         </form>
@@ -503,12 +329,18 @@ const ServiceApplicationsPage: React.FC = () => {
   const [pages, setPages] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState('');
+
+  // Filters
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('');
+
+  // Modals
   const [selectedApplication, setSelectedApplication] = useState<ServiceApplication | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
 
   const loadApplications = useCallback(
-    async (page: number, q: string) => {
+    async (page: number) => {
       if (!token) return;
       setLoading(true);
       try {
@@ -516,7 +348,9 @@ const ServiceApplicationsPage: React.FC = () => {
           token,
           page,
           limit: 12,
-          q: q || undefined,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+          q: searchQuery || undefined,
+          category: categoryFilter || undefined,
         });
         const data = response?.data as any;
         setApplications(data?.applications || []);
@@ -528,24 +362,32 @@ const ServiceApplicationsPage: React.FC = () => {
         setLoading(false);
       }
     },
-    [token]
+    [token, statusFilter, searchQuery, categoryFilter]
   );
 
   useEffect(() => {
-    loadApplications(currentPage, query);
+    loadApplications(currentPage);
   }, [loadApplications, currentPage]);
 
   const handleRefresh = () => {
     setCurrentPage(1);
-    loadApplications(1, query);
+    loadApplications(1);
     toast.success('Applications refreshed');
   };
+
+  // Metrics calculation
+  const metrics = useMemo(() => {
+    const pendingCount = applications.filter((a) => (a.status || a.delivery_status) === 'pending').length;
+    const approvedCount = applications.filter((a) => (a.status || a.delivery_status) === 'approved').length;
+    const resubmitCount = applications.filter((a) => (a.status || a.delivery_status) === 'resubmission_required').length;
+    return { pendingCount, approvedCount, resubmitCount, totalCount: total };
+  }, [applications, total]);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Service Applications"
-        description="Review incoming service executor candidate profiles submitted through the operations network"
+        title="Service Workforce Applications"
+        description="Audit and verify incoming certified service executors and technicians applying through Deliver3"
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -566,30 +408,112 @@ const ServiceApplicationsPage: React.FC = () => {
         }
       />
 
-      {/* Filter and Search Bar */}
-      <div className="flex gap-3">
+      {/* ── KPI & Verification Metrics Bar ──────────────────────────────────── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider block">Total Received</span>
+            <span className="text-2xl font-extrabold text-slate-900">{metrics.totalCount}</span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
+            <FileText className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white border border-amber-200/80 rounded-2xl p-4 shadow-sm flex items-center justify-between bg-amber-50/30">
+          <div>
+            <span className="text-xs text-amber-700 font-semibold uppercase tracking-wider block">Pending Audit</span>
+            <span className="text-2xl font-extrabold text-amber-900">{metrics.pendingCount}</span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white border border-purple-200/80 rounded-2xl p-4 shadow-sm flex items-center justify-between bg-purple-50/30">
+          <div>
+            <span className="text-xs text-purple-700 font-semibold uppercase tracking-wider block">Action Required</span>
+            <span className="text-2xl font-extrabold text-purple-900">{metrics.resubmitCount}</span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold">
+            <RotateCcw className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white border border-teal-200/80 rounded-2xl p-4 shadow-sm flex items-center justify-between bg-teal-50/30">
+          <div>
+            <span className="text-xs text-teal-700 font-semibold uppercase tracking-wider block">Approved Workforce</span>
+            <span className="text-2xl font-extrabold text-teal-900">{metrics.approvedCount}</span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-bold">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* ── Status Tabs ─────────────────────────────────────────────────────── */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200">
+        {[
+          { id: 'all', label: 'All Applications' },
+          { id: 'pending', label: 'Pending Review' },
+          { id: 'under_review', label: 'Under Review' },
+          { id: 'resubmission_required', label: 'Resubmission Requested' },
+          { id: 'approved', label: 'Approved & Active' },
+          { id: 'rejected', label: 'Rejected' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => {
+              setStatusFilter(tab.id);
+              setCurrentPage(1);
+            }}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+              statusFilter === tab.id
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Search and Filter Controls ──────────────────────────────────────── */}
+      <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 setCurrentPage(1);
-                loadApplications(1, query);
+                loadApplications(1);
               }
             }}
-            placeholder="Search by candidate name, email, phone, city..."
+            placeholder="Search candidate name, phone, trade skills, application ID..."
             className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white shadow-sm"
           />
         </div>
+
+        <div className="relative w-full sm:w-56">
+          <Layers className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            placeholder="Filter by trade/category..."
+            className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white shadow-sm"
+          />
+        </div>
+
         <button
           onClick={() => {
             setCurrentPage(1);
-            loadApplications(1, query);
+            loadApplications(1);
           }}
-          className="px-4 py-2.5 bg-teal-600 text-white text-sm rounded-xl hover:bg-teal-700 transition-colors font-semibold shadow-sm"
+          className="px-5 py-2.5 bg-teal-600 text-white text-sm rounded-xl hover:bg-teal-700 transition-colors font-semibold shadow-sm"
         >
           Search
         </button>
@@ -606,7 +530,7 @@ const ServiceApplicationsPage: React.FC = () => {
       {!loading && (
         <p className="text-xs text-slate-500">
           Showing <span className="font-semibold text-slate-700">{applications.length}</span> of{' '}
-          <span className="font-semibold text-slate-700">{total}</span> application{total !== 1 ? 's' : ''}
+          <span className="font-semibold text-slate-700">{total}</span> service application{total !== 1 ? 's' : ''}
         </p>
       )}
 
@@ -619,19 +543,19 @@ const ServiceApplicationsPage: React.FC = () => {
         <Card className="rounded-2xl border-slate-200 shadow-sm">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <div className="w-16 h-16 rounded-2xl bg-teal-50 text-teal-500 flex items-center justify-center mb-4">
-              <Clock className="w-8 h-8" />
+              <Wrench className="w-8 h-8" />
             </div>
-            <h3 className="font-semibold text-slate-800 text-base mb-1">No pending applications</h3>
+            <h3 className="font-bold text-slate-800 text-base mb-1">No service applications found</h3>
             <p className="text-xs text-slate-500 max-w-sm mb-4">
-              {query
-                ? 'No service applications match your search query.'
-                : 'There are currently no pending service executor applications for your shop.'}
+              {searchQuery || categoryFilter || statusFilter !== 'all'
+                ? 'No service executor applications match your current active filters.'
+                : 'There are currently no technician applications received for your shop.'}
             </p>
             <button
               onClick={() => setIsNewModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-semibold hover:bg-teal-700 transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" /> Onboard Candidate
+              <Plus className="w-3.5 h-3.5" /> Onboard Candidate Manually
             </button>
           </CardContent>
         </Card>
@@ -657,7 +581,7 @@ const ServiceApplicationsPage: React.FC = () => {
           >
             <ChevronLeft className="w-4 h-4 text-slate-600" />
           </button>
-          <span className="text-xs font-medium text-slate-600 px-3">
+          <span className="text-xs font-semibold text-slate-600 px-3">
             Page {currentPage} of {pages}
           </span>
           <button
@@ -670,15 +594,24 @@ const ServiceApplicationsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modals */}
-      <ApplicationDetailModal
-        application={selectedApplication}
+      {/* ── Advanced Verification Dossier Modal ─────────────────────────────── */}
+      <ApplicationVerificationModal
+        isOpen={Boolean(selectedApplication)}
         onClose={() => setSelectedApplication(null)}
+        role="service-executor"
+        application={selectedApplication}
+        token={token}
+        onDecisionComplete={() => {
+          setSelectedApplication(null);
+          loadApplications(currentPage);
+        }}
       />
+
+      {/* Manual Onboarding Modal */}
       <NewServiceModal
         isOpen={isNewModalOpen}
         onClose={() => setIsNewModalOpen(false)}
-        onSuccess={() => loadApplications(1, query)}
+        onSuccess={() => loadApplications(1)}
       />
     </div>
   );

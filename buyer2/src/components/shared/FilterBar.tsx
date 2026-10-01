@@ -183,7 +183,8 @@ export function FilterBar({
             <input
               type="number"
               min={0}
-              value={Number.isFinite(priceMin) ? priceMin : 0}
+              placeholder="Min"
+              value={Number.isFinite(priceMin) && priceMin > 0 ? priceMin : ""}
               onChange={(event) => onPriceMinChange?.(Number(event.target.value || 0))}
               className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
             />
@@ -193,7 +194,8 @@ export function FilterBar({
             <input
               type="number"
               min={0}
-              value={Number.isFinite(priceMax) ? priceMax : 0}
+              placeholder="No limit"
+              value={Number.isFinite(priceMax) && priceMax > 0 ? priceMax : ""}
               onChange={(event) => onPriceMaxChange?.(Number(event.target.value || 0))}
               className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
             />

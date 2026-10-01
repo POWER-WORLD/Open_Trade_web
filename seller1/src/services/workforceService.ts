@@ -31,6 +31,26 @@ export interface DeliveryAgent {
   online?: boolean;
 }
 
+export interface ApplicationUploadItem {
+  type: 'profile_photo' | 'government_id' | 'driving_license' | 'certification' | 'portfolio' | 'work_image';
+  label: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+  publicId?: string | null;
+  uploadedAt?: string;
+}
+
+export interface VerificationChecklistState {
+  idVerified?: boolean;
+  licenseVerified?: boolean;
+  vehicleVerified?: boolean;
+  addressVerified?: boolean;
+  backgroundVerified?: boolean;
+  tradeVerified?: boolean;
+}
+
 export interface DeliveryApplication {
   delivery_id?: string;
   applicationId: string;
@@ -56,8 +76,23 @@ export interface DeliveryApplication {
   preferredDeliveryZones?: string;
   languagePreferences?: string;
   submittedAt: string;
+  updatedAt?: string;
   delivery_status?: string;
   status?: string;
+  shopId?: string;
+  shopName?: string;
+  sellerId?: string;
+  uploads?: ApplicationUploadItem[];
+  documents?: any[];
+  trustScore?: number;
+  verificationChecklist?: VerificationChecklistState;
+  rejectionReason?: string;
+  reviewNotes?: string;
+  resubmissionRequiredFor?: string[];
+  compensationRate?: string | number;
+  verifiedBy?: string;
+  activatedAt?: string;
+  temporaryPassword?: string;
   draft?: Record<string, unknown>;
 }
 
@@ -103,6 +138,9 @@ export interface ServiceApplication {
   delivery_full_name?: string;
   delivery_phone_number?: string;
   delivery_email?: string;
+  provider_name?: string;
+  provider_email?: string;
+  provider_phone_number?: string;
   address?: string;
   city: string;
   state: string;
@@ -119,8 +157,25 @@ export interface ServiceApplication {
   previousCompanyDetails?: string;
   portfolioNote?: string;
   submittedAt: string;
+  updatedAt?: string;
   status?: string;
   delivery_status?: string;
+  provider_status?: string;
+  shopId?: string;
+  shopName?: string;
+  sellerId?: string;
+  uploads?: ApplicationUploadItem[];
+  documents?: any[];
+  portfolio?: any[];
+  trustScore?: number;
+  verificationChecklist?: VerificationChecklistState;
+  rejectionReason?: string;
+  reviewNotes?: string;
+  resubmissionRequiredFor?: string[];
+  compensationRate?: string | number;
+  verifiedBy?: string;
+  activatedAt?: string;
+  temporaryPassword?: string;
   draft?: Record<string, unknown>;
 }
 
@@ -181,6 +236,8 @@ export interface DeliveryApplicationsParams {
   limit?: number;
   city?: string;
   delivery_vehicle_type?: string;
+  status?: string;
+  q?: string;
   token: string;
 }
 
@@ -216,18 +273,20 @@ export const fetchDeliveryAgent = async (employeeId: string, token: string): Pro
 };
 
 /**
- * Fetch pending delivery agent applications for this shop.
+ * Fetch delivery agent applications for this shop (filtered by status, search, vehicle).
  */
 export const fetchDeliveryApplications = async (params: DeliveryApplicationsParams): Promise<PaginatedResponse<DeliveryApplication>> => {
-  const { token, page, limit, city, delivery_vehicle_type } = params;
+  const { token, page, limit, city, delivery_vehicle_type, status, q } = params;
   const query = new URLSearchParams();
   if (page) query.set('page', String(page));
   if (limit) query.set('limit', String(limit));
   if (city) query.set('city', city);
   if (delivery_vehicle_type) query.set('delivery_vehicle_type', delivery_vehicle_type);
+  if (status) query.set('status', status);
+  if (q) query.set('q', q);
   const qs = query.toString() ? `?${query.toString()}` : '';
 
-  return apiRequest(`/api/seller/workforce/delivery/applications/pending${qs}`, { method: 'GET', token });
+  return apiRequest(`/api/seller/workforce/delivery/applications${qs}`, { method: 'GET', token });
 };
 
 /**
@@ -235,6 +294,65 @@ export const fetchDeliveryApplications = async (params: DeliveryApplicationsPara
  */
 export const fetchDeliveryApplication = async (applicationId: string, token: string): Promise<{ success: boolean; data?: { application: DeliveryApplication } }> => {
   return apiRequest(`/api/seller/workforce/delivery/applications/${applicationId}`, { method: 'GET', token });
+};
+
+/**
+ * Approve a delivery agent application, activating account and generating workforce credentials.
+ */
+export const approveDeliveryApplication = async (
+  applicationId: string,
+  payload: {
+    tempPassword?: string;
+    reviewNotes?: string;
+    assignedRegions?: string[];
+    compensationRate?: string | number;
+    verificationChecklist?: Record<string, boolean>;
+    trustScore?: number;
+  },
+  token: string
+): Promise<{ success: boolean; data?: { applicationId: string; employeeId: string; status: string; temporaryPassword?: string }; message?: string }> => {
+  return apiRequest(`/api/seller/workforce/delivery/applications/${applicationId}/approve`, {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
+};
+
+/**
+ * Reject a delivery agent application with structured reason.
+ */
+export const rejectDeliveryApplication = async (
+  applicationId: string,
+  payload: {
+    reason: string;
+    reviewNotes?: string;
+  },
+  token: string
+): Promise<{ success: boolean; data?: { applicationId: string; status: string }; message?: string }> => {
+  return apiRequest(`/api/seller/workforce/delivery/applications/${applicationId}/reject`, {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
+};
+
+/**
+ * Request document resubmission from applicant with feedback.
+ */
+export const requestResubmissionDeliveryApplication = async (
+  applicationId: string,
+  payload: {
+    reason: string;
+    resubmissionRequiredFor: string[];
+    reviewNotes?: string;
+  },
+  token: string
+): Promise<{ success: boolean; data?: { applicationId: string; status: string }; message?: string }> => {
+  return apiRequest(`/api/seller/workforce/delivery/applications/${applicationId}/resubmission`, {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
 };
 
 /**
@@ -284,6 +402,8 @@ export interface ServiceApplicationsParams {
   page?: number;
   limit?: number;
   q?: string;
+  status?: string;
+  category?: string;
   token: string;
 }
 
@@ -319,17 +439,19 @@ export const fetchServiceExecutor = async (employeeId: string, token: string): P
 };
 
 /**
- * Fetch pending service executor applications for this shop.
+ * Fetch service executor applications for this shop (filtered by status, search, category).
  */
 export const fetchServiceApplications = async (params: ServiceApplicationsParams): Promise<PaginatedResponse<ServiceApplication>> => {
-  const { token, page, limit, q } = params;
+  const { token, page, limit, q, status, category } = params;
   const query = new URLSearchParams();
   if (page) query.set('page', String(page));
   if (limit) query.set('limit', String(limit));
   if (q) query.set('q', q);
+  if (status) query.set('status', status);
+  if (category) query.set('category', category);
   const qs = query.toString() ? `?${query.toString()}` : '';
 
-  return apiRequest(`/api/seller/workforce/service/applications/pending${qs}`, { method: 'GET', token });
+  return apiRequest(`/api/seller/workforce/service/applications${qs}`, { method: 'GET', token });
 };
 
 /**
@@ -337,6 +459,66 @@ export const fetchServiceApplications = async (params: ServiceApplicationsParams
  */
 export const fetchServiceApplication = async (applicationId: string, token: string): Promise<{ success: boolean; data?: { application: ServiceApplication } }> => {
   return apiRequest(`/api/seller/workforce/service/applications/${applicationId}`, { method: 'GET', token });
+};
+
+/**
+ * Approve a service executor application, activating account and generating workforce credentials.
+ */
+export const approveServiceApplication = async (
+  applicationId: string,
+  payload: {
+    tempPassword?: string;
+    reviewNotes?: string;
+    assignedRegions?: string[];
+    assignedCategories?: string[];
+    compensationRate?: string | number;
+    verificationChecklist?: Record<string, boolean>;
+    trustScore?: number;
+  },
+  token: string
+): Promise<{ success: boolean; data?: { applicationId: string; employeeId: string; status: string; temporaryPassword?: string }; message?: string }> => {
+  return apiRequest(`/api/seller/workforce/service/applications/${applicationId}/approve`, {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
+};
+
+/**
+ * Reject a service executor application with structured reason.
+ */
+export const rejectServiceApplication = async (
+  applicationId: string,
+  payload: {
+    reason: string;
+    reviewNotes?: string;
+  },
+  token: string
+): Promise<{ success: boolean; data?: { applicationId: string; status: string }; message?: string }> => {
+  return apiRequest(`/api/seller/workforce/service/applications/${applicationId}/reject`, {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
+};
+
+/**
+ * Request document resubmission from service applicant with feedback.
+ */
+export const requestResubmissionServiceApplication = async (
+  applicationId: string,
+  payload: {
+    reason: string;
+    resubmissionRequiredFor: string[];
+    reviewNotes?: string;
+  },
+  token: string
+): Promise<{ success: boolean; data?: { applicationId: string; status: string }; message?: string }> => {
+  return apiRequest(`/api/seller/workforce/service/applications/${applicationId}/resubmission`, {
+    method: 'PATCH',
+    body: payload,
+    token,
+  });
 };
 
 /**

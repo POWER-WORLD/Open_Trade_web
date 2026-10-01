@@ -100,6 +100,12 @@ function publicApplication(document: any) {
     activatedAt: document.activatedAt ?? null,
     rejectionReason: document.rejectionReason ?? null,
     reviewNotes: document.reviewNotes ?? null,
+    resubmissionRequiredFor: Array.isArray(document.resubmissionRequiredFor) ? document.resubmissionRequiredFor : [],
+    verificationChecklist: document.verificationChecklist || null,
+    trustScore: Number(document.trustScore ?? 0),
+    compensationRate: document.compensationRate || null,
+    verifiedBy: document.verifiedBy || null,
+    temporaryPassword: document.temporaryPassword || null,
     serviceCategories: normalizeList(document.serviceCategories ?? draft.serviceCategories),
     experienceYears: Number(document.experienceYears ?? draft.experienceYears ?? draft.yearsOfExperience ?? 0),
     certifications: Array.isArray(document.certifications) ? document.certifications : Array.isArray(draft.certifications) ? draft.certifications : [],
@@ -130,12 +136,18 @@ function deliveryWorker(document: any, profile: any = {}) {
   return {
     _id: String(document._id || profile._id || delivery_id),
     delivery_id,
+    employeeId: delivery_id,
     delivery_full_name,
+    fullName: delivery_full_name,
+    name: delivery_full_name,
     delivery_email,
+    email: delivery_email,
     delivery_phone_number,
+    phone: delivery_phone_number,
     delivery_vehicle_type,
     delivery_vehicle_number,
     delivery_status,
+    status: delivery_status,
     delivery_rating,
     delivery_latitude,
     delivery_longitude,
@@ -187,12 +199,19 @@ function serviceWorker(document: any, profile: any = {}) {
   return {
     _id: String(document._id || profile._id || provider_id),
     provider_id,
+    employeeId: provider_id,
+    operatorId: provider_id,
     provider_name,
+    fullName: provider_name,
+    name: provider_name,
     provider_email,
+    email: provider_email,
     provider_phone_number,
+    phone: provider_phone_number,
     provider_rating,
     provider_experience,
     provider_status,
+    status: provider_status,
     shopId: String(profile.shopId || document.shopId || ''),
     shopName: String(profile.shopName || document.shopName || ''),
     sellerId: String(profile.sellerId || document.sellerId || ''),
@@ -1068,7 +1087,10 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
 }
 
 async function approveApplication(collectionName: string, workerCollectionName: string, prismaModel: 'deliveryAgent' | 'serviceOperator', rolePrefix: string, profilePayload: Record<string, unknown>, body: Record<string, unknown>) {
-  const application = await getDb().collection(collectionName).findOne({ applicationId: String(profilePayload.applicationId || profilePayload.applicationNumber || '') });
+  const targetAppId = clean(profilePayload.applicationId || profilePayload.applicationNumber || body.applicationId || '');
+  const application = await getDb().collection(collectionName).findOne({
+    $or: [{ applicationId: targetAppId }, { applicationNumber: targetAppId }]
+  });
   if (!application) {
     throw new Error('Application not found.');
   }
@@ -1081,39 +1103,83 @@ async function approveApplication(collectionName: string, workerCollectionName: 
 
   // 1. Authoritative provisioning in Delivery Neon (SSOT)
   if (prismaModel === 'deliveryAgent') {
-    await (prisma as any).deliveryAgent.create({
-      data: {
-        id: agentUuid,
-        delivery_id: employeeId,
-        delivery_full_name: application.delivery_full_name || application.fullName,
-        name: application.delivery_full_name || application.fullName,
-        delivery_email: application.delivery_email || application.email,
-        email: application.delivery_email || application.email,
-        delivery_phone_number: application.delivery_phone_number || application.phone,
-        phone: application.delivery_phone_number || application.phone,
-        delivery_password_hash: hashedPassword,
-        passwordHash: hashedPassword,
-        delivery_status: 'active',
-        status: 'active',
-      },
-    });
+    const agentEmail = String(application.delivery_email || application.email || '').toLowerCase().trim();
+    const existingAgent = agentEmail
+      ? await (prisma as any).deliveryAgent.findFirst({ where: { OR: [{ email: agentEmail }, { delivery_email: agentEmail }] } })
+      : null;
+
+    if (existingAgent) {
+      await (prisma as any).deliveryAgent.update({
+        where: { id: existingAgent.id },
+        data: {
+          delivery_id: existingAgent.delivery_id || employeeId,
+          delivery_full_name: application.delivery_full_name || application.fullName,
+          name: application.delivery_full_name || application.fullName,
+          delivery_phone_number: application.delivery_phone_number || application.phone,
+          phone: application.delivery_phone_number || application.phone,
+          delivery_password_hash: hashedPassword,
+          passwordHash: hashedPassword,
+          delivery_status: 'active',
+          status: 'active',
+        },
+      });
+    } else {
+      await (prisma as any).deliveryAgent.create({
+        data: {
+          id: agentUuid,
+          agentId: employeeId,
+          delivery_id: employeeId,
+          delivery_full_name: application.delivery_full_name || application.fullName,
+          name: application.delivery_full_name || application.fullName,
+          delivery_email: agentEmail,
+          email: agentEmail,
+          delivery_phone_number: application.delivery_phone_number || application.phone,
+          phone: application.delivery_phone_number || application.phone,
+          delivery_password_hash: hashedPassword,
+          passwordHash: hashedPassword,
+          delivery_status: 'active',
+          status: 'active',
+        },
+      });
+    }
   } else {
-    await (prisma as any).serviceOperator.create({
-      data: {
-        id: agentUuid,
-        provider_id: employeeId,
-        operatorId: employeeId,
-        provider_name: application.provider_name || application.fullName,
-        name: application.provider_name || application.fullName,
-        provider_email: application.provider_email || application.email,
-        email: application.provider_email || application.email,
-        provider_phone_number: application.provider_phone_number || application.phone,
-        phone: application.provider_phone_number || application.phone,
-        passwordHash: hashedPassword,
-        provider_status: 'active',
-        status: 'active',
-      },
-    });
+    const providerEmail = String(application.provider_email || application.email || '').toLowerCase().trim();
+    const existingOperator = providerEmail
+      ? await (prisma as any).serviceOperator.findFirst({ where: { OR: [{ email: providerEmail }, { provider_email: providerEmail }] } })
+      : null;
+
+    if (existingOperator) {
+      await (prisma as any).serviceOperator.update({
+        where: { id: existingOperator.id },
+        data: {
+          provider_id: existingOperator.provider_id || employeeId,
+          provider_name: application.provider_name || application.fullName,
+          name: application.provider_name || application.fullName,
+          provider_phone_number: application.provider_phone_number || application.phone,
+          phone: application.provider_phone_number || application.phone,
+          passwordHash: hashedPassword,
+          provider_status: 'active',
+          status: 'active',
+        },
+      });
+    } else {
+      await (prisma as any).serviceOperator.create({
+        data: {
+          id: agentUuid,
+          provider_id: employeeId,
+          operatorId: employeeId,
+          provider_name: application.provider_name || application.fullName,
+          name: application.provider_name || application.fullName,
+          provider_email: providerEmail,
+          email: providerEmail,
+          provider_phone_number: application.provider_phone_number || application.phone,
+          phone: application.provider_phone_number || application.phone,
+          passwordHash: hashedPassword,
+          provider_status: 'active',
+          status: 'active',
+        },
+      });
+    }
   }
 
   const now = new Date().toISOString();
@@ -1174,10 +1240,15 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   await getDb().collection(collectionName).updateOne({ applicationId: application.applicationId }, {
     $set: {
       status: 'approved',
+      delivery_status: 'approved',
       employeeId,
       activatedAt: now,
       temporaryPassword: tempPassword,
       reviewNotes: String(body.reviewNotes || body.notes || ''),
+      verificationChecklist: body.verificationChecklist || null,
+      trustScore: Number(body.trustScore ?? 100),
+      compensationRate: body.compensationRate || null,
+      verifiedBy: clean(body.sellerId || body.adminId || 'seller'),
       updatedAt: now,
     },
   });
@@ -1186,8 +1257,8 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     applicationId: application.applicationId,
     employeeId,
     action: 'application_approved',
-    adminId: String(body.adminId || 'admin'),
-    details: { assignedRegions: regions, serviceCategories: categories },
+    adminId: String(body.adminId || body.sellerId || 'admin'),
+    details: { assignedRegions: regions, serviceCategories: categories, compensationRate: body.compensationRate },
   });
 
   await writeNotification(rolePrefix === 'DLV' ? DELIVERY_NOTIFICATIONS : SERVICE_NOTIFICATIONS, {
@@ -1210,9 +1281,27 @@ async function rejectApplication(collectionName: string, body: Record<string, un
     throw new Error('Application not found.');
   }
 
-  const reason = clean(body.reason || body.rejectionReason || body.reviewNotes);
-  await collection.updateOne({ applicationId }, { $set: { status: 'rejected', rejectionReason: reason, updatedAt: new Date().toISOString() } });
-  return { applicationId, status: 'rejected', reason };
+  const isResubmission = Boolean(body.isResubmission || body.resubmissionRequiredFor || body.status === 'resubmission_required');
+  const resubmissionRequiredFor = normalizeList(body.resubmissionRequiredFor || body.defectiveDocuments);
+  const nextStatus = isResubmission ? 'resubmission_required' : 'rejected';
+  const reason = clean(body.reason || body.rejectionReason || body.reviewNotes || (isResubmission ? 'Resubmission requested by shop owner' : 'Application rejected'));
+  const reviewerId = clean(body.sellerId || body.adminId || 'seller');
+  const now = new Date().toISOString();
+
+  await collection.updateOne({ applicationId }, {
+    $set: {
+      status: nextStatus,
+      delivery_status: nextStatus,
+      rejectionReason: reason,
+      resubmissionRequiredFor,
+      reviewNotes: clean(body.reviewNotes || reason),
+      reviewedBy: reviewerId,
+      verifiedBy: reviewerId,
+      updatedAt: now,
+    },
+  });
+
+  return { applicationId, status: nextStatus, reason, resubmissionRequiredFor };
 }
 
 function response404(res: any, message: string) {
@@ -1260,19 +1349,47 @@ router.get('/applications/status', async (req, res) => {
   }
 });
 
-router.get('/delivery/applications/pending', async (req, res) => {
+router.get(['/delivery/applications', '/delivery/applications/pending'], async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 20));
     const city = clean(req.query.city);
     const delivery_vehicle_type = clean(req.query.delivery_vehicle_type);
     const shopId = clean(req.query.shopId);
-    const filter: Record<string, unknown> = {
-      $or: [
-        { delivery_status: { $in: ['pending', 'under_review'] } },
-        { status: { $in: ['pending', 'under_review'] } },
-      ],
-    };
+    const status = clean(req.query.status).toLowerCase();
+    const q = clean(req.query.q);
+
+    const filter: Record<string, unknown> = {};
+
+    if (status && status !== 'all') {
+      filter.$or = [
+        { delivery_status: status },
+        { status: status },
+      ];
+    } else if (req.path.includes('/pending') && !status) {
+      filter.$or = [
+        { delivery_status: { $in: ['pending', 'under_review', 'resubmission_required'] } },
+        { status: { $in: ['pending', 'under_review', 'resubmission_required'] } },
+      ];
+    }
+
+    if (q) {
+      const qRegex = new RegExp(q, 'i');
+      filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
+        {
+          $or: [
+            { fullName: qRegex },
+            { delivery_full_name: qRegex },
+            { email: qRegex },
+            { delivery_email: qRegex },
+            { phone: qRegex },
+            { delivery_phone_number: qRegex },
+            { applicationId: qRegex },
+          ],
+        },
+      ];
+    }
 
     if (city) filter.city = new RegExp(city, 'i');
     if (delivery_vehicle_type) {
@@ -1301,9 +1418,9 @@ router.get('/delivery/applications/pending', async (req, res) => {
     const collection = getDb().collection(DELIVERY_APPLICATIONS);
     const total = await collection.countDocuments(filter);
     const applications = await collection.find(filter).sort({ submittedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Pending delivery applications fetched.', { applications: applications.map(publicApplication), total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    res.json(toSuccess('Delivery applications fetched.', { applications: applications.map(publicApplication), total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch pending applications.', data: null, error: String(error) });
+    res.status(500).json({ success: false, message: 'Failed to fetch delivery applications.', data: null, error: String(error) });
   }
 });
 
@@ -1330,16 +1447,31 @@ router.patch('/delivery/applications/:applicationId/approve', async (req, res) =
 
 router.patch('/delivery/applications/:applicationId/reject', async (req, res) => {
   try {
-    const result = await rejectApplication(DELIVERY_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId });
+    const result = await rejectApplication(DELIVERY_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId, isResubmission: false });
     await writeActivity(DELIVERY_ACTIVITY, {
       applicationId: req.params.applicationId,
       action: 'application_rejected',
-      adminId: String(req.body.adminId || 'admin'),
+      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
       details: { reason: result.reason },
     });
     res.json(toSuccess('Delivery application rejected.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to reject delivery application.', data: null, error: String(error) });
+  }
+});
+
+router.patch('/delivery/applications/:applicationId/resubmission', async (req, res) => {
+  try {
+    const result = await rejectApplication(DELIVERY_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId, isResubmission: true });
+    await writeActivity(DELIVERY_ACTIVITY, {
+      applicationId: req.params.applicationId,
+      action: 'application_resubmission_requested',
+      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
+      details: { reason: result.reason, resubmissionRequiredFor: result.resubmissionRequiredFor },
+    });
+    res.json(toSuccess('Delivery application resubmission requested.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to request resubmission.', data: null, error: String(error) });
   }
 });
 
@@ -1349,14 +1481,36 @@ router.get('/service-applications', async (req, res) => {
     const limit = Math.max(1, Number(req.query.limit || 20));
     const q = clean(req.query.q);
     const shopId = clean(req.query.shopId);
-    const filter: Record<string, unknown> = { status: { $in: ['pending', 'under_review'] } };
+    const status = clean(req.query.status).toLowerCase();
+    const filter: Record<string, unknown> = {};
+
+    if (status && status !== 'all') {
+      filter.$or = [
+        { provider_status: status },
+        { status: status },
+      ];
+    } else if (!status) {
+      filter.$or = [
+        { provider_status: { $in: ['pending', 'under_review', 'resubmission_required'] } },
+        { status: { $in: ['pending', 'under_review', 'resubmission_required'] } },
+      ];
+    }
 
     if (q) {
-      filter.$or = [
-        { fullName: new RegExp(q, 'i') },
-        { email: new RegExp(q, 'i') },
-        { phone: new RegExp(q, 'i') },
-        { applicationId: new RegExp(q, 'i') },
+      const qRegex = new RegExp(q, 'i');
+      filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
+        {
+          $or: [
+            { fullName: qRegex },
+            { provider_name: qRegex },
+            { email: qRegex },
+            { provider_email: qRegex },
+            { phone: qRegex },
+            { provider_phone_number: qRegex },
+            { applicationId: qRegex },
+          ],
+        },
       ];
     }
     if (shopId) {
@@ -1403,16 +1557,31 @@ router.patch('/service-applications/:applicationId/approve', async (req, res) =>
 
 router.patch('/service-applications/:applicationId/reject', async (req, res) => {
   try {
-    const result = await rejectApplication(SERVICE_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId });
+    const result = await rejectApplication(SERVICE_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId, isResubmission: false });
     await writeActivity(SERVICE_ACTIVITY, {
       applicationId: req.params.applicationId,
       action: 'application_rejected',
-      adminId: String(req.body.adminId || 'admin'),
+      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
       details: { reason: result.reason },
     });
     res.json(toSuccess('Service application rejected.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to reject service application.', data: null, error: String(error) });
+  }
+});
+
+router.patch('/service-applications/:applicationId/resubmission', async (req, res) => {
+  try {
+    const result = await rejectApplication(SERVICE_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId, isResubmission: true });
+    await writeActivity(SERVICE_ACTIVITY, {
+      applicationId: req.params.applicationId,
+      action: 'application_resubmission_requested',
+      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
+      details: { reason: result.reason, resubmissionRequiredFor: result.resubmissionRequiredFor },
+    });
+    res.json(toSuccess('Service application resubmission requested.', result));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to request resubmission.', data: null, error: String(error) });
   }
 });
 

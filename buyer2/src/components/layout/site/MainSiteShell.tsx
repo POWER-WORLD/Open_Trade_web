@@ -91,7 +91,14 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     }
 
     if (isShopProductRoute && selectedShop && routeProductId && productsData?.length) {
-      const scopedProduct = productsData.find((product) => (product.id === routeProductId || product.slug === routeProductId) && product.shopId === selectedShop.id);
+      const targetShopId = selectedShop.shop_id || selectedShop.id || (selectedShop as any).shopId;
+      const scopedProduct = productsData.find((product) => {
+        const matchesId = (product.product_id === routeProductId || product.id === routeProductId || product.product_slug === routeProductId || product.slug === routeProductId);
+        const pShopId = product.shop_id || product.shopId;
+        const matchesShop = Boolean(targetShopId && pShopId && String(pShopId).toLowerCase() === String(targetShopId).toLowerCase());
+        const matchesSeller = Boolean(selectedShop.seller_id && product.seller_id && String(product.seller_id).toLowerCase() === String(selectedShop.seller_id).toLowerCase());
+        return matchesId && (matchesShop || matchesSeller);
+      });
 
       if (scopedProduct) {
         setProductDetailView(scopedProduct);
@@ -116,13 +123,20 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const resolvedShop = selectedShop ?? (selectedEntity?.type === "shop" ? selectedEntity.data : undefined);
   const resolvedProvider = selectedProvider ?? (selectedEntity?.type === "provider" ? selectedEntity.data : undefined);
   const resolvedService = selectedService ?? (selectedEntity?.type === "service" ? selectedEntity.data : undefined) ?? (servicesData ?? []).find((service) => service.id === selectedServiceId || service.slug === routeStandaloneServiceId);
+  const targetResolvedShopId = selectedShop ? (selectedShop.shop_id || selectedShop.id || (selectedShop as any).shopId) : null;
   const routeScopedProduct = isShopProductRoute && selectedShop && routeProductId
-    ? (productsData ?? []).find((product) => (product.id === routeProductId || product.slug === routeProductId) && product.shopId === selectedShop.id)
+    ? (productsData ?? []).find((product) => {
+        const matchesId = (product.product_id === routeProductId || product.id === routeProductId || product.product_slug === routeProductId || product.slug === routeProductId);
+        const pShopId = product.shop_id || product.shopId;
+        const matchesShop = Boolean(targetResolvedShopId && pShopId && String(pShopId).toLowerCase() === String(targetResolvedShopId).toLowerCase());
+        const matchesSeller = Boolean(selectedShop.seller_id && product.seller_id && String(product.seller_id).toLowerCase() === String(selectedShop.seller_id).toLowerCase());
+        return matchesId && (matchesShop || matchesSeller);
+      })
     : undefined;
   const resolvedProduct = routeScopedProduct
     ?? selectedProduct
     ?? (selectedEntity?.type === "product" ? selectedEntity.data : undefined)
-    ?? (productsData ?? []).find((product) => product.id === selectedProductId || product.slug === routeStandaloneProductId);
+    ?? (productsData ?? []).find((product) => product.product_id === selectedProductId || product.id === selectedProductId || product.product_slug === routeStandaloneProductId || product.slug === routeStandaloneProductId);
   const isShopDetailView = detailMode === "shopDetail" && Boolean(resolvedShop);
   const isProviderDetailView = detailMode === "providerDetail" && Boolean(resolvedProvider);
   const isProductDetailView = detailMode === "productDetail" && Boolean(resolvedProduct);

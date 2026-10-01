@@ -36,8 +36,14 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
       return [];
     }
 
-    return productsData.filter((product) => product.shop_id === shop.shop_id);
-  }, [productsData, shop.shop_id]);
+    const targetShopId = shop.shop_id || shop.id || (shop as any).shopId;
+    return productsData.filter((product) => {
+      const pShopId = product.shop_id || product.shopId;
+      const matchesShop = Boolean(targetShopId && pShopId && String(pShopId).toLowerCase() === String(targetShopId).toLowerCase());
+      const matchesSeller = Boolean(shop.seller_id && product.seller_id && String(product.seller_id).toLowerCase() === String(shop.seller_id).toLowerCase());
+      return matchesShop || matchesSeller;
+    });
+  }, [productsData, shop]);
 
   return (
     <>
@@ -76,7 +82,7 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
                 <Image src={shop.shop_logo_url || shop.media?.logoImage || ''} alt={shop.shop_name} fill sizes="28px" className="object-cover" unoptimized />
               </div>
               <p className="text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">{shop.rating.toFixed(1)}</span> rating · {shop.stats.productsCount} listed products
+                <span className="font-semibold text-slate-800">{shop.rating.toFixed(1)}</span> rating · {shop.stats?.productsCount ?? shopScopedProducts.length} listed products
               </p>
             </div>
           }

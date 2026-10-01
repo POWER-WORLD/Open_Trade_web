@@ -60,13 +60,13 @@ router.get('/delivery/agents/:employeeId', async (req, res) => {
   } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch delivery agent.', data: null, error: String(e) }); }
 });
 
-router.get('/delivery/applications/pending', async (req, res) => {
+router.get(['/delivery/applications', '/delivery/applications/pending'], async (req, res) => {
   try {
     const shopId = String(req.seller.shopId || req.seller.shop_id || '');
-    const { page, limit, city, delivery_vehicle_type } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/applications/pending', 'GET', { page, limit, city, delivery_vehicle_type, shopId });
+    const { page, limit, city, delivery_vehicle_type, status, q } = req.query;
+    const { status: s, data } = await proxyToAdminBackend('/admin/delivery/applications', 'GET', { page, limit, city, delivery_vehicle_type, status, q, shopId });
     return res.status(s).json(data);
-  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch pending applications.', data: null, error: String(e) }); }
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch delivery applications.', data: null, error: String(e) }); }
 });
 
 router.get('/delivery/applications/:applicationId', async (req, res) => {
@@ -74,6 +74,48 @@ router.get('/delivery/applications/:applicationId', async (req, res) => {
     const { status: s, data } = await proxyToAdminBackend('/admin/delivery/applications/' + req.params.applicationId, 'GET');
     return res.status(s).json(data);
   } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch application.', data: null, error: String(e) }); }
+});
+
+router.patch('/delivery/applications/:applicationId/approve', async (req, res) => {
+  try {
+    const shopId = String(req.seller.shopId || req.seller.shop_id || '');
+    const sellerId = String(req.seller.sellerId || req.seller.seller_id || '');
+    const { status: s, data } = await proxyToAdminBackend(
+      '/admin/delivery/applications/' + req.params.applicationId + '/approve',
+      'PATCH',
+      {},
+      { ...req.body, shopId, sellerId }
+    );
+    return res.status(s).json(data);
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to approve delivery application.', data: null, error: String(e) }); }
+});
+
+router.patch('/delivery/applications/:applicationId/reject', async (req, res) => {
+  try {
+    const shopId = String(req.seller.shopId || req.seller.shop_id || '');
+    const sellerId = String(req.seller.sellerId || req.seller.seller_id || '');
+    const { status: s, data } = await proxyToAdminBackend(
+      '/admin/delivery/applications/' + req.params.applicationId + '/reject',
+      'PATCH',
+      {},
+      { ...req.body, shopId, sellerId }
+    );
+    return res.status(s).json(data);
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to reject delivery application.', data: null, error: String(e) }); }
+});
+
+router.patch('/delivery/applications/:applicationId/resubmission', async (req, res) => {
+  try {
+    const shopId = String(req.seller.shopId || req.seller.shop_id || '');
+    const sellerId = String(req.seller.sellerId || req.seller.seller_id || '');
+    const { status: s, data } = await proxyToAdminBackend(
+      '/admin/delivery/applications/' + req.params.applicationId + '/resubmission',
+      'PATCH',
+      {},
+      { ...req.body, shopId, sellerId }
+    );
+    return res.status(s).json(data);
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to request resubmission for delivery application.', data: null, error: String(e) }); }
 });
 
 router.post('/delivery/applications', async (req, res) => {
@@ -120,13 +162,13 @@ router.get('/service/executors/:employeeId', async (req, res) => {
   } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch service executor.', data: null, error: String(e) }); }
 });
 
-router.get('/service/applications/pending', async (req, res) => {
+router.get(['/service/applications', '/service/applications/pending'], async (req, res) => {
   try {
     const shopId = String(req.seller.shopId || req.seller.shop_id || '');
-    const { page, limit, q } = req.query;
-    const { status: s, data } = await proxyToAdminBackend('/admin/service-applications', 'GET', { page, limit, q, shopId });
+    const { page, limit, q, status } = req.query;
+    const { status: s, data } = await proxyToAdminBackend('/admin/service-applications', 'GET', { page, limit, q, status, shopId });
     return res.status(s).json(data);
-  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch pending service applications.', data: null, error: String(e) }); }
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch service applications.', data: null, error: String(e) }); }
 });
 
 router.get('/service/applications/:applicationId', async (req, res) => {
@@ -134,6 +176,48 @@ router.get('/service/applications/:applicationId', async (req, res) => {
     const { status: s, data } = await proxyToAdminBackend('/admin/service-applications/' + req.params.applicationId, 'GET');
     return res.status(s).json(data);
   } catch (e) { return res.status(500).json({ success: false, message: 'Failed to fetch service application.', data: null, error: String(e) }); }
+});
+
+router.patch('/service/applications/:applicationId/approve', async (req, res) => {
+  try {
+    const shopId = String(req.seller.shopId || req.seller.shop_id || '');
+    const sellerId = String(req.seller.sellerId || req.seller.seller_id || '');
+    const { status: s, data } = await proxyToAdminBackend(
+      '/admin/service-applications/' + req.params.applicationId + '/approve',
+      'PATCH',
+      {},
+      { ...req.body, shopId, sellerId }
+    );
+    return res.status(s).json(data);
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to approve service application.', data: null, error: String(e) }); }
+});
+
+router.patch('/service/applications/:applicationId/reject', async (req, res) => {
+  try {
+    const shopId = String(req.seller.shopId || req.seller.shop_id || '');
+    const sellerId = String(req.seller.sellerId || req.seller.seller_id || '');
+    const { status: s, data } = await proxyToAdminBackend(
+      '/admin/service-applications/' + req.params.applicationId + '/reject',
+      'PATCH',
+      {},
+      { ...req.body, shopId, sellerId }
+    );
+    return res.status(s).json(data);
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to reject service application.', data: null, error: String(e) }); }
+});
+
+router.patch('/service/applications/:applicationId/resubmission', async (req, res) => {
+  try {
+    const shopId = String(req.seller.shopId || req.seller.shop_id || '');
+    const sellerId = String(req.seller.sellerId || req.seller.seller_id || '');
+    const { status: s, data } = await proxyToAdminBackend(
+      '/admin/service-applications/' + req.params.applicationId + '/resubmission',
+      'PATCH',
+      {},
+      { ...req.body, shopId, sellerId }
+    );
+    return res.status(s).json(data);
+  } catch (e) { return res.status(500).json({ success: false, message: 'Failed to request resubmission for service application.', data: null, error: String(e) }); }
 });
 
 router.post('/service/applications', async (req, res) => {

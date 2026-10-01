@@ -113,6 +113,7 @@ function createPostgresPool(connectionString: string): Pool {
 }
 
 const pool = createPostgresPool(env.databaseUrl);
+export const pgPool = pool;
 
 const adapter = new PrismaPg(pool);
 

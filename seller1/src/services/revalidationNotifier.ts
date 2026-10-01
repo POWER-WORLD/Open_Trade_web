@@ -15,9 +15,10 @@ type RevalidationTag = "products" | "services" | "shops" | "providers";
 
 const getBuyerBaseUrl = (): string => {
   const url = (
+    process.env.NEXT_PUBLIC_BUYER_FRONTEND_URL ||
     process.env.NEXT_PUBLIC_BUYER_URL ||
     process.env.NEXT_PUBLIC_BUYER_BASE_URL ||
-    ""
+    "http://localhost:3002"
   ).replace(/\/+$/, "");
 
   return url;
