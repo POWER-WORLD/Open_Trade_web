@@ -67,11 +67,11 @@ function normalizeObject(value: unknown) {
 
 function publicApplication(document: any) {
   const draft = normalizeObject(document.draft);
-  const delivery_full_name = clean(document.delivery_full_name || document.fullName);
-  const delivery_email = clean(document.delivery_email || document.email);
-  const delivery_phone_number = clean(document.delivery_phone_number || document.phone);
-  const delivery_vehicle_type = clean(document.delivery_vehicle_type || draft.delivery_vehicle_type);
-  const delivery_vehicle_number = clean(document.delivery_vehicle_number || draft.delivery_vehicle_number);
+  const delivery_full_name = clean(document.delivery_full_name || document.fullName || draft.fullName);
+  const delivery_email = clean(document.delivery_email || document.email || draft.email);
+  const delivery_phone_number = clean(document.delivery_phone_number || document.phone || draft.phone);
+  const delivery_vehicle_type = clean(document.delivery_vehicle_type || document.vehicleType || draft.delivery_vehicle_type || draft.vehicleType);
+  const delivery_vehicle_number = clean(document.delivery_vehicle_number || document.vehicleNumber || draft.delivery_vehicle_number || draft.vehicleNumber);
   const delivery_id = (document.delivery_id || document.employeeId) ?? null;
   const delivery_status = String(document.delivery_status || document.status || 'pending');
 
@@ -83,18 +83,25 @@ function publicApplication(document: any) {
     delivery_vehicle_type,
     delivery_vehicle_number,
     delivery_status,
+    fullName: delivery_full_name,
+    email: delivery_email,
+    phone: delivery_phone_number,
+    status: delivery_status,
+    shopId: clean(document.shopId || draft.shopId),
+    shopName: clean(document.shopName || draft.shopName),
+    sellerId: clean(document.sellerId || draft.sellerId),
     applicationId: String(document.applicationId || document.applicationNumber || document._id),
     role: document.role,
-    address: clean(document.address),
-    city: clean(document.city),
-    state: clean(document.state),
-    country: clean(document.country),
-    address_pin_code: clean(document.address_pin_code),
+    address: clean(document.address || draft.address),
+    city: clean(document.city || draft.city),
+    state: clean(document.state || draft.state),
+    country: clean(document.country || draft.country),
+    address_pin_code: clean(document.address_pin_code || document.pincode || draft.pincode || draft.address_pin_code),
     activatedAt: document.activatedAt ?? null,
     rejectionReason: document.rejectionReason ?? null,
     reviewNotes: document.reviewNotes ?? null,
     serviceCategories: normalizeList(document.serviceCategories ?? draft.serviceCategories),
-    experienceYears: Number(document.experienceYears ?? draft.experienceYears ?? 0),
+    experienceYears: Number(document.experienceYears ?? draft.experienceYears ?? draft.yearsOfExperience ?? 0),
     certifications: Array.isArray(document.certifications) ? document.certifications : Array.isArray(draft.certifications) ? draft.certifications : [],
     documents: Array.isArray(document.documents) ? document.documents : Array.isArray(draft.documents) ? draft.documents : [],
     portfolio: Array.isArray(document.portfolio) ? document.portfolio : Array.isArray(draft.portfolio) ? draft.portfolio : [],
@@ -109,16 +116,16 @@ function publicApplication(document: any) {
 
 function deliveryWorker(document: any, profile: any = {}) {
   const delivery_id = String(profile.delivery_id || document.delivery_id || profile.employeeId || document.employeeId || '');
-  const delivery_full_name = String(profile.delivery_full_name || document.delivery_full_name || profile.fullName || document.fullName || '');
+  const delivery_full_name = String(profile.delivery_full_name || document.delivery_full_name || profile.fullName || document.fullName || profile.name || document.name || '');
   const delivery_email = String(profile.delivery_email || document.delivery_email || profile.email || document.email || '');
   const delivery_phone_number = String(profile.delivery_phone_number || document.delivery_phone_number || profile.phone || document.phone || '');
-  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || '');
-  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || '');
+  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || profile.vehicleType || document.vehicleType || '');
+  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || profile.vehicleNumber || document.vehicleNumber || '');
   const delivery_status = String(profile.delivery_status || document.delivery_status || profile.status || document.status || 'active');
-  const delivery_rating = Number(profile.delivery_rating ?? document.delivery_rating ?? profile.customerRating ?? 0);
+  const delivery_rating = Number(profile.delivery_rating ?? document.delivery_rating ?? document.rating ?? profile.customerRating ?? profile.rating ?? 0);
   const delivery_latitude = profile.delivery_latitude ?? document.delivery_latitude ?? null;
   const delivery_longitude = profile.delivery_longitude ?? document.delivery_longitude ?? null;
-  const delivery_is_available = Boolean(profile.delivery_is_available ?? document.delivery_is_available ?? true);
+  const delivery_is_available = Boolean(profile.delivery_is_available ?? document.delivery_is_available ?? document.isOnline ?? true);
 
   return {
     _id: String(document._id || profile._id || delivery_id),
@@ -133,6 +140,9 @@ function deliveryWorker(document: any, profile: any = {}) {
     delivery_latitude,
     delivery_longitude,
     delivery_is_available,
+    shopId: String(profile.shopId || document.shopId || ''),
+    shopName: String(profile.shopName || document.shopName || ''),
+    sellerId: String(profile.sellerId || document.sellerId || ''),
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
@@ -142,18 +152,18 @@ function deliveryWorker(document: any, profile: any = {}) {
     operationalStatus: String(profile.operationalStatus || document.operationalStatus || ''),
     shiftInfo: profile.shiftInfo ?? document.shiftInfo ?? null,
     currentWorkload: Number(profile.currentWorkload ?? document.currentWorkload ?? 0),
-    assignedRegions: normalizeList(profile.assignedRegions),
-    completedDeliveries: Number(profile.completedDeliveries ?? 0),
-    failedDeliveries: Number(profile.failedDeliveries ?? 0),
-    deliveryCompletionRate: Number(profile.deliveryCompletionRate ?? 0),
-    totalCODCollected: Number(profile.totalCODCollected ?? 0),
-    totalEarnings: Number(profile.totalEarnings ?? 0),
+    assignedRegions: normalizeList(profile.assignedRegions || document.assignedRegions),
+    completedDeliveries: Number(profile.completedDeliveries ?? document.completedDeliveries ?? document.totalDeliveries ?? 0),
+    failedDeliveries: Number(profile.failedDeliveries ?? document.failedDeliveries ?? 0),
+    deliveryCompletionRate: Number(profile.deliveryCompletionRate ?? document.deliveryCompletionRate ?? 0),
+    totalCODCollected: Number(profile.totalCODCollected ?? document.totalCODCollected ?? 0),
+    totalEarnings: Number(profile.totalEarnings ?? document.totalEarnings ?? 0),
     accountActivatedAt: profile.accountActivatedAt ?? document.accountActivatedAt ?? null,
     lastLoginAt: profile.lastLoginAt ?? null,
     lastLogoutAt: profile.lastLogoutAt ?? document.lastLogoutAt ?? null,
     deletedAt: profile.deletedAt ?? document.deletedAt ?? null,
     deletedBy: String(profile.deletedBy || document.deletedBy || ''),
-    statusReason: String(profile.statusReason || profile.suspensionReason || ''),
+    statusReason: String(profile.statusReason || profile.suspensionReason || document.reason || ''),
     statusNotes: String(profile.statusNotes || ''),
     statusChangedAt: profile.statusChangedAt ?? null,
     suspendedBy: String(profile.suspendedBy || ''),
@@ -161,17 +171,17 @@ function deliveryWorker(document: any, profile: any = {}) {
     deviceHistory: Array.isArray(profile.deviceHistory) ? profile.deviceHistory : Array.isArray(document.deviceHistory) ? document.deviceHistory : [],
     suspiciousActivities: Array.isArray(profile.suspiciousActivities) ? profile.suspiciousActivities : Array.isArray(document.suspiciousActivities) ? document.suspiciousActivities : [],
     passwordResetHistory: Array.isArray(profile.passwordResetHistory) ? profile.passwordResetHistory : Array.isArray(document.passwordResetHistory) ? document.passwordResetHistory : [],
-    online: Boolean(profile.online),
+    online: Boolean(profile.online ?? document.isOnline),
   };
 }
 
 function serviceWorker(document: any, profile: any = {}) {
-  const provider_id = String(profile.provider_id || document.provider_id || profile.employeeId || document.employeeId || '');
-  const provider_name = String(profile.provider_name || document.provider_name || profile.fullName || document.fullName || '');
+  const provider_id = String(profile.provider_id || document.provider_id || profile.employeeId || document.employeeId || profile.operatorId || document.operatorId || '');
+  const provider_name = String(profile.provider_name || document.provider_name || profile.fullName || document.fullName || profile.name || document.name || '');
   const provider_email = String(profile.provider_email || document.provider_email || profile.email || document.email || '');
   const provider_phone_number = String(profile.provider_phone_number || document.provider_phone_number || profile.phone || document.phone || '');
-  const provider_rating = Number(profile.provider_rating ?? document.provider_rating ?? profile.rating ?? 0);
-  const provider_experience = Number(profile.provider_experience ?? document.provider_experience ?? profile.experienceYears ?? 0);
+  const provider_rating = Number(profile.provider_rating ?? document.provider_rating ?? document.rating ?? profile.rating ?? 0);
+  const provider_experience = Number(profile.provider_experience ?? document.provider_experience ?? document.experienceYears ?? profile.experienceYears ?? 0);
   const provider_status = String(profile.provider_status || document.provider_status || profile.status || document.status || 'active');
 
   return {
@@ -183,6 +193,9 @@ function serviceWorker(document: any, profile: any = {}) {
     provider_rating,
     provider_experience,
     provider_status,
+    shopId: String(profile.shopId || document.shopId || ''),
+    shopName: String(profile.shopName || document.shopName || ''),
+    sellerId: String(profile.sellerId || document.sellerId || ''),
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
@@ -193,10 +206,10 @@ function serviceWorker(document: any, profile: any = {}) {
     experienceYears: provider_experience,
     expertiseLevel: String(profile.expertiseLevel || document.expertiseLevel || ''),
     supportedServiceTypes: normalizeList(profile.supportedServiceTypes || document.supportedServiceTypes),
-    serviceCategories: normalizeList(profile.serviceCategories),
-    assignedRegions: normalizeList(profile.assignedRegions),
-    completedServices: Number(profile.completedServices ?? 0),
-    earnings: Number(profile.earnings ?? 0),
+    serviceCategories: normalizeList(profile.serviceCategories || document.serviceCategories),
+    assignedRegions: normalizeList(profile.assignedRegions || document.assignedRegions),
+    completedServices: Number(profile.completedServices ?? document.completedServices ?? document.totalServices ?? 0),
+    earnings: Number(profile.earnings ?? document.earnings ?? 0),
     accountActivatedAt: profile.accountActivatedAt ?? document.accountActivatedAt ?? null,
     lastLoginAt: profile.lastLoginAt ?? null,
     lastLogoutAt: profile.lastLogoutAt ?? document.lastLogoutAt ?? null,
@@ -205,7 +218,7 @@ function serviceWorker(document: any, profile: any = {}) {
     passwordResetHistory: Array.isArray(profile.passwordResetHistory) ? profile.passwordResetHistory : Array.isArray(document.passwordResetHistory) ? document.passwordResetHistory : [],
     deviceHistory: Array.isArray(profile.deviceHistory) ? profile.deviceHistory : Array.isArray(document.deviceHistory) ? document.deviceHistory : [],
     suspiciousActivities: Array.isArray(profile.suspiciousActivities) ? profile.suspiciousActivities : Array.isArray(document.suspiciousActivities) ? document.suspiciousActivities : [],
-    online: Boolean(profile.online),
+    online: Boolean(profile.online ?? document.isAvailable ?? document.isOnline),
   };
 }
 
@@ -1035,6 +1048,9 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
     fullName: clean(body.fullName),
     phone: clean(body.phone),
     email: clean(body.email),
+    shopId: clean(body.shopId),
+    shopName: clean(body.shopName),
+    sellerId: clean(body.sellerId),
     address: clean(body.address),
     city: clean(body.city),
     state: clean(body.state),
@@ -1132,6 +1148,9 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     fullName: application.delivery_full_name || application.provider_name || application.fullName,
     email: application.delivery_email || application.provider_email || application.email,
     phone: application.delivery_phone_number || application.provider_phone_number || application.phone,
+    shopId: clean(application.shopId || application.draft?.shopId || body.shopId),
+    shopName: clean(application.shopName || application.draft?.shopName || body.shopName),
+    sellerId: clean(application.sellerId || application.draft?.sellerId || body.sellerId),
     city: application.city,
     state: application.state,
     status: 'active',
@@ -1247,6 +1266,7 @@ router.get('/delivery/applications/pending', async (req, res) => {
     const limit = Math.max(1, Number(req.query.limit || 20));
     const city = clean(req.query.city);
     const delivery_vehicle_type = clean(req.query.delivery_vehicle_type);
+    const shopId = clean(req.query.shopId);
     const filter: Record<string, unknown> = {
       $or: [
         { delivery_status: { $in: ['pending', 'under_review'] } },
@@ -1257,10 +1277,22 @@ router.get('/delivery/applications/pending', async (req, res) => {
     if (city) filter.city = new RegExp(city, 'i');
     if (delivery_vehicle_type) {
       filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
         {
           $or: [
             { delivery_vehicle_type: new RegExp(delivery_vehicle_type, 'i') },
             { 'draft.delivery_vehicle_type': new RegExp(delivery_vehicle_type, 'i') },
+          ],
+        },
+      ];
+    }
+    if (shopId) {
+      filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
+        {
+          $or: [
+            { shopId },
+            { 'draft.shopId': shopId },
           ],
         },
       ];
@@ -1316,6 +1348,7 @@ router.get('/service-applications', async (req, res) => {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 20));
     const q = clean(req.query.q);
+    const shopId = clean(req.query.shopId);
     const filter: Record<string, unknown> = { status: { $in: ['pending', 'under_review'] } };
 
     if (q) {
@@ -1324,6 +1357,17 @@ router.get('/service-applications', async (req, res) => {
         { email: new RegExp(q, 'i') },
         { phone: new RegExp(q, 'i') },
         { applicationId: new RegExp(q, 'i') },
+      ];
+    }
+    if (shopId) {
+      filter.$and = [
+        ...(Array.isArray(filter.$and) ? filter.$and : []),
+        {
+          $or: [
+            { shopId },
+            { 'draft.shopId': shopId },
+          ],
+        },
       ];
     }
 
@@ -1379,9 +1423,11 @@ router.get('/delivery/agents', async (req, res) => {
     const q = clean(req.query.q);
     const status = clean(req.query.status);
     const region = clean(req.query.region);
+    const shopId = clean(req.query.shopId);
     const profiles = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
     const workers = profiles.map((profile: any) => deliveryWorker(profile, profile));
     const filtered = workers.filter((worker: any) => {
+      if (shopId && worker.shopId && worker.shopId !== shopId) return false;
       if (status && worker.status !== status) return false;
       if (region && !worker.assignedRegions.some((value: any) => value.toLowerCase() === region.toLowerCase())) return false;
       if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
@@ -1496,9 +1542,11 @@ router.get('/service/executors', async (req, res) => {
     const q = clean(req.query.q);
     const status = clean(req.query.status);
     const category = clean(req.query.category);
+    const shopId = clean(req.query.shopId);
     const profiles = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
     const workers = profiles.map((profile: any) => serviceWorker(profile, profile));
     const filtered = workers.filter((worker: any) => {
+      if (shopId && worker.shopId && worker.shopId !== shopId) return false;
       if (status && worker.status !== status) return false;
       if (category && !worker.serviceCategories.some((value: any) => value.toLowerCase() === category.toLowerCase())) return false;
       if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
@@ -1622,17 +1670,27 @@ router.get('/delivery/assignments', async (req, res) => {
     const employeeId = clean(req.query.employeeId);
     const status = clean(req.query.status);
     const q = clean(req.query.q);
+    const shopId = clean(req.query.shopId);
     const filter: Record<string, unknown> = {};
     if (employeeId) filter.employeeId = employeeId;
     if (status) filter.status = status;
+    if (shopId) {
+      filter.$or = [{ shopId }, { shop_id: shopId }];
+    }
     if (q) {
-      filter.$or = [
+      const qCondition = [
         { assignmentId: new RegExp(q, 'i') },
         { orderId: new RegExp(q, 'i') },
         { employeeId: new RegExp(q, 'i') },
         { customerName: new RegExp(q, 'i') },
         { customerPhone: new RegExp(q, 'i') },
       ];
+      if (filter.$or) {
+        filter.$and = [{ $or: filter.$or }, { $or: qCondition }];
+        delete filter.$or;
+      } else {
+        filter.$or = qCondition;
+      }
     }
     const collection = getDb().collection(DELIVERY_ASSIGNMENTS);
     const total = await collection.countDocuments(filter);
@@ -1799,9 +1857,13 @@ router.get('/service/assignments', async (req, res) => {
     const limit = Math.max(1, Number(req.query.limit || 25));
     const employeeId = clean(req.query.employeeId);
     const status = clean(req.query.status);
+    const shopId = clean(req.query.shopId);
     const filter: Record<string, unknown> = {};
     if (employeeId) filter.employeeId = employeeId;
     if (status) filter.status = status;
+    if (shopId) {
+      filter.$or = [{ shopId }, { shop_id: shopId }];
+    }
     const collection = getDb().collection(SERVICE_ASSIGNMENTS);
     const total = await collection.countDocuments(filter);
     const assignments = await collection.find(filter).sort({ assignedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
@@ -1939,10 +2001,15 @@ router.get('/service/activity-monitoring', async (req, res) => {
   }
 });
 
-router.get('/delivery/analytics', async (_req, res) => {
+router.get('/delivery/analytics', async (req, res) => {
   try {
-    const workers = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
-    const assignments = await getDb().collection(DELIVERY_ASSIGNMENTS).find({}).toArray();
+    const shopId = clean(req.query.shopId);
+    let workers = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
+    let assignments = await getDb().collection(DELIVERY_ASSIGNMENTS).find({}).toArray();
+    if (shopId) {
+      workers = workers.filter((worker: any) => clean(worker.shopId || worker.shop_id) === shopId);
+      assignments = assignments.filter((assignment: any) => clean(assignment.shopId || assignment.shop_id) === shopId);
+    }
     res.json(toSuccess('Delivery analytics fetched.', {
       stats: {
         totalWorkers: workers.length,
@@ -1957,10 +2024,15 @@ router.get('/delivery/analytics', async (_req, res) => {
   }
 });
 
-router.get('/service/analytics', async (_req, res) => {
+router.get('/service/analytics', async (req, res) => {
   try {
-    const workers = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
-    const assignments = await getDb().collection(SERVICE_ASSIGNMENTS).find({}).toArray();
+    const shopId = clean(req.query.shopId);
+    let workers = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
+    let assignments = await getDb().collection(SERVICE_ASSIGNMENTS).find({}).toArray();
+    if (shopId) {
+      workers = workers.filter((worker: any) => clean(worker.shopId || worker.shop_id) === shopId);
+      assignments = assignments.filter((assignment: any) => clean(assignment.shopId || assignment.shop_id) === shopId);
+    }
     res.json(toSuccess('Service analytics fetched.', {
       stats: {
         totalWorkers: workers.length,

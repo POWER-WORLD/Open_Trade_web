@@ -32,6 +32,9 @@ const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceEx
     fullName: "",
     phone: "",
     email: "",
+    shopId: "",
+    shopName: "",
+    sellerId: "",
     address: "",
     city: "",
     state: "",
@@ -49,6 +52,9 @@ const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceEx
     fullName: "",
     phone: "",
     email: "",
+    shopId: "",
+    shopName: "",
+    sellerId: "",
     address: "",
     city: "",
     state: "",
@@ -122,7 +128,8 @@ export default function PublicEntryPage() {
       const result = await submitApplication(role, form, uploads);
 
       setSubmission(result);
-      setView("login");
+      setView("track");
+      setTrackingValue(result.applicationNumber);
       setStatusResult(null);
     } catch (err: any) {
       const message = err?.message || 'Failed to submit application. Please check your inputs.';

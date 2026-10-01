@@ -1,4 +1,4 @@
-import { FileText, ShieldCheck } from "lucide-react";
+import { FileText, ShieldCheck, Store } from "lucide-react";
 
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -55,6 +55,27 @@ export default function ApplicationReviewCard({ role, draft, documents, title, d
           <p className="mt-2 text-sm font-bold text-slate-900">Ready to send for admin review</p>
         </div>
       </div>
+
+      {/* Target Merchant Partner Section */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.28em] text-slate-500">
+          <Store className="h-4 w-4 text-slate-900" />
+          Target Merchant Partner (Confidential Application Routing)
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-slate-900 bg-slate-900 p-4 text-white">
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-slate-300">Selected Store Name</p>
+            <p className="mt-1.5 text-base font-black text-white">{draft.shopName || "Store Selected"}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-slate-500">Store / Shop ID</p>
+            <p className="mt-1.5 text-sm font-mono font-bold text-slate-900">{draft.shopId || "Not specified"}</p>
+          </div>
+        </div>
+        <p className="text-xs text-slate-500 italic">
+          * Notice: Your application will strictly be visible only to the management of {draft.shopName || draft.shopId}.
+        </p>
+      </section>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="space-y-3">

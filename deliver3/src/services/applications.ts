@@ -5,7 +5,8 @@ import type {
   ApplicationSubmissionResult,
   DeliveryApplicationDraft,
   ServiceExecutorApplicationDraft,
-  ApplicationUploadManifest
+  ApplicationUploadManifest,
+  ShopOption
 } from "@/types/application";
 import { apiRequest } from "@/services/http";
 import type { ApiLoginResponse, ApiRole } from "@/types/auth";
@@ -70,6 +71,17 @@ export function serializeApplicationFiles(documents: Array<{ type: ApplicationUp
   );
 }
 
+export async function fetchEligibleShops(role?: ApplicationRole): Promise<ShopOption[]> {
+  try {
+    const query = role ? `?role=${role}` : "";
+    const response = await apiRequest<ApiResponse<ShopOption[]>>(`/applications/shops${query}`);
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error) {
+    console.error("[applications] Failed to fetch eligible shops:", error);
+    return [];
+  }
+}
+
 export async function submitApplication(role: ApplicationRole, draft: DeliveryApplicationDraft | ServiceExecutorApplicationDraft, uploads: ApplicationUploadManifest[]) {
   const endpoint = role === "delivery-agent" ? "/applications/delivery-agent" : "/applications/service-executor";
 
@@ -106,6 +118,8 @@ export async function trackApplicationStatus(params: { applicationNumber?: strin
     fullName: d.full_name ?? d.fullName,
     phone: d.phone,
     email: d.email,
+    shopId: d.shop_id ?? d.shopId ?? null,
+    shopName: d.shop_name ?? d.shopName ?? null,
     status: d.status,
     employeeId: d.employee_id ?? d.employeeId ?? null,
     activatedAt: d.activated_at ?? d.activatedAt ?? null,

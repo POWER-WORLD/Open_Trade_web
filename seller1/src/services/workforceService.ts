@@ -32,17 +32,32 @@ export interface DeliveryAgent {
 }
 
 export interface DeliveryApplication {
-  delivery_id: string;
+  delivery_id?: string;
   applicationId: string;
-  delivery_full_name: string;
-  delivery_phone_number: string;
-  delivery_email: string;
+  delivery_full_name?: string;
+  delivery_phone_number?: string;
+  delivery_email?: string;
+  fullName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
   city: string;
   state: string;
-  delivery_vehicle_type: string;
+  country?: string;
+  address_pin_code?: string;
+  pincode?: string;
+  emergencyContact?: string;
+  availability?: string;
+  delivery_vehicle_type?: string;
+  delivery_vehicle_number?: string;
+  vehicleType?: string;
+  vehicleNumber?: string;
   previousDeliveryExperience?: string;
+  preferredDeliveryZones?: string;
+  languagePreferences?: string;
   submittedAt: string;
-  delivery_status: string;
+  delivery_status?: string;
+  status?: string;
   draft?: Record<string, unknown>;
 }
 
@@ -82,26 +97,48 @@ export interface ServiceExecutor {
 export interface ServiceApplication {
   provider_id?: string;
   applicationId: string;
-  fullName: string;
-  phone: string;
-  email: string;
+  fullName?: string;
+  phone?: string;
+  email?: string;
+  delivery_full_name?: string;
+  delivery_phone_number?: string;
+  delivery_email?: string;
+  address?: string;
   city: string;
   state: string;
+  country?: string;
+  address_pin_code?: string;
+  pincode?: string;
+  emergencyContact?: string;
+  availability?: string;
+  skills?: string;
   serviceCategories?: string[];
   experienceYears?: number;
+  certifications?: string;
+  preferredWorkingZones?: string;
+  previousCompanyDetails?: string;
+  portfolioNote?: string;
   submittedAt: string;
-  status: string;
+  status?: string;
+  delivery_status?: string;
   draft?: Record<string, unknown>;
 }
 
 export interface ServiceAssignment {
   assignmentId: string;
   bookingId?: string;
+  requestId?: string;
   employeeId: string;
   customerName?: string;
+  customerPhone?: string;
   serviceAddress?: string;
+  serviceLocation?: string;
   status: string;
+  priority?: string;
+  serviceFee?: number;
+  isPaid?: boolean;
   scheduledAt?: string;
+  assignedAt?: string;
   createdAt?: string;
 }
 

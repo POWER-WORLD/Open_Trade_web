@@ -41,3 +41,13 @@ export async function getApplicationStatusController(req: Request, res: Response
     next(error);
   }
 }
+
+export async function getEligibleShopsController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const role = typeof req.query.role === 'string' ? req.query.role : undefined;
+    const shops = await applicationService.getEligibleShops(role);
+    sendSuccess(res, 200, 'Eligible shops fetched.', shops);
+  } catch (error) {
+    next(error);
+  }
+}

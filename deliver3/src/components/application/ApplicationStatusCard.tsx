@@ -95,11 +95,16 @@ export default function ApplicationStatusCard({ result }: ApplicationStatusCardP
             <p className="mt-1 leading-relaxed">{getStatusMessage(result, isVerified)}</p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">Applicant</p>
               <p className="mt-2 text-sm font-bold text-slate-900">{result.fullName}</p>
               <p className="mt-1 text-xs text-slate-600">{result.email}</p>
+            </div>
+            <div className="rounded-2xl border border-slate-900 bg-slate-900 p-4 text-white">
+              <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-300">Target Store</p>
+              <p className="mt-2 text-sm font-bold text-white line-clamp-1">{result.shopName || "Designated Store"}</p>
+              <p className="mt-1 text-xs font-mono text-slate-300">{result.shopId || "Direct Application"}</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-500">Role</p>

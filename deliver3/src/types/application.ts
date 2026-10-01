@@ -33,10 +33,26 @@ export interface ApplicationUploadManifest {
   uploadedAt: string;
 }
 
+export interface ShopOption {
+  shopId: string;
+  sellerId: string;
+  shopName: string;
+  shopType: "goods" | "services" | "hybrid_seller";
+  sellerTypeLabel: string;
+  shopStatus: string;
+  city?: string;
+  state?: string;
+  address?: string;
+  description?: string;
+}
+
 export interface BaseApplicationDraft {
   fullName: string;
   phone: string;
   email: string;
+  shopId: string;
+  shopName: string;
+  sellerId?: string;
   address_line_1?: string;
   address: string;
   city: string;
@@ -72,6 +88,8 @@ export interface ApplicationSubmissionResult {
   applicationNumber: string;
   status: ApplicationStatus;
   role: ApplicationRole;
+  shopId?: string;
+  shopName?: string;
   reviewEta: string;
   submittedAt: string;
 }
@@ -89,6 +107,8 @@ export interface ApplicationStatusResult {
   fullName: string;
   phone: string;
   email: string;
+  shopId?: string | null;
+  shopName?: string | null;
   status: ApplicationStatus;
   employeeId?: string | null;
   activatedAt?: string | null;
