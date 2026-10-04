@@ -109,6 +109,8 @@ export interface DeliveryAgent {
   
   // Account Status
   status: 'active' | 'suspended' | 'blocked' | 'unavailable' | 'offline' | 'on_delivery';
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
   accountActivatedAt: Date;
   lastLoginAt?: Date;
   

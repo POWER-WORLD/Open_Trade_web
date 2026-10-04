@@ -47,6 +47,44 @@ function nextId(prefix: string, count: number) {
   return `${prefix}-${todayStamp()}-${String(count + 1).padStart(4, '0')}`;
 }
 
+async function generateUniqueWorkerId(rolePrefix: string, prismaModel: 'deliveryAgent' | 'serviceOperator'): Promise<string> {
+  const collectionName = prismaModel === 'deliveryAgent' ? DELIVERY_WORKERS : SERVICE_WORKERS;
+  const mongoCount = await getDb().collection(collectionName).countDocuments({});
+  let count = mongoCount;
+  try {
+    const pgCount = await (prisma as any)[prismaModel].count();
+    count = Math.max(mongoCount, pgCount);
+  } catch {}
+
+  let candidate = nextId(rolePrefix, count);
+  let attempts = 0;
+  const idField = prismaModel === 'deliveryAgent' ? 'agentId' : 'operatorId';
+  while (attempts < 50) {
+    try {
+      const existingPg = await (prisma as any)[prismaModel].findFirst({
+        where: {
+          OR: [
+            { [idField]: candidate },
+            prismaModel === 'deliveryAgent' ? { delivery_id: candidate } : { provider_id: candidate },
+          ],
+        },
+      });
+      const existingMongo = await getDb().collection(collectionName).findOne({
+        $or: [{ employeeId: candidate }, { [prismaModel === 'deliveryAgent' ? 'delivery_id' : 'operator_id']: candidate }],
+      });
+      if (!existingPg && !existingMongo) {
+        return candidate;
+      }
+    } catch {
+      return `${rolePrefix}-${todayStamp()}-${Date.now().toString().slice(-4)}`;
+    }
+    count++;
+    candidate = nextId(rolePrefix, count);
+    attempts++;
+  }
+  return `${rolePrefix}-${todayStamp()}-${Date.now().toString().slice(-4)}`;
+}
+
 function normalizeList(value: unknown) {
   if (Array.isArray(value)) {
     return value.map((item) => String(item).trim()).filter(Boolean);
@@ -713,6 +751,352 @@ async function softDeleteServiceWorker(employeeId: string, adminId: string) {
   return { employeeId, status: 'deleted', deletedAt: now };
 }
 
+async function deleteDeliveryWorkerPermanent(employeeId: string, adminId: string) {
+  const db = getDb();
+  const worker = await db.collection(DELIVERY_WORKERS).findOne({
+    $or: [{ employeeId }, { delivery_id: employeeId }, { agentId: employeeId }],
+  });
+
+  const email = String(worker?.email || worker?.delivery_email || '').toLowerCase().trim();
+  const phone = String(worker?.phone || worker?.delivery_phone_number || '').trim();
+
+  // 1. Delete from PostgreSQL Neon canonical table (DeliveryAgent)
+  try {
+    const orConditions: any[] = [
+      { agentId: employeeId },
+      { delivery_id: employeeId },
+    ];
+    if (email) {
+      orConditions.push({ email }, { delivery_email: email });
+    }
+    await (prisma as any).deliveryAgent.deleteMany({
+      where: { OR: orConditions },
+    });
+  } catch (pgError) {
+    console.warn(`[deleteDeliveryWorkerPermanent] Warning deleting from Postgres for ${employeeId}:`, pgError);
+  }
+
+  // 2. Delete all records from MongoDB across collections
+  const mongoIdQueries: any[] = [
+    { employeeId },
+    { delivery_id: employeeId },
+    { agentId: employeeId },
+  ];
+  if (email) mongoIdQueries.push({ email }, { delivery_email: email });
+  if (phone) mongoIdQueries.push({ phone }, { delivery_phone_number: phone });
+
+  await db.collection(DELIVERY_WORKERS).deleteMany({ $or: mongoIdQueries });
+  await db.collection(DELIVERY_APPLICATIONS).deleteMany({ $or: mongoIdQueries });
+  await db.collection(DELIVERY_ASSIGNMENTS).deleteMany({
+    $or: [
+      { employeeId },
+      { delivery_id: employeeId },
+      { agentId: employeeId },
+    ],
+  });
+  await db.collection(DELIVERY_ACTIVITY).deleteMany({ employeeId });
+  await db.collection(DELIVERY_AGENT_STATUS_LOGS).deleteMany({ employeeId });
+  await db.collection(DELIVERY_AGENT_SUSPENSIONS).deleteMany({ employeeId });
+  await db.collection(DELIVERY_ASSIGNMENT_LOGS).deleteMany({ employeeId });
+
+  return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: adminId };
+}
+
+async function deleteServiceWorkerPermanent(employeeId: string, adminId: string) {
+  const db = getDb();
+  const worker = await db.collection(SERVICE_WORKERS).findOne({
+    $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }],
+  });
+
+  const email = String(worker?.email || worker?.provider_email || '').toLowerCase().trim();
+  const phone = String(worker?.phone || worker?.provider_phone_number || '').trim();
+
+  // 1. Delete from PostgreSQL Neon canonical table (ServiceOperator)
+  try {
+    const orConditions: any[] = [
+      { operatorId: employeeId },
+      { provider_id: employeeId },
+    ];
+    if (email) {
+      orConditions.push({ email }, { provider_email: email });
+    }
+    await (prisma as any).serviceOperator.deleteMany({
+      where: { OR: orConditions },
+    });
+  } catch (pgError) {
+    console.warn(`[deleteServiceWorkerPermanent] Warning deleting from Postgres for ${employeeId}:`, pgError);
+  }
+
+  // 2. Delete all records from MongoDB across collections
+  const mongoIdQueries: any[] = [
+    { employeeId },
+    { provider_id: employeeId },
+    { operatorId: employeeId },
+  ];
+  if (email) mongoIdQueries.push({ email }, { provider_email: email });
+  if (phone) mongoIdQueries.push({ phone }, { provider_phone_number: phone });
+
+  await db.collection(SERVICE_WORKERS).deleteMany({ $or: mongoIdQueries });
+  await db.collection(SERVICE_APPLICATIONS).deleteMany({ $or: mongoIdQueries });
+  await db.collection(SERVICE_ASSIGNMENTS).deleteMany({
+    $or: [
+      { employeeId },
+      { provider_id: employeeId },
+      { operatorId: employeeId },
+    ],
+  });
+  await db.collection(SERVICE_ACTIVITY).deleteMany({ employeeId });
+  await db.collection(SERVICE_STATUS_LOGS).deleteMany({ employeeId });
+
+  return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: adminId };
+}
+
+async function createDeliveryAgentDirect(body: Record<string, unknown>, adminId: string) {
+  const db = getDb();
+  const email = String(body.email || body.delivery_email || '').toLowerCase().trim();
+  const phone = String(body.phone || body.delivery_phone_number || '').trim();
+  const fullName = String(body.fullName || body.name || body.delivery_full_name || '').trim();
+
+  if (!fullName) throw new Error('Full name is required.');
+  if (!email) throw new Error('Email is required.');
+  if (!phone) throw new Error('Phone number is required.');
+
+  // Check if agent already exists in MongoDB
+  const existingMongo = await db.collection(DELIVERY_WORKERS).findOne({
+    $or: [{ email }, { delivery_email: email }, { phone }, { delivery_phone_number: phone }],
+  });
+  if (existingMongo) {
+    throw new Error('A delivery agent with this email or phone number already exists.');
+  }
+
+  const employeeId = String(body.employeeId || await generateUniqueWorkerId('DLV', 'deliveryAgent'));
+
+  // Temporary password (custom or secure random generated)
+  const rawPassword = String(body.password || body.tempPassword || '').trim() || `OPENTRADE@${Math.floor(100000 + Math.random() * 900000)}`;
+  const hashedPassword = hashPassword(rawPassword);
+
+  const vehicleType = clean(body.vehicleType || body.delivery_vehicle_type || 'motorcycle');
+  const vehicleNumber = clean(body.vehicleNumber || body.delivery_vehicle_number || '');
+  const assignedRegions = normalizeList(body.assignedRegions || body.assignedZones);
+  const city = clean(body.city || '');
+  const state = clean(body.state || '');
+  const shopId = clean(body.shopId || '');
+  const shopName = clean(body.shopName || '');
+  const sellerId = clean(body.sellerId || '');
+  const mustChange = body.mustChangePassword !== false;
+  const now = new Date().toISOString();
+  const agentUuid = crypto.randomUUID();
+
+  // 1. Neon PostgreSQL Canonical Credentials
+  try {
+    await (prisma as any).deliveryAgent.create({
+      data: {
+        id: agentUuid,
+        agentId: employeeId,
+        delivery_id: employeeId,
+        delivery_full_name: fullName,
+        name: fullName,
+        delivery_email: email,
+        email,
+        delivery_phone_number: phone,
+        phone,
+        delivery_password_hash: hashedPassword,
+        passwordHash: hashedPassword,
+        delivery_status: 'active',
+        status: 'active',
+      },
+    });
+  } catch (err: any) {
+    console.error('[createDeliveryAgentDirect] Error writing to Prisma deliveryAgent:', err);
+  }
+
+  // 2. MongoDB Operational Profile
+  const agentProfile = {
+    employeeId,
+    delivery_id: employeeId,
+    agentId: employeeId,
+    delivery_full_name: fullName,
+    fullName,
+    delivery_email: email,
+    email,
+    delivery_phone_number: phone,
+    phone,
+    delivery_vehicle_type: vehicleType,
+    delivery_vehicle_number: vehicleNumber,
+    city,
+    state,
+    assignedRegions,
+    shopId,
+    shopName,
+    sellerId,
+    delivery_status: 'active',
+    status: 'active',
+    delivery_rating: 0,
+    completedDeliveries: 0,
+    failedDeliveries: 0,
+    deliveryCompletionRate: 0,
+    totalCODCollected: 0,
+    totalEarnings: 0,
+    online: false,
+    mustChangePassword: mustChange,
+    isTemporaryPassword: mustChange,
+    temporaryPassword: rawPassword,
+    passwordHash: hashedPassword,
+    hashedPassword: hashedPassword,
+    tempPasswordUsedCount: 0,
+    accountActivatedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.collection(DELIVERY_WORKERS).insertOne(agentProfile);
+
+  await writeActivity(DELIVERY_ACTIVITY, {
+    employeeId,
+    action: 'worker_created',
+    adminId,
+    details: { fullName, email, createdBy: adminId },
+  });
+
+  return {
+    employeeId,
+    fullName,
+    email,
+    phone,
+    vehicleType,
+    vehicleNumber,
+    assignedRegions,
+    temporaryPassword: rawPassword,
+    mustChangePassword: mustChange,
+    status: 'active',
+    createdAt: now,
+  };
+}
+
+async function createServiceExecutorDirect(body: Record<string, unknown>, adminId: string) {
+  const db = getDb();
+  const email = String(body.email || body.provider_email || '').toLowerCase().trim();
+  const phone = String(body.phone || body.provider_phone_number || '').trim();
+  const fullName = String(body.fullName || body.name || body.provider_name || '').trim();
+
+  if (!fullName) throw new Error('Full name is required.');
+  if (!email) throw new Error('Email is required.');
+  if (!phone) throw new Error('Phone number is required.');
+
+  // Check if executor already exists
+  const existingMongo = await db.collection(SERVICE_WORKERS).findOne({
+    $or: [{ email }, { provider_email: email }, { phone }, { provider_phone_number: phone }],
+  });
+  if (existingMongo) {
+    throw new Error('A service executor with this email or phone number already exists.');
+  }
+
+  const employeeId = String(body.employeeId || await generateUniqueWorkerId('EXE', 'serviceOperator'));
+
+  const rawPassword = String(body.password || body.tempPassword || '').trim() || `OPENTRADE@${Math.floor(100000 + Math.random() * 900000)}`;
+  const hashedPassword = hashPassword(rawPassword);
+
+  const skills = clean(body.skills || '');
+  const experienceYears = Number(body.yearsOfExperience || body.provider_experience || 0);
+  const assignedCategories = normalizeList(body.assignedCategories || body.serviceCategories);
+  const assignedRegions = normalizeList(body.assignedRegions || body.assignedZones);
+  const city = clean(body.city || '');
+  const state = clean(body.state || '');
+  const shopId = clean(body.shopId || '');
+  const shopName = clean(body.shopName || '');
+  const sellerId = clean(body.sellerId || '');
+  const mustChange = body.mustChangePassword !== false;
+  const now = new Date().toISOString();
+  const opUuid = crypto.randomUUID();
+
+  // 1. Neon PostgreSQL Canonical Credentials
+  try {
+    await (prisma as any).serviceOperator.create({
+      data: {
+        id: opUuid,
+        provider_id: employeeId,
+        operatorId: employeeId,
+        provider_name: fullName,
+        name: fullName,
+        provider_email: email,
+        email,
+        provider_phone_number: phone,
+        phone,
+        passwordHash: hashedPassword,
+        provider_status: 'active',
+        status: 'active',
+      },
+    });
+  } catch (err: any) {
+    console.error('[createServiceExecutorDirect] Error writing to Prisma serviceOperator:', err);
+  }
+
+  // 2. MongoDB Operational Profile
+  const executorProfile = {
+    employeeId,
+    provider_id: employeeId,
+    operatorId: employeeId,
+    provider_name: fullName,
+    fullName,
+    provider_email: email,
+    email,
+    provider_phone_number: phone,
+    phone,
+    skills,
+    provider_experience: experienceYears,
+    yearsOfExperience: experienceYears,
+    assignedCategories,
+    serviceCategories: assignedCategories,
+    assignedRegions,
+    city,
+    state,
+    shopId,
+    shopName,
+    sellerId,
+    provider_status: 'active',
+    status: 'active',
+    provider_rating: 0,
+    customerRating: 0,
+    completedServices: 0,
+    totalEarnings: 0,
+    earnings: 0,
+    online: false,
+    mustChangePassword: mustChange,
+    isTemporaryPassword: mustChange,
+    temporaryPassword: rawPassword,
+    passwordHash: hashedPassword,
+    hashedPassword: hashedPassword,
+    tempPasswordUsedCount: 0,
+    accountActivatedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.collection(SERVICE_WORKERS).insertOne(executorProfile);
+
+  await writeActivity(SERVICE_ACTIVITY, {
+    employeeId,
+    action: 'worker_created',
+    adminId,
+    details: { fullName, email, createdBy: adminId },
+  });
+
+  return {
+    employeeId,
+    fullName,
+    email,
+    phone,
+    skills,
+    yearsOfExperience: experienceYears,
+    assignedCategories,
+    assignedRegions,
+    temporaryPassword: rawPassword,
+    mustChangePassword: mustChange,
+    status: 'active',
+    createdAt: now,
+  };
+}
+
 async function forceLogoutDeliveryWorker(employeeId: string, adminId: string) {
   const workerCollection = getDb().collection(DELIVERY_WORKERS);
   const now = new Date().toISOString();
@@ -1095,8 +1479,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     throw new Error('Application not found.');
   }
 
-  const workerCount = await (prisma as any)[prismaModel].count();
-  const employeeId = nextId(rolePrefix, workerCount);
+  const employeeId = await generateUniqueWorkerId(rolePrefix, prismaModel);
   const tempPassword = String(body.password || body.tempPassword || 'openedtrade@123');
   const hashedPassword = hashPassword(tempPassword);
   const agentUuid = crypto.randomUUID();
@@ -1193,23 +1576,23 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   await upsertWorkerProfile(workerCollectionName, employeeId, {
     ...(isDelivery
       ? {
-          delivery_id: employeeId,
-          delivery_full_name: application.delivery_full_name || application.fullName,
-          delivery_email: application.delivery_email || application.email,
-          delivery_phone_number: application.delivery_phone_number || application.phone,
-          delivery_vehicle_type: resolvedVehicleType,
-          delivery_vehicle_number: resolvedVehicleNumber,
-          delivery_status: 'active',
-          delivery_rating: 0,
-        }
+        delivery_id: employeeId,
+        delivery_full_name: application.delivery_full_name || application.fullName,
+        delivery_email: application.delivery_email || application.email,
+        delivery_phone_number: application.delivery_phone_number || application.phone,
+        delivery_vehicle_type: resolvedVehicleType,
+        delivery_vehicle_number: resolvedVehicleNumber,
+        delivery_status: 'active',
+        delivery_rating: 0,
+      }
       : {
-          provider_id: employeeId,
-          provider_name: application.provider_name || application.fullName,
-          provider_email: application.provider_email || application.email,
-          provider_phone_number: application.provider_phone_number || application.phone,
-          provider_status: 'active',
-          provider_rating: 0,
-        }),
+        provider_id: employeeId,
+        provider_name: application.provider_name || application.fullName,
+        provider_email: application.provider_email || application.email,
+        provider_phone_number: application.provider_phone_number || application.phone,
+        provider_status: 'active',
+        provider_rating: 0,
+      }),
     employeeId,
     fullName: application.delivery_full_name || application.provider_name || application.fullName,
     email: application.delivery_email || application.provider_email || application.email,
@@ -1223,6 +1606,9 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     accountActivatedAt: now,
     lastLoginAt: null,
     online: false,
+    mustChangePassword: true,
+    isTemporaryPassword: true,
+    tempPasswordUsedCount: 0,
     assignedRegions: regions,
     serviceCategories: categories,
     completedDeliveries: 0,
@@ -1244,6 +1630,9 @@ async function approveApplication(collectionName: string, workerCollectionName: 
       employeeId,
       activatedAt: now,
       temporaryPassword: tempPassword,
+      mustChangePassword: true,
+      isTemporaryPassword: true,
+      tempPasswordUsedCount: 0,
       reviewNotes: String(body.reviewNotes || body.notes || ''),
       verificationChecklist: body.verificationChecklist || null,
       trustScore: Number(body.trustScore ?? 100),
@@ -1436,16 +1825,16 @@ router.get('/delivery/applications/:applicationId', async (req, res) => {
   }
 });
 
-router.patch('/delivery/applications/:applicationId/approve', async (req, res) => {
+const handleApproveDeliveryApp = async (req: any, res: any) => {
   try {
     const result = await approveApplication(DELIVERY_APPLICATIONS, DELIVERY_WORKERS, 'deliveryAgent', 'DLV', { ...req.body, applicationId: req.params.applicationId }, req.body);
     res.json(toSuccess('Delivery application approved.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to approve delivery application.', data: null, error: String(error) });
   }
-});
+};
 
-router.patch('/delivery/applications/:applicationId/reject', async (req, res) => {
+const handleRejectDeliveryApp = async (req: any, res: any) => {
   try {
     const result = await rejectApplication(DELIVERY_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId, isResubmission: false });
     await writeActivity(DELIVERY_ACTIVITY, {
@@ -1458,7 +1847,12 @@ router.patch('/delivery/applications/:applicationId/reject', async (req, res) =>
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to reject delivery application.', data: null, error: String(error) });
   }
-});
+};
+
+router.patch('/delivery/applications/:applicationId/approve', handleApproveDeliveryApp);
+router.post('/delivery/applications/:applicationId/approve', handleApproveDeliveryApp);
+router.patch('/delivery/applications/:applicationId/reject', handleRejectDeliveryApp);
+router.post('/delivery/applications/:applicationId/reject', handleRejectDeliveryApp);
 
 router.patch('/delivery/applications/:applicationId/resubmission', async (req, res) => {
   try {
@@ -1546,16 +1940,16 @@ router.get('/service-applications/:applicationId', async (req, res) => {
   }
 });
 
-router.patch('/service-applications/:applicationId/approve', async (req, res) => {
+const handleApproveServiceApp = async (req: any, res: any) => {
   try {
     const result = await approveApplication(SERVICE_APPLICATIONS, SERVICE_WORKERS, 'serviceOperator', 'EXE', { ...req.body, applicationId: req.params.applicationId }, req.body);
     res.json(toSuccess('Service application approved.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to approve service application.', data: null, error: String(error) });
   }
-});
+};
 
-router.patch('/service-applications/:applicationId/reject', async (req, res) => {
+const handleRejectServiceApp = async (req: any, res: any) => {
   try {
     const result = await rejectApplication(SERVICE_APPLICATIONS, { ...req.body, applicationId: req.params.applicationId, isResubmission: false });
     await writeActivity(SERVICE_ACTIVITY, {
@@ -1568,7 +1962,12 @@ router.patch('/service-applications/:applicationId/reject', async (req, res) => 
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to reject service application.', data: null, error: String(error) });
   }
-});
+};
+
+router.patch('/service-applications/:applicationId/approve', handleApproveServiceApp);
+router.post('/service-applications/:applicationId/approve', handleApproveServiceApp);
+router.patch('/service-applications/:applicationId/reject', handleRejectServiceApp);
+router.post('/service-applications/:applicationId/reject', handleRejectServiceApp);
 
 router.patch('/service-applications/:applicationId/resubmission', async (req, res) => {
   try {
@@ -1668,10 +2067,21 @@ router.post('/delivery/agents/:employeeId/force-logout', async (req, res) => {
   }
 });
 
+router.post('/delivery/agents', async (req, res) => {
+  try {
+    const adminId = String(req.body.adminId || req.body.performedBy || req.body.sellerId || 'seller');
+    const result = await createDeliveryAgentDirect(req.body as Record<string, unknown>, adminId);
+    res.status(201).json(toSuccess('Delivery agent created successfully.', result));
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error?.message || 'Failed to create delivery agent.', data: null, error: String(error) });
+  }
+});
+
 router.delete('/delivery/agents/:employeeId', async (req, res) => {
   try {
-    const result = await softDeleteDeliveryWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
-    res.json(toSuccess('Delivery agent deleted.', result));
+    const adminId = String(req.body?.adminId || req.body?.performedBy || req.query.adminId || 'seller');
+    const result = await deleteDeliveryWorkerPermanent(req.params.employeeId, adminId);
+    res.json(toSuccess('Delivery agent and all associated data permanently deleted from database.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to delete delivery agent.', data: null, error: String(error) });
   }
@@ -1787,10 +2197,21 @@ router.post('/service/executors/:employeeId/force-logout', async (req, res) => {
   }
 });
 
+router.post('/service/executors', async (req, res) => {
+  try {
+    const adminId = String(req.body.adminId || req.body.performedBy || req.body.sellerId || 'seller');
+    const result = await createServiceExecutorDirect(req.body as Record<string, unknown>, adminId);
+    res.status(201).json(toSuccess('Service executor created successfully.', result));
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error?.message || 'Failed to create service executor.', data: null, error: String(error) });
+  }
+});
+
 router.delete('/service/executors/:employeeId', async (req, res) => {
   try {
-    const result = await softDeleteServiceWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
-    res.json(toSuccess('Service executor deleted.', result));
+    const adminId = String(req.body?.adminId || req.body?.performedBy || req.query.adminId || 'seller');
+    const result = await deleteServiceWorkerPermanent(req.params.employeeId, adminId);
+    res.json(toSuccess('Service executor and all associated data permanently deleted from database.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to delete service executor.', data: null, error: String(error) });
   }

@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../../utils/appError';
 import { sendSuccess } from '../../utils/response';
 import { authService } from './auth.service';
-import { loginSchema, publicLoginSchema } from './auth.schema';
+import { loginSchema, publicLoginSchema, updateInitialPasswordSchema } from './auth.schema';
 
 export async function publicLoginController(req: Request, res: Response, next: NextFunction) {
   try {
@@ -14,12 +14,14 @@ export async function publicLoginController(req: Request, res: Response, next: N
 
     sendSuccess(res, 200, 'Login successful.', {
       token,
+      mustChangePassword: Boolean(user.mustChangePassword),
       user: {
         role: user.role,
         employee_id: user.employeeId,
         name: user.name,
         email: user.email,
         status: user.status,
+        mustChangePassword: Boolean(user.mustChangePassword),
       },
     });
   } catch (error) {
@@ -51,15 +53,49 @@ export async function loginController(req: Request, res: Response, next: NextFun
 
     sendSuccess(res, 200, 'Login successful.', {
       token,
+      mustChangePassword: Boolean(user.mustChangePassword),
       user: {
         role: user.role,
         employee_id: user.employeeId,
         name: user.name,
         email: user.email,
         status: user.status,
+        mustChangePassword: Boolean(user.mustChangePassword),
       },
     });
   } catch (error) {
     next(error);
   }
 }
+
+export async function updateInitialPasswordController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const payload = updateInitialPasswordSchema.parse(req.body);
+    const identifier = payload.employee_id ?? payload.employeeId ?? payload.email ?? '';
+    const currentPassword = payload.current_password ?? payload.currentPassword ?? '';
+    const newPassword = payload.new_password ?? payload.newPassword ?? '';
+
+    const { token, user } = await authService.updateInitialPassword({
+      identifier,
+      currentPassword,
+      newPassword,
+      role: payload.role,
+    });
+
+    sendSuccess(res, 200, 'Password updated successfully. Permanent password is now active.', {
+      token,
+      mustChangePassword: false,
+      user: {
+        role: user.role,
+        employee_id: user.employeeId,
+        name: user.name,
+        email: user.email,
+        status: user.status,
+        mustChangePassword: false,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+

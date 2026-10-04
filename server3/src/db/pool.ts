@@ -10,7 +10,7 @@ const connStr = databaseConfig.postgres.url || '';
 
 export const pool = new Pool({
   connectionString: connStr,
-  connectionTimeoutMillis: 3000,
+  connectionTimeoutMillis: 15000,
   idleTimeoutMillis: 30000,
   max: 10,
   ssl: connStr.includes('neon.tech') ? { rejectUnauthorized: false } : undefined,

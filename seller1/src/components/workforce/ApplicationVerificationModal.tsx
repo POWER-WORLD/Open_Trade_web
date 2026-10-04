@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   X,
   CheckCircle2,
@@ -19,9 +19,12 @@ import {
   DollarSign,
   Send,
   Eye,
+  EyeOff,
   Check,
   Copy,
   Info,
+  RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
@@ -121,7 +124,32 @@ export const ApplicationVerificationModal: React.FC<ApplicationVerificationModal
   const [compensationRate, setCompensationRate] = useState<string>(
     isDelivery ? '₹45 per completed delivery' : '85% payout to executor (15% platform fee)'
   );
-  const [tempPassword, setTempPassword] = useState<string>(`OPENTRADE@${Math.floor(1000 + Math.random() * 9000)}`);
+
+  const generateRandomTemporaryPassword = useCallback(() => {
+    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let rand = '';
+    for (let i = 0; i < 4; i++) {
+      rand += charset.charAt(Math.floor(Math.random() * charset.length));
+    }
+    return `OPENTRADE@${rand}${Math.floor(1000 + Math.random() * 9000)}`;
+  }, []);
+
+  const [tempPassword, setTempPassword] = useState<string>(() => {
+    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let rand = '';
+    for (let i = 0; i < 4; i++) {
+      rand += charset.charAt(Math.floor(Math.random() * charset.length));
+    }
+    return `OPENTRADE@${rand}${Math.floor(1000 + Math.random() * 9000)}`;
+  });
+  const [showTempPassword, setShowTempPassword] = useState<boolean>(false);
+
+  const handleGenerateRandomPassword = useCallback(() => {
+    const newPwd = generateRandomTemporaryPassword();
+    setTempPassword(newPwd);
+    toast.success('Generated new random temporary password');
+  }, [generateRandomTemporaryPassword]);
+
   const [sellerNotes, setSellerNotes] = useState<string>('');
 
   // Rejection & Resubmission form states
@@ -153,10 +181,16 @@ export const ApplicationVerificationModal: React.FC<ApplicationVerificationModal
   // ─── Actions Handlers ───────────────────────────────────────────────────────
 
   const handleApprove = async () => {
+    const cleanPassword = tempPassword.trim();
+    if (!cleanPassword || cleanPassword.length < 6) {
+      toast.error('Temporary password must be at least 6 characters.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const payload = {
-        tempPassword,
+        tempPassword: cleanPassword,
         reviewNotes: sellerNotes || 'Approved by shop owner after verified document audit.',
         assignedRegions: assignedRegions.split(',').map((r) => r.trim()).filter(Boolean),
         assignedCategories: assignedCategories.split(',').map((c) => c.trim()).filter(Boolean),
@@ -778,26 +812,61 @@ export const ApplicationVerificationModal: React.FC<ApplicationVerificationModal
                   </div>
 
                   <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Initial Temporary Portal Password</label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="font-semibold text-slate-700 text-sm">Initial Temporary Portal Password</label>
+                      <button
+                        type="button"
+                        onClick={handleGenerateRandomPassword}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Generate Random Password</span>
+                      </button>
+                    </div>
                     <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tempPassword}
-                        onChange={(e) => setTempPassword(e.target.value)}
-                        className="w-full px-3 py-2.5 border border-slate-300 rounded-xl font-mono text-slate-900 bg-white"
-                      />
+                      <div className="relative flex-1">
+                        <input
+                          type={showTempPassword ? 'text' : 'password'}
+                          value={tempPassword}
+                          onChange={(e) => setTempPassword(e.target.value)}
+                          placeholder="Custom password or click Generate Random"
+                          className="w-full pl-3 pr-10 py-2.5 border border-slate-300 rounded-xl font-mono text-slate-900 bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowTempPassword((prev) => !prev)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                          title={showTempPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showTempPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
+                          if (!tempPassword) return;
                           navigator.clipboard.writeText(tempPassword);
                           toast.success('Temporary password copied');
                         }}
-                        className="p-2.5 border border-slate-300 rounded-xl hover:bg-slate-100 text-slate-600"
+                        className="p-2.5 border border-slate-300 rounded-xl hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"
                         title="Copy password"
                       >
                         <Copy className="w-4 h-4" />
                       </button>
+                      <button
+                        type="button"
+                        onClick={handleGenerateRandomPassword}
+                        className="px-3.5 py-2.5 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5 text-xs font-bold shrink-0 transition-colors shadow-xs"
+                        title="Generate a secure random password"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Random</span>
+                      </button>
                     </div>
+                    <p className="text-[11px] text-slate-500 mt-1.5 flex items-center gap-1.5">
+                      <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      The applicant will see this temporary password when tracking application status. They can log in once and will be required to update it.
+                    </p>
                   </div>
                 </div>
 

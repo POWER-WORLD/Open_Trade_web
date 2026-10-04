@@ -9,11 +9,17 @@ export const listApplicationsSchema = z.object({
   limit: z.string().optional(),
 });
 
-export const approveApplicationSchema = z.object({
-  password: z.string().min(8),
-  assignedZones: z.array(z.string()).min(1),
-  assignedCategories: z.array(z.string()).min(1),
-});
+export const approveApplicationSchema = z
+  .object({
+    password: z.string().min(6).optional(),
+    tempPassword: z.string().min(6).optional(),
+    assignedZones: z.array(z.string()).optional().default(['Central Zone']),
+    assignedCategories: z.array(z.string()).optional().default(['General Service']),
+  })
+  .refine((data) => Boolean(data.password || data.tempPassword), {
+    message: 'password or tempPassword is required (min 6 characters)',
+    path: ['tempPassword'],
+  });
 
 export const rejectApplicationSchema = z.object({
   reason: z.string().min(5),

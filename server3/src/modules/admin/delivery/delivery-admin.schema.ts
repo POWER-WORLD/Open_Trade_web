@@ -1,12 +1,18 @@
 import { z } from 'zod';
 
 // Delivery Agent Application Schemas
-export const deliveryApplicationApprovalSchema = z.object({
-  applicationId: z.string().trim().min(1),
-  assignedRegions: z.array(z.string().min(1)).min(1),
-  password: z.string().min(8),
-  reviewNotes: z.string().optional(),
-});
+export const deliveryApplicationApprovalSchema = z
+  .object({
+    applicationId: z.string().trim().min(1),
+    assignedRegions: z.array(z.string().min(1)).optional().default(['Central Zone']),
+    password: z.string().min(6).optional(),
+    tempPassword: z.string().min(6).optional(),
+    reviewNotes: z.string().optional(),
+  })
+  .refine((data) => Boolean(data.password || data.tempPassword), {
+    message: 'password or tempPassword is required (min 6 characters)',
+    path: ['tempPassword'],
+  });
 
 export const deliveryApplicationRejectionSchema = z.object({
   applicationId: z.string().trim().min(1),

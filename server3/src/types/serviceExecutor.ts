@@ -52,6 +52,8 @@ export interface ServiceExecutor {
   hashedPassword?: string;
   passwordHash?: string;
   status: ExecutorStatus;
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
   serviceCategories: string[];
   assignedZones: string[];
   rating?: number;

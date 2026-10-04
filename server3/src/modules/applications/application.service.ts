@@ -185,6 +185,24 @@ export const applicationService = {
       const application = delivery || service;
       if (!application) throw new AppError(404, 'Application not found');
 
+      const empId = application.employeeId;
+      let mustChangePassword = application.mustChangePassword ?? (Boolean(application.temporaryPassword));
+      let isTemporaryPassword = application.isTemporaryPassword ?? Boolean(application.temporaryPassword);
+
+      if (empId) {
+        const workerCol = application.role === 'delivery-agent' || delivery ? 'delivery_agents' : 'service_executors';
+        const idKey = application.role === 'delivery-agent' || delivery ? 'delivery_id' : 'operator_id';
+        const worker = await getMongoDb().collection(workerCol).findOne({
+          $or: [{ employeeId: empId }, { [idKey]: empId }]
+        });
+        if (worker && worker.mustChangePassword === false) {
+          mustChangePassword = false;
+          isTemporaryPassword = false;
+        }
+      }
+
+      const activeTempPassword = mustChangePassword ? (application.temporaryPassword ?? null) : null;
+
       return {
         applicationNumber: String(application.applicationId || application.applicationNumber || ''),
         role: String(application.role || ''),
@@ -196,7 +214,9 @@ export const applicationService = {
         status: String(application.status || 'pending'),
         employeeId: application.employeeId ?? null,
         activatedAt: application.activatedAt ?? null,
-        temporaryPassword: application.temporaryPassword ?? null,
+        temporaryPassword: activeTempPassword,
+        mustChangePassword: Boolean(mustChangePassword),
+        isTemporaryPassword: Boolean(isTemporaryPassword),
         rejectedReason: application.rejectionReason ?? application.rejectedReason ?? null,
         logs: Array.isArray(application.logs) ? application.logs : [],
       };

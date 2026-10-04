@@ -36,12 +36,14 @@ export interface ApiLoginResponse {
   message: string;
   data: {
     token: string;
+    mustChangePassword?: boolean;
     user: {
       role: ApiRole;
       employee_id: string;
       name: string;
       email: string;
       status: AccountStatus;
+      mustChangePassword?: boolean;
     };
   };
   error: unknown;

@@ -15,4 +15,6 @@ export type AuthPayload = {
   operatorId?: string | number;
   name: string;
   email: string;
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
 };

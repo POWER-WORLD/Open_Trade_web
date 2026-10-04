@@ -21,7 +21,7 @@ export function middleware(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const isAuthenticated = Boolean(role && token);
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || pathname === "/register" || pathname === "/track") {
     if (isAuthenticated) {
       const url = request.nextUrl.clone();
       url.pathname = dashboardForRole(role);
@@ -52,5 +52,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/delivery/:path*", "/executor/:path*", "/login"]
+  matcher: ["/delivery/:path*", "/executor/:path*", "/login", "/register", "/track"]
 };

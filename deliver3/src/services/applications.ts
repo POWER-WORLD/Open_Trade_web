@@ -40,14 +40,24 @@ function normalizeRole(role: string): ApplicationRole {
   return fromApiRole(role as ApiRole);
 }
 
-function normalizeLoginResult(token: string, user: AuthSessionUser): ApplicationLoginResult {
+function normalizeLoginResult(
+  token: string,
+  user: AuthSessionUser & { mustChangePassword?: boolean; isTemporaryPassword?: boolean },
+  mustChangePasswordOverride?: boolean
+): ApplicationLoginResult {
+  const mustChange = typeof mustChangePasswordOverride === 'boolean'
+    ? mustChangePasswordOverride
+    : Boolean(user.mustChangePassword);
+
   return {
     token,
     role: normalizeRole(user.role),
     employeeId: user.employee_id ?? user.employeeId ?? "",
     status: user.status,
     name: user.name,
-    email: user.email
+    email: user.email,
+    mustChangePassword: mustChange,
+    isTemporaryPassword: user.isTemporaryPassword ?? mustChange,
   };
 }
 
@@ -124,6 +134,8 @@ export async function trackApplicationStatus(params: { applicationNumber?: strin
     employeeId: d.employee_id ?? d.employeeId ?? null,
     activatedAt: d.activated_at ?? d.activatedAt ?? null,
     temporaryPassword: d.temporary_password ?? d.temporaryPassword ?? null,
+    mustChangePassword: d.must_change_password ?? d.mustChangePassword ?? Boolean(d.temporary_password ?? d.temporaryPassword),
+    isTemporaryPassword: d.is_temporary_password ?? d.isTemporaryPassword ?? Boolean(d.temporary_password ?? d.temporaryPassword),
     rejectedReason: d.rejected_reason ?? d.rejectedReason ?? null,
     logs: Array.isArray(d.logs)
       ? d.logs.map((log: any) => ({
@@ -149,7 +161,28 @@ export async function loginEmployee(payload: { employeeId: string; password: str
     })
   });
 
-  return normalizeLoginResult(response.data.token, response.data.user);
+  const mustChange = (response.data as any).mustChangePassword ?? (response.data.user as any)?.mustChangePassword;
+  return normalizeLoginResult(response.data.token, response.data.user, mustChange);
+}
+
+export async function updateInitialPassword(payload: {
+  employeeId: string;
+  currentPassword: string;
+  newPassword: string;
+  role?: ApplicationRole;
+}): Promise<ApplicationLoginResult> {
+  const identifier = payload.employeeId.trim();
+  const response = await apiRequest<ApiLoginResponse>("/auth/update-password", {
+    method: "POST",
+    body: JSON.stringify({
+      employee_id: identifier,
+      current_password: payload.currentPassword,
+      new_password: payload.newPassword,
+      role: payload.role ? toApiRole(payload.role) : undefined,
+    }),
+  });
+
+  return normalizeLoginResult(response.data.token, response.data.user, false);
 }
 
 export async function fetchCurrentEmployee(token: string) {

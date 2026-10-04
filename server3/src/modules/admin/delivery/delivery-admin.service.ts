@@ -218,8 +218,11 @@ export async function approveDeliveryApplication(
   // Generate employee ID
   const employeeId = await ensureUniqueEmployeeId();
 
+  // Determine temporary password
+  const finalPassword = input.tempPassword || input.password || 'openedtrade@123';
+
   // Hash password securely with bcrypt
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(finalPassword);
 
   // Create delivery agent
   const agent: DeliveryAgent = {
@@ -247,6 +250,8 @@ export async function approveDeliveryApplication(
     vehicleNumber: application.vehicleNumber,
     assignedRegions: input.assignedRegions,
     status: 'active',
+    mustChangePassword: true,
+    isTemporaryPassword: true,
     accountActivatedAt: new Date(),
     completedDeliveries: 0,
     failedDeliveries: 0,
@@ -269,6 +274,12 @@ export async function approveDeliveryApplication(
       {
         $set: {
           status: 'approved',
+          delivery_status: 'approved',
+          employeeId,
+          activatedAt: new Date().toISOString(),
+          temporaryPassword: finalPassword,
+          mustChangePassword: true,
+          isTemporaryPassword: true,
           reviewedBy: adminId,
           reviewedAt: new Date(),
           reviewNotes: input.reviewNotes,

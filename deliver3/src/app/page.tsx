@@ -1,1 +1,5 @@
-export { default } from "@/components/application/PublicEntryPage";
+import { redirect } from "next/navigation";
+
+export default function RootPage() {
+  redirect("/login");
+}

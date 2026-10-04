@@ -1,5 +1,7 @@
 export const ROUTES = {
   login: "/login",
+  register: "/register",
+  track: "/track",
   delivery: {
     dashboard: "/delivery/dashboard",
     orders: "/delivery/orders",

@@ -58,14 +58,15 @@ async function generateUniqueEmployeeId() {
   return `SRV-${year}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
 }
 
-export async function approveApplication(applicationId: string, { password, assignedZones, assignedCategories }: any, adminId?: string) {
+export async function approveApplication(applicationId: string, { password, tempPassword, assignedZones, assignedCategories }: any, adminId?: string) {
   const db = getDb();
   const app = await getApplicationById(applicationId);
   if (!app) throw new Error('Application not found');
   if (app.status !== 'pending' && app.status !== 'under_review') throw new Error('Cannot approve application in current status');
 
   const employeeId = await generateUniqueEmployeeId();
-  const passwordHash = await hashPassword(password);
+  const finalPassword = tempPassword || password || 'openedtrade@123';
+  const passwordHash = await hashPassword(finalPassword);
 
   const executor: ServiceExecutor = {
     employeeId,
@@ -78,6 +79,8 @@ export async function approveApplication(applicationId: string, { password, assi
     passwordHash,
     hashedPassword: passwordHash,
     status: 'active',
+    mustChangePassword: true,
+    isTemporaryPassword: true,
     serviceCategories: assignedCategories,
     assignedZones,
     rating: 5,
@@ -88,7 +91,20 @@ export async function approveApplication(applicationId: string, { password, assi
   };
 
   const res = await db.collection(COLLECTION_EXECUTORS).insertOne(executor as any);
-  await db.collection(COLLECTION_APPLICATIONS).updateOne({ applicationId }, { $set: { status: 'approved', adminNotes: (app.adminNotes || []).concat([`Approved by ${adminId || 'system'}`]) } });
+  await db.collection(COLLECTION_APPLICATIONS).updateOne(
+    { applicationId },
+    {
+      $set: {
+        status: 'approved',
+        employeeId,
+        temporaryPassword: finalPassword,
+        mustChangePassword: true,
+        isTemporaryPassword: true,
+        activatedAt: new Date().toISOString(),
+        adminNotes: (app.adminNotes || []).concat([`Approved by ${adminId || 'system'}`]),
+      },
+    }
+  );
 
   // activity log
   const log: ServiceActivityLog = { action: 'application_approved', applicationId, adminId, employeeId, createdAt: new Date() } as any;

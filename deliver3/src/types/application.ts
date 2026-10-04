@@ -113,6 +113,8 @@ export interface ApplicationStatusResult {
   employeeId?: string | null;
   activatedAt?: string | null;
   temporaryPassword?: string | null;
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
   rejectedReason?: string | null;
   logs: ApplicationStatusLog[];
 }
@@ -124,4 +126,6 @@ export interface ApplicationLoginResult {
   status: string;
   name: string;
   email: string;
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
 }

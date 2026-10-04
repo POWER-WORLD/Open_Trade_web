@@ -6,7 +6,7 @@ import { pool, queryOne } from '../../db/pool';
 import { getMongoDb } from '../../database/mongodb';
 import { AppError } from '../../utils/appError';
 import type { AuthPayload, AuthRole } from '../../types/auth';
-import { verifyPassword } from '../../utils/password';
+import { verifyPassword, hashPassword } from '../../utils/password';
 
 type DeliveryAgentRow = {
   id: string | number;
@@ -39,6 +39,8 @@ export type AuthUser = {
   name: string;
   email: string;
   status: string;
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
 };
 
 async function findDeliveryAgent(identifier: string): Promise<DeliveryAgentRow | null> {
@@ -91,8 +93,57 @@ function ensureActiveStatus(status: string) {
   }
 }
 
-function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperatorRow): AuthUser {
-  if (role === 'delivery_person') {
+async function checkMustChangePassword(role: AuthRole, identifier: string): Promise<boolean> {
+  try {
+    const mongo = getMongoDb();
+    const isDelivery = role === 'delivery_person';
+    const workerCol = isDelivery ? 'delivery_agents' : 'service_executors';
+    const appCol = isDelivery ? 'delivery_agent_applications' : 'service_executor_applications';
+    const idKey = isDelivery ? 'delivery_id' : 'operator_id';
+
+    const worker = await mongo.collection(workerCol).findOne({
+      $or: [
+        { employeeId: identifier },
+        { [idKey]: identifier },
+        { agentId: identifier },
+        { email: { $regex: `^${identifier}$`, $options: 'i' } },
+        { delivery_email: { $regex: `^${identifier}$`, $options: 'i' } },
+      ],
+    });
+
+    if (worker) {
+      if (worker.mustChangePassword === false) return false;
+      if (worker.mustChangePassword === true) return true;
+    }
+
+    const app = await mongo.collection(appCol).findOne({
+      $or: [
+        { applicationId: identifier },
+        { employeeId: identifier },
+        { email: { $regex: `^${identifier}$`, $options: 'i' } },
+      ],
+    });
+
+    if (app) {
+      if (app.mustChangePassword === false) return false;
+      if (app.mustChangePassword === true || app.temporaryPassword) return true;
+    }
+
+    return false;
+  } catch (err) {
+    console.warn('[authService] Error checking mustChangePassword:', err);
+    return false;
+  }
+}
+
+async function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperatorRow): Promise<AuthUser> {
+  const isDelivery = role === 'delivery_person';
+  const employeeId = isDelivery
+    ? String((record as DeliveryAgentRow).agent_id)
+    : String((record as ServiceOperatorRow).operator_id);
+  const mustChange = await checkMustChangePassword(role, employeeId);
+
+  if (isDelivery) {
     const agent = record as DeliveryAgentRow;
     return {
       role,
@@ -105,6 +156,8 @@ function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperatorRow): 
       name: agent.name,
       email: agent.email,
       status: agent.status,
+      mustChangePassword: mustChange,
+      isTemporaryPassword: mustChange,
     };
   }
 
@@ -116,6 +169,8 @@ function toUser(role: AuthRole, record: DeliveryAgentRow | ServiceOperatorRow): 
     name: operator.name,
     email: operator.email,
     status: operator.status,
+    mustChangePassword: mustChange,
+    isTemporaryPassword: mustChange,
   };
 }
 
@@ -143,9 +198,15 @@ export const authService = {
         if (!doc) throw new AppError(401, 'Invalid credentials.');
         ensureActiveStatus(doc.delivery_status || doc.status || 'active');
         const candidateHash = doc.passwordHash || doc.hashedPassword || '';
-        const okMongo = await verifyPassword(password, candidateHash);
+        let okMongo = false;
+        if (candidateHash) {
+          okMongo = await verifyPassword(password, candidateHash);
+        } else if (doc.temporaryPassword) {
+          okMongo = String(doc.temporaryPassword).trim() === String(password).trim();
+        }
         if (!okMongo) throw new AppError(401, 'Invalid credentials.');
 
+        const hashToStore = candidateHash || await hashPassword(password);
         const agentId = doc.delivery_id || doc.agentId || doc.employeeId || doc.agent_id;
         const agentUuid = String(doc._id || crypto.randomUUID());
         const agentName = doc.delivery_full_name || doc.fullName || doc.name || 'Delivery Agent';
@@ -159,7 +220,7 @@ export const authService = {
            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
            ON CONFLICT (agent_id) DO UPDATE
            SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash, status = EXCLUDED.status`,
-          [agentUuid, agentId, agentName, agentEmail, agentPhone, candidateHash, agentStatus]
+          [agentUuid, agentId, agentName, agentEmail, agentPhone, hashToStore, agentStatus]
         );
 
         // Purge password hash from MongoDB
@@ -168,13 +229,13 @@ export const authService = {
           { $unset: { passwordHash: '', hashedPassword: '', password: '' } }
         );
 
-        return toUser(role, {
+        return await toUser(role, {
           id: agentUuid,
           agent_id: agentId,
           name: agentName,
           email: agentEmail,
           phone: agentPhone,
-          password_hash: candidateHash,
+          password_hash: hashToStore,
           status: agentStatus
         });
       }
@@ -183,7 +244,7 @@ export const authService = {
       if (!ok) {
         throw new AppError(401, 'Invalid credentials.');
       }
-      return toUser(role, record);
+      return await toUser(role, record);
     }
 
     const record = await findServiceOperator(identifier);
@@ -194,9 +255,15 @@ export const authService = {
       if (!mongoDoc) throw new AppError(401, 'Invalid credentials.');
       ensureActiveStatus(mongoDoc.status || 'active');
       const candidateHash = mongoDoc.passwordHash || mongoDoc.hashedPassword || '';
-      const okMongo = await verifyPassword(password, candidateHash);
+      let okMongo = false;
+      if (candidateHash) {
+        okMongo = await verifyPassword(password, candidateHash);
+      } else if (mongoDoc.temporaryPassword) {
+        okMongo = String(mongoDoc.temporaryPassword).trim() === String(password).trim();
+      }
       if (!okMongo) throw new AppError(401, 'Invalid credentials.');
 
+      const hashToStore = candidateHash || await hashPassword(password);
       const operatorId = mongoDoc.operatorId || mongoDoc.employeeId || mongoDoc.operator_id;
       const opUuid = String(mongoDoc._id || crypto.randomUUID());
       const opName = mongoDoc.fullName || mongoDoc.name || 'Service Operator';
@@ -207,7 +274,7 @@ export const authService = {
          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
          ON CONFLICT (operator_id) DO UPDATE
          SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash, status = EXCLUDED.status`,
-        [opUuid, operatorId, opName, mongoDoc.email, mongoDoc.phone, candidateHash, mongoDoc.status || 'active']
+        [opUuid, operatorId, opName, mongoDoc.email, mongoDoc.phone, hashToStore, mongoDoc.status || 'active']
       );
 
       // Purge password hash from MongoDB
@@ -216,7 +283,7 @@ export const authService = {
         { $unset: { passwordHash: '', hashedPassword: '', password: '' } }
       );
 
-      return toUser(role, {
+      return await toUser(role, {
         id: opUuid,
         operator_id: operatorId,
         name: opName,
@@ -232,7 +299,7 @@ export const authService = {
       throw new AppError(401, 'Invalid credentials.');
     }
 
-    return toUser(role, record);
+    return await toUser(role, record);
   },
 
   async authenticateAny(identifier: string, password: string): Promise<AuthUser> {
@@ -243,7 +310,7 @@ export const authService = {
       if (!ok) {
         throw new AppError(401, 'Invalid credentials.');
       }
-      return toUser('delivery_person', delivery);
+      return await toUser('delivery_person', delivery);
     }
 
     const operator = await findServiceOperator(identifier);
@@ -253,10 +320,88 @@ export const authService = {
       if (!ok) {
         throw new AppError(401, 'Invalid credentials.');
       }
-      return toUser('service_operator', operator);
+      return await toUser('service_operator', operator);
     }
 
     throw new AppError(401, 'Invalid credentials.');
+  },
+
+  async updateInitialPassword(input: {
+    identifier: string;
+    currentPassword: string;
+    newPassword: string;
+    role?: string;
+  }): Promise<{ token: string; user: AuthUser }> {
+    const { identifier, currentPassword, newPassword } = input;
+    if (!identifier) throw new AppError(400, 'Employee ID or email is required.');
+    if (!currentPassword) throw new AppError(400, 'Current temporary password is required.');
+    if (!newPassword || newPassword.length < 6) throw new AppError(400, 'New password must be at least 6 characters.');
+
+    // 1. Authenticate with current credentials
+    const user = await this.authenticateAny(identifier, currentPassword);
+
+    // 2. Hash new password
+    const newHash = await hashPassword(newPassword);
+
+    // 3. Update Delivery Neon Postgres SSOT
+    if (user.role === 'delivery_person') {
+      await pool.query(
+        `UPDATE delivery_agents
+         SET password_hash = $1, delivery_password_hash = $1
+         WHERE agent_id = $2 OR delivery_id = $2 OR LOWER(email) = LOWER($2)`,
+        [newHash, user.employeeId]
+      );
+    } else {
+      await pool.query(
+        `UPDATE service_operators
+         SET password_hash = $1
+         WHERE operator_id = $2 OR provider_id = $2 OR LOWER(email) = LOWER($2)`,
+        [newHash, user.employeeId]
+      );
+    }
+
+    // 4. Update MongoDB Worker Profile and Application
+    const mongo = getMongoDb();
+    const isDelivery = user.role === 'delivery_person';
+    const workerCol = isDelivery ? 'delivery_agents' : 'service_executors';
+    const appCol = isDelivery ? 'delivery_agent_applications' : 'service_executor_applications';
+    const nowIso = new Date().toISOString();
+
+    await mongo.collection(workerCol).updateOne(
+      { $or: [{ employeeId: user.employeeId }, { delivery_id: user.employeeId }, { operator_id: user.employeeId }] },
+      {
+        $set: {
+          mustChangePassword: false,
+          isTemporaryPassword: false,
+          tempPasswordUsedCount: 1,
+          passwordUpdatedAt: nowIso,
+          updatedAt: nowIso,
+        },
+        $unset: { passwordHash: '', password_hash: '', hashedPassword: '', password: '', temporaryPassword: '' }
+      }
+    );
+
+    await mongo.collection(appCol).updateOne(
+      { $or: [{ employeeId: user.employeeId }, { email: user.email }] },
+      {
+        $set: {
+          mustChangePassword: false,
+          isTemporaryPassword: false,
+          temporaryPassword: null,
+          passwordUpdatedAt: nowIso,
+          updatedAt: nowIso,
+        }
+      }
+    );
+
+    const updatedUser: AuthUser = {
+      ...user,
+      mustChangePassword: false,
+      isTemporaryPassword: false,
+    };
+
+    const token = this.issueToken(updatedUser);
+    return { token, user: updatedUser };
   },
 
   issueToken(user: AuthUser): string {
@@ -267,6 +412,8 @@ export const authService = {
       delivery_email: user.email,
       name: user.name,
       email: user.email,
+      mustChangePassword: Boolean(user.mustChangePassword),
+      isTemporaryPassword: Boolean(user.isTemporaryPassword),
       ...(user.role === 'delivery_person'
         ? { delivery_id: user.dbId, agentId: user.dbId }
         : { provider_id: user.dbId, operatorId: user.dbId, provider_name: user.name, provider_email: user.email }),
@@ -277,3 +424,4 @@ export const authService = {
     });
   },
 };
+
