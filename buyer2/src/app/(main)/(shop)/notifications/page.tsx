@@ -22,7 +22,7 @@ type NotificationItem = {
   actorId: string;
   entityType?: string;
   entityId?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 };
 
 const CATEGORIES: Array<{ id: NotificationCategory; label: string; icon: string }> = [
@@ -39,10 +39,18 @@ export default function NotificationsPage() {
   const [category, setCategory] = useState<NotificationCategory>('all');
   const [readFilter, setReadFilter] = useState<'all' | 'read' | 'unread'>('all');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const loadNotifications = useCallback(async () => {
     setIsLoading(true);
@@ -53,7 +61,7 @@ export default function NotificationsPage() {
         page: 1,
         limit: 100,
         isRead: readFilter === 'all' ? undefined : readFilter === 'read',
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         type: category === 'all' ? undefined : category,
       });
 
@@ -74,7 +82,7 @@ export default function NotificationsPage() {
             actorId: String(item.actorId || ''),
             entityType: item.entityType ? String(item.entityType) : undefined,
             entityId: item.entityId ? String(item.entityId) : undefined,
-            metadata: (item.metadata as Record<string, any>) || {},
+            metadata: (item.metadata as Record<string, unknown>) || {},
           };
         }),
       );
@@ -84,7 +92,7 @@ export default function NotificationsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [category, readFilter, search]);
+  }, [category, readFilter, debouncedSearch]);
 
   useEffect(() => {
     void loadNotifications();
@@ -135,20 +143,20 @@ export default function NotificationsPage() {
 
     if (type.includes('message') || entityType === 'conversation') {
       const queryParams = new URLSearchParams();
-      if (item.metadata?.conversationId) queryParams.set('conversationId', item.metadata.conversationId);
-      if (item.metadata?.senderId) queryParams.set('directReceiverId', item.metadata.senderId);
+      if (item.metadata?.conversationId) queryParams.set('conversationId', String(item.metadata.conversationId));
+      if (item.metadata?.senderId) queryParams.set('directReceiverId', String(item.metadata.senderId));
       router.push(`/messages${queryParams.toString() ? `?${queryParams.toString()}` : ''}`);
       return;
     }
 
     if (type.includes('inquiry') || entityType === 'inquiry') {
-      const inqId = item.metadata?.inquiryId || item.entityId;
+      const inqId = item.metadata?.inquiryId ? String(item.metadata.inquiryId) : item.entityId;
       router.push(`/inquiries${inqId ? `?id=${inqId}` : ''}`);
       return;
     }
 
     // Default fallback
-    if (item.metadata?.url) {
+    if (item.metadata?.url && typeof item.metadata.url === 'string') {
       router.push(item.metadata.url);
     }
   };

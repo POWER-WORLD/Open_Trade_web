@@ -36,7 +36,7 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
       return [];
     }
 
-    const targetShopId = shop.shop_id || shop.id || (shop as any).shopId;
+    const targetShopId = shop.shop_id || shop.id || (shop as { shopId?: string }).shopId;
     return productsData.filter((product) => {
       const pShopId = product.shop_id || product.shopId;
       const matchesShop = Boolean(targetShopId && pShopId && String(pShopId).toLowerCase() === String(targetShopId).toLowerCase());

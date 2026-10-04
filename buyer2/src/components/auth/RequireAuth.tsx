@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
-import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from '@/services/auth';
+import { useAuthContext } from '@/contexts/AuthContext';
+import { setAuthNotice, setRedirectAfterLogin } from '@/services/auth';
+import { UserProfileSkeleton } from '@/components/ui/SkeletonLoader';
 
 type RequireAuthProps = {
   children: ReactNode;
@@ -13,24 +15,22 @@ type RequireAuthProps = {
 export function RequireAuth({ children }: RequireAuthProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const authenticated = isAuthenticated();
+  const { token, loading } = useAuthContext();
 
   useEffect(() => {
-    if (!authenticated) {
+    if (!loading && !token) {
       const redirectPath = pathname || '/';
       setRedirectAfterLogin(redirectPath);
       setAuthNotice('Please login to continue');
       router.replace(`/login?redirectAfterLogin=${encodeURIComponent(redirectPath)}`);
     }
-  }, [authenticated, pathname, router]);
+  }, [loading, token, pathname, router]);
 
-  if (!authenticated) {
+  if (loading || !token) {
     return (
-      <section className="mx-auto w-full max-w-[900px] px-4 py-8">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
-          Checking authentication...
-        </div>
-      </section>
+      <div className="mx-auto w-full max-w-7xl px-4 py-8">
+        <UserProfileSkeleton />
+      </div>
     );
   }
 

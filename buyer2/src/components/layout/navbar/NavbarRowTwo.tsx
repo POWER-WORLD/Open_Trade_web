@@ -12,7 +12,6 @@ import {
   getUser,
   isAuthenticated,
   logout,
-  setUser,
 } from "@/services/auth";
 import type { BuyerAddress, BuyerCartItem, BuyerProfile, BuyerUser } from "@/types/account";
 
@@ -43,86 +42,123 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
       setServiceCartCount(0);
     };
 
-    const syncNavbarState = async () => {
-      const user = getUser() as BuyerUser | null;
-      const authenticated = isAuthenticated();
-      const resolvedName = getBuyerDisplayName(user);
+    let isSyncing = false;
 
-      if (!isMounted) {
+    const syncCartOnly = async () => {
+      if (!isAuthenticated()) {
+        setProductCartCount(0);
+        setServiceCartCount(0);
         return;
       }
-
-      setLoggedIn(authenticated);
-      setUserDisplayName(resolvedName);
-
-      if (!authenticated) {
-        setGuestDefaults();
-        return;
-      }
-
-      const [addressesResult, cartResult, profileResult] = await Promise.allSettled([
-        buyerApi.getAddresses(),
-        buyerApi.getCart(),
-        buyerApi.getProfile(),
-      ]);
-
-      if (!isMounted) {
-        return;
-      }
-
-      if (profileResult.status === "fulfilled") {
-        const profile = profileResult.value?.data?.profile as BuyerProfile | undefined;
-        if (profile?.buyer_full_name) {
-          const profileFullName = profile.buyer_full_name.trim();
-          if (profileFullName) {
-            setUserDisplayName(profileFullName);
-
-            const currentUser = (getUser() || {}) as BuyerUser;
-            if (currentUser.buyer_full_name !== profileFullName) {
-              setUser({
-                ...currentUser,
-                buyer_full_name: profileFullName,
-                buyer_email: profile.buyer_email || currentUser.buyer_email,
-                buyer_phone_number: profile.buyer_phone_number || currentUser.buyer_phone_number,
-              });
-            }
-          }
-        }
-      }
-
-      if (addressesResult.status === "fulfilled") {
-        const addresses = (addressesResult.value?.data?.items ?? []) as BuyerAddress[];
-        const defaultAddress =
-          addresses.find((address) => Boolean(address.address_is_default)) ??
-          addresses[0];
-
-        if (defaultAddress) {
-          const city = defaultAddress.address_city?.trim();
-
-          setDeliveryLabel(city || "Set Address");
-        } else {
-          setDeliveryLabel("Set Address");
-        }
-      } else {
-        setDeliveryLabel("Set Address");
-      }
-
-      if (cartResult.status === "fulfilled") {
-        const cartItems = (cartResult.value?.data?.items ?? []) as BuyerCartItem[];
-
+      try {
+        const cartResult = await buyerApi.getCart();
+        if (!isMounted) return;
+        const cartItems = (cartResult?.data?.items ?? []) as BuyerCartItem[];
         const nextProductCount = cartItems
           .filter((item) => (item.product_or_service ?? item.item_type) === "product")
           .reduce((total, item) => total + Number(item.order_item_quantity ?? 0), 0);
-
         const nextServiceCount = cartItems
           .filter((item) => (item.product_or_service ?? item.item_type) === "service")
           .reduce((total, item) => total + Number(item.order_item_quantity ?? 0), 0);
-
         setProductCartCount(nextProductCount);
         setServiceCartCount(nextServiceCount);
-      } else {
-        setProductCartCount(0);
-        setServiceCartCount(0);
+      } catch {
+        // keep current counts
+      }
+    };
+
+    const syncNavbarState = async () => {
+      if (isSyncing) return;
+      isSyncing = true;
+
+      try {
+        const user = getUser() as BuyerUser | null;
+        const authenticated = isAuthenticated();
+        const resolvedName = getBuyerDisplayName(user);
+
+        if (!isMounted) {
+          return;
+        }
+
+        setLoggedIn(authenticated);
+        setUserDisplayName(resolvedName);
+
+        if (!authenticated) {
+          setGuestDefaults();
+          return;
+        }
+
+        const [addressesResult, cartResult, profileResult] = await Promise.allSettled([
+          buyerApi.getAddresses(),
+          buyerApi.getCart(),
+          buyerApi.getProfile(),
+        ]);
+
+        if (!isMounted) {
+          return;
+        }
+
+        if (profileResult.status === "fulfilled") {
+          const profile = profileResult.value?.data?.profile as BuyerProfile | undefined;
+          if (profile?.buyer_full_name) {
+            const profileFullName = profile.buyer_full_name.trim();
+            if (profileFullName) {
+              setUserDisplayName(profileFullName);
+
+              const currentUser = (getUser() || {}) as BuyerUser;
+              if (currentUser.buyer_full_name !== profileFullName) {
+                // Update storage quietly without triggering self-looping auth event
+                if (typeof window !== "undefined") {
+                  localStorage.setItem(
+                    "buyer_auth_user",
+                    JSON.stringify({
+                      ...currentUser,
+                      buyer_full_name: profileFullName,
+                      buyer_email: profile.buyer_email || currentUser.buyer_email,
+                      buyer_phone_number: profile.buyer_phone_number || currentUser.buyer_phone_number,
+                    }),
+                  );
+                }
+              }
+            }
+          }
+        }
+
+        if (addressesResult.status === "fulfilled") {
+          const addresses = (addressesResult.value?.data?.items ?? []) as BuyerAddress[];
+          const defaultAddress =
+            addresses.find((address) => Boolean(address.address_is_default)) ??
+            addresses[0];
+
+          if (defaultAddress) {
+            const city = defaultAddress.address_city?.trim();
+            setDeliveryLabel(city || "Set Address");
+          } else {
+            setDeliveryLabel("Set Address");
+          }
+        } else {
+          setDeliveryLabel("Set Address");
+        }
+
+        if (cartResult.status === "fulfilled") {
+          const cartItems = (cartResult.value?.data?.items ?? []) as BuyerCartItem[];
+
+          const nextProductCount = cartItems
+            .filter((item) => (item.product_or_service ?? item.item_type) === "product")
+            .reduce((total, item) => total + Number(item.order_item_quantity ?? 0), 0);
+
+          const nextServiceCount = cartItems
+            .filter((item) => (item.product_or_service ?? item.item_type) === "service")
+            .reduce((total, item) => total + Number(item.order_item_quantity ?? 0), 0);
+
+          setProductCartCount(nextProductCount);
+          setServiceCartCount(nextServiceCount);
+        } else {
+          setProductCartCount(0);
+          setServiceCartCount(0);
+        }
+      } finally {
+        isSyncing = false;
       }
     };
 
@@ -130,18 +166,20 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
       void syncNavbarState();
     };
 
+    const handleCartSync = () => {
+      void syncCartOnly();
+    };
+
     void syncNavbarState();
 
     window.addEventListener("storage", handleSync);
-    window.addEventListener("focus", handleSync);
-    window.addEventListener(CART_UPDATED_EVENT_NAME, handleSync);
+    window.addEventListener(CART_UPDATED_EVENT_NAME, handleCartSync);
     window.addEventListener(AUTH_CHANGED_EVENT_NAME, handleSync);
 
     return () => {
       isMounted = false;
       window.removeEventListener("storage", handleSync);
-      window.removeEventListener("focus", handleSync);
-      window.removeEventListener(CART_UPDATED_EVENT_NAME, handleSync);
+      window.removeEventListener(CART_UPDATED_EVENT_NAME, handleCartSync);
       window.removeEventListener(AUTH_CHANGED_EVENT_NAME, handleSync);
     };
   }, []);
@@ -233,21 +271,58 @@ function NavbarLogo({
 }
 
 function NavbarSearch() {
+  const router = useRouter();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [category, setCategory] = useState("all");
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    if (!query) return;
+
+    if (category === "shops") {
+      router.push(`/shops?q=${encodeURIComponent(query)}`);
+    } else if (category === "services") {
+      router.push(`/services?q=${encodeURIComponent(query)}`);
+    } else if (category === "providers") {
+      router.push(`/providers?q=${encodeURIComponent(query)}`);
+    } else {
+      router.push(`/products?q=${encodeURIComponent(query)}`);
+    }
+  };
+
   return (
-    <div className="flex-grow w-full lg:w-auto order-last lg:order-none relative group">
+    <form onSubmit={handleSubmit} className="flex-grow w-full lg:w-auto order-last lg:order-none relative group">
       <div className="flex w-full rounded-md border border-gray-400 overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/50 transition-all bg-white">
-        <select className="hidden min-w-[120px] cursor-pointer border-r border-gray-300 bg-gray-100 px-2 py-1.5 text-base text-gray-600 hover:bg-gray-200 focus:outline-none sm:block sm:text-sm" defaultValue="All Categories" aria-label="Search category">
-          <option>All Categories</option>
-          <option>Shops</option>
-          <option>Products</option>
-          <option>Electronics</option>
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="hidden min-w-[120px] cursor-pointer border-r border-gray-300 bg-gray-100 px-2 py-1.5 text-base text-gray-600 hover:bg-gray-200 focus:outline-none sm:block sm:text-sm"
+          aria-label="Search category"
+        >
+          <option value="all">All Categories</option>
+          <option value="products">Products</option>
+          <option value="services">Services</option>
+          <option value="shops">Shops</option>
+          <option value="providers">Providers</option>
         </select>
-        <input type="text" className="flex-grow px-2.5 py-1.5 text-base text-gray-900 focus:outline-none sm:px-3 sm:text-sm" placeholder="Search products, shops, brands..." aria-label="Search" />
-        <button type="button" className="bg-primary px-3 py-1.5 text-dark-bg transition-colors hover:bg-primary-dark sm:px-4" aria-label="Submit search">
+        <input
+          type="search"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="flex-grow px-2.5 py-1.5 text-base text-gray-900 focus:outline-none sm:px-3 sm:text-sm"
+          placeholder="Search products, shops, services..."
+          aria-label="Search"
+        />
+        <button
+          type="submit"
+          className="bg-primary px-3 py-1.5 text-dark-bg transition-colors hover:bg-primary-dark sm:px-4 cursor-pointer"
+          aria-label="Submit search"
+        >
           <i className="fa-solid fa-magnifying-glass" />
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -275,7 +350,6 @@ function NavbarActions({
     logout();
     onLoggedOut();
     router.push("/login");
-    router.refresh();
   };
 
   return (

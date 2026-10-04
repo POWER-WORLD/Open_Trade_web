@@ -204,8 +204,9 @@ export default function SettingsPage() {
       await buyerApi.sendUpdateProfileOtp({ buyer_email: profile.buyer_email });
       setEmailTimer(60);
       setEmailModalSuccess("Verification code sent to your email.");
-    } catch (err: any) {
-      setEmailModalError(err?.message || "Failed to send verification code.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to send verification code.";
+      setEmailModalError(message);
       setEmailStep(1);
     } finally {
       setIsSendingEmailOtp(false);
@@ -226,8 +227,9 @@ export default function SettingsPage() {
       await buyerApi.sendUpdateProfileOtp({ buyer_phone_number: profile.buyer_phone_number });
       setPhoneTimer(60);
       setPhoneModalSuccess("Verification code sent to your email for your phone number.");
-    } catch (err: any) {
-      setPhoneModalError(err?.message || "Failed to send verification code.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to send verification code.";
+      setPhoneModalError(message);
       setPhoneStep(1);
     } finally {
       setIsSendingPhoneOtp(false);
@@ -277,8 +279,9 @@ export default function SettingsPage() {
       }
 
       setAvatarMessage({ text: "Profile photo updated successfully!", variant: "success" });
-    } catch (err: any) {
-      setAvatarMessage({ text: err?.message || "Failed to upload profile photo.", variant: "error" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to upload profile photo.";
+      setAvatarMessage({ text: message, variant: "error" });
     } finally {
       setIsUploadingAvatar(false);
       event.target.value = "";
@@ -310,8 +313,9 @@ export default function SettingsPage() {
       }
 
       setAvatarMessage({ text: "Profile photo removed successfully.", variant: "success" });
-    } catch (err: any) {
-      setAvatarMessage({ text: err?.message || "Failed to remove profile photo.", variant: "error" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to remove profile photo.";
+      setAvatarMessage({ text: message, variant: "error" });
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -338,8 +342,9 @@ export default function SettingsPage() {
       setEmailStep(2);
       setEmailTimer(60);
       setEmailModalSuccess("Verification code sent to your new email address.");
-    } catch (err: any) {
-      setEmailModalError(err?.message || "Failed to send verification code. Please try again.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to send verification code. Please try again.";
+      setEmailModalError(message);
     } finally {
       setIsSendingEmailOtp(false);
     }
@@ -354,8 +359,9 @@ export default function SettingsPage() {
       await buyerApi.sendUpdateProfileOtp({ buyer_email: newEmailInput.trim().toLowerCase() });
       setEmailTimer(60);
       setEmailModalSuccess("A new verification code has been sent.");
-    } catch (err: any) {
-      setEmailModalError(err?.message || "Failed to resend code.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to resend code.";
+      setEmailModalError(message);
     } finally {
       setIsSendingEmailOtp(false);
     }
@@ -370,8 +376,9 @@ export default function SettingsPage() {
       await buyerApi.sendUpdateProfileOtp({ buyer_phone_number: newPhoneInput.trim() });
       setPhoneTimer(60);
       setPhoneModalSuccess("A new verification code has been sent.");
-    } catch (err: any) {
-      setPhoneModalError(err?.message || "Failed to resend code.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to resend code.";
+      setPhoneModalError(message);
     } finally {
       setIsSendingPhoneOtp(false);
     }
@@ -417,8 +424,9 @@ export default function SettingsPage() {
       setTimeout(() => {
         setIsEmailModalOpen(false);
       }, 1000);
-    } catch (err: any) {
-      setEmailModalError(err?.message || "Verification failed. Please check your code.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Verification failed. Please check your code.";
+      setEmailModalError(message);
     } finally {
       setIsUpdatingEmail(false);
     }
@@ -464,8 +472,9 @@ export default function SettingsPage() {
         setTimeout(() => {
           setIsPhoneModalOpen(false);
         }, 1000);
-      } catch (err: any) {
-        setPhoneModalError(err?.message || "Failed to update phone number.");
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to update phone number.";
+        setPhoneModalError(message);
       } finally {
         setIsUpdatingPhone(false);
       }
@@ -505,8 +514,9 @@ export default function SettingsPage() {
         setTimeout(() => {
           setIsPhoneModalOpen(false);
         }, 1000);
-      } catch (err: any) {
-        setPhoneModalError(err?.message || "Verification failed. Please check your code.");
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Verification failed. Please check your code.";
+        setPhoneModalError(message);
       } finally {
         setIsUpdatingPhone(false);
       }
@@ -597,7 +607,6 @@ export default function SettingsPage() {
       }
 
       router.push("/profile?updated=1");
-      router.refresh();
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to save account settings.";
       setError(message);
@@ -616,8 +625,9 @@ export default function SettingsPage() {
       await buyerApi.updatePreferences(preferences);
       setPreferencesSuccess("Preferences updated successfully.");
       setTimeout(() => setPreferencesSuccess(""), 4000);
-    } catch (err: any) {
-      setPreferencesError(err?.message || "Failed to save preferences.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to save preferences.";
+      setPreferencesError(message);
     } finally {
       setIsSavingPreferences(false);
     }
@@ -652,8 +662,9 @@ export default function SettingsPage() {
 
       // Redirect to login page with deletion confirmation
       router.push("/login?deleted=1");
-    } catch (err: any) {
-      setDeleteError(err?.message || "Failed to delete account. Please verify your password.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to delete account. Please verify your password.";
+      setDeleteError(message);
       setIsDeletingAccount(false);
     }
   };
@@ -1287,7 +1298,7 @@ export default function SettingsPage() {
 
                 <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
                   <p className="text-slate-600">
-                    Didn't receive the code?{" "}
+                    Didn&apos;t receive the code?{" "}
                     {emailTimer > 0 ? (
                       <span className="font-semibold text-slate-500">Resend in {emailTimer}s</span>
                     ) : (
@@ -1404,7 +1415,7 @@ export default function SettingsPage() {
 
                 <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
                   <p className="text-slate-600">
-                    Didn't receive the code?{" "}
+                    Didn&apos;t receive the code?{" "}
                     {phoneTimer > 0 ? (
                       <span className="font-semibold text-slate-500">Resend in {phoneTimer}s</span>
                     ) : (

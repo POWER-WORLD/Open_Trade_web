@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
@@ -26,7 +26,7 @@ function getBookingStatusBadge(status?: string) {
   }
 }
 
-export default function BookingsListPage() {
+function BookingsListPageContent() {
   const searchParams = useSearchParams();
   const isPlaced = searchParams?.get("placed") === "1";
 
@@ -43,8 +43,9 @@ export default function BookingsListPage() {
     try {
       const response = await buyerApi.getBookings();
       setBookings(response?.data?.items ?? []);
-    } catch (requestError: any) {
-      setError(requestError.message || "Unable to load bookings.");
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : "Unable to load bookings.";
+      setError(message);
     } finally {
       setIsLoading(false);
     }
@@ -63,8 +64,9 @@ export default function BookingsListPage() {
       await buyerApi.cancelBooking(booking_id);
       setSuccess("Booking appointment cancelled successfully.");
       await loadBookings();
-    } catch (err: any) {
-      setError(err.message || "Failed to cancel booking appointment.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to cancel booking appointment.";
+      setError(message);
     } finally {
       setCancellingId(null);
     }
@@ -191,7 +193,7 @@ export default function BookingsListPage() {
               </div>
               <h3 className="text-base font-bold text-slate-800">No Bookings Yet</h3>
               <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-                You haven't scheduled any service appointments. Explore professional services in our marketplace.
+                You haven&apos;t scheduled any service appointments. Explore professional services in our marketplace.
               </p>
               <Link
                 href="/services"
@@ -207,3 +209,31 @@ export default function BookingsListPage() {
     </RequireAuth>
   );
 }
+
+export default function BookingsListPage() {
+  return (
+    <Suspense
+      fallback={
+        <AccountPageShell
+          title="Service Bookings"
+          subtitle="View, track, and manage your booked professional service appointments."
+        >
+          <div className="space-y-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
+                <div className="flex justify-between items-center">
+                  <SkeletonBlock rounded="md" className="h-4 w-40" />
+                  <SkeletonBlock rounded="full" className="h-6 w-20" />
+                </div>
+                <SkeletonBlock rounded="md" className="h-3 w-56" />
+              </div>
+            ))}
+          </div>
+        </AccountPageShell>
+      }
+    >
+      <BookingsListPageContent />
+    </Suspense>
+  );
+}
+

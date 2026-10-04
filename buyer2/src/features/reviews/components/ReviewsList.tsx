@@ -1,6 +1,7 @@
 "use client";
 
 import { ReviewCard } from "./ReviewCard";
+import { ReviewSkeleton } from "@/components/ui/SkeletonLoader";
 import type { ReviewData } from "@/features/reviews/api/reviewApi";
 
 type ReviewsListProps = {
@@ -84,10 +85,7 @@ export function ReviewsList({
       </div>
 
       {loading ? (
-        <div className="rv-list-loading">
-          <div className="rv-spinner" />
-          <p>Loading reviews...</p>
-        </div>
+        <ReviewSkeleton />
       ) : reviews.length === 0 ? (
         <div className="rv-list-empty">
           <p className="rv-list-empty-text">

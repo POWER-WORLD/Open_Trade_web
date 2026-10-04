@@ -79,12 +79,10 @@ export function NavbarAsSidebar({ isOpen, onClose }: NavbarAsSidebarProps) {
 		syncAuthState();
 
 		window.addEventListener("storage", syncAuthState);
-		window.addEventListener("focus", syncAuthState);
 		window.addEventListener(AUTH_CHANGED_EVENT_NAME, syncAuthState);
 
 		return () => {
 			window.removeEventListener("storage", syncAuthState);
-			window.removeEventListener("focus", syncAuthState);
 			window.removeEventListener(AUTH_CHANGED_EVENT_NAME, syncAuthState);
 		};
 	}, []);
@@ -97,7 +95,6 @@ export function NavbarAsSidebar({ isOpen, onClose }: NavbarAsSidebarProps) {
 		setUserDisplayName("Buyer");
 		onClose();
 		router.push("/login");
-		router.refresh();
 	};
 
 	return (

@@ -10,6 +10,7 @@ const SHOP_TAGS = ["marketplace", "shops"];
 export async function getAllShops(): Promise<ShopData[]> {
   return fetchMarketplaceCollection<ShopData>("/shops", "shops", {
     tags: SHOP_TAGS,
+    revalidate: 60,
   });
 }
 

@@ -2,8 +2,6 @@ import { notFound } from "next/navigation";
 
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
 import { getAllProducts } from "@/lib/productData";
-import { getAllProviders } from "@/lib/providerData";
-import { getAllServices } from "@/lib/serviceData";
 import { getShopBySlug } from "@/lib/shopData";
 
 type ShopProductRoutePageProps = {
@@ -12,7 +10,7 @@ type ShopProductRoutePageProps = {
 
 export default async function ShopProductRoutePage({ params }: ShopProductRoutePageProps) {
   const { slug, productId } = await params;
-  const [shop, products, services, providers] = await Promise.all([getShopBySlug(slug), getAllProducts(), getAllServices(), getAllProviders()]);
+  const [shop, products] = await Promise.all([getShopBySlug(slug), getAllProducts()]);
 
   if (!shop) {
     notFound();
@@ -25,5 +23,5 @@ export default async function ShopProductRoutePage({ params }: ShopProductRouteP
     notFound();
   }
 
-  return <MainSiteShell selectedShop={shop} selectedProduct={routeProduct} productsData={products} servicesData={services} providersData={providers}>{null}</MainSiteShell>;
+  return <MainSiteShell selectedShop={shop} selectedProduct={routeProduct} productsData={products}>{null}</MainSiteShell>;
 }

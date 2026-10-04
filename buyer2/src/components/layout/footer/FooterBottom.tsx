@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 
@@ -49,42 +49,34 @@ const CURRENCIES: CurrencyOption[] = [
 ];
 
 export function FooterBottom() {
-  const [mounted, setMounted] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState<CountryOption>(COUNTRIES[0]);
-  const [selectedLanguage, setSelectedLanguage] = useState<LanguageOption>(LANGUAGES[0]);
-  const [selectedCurrency, setSelectedCurrency] = useState<CurrencyOption>(CURRENCIES[0]);
+  const toastCountRef = useRef(0);
+  const [selectedCountry, setSelectedCountry] = useState<CountryOption>(() => {
+    if (typeof window === "undefined") return COUNTRIES[0];
+    const saved = localStorage.getItem("shophub_region");
+    return (saved && COUNTRIES.find((c) => c.code === saved)) || COUNTRIES[0];
+  });
+  const [selectedLanguage, setSelectedLanguage] = useState<LanguageOption>(() => {
+    if (typeof window === "undefined") return LANGUAGES[0];
+    const saved = localStorage.getItem("shophub_language");
+    return (saved && LANGUAGES.find((l) => l.code === saved)) || LANGUAGES[0];
+  });
+  const [selectedCurrency, setSelectedCurrency] = useState<CurrencyOption>(() => {
+    if (typeof window === "undefined") return CURRENCIES[0];
+    const saved = localStorage.getItem("shophub_currency");
+    return (saved && CURRENCIES.find((c) => c.code === saved)) || CURRENCIES[0];
+  });
   const [openDropdown, setOpenDropdown] = useState<"country" | "language" | "currency" | null>(null);
   const [toast, setToast] = useState<{ message: string; variant: "success" | "error" | "info"; key: number } | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-    // Load persisted settings
-    const savedCountry = localStorage.getItem("shophub_region");
-    const savedLanguage = localStorage.getItem("shophub_language");
-    const savedCurrency = localStorage.getItem("shophub_currency");
-
-    if (savedCountry) {
-      const found = COUNTRIES.find((c) => c.code === savedCountry);
-      if (found) setSelectedCountry(found);
-    }
-    if (savedLanguage) {
-      const found = LANGUAGES.find((l) => l.code === savedLanguage);
-      if (found) setSelectedLanguage(found);
-    }
-    if (savedCurrency) {
-      const found = CURRENCIES.find((c) => c.code === savedCurrency);
-      if (found) setSelectedCurrency(found);
-    }
-  }, []);
 
   const handleCountrySelect = (country: CountryOption) => {
     setSelectedCountry(country);
     localStorage.setItem("shophub_region", country.code);
     setOpenDropdown(null);
+    toastCountRef.current += 1;
     setToast({
       message: `Region updated to ${country.name} ${country.flag}`,
       variant: "success",
-      key: Date.now(),
+      key: toastCountRef.current,
     });
   };
 
@@ -92,10 +84,11 @@ export function FooterBottom() {
     setSelectedLanguage(lang);
     localStorage.setItem("shophub_language", lang.code);
     setOpenDropdown(null);
+    toastCountRef.current += 1;
     setToast({
       message: `Language updated to ${lang.name} (${lang.code})`,
       variant: "success",
-      key: Date.now(),
+      key: toastCountRef.current,
     });
   };
 
@@ -103,10 +96,11 @@ export function FooterBottom() {
     setSelectedCurrency(curr);
     localStorage.setItem("shophub_currency", curr.code);
     setOpenDropdown(null);
+    toastCountRef.current += 1;
     setToast({
       message: `Currency updated to ${curr.name}`,
       variant: "success",
-      key: Date.now(),
+      key: toastCountRef.current,
     });
   };
 
@@ -163,7 +157,7 @@ export function FooterBottom() {
                 <i className={`fa-solid fa-chevron-up text-[10px] text-gray-400 transition-transform duration-200 ${openDropdown === "country" ? "rotate-180 text-primary" : ""}`} />
               </button>
 
-              {mounted && openDropdown === "country" && (
+              {openDropdown === "country" && (
                 <div className="absolute bottom-full left-0 sm:right-0 sm:left-auto mb-2.5 z-50 w-52 max-h-64 overflow-y-auto rounded-2xl border border-slate-700 bg-[#1e293b]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-fadeInUp select-none scrollbar-thin">
                   {COUNTRIES.map((country) => (
                     <button
@@ -207,7 +201,7 @@ export function FooterBottom() {
                 <i className={`fa-solid fa-chevron-up text-[10px] text-gray-400 transition-transform duration-200 ${openDropdown === "language" ? "rotate-180 text-primary" : ""}`} />
               </button>
 
-              {mounted && openDropdown === "language" && (
+              {openDropdown === "language" && (
                 <div className="absolute bottom-full left-0 sm:right-0 sm:left-auto mb-2.5 z-50 w-44 max-h-64 overflow-y-auto rounded-2xl border border-slate-700 bg-[#1e293b]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-fadeInUp select-none scrollbar-thin">
                   {LANGUAGES.map((lang) => (
                     <button
@@ -248,7 +242,7 @@ export function FooterBottom() {
                 <i className={`fa-solid fa-chevron-up text-[10px] text-gray-400 transition-transform duration-200 ${openDropdown === "currency" ? "rotate-180 text-primary" : ""}`} />
               </button>
 
-              {mounted && openDropdown === "currency" && (
+              {openDropdown === "currency" && (
                 <div className="absolute bottom-full left-0 sm:right-0 sm:left-auto mb-2.5 z-50 w-44 max-h-64 overflow-y-auto rounded-2xl border border-slate-700 bg-[#1e293b]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-fadeInUp select-none scrollbar-thin">
                   {CURRENCIES.map((curr) => (
                     <button

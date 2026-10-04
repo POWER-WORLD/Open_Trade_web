@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
-import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
+import { CheckoutSkeleton, SkeletonBlock } from "@/components/ui/SkeletonLoader";
 import { getProductById } from "@/lib/productData";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
@@ -57,7 +57,7 @@ async function resolveCartSellerId(items: BuyerCartItem[]): Promise<{ sellerId: 
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
-export default function CheckoutPage() {
+function CheckoutPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -1049,3 +1049,18 @@ export default function CheckoutPage() {
     </RequireAuth>
   );
 }
+
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <AccountPageShell title="Checkout" subtitle="Review your order and complete your purchase securely.">
+          <CheckoutSkeleton />
+        </AccountPageShell>
+      }
+    >
+      <CheckoutPageContent />
+    </Suspense>
+  );
+}
+

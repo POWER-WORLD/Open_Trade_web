@@ -13,7 +13,7 @@ export async function getAllServices(): Promise<ServiceData[]> {
   return fetchMarketplaceCollection<ServiceData>(
     "/services",
     "services",
-    { tags: SERVICE_TAGS },
+    { tags: SERVICE_TAGS, revalidate: 60 },
   );
 }
 

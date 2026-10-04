@@ -34,9 +34,10 @@ export default function BookServicePage() {
         if (isMounted) {
           setService(found ?? null);
         }
-      } catch (err: any) {
+      } catch (err) {
         if (isMounted) {
-          setError(err?.message || "Failed to load service details.");
+          const message = err instanceof Error ? err.message : "Failed to load service details.";
+          setError(message);
         }
       } finally {
         if (isMounted) {
@@ -93,8 +94,9 @@ export default function BookServicePage() {
       });
 
       router.push("/bookings?placed=1");
-    } catch (err: any) {
-      setError(err.message || "Booking appointment failed. Please try again.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Booking appointment failed. Please try again.";
+      setError(message);
       setIsSubmitting(false);
     }
   };

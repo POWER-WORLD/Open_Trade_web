@@ -108,11 +108,16 @@ export function EntityReviewsSection({
     }
   }, [token, entityType, entityId]);
 
+  // Public reviews & stats only re-fetch on entity or filter changes
   useEffect(() => {
-    loadReviews(1, sort, ratingFilter);
-    loadStats();
-    loadEligibility();
-  }, [entityType, entityId, token, loadReviews, loadStats, loadEligibility, sort, ratingFilter]);
+    void loadReviews(1, sort, ratingFilter);
+    void loadStats();
+  }, [entityType, entityId, loadReviews, loadStats, sort, ratingFilter]);
+
+  // Auth eligibility checks run independently without re-fetching public reviews
+  useEffect(() => {
+    void loadEligibility();
+  }, [loadEligibility]);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);

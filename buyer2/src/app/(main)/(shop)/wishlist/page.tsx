@@ -21,8 +21,8 @@ export default function WishlistPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  const loadWishlist = useCallback(async () => {
-    setIsLoading(true);
+  const loadWishlist = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
     setError("");
 
     try {
@@ -32,7 +32,7 @@ export default function WishlistPage() {
       const message = requestError instanceof Error ? requestError.message : "Unable to load wishlist.";
       setError(message);
     } finally {
-      setIsLoading(false);
+      if (showLoading) setIsLoading(false);
     }
   }, []);
 
@@ -46,12 +46,23 @@ export default function WishlistPage() {
     setIsSaving(true);
 
     try {
+      setWishlist((prev) => {
+        if (!prev) return prev;
+        const newItems = prev.items.filter((item) => item.ref_id !== itemId && item.item_id !== itemId);
+        return {
+          ...prev,
+          items: newItems,
+          total_items: newItems.length,
+        };
+      });
+
       await buyerApi.removeWatchlistItem(itemId);
       setSuccess("Item removed from watchlist.");
-      await loadWishlist();
+      await loadWishlist(false);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to remove item.";
       setError(message);
+      await loadWishlist(false);
     } finally {
       setIsSaving(false);
     }
@@ -63,12 +74,24 @@ export default function WishlistPage() {
     setIsSaving(true);
 
     try {
+      setWishlist((prev) => {
+        if (!prev) return prev;
+        const newItems = prev.items.filter((item) => item.ref_id !== itemId && item.item_id !== itemId);
+        return {
+          ...prev,
+          items: newItems,
+          total_items: newItems.length,
+        };
+      });
+
       await buyerApi.moveWatchlistItemToCart(itemId);
       setSuccess("Item moved to cart.");
-      await loadWishlist();
+      window.dispatchEvent(new CustomEvent("buyer:cart-updated"));
+      await loadWishlist(false);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to move item to cart.";
       setError(message);
+      await loadWishlist(false);
     } finally {
       setIsSaving(false);
     }

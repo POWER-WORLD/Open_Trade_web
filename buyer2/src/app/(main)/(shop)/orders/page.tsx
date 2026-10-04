@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
@@ -684,7 +684,7 @@ function BookingCard({ booking }: { booking: BuyerBooking }) {
 }
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
-export default function OrdersPage() {
+function OrdersPageContent() {
   const searchParams = useSearchParams();
   const justPlaced = searchParams?.get("placed") === "1";
   const tabParam = searchParams?.get("tab");
@@ -1210,3 +1210,25 @@ export default function OrdersPage() {
     </RequireAuth>
   );
 }
+
+export default function OrdersPage() {
+  return (
+    <Suspense
+      fallback={
+        <AccountPageShell
+          title="My Orders & Bookings"
+          subtitle="Track your orders, view shipping status, and manage service appointments."
+        >
+          <div className="space-y-4">
+            <OrderRowSkeleton />
+            <OrderRowSkeleton />
+            <OrderRowSkeleton />
+          </div>
+        </AccountPageShell>
+      }
+    >
+      <OrdersPageContent />
+    </Suspense>
+  );
+}
+

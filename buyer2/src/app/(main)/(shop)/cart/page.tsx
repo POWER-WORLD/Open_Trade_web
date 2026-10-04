@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
@@ -111,11 +112,12 @@ export default function CartPage() {
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
   // Which service item is currently being booked (modal)
   const [bookingItem, setBookingItem] = useState<BuyerCartItem | null>(null);
 
-  const loadCart = useCallback(async () => {
-    setIsLoading(true);
+  const loadCart = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
     setError("");
     try {
       const response = await buyerApi.getCart();
@@ -124,31 +126,63 @@ export default function CartPage() {
       const message = requestError instanceof Error ? requestError.message : "Unable to load cart.";
       setError(message);
     } finally {
-      setIsLoading(false);
+      if (showLoading) setIsLoading(false);
     }
   }, []);
 
   useEffect(() => { void loadCart(); }, [loadCart]);
 
   const removeItem = async (itemId: string) => {
-    setSuccess(""); setError(""); setIsSaving(true);
+    setSuccess("");
+    setError("");
+    setBusyItemId(itemId);
     try {
+      setCart((prev) => {
+        if (!prev) return prev;
+        const newItems = prev.items.filter((item) => item.ref_id !== itemId && item.item_id !== itemId);
+        return {
+          ...prev,
+          items: newItems,
+          total_items: newItems.length,
+        };
+      });
       await buyerApi.removeCartItem(itemId);
       setSuccess("Item removed from cart.");
-      await loadCart();
+      window.dispatchEvent(new CustomEvent("buyer:cart-updated"));
+      await loadCart(false);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to remove item.");
-    } finally { setIsSaving(false); }
+      await loadCart(false);
+    } finally {
+      setBusyItemId(null);
+    }
   };
 
   const updateQuantity = async (itemId: string, quantity: number) => {
-    setSuccess(""); setError(""); setIsSaving(true);
+    setSuccess("");
+    setError("");
+    setBusyItemId(itemId);
     try {
+      setCart((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          items: prev.items.map((item) =>
+            item.ref_id === itemId || item.item_id === itemId
+              ? { ...item, order_item_quantity: quantity }
+              : item,
+          ),
+        };
+      });
       await buyerApi.updateCartItemQuantity(itemId, quantity);
-      await loadCart();
+      window.dispatchEvent(new CustomEvent("buyer:cart-updated"));
+      await loadCart(false);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to update quantity.");
-    } finally { setIsSaving(false); }
+      await loadCart(false);
+    } finally {
+      setBusyItemId(null);
+    }
   };
 
   const cartItems = cart?.items ?? [];
@@ -228,9 +262,9 @@ export default function CartPage() {
             </div>
             <p className="text-base font-semibold text-slate-700">Your cart is empty</p>
             <p className="mt-1 text-sm text-slate-500">Browse products and services to add items.</p>
-            <a href="/" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark">
+            <Link href="/" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark">
               <i className="fa-solid fa-bag-shopping" /> Start Shopping
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="space-y-6">
@@ -269,7 +303,7 @@ export default function CartPage() {
                         try {
                           await buyerApi.clearUnavailableCartItems();
                           setSuccess("Unavailable items removed from cart.");
-                          await loadCart();
+                          await loadCart(false);
                         } catch (err) {
                           setError(err instanceof Error ? err.message : "Unable to remove unavailable items.");
                         } finally {
@@ -298,7 +332,7 @@ export default function CartPage() {
                         <CartItemRow
                           key={item.ref_id}
                           item={item}
-                          isBusy={isSaving}
+                          isBusy={busyItemId === item.ref_id || isSaving}
                           onUpdateQuantity={(qty) => void updateQuantity(item.ref_id, qty)}
                           onRemove={() => void removeItem(item.ref_id)}
                         />
@@ -368,7 +402,7 @@ export default function CartPage() {
                               {item.order_item_currency ?? "USD"} {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
                             </p>
                           </div>
-                          <button type="button" disabled={isSaving} onClick={() => void removeItem(item.ref_id)} className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50">
+                          <button type="button" disabled={busyItemId === item.ref_id || isSaving} onClick={() => void removeItem(item.ref_id)} className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50">
                             Remove
                           </button>
                         </div>

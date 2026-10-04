@@ -36,6 +36,8 @@ export type ApiEnvelope<TData> = {
 type FetchCollectionOptions = {
   /** Cache tags for Next.js on-demand revalidation (ISR). */
   tags?: string[];
+  /** Revalidation interval in seconds. */
+  revalidate?: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -182,13 +184,14 @@ export async function fetchMarketplaceCollection<TItem>(
   const url = `${MARKETPLACE_API_BASE_URL}${path}`;
 
   try {
-    const fetchOptions: RequestInit & { next?: { tags?: string[] } } = {
-      cache: "no-store",
-    };
+    const fetchOptions: RequestInit & { next?: { tags?: string[]; revalidate?: number } } = {};
 
-    // Attach revalidation tags when provided for tag-based invalidation listeners
-    if (options.tags?.length) {
+    if (typeof options.revalidate === "number" && options.revalidate > 0) {
+      fetchOptions.next = { revalidate: options.revalidate, tags: options.tags };
+    } else if (options.tags?.length) {
       fetchOptions.next = { tags: options.tags };
+    } else {
+      fetchOptions.cache = "no-store";
     }
 
     const response = await fetch(url, fetchOptions);

@@ -1,10 +1,10 @@
-import { ListingPageSkeleton } from "@/components/ui/SkeletonLoader";
+import { ShopDetailsSkeleton } from "@/components/ui/SkeletonLoader";
 
 /**
  * ShopLoading — shown while the shop slug route segment data fetches.
- * Renders the exact same sidebar + product-grid + trending structure
+ * Renders the exact same banner + sidebar + product-grid structure
  * that the real shop page uses so there is zero layout shift on load.
  */
 export default function ShopLoading() {
-  return <ListingPageSkeleton cardVariant="product" cardCount={8} />;
+  return <ShopDetailsSkeleton />;
 }

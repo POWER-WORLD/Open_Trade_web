@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
-import { authApi, buyerApi } from "@/services/api";
+import { authApi } from "@/services/api";
 import { clearRedirectAfterLogin, consumeAuthNotice, getRedirectAfterLogin, setAuthData } from "@/services/auth";
 
 export default function LoginPage() {
@@ -55,17 +55,8 @@ function LoginPageContent() {
       });
 
       setAuthData(response?.data?.token, response?.data?.user, response?.data?.refresh_token);
-
-      await Promise.allSettled([
-        buyerApi.getProfile(),
-        buyerApi.getCart(),
-        buyerApi.getWatchlist(),
-        buyerApi.getAddresses(),
-      ]);
-
       clearRedirectAfterLogin();
       router.replace(redirectPath);
-      router.refresh();
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Login failed. Please try again.";
       setError(message);

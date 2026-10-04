@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  Suspense,
   type ChangeEvent,
   type KeyboardEvent,
 } from 'react';
@@ -15,7 +16,7 @@ import {
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
-import { SkeletonBlock } from '@/components/ui/SkeletonLoader';
+import { MessagesSkeleton, SkeletonBlock } from '@/components/ui/SkeletonLoader';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { buyerApi } from '@/services/api';
 import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
@@ -274,7 +275,7 @@ function toConversationSummary(raw: LooseObject): ConversationSummary {
   };
 }
 
-export default function MessagesPage() {
+function MessagesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const params = searchParams ?? new URLSearchParams();
@@ -1803,3 +1804,21 @@ export default function MessagesPage() {
     </RequireAuth>
   );
 }
+
+export default function MessagesPage() {
+  return (
+    <Suspense
+      fallback={
+        <AccountPageShell
+          title="Messages"
+          subtitle="Real-time communication with sellers, support, and service providers."
+        >
+          <MessagesSkeleton />
+        </AccountPageShell>
+      }
+    >
+      <MessagesPageContent />
+    </Suspense>
+  );
+}
+

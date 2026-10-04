@@ -13,7 +13,7 @@ export async function getAllProducts(): Promise<ProductData[]> {
   return fetchMarketplaceCollection<ProductData>(
     "/products",
     "products",
-    { tags: PRODUCT_TAGS },
+    { tags: PRODUCT_TAGS, revalidate: 60 },
   );
 }
 

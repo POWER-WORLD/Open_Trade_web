@@ -1,6 +1,6 @@
 "use client";
 
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type KeyboardEvent, useRef } from "react";
 
 type OtpInputProps = {
   length?: number;
@@ -10,18 +10,10 @@ type OtpInputProps = {
 };
 
 export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpInputProps) {
-  const [digits, setDigits] = useState<string[]>(Array(length).fill(""));
   const inputRefs = useRef<HTMLInputElement[]>([]);
 
-  // Synchronize internal state with external value changes
-  useEffect(() => {
-    const valDigits = value.split("").slice(0, length);
-    const newDigits = Array(length).fill("");
-    for (let i = 0; i < length; i++) {
-      newDigits[i] = valDigits[i] || "";
-    }
-    setDigits(newDigits);
-  }, [value, length]);
+  const valDigits = value.split("").slice(0, length);
+  const digits = Array.from({ length }, (_, i) => valDigits[i] || "");
 
   const handleChange = (val: string, index: number) => {
     // Only accept numeric digits
@@ -29,7 +21,6 @@ export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpI
 
     const newDigits = [...digits];
     newDigits[index] = val;
-    setDigits(newDigits);
 
     const newValue = newDigits.join("");
     onChange(newValue);
@@ -47,13 +38,11 @@ export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpI
         inputRefs.current[index - 1]?.focus();
         const newDigits = [...digits];
         newDigits[index - 1] = "";
-        setDigits(newDigits);
         onChange(newDigits.join(""));
       } else if (digits[index]) {
         // Clear current box value
         const newDigits = [...digits];
         newDigits[index] = "";
-        setDigits(newDigits);
         onChange(newDigits.join(""));
       }
       e.preventDefault();
@@ -80,7 +69,6 @@ export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpI
       }
     }
 
-    setDigits(newDigits);
     const newValue = newDigits.join("");
     onChange(newValue);
 

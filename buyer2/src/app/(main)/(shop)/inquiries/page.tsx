@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, Suspense } from 'react';
 
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
@@ -85,21 +85,34 @@ function toInquiry(raw: Record<string, unknown>): InquiryItem {
   };
 }
 
-export default function InquiriesPage() {
+function InquiriesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const params = searchParams ?? new URLSearchParams();
+  const params = useMemo(() => searchParams ?? new URLSearchParams(), [searchParams]);
   const { actorIds, currentUser } = useAuthContext();
 
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
   const [activeId, setActiveId] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'in_progress' | 'resolved' | 'closed'>('all');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [replyMessage, setReplyMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const targetInquiryId = useMemo(
+    () => String(params.get('id') || params.get('inquiryId') || '').trim(),
+    [params],
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const [sellerId, setSellerId] = useState(String(params.get('sellerId') || '').trim());
   const [targetType, setTargetType] = useState(
@@ -129,7 +142,7 @@ export default function InquiriesPage() {
         page: 1,
         limit: 100,
         status: statusFilter === 'all' ? undefined : statusFilter,
-        search: search || undefined,
+        search: debouncedSearch || undefined,
       });
 
       const payload = response?.data;
@@ -139,7 +152,6 @@ export default function InquiriesPage() {
 
       setInquiries(rows);
 
-      const targetInquiryId = String(params.get('id') || params.get('inquiryId') || '').trim();
       if (rows.length > 0) {
         if (targetInquiryId && rows.some((r: InquiryItem) => r.id === targetInquiryId)) {
           setActiveId(targetInquiryId);
@@ -152,7 +164,7 @@ export default function InquiriesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, search, params]);
+  }, [statusFilter, debouncedSearch, targetInquiryId]);
 
   useEffect(() => {
     void loadInquiries();
@@ -715,3 +727,35 @@ export default function InquiriesPage() {
     </RequireAuth>
   );
 }
+
+export default function InquiriesPage() {
+  return (
+    <Suspense
+      fallback={
+        <AccountPageShell
+          title="Customer Inquiries & Support"
+          subtitle="Manage direct queries, product tickets, and communication with verified sellers."
+        >
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-5 space-y-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                  <SkeletonBlock rounded="md" className="h-4 w-3/4" />
+                  <SkeletonBlock rounded="md" className="h-3 w-1/2" />
+                </div>
+              ))}
+            </div>
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+              <SkeletonBlock rounded="md" className="h-6 w-1/3" />
+              <SkeletonBlock rounded="md" className="h-4 w-full" />
+              <SkeletonBlock rounded="md" className="h-4 w-5/6" />
+            </div>
+          </div>
+        </AccountPageShell>
+      }
+    >
+      <InquiriesPageContent />
+    </Suspense>
+  );
+}
+

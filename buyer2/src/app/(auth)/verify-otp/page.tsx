@@ -228,7 +228,7 @@ function VerifyOtpPageContent() {
 
       <div className="mt-6 text-center text-sm border-t border-slate-200 pt-4">
         <p className="text-slate-600">
-          Didn't receive the code?{" "}
+          Didn&apos;t receive the code?{" "}
           {timer > 0 ? (
             <CountdownTimer
               initialSeconds={timer}

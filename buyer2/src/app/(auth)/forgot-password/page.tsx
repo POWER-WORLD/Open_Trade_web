@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
       <div className="rounded-2xl bg-dark-secondary p-4 text-white sm:p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">Forgot Password</p>
         <h1 className="mt-2 text-2xl font-bold font-sans">Reset Your Password</h1>
-        <p className="mt-1 text-sm text-slate-200">Enter your email and we'll send you a 6-digit OTP code to verify your identity.</p>
+        <p className="mt-1 text-sm text-slate-200">Enter your email and we&apos;ll send you a 6-digit OTP code to verify your identity.</p>
       </div>
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
@@ -58,7 +58,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const [servicesAvailableOnly, setServicesAvailableOnly] = useState(false);
   const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
   const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
-  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selectedProductId, selectedServiceId, setShopDetailView, setProviderDetailView, setProductDetailView, setServiceDetailView, resetViewMode } = useMarketplaceCategory();
+  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selectedProductId, selectedServiceId } = useMarketplaceCategory();
   const router = useRouter();
   const pathname = usePathname() ?? "";
 
@@ -79,51 +79,11 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const isServiceListRoute = pathname === "/" || pathname === "/services";
   const isProviderListRoute = pathname === "/" || pathname === "/providers";
 
-  useEffect(() => {
-    if (isStandaloneProductRoute && selectedProduct) {
-      setProductDetailView(selectedProduct);
-      return;
-    }
-
-    if (isStandaloneServiceRoute && selectedService) {
-      setServiceDetailView(selectedService);
-      return;
-    }
-
-    if (isShopProductRoute && selectedShop && routeProductId && productsData?.length) {
-      const targetShopId = selectedShop.shop_id || selectedShop.id || (selectedShop as any).shopId;
-      const scopedProduct = productsData.find((product) => {
-        const matchesId = (product.product_id === routeProductId || product.id === routeProductId || product.product_slug === routeProductId || product.slug === routeProductId);
-        const pShopId = product.shop_id || product.shopId;
-        const matchesShop = Boolean(targetShopId && pShopId && String(pShopId).toLowerCase() === String(targetShopId).toLowerCase());
-        const matchesSeller = Boolean(selectedShop.seller_id && product.seller_id && String(product.seller_id).toLowerCase() === String(selectedShop.seller_id).toLowerCase());
-        return matchesId && (matchesShop || matchesSeller);
-      });
-
-      if (scopedProduct) {
-        setProductDetailView(scopedProduct);
-        return;
-      }
-    }
-
-    if (isShopDetailRoute && selectedShop) {
-      setShopDetailView(selectedShop);
-      return;
-    }
-
-    if (isProviderDetailRoute && selectedProvider) {
-      setProviderDetailView(selectedProvider);
-      return;
-    }
-
-    resetViewMode();
-  }, [isProviderDetailRoute, isShopDetailRoute, isShopProductRoute, isStandaloneProductRoute, isStandaloneServiceRoute, productsData, resetViewMode, routeProductId, selectedProduct, selectedProvider, selectedService, selectedShop, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView]);
-
   const detailMode: MarketplaceViewMode = isShopProductRoute || isStandaloneProductRoute ? "productDetail" : isStandaloneServiceRoute ? "serviceDetail" : isShopDetailRoute ? "shopDetail" : isProviderDetailRoute ? "providerDetail" : viewMode;
   const resolvedShop = selectedShop ?? (selectedEntity?.type === "shop" ? selectedEntity.data : undefined);
   const resolvedProvider = selectedProvider ?? (selectedEntity?.type === "provider" ? selectedEntity.data : undefined);
   const resolvedService = selectedService ?? (selectedEntity?.type === "service" ? selectedEntity.data : undefined) ?? (servicesData ?? []).find((service) => service.id === selectedServiceId || service.slug === routeStandaloneServiceId);
-  const targetResolvedShopId = selectedShop ? (selectedShop.shop_id || selectedShop.id || (selectedShop as any).shopId) : null;
+  const targetResolvedShopId = selectedShop ? (selectedShop.shop_id || selectedShop.id || (selectedShop as { shopId?: string }).shopId) : null;
   const routeScopedProduct = isShopProductRoute && selectedShop && routeProductId
     ? (productsData ?? []).find((product) => {
         const matchesId = (product.product_id === routeProductId || product.id === routeProductId || product.product_slug === routeProductId || product.slug === routeProductId);
@@ -199,7 +159,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
       return;
     }
 
-    resetViewMode();
+    router.push("/");
   };
 
   if (shouldRenderShopListLayout) {
@@ -250,7 +210,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 tags={shop.tags}
                 isVerified={shop.isVerified}
                 verificationLevel={shop.verificationLevel}
-                onVisitShop={() => setShopDetailView(shop)}
+                onVisitShop={() => router.push(getShopDetailHref(shop.shop_slug || shop.shop_id))}
               />
             )}
           />

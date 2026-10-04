@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { getToken, getUser } from '@/services/auth';
 
@@ -32,22 +32,29 @@ function readActorIds(user: Record<string, unknown> | null): string[] {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<Record<string, unknown> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState<string | null>(() => (typeof window !== 'undefined' ? getToken() : null));
+  const [currentUser, setCurrentUser] = useState<Record<string, unknown> | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const nextUser = getUser();
+    return nextUser && typeof nextUser === 'object' ? (nextUser as Record<string, unknown>) : null;
+  });
+  const [loading, setLoading] = useState(false);
 
-  const refreshAuth = () => {
-    setToken(getToken());
-    const user = getUser();
-    setCurrentUser(user && typeof user === 'object' ? (user as Record<string, unknown>) : null);
+  const refreshAuth = useCallback(() => {
+    const nextToken = getToken();
+    const nextUser = getUser();
+    const formattedUser = nextUser && typeof nextUser === 'object' ? (nextUser as Record<string, unknown>) : null;
+
+    setToken((prev) => (prev === nextToken ? prev : nextToken));
+    setCurrentUser((prev) => {
+      if (!prev && !formattedUser) return null;
+      if (prev && formattedUser && JSON.stringify(prev) === JSON.stringify(formattedUser)) return prev;
+      return formattedUser;
+    });
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
-    const animationFrame = window.requestAnimationFrame(() => {
-      refreshAuth();
-    });
-
     const handleStorage = (event: StorageEvent) => {
       if (!event.key || event.key.startsWith('buyer_auth_')) {
         refreshAuth();
@@ -62,21 +69,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('buyer:auth-changed', handleAuthChanged as EventListener);
 
     return () => {
-      window.cancelAnimationFrame(animationFrame);
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('buyer:auth-changed', handleAuthChanged as EventListener);
     };
-  }, []);
+  }, [refreshAuth]);
+
+  const actorIds = useMemo(() => readActorIds(currentUser), [currentUser]);
 
   const value = useMemo<AuthValue>(
     () => ({
       token,
       currentUser,
       loading,
-      actorIds: readActorIds(currentUser),
+      actorIds,
       refreshAuth,
     }),
-    [token, currentUser, loading],
+    [token, currentUser, loading, actorIds, refreshAuth],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

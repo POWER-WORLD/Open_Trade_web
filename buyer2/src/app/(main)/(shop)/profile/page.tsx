@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
-import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
+import { SkeletonBlock, UserProfileSkeleton } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import type { BuyerActivitySummary, BuyerProfile } from "@/types/account";
 
@@ -19,7 +19,7 @@ const EMPTY_ACTIVITY: BuyerActivitySummary = {
   total_addresses: 0,
 };
 
-export default function ProfilePage() {
+function ProfilePageContent() {
   const searchParams = useSearchParams();
   const [profile, setProfile] = useState<BuyerProfile | null>(null);
   const [activity, setActivity] = useState<BuyerActivitySummary>(EMPTY_ACTIVITY);
@@ -576,3 +576,21 @@ function calculateScore(completed: number, total: number): number {
 
   return Math.round((completed / total) * 100);
 }
+
+export default function ProfilePage() {
+  return (
+    <Suspense
+      fallback={
+        <AccountPageShell
+          title="My Profile"
+          subtitle="Manage your personal information, contact credentials, preferences, and account settings."
+        >
+          <UserProfileSkeleton />
+        </AccountPageShell>
+      }
+    >
+      <ProfilePageContent />
+    </Suspense>
+  );
+}
+

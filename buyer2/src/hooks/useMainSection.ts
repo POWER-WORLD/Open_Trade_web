@@ -88,7 +88,10 @@ export function useMainSection<T>({
   getRating,
   getAvailability,
 }: UseMainSectionOptions<T>) {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("q") ?? "";
+  });
   const [sortBy, setSortBy] = useState(sortOptions[0]?.value ?? "relevance");
   const [activeCategory, setActiveCategory] = useState("all");
   const [minRating, setMinRating] = useState(0);
@@ -111,6 +114,14 @@ export function useMainSection<T>({
     return () => {
       window.removeEventListener("resize", syncViewport);
     };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const urlQuery = new URLSearchParams(window.location.search).get("q");
+    if (urlQuery !== null && urlQuery !== searchQuery) {
+      setSearchQuery(urlQuery);
+    }
   }, []);
 
   const resolvedSearchText = useCallback(

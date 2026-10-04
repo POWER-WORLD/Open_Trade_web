@@ -21,8 +21,8 @@ export default function AddressesPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadAddresses = useCallback(async () => {
-    setIsLoading(true);
+  const loadAddresses = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
     setError("");
 
     try {
@@ -32,7 +32,7 @@ export default function AddressesPage() {
       const message = requestError instanceof Error ? requestError.message : "Unable to load addresses.";
       setError(message);
     } finally {
-      setIsLoading(false);
+      if (showLoading) setIsLoading(false);
     }
   }, []);
 
@@ -48,7 +48,7 @@ export default function AddressesPage() {
     try {
       await buyerApi.addAddress(input);
       setSuccess("Address added successfully.");
-      await loadAddresses();
+      await loadAddresses(false);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to add address.";
       setError(message);
@@ -66,7 +66,7 @@ export default function AddressesPage() {
     try {
       await buyerApi.updateAddress(addressId, input);
       setSuccess("Address updated successfully.");
-      await loadAddresses();
+      await loadAddresses(false);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to update address.";
       setError(message);
@@ -84,7 +84,7 @@ export default function AddressesPage() {
     try {
       await buyerApi.deleteAddress(addressId);
       setSuccess("Address deleted successfully.");
-      await loadAddresses();
+      await loadAddresses(false);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to delete address.";
       setError(message);
@@ -102,7 +102,7 @@ export default function AddressesPage() {
     try {
       await buyerApi.setDefaultAddress(addressId);
       setSuccess("Default address updated.");
-      await loadAddresses();
+      await loadAddresses(false);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to set default address.";
       setError(message);

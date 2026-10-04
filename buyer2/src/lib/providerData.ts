@@ -10,6 +10,7 @@ const PROVIDER_TAGS = ["marketplace", "providers"];
 export async function getAllProviders(): Promise<ServiceProviderData[]> {
   return fetchMarketplaceCollection<ServiceProviderData>("/providers", "providers", {
     tags: PROVIDER_TAGS,
+    revalidate: 60,
   });
 }
 

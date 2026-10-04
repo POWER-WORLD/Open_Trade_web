@@ -56,7 +56,7 @@ export default function MyReviewsPage() {
 
   useEffect(() => {
     loadReviews(1, entityFilter);
-  }, [entityFilter]);
+  }, [entityFilter, loadReviews]);
 
   const handleEdit = (review: ReviewData) => {
     setEditingReview(review);

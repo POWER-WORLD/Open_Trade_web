@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, FormEvent, useEffect } from "react";
-import Link from "next/link";
+import { useState, FormEvent, useMemo } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 
 interface CmsPage {
@@ -123,10 +122,10 @@ export function CareersLayout({ page }: { page: CmsPage }) {
 
     setTimeout(() => {
       const storageKey = "shophub_job_applications";
-      let existing: any[] = [];
+      let existing: unknown[] = [];
       try {
         existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      } catch (err) {
+      } catch {
         existing = [];
       }
       existing.push({ jobId: activeJob?.id, jobTitle: activeJob?.title, name, email, resume, date: new Date().toISOString() });
@@ -297,7 +296,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
         <ResponseAlert
           message={toast.message}
           variant={toast.variant}
-          key={Date.now()}
+          key={toast.message}
         />
       )}
     </div>
@@ -317,7 +316,7 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!name || !email || !subject || !message) {
-      setToast({ message: "All fields are required.", variant: "error", key: Date.now() });
+      setToast({ message: "All fields are required.", variant: "error", key: 1 });
       return;
     }
     setLoading(true);
@@ -325,10 +324,10 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
 
     setTimeout(() => {
       const storageKey = "shophub_support_tickets";
-      let existing: any[] = [];
+      let existing: unknown[] = [];
       try {
         existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      } catch (err) {
+      } catch {
         existing = [];
       }
       existing.push({ name, email, category, subject, message, date: new Date().toISOString() });
@@ -485,41 +484,37 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
   );
 }
 
+const COUNTRY_RATES: Record<string, number> = {
+  "United States": 5.0,
+  "United Kingdom": 7.5,
+  "Canada": 6.0,
+  "Australia": 9.0,
+  "Germany": 8.0,
+  "Japan": 10.0,
+};
+
+const SPEED_MULTIPLIER: Record<string, { multiplier: number; days: string }> = {
+  "Economy": { multiplier: 0.8, days: "5-7 Days" },
+  "Standard": { multiplier: 1.0, days: "3-5 Days" },
+  "Express": { multiplier: 1.8, days: "1-2 Days" },
+};
+
 // ─── 4. SHIPPING ESTIMATOR LAYOUT ───
 export function ShippingLayout({ page }: { page: CmsPage }) {
   const [country, setCountry] = useState("United States");
   const [weight, setWeight] = useState("1.0");
   const [speed, setSpeed] = useState("Standard");
-  const [calculated, setCalculated] = useState<number | null>(null);
-  const [estDays, setEstDays] = useState("3-5 Days");
 
-  const countryRates: Record<string, number> = {
-    "United States": 5.0,
-    "United Kingdom": 7.5,
-    "Canada": 6.0,
-    "Australia": 9.0,
-    "Germany": 8.0,
-    "Japan": 10.0,
-  };
-
-  const speedMultiplier: Record<string, { multiplier: number; days: string }> = {
-    "Economy": { multiplier: 0.8, days: "5-7 Days" },
-    "Standard": { multiplier: 1.0, days: "3-5 Days" },
-    "Express": { multiplier: 1.8, days: "1-2 Days" },
-  };
-
-  const handleEstimate = () => {
+  const { calculated, estDays } = useMemo(() => {
     const w = parseFloat(weight);
-    if (isNaN(w) || w <= 0) return;
-    const base = countryRates[country] || 5.0;
-    const { multiplier, days } = speedMultiplier[speed];
+    if (isNaN(w) || w <= 0) return { calculated: null, estDays: "3-5 Days" };
+    const base = COUNTRY_RATES[country] || 5.0;
+    const { multiplier, days } = SPEED_MULTIPLIER[speed] || { multiplier: 1.0, days: "3-5 Days" };
     const cost = base + (w * 2.5) * multiplier;
-    setCalculated(parseFloat(cost.toFixed(2)));
-    setEstDays(days);
-  };
-
-  useEffect(() => {
-    handleEstimate();
+    return {
+      calculated: parseFloat(cost.toFixed(2)),
+      estDays: days,
+    };
   }, [country, weight, speed]);
 
   return (
@@ -537,7 +532,7 @@ export function ShippingLayout({ page }: { page: CmsPage }) {
               onChange={(e) => setCountry(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all cursor-pointer"
             >
-              {Object.keys(countryRates).map((c) => (
+              {Object.keys(COUNTRY_RATES).map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
@@ -558,7 +553,7 @@ export function ShippingLayout({ page }: { page: CmsPage }) {
           <div className="space-y-1">
             <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Shipping Mode</label>
             <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 w-full">
-              {Object.keys(speedMultiplier).map((s) => (
+              {Object.keys(SPEED_MULTIPLIER).map((s) => (
                 <button
                   key={s}
                   type="button"

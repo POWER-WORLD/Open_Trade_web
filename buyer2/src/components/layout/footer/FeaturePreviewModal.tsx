@@ -129,15 +129,15 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [toast, setToast] = useState<{ message: string; variant: "success" | "error" | "info" } | null>(null);
+  const [prevFeatureKey, setPrevFeatureKey] = useState(featureKey);
 
   // Reset states when modal is opened for a new feature
-  useEffect(() => {
-    if (featureKey) {
-      setEmail("");
-      setStatus("idle");
-      setToast(null);
-    }
-  }, [featureKey]);
+  if (featureKey !== prevFeatureKey) {
+    setPrevFeatureKey(featureKey);
+    setEmail("");
+    setStatus("idle");
+    setToast(null);
+  }
 
   // Handle ESC key to close modal
   useEffect(() => {
@@ -258,7 +258,7 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
                   <i className="fa-solid fa-check text-sm" />
                 </div>
                 <span className="text-sm font-medium text-emerald-300">Successfully Subscribed!</span>
-                <p className="mt-1 text-xs text-gray-400">We'll alert you as soon as this goes live.</p>
+                <p className="mt-1 text-xs text-gray-400">We&apos;ll alert you as soon as this goes live.</p>
               </div>
             ) : (
               <form onSubmit={handleSubscribe} className="flex flex-col gap-2.5 sm:flex-row sm:gap-2">
@@ -296,7 +296,7 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
         <ResponseAlert
           message={toast.message}
           variant={toast.variant}
-          key={Date.now()} // Force remount to show toast again if repeated
+          key={toast.message}
         />
       )}
     </div>
