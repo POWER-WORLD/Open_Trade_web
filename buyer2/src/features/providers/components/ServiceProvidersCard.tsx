@@ -79,16 +79,12 @@ export function ServiceProvidersCard({
   href,
   actionLabel = "View Provider",
   provider_id,
-  seller_id: _seller_id,
   provider_name,
-  provider_email: _provider_email,
-  provider_phone_number: _provider_phone_number,
   provider_logo_url,
   provider_banner_url,
   provider_description,
   provider_experience,
   provider_rating,
-  provider_status: _provider_status,
 }: ServiceProvidersCardProps) {
   const resolvedProviderId = provider_id || providerId || "";
   const resolvedSlug = slug || resolvedProviderId;

@@ -17,7 +17,7 @@ const fallbackAvatar = "https://images.unsplash.com/photo-1472099645785-5658abf4
 export function IndividualServiceProviderSidebar({ provider }: IndividualServiceProviderSidebarProps) {
   const [showPolicies, setShowPolicies] = useState(false);
   const logoImage = provider.provider_logo_url || fallbackLogo;
-  const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar || "";
+  const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar || fallbackAvatar;
 
   const socialLinks = [
     { key: "website", icon: "fa-chrome", href: provider.social?.website, label: "Website" },
@@ -119,7 +119,11 @@ export function IndividualServiceProviderSidebar({ provider }: IndividualService
           </div>
           <div className="text-xs text-slate-600">
             <p className="font-medium text-slate-800 text-[11px]">{provider.provider_name}</p>
-            <p>{provider.provider_experience ?? provider.provider?.experienceYears ?? "N/A"}+ years of service delivery experience</p>
+            <p>
+              {Number(provider.provider_experience || provider.provider?.experienceYears || 0) > 0
+                ? `${provider.provider_experience || provider.provider?.experienceYears}+ years of service delivery experience`
+                : "Verified professional service partner"}
+            </p>
           </div>
         </div>
       </section>

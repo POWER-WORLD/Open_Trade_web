@@ -3,9 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
@@ -19,7 +20,6 @@ type IndividualShopProviderBannerProps = {
 };
 
 const fallbackBanner = "https://images.unsplash.com/photo-1517048676732-d65bc937f952?w=1600&q=80";
-const formatNumber = (value: number | undefined) => (typeof value === "number" ? value.toLocaleString() : "N/A");
 
 type ProviderExtras = ServiceProviderData & {
   provider?: { avatar?: string; name?: string; role?: string; userId?: string; user_id?: string };
@@ -55,6 +55,10 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const pathname = usePathname();
   const [actionFeedback, setActionFeedback] = useState("");
   const [actionFeedbackVariant, setActionFeedbackVariant] = useState<"success" | "error">("success");
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [isFollowBusy, setIsFollowBusy] = useState(false);
+  const [isShareBusy, setIsShareBusy] = useState(false);
+
   const inferredIsShop = isShopEntity(entity);
   const isShop = viewMode ? viewMode === "shopDetail" : inferredIsShop;
   const providerEntity = entity as ProviderExtras;
@@ -70,7 +74,6 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const galleryImages = resolveImageList(isShop ? shopEntity.media?.gallery : providerEntity.media?.gallery).slice(0, 8);
   const rating = Number(isShop ? shopEntity.rating : (providerEntity.provider_rating ?? 0));
   const reviewsCount = Number(isShop ? shopEntity.reviewsCount : (providerEntity.reviewsCount ?? 0));
-  const socialCount = Number(isShop ? shopEntity.followersCount : (providerEntity.bookingCount ?? 0));
   const categories = isShop ? shopEntity.categories : providerEntity.categories;
   const tags = isShop ? shopEntity.tags?.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name);
   const rawSellerName = isShop ? shopEntity.seller_full_name : providerEntity.provider_name;
@@ -90,20 +93,6 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     ? shopEntity.verificationLevel
     : providerEntity.verificationLevel || "Verified";
 
-  const primaryStats = isShop
-    ? [
-        { label: "Products", value: formatNumber(shopEntity.stats.productsCount), icon: "fa-box-open" },
-        { label: "Total Sales", value: shopEntity.stats.totalSales, icon: "fa-chart-line" },
-        { label: "Years", value: `${shopEntity.stats.yearsInBusiness}+`, icon: "fa-calendar-check" },
-        { label: "Followers", value: formatNumber(shopEntity.followersCount), icon: "fa-users" },
-      ]
-    : [
-        { label: "Services", value: formatNumber(providerEntity.stats?.servicesCount), icon: "fa-list-check" },
-        { label: "Jobs Done", value: formatNumber(providerEntity.stats?.jobsCompleted), icon: "fa-briefcase" },
-        { label: "Experience", value: `${providerEntity.stats?.yearsOfExperience ?? "N/A"}${providerEntity.stats?.yearsOfExperience ? "+ yrs" : ""}`, icon: "fa-award" },
-        { label: "Bookings", value: formatNumber(providerEntity.bookingCount), icon: "fa-calendar-days" },
-      ];
-
   const locationLabel = isShop
     ? [shopEntity.contact.city, shopEntity.contact.country].filter(Boolean).join(", ")
     : [providerEntity.contact?.city, providerEntity.contact?.country].filter(Boolean).join(", ") || (providerEntity.serviceAreas ?? []).slice(0, 2).join(", ");
@@ -118,29 +107,118 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     ? `${shopEntity.delivery.estimatedDeliveryDays} day delivery window`
     : providerEntity.availability?.workingHours || (providerEntity.availability?.emergencyAvailable ? "Emergency support available" : "Scheduled appointments");
   const ownerInitials = getInitials(ownerName);
-  const sellerUserId = isShop
-    ? shopEntity.seller.userId || shopEntity.seller.user_id || shopEntity.sellerUserId || ""
-    : providerEntity.provider?.userId || providerEntity.provider?.user_id || providerEntity.sellerUserId || "";
-  const ensureAuthenticated = () => {
+
+  const rawSellerUserId = isShop
+    ? (shopEntity.seller?.userId || shopEntity.seller?.user_id || shopEntity.sellerUserId || shopEntity.seller_id || shopEntity.sellerId || shopEntity.shop_id || "")
+    : (providerEntity.provider?.userId || providerEntity.provider?.user_id || providerEntity.sellerUserId || providerEntity.seller_id || providerEntity.sellerId || providerEntity.provider_id || "");
+
+  const resolvedTargetId = isShop
+    ? (shopEntity.shop_id || shopEntity.id || shopEntity.slug || shopEntity.shop_slug || entity.id)
+    : (providerEntity.provider_id || providerEntity.id || providerEntity.slug || entity.id);
+
+  // Check initial follow status for authenticated buyer
+  useEffect(() => {
+    let isSubscribed = true;
+    if (!isAuthenticated()) {
+      setIsFollowing(false);
+      return;
+    }
+
+    const checkFollowStatus = async () => {
+      try {
+        const response = await buyerApi.getWatchlist();
+        const items = Array.isArray(response?.items)
+          ? response.items
+          : Array.isArray(response?.data?.items)
+            ? response.data.items
+            : Array.isArray(response?.data)
+              ? response.data
+              : [];
+
+        const targetEntityId = String(resolvedTargetId || "").toLowerCase();
+        const targetSlug = String(isShop ? (shopEntity.slug || shopEntity.shop_slug) : (providerEntity.slug || "")).toLowerCase();
+
+        const match = items.some((item: { item_id?: string; id?: string }) => {
+          const itemId = String(item.item_id || item.id || "").toLowerCase();
+          return (targetEntityId && itemId === targetEntityId) || (targetSlug && itemId === targetSlug);
+        });
+
+        if (isSubscribed) {
+          setIsFollowing(match);
+        }
+      } catch {
+        // Silently handle
+      }
+    };
+
+    void checkFollowStatus();
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [resolvedTargetId, isShop, shopEntity.slug, shopEntity.shop_slug, providerEntity.slug]);
+
+  const ensureAuthenticated = (actionName = "continue") => {
     if (isAuthenticated()) {
       return true;
     }
 
-    const redirectPath = pathname || backHref || "/shops";
-    setAuthNotice("Please login to continue");
+    const redirectPath = pathname || backHref || (isShop ? "/shops" : "/providers");
+    setAuthNotice(`Please login to ${actionName}.`);
     setRedirectAfterLogin(redirectPath);
     router.push(`/login?redirectAfterLogin=${encodeURIComponent(redirectPath)}`);
     return false;
   };
 
-  const handleContactAction = () => {
+  const handleFollowAction = async () => {
     setActionFeedback("");
 
-    if (!ensureAuthenticated()) {
+    if (!ensureAuthenticated(isShop ? "follow this shop" : "follow this provider")) {
       return;
     }
 
-    const receiverId = sellerUserId.trim().toUpperCase();
+    if (!resolvedTargetId) {
+      setActionFeedbackVariant("error");
+      setActionFeedback("Unable to determine profile identifier.");
+      return;
+    }
+
+    setIsFollowBusy(true);
+
+    try {
+      if (isFollowing) {
+        await buyerApi.removeWatchlistItem(resolvedTargetId);
+        setIsFollowing(false);
+        setActionFeedbackVariant("success");
+        setActionFeedback(`You have unfollowed ${name}.`);
+      } else {
+        await buyerApi.addWatchlistItem({
+          item_type: isShop ? "shop" : "provider",
+          item_id: resolvedTargetId,
+          order_item_name: name,
+          order_item_thumbnail: logoImage || bannerImage || undefined,
+        });
+        setIsFollowing(true);
+        setActionFeedbackVariant("success");
+        setActionFeedback(`You are now following ${name}!`);
+      }
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : "Unable to update follow status.";
+      setActionFeedbackVariant("error");
+      setActionFeedback(message);
+    } finally {
+      setIsFollowBusy(false);
+    }
+  };
+
+  const handleContactAction = () => {
+    setActionFeedback("");
+
+    if (!ensureAuthenticated(isShop ? "contact this seller" : "contact this provider")) {
+      return;
+    }
+
+    const receiverId = (rawSellerUserId || entity.id || "").trim().toUpperCase();
 
     if (!receiverId) {
       setActionFeedbackVariant("error");
@@ -148,17 +226,82 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
       return;
     }
 
+    const contextId = entity.id || (isShop ? shopEntity.shop_id : providerEntity.provider_id) || "";
+    const contextUrl = isShop
+      ? `/shop/${shopEntity.slug || shopEntity.shop_slug || entity.id || ""}`
+      : `/providers/${providerEntity.slug || entity.id || ""}`;
+
     const params = new URLSearchParams({
       receiverId,
+      receiver_id: receiverId,
       contextType: isShop ? "shop" : "provider",
-      contextId: entity.id,
+      context_type: isShop ? "shop" : "provider",
+      contextId,
+      context_id: contextId,
       contextTitle: name || "",
+      context_title: name || "",
       contextSubtitle: tagline || description || "",
       contextImage: logoImage || bannerImage || "",
-      contextUrl: isShop ? `/shop/${shopEntity.slug || ""}` : `/providers/${providerEntity.slug || ""}`,
+      contextUrl,
     });
 
     router.push(`/messages?${params.toString()}`);
+  };
+
+  const handleShareAction = async () => {
+    setActionFeedback("");
+
+    if (!ensureAuthenticated("share this profile")) {
+      return;
+    }
+
+    setIsShareBusy(true);
+
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    const shareTitle = name || (isShop ? "Shop Profile" : "Service Provider Profile");
+    const shareText = tagline || `Check out ${shareTitle} on Open Trade`;
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        setActionFeedbackVariant("success");
+        setActionFeedback("Profile shared successfully!");
+        setIsShareBusy(false);
+        return;
+      } catch (err: unknown) {
+        if (err && typeof err === "object" && "name" in err && (err as { name: string }).name === "AbortError") {
+          setIsShareBusy(false);
+          return;
+        }
+      }
+    }
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else if (typeof document !== "undefined") {
+        const textArea = document.createElement("textarea");
+        textArea.value = shareUrl;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+      }
+      setActionFeedbackVariant("success");
+      setActionFeedback("Profile link copied to clipboard!");
+    } catch {
+      setActionFeedbackVariant("error");
+      setActionFeedback("Failed to copy link to clipboard.");
+    } finally {
+      setIsShareBusy(false);
+    }
   };
 
   return (
@@ -213,11 +356,6 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                       <i className="fa-solid fa-star text-yellow-300" />
                       {rating.toFixed(1)} ({reviewsCount})
                     </span>
-
-                    <span className="inline-flex items-center gap-1 rounded-full border border-white/35 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white">
-                      <i className="fa-solid fa-users" />
-                      {isShop ? "Followers" : "Bookings"}: {socialCount.toLocaleString()}
-                    </span>
                   </div>
 
                   <p className="mt-2.5 max-w-3xl text-sm text-slate-100 sm:text-base lg:text-base">{tagline}</p>
@@ -256,53 +394,80 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
               </div>
             </div>
 
-            <div className="rounded-3xl border border-white/20 bg-slate-900/20 p-3.5 shadow-2xl backdrop-blur-md sm:p-4 lg:p-5">
-              <div className="grid grid-cols-2 gap-2 text-sm sm:gap-2.5">
-                {primaryStats.map((item) => (
-                  <div key={item.label} className="rounded-xl border border-white/15 bg-white/8 p-3">
-                    <div className="flex items-center gap-2 text-slate-300">
-                      <i className={`fa-solid ${item.icon} text-[11px]`} />
-                      <span className="text-[11px] uppercase tracking-wide">{item.label}</span>
-                    </div>
-                    <div className="mt-1 text-base font-semibold text-white sm:text-lg">{item.value}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 rounded-xl border border-white/12 bg-black/15 p-3 space-y-2 text-xs text-slate-200 sm:p-3.5">
-                <div className="flex items-start gap-2">
-                  <i className="fa-solid fa-location-dot w-4 text-center text-slate-300" />
-                  <span>{locationLabel || "Location available on profile"}</span>
+            <div className="flex flex-col justify-between rounded-3xl border border-white/20 bg-slate-900/30 p-4 shadow-2xl backdrop-blur-md sm:p-5">
+              <div className="rounded-2xl border border-white/15 bg-black/20 p-4 space-y-3 text-xs text-slate-200 sm:p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  {isShop ? "Store Information" : "Service Provider Details"}
                 </div>
-                <div className="flex items-start gap-2">
-                  <i className="fa-solid fa-clock w-4 text-center text-slate-300" />
-                  <span>{responseLabel}</span>
+                <div className="flex items-start gap-2.5">
+                  <i className="fa-solid fa-location-dot mt-0.5 w-4 text-center text-primary" />
+                  <span className="font-medium text-slate-100">{locationLabel || "Location available on profile"}</span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <i className="fa-solid fa-calendar-check w-4 text-center text-slate-300" />
-                  <span>{availabilityLabel}</span>
+                <div className="flex items-start gap-2.5">
+                  <i className="fa-solid fa-clock mt-0.5 w-4 text-center text-primary" />
+                  <span className="text-slate-200">{responseLabel}</span>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <i className="fa-solid fa-calendar-check mt-0.5 w-4 text-center text-primary" />
+                  <span className="text-slate-200">{availabilityLabel}</span>
                 </div>
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button type="button" className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-slate-900 transition-all duration-200 hover:bg-primary-dark">
-                  {isShop ? "Follow shop" : "Follow provider"}
+                <button
+                  type="button"
+                  onClick={handleFollowAction}
+                  disabled={isFollowBusy}
+                  title={isFollowing ? "Click to unfollow" : (isShop ? "Follow shop" : "Follow provider")}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-75 disabled:cursor-wait ${
+                    isFollowing
+                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                      : "bg-primary text-slate-900 hover:bg-primary-dark"
+                  }`}
+                >
+                  {isFollowBusy ? (
+                    <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                  ) : isFollowing ? (
+                    <i className="fa-solid fa-check text-xs" />
+                  ) : (
+                    <i className="fa-solid fa-heart text-xs" />
+                  )}
+                  {isFollowBusy
+                    ? (isFollowing ? "Unfollowing..." : "Following...")
+                    : isFollowing
+                      ? "Following"
+                      : (isShop ? "Follow shop" : "Follow provider")}
                 </button>
 
                 <button
                   type="button"
                   onClick={handleContactAction}
-                  className="rounded-xl border border-white/40 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20 shadow-md backdrop-blur-sm"
                 >
+                  <i className="fa-solid fa-comment-dots text-xs" />
                   {isShop ? "Contact Seller" : "Contact Provider"}
                 </button>
 
-                <button type="button" className="rounded-xl border border-white/40 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20 sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={handleShareAction}
+                  disabled={isShareBusy}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20 sm:col-span-2 shadow-sm backdrop-blur-sm disabled:opacity-75"
+                >
+                  {isShareBusy ? (
+                    <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                  ) : (
+                    <i className="fa-solid fa-share-nodes text-xs" />
+                  )}
                   Share
                 </button>
               </div>
 
-              <ResponseAlert message={actionFeedback} variant={actionFeedbackVariant} />
+              {actionFeedback && (
+                <div className="mt-3">
+                  <ResponseAlert message={actionFeedback} variant={actionFeedbackVariant} />
+                </div>
+              )}
             </div>
 
             <div className="hidden w-full max-w-[200px] lg:block lg:justify-self-end">

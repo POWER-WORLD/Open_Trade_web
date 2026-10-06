@@ -57,7 +57,6 @@ export function ShopCard({
   name = "",
   description = "",
   tagline,
-  status: _status,
   rating,
   reviewsCount,
   productsCount,
@@ -68,13 +67,11 @@ export function ShopCard({
   href,
   actionLabel = "Visit Shop",
   shop_id,
-  seller_id: _seller_id,
   shop_name,
   shop_slug,
   shop_logo_url,
   shop_banner_url,
   shop_description,
-  shop_status: _shop_status,
 }: ShopCardProps) {
   const resolvedShopId = shop_id || shopId || "";
   const resolvedSlug = shop_slug || slug || resolvedShopId;

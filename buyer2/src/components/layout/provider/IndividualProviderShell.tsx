@@ -89,7 +89,7 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
                 </div>
               )}
               <p className="text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">{(provider.provider_rating ?? provider.rating ?? 0).toFixed(1)}</span> rating · {provider.stats?.servicesCount ?? providerScopedServices.length} services · {provider.provider_experience ?? provider.stats?.yearsOfExperience ?? "N/A"} yrs experience
+                <span className="font-semibold text-slate-800">{(provider.provider_rating ?? provider.rating ?? 0).toFixed(1)}</span> rating · {provider.stats?.servicesCount ?? providerScopedServices.length} services{Number(provider.provider_experience || provider.stats?.yearsOfExperience || 0) > 0 ? ` · ${provider.provider_experience || provider.stats?.yearsOfExperience} yrs experience` : ""}
               </p>
             </div>
           }

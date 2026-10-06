@@ -1034,12 +1034,13 @@ function buildMarketplaceShop(
     'Store Owner'
   );
 
-  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year, 2021));
+  const rawEstablishedYear = shopDoc.established_year || shopDoc.establishedYear || shopDoc.business?.established;
+  const establishedYearValue = rawEstablishedYear ? Math.trunc(asNumber(rawEstablishedYear, 0)) : 0;
   const establishedYear =
     establishedYearValue >= 1900 && establishedYearValue <= now.getUTCFullYear()
       ? establishedYearValue
-      : 2021;
-  const yearsInBusiness = Math.max(1, now.getUTCFullYear() - establishedYear + 1);
+      : 0;
+  const yearsInBusiness = establishedYear > 0 ? Math.max(1, now.getUTCFullYear() - establishedYear + 1) : 0;
   const createdAt = toIsoDate(shopDoc.shop_created_at || shopDoc.createdAt, now);
   const updatedAt = toIsoDate(shopDoc.shop_updated_at || shopDoc.updatedAt, now);
 
@@ -1060,7 +1061,7 @@ function buildMarketplaceShop(
     : seededFloat(`${shopId}:rating`, 4.2, 4.9);
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : seededInt(`${shopId}:reviews`, 25, 1450);
+    : 0;
 
   const resolvedSlug = asString(shopDoc.shop_slug || shopDoc.slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
   const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status || shopDoc.space_status, 'active');
@@ -1103,8 +1104,8 @@ function buildMarketplaceShop(
     },
     rating,
     reviewsCount,
-    followersCount: seededInt(`${shopId}:followers`, 120, 9500),
-    wishlistCount: seededInt(`${shopId}:wishlist`, 35, 2200),
+    followersCount: 0,
+    wishlistCount: 0,
     categories,
     tags: buildTagSet(categories),
     seller: {
@@ -1113,7 +1114,7 @@ function buildMarketplaceShop(
       name: ownerFullName,
       fullName: ownerFullName,
       role: shop_type === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
-      experienceYears: Math.max(1, yearsInBusiness),
+      experienceYears: yearsInBusiness,
       userId: sellerUserId,
     },
     ownerName: ownerFullName,
@@ -1121,11 +1122,11 @@ function buildMarketplaceShop(
     stats: {
       productsCount,
       yearsInBusiness,
-      totalSales: `${seededInt(`${shopId}:sales`, 1_500, 120_000).toLocaleString()}+`,
-      ordersCompleted: seededInt(`${shopId}:orders`, 250, 20_000),
-      responseRate: seededInt(`${shopId}:response`, 87, 99),
-      avgResponseTimeHours: seededInt(`${shopId}:response-hours`, 1, 8),
-      repeatCustomerRate: seededInt(`${shopId}:repeat`, 15, 72),
+      totalSales: '0',
+      ordersCompleted: 0,
+      responseRate: 98,
+      avgResponseTimeHours: 3,
+      repeatCustomerRate: 0,
     },
     business: {
       registration: sellerId,
@@ -1205,12 +1206,13 @@ function buildMarketplaceProvider(
     'Service Provider'
   );
 
-  const establishedYearValue = Math.trunc(asNumber(shopDoc.established_year, 2021));
+  const rawEstablishedYear = shopDoc.established_year || shopDoc.establishedYear || shopDoc.business?.established;
+  const establishedYearValue = rawEstablishedYear ? Math.trunc(asNumber(rawEstablishedYear, 0)) : 0;
   const establishedYear =
     establishedYearValue >= 1900 && establishedYearValue <= now.getUTCFullYear()
       ? establishedYearValue
-      : 2021;
-  const yearsInBusiness = Math.max(1, now.getUTCFullYear() - establishedYear + 1);
+      : 0;
+  const yearsInBusiness = establishedYear > 0 ? Math.max(1, now.getUTCFullYear() - establishedYear + 1) : 0;
   const createdAt = toIsoDate(shopDoc.provider_created_at || shopDoc.shop_created_at || shopDoc.createdAt, now);
   const updatedAt = toIsoDate(shopDoc.provider_updated_at || shopDoc.shop_updated_at || shopDoc.updatedAt, now);
 
@@ -1231,7 +1233,7 @@ function buildMarketplaceProvider(
     : seededFloat(`${shopId}:rating`, 4.2, 4.9);
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : seededInt(`${shopId}:reviews`, 25, 1450);
+    : 0;
 
   const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
   const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status || shopDoc.space_status, 'active');
@@ -1269,8 +1271,8 @@ function buildMarketplaceProvider(
     },
     rating,
     reviewsCount,
-    followersCount: seededInt(`${shopId}:followers`, 120, 9500),
-    bookingCount: seededInt(`${shopId}:bookings`, 60, 10_000),
+    followersCount: 0,
+    bookingCount: 0,
     categories: providerCategories,
     tags: buildTagSet(providerCategories),
     provider: {
@@ -1287,9 +1289,9 @@ function buildMarketplaceProvider(
     stats: {
       servicesCount,
       yearsOfExperience: yearsInBusiness,
-      jobsCompleted: seededInt(`${shopId}:jobs`, 90, 8_000),
-      responseRate: seededInt(`${shopId}:provider-response`, 88, 99),
-      avgResponseTimeHours: seededInt(`${shopId}:provider-rh`, 1, 6),
+      jobsCompleted: 0,
+      responseRate: 98,
+      avgResponseTimeHours: 2,
     },
     pricing: {
       pricingType: 'hourly',

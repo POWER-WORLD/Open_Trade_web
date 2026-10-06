@@ -278,7 +278,7 @@ function toConversationSummary(raw: LooseObject): ConversationSummary {
 function MessagesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const params = searchParams ?? new URLSearchParams();
+  const params = useMemo(() => searchParams ?? new URLSearchParams(), [searchParams]);
   const { token, loading, actorIds } = useAuthContext();
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);

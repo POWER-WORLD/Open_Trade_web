@@ -214,7 +214,6 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     product.media.thumbnail,
     product.product_name,
     product.seller_id,
-    product.shop_id,
     router,
     shop?.seller_id,
   ]);

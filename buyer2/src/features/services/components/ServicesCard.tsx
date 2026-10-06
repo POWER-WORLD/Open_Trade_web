@@ -66,7 +66,6 @@ const parseItemIdFromHref = (href?: string) => {
 
 export function ServicesCard({
   serviceTitle = "",
-  serviceCategory: _serviceCategory,
   description = "",
   price = 0,
   priceUnit = "fixed",
@@ -88,16 +87,11 @@ export function ServicesCard({
   actionLabel = "View Service",
   preventActionNavigation,
   service_id,
-  provider_id: _provider_id,
   provider_name,
   provider_logo_url,
-  seller_id: _seller_id,
   service_name,
   service_description,
   service_price,
-  service_category_id: _service_category_id,
-  service_subcategory_id: _service_subcategory_id,
-  service_status: _service_status,
   service_images,
   item_id,
 }: ServicesCardProps) {
@@ -221,7 +215,7 @@ export function ServicesCard({
         {/* offset avatar */}
         <div className="absolute -top-5 left-4">
           <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
-            <Image src={resolvedProviderImage} alt={`${providerName}`} fill sizes="40px" className="object-cover" unoptimized={resolvedProviderImage.startsWith("http")} />
+            <Image src={resolvedProviderImage} alt={resolvedProviderName} fill sizes="40px" className="object-cover" unoptimized={resolvedProviderImage.startsWith("http")} />
           </div>
         </div>
 
@@ -240,7 +234,7 @@ export function ServicesCard({
         {/* price row */}
         <div className="flex items-baseline gap-2">
           <span className="text-base font-bold text-slate-900">{formattedPrice}</span>
-          <span className="text-[11px] font-medium text-slate-400">{priceUnit}</span>
+          <span className="text-[11px] font-medium text-slate-400">{priceUnit}{duration ? ` • ${duration}` : ""}</span>
           {discountBadge && (
             <span className="ml-auto rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
               {discountBadge}

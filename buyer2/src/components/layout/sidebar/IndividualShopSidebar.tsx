@@ -122,7 +122,11 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
               </div>
               <div className="text-xs text-slate-600">
                 <p className="font-medium text-slate-800 text-[11px]">{sellerFullName}</p>
-                <p>{shop.seller.experienceYears}+ years in marketplace operations</p>
+                <p>
+                  {Number(shop.seller?.experienceYears || 0) > 0
+                    ? `${shop.seller.experienceYears}+ years in marketplace operations`
+                    : "Verified marketplace store"}
+                </p>
               </div>
             </div>
           </section>

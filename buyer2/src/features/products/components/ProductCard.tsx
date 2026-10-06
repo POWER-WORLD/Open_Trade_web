@@ -86,7 +86,6 @@ export function ProductCard({
   product_discount_price,
   product_images,
   shop_name,
-  shop_id: _shop_id,
   shop_logo_url,
   item_id,
 }: ProductCardProps) {

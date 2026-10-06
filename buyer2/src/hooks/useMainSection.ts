@@ -116,14 +116,6 @@ export function useMainSection<T>({
     };
   }, []);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const urlQuery = new URLSearchParams(window.location.search).get("q");
-    if (urlQuery !== null && urlQuery !== searchQuery) {
-      setSearchQuery(urlQuery);
-    }
-  }, []);
-
   const resolvedSearchText = useCallback(
     (item: T) => {
       if (getSearchText) {

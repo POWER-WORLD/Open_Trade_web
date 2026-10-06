@@ -13,7 +13,7 @@ type ServiceProviderInfoProps = {
 export function ServiceProviderInfo({ provider, fallbackProviderId, onViewProvider }: ServiceProviderInfoProps) {
   const providerName = provider?.name ?? `Provider ${fallbackProviderId.replace("provider_", "#")}`;
   const providerRating = provider?.rating ?? 4.5;
-  const experienceYears = provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 5;
+  const experienceYears = provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 0;
   const responseRate = provider?.stats?.responseRate ?? 85;
 
   return (
@@ -35,7 +35,7 @@ export function ServiceProviderInfo({ provider, fallbackProviderId, onViewProvid
             <p className="text-sm text-slate-600">{provider?.tagline ?? "Verified marketplace service partner"}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-700"><i className="fa-solid fa-star text-[10px]" />{providerRating.toFixed(1)}</span>
-              <span>{experienceYears} years experience</span>
+              {Number(experienceYears) > 0 ? <span>{experienceYears} years experience</span> : <span>Verified partner</span>}
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">{responseRate}% response rate</span>
             </div>
           </div>

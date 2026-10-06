@@ -30,7 +30,7 @@ export function FooterLinks() {
       let existing: string[] = [];
       try {
         existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      } catch (err) {
+      } catch {
         existing = [];
       }
 

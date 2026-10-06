@@ -177,7 +177,7 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
       let existingSubs: Record<string, string[]> = {};
       try {
         existingSubs = JSON.parse(localStorage.getItem(storageKey) || "{}");
-      } catch (err) {
+      } catch {
         existingSubs = {};
       }
 
