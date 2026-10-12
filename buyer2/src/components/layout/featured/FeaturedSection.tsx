@@ -3,9 +3,12 @@
 import { Children, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { DENSE_CARD_CONTAINER_CLASS, getDenseCardColumnCount } from "@/constants/cardLayout";
+import { DENSE_CARD_CONTAINER_CLASS, getDenseCardColumnCount, getShopCardColumnCount } from "@/constants/cardLayout";
 
-const getVisibleColumnCount = (width: number) => {
+const getVisibleColumnCount = (width: number, isShop = false) => {
+  if (isShop) {
+    return getShopCardColumnCount(width);
+  }
   return getDenseCardColumnCount(width);
 };
 
@@ -42,9 +45,10 @@ type FeaturedSectionProps = {
   title: string;
   subtitle?: string;
   children: ReactNode;
+  isShopSection?: boolean;
 };
 
-export function FeaturedSection({ title, subtitle, children }: FeaturedSectionProps) {
+export function FeaturedSection({ title, subtitle, children, isShopSection = false }: FeaturedSectionProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [activePage, setActivePage] = useState(0);
   const [visibleColumns, setVisibleColumns] = useState(1);
@@ -58,7 +62,7 @@ export function FeaturedSection({ title, subtitle, children }: FeaturedSectionPr
     }
 
     const syncColumns = () => {
-      setVisibleColumns(getVisibleColumnCount(element.clientWidth));
+      setVisibleColumns(getVisibleColumnCount(element.clientWidth, isShopSection));
     };
 
     syncColumns();

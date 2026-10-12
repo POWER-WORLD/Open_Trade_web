@@ -11,6 +11,7 @@ export default async function HomePage() {
 
   return (
     <MainSiteShell
+      cardsClassName="!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5"
       shopsData={shops}
       providersData={providers}
       sidebar={
@@ -46,6 +47,11 @@ export default async function HomePage() {
             reviewsCount={shop.reviewsCount}
             productsCount={shop.stats?.productsCount ?? 0}
             followersCount={shop.followersCount}
+            seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
+            seller_category={shop.seller?.role || "Individual Seller"}
+            shop_address={shop.shop_address || shop.contact?.address}
+            shop_city={shop.shop_city || shop.contact?.city}
+            years_on_platform={shop.stats?.yearsInBusiness}
             tags={shop.tags}
             isVerified={shop.isVerified}
             verificationLevel={shop.verificationLevel}

@@ -12,7 +12,7 @@ import type { ServiceData } from "@/lib/serviceData";
 import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
-import { TRENDING_SHELL_MAX_WIDTH_CLASS, getDenseCardColumnCount } from "@/constants/cardLayout";
+import { TRENDING_SHELL_MAX_WIDTH_CLASS, getDenseCardColumnCount, getShopCardColumnCount } from "@/constants/cardLayout";
 import { getProductDetailHref, getServiceDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
 
 type TrendingShellProps = {
@@ -46,9 +46,13 @@ type TrendingHandlers = {
   preventServiceNavigation?: boolean;
 };
 
-const getVisibleCardCount = () => {
+const getVisibleCardCount = (isShop = false) => {
   if (typeof window === "undefined") {
     return 3;
+  }
+
+  if (isShop) {
+    return getShopCardColumnCount(window.innerWidth);
   }
 
   return getDenseCardColumnCount(window.innerWidth);
@@ -79,8 +83,13 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         status={shop.status}
         rating={shop.rating}
         reviewsCount={shop.reviewsCount}
-        productsCount={shop.stats.productsCount}
+        productsCount={shop.stats?.productsCount}
         followersCount={shop.followersCount}
+        seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
+        seller_category={shop.seller?.role || "Individual Seller"}
+        shop_address={shop.shop_address || shop.contact?.address}
+        shop_city={shop.shop_city || shop.contact?.city}
+        years_on_platform={shop.stats?.yearsInBusiness}
         tags={shop.tags}
         isVerified={shop.isVerified}
         verificationLevel={shop.verificationLevel}
@@ -224,7 +233,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
 
   useEffect(() => {
     const handleResize = () => {
-      setVisibleCards(getVisibleCardCount());
+      setVisibleCards(getVisibleCardCount(category === "shops"));
     };
 
     handleResize();
@@ -234,7 +243,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
     return () => {
       window.removeEventListener("resize", handleResize);
     };
-  }, []);
+  }, [category]);
 
   useEffect(() => {
     if (isTransitionEnabled) {

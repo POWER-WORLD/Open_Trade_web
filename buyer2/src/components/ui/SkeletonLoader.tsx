@@ -112,34 +112,36 @@ export function ProductCardSkeleton() {
   );
 }
 
-/** ShopCardSkeleton — same as ProductCardSkeleton with a 2-col stats row. */
+/** ShopCardSkeleton — mirrors the refined glassmorphic ShopCard layout. */
 export function ShopCardSkeleton() {
   return (
-    <div aria-hidden="true" className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <SkeletonBlock rounded="sm" className="aspect-[4/3] w-full" />
-      <div className="relative flex flex-1 flex-col gap-3 px-4 pb-4 pt-8">
-        <div className="absolute -top-5 left-4">
-          <SkeletonBlock rounded="full" className="h-10 w-10" />
+    <div aria-hidden="true" className="relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white/75 shadow-sm">
+      <SkeletonBlock rounded="sm" className="aspect-[16/9] w-full" />
+      <div className="relative -mt-7 sm:-mt-8 flex items-center gap-3 px-3.5 z-10">
+        <SkeletonBlock rounded="full" className="h-[56px] w-[56px] sm:h-[60px] sm:w-[60px] shrink-0" />
+        <div className="flex-1 space-y-1.5 pt-3">
+          <SkeletonBlock rounded="md" className="h-4 w-3/4" />
+          <SkeletonBlock rounded="md" className="h-3 w-1/2" />
         </div>
-        <SkeletonBlock rounded="md" className="h-4 w-3/5" />
-        <SkeletonBlock rounded="md" className="h-3 w-full" />
-        <SkeletonBlock rounded="md" className="h-3 w-4/5" />
-        <div className="flex items-center gap-2">
-          <SkeletonBlock rounded="md" className="h-3 w-20" />
-          <SkeletonBlock rounded="md" className="h-3 w-14" />
-        </div>
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5">
-          {[0, 1].map((i) => (
-            <div key={i} className="space-y-1.5">
-              <SkeletonBlock rounded="md" className="mx-auto h-4 w-12" />
-              <SkeletonBlock rounded="md" className="mx-auto h-2.5 w-16" />
+      </div>
+      <div className="grid grid-cols-2 gap-2 px-3.5 pt-2.5 pb-1.5">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex items-center gap-2 rounded-xl border border-white/60 bg-white/60 p-2 sm:p-2.5">
+            <SkeletonBlock rounded="full" className="h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <SkeletonBlock rounded="md" className="h-2.5 w-14" />
+              <SkeletonBlock rounded="md" className="h-3.5 w-10" />
             </div>
-          ))}
-        </div>
-        <div className="mt-auto flex gap-2 pt-1">
-          <SkeletonBlock rounded="lg" className="h-9 flex-1" />
-          <SkeletonBlock rounded="lg" className="h-9 w-9 shrink-0" />
-        </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-center px-3.5 py-1">
+        <SkeletonBlock rounded="md" className="h-3 w-48" />
+      </div>
+      <div className="mt-auto flex items-center gap-2 sm:gap-2.5 px-3.5 pb-3.5 pt-1">
+        <SkeletonBlock rounded="full" className="h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0" />
+        <SkeletonBlock rounded="full" className="h-9 sm:h-9.5 flex-1" />
+        <SkeletonBlock rounded="full" className="h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0" />
       </div>
     </div>
   );

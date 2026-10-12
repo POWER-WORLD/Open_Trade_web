@@ -42,13 +42,14 @@ export interface MainSiteShellProps {
   selectedProvider?: ServiceProviderData;
   selectedProduct?: ProductData;
   selectedService?: ServiceData;
+  cardsClassName?: string;
 }
 
 const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-violet-600"];
 
 const categoryKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
-export function MainSiteShell({ sidebar, trending, children, shopsData, providersData, productsData, servicesData, selectedShop, selectedProvider, selectedProduct, selectedService }: MainSiteShellProps) {
+export function MainSiteShell({ sidebar, trending, children, shopsData, providersData, productsData, servicesData, selectedShop, selectedProvider, selectedProduct, selectedService, cardsClassName }: MainSiteShellProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [servicesSearchQuery, setServicesSearchQuery] = useState("");
   const [servicesActiveCategory, setServicesActiveCategory] = useState("all");
@@ -181,6 +182,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Shop Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
+            cardsClassName="!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5"
             getSearchText={(shop) => `${shop.shop_name} ${shop.shop_description || shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`}
             getRating={(shop) => shop.rating}
             renderCard={(shop, idx) => (
@@ -205,8 +207,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 status={shop.status}
                 rating={shop.rating}
                 reviewsCount={shop.reviewsCount}
-                productsCount={shop.stats.productsCount}
+                productsCount={shop.stats?.productsCount}
                 followersCount={shop.followersCount}
+                seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
+                seller_category={shop.seller?.role || "Individual Seller"}
+                shop_address={shop.shop_address || shop.contact?.address}
+                shop_city={shop.shop_city || shop.contact?.city}
+                years_on_platform={shop.stats?.yearsInBusiness}
                 tags={shop.tags}
                 isVerified={shop.isVerified}
                 verificationLevel={shop.verificationLevel}
@@ -555,7 +562,12 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 </SidebarShell>
               ) : null}
 
-              <MainSectionShell mainColSpanClassName={sidebar ? "lg:col-span-10" : "lg:col-span-12"}>{children}</MainSectionShell>
+              <MainSectionShell
+                mainColSpanClassName={sidebar ? "lg:col-span-10" : "lg:col-span-12"}
+                cardsClassName={cardsClassName ?? (selectedCategory === "shops" ? "!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5" : undefined)}
+              >
+                {children}
+              </MainSectionShell>
             </MainAreaShell>
           </>
         )

@@ -16,6 +16,7 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
     <FeaturedSection
       title="Featured Shops"
       subtitle="Curated storefronts with top ratings, loyal customers, and strong marketplace momentum."
+      isShopSection
     >
       {featuredShops.map((shop, idx) => (
         <div key={shop.shop_id} className="transition-transform duration-200 hover:-translate-y-1">
@@ -39,8 +40,13 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
             status={shop.status}
             rating={shop.rating}
             reviewsCount={shop.reviewsCount}
-            productsCount={shop.stats.productsCount}
+            productsCount={shop.stats?.productsCount}
             followersCount={shop.followersCount}
+            seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
+            seller_category={shop.seller?.role || "Individual Seller"}
+            shop_address={shop.shop_address || shop.contact?.address}
+            shop_city={shop.shop_city || shop.contact?.city}
+            years_on_platform={shop.stats?.yearsInBusiness}
             tags={shop.tags}
             isVerified={shop.isVerified}
             verificationLevel={shop.verificationLevel}
