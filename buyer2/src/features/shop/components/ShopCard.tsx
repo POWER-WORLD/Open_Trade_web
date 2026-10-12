@@ -37,6 +37,8 @@ export type ShopCardProps = {
   shop_id?: string;
   seller_id?: string;
   shop_name?: string;
+  space_name?: string;
+  spaceName?: string;
   shop_slug?: string;
   shop_logo_url?: string;
   shop_banner_url?: string;
@@ -44,6 +46,18 @@ export type ShopCardProps = {
   shop_status?: string;
   shop_address?: string;
   shop_city?: string;
+  shop_state?: string;
+  shop_country?: string;
+  shop_village?: string;
+  village?: string;
+  city?: string;
+  shop_pin_code?: string;
+  pin_code?: string;
+  pincode?: string;
+  postal_code?: string;
+  distance?: string;
+  fullAddress?: string;
+  full_address?: string;
 
   // Seller identity & design props matching modern glassmorphic UI
   sellerType?: string;
@@ -106,6 +120,93 @@ function formatFollowersCount(val: string | number | undefined, fallback: string
   return String(val);
 }
 
+function buildResolvedFullAddress(params: {
+  fullAddress?: string;
+  full_address?: string;
+  shop_address?: string;
+  location_text?: string;
+  locationText?: string;
+  city?: string;
+  village?: string;
+  shop_city?: string;
+  shop_village?: string;
+  shop_state?: string;
+  shop_country?: string;
+  pin_code?: string;
+  shop_pin_code?: string;
+  pincode?: string;
+  postal_code?: string;
+}): string {
+  const explicit = (params.full_address || params.fullAddress || "").trim();
+  if (explicit) return explicit;
+
+  let base = (params.shop_address || "").trim();
+  if (!base) {
+    const rawLoc = (params.location_text || params.locationText || "").trim();
+    if (rawLoc && rawLoc.includes(",")) {
+      base = rawLoc.split("|")[0]?.trim() || "";
+    }
+  }
+
+  const cityOrVillage = (
+    params.shop_village ||
+    params.village ||
+    params.shop_city ||
+    params.city ||
+    ""
+  ).trim();
+
+  const state = (params.shop_state || "").trim();
+  const pin = (
+    params.shop_pin_code ||
+    params.pin_code ||
+    params.pincode ||
+    params.postal_code ||
+    ""
+  ).trim();
+  const country = (params.shop_country || "").trim();
+
+  if (!base) {
+    if (cityOrVillage) {
+      const parts: string[] = [cityOrVillage];
+      if (state && !parts.some((p) => p.toLowerCase().includes(state.toLowerCase()))) {
+        parts.push(state);
+      }
+      let line = parts.join(", ");
+      if (pin) line += ` - ${pin}`;
+      if (country && !line.toLowerCase().includes(country.toLowerCase())) {
+        line += `, ${country}`;
+      }
+      return line;
+    }
+    return "123 Artisan Lane, Bandra West, Mumbai, Maharashtra - 400001, India";
+  }
+
+  // Clean and deduplicate against base address
+  const lowerBase = base.toLowerCase();
+  const segments: string[] = [base];
+
+  if (cityOrVillage && !lowerBase.includes(cityOrVillage.toLowerCase())) {
+    segments.push(cityOrVillage);
+  }
+
+  if (state && !lowerBase.includes(state.toLowerCase())) {
+    segments.push(state);
+  }
+
+  let result = segments.join(", ");
+
+  if (pin && !lowerBase.includes(pin)) {
+    result += ` - ${pin}`;
+  }
+
+  if (country && !lowerBase.includes(country.toLowerCase())) {
+    result += `, ${country}`;
+  }
+
+  return result;
+}
+
 export function ShopCard({
   shopId,
   slug = "",
@@ -131,6 +232,8 @@ export function ShopCard({
   shop_id,
   seller_id,
   shop_name,
+  space_name,
+  spaceName,
   shop_slug,
   shop_logo_url,
   shop_banner_url,
@@ -138,6 +241,18 @@ export function ShopCard({
   shop_status,
   shop_address,
   shop_city,
+  shop_state,
+  shop_country,
+  shop_village,
+  village,
+  city,
+  shop_pin_code,
+  pin_code,
+  pincode,
+  postal_code,
+  distance,
+  fullAddress,
+  full_address,
   sellerType,
   seller_type,
   sellerName,
@@ -158,11 +273,28 @@ export function ShopCard({
 }: ShopCardProps) {
   const resolvedShopId = shop_id || shopId || "";
   const resolvedSlug = shop_slug || slug || resolvedShopId;
-  const resolvedName = shop_name || name || "";
   const resolvedBannerImage = shop_banner_url || bannerImage?.trim() || fallbackBannerImage;
   const resolvedLogoImage = shop_logo_url || logoImage || fallbackLogoImage;
 
-  // 1. Seller Type displayed on top-left badge (swapped: "INDIVIDUAL SELLER")
+  // 1. Primary Title: Shop or Space Name (placed on the prominent card position)
+  const resolvedShopOrSpaceName =
+    shop_name ||
+    space_name ||
+    spaceName ||
+    name ||
+    "Pawan Artisan Studio";
+
+  // 2. Seller Name for subtitle attribution
+  const resolvedSellerName =
+    seller_full_name ||
+    seller_name ||
+    sellerName ||
+    "Pawan Kumar";
+
+  // 3. Subtitle below Shop Name: e.g. "by Pawan Kumar"
+  const resolvedSellerSubtitle = `by ${resolvedSellerName}`;
+
+  // 4. Seller Type on the top-left badge (swapped: "INDIVIDUAL SELLER")
   const rawSellerType =
     seller_type ||
     sellerType ||
@@ -171,52 +303,97 @@ export function ShopCard({
     "Individual Seller";
   const resolvedSellerTypeBadge = rawSellerType.toUpperCase();
 
-  // 2. Seller Name (demoted from ultra-heavy to sleek font-bold)
-  const resolvedSellerName = seller_full_name || seller_name || sellerName || resolvedName || "Pawan Kumar";
-
-  // 3. Shop Type / Category displayed below seller name (e.g. "Goods Seller")
-  const resolvedShopTypeSubtitle =
-    shop_type ||
-    shopType ||
-    (tags?.[0]?.name ? `${tags[0].name} Seller` : undefined) ||
-    tagline ||
-    (description && description.length < 35 ? description : undefined) ||
-    "Goods Seller";
-
-  // Discount badge
+  // 5. Discount badge
   const resolvedDiscount = discount_badge || discountBadge || "20% OFF";
   const discountTokens = resolvedDiscount.trim().split(/\s+/);
   const discountPercent = discountTokens[0] || "20%";
   const discountSuffix = discountTokens.slice(1).join(" ") || "OFF";
 
-  // Years on platform
+  // 6. Years on platform
   const resolvedYears = years_on_platform !== undefined && years_on_platform !== null && years_on_platform !== ""
     ? (typeof years_on_platform === "number" ? `${years_on_platform}+ Years` : String(years_on_platform))
     : (yearsOnPlatform !== undefined && yearsOnPlatform !== null && yearsOnPlatform !== ""
       ? (typeof yearsOnPlatform === "number" ? `${yearsOnPlatform}+ Years` : String(yearsOnPlatform))
       : "5+ Years");
 
-  // Stats formatting
+  // 7. Stats formatting
   const resolvedRating = formatRating(rating, "4.9");
   const resolvedReviewsCount = formatReviewsCount(reviewsCount, "1.2k+ Reviews");
   const resolvedProductsCount = formatProductsCount(productsCount, "1,250+");
   const resolvedFollowersCount = formatFollowersCount(followersCount, "8.5k+");
 
-  // Location
-  const defaultLocation = "123 Artisan Lane, Mumbai | 2.5 km away";
-  const resolvedLocation = location_text || locationText || (
-    shop_address
-      ? `${shop_address}${shop_city ? `, ${shop_city}` : ""} | 2.5 km away`
-      : defaultLocation
-  );
+  // 8. Location: strictly "only city or village with pincode then distance"
+  const resolvedCityOrVillage =
+    shop_village ||
+    village ||
+    shop_city ||
+    city ||
+    "Mumbai";
+
+  const resolvedPinCode =
+    shop_pin_code ||
+    pin_code ||
+    pincode ||
+    postal_code ||
+    "400001";
+
+  const resolvedDistance = distance || "2.5 km away";
+
+  let resolvedLocation = "";
+  if (location_text || locationText) {
+    const rawLoc = (location_text || locationText || "").trim();
+    if (rawLoc.includes(",")) {
+      // Strip any street address segments (e.g. "123 Artisan Lane, Mumbai | 2.5 km away" -> "Mumbai - 400001 | 2.5 km away")
+      const parts = rawLoc.split("|");
+      const dist = parts[1]?.trim() || resolvedDistance;
+      const addrSegments = parts[0].split(",");
+      const extractedCity = addrSegments[addrSegments.length - 1]?.trim() || resolvedCityOrVillage;
+      resolvedLocation = `${extractedCity}${resolvedPinCode ? ` - ${resolvedPinCode}` : ""} | ${dist}`;
+    } else {
+      resolvedLocation = rawLoc;
+    }
+  } else {
+    resolvedLocation = `${resolvedCityOrVillage}${resolvedPinCode ? ` - ${resolvedPinCode}` : ""} | ${resolvedDistance}`;
+  }
+
+  // 9. Full complete address (revealed when hovering the location pin icon, deduplicated)
+  const resolvedFullAddress = buildResolvedFullAddress({
+    fullAddress,
+    full_address,
+    shop_address,
+    location_text,
+    locationText,
+    shop_city,
+    city,
+    shop_village,
+    village,
+    shop_state,
+    shop_country,
+    shop_pin_code,
+    pin_code,
+    pincode,
+    postal_code,
+  });
 
   const shopHref = href ?? getShopDetailHref(resolvedSlug);
   const router = useRouter();
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
   const [isWatchlistBusy, setIsWatchlistBusy] = useState(false);
+  const [isLocationHovered, setIsLocationHovered] = useState(false);
+  const [hasCopiedAddress, setHasCopiedAddress] = useState(false);
   const [actionFeedback, setActionFeedback] = useState("");
   const [actionFeedbackVariant, setActionFeedbackVariant] = useState<"success" | "error">("success");
+
+  const handleCopyAddress = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(resolvedFullAddress).then(() => {
+        setHasCopiedAddress(true);
+        setTimeout(() => setHasCopiedAddress(false), 2000);
+      }).catch(() => {});
+    }
+  };
 
   const handleVisitShop = () => {
     onVisitShop?.();
@@ -271,7 +448,7 @@ export function ShopCard({
       await buyerApi.addWishlistItem({
         item_type: "shop",
         item_id: resolvedShopId || resolvedSlug,
-        order_item_name: resolvedSellerName,
+        order_item_name: resolvedShopOrSpaceName,
         order_item_thumbnail: resolvedLogoImage || resolvedBannerImage || undefined,
       });
 
@@ -295,20 +472,20 @@ export function ShopCard({
         <div className="absolute -bottom-6 left-1/3 h-52 w-52 rounded-full bg-pink-100/35 blur-3xl" />
       </div>
 
-      {/* ── Top Banner Image & Badges ── */}
-      <div className="relative aspect-[16/9] w-full overflow-hidden rounded-t-[20px]">
+      {/* ── Top Banner Image & Badges (Refined reduced height) ── */}
+      <div className="relative h-32 sm:h-36 w-full overflow-hidden rounded-t-[20px]">
         <Image
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           src={resolvedBannerImage}
-          alt={resolvedSellerName}
-          width={700}
-          height={400}
+          alt={resolvedShopOrSpaceName}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1536px) 33vw, 25vw"
           unoptimized={resolvedBannerImage.startsWith("http") || resolvedBannerImage.startsWith("/")}
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10" />
 
         {/* Badges Overlay */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2">
+        <div className="pointer-events-none absolute inset-x-3 top-2.5 z-10 flex items-start justify-between gap-2">
           {/* Top-Left Badge: Seller Type (INDIVIDUAL SELLER) */}
           <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-white/60 bg-white/45 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-900 shadow-xs backdrop-blur-md transition-colors hover:bg-white/60">
             <svg
@@ -335,15 +512,15 @@ export function ShopCard({
         </div>
       </div>
 
-      {/* ── Seller Identity Row (Overlapping Avatar) ── */}
-      <div className="relative z-10 -mt-7 sm:-mt-8 flex items-center gap-3 px-3.5">
-        {/* Sleek metallic chrome bevel avatar ring */}
-        <div className="relative shrink-0 rounded-full p-[2.5px] bg-gradient-to-b from-white via-slate-200 to-slate-400 shadow-md ring-1 ring-white/80">
+      {/* ── Shop / Space Identity Row (Shop name strictly inside clean card body, avatar overlapping banner) ── */}
+      <div className="relative z-10 flex items-center gap-3 px-3.5 pt-1.5 sm:pt-2">
+        {/* Sleek metallic chrome bevel avatar ring (overlapping banner bottom) */}
+        <div className="-mt-8 sm:-mt-9 relative shrink-0 rounded-full p-[2.5px] bg-gradient-to-b from-white via-slate-200 to-slate-400 shadow-md ring-1 ring-white/80">
           <div className="relative h-[56px] w-[56px] sm:h-[60px] sm:w-[60px] overflow-hidden rounded-full bg-gradient-to-br from-[#1e2633] via-[#2a3545] to-[#141b24] flex items-center justify-center border border-slate-500/25">
             {resolvedLogoImage ? (
               <Image
                 src={resolvedLogoImage}
-                alt={`${resolvedSellerName} logo`}
+                alt={`${resolvedShopOrSpaceName} logo`}
                 fill
                 sizes="64px"
                 className="object-cover"
@@ -371,20 +548,20 @@ export function ShopCard({
                   fontFamily="system-ui, -apple-system, sans-serif"
                   letterSpacing="-1"
                 >
-                  {logoText || resolvedSellerName.slice(0, 2).toUpperCase()}
+                  {logoText || resolvedShopOrSpaceName.slice(0, 2).toUpperCase()}
                 </text>
               </svg>
             )}
           </div>
         </div>
 
-        {/* Seller Name & Shop Type Subtitle */}
-        <div className="min-w-0 flex-1 pt-3">
-          <h3 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg leading-snug">
-            {resolvedSellerName}
+        {/* Shop or Space Name (Prominent Header) + Seller attribution (Subtitle) */}
+        <div className="min-w-0 flex-1 flex flex-col justify-center">
+          <h3 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-[17px] leading-snug">
+            {resolvedShopOrSpaceName}
           </h3>
           <p className="mt-0.5 truncate text-xs font-medium text-slate-500 leading-tight">
-            {resolvedShopTypeSubtitle}
+            {resolvedSellerSubtitle}
           </p>
         </div>
       </div>
@@ -441,7 +618,7 @@ export function ShopCard({
         <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-white/80 bg-white/60 p-2 sm:p-2.5 shadow-2xs backdrop-blur-md transition-all hover:bg-white/80">
           <div className="flex h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/50 bg-slate-100/70 text-slate-700">
             <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
               <circle cx="9" cy="7" r="4" />
             </svg>
           </div>
@@ -452,13 +629,88 @@ export function ShopCard({
         </div>
       </div>
 
-      {/* ── Location Row ── */}
-      <div className="flex items-center justify-center gap-1.5 px-3.5 py-1 text-[11px] sm:text-xs font-medium text-slate-600 text-center">
-        <svg className="h-3.5 w-3.5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-        <span className="truncate">{resolvedLocation}</span>
+      {/* ── Location Row with Interactive Full Address Hover Card ── */}
+      <div
+        className="relative px-3.5 py-1.5 flex items-center justify-center"
+        onMouseEnter={() => setIsLocationHovered(true)}
+        onMouseLeave={() => setIsLocationHovered(false)}
+      >
+        {/* Full Address Tooltip Popover (Single, pristine glassmorphic card with zero native tooltip duplication) */}
+        <div
+          role="tooltip"
+          aria-hidden={!isLocationHovered}
+          onMouseEnter={() => setIsLocationHovered(true)}
+          onMouseLeave={() => setIsLocationHovered(false)}
+          className={`absolute bottom-full left-1/2 mb-2 w-72 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-xl border border-white/90 bg-white/95 p-3 text-left shadow-xl shadow-slate-900/10 backdrop-blur-2xl transition-all duration-200 z-30 ${
+            isLocationHovered
+              ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
+              : "opacity-0 translate-y-1 scale-95 pointer-events-none"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Store Address</p>
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
+                    {resolvedDistance}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyAddress}
+                    className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                    aria-label="Copy store address"
+                  >
+                    {hasCopiedAddress ? (
+                      <>
+                        <svg className="h-2.5 w-2.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span className="text-emerald-700">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg className="h-2.5 w-2.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                        </svg>
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <p className="mt-1.5 text-xs font-semibold leading-relaxed text-slate-800 break-words">
+                {resolvedFullAddress}
+              </p>
+            </div>
+          </div>
+          {/* Triangular indicator pointing down to location pin */}
+          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rotate-45 border-b border-r border-white/90 bg-white/95" />
+        </div>
+
+        {/* Location Row Trigger (No native title attribute to prevent duplicate browser tooltip) */}
+        <div
+          onFocus={() => setIsLocationHovered(true)}
+          onBlur={() => setIsLocationHovered(false)}
+          tabIndex={0}
+          aria-label={`Store location: ${resolvedFullAddress}`}
+          className="group/loc inline-flex cursor-pointer items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-600 transition-colors hover:text-blue-600 focus:outline-hidden"
+        >
+          <span className="flex h-5 w-5 items-center justify-center rounded-full transition-all group-hover/loc:bg-blue-100 group-hover/loc:text-blue-600 group-hover/loc:scale-110">
+            <svg className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-colors group-hover/loc:text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </span>
+          <span className="truncate">{resolvedLocation}</span>
+        </div>
       </div>
 
       {/* ── Refined Bottom Action Row ── */}

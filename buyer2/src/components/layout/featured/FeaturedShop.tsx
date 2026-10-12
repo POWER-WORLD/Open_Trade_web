@@ -46,6 +46,10 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
             seller_category={shop.seller?.role || "Individual Seller"}
             shop_address={shop.shop_address || shop.contact?.address}
             shop_city={shop.shop_city || shop.contact?.city}
+            shop_state={shop.shop_state || shop.contact?.state}
+            shop_country={shop.shop_country || shop.contact?.country}
+            shop_pin_code={shop.shop_pin_code}
+            space_name={shop.shop_name}
             years_on_platform={shop.stats?.yearsInBusiness}
             tags={shop.tags}
             isVerified={shop.isVerified}

@@ -46,6 +46,7 @@ export type ProviderBusiness = {
 export type ProviderContact = {
   address?: string;
   city?: string;
+  state?: string;
   country?: string;
   email?: string;
   phone?: string;

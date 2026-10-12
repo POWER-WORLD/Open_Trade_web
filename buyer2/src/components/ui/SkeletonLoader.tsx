@@ -116,10 +116,10 @@ export function ProductCardSkeleton() {
 export function ShopCardSkeleton() {
   return (
     <div aria-hidden="true" className="relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white/75 shadow-sm">
-      <SkeletonBlock rounded="sm" className="aspect-[16/9] w-full" />
-      <div className="relative -mt-7 sm:-mt-8 flex items-center gap-3 px-3.5 z-10">
-        <SkeletonBlock rounded="full" className="h-[56px] w-[56px] sm:h-[60px] sm:w-[60px] shrink-0" />
-        <div className="flex-1 space-y-1.5 pt-3">
+      <SkeletonBlock rounded="sm" className="h-32 sm:h-36 w-full" />
+      <div className="relative flex items-center gap-3 px-3.5 pt-1.5 sm:pt-2 z-10">
+        <SkeletonBlock rounded="full" className="-mt-8 sm:-mt-9 h-[56px] w-[56px] sm:h-[60px] sm:w-[60px] shrink-0" />
+        <div className="flex-1 space-y-1.5 flex flex-col justify-center">
           <SkeletonBlock rounded="md" className="h-4 w-3/4" />
           <SkeletonBlock rounded="md" className="h-3 w-1/2" />
         </div>
@@ -135,7 +135,7 @@ export function ShopCardSkeleton() {
           </div>
         ))}
       </div>
-      <div className="flex justify-center px-3.5 py-1">
+      <div className="flex items-center justify-center gap-1.5 px-3.5 py-1.5">
         <SkeletonBlock rounded="md" className="h-3 w-48" />
       </div>
       <div className="mt-auto flex items-center gap-2 sm:gap-2.5 px-3.5 pb-3.5 pt-1">

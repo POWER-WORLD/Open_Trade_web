@@ -57,6 +57,7 @@ export type ShopBusiness = {
 export type ShopContact = {
   address: string;
   city: string;
+  state?: string;
   country: string;
   email: string;
   phone: string;
