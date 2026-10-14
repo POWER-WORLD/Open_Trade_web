@@ -207,7 +207,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 status={shop.status}
                 rating={shop.rating}
                 reviewsCount={shop.reviewsCount}
-                productsCount={shop.stats?.productsCount}
+                productsCount={shop.stats?.productsCount ?? (productsData ?? []).filter((p) => (p.shop_id && p.shop_id === shop.shop_id) || (p.seller_id && p.seller_id === shop.seller_id)).length}
                 followersCount={shop.followersCount}
                 seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
                 seller_category={shop.seller?.role || "Individual Seller"}
@@ -481,7 +481,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             enableUniversal
             activeType="providers"
             dataList={navbarFilteredProviders}
-            cardsClassName="gap-3"
+            cardsClassName="!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5"
             sidebarToggleLabel="Provider Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
@@ -490,6 +490,26 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             renderCard={(provider, idx) => {
               const service_areas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
               const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
+              const providerServices = (servicesData ?? []).filter(
+                (s) => s.provider_id === provider.provider_id || (provider.seller_id && s.seller_id === provider.seller_id)
+              );
+              // Analyze seller information to accurately determine SERVICE_SELLER vs HYBRID_SELLER
+              const sellerId = provider.seller_id || provider.sellerId;
+              const hasProducts = (productsData ?? []).some(
+                (p) => (sellerId && p.seller_id === sellerId) || p.shop_id === provider.provider_id
+              );
+              const hasShop = (shopsData ?? []).some(
+                (sh) => (sellerId && sh.seller_id === sellerId) || sh.shop_id === provider.provider_id
+              );
+              const isHybrid =
+                Boolean(hasProducts || hasShop) ||
+                Boolean(provider.shop_type?.toLowerCase().includes("hybrid")) ||
+                Boolean(provider.shopType?.toLowerCase().includes("hybrid")) ||
+                Boolean(provider.seller_type?.toLowerCase().includes("hybrid")) ||
+                Boolean(provider.sellerType?.toLowerCase().includes("hybrid")) ||
+                Boolean(provider.business?.type?.toLowerCase().includes("hybrid")) ||
+                Boolean(provider.provider?.role?.toLowerCase().includes("hybrid"));
+              const resolvedSellerType = isHybrid ? "HYBRID_SELLER" : "SERVICE_SELLER";
 
               return (
                 <ServiceProvidersCard
@@ -510,18 +530,31 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   avatarText={provider.provider_name.slice(0, 2).toUpperCase()}
                   name={provider.provider_name}
                   providerType={providerType}
+                  shop_type={resolvedSellerType}
+                  seller_type={resolvedSellerType}
+                  isHybrid={isHybrid}
                   serviceCategory={provider.categories[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
                   specialty={provider.tagline || provider.provider_description || provider.description}
                   rating={provider.provider_rating ?? provider.rating}
                   reviewsCount={provider.reviewsCount}
                   experience={provider.provider_experience ? `${provider.provider_experience} yrs` : (provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined)}
+                  years_on_platform={provider.provider_experience || provider.stats?.yearsOfExperience}
+                  servicesList={providerServices}
+                  servicesCount={providerServices.length}
+                  services_count={providerServices.length}
+                  categories={provider.categories}
                   jobsCompleted={provider.stats?.jobsCompleted}
+                  followers_count={provider.followersCount}
                   responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
                   rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
+                  address={provider.contact?.address}
+                  city={provider.contact?.city}
+                  state={provider.contact?.state}
+                  country={provider.contact?.country}
                   tags={provider.tags}
                   isVerified={provider.isVerified}
                   verificationLevel={provider.verificationLevel}
-                  actionLabel="View Provider"
+                  actionLabel="Visit Provider"
                 />
               );
             }}

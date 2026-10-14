@@ -80,44 +80,59 @@ export type ShopCardProps = {
 };
 
 const fallbackBannerImage = "/images/artisan_shop_banner.jpg";
-const fallbackLogoImage = "/images/seller_pk_avatar.png";
 
-function formatRating(val: string | number | undefined, fallback: string): string {
-  if (val === undefined || val === null || val === "") return fallback;
+function formatRating(val: string | number | undefined): string {
+  if (val === undefined || val === null || val === "") return "—";
   const num = typeof val === "number" ? val : Number.parseFloat(String(val));
-  if (Number.isNaN(num) || num <= 0) return fallback;
+  if (Number.isNaN(num) || num <= 0) return "—";
   return num.toFixed(1);
 }
 
-function formatReviewsCount(val: string | number | undefined, fallback: string): string {
-  if (val === undefined || val === null || val === "") return fallback;
+function formatReviewsCount(val: string | number | undefined): string {
+  if (val === undefined || val === null || val === "") return "0 Reviews";
   if (typeof val === "number") {
-    if (val === 0) return fallback;
+    if (val <= 0) return "0 Reviews";
     if (val >= 1000) return `${(val / 1000).toFixed(1)}k+ Reviews`;
     return `${val} Reviews`;
   }
   const str = String(val).trim();
+  if (!str || str === "0") return "0 Reviews";
   if (str.toLowerCase().includes("review")) return str;
   return `${str} Reviews`;
 }
 
-function formatProductsCount(val: string | number | undefined, fallback: string): string {
-  if (val === undefined || val === null || val === "") return fallback;
+function formatProductsCount(val: string | number | undefined): string {
+  if (val === undefined || val === null || val === "") return "0";
   if (typeof val === "number") {
-    if (val === 0) return fallback;
-    return `${val.toLocaleString()}+`;
+    if (val <= 0) return "0";
+    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+`;
+    return val.toLocaleString();
   }
-  return String(val);
+  const str = String(val).trim();
+  return str || "0";
 }
 
-function formatFollowersCount(val: string | number | undefined, fallback: string): string {
-  if (val === undefined || val === null || val === "") return fallback;
+function formatFollowersCount(val: string | number | undefined): string {
+  if (val === undefined || val === null || val === "") return "0";
   if (typeof val === "number") {
-    if (val === 0) return fallback;
+    if (val <= 0) return "0";
     if (val >= 1000) return `${(val / 1000).toFixed(1)}k+`;
-    return `${val}+`;
+    return `${val}`;
   }
-  return String(val);
+  const str = String(val).trim();
+  return str || "0";
+}
+
+function formatYears(val: string | number | undefined): string {
+  if (val === undefined || val === null || val === "") return "New";
+  if (typeof val === "number") {
+    if (val <= 0) return "New";
+    return `${val}+ Years`;
+  }
+  const str = String(val).trim();
+  if (!str || str === "0") return "New";
+  if (str.toLowerCase().includes("year") || str.toLowerCase().includes("yr")) return str;
+  return `${str}+ Years`;
 }
 
 function buildResolvedFullAddress(params: {
@@ -179,7 +194,7 @@ function buildResolvedFullAddress(params: {
       }
       return line;
     }
-    return "123 Artisan Lane, Bandra West, Mumbai, Maharashtra - 400001, India";
+    return "Location not specified";
   }
 
   // Clean and deduplicate against base address
@@ -274,7 +289,7 @@ export function ShopCard({
   const resolvedShopId = shop_id || shopId || "";
   const resolvedSlug = shop_slug || slug || resolvedShopId;
   const resolvedBannerImage = shop_banner_url || bannerImage?.trim() || fallbackBannerImage;
-  const resolvedLogoImage = shop_logo_url || logoImage || fallbackLogoImage;
+  const resolvedLogoImage = (shop_logo_url || logoImage || "").trim();
 
   // 1. Primary Title: Shop or Space Name (placed on the prominent card position)
   const resolvedShopOrSpaceName =
@@ -282,78 +297,83 @@ export function ShopCard({
     space_name ||
     spaceName ||
     name ||
-    "Pawan Artisan Studio";
+    "Shop";
 
   // 2. Seller Name for subtitle attribution
   const resolvedSellerName =
     seller_full_name ||
     seller_name ||
     sellerName ||
-    "Pawan Kumar";
+    "";
 
-  // 3. Subtitle below Shop Name: e.g. "by Pawan Kumar"
-  const resolvedSellerSubtitle = `by ${resolvedSellerName}`;
+  // 3. Subtitle below Shop Name: e.g. "by Pawan Kumar" or tagline
+  const resolvedSellerSubtitle = resolvedSellerName
+    ? `by ${resolvedSellerName}`
+    : (tagline || description || "Verified Store");
 
-  // 4. Seller Type on the top-left badge (swapped: "INDIVIDUAL SELLER")
-  const rawSellerType =
+  // 4. Seller Type on the top-left badge
+  const rawSellerType = (
     seller_type ||
     sellerType ||
+    shop_type ||
+    shopType ||
     seller_category ||
     sellerCategory ||
-    "Individual Seller";
-  const resolvedSellerTypeBadge = rawSellerType.toUpperCase();
+    ""
+  ).trim();
+  const normalizedType = rawSellerType.toLowerCase();
+  const resolvedSellerTypeBadge = normalizedType.includes("hybrid")
+    ? "HYBRID_SELLER"
+    : (normalizedType.includes("service") ? "SERVICE_SELLER" : (rawSellerType ? rawSellerType.toUpperCase().replace(/[-\s]+/g, "_") : "GOODS_SELLER"));
 
-  // 5. Discount badge
-  const resolvedDiscount = discount_badge || discountBadge || "20% OFF";
-  const discountTokens = resolvedDiscount.trim().split(/\s+/);
-  const discountPercent = discountTokens[0] || "20%";
-  const discountSuffix = discountTokens.slice(1).join(" ") || "OFF";
+  // 5. Discount badge (only rendered when an actual discount is specified)
+  const resolvedDiscount = (discount_badge || discountBadge || "").trim();
+  const discountTokens = resolvedDiscount ? resolvedDiscount.split(/\s+/) : [];
+  const discountPercent = discountTokens[0] || "";
+  const discountSuffix = discountTokens.slice(1).join(" ") || "";
 
   // 6. Years on platform
-  const resolvedYears = years_on_platform !== undefined && years_on_platform !== null && years_on_platform !== ""
-    ? (typeof years_on_platform === "number" ? `${years_on_platform}+ Years` : String(years_on_platform))
-    : (yearsOnPlatform !== undefined && yearsOnPlatform !== null && yearsOnPlatform !== ""
-      ? (typeof yearsOnPlatform === "number" ? `${yearsOnPlatform}+ Years` : String(yearsOnPlatform))
-      : "5+ Years");
+  const resolvedYears = formatYears(years_on_platform ?? yearsOnPlatform);
 
-  // 7. Stats formatting
-  const resolvedRating = formatRating(rating, "4.9");
-  const resolvedReviewsCount = formatReviewsCount(reviewsCount, "1.2k+ Reviews");
-  const resolvedProductsCount = formatProductsCount(productsCount, "1,250+");
-  const resolvedFollowersCount = formatFollowersCount(followersCount, "8.5k+");
+  // 7. Stats formatting (honest real counts, no fake defaults)
+  const resolvedRating = formatRating(rating);
+  const resolvedReviewsCount = formatReviewsCount(reviewsCount);
+  const resolvedProductsCount = formatProductsCount(productsCount);
+  const resolvedFollowersCount = formatFollowersCount(followersCount);
 
-  // 8. Location: strictly "only city or village with pincode then distance"
+  // 8. Location: city or village with pincode and distance
   const resolvedCityOrVillage =
     shop_village ||
     village ||
     shop_city ||
     city ||
-    "Mumbai";
+    "";
 
   const resolvedPinCode =
     shop_pin_code ||
     pin_code ||
     pincode ||
     postal_code ||
-    "400001";
+    "";
 
-  const resolvedDistance = distance || "2.5 km away";
+  const resolvedDistance = distance || "";
 
   let resolvedLocation = "";
   if (location_text || locationText) {
     const rawLoc = (location_text || locationText || "").trim();
     if (rawLoc.includes(",")) {
-      // Strip any street address segments (e.g. "123 Artisan Lane, Mumbai | 2.5 km away" -> "Mumbai - 400001 | 2.5 km away")
       const parts = rawLoc.split("|");
       const dist = parts[1]?.trim() || resolvedDistance;
       const addrSegments = parts[0].split(",");
       const extractedCity = addrSegments[addrSegments.length - 1]?.trim() || resolvedCityOrVillage;
-      resolvedLocation = `${extractedCity}${resolvedPinCode ? ` - ${resolvedPinCode}` : ""} | ${dist}`;
+      resolvedLocation = `${extractedCity}${resolvedPinCode ? ` - ${resolvedPinCode}` : ""}${dist ? ` | ${dist}` : ""}`;
     } else {
       resolvedLocation = rawLoc;
     }
+  } else if (resolvedCityOrVillage) {
+    resolvedLocation = `${resolvedCityOrVillage}${resolvedPinCode ? ` - ${resolvedPinCode}` : ""}${resolvedDistance ? ` | ${resolvedDistance}` : ""}`;
   } else {
-    resolvedLocation = `${resolvedCityOrVillage}${resolvedPinCode ? ` - ${resolvedPinCode}` : ""} | ${resolvedDistance}`;
+    resolvedLocation = "Location not specified";
   }
 
   // 9. Full complete address (revealed when hovering the location pin icon, deduplicated)
@@ -505,10 +525,12 @@ export function ShopCard({
           </div>
 
           {/* Top-Right Badge: Discount */}
-          <div className="pointer-events-auto flex min-w-[46px] flex-col items-center justify-center rounded-xl border border-white/70 bg-gradient-to-tr from-[#99f6e4] via-[#c4b5fd] to-[#fbcfe8] px-2 py-0.5 text-center shadow-xs backdrop-blur-md select-none transition-transform hover:scale-105">
-            <span className="text-xs font-bold leading-tight tracking-tight text-slate-950">{discountPercent}</span>
-            <span className="text-[8.5px] font-semibold leading-none tracking-wider text-slate-800">{discountSuffix}</span>
-          </div>
+          {resolvedDiscount && (
+            <div className="pointer-events-auto flex min-w-[46px] flex-col items-center justify-center rounded-xl border border-white/70 bg-gradient-to-tr from-[#99f6e4] via-[#c4b5fd] to-[#fbcfe8] px-2 py-0.5 text-center shadow-xs backdrop-blur-md select-none transition-transform hover:scale-105">
+              <span className="text-xs font-bold leading-tight tracking-tight text-slate-950">{discountPercent}</span>
+              {discountSuffix && <span className="text-[8.5px] font-semibold leading-none tracking-wider text-slate-800">{discountSuffix}</span>}
+            </div>
+          )}
         </div>
       </div>
 

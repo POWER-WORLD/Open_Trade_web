@@ -84,6 +84,13 @@ export type ServiceProviderData = {
   provider_experience?: number;
   provider_rating?: number;
   provider_status?: string;
+  shop_type?: string;
+  shopType?: string;
+  seller_type?: string;
+  sellerType?: string;
+  sellerRole?: string;
+  seller_role?: string;
+  isHybrid?: boolean;
 
   // Legacy / projection fields
   id: string;

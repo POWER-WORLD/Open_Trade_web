@@ -26,6 +26,8 @@ export const getDenseCardColumnCount = (width: number) => {
 
 export const SHOP_CARD_GRID_CLASS = "!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5";
 
+export const PROVIDER_CARD_GRID_CLASS = "!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5";
+
 export const getShopCardColumnCount = (width: number) => {
   if (width < 640) {
     return 1;
@@ -37,4 +39,8 @@ export const getShopCardColumnCount = (width: number) => {
     return 3; // laptop display size: max 3 cards in a single row
   }
   return 4; // greater than laptop display size: max 4 cards in a single row
+};
+
+export const getProviderCardColumnCount = (width: number) => {
+  return getShopCardColumnCount(width);
 };

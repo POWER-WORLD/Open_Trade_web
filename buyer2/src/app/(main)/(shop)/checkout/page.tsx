@@ -7,7 +7,7 @@ import Image from "next/image";
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
-import { CheckoutSkeleton, SkeletonBlock } from "@/components/ui/SkeletonLoader";
+import { CheckoutSkeleton } from "@/components/ui/SkeletonLoader";
 import { getProductById } from "@/lib/productData";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
@@ -394,6 +394,16 @@ function CheckoutPageContent() {
   const codFee = paymentMethod === "cod" ? Math.max(40, Math.round(orderTotal * 0.02)) : 0;
   const finalTotal = orderTotal + codFee;
 
+  if (isLoading) {
+    return (
+      <RequireAuth>
+        <AccountPageShell title="Checkout" subtitle="Review your order and complete your purchase securely.">
+          <CheckoutSkeleton />
+        </AccountPageShell>
+      </RequireAuth>
+    );
+  }
+
   return (
     <RequireAuth>
       <AccountPageShell title="Checkout" subtitle="Review your order and complete your purchase securely.">
@@ -461,15 +471,7 @@ function CheckoutPageContent() {
                     </button>
                   </div>
                   <div className="p-5">
-                    {isLoading ? (
-                      <div className="space-y-3">
-                        <div className="rounded-xl border border-slate-200 p-4 space-y-2">
-                          <SkeletonBlock rounded="md" className="h-4 w-1/4" />
-                          <SkeletonBlock rounded="md" className="h-3 w-1/6" />
-                          <SkeletonBlock rounded="md" className="h-4 w-3/4" />
-                        </div>
-                      </div>
-                    ) : addresses.length === 0 ? (
+                    {addresses.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
                         <i className="fa-solid fa-location-dot mb-3 text-2xl text-slate-300" />
                         <p className="text-sm text-slate-500">No delivery addresses found.</p>
@@ -730,19 +732,7 @@ function CheckoutPageContent() {
 
                   <div className="p-5">
                      {/* Items */}
-                     {isLoading ? (
-                       <div className="mb-4 space-y-3 pr-1">
-                         <div className="flex items-center gap-3">
-                           <SkeletonBlock rounded="lg" className="h-12 w-12 shrink-0" />
-                           <div className="flex-1 space-y-1.5">
-                             <SkeletonBlock rounded="md" className="h-3.5 w-2/3" />
-                             <SkeletonBlock rounded="md" className="h-3 w-1/4" />
-                           </div>
-                           <SkeletonBlock rounded="md" className="h-3.5 w-12" />
-                         </div>
-                       </div>
-                     ) : (
-                       <div className="max-h-60 space-y-3 overflow-y-auto pr-1">
+                     <div className="max-h-60 space-y-3 overflow-y-auto pr-1">
                          {displayItems.map((item, idx) => (
                            <div key={`${item.item_id}-${idx}`} className="flex items-center gap-3">
                              {item.thumbnail ? (
@@ -764,7 +754,6 @@ function CheckoutPageContent() {
                            </div>
                          ))}
                        </div>
-                     )}
 
                     {/* Booking details card */}
                     {isBookingMode && (bBookingDate || bTimeSlot) && (
@@ -807,11 +796,7 @@ function CheckoutPageContent() {
                      <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
                        <div className="flex justify-between text-xs text-slate-600">
                          <span>Subtotal</span>
-                         {isLoading ? (
-                           <span className="h-3 w-16 rounded bg-slate-200 animate-pulse" />
-                         ) : (
-                           <span>{orderCurrency} {orderTotal.toFixed(2)}</span>
-                         )}
+                         <span>{orderCurrency} {orderTotal.toFixed(2)}</span>
                        </div>
                        <div className="flex justify-between text-xs text-slate-600">
                          <span>{isBookingMode ? "Service Fee" : "Shipping"}</span>
@@ -825,11 +810,7 @@ function CheckoutPageContent() {
                        )}
                        <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
                          <span>Total</span>
-                         {isLoading ? (
-                           <span className="h-4.5 w-20 rounded bg-slate-200 animate-pulse" />
-                         ) : (
-                           <span>{orderCurrency} {finalTotal.toFixed(2)}</span>
-                         )}
+                         <span>{orderCurrency} {finalTotal.toFixed(2)}</span>
                        </div>
                      </div>
 

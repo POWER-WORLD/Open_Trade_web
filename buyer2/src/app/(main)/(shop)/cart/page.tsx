@@ -318,10 +318,8 @@ export default function CartPage() {
                 )}
 
                 {isLoading ? (
-                  <div className="space-y-3 mb-4">
-                    {[1, 2, 3].map((i) => (
-                      <CartItemRowSkeleton key={i} />
-                    ))}
+                  <div className="mb-4">
+                    <CartItemRowSkeleton />
                   </div>
                 ) : productItems.length === 0 ? (
                   <p className="text-center text-sm text-slate-500 py-4">No products in cart.</p>
@@ -373,10 +371,8 @@ export default function CartPage() {
               </div>
               <div className="p-5">
                 {isLoading ? (
-                  <div className="space-y-3">
-                    {[1, 2].map((i) => (
-                      <CartItemRowSkeleton key={i} />
-                    ))}
+                  <div className="mb-4">
+                    <CartItemRowSkeleton />
                   </div>
                 ) : serviceItems.length === 0 ? (
                   <p className="text-center text-sm text-slate-500 py-4">No services saved. Browse services to add.</p>

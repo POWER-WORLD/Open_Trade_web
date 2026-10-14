@@ -339,11 +339,7 @@ export default function NotificationsPage() {
           </div>
 
           {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => (
-                <NotificationRowSkeleton key={i} />
-              ))}
-            </div>
+            <NotificationRowSkeleton />
           ) : filteredItems.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center">
               <i className="fa-solid fa-bell-slash text-3xl text-slate-300 mb-2" />

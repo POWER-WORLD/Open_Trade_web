@@ -16,7 +16,7 @@ import {
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
-import { MessagesSkeleton, SkeletonBlock } from '@/components/ui/SkeletonLoader';
+import { MessagesSkeleton } from '@/components/ui/SkeletonLoader';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { buyerApi } from '@/services/api';
 import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
@@ -1285,17 +1285,8 @@ function MessagesPageContent() {
 
               <div className="max-h-[70vh] overflow-y-auto">
                 {isLoadingConversations ? (
-                  <div className="space-y-1">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-4 py-3">
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <SkeletonBlock rounded="md" className="h-4 w-1/2" />
-                          <SkeletonBlock rounded="md" className="h-3.5 w-3/4" />
-                          <SkeletonBlock rounded="md" className="h-3 w-1/4" />
-                        </div>
-                        <SkeletonBlock rounded="md" className="h-3 w-10 shrink-0" />
-                      </div>
-                    ))}
+                  <div className="p-3">
+                    <div className="h-64 w-full rounded-2xl border border-slate-200/60 bg-slate-100/80 animate-pulse" />
                   </div>
                 ) : filteredConversations.length === 0 ? (
                   <p className="p-4 text-sm text-slate-500">No conversations found.</p>
@@ -1440,19 +1431,7 @@ function MessagesPageContent() {
                     ) : null}
 
                     {isLoadingMessages && messages.length === 0 ? (
-                      <div className="space-y-3 pr-1">
-                        {[1, 2, 3].map((i) => (
-                          <div
-                            key={i}
-                            className={`max-w-[70%] space-y-1.5 rounded-2xl border border-slate-200 bg-slate-100 px-3 py-2 ${
-                              i % 2 === 0 ? 'ml-auto rounded-br-md' : 'rounded-bl-md'
-                            }`}
-                          >
-                            <SkeletonBlock rounded="md" className="h-4 w-48" />
-                            <SkeletonBlock rounded="md" className="h-3 w-12" />
-                          </div>
-                        ))}
-                      </div>
+                      <div className="h-72 w-full rounded-2xl border border-slate-200/60 bg-slate-100/80 animate-pulse" />
                     ) : messages.length === 0 ? (
                       <p className="text-sm text-slate-500">No messages yet. Say hello to start.</p>
                     ) : (

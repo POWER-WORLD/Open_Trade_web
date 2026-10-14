@@ -6,7 +6,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from "
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
-import { SkeletonBlock } from "@/components/ui/SkeletonLoader";
+import { SettingsSkeleton } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import { clearAuthData, getUser, setUser } from "@/services/auth";
 import { uploadFileDirectToCloudinary } from "@/services/cloudinaryUpload";
@@ -677,7 +677,10 @@ export default function SettingsPage() {
       >
         <ResponseAlert message={error} variant="error" className="mb-4" />
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {isLoading ? (
+          <SettingsSkeleton />
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-5">
             {/* Section 1: Profile Information & Photo */}
             <form
@@ -880,21 +883,15 @@ export default function SettingsPage() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Email Address</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
-                      {isLoading ? (
-                        <SkeletonBlock rounded="md" className="mt-1 h-4 w-40" />
+                      <p className="text-sm font-semibold text-slate-900">{profile?.buyer_email}</p>
+                      {profile?.buyer_email_verified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                        </span>
                       ) : (
-                        <>
-                          <p className="text-sm font-semibold text-slate-900">{profile?.buyer_email}</p>
-                          {profile?.buyer_email_verified ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                              <i className="fa-solid fa-circle-check text-[10px]" /> Verified
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                              <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
-                            </span>
-                          )}
-                        </>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
+                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                        </span>
                       )}
                     </div>
                   </div>
@@ -924,21 +921,15 @@ export default function SettingsPage() {
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Mobile Number</p>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
-                      {isLoading ? (
-                        <SkeletonBlock rounded="md" className="mt-1 h-4 w-32" />
+                      <p className="text-sm font-semibold text-slate-900">{profile?.buyer_phone_number}</p>
+                      {profile?.buyer_phone_verified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                        </span>
                       ) : (
-                        <>
-                          <p className="text-sm font-semibold text-slate-900">{profile?.buyer_phone_number}</p>
-                          {profile?.buyer_phone_verified ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                              <i className="fa-solid fa-circle-check text-[10px]" /> Verified
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                              <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
-                            </span>
-                          )}
-                        </>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
+                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                        </span>
                       )}
                     </div>
                   </div>
@@ -1162,24 +1153,21 @@ export default function SettingsPage() {
           <aside className="space-y-4">
             <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-500">Account Summary</h3>
-              {profile || isLoading ? (
+              {profile ? (
                 <dl className="mt-3 space-y-2 text-sm">
-                  <SummaryRow label="User ID" value={profile?.user_id ?? ""} isLoading={isLoading} />
-                  <SummaryRow label="Buyer ID" value={profile?.buyer_id ?? ""} isLoading={isLoading} />
+                  <SummaryRow label="User ID" value={profile.user_id ?? ""} />
+                  <SummaryRow label="Buyer ID" value={profile.buyer_id ?? ""} />
                   <SummaryRow
                     label="Email verified"
                     value={profile?.buyer_email_verified ? "Yes" : "No"}
-                    isLoading={isLoading}
                   />
                   <SummaryRow
                     label="Phone verified"
                     value={profile?.buyer_phone_verified ? "Yes" : "No"}
-                    isLoading={isLoading}
                   />
                   <SummaryRow
                     label="Loyalty Tier"
                     value={profile?.buyer_loyalty_tier ? `${profile.buyer_loyalty_tier} tier` : "Bronze"}
-                    isLoading={isLoading}
                   />
                 </dl>
               ) : (
@@ -1203,6 +1191,7 @@ export default function SettingsPage() {
             </article>
           </aside>
         </div>
+        )}
       </AccountPageShell>
 
       {/* Email Update Modal */}
@@ -1622,20 +1611,13 @@ function InputField({
 type SummaryRowProps = {
   label: string;
   value: string;
-  isLoading?: boolean;
 };
 
-function SummaryRow({ label, value, isLoading = false }: SummaryRowProps) {
+function SummaryRow({ label, value }: SummaryRowProps) {
   return (
     <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
       <dt className="text-slate-500">{label}</dt>
-      {isLoading ? (
-        <dd>
-          <SkeletonBlock rounded="md" className="h-4 w-24" />
-        </dd>
-      ) : (
-        <dd className="text-right font-semibold text-slate-900">{value}</dd>
-      )}
+      <dd className="text-right font-semibold text-slate-900">{value}</dd>
     </div>
   );
 }

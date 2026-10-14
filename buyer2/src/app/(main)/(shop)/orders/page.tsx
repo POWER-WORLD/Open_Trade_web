@@ -1064,11 +1064,7 @@ function OrdersPageContent() {
             </div>
 
             {isLoading ? (
-              <div className="space-y-4">
-                {[1, 2].map((i) => (
-                  <OrderRowSkeleton key={i} />
-                ))}
-              </div>
+              <OrderRowSkeleton />
             ) : filteredOrders.length > 0 ? (
               <div className="space-y-4">
                 {filteredOrders.map((order) => (
@@ -1109,11 +1105,7 @@ function OrdersPageContent() {
         {activeTab === "bookings" && (
           <div className="space-y-4">
             {isLoading ? (
-              <div className="space-y-4">
-                {[1, 2].map((i) => (
-                  <OrderRowSkeleton key={i} />
-                ))}
-              </div>
+              <OrderRowSkeleton />
             ) : bookings.length > 0 ? (
               bookings.map((booking) => (
                 <BookingCard key={booking.booking_id} booking={booking} />
@@ -1219,11 +1211,7 @@ export default function OrdersPage() {
           title="My Orders & Bookings"
           subtitle="Track your orders, view shipping status, and manage service appointments."
         >
-          <div className="space-y-4">
-            <OrderRowSkeleton />
-            <OrderRowSkeleton />
-            <OrderRowSkeleton />
-          </div>
+          <OrderRowSkeleton />
         </AccountPageShell>
       }
     >

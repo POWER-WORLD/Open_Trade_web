@@ -36,7 +36,7 @@ export function FeaturedShell({
         <div className="mt-6 space-y-8 lg:mt-8 lg:space-y-10">
           <FeaturedShop shopsData={shopsData} />
           <FeaturedProducts productsData={productsData} />
-          <FeaturedProviders providersData={providersData} />
+          <FeaturedProviders providersData={providersData} servicesData={servicesData} shopsData={shopsData} productsData={productsData} />
           <FeaturedServices servicesData={servicesData} />
         </div>
       </div>

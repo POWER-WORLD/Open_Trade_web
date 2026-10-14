@@ -763,10 +763,10 @@ function buildMarketplaceProduct(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : seededFloat(`${id}:rating`, 4.1, 4.9);
+    : asNumber(productDoc.rating || productDoc.average_rating, 0);
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : seededInt(`${id}:reviews`, 8, 980);
+    : asNumber(productDoc.reviewsCount || productDoc.reviews_count, 0);
 
   const resolvedSlug = asString(productDoc.product_slug || productDoc.slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product');
   const resolvedBrand = asString(productDoc.product_brand_id || productDoc.brand || shopDoc?.shop_name || 'Marketplace Seller');
@@ -825,7 +825,7 @@ function buildMarketplaceProduct(
     specifications: Object.keys(specifications).length > 0 ? specifications : undefined,
     rating,
     reviewsCount,
-    soldCount: seededInt(`${id}:sold`, 12, 3400),
+    soldCount: asNumber(productDoc.soldCount || productDoc.sold_count, 0),
     shipping: {
       freeShipping: asBoolean(attributes.freeShipping, true),
       estimatedDays: asString(attributes.estimatedDays, '2-4 business days'),
@@ -913,10 +913,10 @@ function buildMarketplaceService(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : seededFloat(`${id}:rating`, 4.0, 4.9);
+    : asNumber(serviceDoc.rating || serviceDoc.average_rating, 0);
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : seededInt(`${id}:reviews`, 6, 860);
+    : asNumber(serviceDoc.reviewsCount || serviceDoc.reviews_count, 0);
 
   const pricing: any = {
     type: service_pricing_type,
@@ -983,7 +983,7 @@ function buildMarketplaceService(
     process: asStringArray(attributes.process),
     rating,
     reviewsCount,
-    bookingCount: seededInt(`${id}:bookings`, 20, 4_800),
+    bookingCount: asNumber(serviceDoc.bookingCount || serviceDoc.booking_count, 0),
     tags: Array.from(new Set([category, subCategory, ...asStringArray(attributes.tags)]))
       .filter((tag) => tag.length > 0)
       .slice(0, 8),
@@ -1058,10 +1058,10 @@ function buildMarketplaceShop(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : seededFloat(`${shopId}:rating`, 4.2, 4.9);
+    : asNumber(shopDoc.rating || shopDoc.average_rating, 0);
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : 0;
+    : asNumber(shopDoc.reviewsCount || shopDoc.reviews_count, 0);
 
   const resolvedSlug = asString(shopDoc.shop_slug || shopDoc.slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
   const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status || shopDoc.space_status, 'active');
@@ -1086,6 +1086,8 @@ function buildMarketplaceShop(
     shop_pin_code: asString(shopDoc.shop_pin_code || storeAddress.address_pin_code || storeAddress.shop_pin_code || storeAddress.postalCode || storeAddress.postal_code, ''),
     shop_status: resolvedStatus,
     shop_visibility: resolvedVisibility,
+    shop_type,
+    seller_type: shop_type === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
 
     // UI & Client projection fields
     id: shopId,
@@ -1230,10 +1232,10 @@ function buildMarketplaceProvider(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : seededFloat(`${shopId}:rating`, 4.2, 4.9);
+    : asNumber(shopDoc.provider_rating || shopDoc.rating, 0);
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : 0;
+    : asNumber(shopDoc.provider_reviews_count || shopDoc.reviewsCount, 0);
 
   const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.shop_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
   const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.shop_status || shopDoc.status || shopDoc.space_status, 'active');
@@ -1254,6 +1256,8 @@ function buildMarketplaceProvider(
     provider_experience: yearsInBusiness,
     provider_rating: rating,
     provider_status: resolvedStatus,
+    shop_type,
+    seller_type: shop_type === 'hybrid_seller' ? 'hybrid_seller' : 'service_seller',
 
     // UI & Client projection fields
     id: shopId,

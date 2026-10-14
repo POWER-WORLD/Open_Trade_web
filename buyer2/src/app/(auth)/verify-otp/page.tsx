@@ -257,10 +257,6 @@ function VerifyOtpPageContent() {
 
 function VerifyOtpSkeleton() {
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-      <div className="h-7 w-40 animate-pulse rounded bg-slate-200" />
-      <div className="mt-6 h-12 animate-pulse rounded-xl bg-slate-200" />
-      <div className="mt-4 h-10 animate-pulse rounded-xl bg-slate-300" />
-    </section>
+    <div className="h-[360px] w-full rounded-3xl border border-slate-200/60 bg-slate-100/80 animate-pulse shadow-xl" />
   );
 }
