@@ -83,7 +83,8 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
               categories={provider.categories}
               jobsCompleted={provider.stats?.jobsCompleted}
               followers_count={provider.followersCount}
-              responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
+              distance={provider.distance}
+              responseTime={provider.responseTime || provider.response_time || (provider.stats?.avgResponseTimeHours ? `< ${provider.stats.avgResponseTimeHours} hrs` : undefined)}
               rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
               address={provider.contact?.address}
               city={provider.contact?.city}

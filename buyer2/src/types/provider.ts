@@ -91,6 +91,9 @@ export type ServiceProviderData = {
   sellerRole?: string;
   seller_role?: string;
   isHybrid?: boolean;
+  distance?: string;
+  responseTime?: string;
+  response_time?: string;
 
   // Legacy / projection fields
   id: string;

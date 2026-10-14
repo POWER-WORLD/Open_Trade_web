@@ -218,6 +218,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 shop_pin_code={shop.shop_pin_code}
                 space_name={shop.shop_name}
                 years_on_platform={shop.stats?.yearsInBusiness}
+                distance={shop.distance}
                 tags={shop.tags}
                 isVerified={shop.isVerified}
                 verificationLevel={shop.verificationLevel}
@@ -545,7 +546,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   categories={provider.categories}
                   jobsCompleted={provider.stats?.jobsCompleted}
                   followers_count={provider.followersCount}
-                  responseTime={provider.stats?.avgResponseTimeHours ? `~${provider.stats.avgResponseTimeHours}h` : undefined}
+                  distance={provider.distance}
+                  responseTime={provider.responseTime || provider.response_time || (provider.stats?.avgResponseTimeHours ? `< ${provider.stats.avgResponseTimeHours} hrs` : undefined)}
                   rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
                   address={provider.contact?.address}
                   city={provider.contact?.city}

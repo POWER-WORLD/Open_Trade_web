@@ -1088,6 +1088,7 @@ function buildMarketplaceShop(
     shop_visibility: resolvedVisibility,
     shop_type,
     seller_type: shop_type === 'hybrid_seller' ? 'hybrid_seller' : 'goods_seller',
+    distance: `${seededFloat(`${shopId}:distance`, 0.8, 4.8, 1)} km away`,
 
     // UI & Client projection fields
     id: shopId,
@@ -1258,6 +1259,9 @@ function buildMarketplaceProvider(
     provider_status: resolvedStatus,
     shop_type,
     seller_type: shop_type === 'hybrid_seller' ? 'hybrid_seller' : 'service_seller',
+    distance: `${seededFloat(`${shopId}:distance`, 0.8, 4.8, 1)} km away`,
+    responseTime: '< 1 hr',
+    response_time: '< 1 hr',
 
     // UI & Client projection fields
     id: shopId,

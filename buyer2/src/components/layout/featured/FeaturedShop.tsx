@@ -51,6 +51,7 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
             shop_pin_code={shop.shop_pin_code}
             space_name={shop.shop_name}
             years_on_platform={shop.stats?.yearsInBusiness}
+            distance={shop.distance}
             tags={shop.tags}
             isVerified={shop.isVerified}
             verificationLevel={shop.verificationLevel}

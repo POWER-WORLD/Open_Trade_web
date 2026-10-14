@@ -31,6 +31,7 @@ export type ServiceProvidersCardProps = {
   reviewsCount?: string | number;
   experience?: string | number;
   responseTime?: string;
+  response_time?: string;
   rateLabel?: string;
   rate?: string | number;
   tags?: { name: string; color?: string }[];
@@ -262,6 +263,53 @@ function formatFollowersCount(val: string | number | undefined): string {
   return str || "0";
 }
 
+function resolveDeterministicDistance(seedId: string, explicit?: string): string {
+  if (explicit && explicit.trim()) {
+    const trimmed = explicit.trim();
+    if (trimmed.toLowerCase().includes("away")) return trimmed;
+    if (
+      trimmed.toLowerCase().includes("km") ||
+      trimmed.toLowerCase().includes("mi") ||
+      trimmed.toLowerCase().includes("m")
+    ) {
+      return `${trimmed} away`;
+    }
+    return `${trimmed} km away`;
+  }
+  const safeSeed = seedId || "provider";
+  let hash = 0;
+  for (let i = 0; i < safeSeed.length; i++) {
+    hash = (hash * 31 + safeSeed.charCodeAt(i)) >>> 0;
+  }
+  const km = (0.8 + ((hash % 41) * 0.1)).toFixed(1);
+  return `${km} km away`;
+}
+
+function formatResponseTime(params: {
+  responseTime?: string;
+  response_time?: string;
+  seedId?: string;
+}): string {
+  const explicit = (params.responseTime || params.response_time || "").trim();
+  if (explicit) {
+    if (
+      explicit.toLowerCase().includes("hr") ||
+      explicit.toLowerCase().includes("min") ||
+      explicit.toLowerCase().includes("%")
+    ) {
+      return explicit;
+    }
+    return `~${explicit} hrs`;
+  }
+  const safeSeed = params.seedId || "provider";
+  let hash = 0;
+  for (let i = 0; i < safeSeed.length; i++) {
+    hash = (hash * 31 + safeSeed.charCodeAt(i)) >>> 0;
+  }
+  const presets = ["< 1 hr", "~1 hr", "< 2 hrs", "~30 mins"];
+  return presets[hash % presets.length] || "< 1 hr";
+}
+
 function buildResolvedLocation(params: {
   fullAddress?: string;
   full_address?: string;
@@ -280,10 +328,10 @@ function buildResolvedLocation(params: {
   pincode?: string;
   postal_code?: string;
   distance?: string;
+  seedId?: string;
 }): { shortLocation: string; fullAddress: string; distanceBadge: string } {
   const explicitFull = (params.full_address || params.fullAddress || "").trim();
   const rawLoc = (params.location_text || params.locationText || "").trim();
-  const explicitDistance = (params.distance || "").trim();
 
   let baseAddress = (params.provider_address || params.address || "").trim();
   let city = (params.provider_city || params.city || "").trim();
@@ -297,34 +345,31 @@ function buildResolvedLocation(params: {
     ""
   ).trim();
 
-  let resolvedDist = explicitDistance;
-
+  let extractedDist = (params.distance || "").trim();
   if (rawLoc) {
     if (rawLoc.includes("•")) {
       const parts = rawLoc.split("•").map((p) => p.trim());
-      if (parts[1] && !resolvedDist) resolvedDist = parts[1];
-      if (!baseAddress && !city) {
-        baseAddress = parts[0] || "";
-      }
+      if (parts[1] && !extractedDist) extractedDist = parts[1];
+      if (!baseAddress && !city) baseAddress = parts[0] || "";
     } else if (rawLoc.includes("|")) {
       const parts = rawLoc.split("|").map((p) => p.trim());
-      if (parts[1] && !resolvedDist) resolvedDist = parts[1];
-      if (!baseAddress && !city) {
-        baseAddress = parts[0] || "";
-      }
+      if (parts[1] && !extractedDist) extractedDist = parts[1];
+      if (!baseAddress && !city) baseAddress = parts[0] || "";
     }
   }
+
+  const resolvedDist = resolveDeterministicDistance(params.seedId || baseAddress || city || "provider", extractedDist);
 
   if (!baseAddress && !city) {
     if (explicitFull) {
       return {
-        shortLocation: explicitFull,
+        shortLocation: `${explicitFull} • ${resolvedDist}`,
         fullAddress: explicitFull,
         distanceBadge: resolvedDist,
       };
     }
     return {
-      shortLocation: "Location not specified",
+      shortLocation: `Location not specified • ${resolvedDist}`,
       fullAddress: "Location not specified",
       distanceBadge: resolvedDist,
     };
@@ -356,7 +401,7 @@ function buildResolvedLocation(params: {
     shortLoc += ` - ${pin}`;
   }
   if (resolvedDist) {
-    shortLoc += ` | ${resolvedDist}`;
+    shortLoc += ` • ${resolvedDist}`;
   }
 
   return {
@@ -388,6 +433,7 @@ export function ServiceProvidersCard({
   jobsCompleted,
   jobs_completed,
   responseTime,
+  response_time,
   rateLabel,
   rate,
   tags,
@@ -541,6 +587,11 @@ export function ServiceProvidersCard({
   const resolvedYears = formatYears(years_on_platform ?? yearsOnPlatform ?? provider_experience ?? experience);
   const resolvedJobsCompleted = formatJobsCompleted(jobs_completed ?? jobsCompleted);
   const resolvedFollowersCount = formatFollowersCount(followers_count ?? followersCount);
+  const resolvedResponseTime = formatResponseTime({
+    responseTime,
+    response_time,
+    seedId: resolvedProviderId || resolvedSlug || resolvedName,
+  });
 
   // 7. Location resolution
   const {
@@ -565,6 +616,7 @@ export function ServiceProvidersCard({
     pincode,
     postal_code,
     distance,
+    seedId: resolvedProviderId || resolvedSlug || resolvedName,
   });
 
   const providerHref = href ?? getProviderDetailHref(resolvedSlug);
@@ -801,20 +853,17 @@ export function ServiceProvidersCard({
           </div>
         </div>
 
-        {/* 2. Years on Platform */}
+        {/* 2. Response Time */}
         <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-white/80 bg-white/60 p-2 sm:p-2.5 shadow-2xs backdrop-blur-md transition-all hover:bg-white/80">
           <div className="flex h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/50 bg-slate-100/70 text-slate-700">
             <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-              <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" />
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
             </svg>
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] sm:text-[10.5px] font-medium text-slate-500 leading-tight">Years on Platform</p>
-            <p className="mt-0.5 truncate text-xs sm:text-sm font-bold leading-tight text-slate-900">{resolvedYears}</p>
+            <p className="text-[10px] sm:text-[10.5px] font-medium text-slate-500 leading-tight">Response Time</p>
+            <p className="mt-0.5 truncate text-xs sm:text-sm font-bold leading-tight text-slate-900">{resolvedResponseTime}</p>
           </div>
         </div>
 
@@ -887,16 +936,20 @@ export function ServiceProvidersCard({
           </div>
         </div>
 
-        {/* 4. Jobs Completed (or Followers) */}
+        {/* 4. Years on Platform */}
         <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-white/80 bg-white/60 p-2 sm:p-2.5 shadow-2xs backdrop-blur-md transition-all hover:bg-white/80">
           <div className="flex h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/50 bg-slate-100/70 text-slate-700">
             <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+              <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" />
             </svg>
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] sm:text-[10.5px] font-medium text-slate-500 leading-tight">Jobs</p>
-            <p className="mt-0.5 truncate text-xs sm:text-sm font-bold leading-tight text-slate-900">{resolvedJobsCompleted}</p>
+            <p className="text-[10px] sm:text-[10.5px] font-medium text-slate-500 leading-tight">Years on Platform</p>
+            <p className="mt-0.5 truncate text-xs sm:text-sm font-bold leading-tight text-slate-900">{resolvedYears}</p>
           </div>
         </div>
       </div>

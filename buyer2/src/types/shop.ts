@@ -83,6 +83,7 @@ export type ShopData = {
   shop_pin_code: string;
   shop_status: string;
   shop_visibility: string;
+  distance?: string;
 
   // Legacy / projection fields
   id: string;
