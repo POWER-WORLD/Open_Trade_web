@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { NewFilterState } from "@/components/layout/new/newFilterTypes";
-import { DENSE_CARD_GRID_CLASS } from "@/constants/cardLayout";
+import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/types/service";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
@@ -82,7 +82,7 @@ export function NewServices({ servicesData, filters }: NewServicesProps) {
       {newServices.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No new items available.</div>
       ) : (
-        <div className={DENSE_CARD_GRID_CLASS}>
+        <div className={`grid ${SERVICE_CARD_GRID_CLASS}`}>
           {newServices.map((service) => (
             <div key={service.service_id} className="transition-transform duration-200 hover:-translate-y-0.5">
               <ServicesCard

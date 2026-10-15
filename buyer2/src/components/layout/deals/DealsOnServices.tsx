@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { DealsFilterState } from "@/components/layout/deals/dealsFilterTypes";
-import { DENSE_CARD_GRID_CLASS } from "@/constants/cardLayout";
+import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/types/service";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
@@ -93,7 +93,7 @@ export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps)
       {dealServices.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No deals available right now.</div>
       ) : (
-        <div className={DENSE_CARD_GRID_CLASS}>
+        <div className={`grid ${SERVICE_CARD_GRID_CLASS}`}>
           {dealServices.map((service) => {
             const discountPercent = getServiceDiscountPercent(service);
             const discountedPrice = Number(((service.service_price || service.pricing.basePrice) * (1 - discountPercent / 100)).toFixed(2));

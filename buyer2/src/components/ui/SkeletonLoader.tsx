@@ -102,6 +102,17 @@ export function ProviderCardSkeleton({ className = "" }: { className?: string })
   );
 }
 
+/** ServiceCardSkeleton — single block representing a loading service card. */
+export function ServiceCardSkeleton({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading service"
+      className={`h-[380px] sm:h-[400px] w-full rounded-[22px] border border-slate-200/60 bg-slate-100/80 animate-pulse ${className}`}
+    />
+  );
+}
+
 // ─── Card Grid Loader ────────────────────────────────────────────────────────
 
 type CardGridSkeletonProps = {

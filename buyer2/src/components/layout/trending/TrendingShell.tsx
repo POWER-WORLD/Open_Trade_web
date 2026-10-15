@@ -11,8 +11,14 @@ import type { ProductData } from "@/lib/productData";
 import type { ServiceData } from "@/lib/serviceData";
 import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
 import type { ServiceProviderData } from "@/types/provider";
-import type { ShopData } from "@/types/shop";
-import { TRENDING_SHELL_MAX_WIDTH_CLASS, getDenseCardColumnCount, getShopCardColumnCount } from "@/constants/cardLayout";
+import {
+  TRENDING_SHELL_MAX_WIDTH_CLASS,
+  getDenseCardColumnCount,
+  getProductCardColumnCount,
+  getProviderCardColumnCount,
+  getServiceCardColumnCount,
+  getShopCardColumnCount,
+} from "@/constants/cardLayout";
 import { getProductDetailHref, getServiceDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
 
 type TrendingShellProps = {
@@ -49,16 +55,24 @@ type TrendingHandlers = {
   productsData?: ProductData[];
 };
 
-const getVisibleCardCount = (isShop = false) => {
+const getVisibleCardCount = (category?: TrendingCategory) => {
   if (typeof window === "undefined") {
     return 3;
   }
 
-  if (isShop) {
-    return getShopCardColumnCount(window.innerWidth);
+  if (category === "products") {
+    return getProductCardColumnCount(window.innerWidth);
   }
 
-  return getDenseCardColumnCount(window.innerWidth);
+  if (category === "services") {
+    return getServiceCardColumnCount(window.innerWidth);
+  }
+
+  if (category === "providers") {
+    return getProviderCardColumnCount(window.innerWidth);
+  }
+
+  return getShopCardColumnCount(window.innerWidth);
 };
 
 function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx: number, handlers: TrendingHandlers) {
@@ -276,7 +290,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
 
   useEffect(() => {
     const handleResize = () => {
-      setVisibleCards(getVisibleCardCount(category === "shops"));
+      setVisibleCards(getVisibleCardCount(category));
     };
 
     handleResize();

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { DealsFilterState } from "@/components/layout/deals/dealsFilterTypes";
-import { DENSE_CARD_GRID_CLASS } from "@/constants/cardLayout";
+import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ProductCard } from "@/features/products/components/ProductCard";
 import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
@@ -85,7 +85,7 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
       {dealProducts.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No deals available right now.</div>
       ) : (
-        <div className={DENSE_CARD_GRID_CLASS}>
+        <div className={`grid ${PRODUCT_CARD_GRID_CLASS}`}>
           {dealProducts.map((product) => {
             const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
             const discountPercent = product.pricing.discountPercent ?? 0;

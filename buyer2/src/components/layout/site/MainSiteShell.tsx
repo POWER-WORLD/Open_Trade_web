@@ -21,6 +21,7 @@ import { ServiceProvidersCard } from "@/features/providers/components/ServicePro
 import { ServiceProvidersSidebar } from "@/features/providers/components/ServiceProvidersSidebar";
 import { ShopCard } from "@/features/shop/components/ShopCard";
 import { ShopSidebar } from "@/features/shop/components/ShopSidebar";
+import { PRODUCT_CARD_GRID_CLASS, PROVIDER_CARD_GRID_CLASS, SERVICE_CARD_GRID_CLASS, SHOP_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ProductData } from "@/lib/productData";
 import type { ServiceData } from "@/lib/serviceData";
 import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
@@ -182,7 +183,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Shop Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            cardsClassName="!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5"
+            cardsClassName={SHOP_CARD_GRID_CLASS}
             getSearchText={(shop) => `${shop.shop_name} ${shop.shop_description || shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`}
             getRating={(shop) => shop.rating}
             renderCard={(shop, idx) => (
@@ -248,7 +249,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             enableUniversal
             activeType="products"
             dataList={navbarFilteredProducts}
-            cardsClassName="gap-3"
+            cardsClassName={PRODUCT_CARD_GRID_CLASS}
             supportsPriceFilter
             sidebarToggleLabel="Product Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
@@ -390,7 +391,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             enableUniversal
             activeType="services"
             dataList={sortedServices}
-            cardsClassName="gap-3"
+            cardsClassName={SERVICE_CARD_GRID_CLASS}
             supportsPriceFilter
             sidebarToggleLabel="Service Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
@@ -482,7 +483,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             enableUniversal
             activeType="providers"
             dataList={navbarFilteredProviders}
-            cardsClassName="!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5"
+            cardsClassName={PROVIDER_CARD_GRID_CLASS}
             sidebarToggleLabel="Provider Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
@@ -603,7 +604,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
 
               <MainSectionShell
                 mainColSpanClassName={sidebar ? "lg:col-span-10" : "lg:col-span-12"}
-                cardsClassName={cardsClassName ?? (selectedCategory === "shops" ? "!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5" : undefined)}
+                cardsClassName={cardsClassName ?? (selectedCategory === "shops" ? SHOP_CARD_GRID_CLASS : selectedCategory === "providers" ? PROVIDER_CARD_GRID_CLASS : selectedCategory === "products" ? PRODUCT_CARD_GRID_CLASS : selectedCategory === "services" ? SERVICE_CARD_GRID_CLASS : undefined)}
               >
                 {children}
               </MainSectionShell>

@@ -143,7 +143,7 @@ export function FilterBar({
           </label>
         ) : null}
 
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 md:col-start-2 xl:col-start-6">
           {onToggleSidebar ? (
             <button
               onClick={onToggleSidebar}

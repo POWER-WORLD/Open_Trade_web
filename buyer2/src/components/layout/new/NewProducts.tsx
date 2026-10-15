@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { NewFilterState } from "@/components/layout/new/newFilterTypes";
-import { DENSE_CARD_GRID_CLASS } from "@/constants/cardLayout";
+import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ProductCard } from "@/features/products/components/ProductCard";
 import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
@@ -92,7 +92,7 @@ export function NewProducts({ productsData, filters }: NewProductsProps) {
       {newProducts.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No new items available.</div>
       ) : (
-        <div className={DENSE_CARD_GRID_CLASS}>
+        <div className={`grid ${PRODUCT_CARD_GRID_CLASS}`}>
           {newProducts.map((product) => {
             const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
             const shippingText = product.shipping.freeShipping

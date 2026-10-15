@@ -36,6 +36,7 @@ type ProductCardProps = {
   unitPrice?: number;
   preventActionNavigation?: boolean;
   fluidLayout?: boolean;
+  className?: string;
 
   // Canonical standardized props
   product_id?: string;
@@ -80,6 +81,7 @@ export function ProductCard({
   onAddToWishlist,
   itemId,
   preventActionNavigation = false,
+  className = "",
   product_id,
   product_name,
   product_price,
@@ -167,7 +169,7 @@ export function ProductCard({
   };
 
   return (
-    <CardWrapper className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl">
+    <CardWrapper className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl ${className}`}>
       {/* ── Product image ── */}
       <div className="relative aspect-4/3 w-full overflow-hidden">
         {href ? (
@@ -177,7 +179,7 @@ export function ProductCard({
         ) : (
           <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} unoptimized />
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to- from-black/40 via-transparent to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
 
         {/* top-left badges */}
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1.5">

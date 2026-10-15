@@ -38,6 +38,7 @@ type ServicesCardProps = {
   actionLabel?: string;
   preventActionNavigation?: boolean;
   fluidLayout?: boolean;
+  className?: string;
 
   // Canonical standardized props
   service_id?: string;
@@ -86,6 +87,7 @@ export function ServicesCard({
   currency,
   actionLabel = "View Service",
   preventActionNavigation,
+  className = "",
   service_id,
   provider_name,
   provider_logo_url,
@@ -114,10 +116,10 @@ export function ServicesCard({
   const priceNumber = typeof resolvedPrice === "number" ? resolvedPrice : Number.parseFloat(String(resolvedPrice));
   const formattedPrice = Number.isFinite(priceNumber)
     ? new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: (currency || "USD").toUpperCase(),
-        maximumFractionDigits: 2,
-      }).format(priceNumber)
+      style: "currency",
+      currency: (currency || "USD").toUpperCase(),
+      maximumFractionDigits: 2,
+    }).format(priceNumber)
     : String(resolvedPrice);
 
   const handlePrimaryAction = () => {
@@ -180,7 +182,7 @@ export function ServicesCard({
   };
 
   return (
-    <CardWrapper className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl">
+    <CardWrapper className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl ${className}`}>
       {/* ── Image area ── */}
       <div className="relative aspect-[4/3] w-full overflow-hidden">
         <Image src={resolvedImage} alt={resolvedTitle} width={800} height={600} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" unoptimized />

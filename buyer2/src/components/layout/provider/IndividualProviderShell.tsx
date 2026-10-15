@@ -11,6 +11,7 @@ import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
 import { IndividualShopProviderBanner } from "@/features/home/components/IndividualShopProviderBanner";
 import { EntityReviewsSection } from "@/features/reviews/components/EntityReviewsSection";
 import { ServicesCard } from "@/features/services/components/ServicesCard";
+import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ServiceData } from "@/lib/serviceData";
 import type { ServiceProviderData } from "@/types/provider";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
@@ -57,7 +58,7 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
           enableUniversal
           activeType="services"
           dataList={providerScopedServices}
-          cardsClassName="gap-3"
+          cardsClassName={SERVICE_CARD_GRID_CLASS}
           supportsCategoryFilter
           categoryOptions={providerServiceCategories}
           supportsPriceFilter

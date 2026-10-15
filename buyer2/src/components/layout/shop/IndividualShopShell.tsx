@@ -10,6 +10,7 @@ import { IndividualShopSidebar } from "@/components/layout/sidebar/IndividualSho
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
 import { IndividualShopProviderBanner } from "@/features/home/components/IndividualShopProviderBanner";
 import { ProductCard } from "@/features/products/components/ProductCard";
+import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
 import { getShopProductDetailHref } from "@/utils/detailRoutes";
@@ -60,7 +61,7 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
           enableUniversal
           activeType="products"
           dataList={shopScopedProducts}
-          cardsClassName="gap-3"
+          cardsClassName={PRODUCT_CARD_GRID_CLASS}
           supportsPriceFilter
           supportsAvailabilityFilter
           showRatingFilter={false}
