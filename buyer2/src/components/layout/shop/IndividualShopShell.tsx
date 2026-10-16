@@ -46,6 +46,14 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
     });
   }, [productsData, shop]);
 
+  const shopProductCategories = useMemo(() => {
+    const rawCategories = Array.from(new Set(shopScopedProducts.map((p) => p.category).filter(Boolean)));
+    return rawCategories.map((cat) => ({
+      value: cat.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""),
+      label: cat.replace(/[_\s]+/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
+    }));
+  }, [shopScopedProducts]);
+
   return (
     <>
       <HeroBannerShell>
@@ -59,12 +67,16 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
 
         <MainSectionShell
           enableUniversal
+          showFilterBar
           activeType="products"
           dataList={shopScopedProducts}
           cardsClassName={PRODUCT_CARD_GRID_CLASS}
+          supportsCategoryFilter
+          categoryOptions={shopProductCategories}
           supportsPriceFilter
           supportsAvailabilityFilter
-          showRatingFilter={false}
+          showCategoryFilter={shopProductCategories.length > 0}
+          showRatingFilter
           showAvailabilityFilter
           titleOverride={`Products by ${shop.shop_name}`}
           breadcrumbsOverride={["Home", "Shops", shop.shop_name]}
@@ -73,6 +85,7 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
           sidebarToggleLabel="Shop Overview"
           onToggleSidebar={() => setMobileSidebarOpen(true)}
           getSearchText={(product) => `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`}
+          getCategory={(product) => product.category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}
           getRating={(product) => product.rating}
           getPrice={(product) => (product.product_discount_price > 0 ? product.product_discount_price : product.product_price)}
           getAvailability={(product) => product.stock.inStock}

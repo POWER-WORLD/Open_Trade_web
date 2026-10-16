@@ -305,36 +305,37 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   };
 
   return (
-    <section className="relative min-h-[340px] overflow-hidden border-b border-slate-200 bg-slate-900 text-white sm:min-h-[400px] lg:min-h-[440px]">
+    <section className="relative overflow-hidden border-b border-slate-200 bg-slate-900 text-white">
+      {/* ── Background Banner Image covering all sections ── */}
       <div className="absolute inset-0">
-        <div className="relative h-full w-full min-h-[340px] sm:min-h-[400px] lg:min-h-[440px]">
-          <Image
-            src={bannerImage}
-            alt={`${name} banner`}
-            fill
-            className="object-cover"
-            sizes="100vw"
-            unoptimized={bannerImage.startsWith("http")}
-            priority
-          />
-        </div>
+        <Image
+          src={bannerImage}
+          alt={`${name} banner`}
+          fill
+          className="object-cover"
+          sizes="100vw"
+          unoptimized={bannerImage.startsWith("http")}
+          priority
+        />
       </div>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-900/78 to-slate-900/35" />
-      <div className="absolute -left-20 top-10 h-64 w-64 rounded-full bg-primary/20 blur-3xl" />
-      <div className="absolute -right-16 bottom-6 h-56 w-56 rounded-full bg-cyan-400/15 blur-3xl" />
+      {/* ── Unified Glassmorphic Dark Overlay across entire banner ── */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/30 to-black/60" />
+      <div className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
+      <div className="pointer-events-none absolute -right-16 bottom-10 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
 
-      <div className="relative z-10 min-h-[340px] sm:min-h-[400px] lg:min-h-[440px]">
+      {/* ── Upper Hero Section ── */}
+      <div className="relative z-10">
         <div className="mx-auto h-full w-full max-w-[1920px] px-4 py-5 sm:px-5 sm:py-6 lg:px-6 lg:py-7 xl:px-7">
           <div className="grid h-full grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,200px)] lg:gap-5">
             <div className="flex flex-col justify-end gap-3.5 lg:gap-5">
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3 py-1.5 text-xs font-semibold backdrop-blur-sm">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/30 bg-transparent px-3 py-1.5 text-xs font-semibold backdrop-blur-sm">
                 <i className={`fa-solid ${isShop ? "fa-store" : "fa-user-tie"}`} />
                 {isShop ? "Shop" : "Service Provider"} Profile
               </div>
 
               <div className="flex items-start gap-3.5 sm:gap-4">
-                <div className="relative h-16 w-16 flex-none overflow-hidden rounded-2xl border border-white/40 bg-white/20 shadow-lg sm:h-20 sm:w-20 lg:h-20 lg:w-20">
+                <div className="relative h-16 w-16 flex-none overflow-hidden rounded-2xl border border-white/40 bg-transparent shadow-lg sm:h-20 sm:w-20 lg:h-20 lg:w-20">
                   {logoImage ? (
                     <Image src={logoImage} alt={`${name} logo`} fill className="object-cover" sizes="96px" unoptimized={logoImage.startsWith("http")} />
                   ) : (
@@ -343,27 +344,27 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                 </div>
 
                 <div className="min-w-0 max-w-4xl">
-                  <h1 className="text-2xl font-bold leading-tight sm:text-3xl lg:text-4xl xl:text-[2.75rem]">{name}</h1>
+                  <h1 className="text-2xl font-bold leading-tight drop-shadow-sm sm:text-3xl lg:text-4xl xl:text-[2.75rem]">{name}</h1>
                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
                     {isVerified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[11px] font-semibold text-white">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs">
                         <i className="fa-solid fa-circle-check" />
                         {verificationLevel.toUpperCase()}
                       </span>
                     )}
 
-                    <span className="inline-flex items-center gap-1 rounded-full border border-white/35 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/35 bg-transparent px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
                       <i className="fa-solid fa-star text-yellow-300" />
                       {rating.toFixed(1)} ({reviewsCount})
                     </span>
                   </div>
 
-                  <p className="mt-2.5 max-w-3xl text-sm text-slate-100 sm:text-base lg:text-base">{tagline}</p>
-                  <p className="mt-2 max-w-3xl line-clamp-2 text-xs text-slate-200 sm:text-sm">{description}</p>
+                  <p className="mt-2.5 max-w-3xl text-sm text-slate-100 drop-shadow-xs sm:text-base lg:text-base">{tagline}</p>
+                  <p className="mt-2 max-w-3xl line-clamp-2 text-xs text-slate-200 drop-shadow-xs sm:text-sm">{description}</p>
                 </div>
               </div>
 
-              <div className="mt-1 flex w-fit items-center gap-3 rounded-2xl border border-white/25 bg-white/10 p-2.5 pr-5 backdrop-blur-md shadow-lg transition-all duration-200 hover:bg-white/15">
+              <div className="mt-1 flex w-fit items-center gap-3 rounded-2xl border border-white/20 bg-transparent p-2.5 pr-5 backdrop-blur-sm shadow-sm transition-all duration-200 hover:bg-white/10">
                 <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-full border-2 border-white/60 bg-gradient-to-tr from-amber-500/30 to-indigo-500/30 shadow-md">
                   {ownerAvatar ? (
                     <Image
@@ -383,7 +384,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                 <div className="min-w-0 text-xs sm:text-sm">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-white truncate">{ownerName}</span>
-                    <span className="inline-flex items-center rounded-md bg-white/20 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                    <span className="inline-flex items-center rounded-md border border-white/25 bg-transparent px-2 py-0.5 text-[10px] font-medium text-emerald-300">
                       {isShop ? "Shop Owner" : "Service Provider"}
                     </span>
                   </div>
@@ -394,9 +395,9 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
               </div>
             </div>
 
-            <div className="flex flex-col justify-between rounded-3xl border border-white/20 bg-slate-900/30 p-4 shadow-2xl backdrop-blur-md sm:p-5">
-              <div className="rounded-2xl border border-white/15 bg-black/20 p-4 space-y-3 text-xs text-slate-200 sm:p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="flex flex-col justify-between rounded-3xl border border-white/20 bg-transparent p-4 shadow-sm backdrop-blur-sm sm:p-5">
+              <div className="rounded-2xl border border-white/15 bg-transparent p-4 space-y-3 text-xs text-slate-200 sm:p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                   {isShop ? "Store Information" : "Service Provider Details"}
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -442,7 +443,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                 <button
                   type="button"
                   onClick={handleContactAction}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20 shadow-md backdrop-blur-sm"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 shadow-sm backdrop-blur-xs"
                 >
                   <i className="fa-solid fa-comment-dots text-xs" />
                   {isShop ? "Contact Seller" : "Contact Provider"}
@@ -452,7 +453,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   type="button"
                   onClick={handleShareAction}
                   disabled={isShareBusy}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20 sm:col-span-2 shadow-sm backdrop-blur-sm disabled:opacity-75"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 sm:col-span-2 shadow-sm backdrop-blur-xs disabled:opacity-75"
                 >
                   {isShareBusy ? (
                     <i className="fa-solid fa-circle-notch fa-spin text-xs" />
@@ -471,12 +472,12 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
             </div>
 
             <div className="hidden w-full max-w-[200px] lg:block lg:justify-self-end">
-              <div className="rounded-2xl border border-white/20 bg-slate-900/20 p-2.5 shadow-2xl backdrop-blur-md">
+              <div className="rounded-2xl border border-white/20 bg-transparent p-2.5 shadow-sm backdrop-blur-sm">
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300">Gallery</p>
                 {galleryImages.length > 0 ? (
                   <div className="hide-scrollbar max-h-[360px] space-y-2 overflow-y-auto pr-0.5">
                     {galleryImages.map((image, index) => (
-                      <div key={`${image}-${index}`} className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/20">
+                      <div key={`${image}-${index}`} className="overflow-hidden rounded-xl border border-white/15 bg-transparent">
                         <div className="relative aspect-[4/3] w-full">
                           <Image
                             src={image}
@@ -499,42 +500,49 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
         </div>
       </div>
 
-      <div className="relative z-10 border-t border-white/15 bg-slate-950/75 backdrop-blur-md">
+      {/* ── Bottom Section (Navigation, Categories, Highlights) with FULL TRANSPARENCY allowing background to show through completely ── */}
+      <div className="relative z-10 border-t border-white/15 bg-transparent">
         <div className="mx-auto w-full max-w-[1920px] space-y-2.5 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4 xl:px-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-2.5 py-2 sm:px-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-transparent px-3 py-2 backdrop-blur-sm sm:px-4">
             <Link
               href={backHref}
               onClick={onBackToBrowse}
-              className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+              className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-transparent px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-white/15"
             >
               <i className="fa-solid fa-arrow-left" />
               Back to {isShop ? "shops" : "providers"}
             </Link>
 
-            <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-200">
+            <span className="rounded-full border border-white/20 bg-transparent px-3 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-xs">
               {isShop ? "Trusted storefront profile" : "Professional provider profile"}
             </span>
           </div>
 
           <div className="space-y-3">
             <div className="grid gap-3 lg:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300">Categories</p>
+              <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 backdrop-blur-sm shadow-xs">
+                <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  <i className="fa-solid fa-layer-group text-primary text-[10px]" />
+                  Categories
+                </p>
                 <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
                   {categories.map((category) => (
-                    <span key={category} className="whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium text-white">
+                    <span key={category} className="whitespace-nowrap rounded-full border border-white/30 bg-transparent px-3 py-1 text-xs font-medium text-white shadow-xs backdrop-blur-xs transition hover:bg-white/15">
                       {category}
                     </span>
                   ))}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300">Highlights</p>
+              <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 backdrop-blur-sm shadow-xs">
+                <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  <i className="fa-solid fa-star text-amber-400 text-[10px]" />
+                  Highlights
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {tags.length > 0 ? (
                     tags.map((tag) => (
-                      <span key={tag} className="rounded-full bg-slate-100/20 px-2.5 py-1 text-[11px] font-medium text-slate-100">
+                      <span key={tag} className="rounded-full border border-white/25 bg-transparent px-2.5 py-1 text-[11px] font-medium text-slate-100 shadow-xs backdrop-blur-xs transition hover:bg-white/15">
                         {tag}
                       </span>
                     ))
@@ -545,12 +553,15 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 lg:hidden">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300">Gallery</p>
+            <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 backdrop-blur-sm shadow-xs lg:hidden">
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <i className="fa-solid fa-images text-cyan-400 text-[10px]" />
+                Gallery
+              </p>
               {galleryImages.length > 0 ? (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   {galleryImages.map((image, index) => (
-                    <div key={`${image}-${index}`} className="overflow-hidden rounded-xl border border-white/10 bg-slate-900/20">
+                    <div key={`${image}-${index}`} className="overflow-hidden rounded-xl border border-white/15 bg-transparent shadow-xs">
                       <div className="relative aspect-[4/3] w-full">
                         <Image
                           src={image}

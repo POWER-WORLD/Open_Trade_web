@@ -1,6 +1,9 @@
-import type { MainSectionCategoryOption, MainSectionSortOption, MainSectionViewMode } from "@/hooks/useMainSection";
+"use client";
 
-type FilterBarProps = {
+import { useMemo } from "react";
+import type { MainSectionCategoryOption, MainSectionSortOption } from "@/hooks/useMainSection";
+
+export type FilterBarProps = {
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
   sortBy: string;
@@ -23,8 +26,7 @@ type FilterBarProps = {
   onPriceMaxChange?: (value: number) => void;
   onToggleSidebar?: () => void;
   sidebarToggleLabel?: string;
-  viewMode: MainSectionViewMode;
-  onViewModeChange: (value: MainSectionViewMode) => void;
+  onResetFilters?: () => void;
 };
 
 export function FilterBar({
@@ -50,29 +52,161 @@ export function FilterBar({
   onPriceMaxChange,
   onToggleSidebar,
   sidebarToggleLabel = "Filters",
-  viewMode,
-  onViewModeChange,
+  onResetFilters,
 }: FilterBarProps) {
+  const hasActiveFilters = useMemo(() => {
+    return Boolean(
+      searchQuery.trim() ||
+      (activeCategory && activeCategory !== "all") ||
+      minRating > 0 ||
+      availableOnly ||
+      (priceMin && priceMin > 0) ||
+      (priceMax && priceMax > 0) ||
+      (sortOptions[0] && sortBy !== sortOptions[0].value)
+    );
+  }, [searchQuery, activeCategory, minRating, availableOnly, priceMin, priceMax, sortBy, sortOptions]);
+
+  const activeFilterPills = useMemo(() => {
+    const pills: { id: string; label: string; onRemove: () => void }[] = [];
+
+    if (searchQuery.trim()) {
+      pills.push({
+        id: "search",
+        label: `"${searchQuery.trim()}"`,
+        onRemove: () => onSearchQueryChange(""),
+      });
+    }
+
+    if (activeCategory && activeCategory !== "all") {
+      const option = categoryOptions.find((opt) => opt.value === activeCategory);
+      pills.push({
+        id: "category",
+        label: option?.label ?? activeCategory,
+        onRemove: () => onActiveCategoryChange?.("all"),
+      });
+    }
+
+    if (minRating > 0) {
+      pills.push({
+        id: "rating",
+        label: `${minRating}★+`,
+        onRemove: () => onMinRatingChange(0),
+      });
+    }
+
+    if (availableOnly) {
+      pills.push({
+        id: "available",
+        label: "Available",
+        onRemove: () => onAvailableOnlyChange?.(false),
+      });
+    }
+
+    if ((priceMin && priceMin > 0) || (priceMax && priceMax > 0)) {
+      const minText = priceMin && priceMin > 0 ? `$${priceMin}` : "$0";
+      const maxText = priceMax && priceMax > 0 ? `$${priceMax}` : "Any";
+      pills.push({
+        id: "price",
+        label: `${minText} - ${maxText}`,
+        onRemove: () => {
+          onPriceMinChange?.(0);
+          onPriceMaxChange?.(0);
+        },
+      });
+    }
+
+    return pills;
+  }, [
+    searchQuery,
+    activeCategory,
+    categoryOptions,
+    minRating,
+    availableOnly,
+    priceMin,
+    priceMax,
+    onSearchQueryChange,
+    onActiveCategoryChange,
+    onMinRatingChange,
+    onAvailableOnlyChange,
+    onPriceMinChange,
+    onPriceMaxChange,
+  ]);
+
+  const handleResetAll = () => {
+    if (onResetFilters) {
+      onResetFilters();
+      return;
+    }
+    onSearchQueryChange("");
+    if (sortOptions[0]) onSortByChange(sortOptions[0].value);
+    onActiveCategoryChange?.("all");
+    onMinRatingChange(0);
+    onAvailableOnlyChange?.(false);
+    onPriceMinChange?.(0);
+    onPriceMaxChange?.(0);
+  };
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-3.5 lg:p-3.5">
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
-        <label className="block xl:col-span-2">
+    <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs transition-all sm:p-4">
+      {/* Top Header Row of FilterBar */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+        <div className="flex items-center gap-2">
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <i className="fa-solid fa-sliders text-[11px]" />
+          </span>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-800">Filter & Refine</span>
+          {hasActiveFilters ? (
+            <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+              Active Filters
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 active:scale-95"
+            >
+              <i className="fa-solid fa-rotate-left text-[11px]" />
+              Reset Filters
+            </button>
+          ) : null}
+
+          {onToggleSidebar ? (
+            <button
+              onClick={onToggleSidebar}
+              type="button"
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 lg:hidden"
+            >
+              <i className="fa-solid fa-sliders text-[10px]" />
+              {sidebarToggleLabel}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Main Filter Inputs Grid */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+        {/* Search */}
+        <label className="block sm:col-span-2 xl:col-span-2">
           <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Search</span>
           <div className="group relative">
-            <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 transition-colors group-focus-within:text-slate-600" />
+            <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 transition-colors group-focus-within:text-indigo-600" />
             <input
               type="text"
               value={searchQuery}
               onChange={(event) => onSearchQueryChange(event.target.value)}
-              placeholder="Search by name, tag, or category"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm text-slate-700 outline-none shadow-sm transition-all placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-300 focus:bg-white focus:ring-2 focus:ring-slate-200"
+              placeholder="Search by keyword, tag..."
+              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-9 text-xs sm:text-sm text-slate-700 outline-none shadow-xs transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
             />
             {searchQuery ? (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => onSearchQueryChange("")}
-                className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-600"
               >
                 <i className="fa-solid fa-xmark text-[11px]" />
               </button>
@@ -80,28 +214,14 @@ export function FilterBar({
           </div>
         </label>
 
-        <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sort</span>
-          <select
-            value={sortBy}
-            onChange={(event) => onSortByChange(event.target.value)}
-            className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
-          >
-            {sortOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
+        {/* Category (if available) */}
         {showCategoryFilter ? (
           <label className="block">
             <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Category</span>
             <select
               value={activeCategory}
               onChange={(event) => onActiveCategoryChange?.(event.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             >
               {categoryOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -112,94 +232,103 @@ export function FilterBar({
           </label>
         ) : null}
 
+        {/* Sort */}
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sort By</span>
+          <select
+            value={sortBy}
+            onChange={(event) => onSortByChange(event.target.value)}
+            className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          >
+            {sortOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {/* Min Rating */}
         {showRatingFilter ? (
           <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Min Rating</span>
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rating</span>
             <select
               value={minRating}
               onChange={(event) => onMinRatingChange(Number(event.target.value))}
-              className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             >
-              {[0, 3, 4, 4.5].map((rating) => (
-                <option key={rating} value={rating}>
-                  {rating === 0 ? "Any" : `${rating}+ stars`}
-                </option>
-              ))}
+              <option value={0}>Any Rating</option>
+              <option value={3}>3★ & above</option>
+              <option value={4}>4★ & above</option>
+              <option value={4.5}>4.5★ & above</option>
             </select>
           </label>
         ) : null}
 
+        {/* Availability */}
         {showAvailabilityFilter ? (
           <label className="block">
             <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Availability</span>
             <select
               value={availableOnly ? "in_stock" : "all"}
               onChange={(event) => onAvailableOnlyChange?.(event.target.value === "in_stock")}
-              className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             >
-              <option value="all">All</option>
-              <option value="in_stock">In Stock</option>
+              <option value="all">All Items</option>
+              <option value="in_stock">Available / In Stock</option>
             </select>
           </label>
         ) : null}
-
-        <div className="flex items-end gap-2 md:col-start-2 xl:col-start-6">
-          {onToggleSidebar ? (
-            <button
-              onClick={onToggleSidebar}
-              type="button"
-              className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 lg:hidden"
-            >
-              <i className="fa-solid fa-sliders text-[11px]" />
-              {sidebarToggleLabel}
-            </button>
-          ) : null}
-
-          <div className="ml-auto inline-flex rounded-xl border border-slate-200 bg-white p-1">
-            <button
-              type="button"
-              onClick={() => onViewModeChange("grid")}
-              className={`inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition ${viewMode === "grid" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-            >
-              <i className="fa-solid fa-grip mr-1 text-[10px]" />
-              Grid
-            </button>
-            <button
-              type="button"
-              onClick={() => onViewModeChange("list")}
-              className={`inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition ${viewMode === "list" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-            >
-              <i className="fa-solid fa-list mr-1 text-[10px]" />
-              List
-            </button>
-          </div>
-        </div>
       </div>
 
+      {/* Price Filter Row */}
       {showPriceFilter ? (
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-sm">
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Min Price</span>
-            <input
-              type="number"
-              min={0}
-              placeholder="Min"
-              value={Number.isFinite(priceMin) && priceMin > 0 ? priceMin : ""}
-              onChange={(event) => onPriceMinChange?.(Number(event.target.value || 0))}
-              className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Max Price</span>
-            <input
-              type="number"
-              min={0}
-              placeholder="No limit"
-              value={Number.isFinite(priceMax) && priceMax > 0 ? priceMax : ""}
-              onChange={(event) => onPriceMaxChange?.(Number(event.target.value || 0))}
-              className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
-            />
-          </label>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 sm:gap-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Price Range:</span>
+          <div className="flex items-center gap-1.5">
+            <div className="relative">
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
+              <input
+                type="number"
+                min={0}
+                placeholder="Min"
+                value={Number.isFinite(priceMin) && priceMin > 0 ? priceMin : ""}
+                onChange={(event) => onPriceMinChange?.(Number(event.target.value || 0))}
+                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50/50 pl-6 pr-2 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:ring-1 focus:ring-indigo-200"
+              />
+            </div>
+            <span className="text-xs text-slate-400">to</span>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
+              <input
+                type="number"
+                min={0}
+                placeholder="Max"
+                value={Number.isFinite(priceMax) && priceMax > 0 ? priceMax : ""}
+                onChange={(event) => onPriceMaxChange?.(Number(event.target.value || 0))}
+                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50/50 pl-6 pr-2 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:ring-1 focus:ring-indigo-200"
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Active Filter Pills */}
+      {activeFilterPills.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+          <span className="text-[11px] font-semibold text-slate-400">Filtering by:</span>
+          {activeFilterPills.map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={pill.onRemove}
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-0.5 text-[11px] font-medium text-indigo-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+              title="Click to remove filter"
+            >
+              <span>{pill.label}</span>
+              <i className="fa-solid fa-xmark text-[9px] opacity-70" />
+            </button>
+          ))}
         </div>
       ) : null}
     </div>

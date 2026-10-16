@@ -39,6 +39,7 @@ type MainSectionShellProps<T = unknown> = {
   showRatingFilter?: boolean;
   showAvailabilityFilter?: boolean;
   headerContext?: ReactNode;
+  showFilterBar?: boolean;
 };
 
 const defaultEmptyState = (
@@ -77,6 +78,7 @@ export function MainSectionShell<T = unknown>({
   showRatingFilter = true,
   showAvailabilityFilter = false,
   headerContext,
+  showFilterBar = false,
 }: MainSectionShellProps<T>) {
   const resolvedCardsClassName = cardsClassName ? `${MAIN_SECTION_SHELL_MAX_WIDTH_CLASS} ${cardsClassName}` : MAIN_SECTION_SHELL_MAX_WIDTH_CLASS;
 
@@ -101,6 +103,17 @@ export function MainSectionShell<T = unknown>({
     const baseBreadcrumbs = breadcrumbsOverride ?? universalSection.breadcrumbs;
     const hasPageBreadcrumb = baseBreadcrumbs.some((item) => /^Page\s+\d+$/i.test(item));
     const resolvedBreadcrumbs = hasPageBreadcrumb ? baseBreadcrumbs : [...baseBreadcrumbs, `Page ${universalSection.currentPage}`];
+
+    const handleResetFilters = () => {
+      universalSection.setSearchQuery("");
+      universalSection.setSortBy(universalSection.sortOptions[0]?.value ?? "relevance");
+      universalSection.setActiveCategory("all");
+      universalSection.setMinRating(0);
+      universalSection.setPriceMin(0);
+      universalSection.setPriceMax(0);
+      universalSection.setAvailableOnly(false);
+      universalSection.setCurrentPage(1);
+    };
 
     return (
       <main className={`w-full min-w-0 py-3 sm:py-4 ${mainColSpanClassName} lg:py-5`}>
@@ -155,13 +168,13 @@ export function MainSectionShell<T = unknown>({
             }}
             onToggleSidebar={onToggleSidebar}
             sidebarToggleLabel={sidebarToggleLabel}
-            viewMode={universalSection.viewMode}
-            onViewModeChange={universalSection.setViewMode}
             contextSlot={headerContext}
+            showFilterBar={showFilterBar}
+            onResetFilters={handleResetFilters}
           />
 
           {renderedCards.length > 0 ? (
-            <MainSectionCards className={resolvedCardsClassName} viewMode={universalSection.viewMode}>
+            <MainSectionCards className={resolvedCardsClassName}>
               {renderedCards}
             </MainSectionCards>
           ) : (

@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 export type MainSectionType = "shops" | "products" | "providers" | "services";
-export type MainSectionViewMode = "grid" | "list";
 
 export type MainSectionSortOption = {
   value: string;
@@ -53,26 +52,6 @@ const DEFAULT_SORT_OPTIONS: MainSectionSortOption[] = [
   { value: "name_az", label: "Name: A to Z" },
 ];
 
-const getViewportColumns = (width: number, viewMode: MainSectionViewMode) => {
-  if (viewMode === "list") {
-    return 1;
-  }
-
-  if (width < 720) {
-    return 1;
-  }
-
-  if (width < 1120) {
-    return 2;
-  }
-
-  if (width < 1760) {
-    return 3;
-  }
-
-  return 4;
-};
-
 export function useMainSection<T>({
   activeType,
   dataList,
@@ -100,21 +79,6 @@ export function useMainSection<T>({
   const [availableOnly, setAvailableOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [maxItemsPerPage, setMaxItemsPerPage] = useState(defaultItemsPerPage);
-  const [viewMode, setViewMode] = useState<MainSectionViewMode>("grid");
-  const [viewportWidth, setViewportWidth] = useState(1440);
-
-  useEffect(() => {
-    const syncViewport = () => {
-      setViewportWidth(window.innerWidth);
-    };
-
-    syncViewport();
-    window.addEventListener("resize", syncViewport);
-
-    return () => {
-      window.removeEventListener("resize", syncViewport);
-    };
-  }, []);
 
   const resolvedSearchText = useCallback(
     (item: T) => {
@@ -252,21 +216,8 @@ export function useMainSection<T>({
   );
 
   const cardsPerPage = useMemo(() => {
-    const columns = getViewportColumns(viewportWidth, viewMode);
-    const maxCap = Math.max(1, maxItemsPerPage || defaultItemsPerPage);
-
-    if (viewMode === "list") {
-      return maxCap;
-    }
-
-    const fullRows = Math.floor(maxCap / columns);
-
-    if (fullRows <= 0) {
-      return Math.max(1, Math.min(maxCap, columns));
-    }
-
-    return fullRows * columns;
-  }, [defaultItemsPerPage, maxItemsPerPage, viewMode, viewportWidth]);
+    return Math.max(1, maxItemsPerPage || defaultItemsPerPage);
+  }, [defaultItemsPerPage, maxItemsPerPage]);
 
   const totalCount = filteredAndSorted.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / cardsPerPage));
@@ -315,8 +266,6 @@ export function useMainSection<T>({
     setPriceMin,
     priceMax,
     setPriceMax,
-    viewMode,
-    setViewMode,
     currentPage: safePage,
     setCurrentPage,
     itemsPerPage: cardsPerPage,

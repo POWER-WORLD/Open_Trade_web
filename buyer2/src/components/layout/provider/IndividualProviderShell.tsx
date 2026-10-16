@@ -56,6 +56,7 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
 
         <MainSectionShell
           enableUniversal
+          showFilterBar
           activeType="services"
           dataList={providerScopedServices}
           cardsClassName={SERVICE_CARD_GRID_CLASS}
