@@ -11,6 +11,7 @@ import type { ProductData } from "@/lib/productData";
 import type { ServiceData } from "@/lib/serviceData";
 import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
 import type { ServiceProviderData } from "@/types/provider";
+import type { ShopData } from "@/types/shop";
 import {
   TRENDING_SHELL_MAX_WIDTH_CLASS,
   getDenseCardColumnCount,
