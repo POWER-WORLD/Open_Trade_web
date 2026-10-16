@@ -319,17 +319,15 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
         />
       </div>
 
-      {/* ── Unified Glassmorphic Dark Overlay across entire banner ── */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/30 to-black/60" />
-      <div className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
-      <div className="pointer-events-none absolute -right-16 bottom-10 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
+      {/* ── Subtle Transparent Dark Overlay across entire banner ── */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/20 to-black/35" />
 
       {/* ── Upper Hero Section ── */}
       <div className="relative z-10">
         <div className="mx-auto h-full w-full max-w-[1920px] px-4 py-5 sm:px-5 sm:py-6 lg:px-6 lg:py-7 xl:px-7">
           <div className="grid h-full grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,200px)] lg:gap-5">
             <div className="flex flex-col justify-end gap-3.5 lg:gap-5">
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/30 bg-transparent px-3 py-1.5 text-xs font-semibold backdrop-blur-sm">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/30 bg-transparent px-3 py-1.5 text-xs font-semibold text-white drop-shadow-sm">
                 <i className={`fa-solid ${isShop ? "fa-store" : "fa-user-tie"}`} />
                 {isShop ? "Shop" : "Service Provider"} Profile
               </div>
@@ -339,33 +337,33 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   {logoImage ? (
                     <Image src={logoImage} alt={`${name} logo`} fill className="object-cover" sizes="96px" unoptimized={logoImage.startsWith("http")} />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-xl font-bold text-white lg:text-2xl">{initials}</div>
+                    <div className="flex h-full w-full items-center justify-center text-xl font-bold text-white drop-shadow-sm lg:text-2xl">{initials}</div>
                   )}
                 </div>
 
                 <div className="min-w-0 max-w-4xl">
-                  <h1 className="text-2xl font-bold leading-tight drop-shadow-sm sm:text-3xl lg:text-4xl xl:text-[2.75rem]">{name}</h1>
+                  <h1 className="text-2xl font-bold leading-tight drop-shadow-md sm:text-3xl lg:text-4xl xl:text-[2.75rem]">{name}</h1>
                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
                     {isVerified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 drop-shadow-sm">
                         <i className="fa-solid fa-circle-check" />
                         {verificationLevel.toUpperCase()}
                       </span>
                     )}
 
-                    <span className="inline-flex items-center gap-1 rounded-full border border-white/35 bg-transparent px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/35 bg-transparent px-2.5 py-1 text-[11px] font-medium text-white drop-shadow-sm">
                       <i className="fa-solid fa-star text-yellow-300" />
                       {rating.toFixed(1)} ({reviewsCount})
                     </span>
                   </div>
 
-                  <p className="mt-2.5 max-w-3xl text-sm text-slate-100 drop-shadow-xs sm:text-base lg:text-base">{tagline}</p>
-                  <p className="mt-2 max-w-3xl line-clamp-2 text-xs text-slate-200 drop-shadow-xs sm:text-sm">{description}</p>
+                  <p className="mt-2.5 max-w-3xl text-sm font-medium text-slate-100 drop-shadow-sm sm:text-base lg:text-base">{tagline}</p>
+                  <p className="mt-2 max-w-3xl line-clamp-2 text-xs text-slate-200 drop-shadow-sm sm:text-sm">{description}</p>
                 </div>
               </div>
 
-              <div className="mt-1 flex w-fit items-center gap-3 rounded-2xl border border-white/20 bg-transparent p-2.5 pr-5 backdrop-blur-sm shadow-sm transition-all duration-200 hover:bg-white/10">
-                <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-full border-2 border-white/60 bg-gradient-to-tr from-amber-500/30 to-indigo-500/30 shadow-md">
+              <div className="mt-1 flex w-fit items-center gap-3 rounded-2xl border border-white/20 bg-transparent p-2.5 pr-5 shadow-sm transition-all duration-200 hover:border-white/40 hover:bg-white/5">
+                <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-full border-2 border-white/60 bg-transparent shadow-md">
                   {ownerAvatar ? (
                     <Image
                       src={ownerAvatar}
@@ -376,41 +374,41 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                       unoptimized={ownerAvatar.startsWith("http")}
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-slate-800 text-xs font-bold text-white tracking-wider">
+                    <div className="flex h-full w-full items-center justify-center bg-white/10 text-xs font-bold text-white tracking-wider">
                       {ownerInitials}
                     </div>
                   )}
                 </div>
                 <div className="min-w-0 text-xs sm:text-sm">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-white truncate">{ownerName}</span>
+                    <span className="font-semibold text-white drop-shadow-sm truncate">{ownerName}</span>
                     <span className="inline-flex items-center rounded-md border border-white/25 bg-transparent px-2 py-0.5 text-[10px] font-medium text-emerald-300">
                       {isShop ? "Shop Owner" : "Service Provider"}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-200 capitalize truncate">
+                  <div className="text-[11px] text-slate-200 drop-shadow-sm capitalize truncate">
                     {ownerRole.replace(/_/g, " ")}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col justify-between rounded-3xl border border-white/20 bg-transparent p-4 shadow-sm backdrop-blur-sm sm:p-5">
+            <div className="flex flex-col justify-between rounded-3xl border border-white/20 bg-transparent p-4 shadow-sm sm:p-5">
               <div className="rounded-2xl border border-white/15 bg-transparent p-4 space-y-3 text-xs text-slate-200 sm:p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-300 drop-shadow-xs">
                   {isShop ? "Store Information" : "Service Provider Details"}
                 </div>
                 <div className="flex items-start gap-2.5">
                   <i className="fa-solid fa-location-dot mt-0.5 w-4 text-center text-primary" />
-                  <span className="font-medium text-slate-100">{locationLabel || "Location available on profile"}</span>
+                  <span className="font-medium text-slate-100 drop-shadow-xs">{locationLabel || "Location available on profile"}</span>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <i className="fa-solid fa-clock mt-0.5 w-4 text-center text-primary" />
-                  <span className="text-slate-200">{responseLabel}</span>
+                  <span className="text-slate-200 drop-shadow-xs">{responseLabel}</span>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <i className="fa-solid fa-calendar-check mt-0.5 w-4 text-center text-primary" />
-                  <span className="text-slate-200">{availabilityLabel}</span>
+                  <span className="text-slate-200 drop-shadow-xs">{availabilityLabel}</span>
                 </div>
               </div>
 
@@ -420,10 +418,10 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   onClick={handleFollowAction}
                   disabled={isFollowBusy}
                   title={isFollowing ? "Click to unfollow" : (isShop ? "Follow shop" : "Follow provider")}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-75 disabled:cursor-wait ${
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all duration-200 shadow-sm disabled:opacity-75 disabled:cursor-wait ${
                     isFollowing
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                      : "bg-primary text-slate-900 hover:bg-primary-dark"
+                      ? "border-emerald-400/80 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
+                      : "border-primary/80 bg-primary/20 text-primary hover:bg-primary/30"
                   }`}
                 >
                   {isFollowBusy ? (
@@ -443,7 +441,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                 <button
                   type="button"
                   onClick={handleContactAction}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 shadow-sm backdrop-blur-xs"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 shadow-sm"
                 >
                   <i className="fa-solid fa-comment-dots text-xs" />
                   {isShop ? "Contact Seller" : "Contact Provider"}
@@ -453,7 +451,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   type="button"
                   onClick={handleShareAction}
                   disabled={isShareBusy}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 sm:col-span-2 shadow-sm backdrop-blur-xs disabled:opacity-75"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 sm:col-span-2 shadow-sm disabled:opacity-75"
                 >
                   {isShareBusy ? (
                     <i className="fa-solid fa-circle-notch fa-spin text-xs" />
@@ -472,8 +470,8 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
             </div>
 
             <div className="hidden w-full max-w-[200px] lg:block lg:justify-self-end">
-              <div className="rounded-2xl border border-white/20 bg-transparent p-2.5 shadow-sm backdrop-blur-sm">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300">Gallery</p>
+              <div className="rounded-2xl border border-white/20 bg-transparent p-2.5 shadow-sm">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300 drop-shadow-xs">Gallery</p>
                 {galleryImages.length > 0 ? (
                   <div className="hide-scrollbar max-h-[360px] space-y-2 overflow-y-auto pr-0.5">
                     {galleryImages.map((image, index) => (
@@ -501,9 +499,9 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
       </div>
 
       {/* ── Bottom Section (Navigation, Categories, Highlights) with FULL TRANSPARENCY allowing background to show through completely ── */}
-      <div className="relative z-10 border-t border-white/15 bg-transparent">
+      <div className="relative z-10 border-t border-white/10 bg-transparent">
         <div className="mx-auto w-full max-w-[1920px] space-y-2.5 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4 xl:px-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-transparent px-3 py-2 backdrop-blur-sm sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-transparent px-3 py-2 sm:px-4">
             <Link
               href={backHref}
               onClick={onBackToBrowse}
@@ -513,36 +511,36 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
               Back to {isShop ? "shops" : "providers"}
             </Link>
 
-            <span className="rounded-full border border-white/20 bg-transparent px-3 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-xs">
+            <span className="rounded-full border border-white/20 bg-transparent px-3 py-1 text-[11px] font-medium text-slate-200">
               {isShop ? "Trusted storefront profile" : "Professional provider profile"}
             </span>
           </div>
 
           <div className="space-y-3">
             <div className="grid gap-3 lg:grid-cols-2">
-              <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 backdrop-blur-sm shadow-xs">
-                <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+              <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 shadow-xs">
+                <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 drop-shadow-xs">
                   <i className="fa-solid fa-layer-group text-primary text-[10px]" />
                   Categories
                 </p>
                 <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
                   {categories.map((category) => (
-                    <span key={category} className="whitespace-nowrap rounded-full border border-white/30 bg-transparent px-3 py-1 text-xs font-medium text-white shadow-xs backdrop-blur-xs transition hover:bg-white/15">
+                    <span key={category} className="whitespace-nowrap rounded-full border border-white/30 bg-transparent px-3 py-1 text-xs font-medium text-white shadow-xs transition hover:bg-white/15">
                       {category}
                     </span>
                   ))}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 backdrop-blur-sm shadow-xs">
-                <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+              <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 shadow-xs">
+                <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 drop-shadow-xs">
                   <i className="fa-solid fa-star text-amber-400 text-[10px]" />
                   Highlights
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {tags.length > 0 ? (
                     tags.map((tag) => (
-                      <span key={tag} className="rounded-full border border-white/25 bg-transparent px-2.5 py-1 text-[11px] font-medium text-slate-100 shadow-xs backdrop-blur-xs transition hover:bg-white/15">
+                      <span key={tag} className="rounded-full border border-white/25 bg-transparent px-2.5 py-1 text-[11px] font-medium text-slate-100 shadow-xs transition hover:bg-white/15">
                         {tag}
                       </span>
                     ))
@@ -553,8 +551,8 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 backdrop-blur-sm shadow-xs lg:hidden">
-              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+            <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 shadow-xs lg:hidden">
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 drop-shadow-xs">
                 <i className="fa-solid fa-images text-cyan-400 text-[10px]" />
                 Gallery
               </p>

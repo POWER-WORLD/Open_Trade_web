@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import type { MainSectionCategoryOption, MainSectionSortOption } from "@/hooks/useMainSection";
 
 export type FilterBarProps = {
+  breadcrumbs?: string[];
+  className?: string;
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
   sortBy: string;
@@ -30,6 +33,8 @@ export type FilterBarProps = {
 };
 
 export function FilterBar({
+  breadcrumbs,
+  className = "",
   searchQuery,
   onSearchQueryChange,
   sortBy,
@@ -147,14 +152,20 @@ export function FilterBar({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs transition-all sm:p-4">
+    <div className={`rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs transition-all sm:p-4 ${className}`}>
       {/* Top Header Row of FilterBar */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-            <i className="fa-solid fa-sliders text-[11px]" />
-          </span>
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-800">Filter & Refine</span>
+        <div className="flex items-center gap-2 min-w-0">
+          {breadcrumbs && breadcrumbs.length > 0 ? (
+            <Breadcrumbs items={breadcrumbs} />
+          ) : (
+            <>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                <i className="fa-solid fa-sliders text-[11px]" />
+              </span>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800">Filter & Refine</span>
+            </>
+          )}
           {hasActiveFilters ? (
             <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
               Active Filters
