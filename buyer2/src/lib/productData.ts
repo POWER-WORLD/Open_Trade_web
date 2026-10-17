@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { ProductData } from "@/types/product";
 import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
 
@@ -9,15 +10,15 @@ export type { ProductData } from "@/types/product";
 
 const PRODUCT_TAGS = ["marketplace", "products"];
 
-export async function getAllProducts(): Promise<ProductData[]> {
+export const getAllProducts = cache(async function getAllProducts(): Promise<ProductData[]> {
   return fetchMarketplaceCollection<ProductData>(
     "/products",
     "products",
     { tags: PRODUCT_TAGS, revalidate: 60 },
   );
-}
+});
 
-export async function getProductById(product_id: string): Promise<ProductData | undefined> {
+export const getProductById = cache(async function getProductById(product_id: string): Promise<ProductData | undefined> {
   const direct = await fetchMarketplaceSingle<ProductData>(
     `/products/${encodeURIComponent(product_id)}`,
     "product",
@@ -31,4 +32,4 @@ export async function getProductById(product_id: string): Promise<ProductData | 
   return products.find(
     (product) => product.product_id === product_id || product.product_slug === product_id,
   );
-}
+});

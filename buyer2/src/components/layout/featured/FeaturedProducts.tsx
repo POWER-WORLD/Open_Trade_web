@@ -3,17 +3,11 @@ import { getFeaturedProducts } from "@/components/layout/featured/featuredSelect
 import { ProductCard } from "@/features/products/components/ProductCard";
 import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
+import { formatMoney } from "@/utils/formatters";
 
 type FeaturedProductsProps = {
   productsData: ProductData[];
 };
-
-const formatMoney = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(value);
 
 export function FeaturedProducts({ productsData }: FeaturedProductsProps) {
   const featuredProducts = getFeaturedProducts(productsData);

@@ -15,19 +15,13 @@ import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
 import { getShopProductDetailHref } from "@/utils/detailRoutes";
 import { EntityReviewsSection } from "@/features/reviews/components/EntityReviewsSection";
+import { formatMoney } from "@/utils/formatters";
 
 type IndividualShopShellProps = {
   shop: ShopData;
   productsData?: ProductData[];
   onBackToBrowse: () => void;
 };
-
-const formatMoney = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(value);
 
 export function IndividualShopShell({ shop, productsData, onBackToBrowse }: IndividualShopShellProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);

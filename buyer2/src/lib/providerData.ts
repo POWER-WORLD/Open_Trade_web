@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { ServiceProviderData } from "@/types/provider";
 import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
 
@@ -7,14 +8,14 @@ import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/market
 
 const PROVIDER_TAGS = ["marketplace", "providers"];
 
-export async function getAllProviders(): Promise<ServiceProviderData[]> {
+export const getAllProviders = cache(async function getAllProviders(): Promise<ServiceProviderData[]> {
   return fetchMarketplaceCollection<ServiceProviderData>("/providers", "providers", {
     tags: PROVIDER_TAGS,
     revalidate: 60,
   });
-}
+});
 
-export async function getProviderBySlug(slug: string): Promise<ServiceProviderData | undefined> {
+export const getProviderBySlug = cache(async function getProviderBySlug(slug: string): Promise<ServiceProviderData | undefined> {
   // Try direct single-item fetch first
   const direct = await fetchMarketplaceSingle<ServiceProviderData>(
     `/providers/${encodeURIComponent(slug)}`,
@@ -30,4 +31,4 @@ export async function getProviderBySlug(slug: string): Promise<ServiceProviderDa
   return providers.find(
     (provider) => provider.provider_id === slug,
   );
-}
+});

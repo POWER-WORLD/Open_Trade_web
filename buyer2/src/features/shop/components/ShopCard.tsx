@@ -2,13 +2,21 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { memo, useState } from "react";
 
 import { CardWrapper } from "@/components/ui/CardWrapper";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import { getShopDetailHref } from "@/utils/detailRoutes";
+import {
+  formatFollowersCount,
+  formatProductsCount,
+  formatRating,
+  formatReviewsCount,
+  formatYears,
+  resolveDeterministicDistance,
+} from "@/utils/formatters";
 
 export type ShopCardProps = {
   shopId?: string;
@@ -81,81 +89,7 @@ export type ShopCardProps = {
 
 const fallbackBannerImage = "/images/artisan_shop_banner.jpg";
 
-function resolveDeterministicDistance(seedId: string, explicit?: string): string {
-  if (explicit && explicit.trim()) {
-    const trimmed = explicit.trim();
-    if (trimmed.toLowerCase().includes("away")) return trimmed;
-    if (
-      trimmed.toLowerCase().includes("km") ||
-      trimmed.toLowerCase().includes("mi") ||
-      trimmed.toLowerCase().includes("m")
-    ) {
-      return `${trimmed} away`;
-    }
-    return `${trimmed} km away`;
-  }
-  const safeSeed = seedId || "shop";
-  let hash = 0;
-  for (let i = 0; i < safeSeed.length; i++) {
-    hash = (hash * 31 + safeSeed.charCodeAt(i)) >>> 0;
-  }
-  const km = (0.8 + ((hash % 41) * 0.1)).toFixed(1);
-  return `${km} km away`;
-}
 
-function formatRating(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "—";
-  const num = typeof val === "number" ? val : Number.parseFloat(String(val));
-  if (Number.isNaN(num) || num <= 0) return "—";
-  return num.toFixed(1);
-}
-
-function formatReviewsCount(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "0 Reviews";
-  if (typeof val === "number") {
-    if (val <= 0) return "0 Reviews";
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+ Reviews`;
-    return `${val} Reviews`;
-  }
-  const str = String(val).trim();
-  if (!str || str === "0") return "0 Reviews";
-  if (str.toLowerCase().includes("review")) return str;
-  return `${str} Reviews`;
-}
-
-function formatProductsCount(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "0";
-  if (typeof val === "number") {
-    if (val <= 0) return "0";
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+`;
-    return val.toLocaleString();
-  }
-  const str = String(val).trim();
-  return str || "0";
-}
-
-function formatFollowersCount(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "0";
-  if (typeof val === "number") {
-    if (val <= 0) return "0";
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+`;
-    return `${val}`;
-  }
-  const str = String(val).trim();
-  return str || "0";
-}
-
-function formatYears(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "New";
-  if (typeof val === "number") {
-    if (val <= 0) return "New";
-    return `${val}+ Years`;
-  }
-  const str = String(val).trim();
-  if (!str || str === "0") return "New";
-  if (str.toLowerCase().includes("year") || str.toLowerCase().includes("yr")) return str;
-  return `${str}+ Years`;
-}
 
 function buildResolvedFullAddress(params: {
   fullAddress?: string;
@@ -244,7 +178,7 @@ function buildResolvedFullAddress(params: {
   return result;
 }
 
-export function ShopCard({
+export const ShopCard = memo(function ShopCard({
   shopId,
   slug = "",
   bannerImage,
@@ -821,4 +755,6 @@ export function ShopCard({
       )}
     </CardWrapper>
   );
-}
+});
+
+ShopCard.displayName = "ShopCard";

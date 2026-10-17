@@ -5,6 +5,11 @@ import type { ServiceProviderData } from "@/types/provider";
 import type { ProductData } from "@/types/product";
 import type { ServiceData } from "@/types/service";
 import type { ShopData } from "@/types/shop";
+import {
+  buildProviderCatalogIndex,
+  getServicesForProvider,
+  resolveProviderHybridStatus,
+} from "@/utils/providerCatalogIndexing";
 
 type FeaturedProvidersProps = {
   providersData: ServiceProviderData[];
@@ -17,6 +22,7 @@ const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amb
 
 export function FeaturedProviders({ providersData, servicesData, shopsData, productsData }: FeaturedProvidersProps) {
   const featuredProviders = getFeaturedProviders(providersData);
+  const catalogIndex = buildProviderCatalogIndex({ productsData, shopsData, servicesData });
 
   return (
     <FeaturedSection
@@ -27,27 +33,8 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
       {featuredProviders.map((provider, idx) => {
         const service_areas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
         const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
-        const providerServices = (servicesData ?? []).filter(
-          (s) => s.provider_id === provider.provider_id || (provider.seller_id && s.seller_id === provider.seller_id)
-        );
-
-        // Analyze seller information to accurately determine SERVICE_SELLER vs HYBRID_SELLER
-        const sellerId = provider.seller_id || provider.sellerId;
-        const hasProducts = (productsData ?? []).some(
-          (p) => (sellerId && p.seller_id === sellerId) || p.shop_id === provider.provider_id
-        );
-        const hasShop = (shopsData ?? []).some(
-          (sh) => (sellerId && sh.seller_id === sellerId) || sh.shop_id === provider.provider_id
-        );
-        const isHybrid =
-          Boolean(hasProducts || hasShop) ||
-          Boolean(provider.shop_type?.toLowerCase().includes("hybrid")) ||
-          Boolean(provider.shopType?.toLowerCase().includes("hybrid")) ||
-          Boolean(provider.seller_type?.toLowerCase().includes("hybrid")) ||
-          Boolean(provider.sellerType?.toLowerCase().includes("hybrid")) ||
-          Boolean(provider.business?.type?.toLowerCase().includes("hybrid")) ||
-          Boolean(provider.provider?.role?.toLowerCase().includes("hybrid"));
-        const resolvedSellerType = isHybrid ? "HYBRID_SELLER" : "SERVICE_SELLER";
+        const providerServices = getServicesForProvider(provider, catalogIndex);
+        const { isHybrid, resolvedSellerType } = resolveProviderHybridStatus(provider, catalogIndex);
 
         return (
           <div key={provider.provider_id} className="transition-transform duration-200 hover:-translate-y-1">

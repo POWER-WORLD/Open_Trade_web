@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 
 import type { ProductData, ProductVariant } from "@/types/product";
+import { formatMoney } from "@/utils/formatters";
 import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
 
 export type ProductDetailReview = {
@@ -23,12 +24,7 @@ export type ProductRatingBreakdown = {
 
 const reviewerPool = ["Alex M.", "Jordan K.", "Taylor P.", "Sam R.", "Morgan L.", "Riley N."];
 
-const toMoney = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(value);
+const toMoney = formatMoney;
 
 const toSentenceCase = (value: string) =>
   value

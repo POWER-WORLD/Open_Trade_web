@@ -224,19 +224,29 @@ export async function fetchMarketplaceCollection<TItem>(
 }
 
 /**
- * Fetches a single item from a marketplace endpoint.
- *
- * @param path - API path, e.g. "/products/abc123"
- * @param key  - Key used to extract the item, e.g. "product"
+ * Options for single marketplace item fetch.
  */
+export type FetchSingleOptions = {
+  tags?: string[];
+  revalidate?: number;
+};
+
 export async function fetchMarketplaceSingle<TItem>(
   path: string,
   key: string,
+  options: FetchSingleOptions = { revalidate: 60 },
 ): Promise<TItem | undefined> {
   const url = `${MARKETPLACE_API_BASE_URL}${path}`;
 
   try {
-    const response = await fetch(url, { cache: "no-store" });
+    const fetchOptions: RequestInit & { next?: { tags?: string[]; revalidate?: number } } = {};
+    if (typeof options.revalidate === "number" && options.revalidate > 0) {
+      fetchOptions.next = { revalidate: options.revalidate, tags: options.tags };
+    } else {
+      fetchOptions.cache = "no-store";
+    }
+
+    const response = await fetch(url, fetchOptions);
 
     if (response.status === 404) {
       return undefined;

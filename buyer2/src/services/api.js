@@ -1,6 +1,6 @@
 import { clearAuthData, getRefreshToken, getToken, setAuthData } from '@/services/auth';
 
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   '';
 
@@ -17,34 +17,76 @@ function notifyCartUpdated() {
   window.dispatchEvent(new CustomEvent(CART_UPDATED_EVENT_NAME));
 }
 
-async function apiRequest(path, options = {}) {
-  const { response, payload } = await performRequest(path, options);
+const inFlightRequests = new Map();
 
-  if (response.ok) {
-    return payload;
+export function invalidateApiCache(prefix = '') {
+  if (!prefix) {
+    inFlightRequests.clear();
+    return;
+  }
+  for (const key of inFlightRequests.keys()) {
+    if (key.includes(prefix)) {
+      inFlightRequests.delete(key);
+    }
+  }
+}
+
+export async function apiRequest(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const isGet = method === 'GET';
+  const cacheKey = isGet ? `${path}:${options.requiresAuth !== false}` : null;
+
+  if (isGet && inFlightRequests.has(cacheKey)) {
+    return inFlightRequests.get(cacheKey);
   }
 
-  if (response.status === 401 && options.requiresAuth && !options.skipAuthRefresh) {
-    const refreshedToken = await refreshAccessToken();
+  const execution = (async () => {
+    const { response, payload } = await performRequest(path, options);
 
-    if (refreshedToken) {
-      const retry = await performRequest(path, { ...options, skipAuthRefresh: true }, refreshedToken);
-
-      if (retry.response.ok) {
-        return retry.payload;
-      }
-
-      if (retry.response.status === 401) {
-        clearAuthData();
-      }
-
-      throw buildApiError(retry.response, retry.payload);
+    if (response.ok) {
+      return payload;
     }
 
-    clearAuthData();
+    if (response.status === 401 && options.requiresAuth && !options.skipAuthRefresh) {
+      const refreshedToken = await refreshAccessToken();
+
+      if (refreshedToken) {
+        const retry = await performRequest(path, { ...options, skipAuthRefresh: true }, refreshedToken);
+
+        if (retry.response.ok) {
+          return retry.payload;
+        }
+
+        if (retry.response.status === 401) {
+          clearAuthData();
+        }
+
+        throw buildApiError(retry.response, retry.payload);
+      }
+
+      clearAuthData();
+    }
+
+    throw buildApiError(response, payload);
+  })();
+
+  if (isGet) {
+    inFlightRequests.set(cacheKey, execution);
+    setTimeout(() => {
+      if (inFlightRequests.get(cacheKey) === execution) {
+        inFlightRequests.delete(cacheKey);
+      }
+    }, 600);
+  } else {
+    if (path.includes('/cart')) invalidateApiCache('/cart');
+    if (path.includes('/addresses')) invalidateApiCache('/addresses');
+    if (path.includes('/profile')) invalidateApiCache('/profile');
+    if (path.includes('/orders')) invalidateApiCache('/orders');
+    if (path.includes('/watchlist')) invalidateApiCache('/watchlist');
+    if (path.includes('/bookings')) invalidateApiCache('/bookings');
   }
 
-  throw buildApiError(response, payload);
+  return execution;
 }
 
 async function refreshAccessToken() {
@@ -388,5 +430,3 @@ export const buyerApi = {
       requiresAuth: true,
     }),
 };
-
-export { API_BASE_URL, apiRequest };

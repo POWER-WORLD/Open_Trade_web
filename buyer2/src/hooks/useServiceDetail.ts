@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
+import { formatMoney } from "@/utils/formatters";
 import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
 
 export type ServicePlan = {
@@ -44,12 +45,7 @@ export type ServiceCalendarDay = {
 const reviewerPool = ["Alex M.", "Jordan K.", "Taylor P.", "Sam R.", "Morgan L.", "Riley N."];
 const dayOrder = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const toMoney = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+const toMoney = (value: number, currency: string) => formatMoney(value, currency, 0);
 
 const toTitleCase = (value: string) =>
   value

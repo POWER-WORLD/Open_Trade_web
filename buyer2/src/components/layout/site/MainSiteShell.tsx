@@ -29,7 +29,13 @@ import type { MarketplaceViewMode } from "@/store/marketplaceCategoryContext";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
 import { getProductDetailHref, getProviderDetailHref, getServiceDetailHref, getShopDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
+import { formatMoney } from "@/utils/formatters";
 import { filterProductsForNavbarCategory, filterProvidersForNavbarCategory, filterServicesForNavbarCategory, filterShopsForNavbarCategory } from "@/utils/navbarCategoryFilter";
+import {
+  buildProviderCatalogIndex,
+  getServicesForProvider,
+  resolveProviderHybridStatus,
+} from "@/utils/providerCatalogIndexing";
 
 export interface MainSiteShellProps {
   sidebar?: ReactNode;
@@ -49,6 +55,26 @@ export interface MainSiteShellProps {
 const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-violet-600"];
 
 const categoryKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+const getShopSearchText = (shop: ShopData) =>
+  `${shop.shop_name} ${shop.shop_description || shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`;
+const getShopRating = (shop: ShopData) => shop.rating;
+
+const getProductSearchText = (product: ProductData) =>
+  `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`;
+const getProductRating = (product: ProductData) => product.rating;
+const getProductPrice = (product: ProductData) =>
+  product.product_discount_price > 0 ? product.product_discount_price : product.product_price;
+
+const getServiceSearchText = (service: ServiceData) =>
+  `${service.service_name} ${service.service_description} ${(service.tags ?? []).join(" ")} ${service.category} ${service.subCategory ?? ""}`;
+const getServiceRating = (service: ServiceData) => service.rating;
+const getServicePrice = (service: ServiceData) => service.service_price || service.pricing.basePrice;
+
+const getProviderSearchText = (provider: ServiceProviderData) =>
+  `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`;
+const getProviderRating = (provider: ServiceProviderData) =>
+  provider.provider_rating ?? provider.rating ?? 0;
 
 export function MainSiteShell({ sidebar, trending, children, shopsData, providersData, productsData, servicesData, selectedShop, selectedProvider, selectedProduct, selectedService, cardsClassName }: MainSiteShellProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -138,12 +164,10 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     [providersData],
   );
 
-  const formatMoney = (value: number, currency: string) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(value);
+  const catalogIndex = useMemo(
+    () => buildProviderCatalogIndex({ productsData, shopsData, servicesData }),
+    [productsData, shopsData, servicesData],
+  );
 
   const handleBackToListing = () => {
     if (isStandaloneProductRoute) {
@@ -184,8 +208,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
             cardsClassName={SHOP_CARD_GRID_CLASS}
-            getSearchText={(shop) => `${shop.shop_name} ${shop.shop_description || shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`}
-            getRating={(shop) => shop.rating}
+            getSearchText={getShopSearchText}
+            getRating={getShopRating}
             renderCard={(shop, idx) => (
               <ShopCard
                 key={shop.shop_id}
@@ -208,7 +232,12 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 status={shop.status}
                 rating={shop.rating}
                 reviewsCount={shop.reviewsCount}
-                productsCount={shop.stats?.productsCount ?? (productsData ?? []).filter((p) => (p.shop_id && p.shop_id === shop.shop_id) || (p.seller_id && p.seller_id === shop.seller_id)).length}
+                productsCount={
+                  shop.stats?.productsCount ??
+                  catalogIndex.productCountByShopOrSeller.get(shop.shop_id) ??
+                  (shop.seller_id ? catalogIndex.productCountByShopOrSeller.get(`seller:${shop.seller_id}`) : undefined) ??
+                  0
+                }
                 followersCount={shop.followersCount}
                 seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
                 seller_category={shop.seller?.role || "Individual Seller"}
@@ -254,9 +283,9 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Product Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            getSearchText={(product) => `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`}
-            getRating={(product) => product.rating}
-            getPrice={(product) => (product.product_discount_price > 0 ? product.product_discount_price : product.product_price)}
+            getSearchText={getProductSearchText}
+            getRating={getProductRating}
+            getPrice={getProductPrice}
             renderCard={(product, idx) => {
               const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
               const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
@@ -396,9 +425,9 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Service Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            getSearchText={(service) => `${service.service_name} ${service.service_description} ${service.tags.join(" ")} ${service.category} ${service.subCategory}`}
-            getRating={(service) => service.rating}
-            getPrice={(service) => service.service_price || service.pricing.basePrice}
+            getSearchText={getServiceSearchText}
+            getRating={getServiceRating}
+            getPrice={getServicePrice}
             renderCard={(service) => {
               const serviceProvider = providerById.get(service.provider_id);
 
@@ -487,31 +516,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             sidebarToggleLabel="Provider Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
             defaultItemsPerPage={20}
-            getSearchText={(provider) => `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`}
-            getRating={(provider) => provider.provider_rating ?? provider.rating ?? 0}
+            getSearchText={getProviderSearchText}
+            getRating={getProviderRating}
             renderCard={(provider, idx) => {
               const service_areas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
               const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
-              const providerServices = (servicesData ?? []).filter(
-                (s) => s.provider_id === provider.provider_id || (provider.seller_id && s.seller_id === provider.seller_id)
-              );
-              // Analyze seller information to accurately determine SERVICE_SELLER vs HYBRID_SELLER
-              const sellerId = provider.seller_id || provider.sellerId;
-              const hasProducts = (productsData ?? []).some(
-                (p) => (sellerId && p.seller_id === sellerId) || p.shop_id === provider.provider_id
-              );
-              const hasShop = (shopsData ?? []).some(
-                (sh) => (sellerId && sh.seller_id === sellerId) || sh.shop_id === provider.provider_id
-              );
-              const isHybrid =
-                Boolean(hasProducts || hasShop) ||
-                Boolean(provider.shop_type?.toLowerCase().includes("hybrid")) ||
-                Boolean(provider.shopType?.toLowerCase().includes("hybrid")) ||
-                Boolean(provider.seller_type?.toLowerCase().includes("hybrid")) ||
-                Boolean(provider.sellerType?.toLowerCase().includes("hybrid")) ||
-                Boolean(provider.business?.type?.toLowerCase().includes("hybrid")) ||
-                Boolean(provider.provider?.role?.toLowerCase().includes("hybrid"));
-              const resolvedSellerType = isHybrid ? "HYBRID_SELLER" : "SERVICE_SELLER";
+              const providerServices = getServicesForProvider(provider, catalogIndex);
+              const { isHybrid, resolvedSellerType } = resolveProviderHybridStatus(provider, catalogIndex);
 
               return (
                 <ServiceProvidersCard

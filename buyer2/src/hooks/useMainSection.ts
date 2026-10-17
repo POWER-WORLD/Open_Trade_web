@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export type MainSectionType = "shops" | "products" | "providers" | "services";
 
@@ -72,13 +72,53 @@ export function useMainSection<T>({
     return new URLSearchParams(window.location.search).get("q") ?? "";
   });
   const [sortBy, setSortBy] = useState(sortOptions[0]?.value ?? "relevance");
-  const [activeCategory, setActiveCategory] = useState("all");
-  const [minRating, setMinRating] = useState(0);
-  const [priceMin, setPriceMin] = useState(0);
-  const [priceMax, setPriceMax] = useState(0);
+  const [activeCategory, setActiveCategory] = useState(() => {
+    if (typeof window === "undefined") return "all";
+    return new URLSearchParams(window.location.search).get("category") ?? "all";
+  });
+  const [minRating, setMinRating] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    const r = Number(new URLSearchParams(window.location.search).get("rating"));
+    return Number.isFinite(r) && r > 0 ? r : 0;
+  });
+  const [priceMin, setPriceMin] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    const p = Number(new URLSearchParams(window.location.search).get("minPrice"));
+    return Number.isFinite(p) && p > 0 ? p : 0;
+  });
+  const [priceMax, setPriceMax] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    const p = Number(new URLSearchParams(window.location.search).get("maxPrice"));
+    return Number.isFinite(p) && p > 0 ? p : 0;
+  });
   const [availableOnly, setAvailableOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [maxItemsPerPage, setMaxItemsPerPage] = useState(defaultItemsPerPage);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q");
+      if (q !== null) setSearchQuery(q);
+
+      const cat = params.get("category");
+      if (cat !== null) setActiveCategory(cat);
+
+      const r = Number(params.get("rating"));
+      if (Number.isFinite(r) && r >= 0) setMinRating(r);
+
+      const pMin = Number(params.get("minPrice"));
+      if (Number.isFinite(pMin) && pMin >= 0) setPriceMin(pMin);
+
+      const pMax = Number(params.get("maxPrice"));
+      if (Number.isFinite(pMax) && pMax >= 0) setPriceMax(pMax);
+    };
+
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
 
   const resolvedSearchText = useCallback(
     (item: T) => {

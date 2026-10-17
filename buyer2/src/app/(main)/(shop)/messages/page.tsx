@@ -940,10 +940,10 @@ function MessagesPageContent() {
     };
 
     const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !isSocketConnected()) {
         void silentSync();
       }
-    }, 9000);
+    }, 15000);
 
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);

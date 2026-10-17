@@ -26,7 +26,7 @@ type AddressManagerProps = {
   onSetDefaultAddress?: (addressId: string) => Promise<void>;
 };
 
-const EMPTY_FORM: AddressFormInput = {
+export const EMPTY_ADDRESS_FORM: AddressFormInput = {
   address_recipient_name: "",
   address_phone_number: "",
   address_line_1: "",
@@ -37,6 +37,57 @@ const EMPTY_FORM: AddressFormInput = {
   address_pin_code: "",
   address_is_default: false,
 };
+
+export function validateAddressFormInput(form: AddressFormInput): {
+  isValid: boolean;
+  errors: Record<string, string>;
+  errorMessage?: string;
+} {
+  const errors: Record<string, string> = {};
+
+  if (!form.address_recipient_name.trim() || form.address_recipient_name.trim().length < 2) {
+    errors.address_recipient_name = "Recipient name must be at least 2 characters.";
+  }
+
+  const rawPhone = form.address_phone_number.trim().replace(/[\s\-()]/g, "");
+  const formattedPhone = rawPhone.startsWith("+")
+    ? rawPhone
+    : rawPhone.length === 10
+      ? `+91${rawPhone}`
+      : `+${rawPhone}`;
+  if (!/^\+?[1-9]\d{9,14}$/.test(formattedPhone)) {
+    errors.address_phone_number = "Enter a valid international phone (e.g. +919876543210 or 10-digit mobile).";
+  }
+
+  if (!form.address_line_1.trim() || form.address_line_1.trim().length < 5) {
+    errors.address_line_1 = "Address line 1 must be at least 5 characters.";
+  }
+
+  if (!form.address_city.trim() || form.address_city.trim().length < 2) {
+    errors.address_city = "City is required.";
+  }
+
+  if (!form.address_state.trim() || form.address_state.trim().length < 2) {
+    errors.address_state = "State is required.";
+  }
+
+  if (!form.address_pin_code.trim() || form.address_pin_code.trim().length < 3) {
+    errors.address_pin_code = "PIN / Postal code is required.";
+  }
+
+  if (!form.address_country.trim() || form.address_country.trim().length < 2) {
+    errors.address_country = "Country is required.";
+  }
+
+  const errorKeys = Object.keys(errors);
+  return {
+    isValid: errorKeys.length === 0,
+    errors,
+    errorMessage: errorKeys.length > 0 ? errors[errorKeys[0]] : undefined,
+  };
+}
+
+const EMPTY_FORM = EMPTY_ADDRESS_FORM;
 
 export function AddressManager({
   addresses,
@@ -71,40 +122,9 @@ export function AddressManager({
   };
 
   const validateForm = (): boolean => {
-    const errors: Record<string, string> = {};
-
-    if (!form.address_recipient_name.trim() || form.address_recipient_name.trim().length < 2) {
-      errors.address_recipient_name = "Recipient name must be at least 2 characters.";
-    }
-
-    const rawPhone = form.address_phone_number.trim().replace(/[\s\-()]/g, "");
-    const formattedPhone = rawPhone.startsWith("+") ? rawPhone : (rawPhone.length === 10 ? `+91${rawPhone}` : `+${rawPhone}`);
-    if (!/^\+?[1-9]\d{9,14}$/.test(formattedPhone)) {
-      errors.address_phone_number = "Enter a valid international phone (e.g. +919876543210 or 10-digit mobile).";
-    }
-
-    if (!form.address_line_1.trim() || form.address_line_1.trim().length < 5) {
-      errors.address_line_1 = "Address line 1 must be at least 5 characters.";
-    }
-
-    if (!form.address_city.trim() || form.address_city.trim().length < 2) {
-      errors.address_city = "City is required.";
-    }
-
-    if (!form.address_state.trim() || form.address_state.trim().length < 2) {
-      errors.address_state = "State is required.";
-    }
-
-    if (!form.address_pin_code.trim() || form.address_pin_code.trim().length < 3) {
-      errors.address_pin_code = "PIN / Postal code is required.";
-    }
-
-    if (!form.address_country.trim() || form.address_country.trim().length < 2) {
-      errors.address_country = "Country is required.";
-    }
-
+    const { isValid, errors } = validateAddressFormInput(form);
     setFieldErrors(errors);
-    return Object.keys(errors).length === 0;
+    return isValid;
   };
 
   const handleSubmit = async () => {

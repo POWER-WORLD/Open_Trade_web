@@ -95,21 +95,21 @@ export type ServiceProviderData = {
   responseTime?: string;
   response_time?: string;
 
-  // Legacy / projection fields
-  id: string;
-  name: string;
-  slug: string;
+  // Legacy / projection fields (optional for compatibility)
+  id?: string;
+  name?: string;
+  slug?: string;
   status?: string;
   tagline?: string;
-  description: string;
+  description?: string;
   isVerified?: boolean;
   verificationLevel?: string;
-  media: ProviderMedia;
+  media?: ProviderMedia;
   rating?: number;
   reviewsCount?: number;
   followersCount?: number;
   bookingCount?: number;
-  categories: string[];
+  categories?: string[];
   tags?: ProviderTag[];
   provider?: ProviderProfile;
   stats?: ProviderStats;

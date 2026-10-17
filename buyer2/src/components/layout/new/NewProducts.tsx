@@ -5,6 +5,7 @@ import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ProductCard } from "@/features/products/components/ProductCard";
 import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
+import { formatMoney } from "@/utils/formatters";
 
 type NewProductsProps = {
   productsData: ProductData[];
@@ -13,13 +14,6 @@ type NewProductsProps = {
 
 const NEW_ITEMS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const REFERENCE_NOW_MS = Date.now();
-
-const formatMoney = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(value);
 
 const isWithinLastWeek = (createdAt: string, nowMs: number) => {
   const createdMs = new Date(createdAt).getTime();

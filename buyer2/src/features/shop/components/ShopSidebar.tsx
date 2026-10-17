@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { SidebarItem } from "@/components/layout/sidebar/SidebarItem";
@@ -18,9 +19,20 @@ const CATEGORIES = ["Clothing Stores", "Electronic Shops", "Supermarkets", "Phar
 const SERVICES = ["Click & Collect", "Local Delivery", "Same Day Dispatch", "Gift Wrapping"];
 
 export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services = SERVICES, embedded = false }: ShopSidebarProps) {
-  const [cats, setCats] = useState<string[]>([]);
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const [cats, setCats] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    const cat = new URLSearchParams(window.location.search).get("category");
+    return cat ? [cat] : [];
+  });
   const [opts, setOpts] = useState<string[]>([]);
-  const [rating, setRating] = useState<number | null>(null);
+  const [rating, setRating] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const r = Number(new URLSearchParams(window.location.search).get("rating"));
+    return Number.isFinite(r) && r > 0 ? r : null;
+  });
   const [distance, setDistance] = useState(25);
 
   const hasFilters = useMemo(() => cats.length > 0 || opts.length > 0 || rating !== null || distance !== 25, [cats, opts, rating, distance]);
@@ -29,11 +41,39 @@ export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services
     setter(list.includes(val) ? list.filter((item) => item !== val) : [...list, val]);
   };
 
+  const applyFilters = () => {
+    if (typeof window === "undefined") {
+      onClose();
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (cats.length > 0) {
+      params.set("category", cats[0]);
+    } else {
+      params.delete("category");
+    }
+
+    if (rating) {
+      params.set("rating", String(rating));
+    } else {
+      params.delete("rating");
+    }
+
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    onClose();
+  };
+
   const clearAll = () => {
     setCats([]);
     setOpts([]);
     setRating(null);
     setDistance(25);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("category");
+      params.delete("rating");
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    }
   };
 
   const content = (
@@ -126,7 +166,7 @@ export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services
       </SidebarSection>
 
       <div className="pt-1.5">
-        <button onClick={onClose} className="w-full rounded-xl bg-indigo-600 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-indigo-700 hover:shadow-md" type="button">
+        <button onClick={applyFilters} className="w-full rounded-xl bg-indigo-600 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-indigo-700 hover:shadow-md" type="button">
           Apply Filters
         </button>
         {hasFilters && (

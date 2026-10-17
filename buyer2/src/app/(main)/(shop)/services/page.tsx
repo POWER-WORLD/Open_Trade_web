@@ -1,13 +1,15 @@
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
-import { loadMarketplaceCatalog } from "@/lib/marketplaceData";
+import { getAllServices } from "@/lib/serviceData";
+import { getAllProviders } from "@/lib/providerData";
 
 export default async function ServicesPage() {
-  const { shops, products, services, providers } = await loadMarketplaceCatalog();
+  const [services, providers] = await Promise.all([
+    getAllServices(),
+    getAllProviders(),
+  ]);
 
   return (
     <MainSiteShell
-      shopsData={shops}
-      productsData={products}
       servicesData={services}
       providersData={providers}
     >

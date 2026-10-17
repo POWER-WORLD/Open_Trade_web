@@ -2,13 +2,22 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { memo, useState } from "react";
 
 import { CardWrapper } from "@/components/ui/CardWrapper";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import { getProviderDetailHref } from "@/utils/detailRoutes";
+import {
+  formatFollowersCount,
+  formatJobsCompleted,
+  formatRating,
+  formatResponseTime,
+  formatReviewsCount,
+  formatYears,
+  resolveDeterministicDistance,
+} from "@/utils/formatters";
 
 export type ServiceProvidersCardProps = {
   // Legacy / convenience props
@@ -209,107 +218,6 @@ function resolveSellerTypeBadge(params: {
   return "SERVICE_SELLER";
 }
 
-function formatRating(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "—";
-  const num = typeof val === "number" ? val : Number.parseFloat(String(val));
-  if (Number.isNaN(num) || num <= 0) return "—";
-  return num.toFixed(1);
-}
-
-function formatReviewsCount(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "0 Reviews";
-  if (typeof val === "number") {
-    if (val <= 0) return "0 Reviews";
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+ Reviews`;
-    return `${val} Reviews`;
-  }
-  const str = String(val).trim();
-  if (!str || str === "0") return "0 Reviews";
-  if (str.toLowerCase().includes("review")) return str;
-  return `${str} Reviews`;
-}
-
-function formatYears(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "New";
-  if (typeof val === "number") {
-    if (val <= 0) return "New";
-    return `${val}+ Years`;
-  }
-  const str = String(val).trim();
-  if (!str || str === "0") return "New";
-  if (str.toLowerCase().includes("year") || str.toLowerCase().includes("yr")) return str;
-  return `${str}+ Years`;
-}
-
-function formatJobsCompleted(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "0";
-  if (typeof val === "number") {
-    if (val <= 0) return "0";
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+`;
-    return val.toLocaleString();
-  }
-  const str = String(val).trim();
-  return str || "0";
-}
-
-function formatFollowersCount(val: string | number | undefined): string {
-  if (val === undefined || val === null || val === "") return "0";
-  if (typeof val === "number") {
-    if (val <= 0) return "0";
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+`;
-    return `${val}`;
-  }
-  const str = String(val).trim();
-  return str || "0";
-}
-
-function resolveDeterministicDistance(seedId: string, explicit?: string): string {
-  if (explicit && explicit.trim()) {
-    const trimmed = explicit.trim();
-    if (trimmed.toLowerCase().includes("away")) return trimmed;
-    if (
-      trimmed.toLowerCase().includes("km") ||
-      trimmed.toLowerCase().includes("mi") ||
-      trimmed.toLowerCase().includes("m")
-    ) {
-      return `${trimmed} away`;
-    }
-    return `${trimmed} km away`;
-  }
-  const safeSeed = seedId || "provider";
-  let hash = 0;
-  for (let i = 0; i < safeSeed.length; i++) {
-    hash = (hash * 31 + safeSeed.charCodeAt(i)) >>> 0;
-  }
-  const km = (0.8 + ((hash % 41) * 0.1)).toFixed(1);
-  return `${km} km away`;
-}
-
-function formatResponseTime(params: {
-  responseTime?: string;
-  response_time?: string;
-  seedId?: string;
-}): string {
-  const explicit = (params.responseTime || params.response_time || "").trim();
-  if (explicit) {
-    if (
-      explicit.toLowerCase().includes("hr") ||
-      explicit.toLowerCase().includes("min") ||
-      explicit.toLowerCase().includes("%")
-    ) {
-      return explicit;
-    }
-    return `~${explicit} hrs`;
-  }
-  const safeSeed = params.seedId || "provider";
-  let hash = 0;
-  for (let i = 0; i < safeSeed.length; i++) {
-    hash = (hash * 31 + safeSeed.charCodeAt(i)) >>> 0;
-  }
-  const presets = ["< 1 hr", "~1 hr", "< 2 hrs", "~30 mins"];
-  return presets[hash % presets.length] || "< 1 hr";
-}
-
 function buildResolvedLocation(params: {
   fullAddress?: string;
   full_address?: string;
@@ -334,10 +242,10 @@ function buildResolvedLocation(params: {
   const rawLoc = (params.location_text || params.locationText || "").trim();
 
   let baseAddress = (params.provider_address || params.address || "").trim();
-  let city = (params.provider_city || params.city || "").trim();
-  let state = (params.provider_state || params.state || "").trim();
-  let country = (params.provider_country || params.country || "").trim();
-  let pin = (
+  const city = (params.provider_city || params.city || "").trim();
+  const state = (params.provider_state || params.state || "").trim();
+  const country = (params.provider_country || params.country || "").trim();
+  const pin = (
     params.provider_pin_code ||
     params.pin_code ||
     params.pincode ||
@@ -411,7 +319,7 @@ function buildResolvedLocation(params: {
   };
 }
 
-export function ServiceProvidersCard({
+export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   providerId,
   slug = "",
   bannerImage,
@@ -1101,4 +1009,6 @@ export function ServiceProvidersCard({
       )}
     </CardWrapper>
   );
-}
+});
+
+ServiceProvidersCard.displayName = "ServiceProvidersCard";

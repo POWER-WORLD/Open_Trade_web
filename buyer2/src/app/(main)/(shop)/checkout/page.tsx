@@ -8,6 +8,7 @@ import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { CheckoutSkeleton } from "@/components/ui/SkeletonLoader";
+import { EMPTY_ADDRESS_FORM, validateAddressFormInput } from "@/components/account/AddressManager";
 import { getProductById } from "@/lib/productData";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
@@ -36,6 +37,12 @@ async function resolveCartSellerId(items: BuyerCartItem[]): Promise<{ sellerId: 
 
   const resolved = await Promise.all(
     productItems.map(async (item) => {
+      if (item.seller_id) {
+        return {
+          sellerId: String(item.seller_id).trim(),
+          shopId: String(item.shop_id || "").trim(),
+        };
+      }
       const product = await getProductById(item.item_id);
       const sellerId = String(product?.seller_id || product?.sellerId || product?.sellerUserId || product?.shop_id || product?.shopId || "").trim();
       const shopId = String(product?.shop_id || product?.shopId || "").trim();
@@ -119,14 +126,7 @@ function CheckoutPageContent() {
   const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [addressModalError, setAddressModalError] = useState("");
   const [newAddressForm, setNewAddressForm] = useState({
-    address_recipient_name: "",
-    address_phone_number: "",
-    address_line_1: "",
-    address_line_2: "",
-    address_city: "",
-    address_state: "",
-    address_country: "India",
-    address_pin_code: "",
+    ...EMPTY_ADDRESS_FORM,
     address_is_default: true,
   });
 
@@ -134,23 +134,12 @@ function CheckoutPageContent() {
     e.preventDefault();
     setAddressModalError("");
 
-    if (!newAddressForm.address_recipient_name.trim() || newAddressForm.address_recipient_name.trim().length < 2) {
-      setAddressModalError("Please enter a recipient name (minimum 2 characters).");
+    const validation = validateAddressFormInput(newAddressForm);
+    if (!validation.isValid) {
+      setAddressModalError(validation.errorMessage || "Please enter valid address details.");
       return;
     }
     const cleanPhone = newAddressForm.address_phone_number.trim();
-    if (!/^\+?[1-9]\d{9,14}$/.test(cleanPhone)) {
-      setAddressModalError("Please enter a valid phone number with country code (e.g. +919876543210).");
-      return;
-    }
-    if (!newAddressForm.address_line_1.trim() || newAddressForm.address_line_1.trim().length < 3) {
-      setAddressModalError("Please enter a valid address line 1.");
-      return;
-    }
-    if (!newAddressForm.address_city.trim() || !newAddressForm.address_state.trim() || !newAddressForm.address_pin_code.trim()) {
-      setAddressModalError("Please fill in City, State, and PIN / Postal Code.");
-      return;
-    }
 
     setIsSavingAddress(true);
     try {
@@ -158,7 +147,7 @@ function CheckoutPageContent() {
         address_recipient_name: newAddressForm.address_recipient_name.trim(),
         address_phone_number: cleanPhone,
         address_line_1: newAddressForm.address_line_1.trim(),
-        address_line_2: newAddressForm.address_line_2.trim() || undefined,
+        address_line_2: newAddressForm.address_line_2?.trim() || undefined,
         address_city: newAddressForm.address_city.trim(),
         address_state: newAddressForm.address_state.trim(),
         address_country: newAddressForm.address_country.trim() || "India",
@@ -179,14 +168,7 @@ function CheckoutPageContent() {
 
       setIsAddAddressModalOpen(false);
       setNewAddressForm({
-        address_recipient_name: "",
-        address_phone_number: "",
-        address_line_1: "",
-        address_line_2: "",
-        address_city: "",
-        address_state: "",
-        address_country: "India",
-        address_pin_code: "",
+        ...EMPTY_ADDRESS_FORM,
         address_is_default: true,
       });
     } catch (err: unknown) {

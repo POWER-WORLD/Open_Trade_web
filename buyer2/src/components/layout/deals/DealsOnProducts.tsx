@@ -5,6 +5,7 @@ import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ProductCard } from "@/features/products/components/ProductCard";
 import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
+import { formatMoney } from "@/utils/formatters";
 
 type DealsOnProductsProps = {
   productsData: ProductData[];
@@ -12,13 +13,6 @@ type DealsOnProductsProps = {
 };
 
 const DEAL_DISCOUNT_THRESHOLD = 40;
-
-const formatMoney = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(value);
 
 export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps) {
   const dealProducts = useMemo(() => {

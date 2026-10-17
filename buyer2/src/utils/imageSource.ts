@@ -5,7 +5,12 @@ const BASE64_PAYLOAD_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 const DATA_PREFIX_PATTERN = /^data:image\/[A-Za-z0-9.+-]+;base64,?$/i;
 
 function isBase64Payload(value: string): boolean {
-  return value.length > 100 && BASE64_PAYLOAD_PATTERN.test(value);
+  if (value.length < 100) return false;
+  if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("/") || value.includes(" ")) {
+    return false;
+  }
+  const sample = value.length > 300 ? `${value.slice(0, 150)}${value.slice(-20)}` : value;
+  return BASE64_PAYLOAD_PATTERN.test(sample);
 }
 
 function extractImageSource(value: unknown): string {

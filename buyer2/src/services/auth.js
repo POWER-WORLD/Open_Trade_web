@@ -116,6 +116,19 @@ export function clearRedirectAfterLogin() {
   localStorage.removeItem(REDIRECT_AFTER_LOGIN_KEY);
 }
 
+export function redirectToLogin(redirectPath = '', notice = 'Please login to continue') {
+  if (typeof window === 'undefined') {
+    return '/login';
+  }
+
+  const target = redirectPath || window.location.pathname || '/';
+  if (notice) {
+    setAuthNotice(notice);
+  }
+  setRedirectAfterLogin(target);
+  return `/login?redirectAfterLogin=${encodeURIComponent(target)}`;
+}
+
 export function setAuthNotice(message) {
   if (typeof window === 'undefined') {
     return;

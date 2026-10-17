@@ -36,6 +36,48 @@ const INITIAL_FORM_STATE: SettingsFormState = {
   confirm_password: "",
 };
 
+function OtpCountdownTimer({
+  initialSeconds = 60,
+  onResend,
+  isSending,
+}: {
+  initialSeconds?: number;
+  onResend: () => void | Promise<void>;
+  isSending: boolean;
+  resetTrigger?: number | string;
+}) {
+  const [seconds, setSeconds] = useState(initialSeconds);
+
+  useEffect(() => {
+    if (seconds <= 0) return;
+    const interval = setInterval(() => {
+      setSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [seconds]);
+
+  return (
+    <p className="text-slate-600">
+      Didn&apos;t receive the code?{" "}
+      {seconds > 0 ? (
+        <span className="font-semibold text-slate-500">Resend in {seconds}s</span>
+      ) : (
+        <button
+          type="button"
+          onClick={async () => {
+            await onResend();
+            setSeconds(initialSeconds);
+          }}
+          disabled={isSending}
+          className="font-bold text-primary hover:text-primary-dark hover:underline disabled:opacity-50"
+        >
+          Resend Code
+        </button>
+      )}
+    </p>
+  );
+}
+
 export default function SettingsPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<BuyerProfile | null>(null);
@@ -73,7 +115,6 @@ export default function SettingsPage() {
   const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
   const [emailModalError, setEmailModalError] = useState("");
   const [emailModalSuccess, setEmailModalSuccess] = useState("");
-  const [emailTimer, setEmailTimer] = useState(60);
 
   // Phone update modal states
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
@@ -85,7 +126,6 @@ export default function SettingsPage() {
   // Phone verification steps
   const [phoneStep, setPhoneStep] = useState<1 | 2>(1);
   const [phoneOtpInput, setPhoneOtpInput] = useState("");
-  const [phoneTimer, setPhoneTimer] = useState(60);
   const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
 
   // Danger Zone / Delete Account states
@@ -96,23 +136,7 @@ export default function SettingsPage() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  // Countdown timer for email resend
-  useEffect(() => {
-    if (!isEmailModalOpen || emailStep === 1 || emailTimer <= 0) return;
-    const interval = setInterval(() => {
-      setEmailTimer((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isEmailModalOpen, emailStep, emailTimer]);
 
-  // Countdown timer for phone resend
-  useEffect(() => {
-    if (!isPhoneModalOpen || phoneStep === 1 || phoneTimer <= 0) return;
-    const interval = setInterval(() => {
-      setPhoneTimer((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isPhoneModalOpen, phoneStep, phoneTimer]);
 
   useEffect(() => {
     let isMounted = true;
@@ -202,7 +226,6 @@ export default function SettingsPage() {
     setIsSendingEmailOtp(true);
     try {
       await buyerApi.sendUpdateProfileOtp({ buyer_email: profile.buyer_email });
-      setEmailTimer(60);
       setEmailModalSuccess("Verification code sent to your email.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to send verification code.";
@@ -225,7 +248,6 @@ export default function SettingsPage() {
     setIsSendingPhoneOtp(true);
     try {
       await buyerApi.sendUpdateProfileOtp({ buyer_phone_number: profile.buyer_phone_number });
-      setPhoneTimer(60);
       setPhoneModalSuccess("Verification code sent to your email for your phone number.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to send verification code.";
@@ -340,7 +362,6 @@ export default function SettingsPage() {
     try {
       await buyerApi.sendUpdateProfileOtp({ buyer_email: newEmailInput.trim().toLowerCase() });
       setEmailStep(2);
-      setEmailTimer(60);
       setEmailModalSuccess("Verification code sent to your new email address.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to send verification code. Please try again.";
@@ -351,13 +372,12 @@ export default function SettingsPage() {
   };
 
   const handleResendEmailOtp = async () => {
-    if (emailTimer > 0 || isSendingEmailOtp) return;
+    if (isSendingEmailOtp) return;
     setEmailModalError("");
     setEmailModalSuccess("");
     setIsSendingEmailOtp(true);
     try {
       await buyerApi.sendUpdateProfileOtp({ buyer_email: newEmailInput.trim().toLowerCase() });
-      setEmailTimer(60);
       setEmailModalSuccess("A new verification code has been sent.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to resend code.";
@@ -368,13 +388,12 @@ export default function SettingsPage() {
   };
 
   const handleResendPhoneOtp = async () => {
-    if (phoneTimer > 0 || isSendingPhoneOtp) return;
+    if (isSendingPhoneOtp) return;
     setPhoneModalError("");
     setPhoneModalSuccess("");
     setIsSendingPhoneOtp(true);
     try {
       await buyerApi.sendUpdateProfileOtp({ buyer_phone_number: newPhoneInput.trim() });
-      setPhoneTimer(60);
       setPhoneModalSuccess("A new verification code has been sent.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to resend code.";
@@ -1286,21 +1305,11 @@ export default function SettingsPage() {
                 </button>
 
                 <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
-                  <p className="text-slate-600">
-                    Didn&apos;t receive the code?{" "}
-                    {emailTimer > 0 ? (
-                      <span className="font-semibold text-slate-500">Resend in {emailTimer}s</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleResendEmailOtp}
-                        disabled={isSendingEmailOtp}
-                        className="font-bold text-primary hover:text-primary-dark hover:underline disabled:opacity-50"
-                      >
-                        Resend Code
-                      </button>
-                    )}
-                  </p>
+                  <OtpCountdownTimer
+                    key={`email-${emailStep}`}
+                    onResend={handleResendEmailOtp}
+                    isSending={isSendingEmailOtp}
+                  />
                 </div>
               </form>
             )}
@@ -1403,21 +1412,11 @@ export default function SettingsPage() {
                 </button>
 
                 <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
-                  <p className="text-slate-600">
-                    Didn&apos;t receive the code?{" "}
-                    {phoneTimer > 0 ? (
-                      <span className="font-semibold text-slate-500">Resend in {phoneTimer}s</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleResendPhoneOtp}
-                        disabled={isSendingPhoneOtp}
-                        className="font-bold text-primary hover:text-primary-dark hover:underline disabled:opacity-50"
-                      >
-                        Resend Code
-                      </button>
-                    )}
-                  </p>
+                  <OtpCountdownTimer
+                    key={`phone-${phoneStep}`}
+                    onResend={handleResendPhoneOtp}
+                    isSending={isSendingPhoneOtp}
+                  />
                 </div>
               </form>
             )}

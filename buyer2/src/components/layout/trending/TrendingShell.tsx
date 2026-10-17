@@ -14,13 +14,19 @@ import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
 import {
   TRENDING_SHELL_MAX_WIDTH_CLASS,
-  getDenseCardColumnCount,
   getProductCardColumnCount,
   getProviderCardColumnCount,
   getServiceCardColumnCount,
   getShopCardColumnCount,
 } from "@/constants/cardLayout";
 import { getProductDetailHref, getServiceDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
+import { formatMoney } from "@/utils/formatters";
+import {
+  buildProviderCatalogIndex,
+  getServicesForProvider,
+  resolveProviderHybridStatus,
+} from "@/utils/providerCatalogIndexing";
+import type { ProviderCatalogIndex } from "@/utils/providerCatalogIndexing";
 
 type TrendingShellProps = {
   children?: ReactNode;
@@ -54,6 +60,7 @@ type TrendingHandlers = {
   servicesData?: ServiceData[];
   shopsData?: ShopData[];
   productsData?: ProductData[];
+  catalogIndex?: ProviderCatalogIndex;
 };
 
 const getVisibleCardCount = (category?: TrendingCategory) => {
@@ -101,7 +108,12 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         status={shop.status}
         rating={shop.rating}
         reviewsCount={shop.reviewsCount}
-        productsCount={shop.stats?.productsCount ?? (handlers.productsData ?? []).filter((p) => (p.shop_id && p.shop_id === shop.shop_id) || (p.seller_id && p.seller_id === shop.seller_id)).length}
+        productsCount={
+          shop.stats?.productsCount ??
+          handlers.catalogIndex?.productCountByShopOrSeller.get(shop.shop_id) ??
+          (shop.seller_id ? handlers.catalogIndex?.productCountByShopOrSeller.get(`seller:${shop.seller_id}`) : undefined) ??
+          0
+        }
         followersCount={shop.followersCount}
         seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
         seller_category={shop.seller?.role || "Individual Seller"}
@@ -145,8 +157,8 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         rating={product.rating}
         reviewsCount={product.reviewsCount}
         soldCount={product.soldCount}
-        price={new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(hasDiscount ? product.product_discount_price : product.product_price)}
-        oldPrice={hasDiscount ? new Intl.NumberFormat("en-US", { style: "currency", currency: product.pricing.currency }).format(product.product_price) : undefined}
+        price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, product.pricing.currency)}
+        oldPrice={hasDiscount ? formatMoney(product.product_price, product.pricing.currency) : undefined}
         shippingText={product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`}
         stockText={product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock"}
         isVerified={productShop?.isVerified}
@@ -199,27 +211,30 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
   const service_areas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
   const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
   const providerVerification = handlers.getProviderVerification?.(provider);
-  const providerServices = (handlers.servicesData ?? []).filter(
-    (s) => s.provider_id === provider.provider_id || (provider.seller_id && s.seller_id === provider.seller_id)
-  );
+  const providerServices = handlers.catalogIndex
+    ? getServicesForProvider(provider, handlers.catalogIndex)
+    : (handlers.servicesData ?? []).filter((s) => s.provider_id === provider.provider_id || (provider.seller_id && s.seller_id === provider.seller_id));
 
-  // Analyze seller information to accurately determine SERVICE_SELLER vs HYBRID_SELLER
-  const sellerId = provider.seller_id || provider.sellerId;
-  const hasProducts = (handlers.productsData ?? []).some(
-    (p) => (sellerId && p.seller_id === sellerId) || p.shop_id === provider.provider_id
-  );
-  const hasShop = (handlers.shopsData ?? []).some(
-    (sh) => (sellerId && sh.seller_id === sellerId) || sh.shop_id === provider.provider_id
-  );
-  const isHybrid =
-    Boolean(hasProducts || hasShop) ||
-    Boolean(provider.shop_type?.toLowerCase().includes("hybrid")) ||
-    Boolean(provider.shopType?.toLowerCase().includes("hybrid")) ||
-    Boolean(provider.seller_type?.toLowerCase().includes("hybrid")) ||
-    Boolean(provider.sellerType?.toLowerCase().includes("hybrid")) ||
-    Boolean(provider.business?.type?.toLowerCase().includes("hybrid")) ||
-    Boolean(provider.provider?.role?.toLowerCase().includes("hybrid"));
-  const resolvedSellerType = isHybrid ? "HYBRID_SELLER" : "SERVICE_SELLER";
+  const { isHybrid, resolvedSellerType } = handlers.catalogIndex
+    ? resolveProviderHybridStatus(provider, handlers.catalogIndex)
+    : (() => {
+        const sellerId = provider.seller_id || provider.sellerId;
+        const hasProducts = (handlers.productsData ?? []).some(
+          (p) => (sellerId && p.seller_id === sellerId) || p.shop_id === provider.provider_id
+        );
+        const hasShop = (handlers.shopsData ?? []).some(
+          (sh) => (sellerId && sh.seller_id === sellerId) || sh.shop_id === provider.provider_id
+        );
+        const isHyb =
+          Boolean(hasProducts || hasShop) ||
+          Boolean(provider.shop_type?.toLowerCase().includes("hybrid")) ||
+          Boolean(provider.shopType?.toLowerCase().includes("hybrid")) ||
+          Boolean(provider.seller_type?.toLowerCase().includes("hybrid")) ||
+          Boolean(provider.sellerType?.toLowerCase().includes("hybrid")) ||
+          Boolean(provider.business?.type?.toLowerCase().includes("hybrid")) ||
+          Boolean(provider.provider?.role?.toLowerCase().includes("hybrid"));
+        return { isHybrid: isHyb, resolvedSellerType: (isHyb ? "HYBRID_SELLER" : "SERVICE_SELLER") as "HYBRID_SELLER" | "SERVICE_SELLER" };
+      })();
 
   return (
     <ServiceProvidersCard
@@ -283,7 +298,28 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
   const [isTransitionEnabled, setIsTransitionEnabled] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
   const [isUserPaused, setIsUserPaused] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
   const manualPauseTimeoutRef = useRef<number | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsVisible(entry?.isIntersecting ?? true);
+      },
+      { threshold: 0.05 },
+    );
+
+    observer.observe(containerRef.current);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   const loopedItems = useMemo(() => {
     return [...items, ...items, ...items];
@@ -318,7 +354,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
   }, [isTransitionEnabled, activeIndex]);
 
   useEffect(() => {
-    if (items.length <= 1 || isHovered || isUserPaused) {
+    if (items.length <= 1 || isHovered || isUserPaused || !isVisible) {
       return;
     }
 
@@ -329,7 +365,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [items.length, isHovered, isUserPaused]);
+  }, [items.length, isHovered, isUserPaused, isVisible]);
 
   useEffect(() => {
     return () => {
@@ -388,6 +424,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
 
   return (
     <div
+      ref={containerRef}
       className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -561,6 +598,7 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
       servicesData,
       shopsData,
       productsData,
+      catalogIndex: buildProviderCatalogIndex({ productsData, shopsData, servicesData }),
     }),
     [activeView, productsData, providersById, servicesData, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView, shopSlug, shopsById, shopsData],
   );

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { ShopData } from "@/types/shop";
 import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
 
@@ -7,14 +8,14 @@ import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/market
 
 const SHOP_TAGS = ["marketplace", "shops"];
 
-export async function getAllShops(): Promise<ShopData[]> {
+export const getAllShops = cache(async function getAllShops(): Promise<ShopData[]> {
   return fetchMarketplaceCollection<ShopData>("/shops", "shops", {
     tags: SHOP_TAGS,
     revalidate: 60,
   });
-}
+});
 
-export async function getShopBySlug(slug: string): Promise<ShopData | undefined> {
+export const getShopBySlug = cache(async function getShopBySlug(slug: string): Promise<ShopData | undefined> {
   // Try direct single-item fetch first
   const direct = await fetchMarketplaceSingle<ShopData>(
     `/shops/${encodeURIComponent(slug)}`,
@@ -28,4 +29,4 @@ export async function getShopBySlug(slug: string): Promise<ShopData | undefined>
   // Fallback: search in full collection
   const shops = await getAllShops();
   return shops.find((shop) => shop.shop_slug === slug || shop.shop_id === slug);
-}
+});

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { memo, useState } from "react";
 
 import { CardWrapper } from "@/components/ui/CardWrapper";
 import { RatingStars } from "@/components/ui/RatingStars";
@@ -60,7 +60,7 @@ const parseItemIdFromHref = (href?: string) => {
   return decodeURIComponent(withoutQuery.split("/").pop() ?? "");
 };
 
-export function ProductCard({
+export const ProductCard = memo(function ProductCard({
   image,
   logoImage,
   discountBadge,
@@ -276,4 +276,6 @@ export function ProductCard({
       </div>
     </CardWrapper>
   );
-}
+});
+
+ProductCard.displayName = "ProductCard";
