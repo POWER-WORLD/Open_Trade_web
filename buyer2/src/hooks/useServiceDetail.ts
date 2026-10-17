@@ -106,14 +106,15 @@ function buildCalendar(days: string[], timeSlots: string[]): ServiceCalendarDay[
 }
 
 function inferServiceType(service: ServiceData): string {
-  const type = service.pricing.type.toLowerCase();
-  const areaText = service.serviceAreas.join(" ").toLowerCase();
+  const type = (service.pricing?.type ?? "").toLowerCase();
+  const areas = service.serviceAreas ?? [];
+  const areaText = areas.join(" ").toLowerCase();
 
   if (areaText.includes("remote") || areaText.includes("online") || areaText.includes("global")) {
     return "Online";
   }
 
-  if (service.availability.emergencyAvailable || type.includes("hourly")) {
+  if (service.availability?.emergencyAvailable || type.includes("hourly")) {
     return "At Home";
   }
 
@@ -121,29 +122,37 @@ function inferServiceType(service: ServiceData): string {
 }
 
 function estimateNextSlot(service: ServiceData): string {
-  if (service.status !== "active" || service.availability.timeSlots.length === 0) {
+  const slots = service.availability?.timeSlots ?? [];
+  const days = service.availability?.days ?? [];
+  if (service.status !== "active" || slots.length === 0) {
     return "No immediate slot";
   }
 
   const now = new Date();
   const currentDay = dayOrder[now.getDay()];
-  const hasToday = service.availability.days.includes(currentDay);
+  const hasToday = days.includes(currentDay);
 
   if (hasToday) {
-    return `Today, ${service.availability.timeSlots[0]}`;
+    return `Today, ${slots[0]}`;
   }
 
-  const firstFuture = dayOrder.find((day) => service.availability.days.includes(day));
-  return firstFuture ? `${firstFuture}, ${service.availability.timeSlots[0]}` : "Slot details on request";
+  const firstFuture = dayOrder.find((day) => days.includes(day));
+  return firstFuture ? `${firstFuture}, ${slots[0]}` : "Slot details on request";
 }
 
 function buildPlans(service: ServiceData): ServicePlan[] {
-  const currency = service.pricing.currency;
-  const base = service.pricing.basePrice > 0 ? service.pricing.basePrice : Math.max(20, service.pricing.hourlyRate || 0);
-  const inspectionFee = Math.max(0, service.pricing.inspectionFee || 0);
-  const durationHours = Math.max(1, Math.round(service.duration.estimatedMinutes / 60));
+  const currency = service.pricing?.currency || "INR";
+  const canonicalPrice = Number(service.service_price || 0);
+  const pricingBase = Number(service.pricing?.basePrice || 0);
+  const hourly = Number(service.pricing?.hourlyRate || 0);
+  const base = canonicalPrice > 0 ? canonicalPrice : (pricingBase > 0 ? pricingBase : Math.max(20, hourly));
+  const inspectionFee = Math.max(0, service.pricing?.inspectionFee || 0);
+  const durationMinutes = service.service_duration_minutes ?? service.duration?.estimatedMinutes ?? 60;
+  const durationHours = Math.max(1, Math.round(durationMinutes / 60));
   const serviceFeatures = (service.features ?? []).slice(0, 4);
-  const commonFeatures = serviceFeatures.length > 0 ? serviceFeatures : service.tags.slice(0, 4).map((tag) => `${toTitleCase(tag)} support`);
+  const tags = service.tags ?? [];
+  const commonFeatures = serviceFeatures.length > 0 ? serviceFeatures : tags.slice(0, 4).map((tag) => `${toTitleCase(tag)} support`);
+  const isEmergency = Boolean(service.availability?.emergencyAvailable);
 
   const plans: ServicePlan[] = [
     {
@@ -169,8 +178,8 @@ function buildPlans(service: ServiceData): ServicePlan[] {
       id: "premium",
       name: "Premium",
       subtitle: "End-to-end execution with extended support",
-      price: Math.round(base + inspectionFee + base * 0.45 + (service.availability.emergencyAvailable ? 20 : 0)),
-      priceLabel: toMoney(Math.round(base + inspectionFee + base * 0.45 + (service.availability.emergencyAvailable ? 20 : 0)), currency),
+      price: Math.round(base + inspectionFee + base * 0.45 + (isEmergency ? 20 : 0)),
+      priceLabel: toMoney(Math.round(base + inspectionFee + base * 0.45 + (isEmergency ? 20 : 0)), currency),
       durationLabel: `${Math.max(3, durationHours + 2)}h complete care`,
       features: [...commonFeatures.slice(0, 2), "Dedicated specialist", "Follow-up guarantee", "Flexible reschedule"],
     },
@@ -185,25 +194,30 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
   }, [providersData, service.provider_id]);
 
   const galleryImages = useMemo(() => {
-    return resolveImageList([resolveImageSource(service.media.thumbnail), ...(service.media.images ?? [])]).slice(0, 8);
-  }, [service.media.images, service.media.thumbnail]);
+    const images = (service.service_images && service.service_images.length > 0)
+      ? service.service_images
+      : (service.media?.images ?? []);
+    const thumb = service.media?.thumbnail || images[0] || "";
+    return resolveImageList([resolveImageSource(thumb), ...images]).slice(0, 8);
+  }, [service.media?.images, service.media?.thumbnail, service.service_images]);
 
   const plans = useMemo(() => buildPlans(service), [service]);
 
+  const rawDescription = service.service_description || service.description || "";
   const shortDescription = useMemo(() => {
-    if (service.description.length <= 180) {
-      return service.description;
+    if (rawDescription.length <= 180) {
+      return rawDescription;
     }
 
-    return `${service.description.slice(0, 177).trim()}...`;
-  }, [service.description]);
+    return `${rawDescription.slice(0, 177).trim()}...`;
+  }, [rawDescription]);
 
   const includedItems = useMemo(() => {
     if ((service.features ?? []).length > 0) {
       return service.features as string[];
     }
 
-    return service.tags.slice(0, 6).map((tag) => `${toTitleCase(tag)} handled by trained specialists.`);
+    return (service.tags ?? []).slice(0, 6).map((tag) => `${toTitleCase(tag)} handled by trained specialists.`);
   }, [service.features, service.tags]);
 
   const requirements = useMemo(() => {
@@ -231,14 +245,16 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
     ];
   }, [service.process]);
 
-  const ratingBreakdown = useMemo(() => buildRatingBreakdown(service.rating, service.reviewsCount), [service.rating, service.reviewsCount]);
+  const ratingBreakdown = useMemo(() => buildRatingBreakdown(service.rating ?? 0, service.reviewsCount ?? 0), [service.rating, service.reviewsCount]);
 
   const reviews = useMemo<ServiceDetailReview[]>(() => {
-    const topics = service.tags.length > 0 ? service.tags : [service.category, service.subCategory];
+    const tags = service.tags ?? [];
+    const topics = tags.length > 0 ? tags : [service.category || "service", service.subCategory || "general"];
+    const ratingVal = Number(service.rating ?? 4.8);
 
     return reviewerPool.slice(0, 5).map((author, index) => {
       const topic = topics[index % topics.length];
-      const reviewRating = Math.max(3.7, Math.min(5, service.rating + (index % 2 === 0 ? 0.2 : -0.2)));
+      const reviewRating = Math.max(3.7, Math.min(5, ratingVal + (index % 2 === 0 ? 0.2 : -0.2)));
 
       return {
         id: `${service.service_id}-review-${index + 1}`,
@@ -252,21 +268,29 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
     });
   }, [service.category, service.service_id, service.rating, service.subCategory, service.tags]);
 
-  const baseAmount = service.pricing.basePrice > 0 ? service.pricing.basePrice : Math.max(20, service.pricing.hourlyRate);
+  const canonicalPrice = Number(service.service_price || 0);
+  const pricingBase = Number(service.pricing?.basePrice || 0);
+  const hourly = Number(service.pricing?.hourlyRate || 0);
+  const baseAmount = canonicalPrice > 0 ? canonicalPrice : (pricingBase > 0 ? pricingBase : Math.max(20, hourly));
   const peakAmount = Math.max(...plans.map((plan) => plan.price));
+  const currency = service.pricing?.currency || "INR";
 
   const relatedServices = useMemo(() => {
     return (servicesData ?? [])
       .filter((candidate) => candidate.service_id !== service.service_id)
-      .filter((candidate) => candidate.provider_id === service.provider_id || candidate.category === service.category)
-      .sort((a, b) => b.bookingCount - a.bookingCount)
+      .filter((candidate) => candidate.provider_id === service.provider_id || (candidate.category && candidate.category === service.category))
+      .sort((a, b) => (b.bookingCount ?? 0) - (a.bookingCount ?? 0))
       .slice(0, 6);
   }, [service.category, service.service_id, service.provider_id, servicesData]);
 
-  const workingHours = provider?.availability?.workingHours ?? (service.availability.timeSlots.length > 0 ? `${service.availability.timeSlots[0]} onwards` : "By appointment");
+  const timeSlots = service.availability?.timeSlots ?? [];
+  const workingHours = provider?.availability?.workingHours ?? (timeSlots.length > 0 ? `${timeSlots[0]} onwards` : "By appointment");
   const holidayMode = service.status !== "active" || provider?.status === "on_leave";
-  const responseRate = provider?.stats?.responseRate ?? Math.min(99, 65 + Math.round(service.rating * 6));
-  const realtimeAvailability = service.status === "active" ? `${Math.max(3, Math.round(service.bookingCount / 220))} new booking requests in the last hour` : "Provider is currently not taking live bookings";
+  const responseRate = provider?.stats?.responseRate ?? Math.min(99, 65 + Math.round((service.rating ?? 4.5) * 6));
+  const bookingCount = service.bookingCount ?? 0;
+  const realtimeAvailability = service.status === "active" ? `${Math.max(3, Math.round(bookingCount / 220))} new booking requests in the last hour` : "Provider is currently not taking live bookings";
+  const durationMinutes = service.service_duration_minutes ?? service.duration?.estimatedMinutes ?? 60;
+  const durationMaxMinutes = service.duration?.maxMinutes ?? durationMinutes * 2;
 
   return {
     provider,
@@ -278,25 +302,25 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
     processSteps,
     ratingBreakdown,
     reviews,
-    basePriceLabel: toMoney(baseAmount, service.pricing.currency),
-    priceRangeLabel: `${toMoney(baseAmount, service.pricing.currency)} - ${toMoney(peakAmount, service.pricing.currency)}`,
-    durationLabel: `~${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h (${service.duration.maxMinutes} min max)`,
+    basePriceLabel: toMoney(baseAmount, currency),
+    priceRangeLabel: `${toMoney(baseAmount, currency)} - ${toMoney(peakAmount, currency)}`,
+    durationLabel: `~${Math.max(1, Math.round(durationMinutes / 60))}h (${durationMaxMinutes} min max)`,
     serviceTypeLabel: inferServiceType(service),
     availabilityLabel: service.status === "active" ? "Available for booking" : "Temporarily unavailable",
     nextAvailableSlot: estimateNextSlot(service),
     workingHours,
     holidayMode,
     responseRate,
-    calendarDays: buildCalendar(service.availability.days, service.availability.timeSlots),
+    calendarDays: buildCalendar(service.availability?.days ?? [], service.availability?.timeSlots ?? []),
     cancellationPolicy: provider?.policies?.cancellationPolicy ?? "Free cancellation up to 24 hours before start time.",
     refundPolicy: "Eligible for full refund if provider does not show up or fails quality checks.",
     serviceGuarantee: provider?.policies?.serviceGuarantee ?? "Satisfaction guarantee with one free revisit.",
     reschedulePolicy: provider?.policies?.reschedulePolicy ?? "One free reschedule allowed up to 12 hours before service.",
-    coverageAreas: service.serviceAreas,
-    coverageRadiusKm: Math.max(8, service.serviceAreas.length * 6),
+    coverageAreas: service.serviceAreas ?? [],
+    coverageRadiusKm: Math.max(8, (service.serviceAreas?.length ?? 0) * 6),
     isOnlineAvailable: inferServiceType(service) === "Online",
     realtimeAvailability,
     relatedServices,
-    emergencyAvailable: service.availability.emergencyAvailable,
+    emergencyAvailable: Boolean(service.availability?.emergencyAvailable),
   };
 }

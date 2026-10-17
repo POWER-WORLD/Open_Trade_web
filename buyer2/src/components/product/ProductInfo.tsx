@@ -43,9 +43,9 @@ export function ProductInfo({
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">
           <i className="fa-solid fa-star text-xs" />
-          {rating.toFixed(1)}
+          {(rating || 0).toFixed(1)}
         </span>
-        <span>{reviewsCount.toLocaleString()} reviews</span>
+        <span>{(reviewsCount || 0).toLocaleString()} reviews</span>
       </div>
 
       <div className="space-y-1">

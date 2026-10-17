@@ -10,9 +10,8 @@ import {
   getBuyerReviews,
   updateReview,
   deleteReview,
-  type EntityType,
-  type ReviewData,
 } from "@/features/reviews/api/reviewApi";
+import type { EntityType, ReviewData } from "@/types/review";
 
 const ENTITY_TABS: { value: string; label: string }[] = [
   { value: "", label: "All" },

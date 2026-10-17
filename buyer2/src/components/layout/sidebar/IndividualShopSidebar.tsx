@@ -45,48 +45,54 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
           <li className="flex items-start gap-2"><i className="fa-solid fa-phone mt-0.5 text-slate-400" /><span>{shop.contact?.phone || ''}</span></li>
           <li className="flex items-start gap-2"><i className="fa-solid fa-location-dot mt-0.5 text-slate-400" /><span>{shop.shop_address || ''}</span></li>
           <li className="flex items-start gap-2"><i className="fa-solid fa-clock mt-0.5 text-slate-400" /><span>{shop.contact?.hours || 'Mon-Sat 09:00-18:00'}</span></li>
-          {shop.contact.supportChannels.length > 0 ? (
-            <li className="flex items-start gap-2"><i className="fa-solid fa-headset mt-0.5 text-slate-400" /><span>{shop.contact.supportChannels.join(", ")}</span></li>
+          {(shop.contact?.supportChannels?.length ?? 0) > 0 ? (
+            <li className="flex items-start gap-2"><i className="fa-solid fa-headset mt-0.5 text-slate-400" /><span>{shop.contact?.supportChannels?.join(", ")}</span></li>
           ) : null}
         </ul>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Business Details</h4>
-        <div className="mt-2.5 space-y-1 text-xs text-slate-600">
-          <p><span className="font-medium text-slate-800">Registration:</span> {shop.business.registration}</p>
-          <p><span className="font-medium text-slate-800">Tax ID:</span> {shop.business.taxId}</p>
-          <p><span className="font-medium text-slate-800">Type:</span> {shop.business.type}</p>
-          <p><span className="font-medium text-slate-800">Established:</span> {shop.business.established}</p>
-          {shop.business.certifications.length > 0 ? (
-            <p><span className="font-medium text-slate-800">Certifications:</span> {shop.business.certifications.join(", ")}</p>
+      {shop.business ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Business Details</h4>
+          <div className="mt-2.5 space-y-1 text-xs text-slate-600">
+            {shop.business.registration && <p><span className="font-medium text-slate-800">Registration:</span> {shop.business.registration}</p>}
+            {shop.business.taxId && <p><span className="font-medium text-slate-800">Tax ID:</span> {shop.business.taxId}</p>}
+            {shop.business.type && <p><span className="font-medium text-slate-800">Type:</span> {shop.business.type}</p>}
+            {shop.business.established && <p><span className="font-medium text-slate-800">Established:</span> {shop.business.established}</p>}
+            {(shop.business.certifications?.length ?? 0) > 0 ? (
+              <p><span className="font-medium text-slate-800">Certifications:</span> {shop.business.certifications?.join(", ")}</p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {shop.delivery ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Operating & Delivery</h4>
+          <div className="mt-2.5 space-y-1 text-xs text-slate-600">
+            <p><span className="font-medium text-slate-800">Delivery:</span> {shop.delivery.deliveryType?.join(", ") || "Standard"}</p>
+            <p><span className="font-medium text-slate-800">International:</span> {shop.delivery.internationalShipping ? "Yes" : "No"}</p>
+            <p><span className="font-medium text-slate-800">Cash on Delivery:</span> {shop.delivery.cashOnDelivery ? "Available" : "Unavailable"}</p>
+          </div>
+        </section>
+      ) : null}
+
+      {shop.policies ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <button type="button" onClick={() => setShowPolicies((prev) => !prev)} className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wide text-slate-500">
+            Policies
+            <i className={`fa-solid fa-chevron-${showPolicies ? "up" : "down"} text-slate-400`} />
+          </button>
+          {showPolicies ? (
+            <ul className="mt-2.5 space-y-1.5 text-xs text-slate-600">
+              <li><span className="font-medium text-slate-800">Returns:</span> {shop.policies.returnPolicy}</li>
+              <li><span className="font-medium text-slate-800">Shipping:</span> {shop.policies.shippingPolicy}</li>
+              <li><span className="font-medium text-slate-800">Cancellation:</span> {shop.policies.cancellationPolicy}</li>
+              <li><span className="font-medium text-slate-800">Warranty:</span> {shop.policies.warrantyPolicy}</li>
+            </ul>
           ) : null}
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Operating & Delivery</h4>
-        <div className="mt-2.5 space-y-1 text-xs text-slate-600">
-          <p><span className="font-medium text-slate-800">Delivery:</span> {shop.delivery.deliveryType.join(", ")}</p>
-          <p><span className="font-medium text-slate-800">International:</span> {shop.delivery.internationalShipping ? "Yes" : "No"}</p>
-          <p><span className="font-medium text-slate-800">Cash on Delivery:</span> {shop.delivery.cashOnDelivery ? "Available" : "Unavailable"}</p>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <button type="button" onClick={() => setShowPolicies((prev) => !prev)} className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wide text-slate-500">
-          Policies
-          <i className={`fa-solid fa-chevron-${showPolicies ? "up" : "down"} text-slate-400`} />
-        </button>
-        {showPolicies ? (
-          <ul className="mt-2.5 space-y-1.5 text-xs text-slate-600">
-            <li><span className="font-medium text-slate-800">Returns:</span> {shop.policies.returnPolicy}</li>
-            <li><span className="font-medium text-slate-800">Shipping:</span> {shop.policies.shippingPolicy}</li>
-            <li><span className="font-medium text-slate-800">Cancellation:</span> {shop.policies.cancellationPolicy}</li>
-            <li><span className="font-medium text-slate-800">Warranty:</span> {shop.policies.warrantyPolicy}</li>
-          </ul>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
 
       {socialLinks.length > 0 ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -124,7 +130,7 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
                 <p className="font-medium text-slate-800 text-[11px]">{sellerFullName}</p>
                 <p>
                   {Number(shop.seller?.experienceYears || 0) > 0
-                    ? `${shop.seller.experienceYears}+ years in marketplace operations`
+                    ? `${shop.seller?.experienceYears}+ years in marketplace operations`
                     : "Verified marketplace store"}
                 </p>
               </div>

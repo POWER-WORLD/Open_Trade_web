@@ -52,9 +52,9 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
     return detail.plans.find((plan) => plan.id === selectedPlanId) ?? detail.plans[0] ?? null;
   }, [detail.plans, selectedPlanId]);
 
-  const categoryLabel = service.category.replace(/[_-]+/g, " ");
+  const categoryLabel = (service.category || service.service_category_id || "Service").replace(/[_-]+/g, " ");
   const isBookable = service.status === "active";
-  const selectedPlanPrice = selectedPlan?.price ?? service.service_price ?? service.pricing.basePrice;
+  const selectedPlanPrice = selectedPlan?.price ?? service.service_price ?? service.pricing?.basePrice ?? 0;
 
   const ensureAuthenticated = () => {
     if (isAuthenticated()) {
@@ -84,8 +84,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
         title: service.service_name,
         quantity: 1,
         unit_price: selectedPlanPrice,
-        currency: service.pricing.currency,
-        thumbnail: service.service_images?.[0] || service.media.thumbnail,
+        currency: service.pricing?.currency || "INR",
+        thumbnail: service.service_images?.[0] || service.media?.thumbnail,
       });
 
       setActionSuccess("Service added to work cart.");
@@ -122,10 +122,10 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       seller_id: sellerId,
       title: service.service_name,
       service_name: service.service_name,
-      thumbnail: service.service_images?.[0] || service.media.thumbnail,
+      thumbnail: service.service_images?.[0] || service.media?.thumbnail || "",
       price: String(data.planPrice),
       service_price: String(data.planPrice),
-      currency: service.pricing.currency,
+      currency: service.pricing?.currency || "INR",
       planId: data.planId,
       planName: data.planName,
       bookingDate: data.bookingDate,
@@ -155,7 +155,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
           item_type: "service",
           item_id: service.service_id,
           title: service.service_name,
-          thumbnail: service.service_images?.[0] || service.media.thumbnail,
+          thumbnail: service.service_images?.[0] || service.media?.thumbnail,
         });
 
         setActionSuccess("Service saved to wishlist.");
@@ -191,7 +191,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       contextTitle: service.service_name,
       context_title: service.service_name,
       contextSubtitle: selectedPlan?.priceLabel ?? detail.basePriceLabel,
-      contextImage: service.service_images?.[0] || service.media.thumbnail,
+      contextImage: service.service_images?.[0] || service.media?.thumbnail || "",
       contextUrl: `/service/${service.service_id}`,
     });
 
@@ -222,8 +222,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
             <ServiceInfo
               serviceName={service.service_name}
               shortDescription={detail.shortDescription}
-              rating={service.rating}
-              reviewsCount={service.reviewsCount}
+              rating={service.rating ?? 0}
+              reviewsCount={service.reviewsCount ?? 0}
               priceLabel={selectedPlan?.priceLabel ?? detail.basePriceLabel}
               priceRangeLabel={detail.priceRangeLabel}
               durationLabel={detail.durationLabel}
@@ -341,7 +341,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-slate-300"
                 >
                   <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                    <Image src={relatedService.service_images?.[0] || relatedService.media.thumbnail} alt={relatedService.service_name} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
+                    <Image src={relatedService.service_images?.[0] || relatedService.media?.thumbnail || "/assets/images/placeholder-product.svg"} alt={relatedService.service_name || "Service"} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
                   </div>
                   <div className="min-w-0">
                     <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedService.service_name}</p>
@@ -368,13 +368,13 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       {/* Booking Modal — full fields including package picker */}
       {showBookingModal && (
         <ServiceBookingModal
-          serviceName={service.service_name}
-          servicePrice={selectedPlan?.price ?? service.service_price ?? service.pricing.basePrice ?? 0}
-          serviceCurrency={service.pricing.currency}
-          serviceThumbnail={service.service_images?.[0] || service.media.thumbnail}
+          serviceName={service.service_name || service.name || "Service"}
+          servicePrice={selectedPlan?.price ?? service.service_price ?? service.pricing?.basePrice ?? 0}
+          serviceCurrency={service.pricing?.currency || "INR"}
+          serviceThumbnail={service.service_images?.[0] || service.media?.thumbnail || ""}
           plans={detail.plans}
           initialPlanId={selectedPlan?.id}
-          availableTimeSlots={service.availability.timeSlots}
+          availableTimeSlots={service.availability?.timeSlots || []}
           onClose={() => setShowBookingModal(false)}
           onConfirm={handleBookingConfirm}
         />

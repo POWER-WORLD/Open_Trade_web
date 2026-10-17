@@ -19,8 +19,10 @@ export function FeaturedProducts({ productsData }: FeaturedProductsProps) {
     >
       {featuredProducts.map((product, idx) => {
         const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
-        const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
-        const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
+        const shippingDays = product.shipping?.estimatedDays || "3-5";
+        const shippingText = product.shipping?.freeShipping ? `Free shipping · ${shippingDays} days` : `$4.99 shipping · ${shippingDays} days`;
+        const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
+        const stockText = (product.stock?.inStock ?? (stockQuantity > 0)) ? `${stockQuantity} left` : "Out of stock";
 
         return (
           <div key={`${product.product_id}-${idx}`} className="transition-transform duration-200 hover:-translate-y-1">
@@ -34,12 +36,12 @@ export function FeaturedProducts({ productsData }: FeaturedProductsProps) {
               seller_id={product.seller_id}
               href={getProductDetailHref(product.product_slug || product.product_id)}
               image={product.product_images?.[0] || product.media?.thumbnail}
-              discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
-              storeName={product.brand}
-              title={product.product_name}
-              rating={product.rating}
-              price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, product.pricing.currency)}
-              oldPrice={hasDiscount ? formatMoney(product.product_price, product.pricing.currency) : undefined}
+              discountBadge={hasDiscount ? `${product.pricing?.discountPercent ?? (product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0)}% OFF` : undefined}
+              storeName={product.brand || product.shop_name}
+              title={product.product_name || product.name}
+              rating={product.rating ?? 4.2}
+              price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, product.pricing?.currency || "INR")}
+              oldPrice={hasDiscount ? formatMoney(product.product_price, product.pricing?.currency || "INR") : undefined}
               shippingText={shippingText}
               stockText={stockText}
               actionLabel="View Product"

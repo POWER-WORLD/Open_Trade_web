@@ -56,13 +56,13 @@ function resolveFeatured<T>(
 }
 
 export const getFeaturedShops = (shops: ShopData[], take?: number) =>
-  resolveFeatured(shops, (a, b) => b.wishlistCount - a.wishlistCount || b.rating - a.rating, take);
+  resolveFeatured(shops, (a, b) => (b.wishlistCount ?? 0) - (a.wishlistCount ?? 0) || (b.rating ?? 0) - (a.rating ?? 0), take);
 
 export const getFeaturedProducts = (products: ProductData[], take?: number) =>
-  resolveFeatured(products, (a, b) => b.soldCount - a.soldCount || b.rating - a.rating, take);
+  resolveFeatured(products, (a, b) => (b.soldCount ?? 0) - (a.soldCount ?? 0) || (b.rating ?? 0) - (a.rating ?? 0), take);
 
 export const getFeaturedProviders = (providers: ServiceProviderData[], take?: number) =>
   resolveFeatured(providers, (a, b) => (b.bookingCount ?? 0) - (a.bookingCount ?? 0) || (b.rating ?? 0) - (a.rating ?? 0), take);
 
 export const getFeaturedServices = (services: ServiceData[], take?: number) =>
-  resolveFeatured(services, (a, b) => b.bookingCount - a.bookingCount || b.rating - a.rating, take);
+  resolveFeatured(services, (a, b) => (b.bookingCount ?? 0) - (a.bookingCount ?? 0) || (b.rating ?? 0) - (a.rating ?? 0), take);

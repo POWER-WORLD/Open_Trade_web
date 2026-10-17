@@ -74,13 +74,13 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const galleryImages = resolveImageList(isShop ? shopEntity.media?.gallery : providerEntity.media?.gallery).slice(0, 8);
   const rating = Number(isShop ? shopEntity.rating : (providerEntity.provider_rating ?? 0));
   const reviewsCount = Number(isShop ? shopEntity.reviewsCount : (providerEntity.reviewsCount ?? 0));
-  const categories = isShop ? shopEntity.categories : providerEntity.categories;
-  const tags = isShop ? shopEntity.tags?.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name);
+  const categories = (isShop ? shopEntity.categories : providerEntity.categories) ?? [];
+  const tags = (isShop ? shopEntity.tags?.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name)) ?? [];
   const rawSellerName = isShop ? shopEntity.seller_full_name : providerEntity.provider_name;
   const ownerName = rawSellerName && rawSellerName.trim().length > 0
     ? rawSellerName.trim()
     : isShop ? "Shop Owner" : "Service Provider";
-  const ownerRole = isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.categories?.[0] || "Professional Service");
+  const ownerRole = (isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.categories?.[0])) || "Professional Service";
   const rawOwnerAvatar = resolveImageSource(
     isShop ? shopEntity.seller_profile_image : (providerEntity.provider_logo_url || "")
   );
@@ -89,22 +89,20 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     ? rawOwnerAvatar
     : "";
   const isVerified = isShop ? shopEntity.isVerified : Boolean(providerEntity.isVerified);
-  const verificationLevel = isShop
-    ? shopEntity.verificationLevel
-    : providerEntity.verificationLevel || "Verified";
+  const verificationLevel = (isShop ? shopEntity.verificationLevel : providerEntity.verificationLevel) || "Verified";
 
   const locationLabel = isShop
-    ? [shopEntity.contact.city, shopEntity.contact.country].filter(Boolean).join(", ")
+    ? [shopEntity.contact?.city || shopEntity.shop_city, shopEntity.contact?.country || shopEntity.shop_country].filter(Boolean).join(", ")
     : [providerEntity.contact?.city, providerEntity.contact?.country].filter(Boolean).join(", ") || (providerEntity.serviceAreas ?? []).slice(0, 2).join(", ");
 
   const responseLabel = isShop
-    ? `Avg response ${shopEntity.stats.avgResponseTimeHours}h`
+    ? (shopEntity.stats?.avgResponseTimeHours ? `Avg response ${shopEntity.stats.avgResponseTimeHours}h` : "Fast response")
     : providerEntity.stats?.avgResponseTimeHours
       ? `Avg response ${providerEntity.stats.avgResponseTimeHours}h`
       : "Fast response";
 
   const availabilityLabel = isShop
-    ? `${shopEntity.delivery.estimatedDeliveryDays} day delivery window`
+    ? (shopEntity.delivery?.estimatedDeliveryDays ? `${shopEntity.delivery.estimatedDeliveryDays} day delivery window` : "Standard delivery")
     : providerEntity.availability?.workingHours || (providerEntity.availability?.emergencyAvailable ? "Emergency support available" : "Scheduled appointments");
   const ownerInitials = getInitials(ownerName);
 

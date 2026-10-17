@@ -1,5 +1,4 @@
-type ViewType = "shops" | "products" | "serviceProviders" | "allServices";
-type ActiveTab = ViewType | "featured" | "deals" | "new";
+import type { ActiveTab, ViewType } from "@/types/navigation";
 
 type NavbarRowThreeProps = {
   activeTab: ActiveTab;

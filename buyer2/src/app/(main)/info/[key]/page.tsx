@@ -8,12 +8,7 @@ import {
   StandardPolicyLayout,
 } from "@/components/layout/footer/CmsLayouts";
 
-interface CmsPage {
-  key: string;
-  title: string;
-  content: string;
-  updatedAt?: string;
-}
+import type { CmsPage } from "@/types/cms";
 
 const ALLOWED_KEYS = [
   "about-us",

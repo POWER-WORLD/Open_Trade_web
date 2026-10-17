@@ -96,8 +96,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
         title: product.product_name,
         quantity: 1,
         unit_price: effectivePrice,
-        currency: product.pricing.currency,
-        thumbnail: product.product_images?.[0] || product.media.thumbnail,
+        currency: product.pricing?.currency || "INR",
+        thumbnail: product.product_images?.[0] || product.media?.thumbnail || "",
       });
 
       setActionSuccess("Added to cart.");
@@ -107,7 +107,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       setActionError(message);
       return false;
     }
-  }, [effectivePrice, ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media.thumbnail, product.pricing.currency]);
+  }, [effectivePrice, ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media, product.pricing]);
 
   const handleAddToCart = useCallback(() => {
     void addToCart();
@@ -127,10 +127,10 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       shop_id: product.shop_id,
       title: product.product_name,
       product_name: product.product_name,
-      thumbnail: product.product_images?.[0] || product.media.thumbnail,
+      thumbnail: product.product_images?.[0] || product.media?.thumbnail || "",
       price: String(effectivePrice),
       product_price: String(effectivePrice),
-      currency: product.pricing.currency,
+      currency: product.pricing?.currency || "INR",
       sellerId,
       seller_id: sellerId,
     });
@@ -139,8 +139,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   }, [
     effectivePrice,
     ensureAuthenticated,
-    product.media.thumbnail,
-    product.pricing.currency,
+    product.media,
+    product.pricing,
     product.product_id,
     product.product_images,
     product.product_name,
@@ -164,7 +164,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
           item_type: "product",
           item_id: product.product_id,
           title: product.product_name,
-          thumbnail: product.product_images?.[0] || product.media.thumbnail,
+          thumbnail: product.product_images?.[0] || product.media?.thumbnail,
         });
 
         setActionSuccess("Added to wishlist.");
@@ -173,7 +173,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
         setActionError(message);
       }
     })();
-  }, [ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media.thumbnail]);
+  }, [ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media]);
 
   const handleContactSeller = useCallback(() => {
     setActionError("");
@@ -200,7 +200,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       contextTitle: product.product_name,
       context_title: product.product_name,
       contextSubtitle: `Price ${currentPriceLabel}`,
-      contextImage: product.product_images?.[0] || product.media.thumbnail,
+      contextImage: product.product_images?.[0] || product.media?.thumbnail || "",
       contextUrl: `/product/${product.product_slug || product.product_id}`,
     });
 
@@ -211,7 +211,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     product.product_id,
     product.product_slug,
     product.product_images,
-    product.media.thumbnail,
+    product.media?.thumbnail,
     product.product_name,
     product.seller_id,
     router,
@@ -242,19 +242,19 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
             <ProductInfo
               productName={product.product_name}
               shortDescription={shortDescription}
-              rating={product.rating}
-              reviewsCount={product.reviewsCount}
+              rating={product.rating ?? 0}
+              reviewsCount={product.reviewsCount ?? 0}
               currentPriceLabel={currentPriceLabel}
               originalPriceLabel={originalPriceLabel}
               discountPercent={effectiveDiscountPercent}
-              inStock={product.stock.inStock}
-              stockQuantity={product.stock.quantity}
+              inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
+              stockQuantity={product.stock?.quantity ?? product.product_stock_quantity ?? 0}
               shippingSummary={shippingSummary}
               deliveryEstimate={deliveryEstimate}
               returnPolicySummary={returnPolicySummary}
             >
               <ProductActions
-                inStock={product.stock.inStock}
+                inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
                 onAddToCart={handleAddToCart}
                 onBuyNow={handleBuyNow}
                 onContactSeller={handleContactSeller}
@@ -320,7 +320,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
             </article>
             <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className="text-xs uppercase tracking-wide text-slate-500">Shipping Cost</p>
-              <p className="mt-1 text-sm text-slate-800">{product.shipping.freeShipping ? "Free" : "Calculated at checkout"}</p>
+              <p className="mt-1 text-sm text-slate-800">{product.shipping?.freeShipping ? "Free" : "Calculated at checkout"}</p>
             </article>
             <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className="text-xs uppercase tracking-wide text-slate-500">Return Policy</p>
@@ -345,7 +345,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-slate-300"
                 >
                   <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                    <Image src={relatedProduct.product_images?.[0] || relatedProduct.media.thumbnail} alt={relatedProduct.product_name} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
+                    <Image src={relatedProduct.product_images?.[0] || relatedProduct.media?.thumbnail || "/assets/images/placeholder-product.svg"} alt={relatedProduct.product_name || "Product"} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
                   </div>
                   <div className="min-w-0">
                     <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedProduct.product_name}</p>
@@ -360,7 +360,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-2.5 backdrop-blur md:hidden">
         <ProductActions
-          inStock={product.stock.inStock}
+          inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
           variant="sticky"
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}

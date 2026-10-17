@@ -183,23 +183,17 @@ export const ShopCard = memo(function ShopCard({
   slug = "",
   bannerImage,
   logoImage,
-  logoBg,
   logoText = "",
   name = "",
   description = "",
   tagline,
-  status,
   rating,
   reviewsCount,
   productsCount,
   followersCount,
-  tags,
-  isVerified,
-  verificationLevel,
   onVisitShop,
   href,
   actionLabel = "Visit Shop",
-  fluidLayout,
   shop_id,
   seller_id,
   shop_name,
@@ -209,7 +203,6 @@ export const ShopCard = memo(function ShopCard({
   shop_logo_url,
   shop_banner_url,
   shop_description,
-  shop_status,
   shop_address,
   shop_city,
   shop_state,
@@ -265,7 +258,7 @@ export const ShopCard = memo(function ShopCard({
   // 3. Subtitle below Shop Name: e.g. "by Pawan Kumar" or tagline
   const resolvedSellerSubtitle = resolvedSellerName
     ? `by ${resolvedSellerName}`
-    : (tagline || description || "Verified Store");
+    : (tagline || shop_description || description || "Verified Store");
 
   // 4. Seller Type on the top-left badge
   const rawSellerType = (

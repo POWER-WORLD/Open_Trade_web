@@ -3,12 +3,7 @@
 import { useState, FormEvent, useMemo } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 
-interface CmsPage {
-  key: string;
-  title: string;
-  content: string;
-  updatedAt?: string;
-}
+import type { CmsPage } from "@/types/cms";
 
 // ─── 1. ABOUT US LAYOUT ───
 export function AboutUsLayout({ page }: { page: CmsPage }) {

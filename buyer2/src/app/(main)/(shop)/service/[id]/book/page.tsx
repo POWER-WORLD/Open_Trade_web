@@ -225,7 +225,7 @@ export default function BookServicePage() {
                       <div className="flex justify-between">
                         <span className="text-slate-500">Est. Duration</span>
                         <span className="font-medium text-slate-700">
-                          {service.duration.estimatedMinutes} mins
+                          {service?.duration?.estimatedMinutes} mins
                         </span>
                       </div>
                     )}

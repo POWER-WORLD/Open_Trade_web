@@ -54,22 +54,22 @@ export interface MainSiteShellProps {
 
 const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-violet-600"];
 
-const categoryKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+const categoryKey = (value?: string) => (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 const getShopSearchText = (shop: ShopData) =>
-  `${shop.shop_name} ${shop.shop_description || shop.description} ${shop.tagline} ${shop.categories.join(" ")} ${shop.tags.map((tag) => tag.name).join(" ")}`;
+  `${shop.shop_name} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${(shop.categories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`;
 const getShopRating = (shop: ShopData) => shop.rating;
 
 const getProductSearchText = (product: ProductData) =>
-  `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`;
-const getProductRating = (product: ProductData) => product.rating;
+  `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`;
+const getProductRating = (product: ProductData) => product.rating ?? 0;
 const getProductPrice = (product: ProductData) =>
-  product.product_discount_price > 0 ? product.product_discount_price : product.product_price;
+  (product.product_discount_price ?? 0) > 0 ? (product.product_discount_price ?? 0) : (product.product_price ?? 0);
 
 const getServiceSearchText = (service: ServiceData) =>
-  `${service.service_name} ${service.service_description} ${(service.tags ?? []).join(" ")} ${service.category} ${service.subCategory ?? ""}`;
-const getServiceRating = (service: ServiceData) => service.rating;
-const getServicePrice = (service: ServiceData) => service.service_price || service.pricing.basePrice;
+  `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags ?? []).join(" ")} ${service.category || ""} ${service.subCategory ?? ""}`;
+const getServiceRating = (service: ServiceData) => service.rating ?? 0;
+const getServicePrice = (service: ServiceData) => service.service_price || service.pricing?.basePrice || 0;
 
 const getProviderSearchText = (provider: ServiceProviderData) =>
   `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`;
@@ -189,7 +189,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   };
 
   if (shouldRenderShopListLayout) {
-    const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.categories))).slice(0, 10);
+    const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.categories ?? []).filter((c): c is string => Boolean(c)))).slice(0, 10);
 
     return (
       <div className="space-y-4 lg:space-y-5">
@@ -222,8 +222,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 shop_description={shop.shop_description}
                 shopId={shop.shop_id}
                 slug={shop.shop_slug || shop.shop_id}
-                bannerImage={shop.shop_banner_url || shop.media.bannerImage}
-                logoImage={shop.shop_logo_url || shop.media.logoImage}
+                bannerImage={shop.shop_banner_url || shop.media?.bannerImage}
+                logoImage={shop.shop_logo_url || shop.media?.logoImage}
                 logoBg={logoBgPalette[idx % logoBgPalette.length]}
                 logoText={shop.shop_name.slice(0, 2).toUpperCase()}
                 name={shop.shop_name}
@@ -264,7 +264,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   }
 
   if (shouldRenderProductListLayout) {
-    const productCategories = Array.from(new Set(navbarFilteredProducts.map((product) => product.category))).slice(0, 12);
+    const productCategories = Array.from(new Set(navbarFilteredProducts.map((product) => product.category).filter((c): c is string => Boolean(c)))).slice(0, 12);
 
     return (
       <div className="space-y-4 lg:space-y-5">
@@ -288,9 +288,16 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             getPrice={getProductPrice}
             renderCard={(product, idx) => {
               const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
-              const shippingText = product.shipping.freeShipping ? `Free shipping · ${product.shipping.estimatedDays} days` : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
-              const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
+              const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
+              const shippingDays = product.shipping?.estimatedDays || "3-5";
+              const shippingText = product.shipping?.freeShipping
+                ? `Free shipping · ${shippingDays} days`
+                : `$4.99 shipping · ${shippingDays} days`;
+              const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
+              const isInStock = product.stock?.inStock ?? (stockQuantity > 0);
+              const stockText = isInStock ? `${stockQuantity} left` : "Out of stock";
               const productShop = shopById.get(product.shop_id);
+              const currency = product.pricing?.currency || "INR";
 
               return (
                 <ProductCard
@@ -304,15 +311,15 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   seller_id={product.seller_id}
                   href={getProductDetailHref(product.product_slug || product.product_id)}
                   image={product.product_images?.[0] || product.media?.thumbnail}
-                  logoImage={productShop?.shop_logo_url || productShop?.media.logoImage}
-                  discountBadge={hasDiscount ? `${product.pricing.discountPercent}% OFF` : undefined}
+                  logoImage={productShop?.shop_logo_url || productShop?.media?.logoImage}
+                  discountBadge={hasDiscount && discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
                   storeName={productShop?.shop_name ?? productShop?.name ?? product.brand}
                   title={product.product_name}
                   rating={product.rating}
                   reviewsCount={product.reviewsCount}
                   soldCount={product.soldCount}
-                  price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, product.pricing.currency)}
-                  oldPrice={hasDiscount ? formatMoney(product.product_price, product.pricing.currency) : undefined}
+                  price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, currency)}
+                  oldPrice={hasDiscount ? formatMoney(product.product_price, currency) : undefined}
                   shippingText={shippingText}
                   stockText={stockText}
                   isVerified={productShop?.isVerified}
@@ -331,7 +338,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
 
   if (shouldRenderServiceListLayout) {
     const serviceCategories = Array.from(new Set(navbarFilteredServices.map((service) => categoryKey(service.category)))).slice(0, 16);
-    const serviceLocations = Array.from(new Set(navbarFilteredServices.flatMap((service) => service.serviceAreas))).slice(0, 24);
+    const serviceLocations = Array.from(new Set(navbarFilteredServices.flatMap((service) => service.serviceAreas ?? []).filter((loc): loc is string => Boolean(loc)))).slice(0, 24);
 
     const filteredServices = navbarFilteredServices.filter((service) => {
       if (servicesActiveCategory !== "all" && categoryKey(service.category) !== servicesActiveCategory) {
@@ -340,17 +347,18 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
 
       if (servicesSearchQuery) {
         const q = servicesSearchQuery.toLowerCase();
-        const haystack = `${service.name} ${service.description} ${service.tags.join(" ")} ${service.subCategory} ${service.category}`.toLowerCase();
+        const haystack = `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags || []).join(" ")} ${service.subCategory || ""} ${service.category || ""}`.toLowerCase();
         if (!haystack.includes(q)) {
           return false;
         }
       }
 
-      if (servicesMinRating > 0 && service.rating < servicesMinRating) {
+      if (servicesMinRating > 0 && (service.rating ?? 0) < servicesMinRating) {
         return false;
       }
 
-      if (service.pricing.basePrice < servicesPriceRange[0] || service.pricing.basePrice > servicesPriceRange[1]) {
+      const sPrice = service.service_price || service.pricing?.basePrice || 0;
+      if (sPrice < servicesPriceRange[0] || sPrice > servicesPriceRange[1]) {
         return false;
       }
 
@@ -358,11 +366,11 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
         return false;
       }
 
-      if (servicesPopularOnly && service.bookingCount < 1000) {
+      if (servicesPopularOnly && (service.bookingCount ?? 0) < 1000) {
         return false;
       }
 
-      if (servicesSelectedLocations.length > 0 && !service.serviceAreas.some((area) => servicesSelectedLocations.includes(area))) {
+      if (servicesSelectedLocations.length > 0 && !(service.serviceAreas || []).some((area) => servicesSelectedLocations.includes(area))) {
         return false;
       }
 
@@ -370,19 +378,22 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     });
 
     const sortedServices = [...filteredServices].sort((a, b) => {
+      const pA = a.service_price || a.pricing?.basePrice || 0;
+      const pB = b.service_price || b.pricing?.basePrice || 0;
+
       if (servicesSortBy === "price_low_high") {
-        return a.pricing.basePrice - b.pricing.basePrice;
+        return pA - pB;
       }
 
       if (servicesSortBy === "price_high_low") {
-        return b.pricing.basePrice - a.pricing.basePrice;
+        return pB - pA;
       }
 
       if (servicesSortBy === "rating_high") {
-        return b.rating - a.rating;
+        return (b.rating ?? 0) - (a.rating ?? 0);
       }
 
-      return b.bookingCount - a.bookingCount;
+      return (b.bookingCount ?? 0) - (a.bookingCount ?? 0);
     });
 
     return (
@@ -430,6 +441,17 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
             getPrice={getServicePrice}
             renderCard={(service) => {
               const serviceProvider = providerById.get(service.provider_id);
+              const basePrice = service.service_price || service.pricing?.basePrice || 0;
+              const currency = service.pricing?.currency || "INR";
+              const priceUnit = service.pricing?.type === "hourly" ? "/hr" : "start";
+              const durationMinutes = service.service_duration_minutes ?? service.duration?.estimatedMinutes ?? 60;
+              const durationHours = Math.max(1, Math.round(durationMinutes / 60));
+              const serviceImg = service.service_images?.[0] || service.media?.thumbnail || "";
+              const providerAvatar = serviceProvider?.provider_logo_url || serviceProvider?.media?.logoImage || serviceProvider?.provider?.avatar;
+              const serviceCategoryVal = categoryKey(service.category || service.service_category_id);
+              const serviceTags = (service.tags ?? []).slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }));
+              const isPopular = (service.bookingCount ?? 0) >= 2000;
+              const isAvailable = (service.status === "active" || service.status === "published") && (service.availability?.timeSlots?.length ?? 0) > 0;
 
               return (
                 <ServicesCard
@@ -439,27 +461,27 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   seller_id={service.seller_id}
                   service_name={service.service_name}
                   service_description={service.service_description}
-                  service_price={service.service_price || service.pricing.basePrice}
+                  service_price={basePrice}
                   service_images={service.service_images}
                   provider_name={serviceProvider?.provider_name ?? serviceProvider?.name ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
-                  provider_logo_url={serviceProvider?.provider_logo_url || serviceProvider?.media?.logoImage || serviceProvider?.provider?.avatar}
+                  provider_logo_url={providerAvatar}
                   href={getServiceDetailHref(service.service_id)}
                   actionLabel="View Service"
                   serviceTitle={service.service_name}
-                  serviceCategory={categoryKey(service.category)}
+                  serviceCategory={serviceCategoryVal}
                   description={service.service_description}
-                  price={service.service_price || service.pricing.basePrice}
-                  currency={service.pricing.currency}
-                  priceUnit={service.pricing.type === "hourly" ? "/hr" : "start"}
-                  duration={`${Math.max(1, Math.round(service.duration.estimatedMinutes / 60))}h`}
+                  price={basePrice}
+                  currency={currency}
+                  priceUnit={priceUnit}
+                  duration={`${durationHours}h`}
                   rating={service.rating}
                   reviewsCount={service.reviewsCount}
-                  image={service.service_images?.[0] || service.media.thumbnail}
+                  image={serviceImg}
                   providerName={serviceProvider?.provider_name ?? serviceProvider?.name ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
-                  providerAvatarImage={serviceProvider?.provider_logo_url || serviceProvider?.media.logoImage || serviceProvider?.provider?.avatar}
-                  tags={service.tags.slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
-                  isPopular={service.bookingCount >= 2000}
-                  availableNow={(service.status === "active" || service.status === "published") && service.availability.timeSlots.length > 0}
+                  providerAvatarImage={providerAvatar}
+                  tags={serviceTags}
+                  isPopular={isPopular}
+                  availableNow={isAvailable}
                 />
               );
             }}
@@ -492,7 +514,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     const providerCategories = Array.from(
       new Set(
         navbarFilteredProviders
-          .flatMap((provider) => provider.categories)
+          .flatMap((provider) => provider.categories ?? [])
+          .filter((cat): cat is string => Boolean(cat))
           .map((category) => category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")),
       ),
     )
@@ -537,8 +560,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   provider_rating={provider.provider_rating}
                   providerId={provider.provider_id}
                   slug={provider.slug || provider.provider_id}
-                  bannerImage={provider.provider_banner_url || provider.media.bannerImage}
-                  avatarImage={provider.provider_logo_url || provider.media.logoImage || provider.provider?.avatar}
+                  bannerImage={provider.provider_banner_url || provider.media?.bannerImage}
+                  avatarImage={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar}
                   avatarBg={logoBgPalette[idx % logoBgPalette.length]}
                   avatarText={provider.provider_name.slice(0, 2).toUpperCase()}
                   name={provider.provider_name}
@@ -546,7 +569,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   shop_type={resolvedSellerType}
                   seller_type={resolvedSellerType}
                   isHybrid={isHybrid}
-                  serviceCategory={provider.categories[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
+                  serviceCategory={provider.categories?.[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
                   specialty={provider.tagline || provider.provider_description || provider.description}
                   rating={provider.provider_rating ?? provider.rating}
                   reviewsCount={provider.reviewsCount}
@@ -590,7 +613,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
           onBackToListing={handleBackToListing}
           onSelectProduct={(product) => {
             if (resolvedShop) {
-              router.push(getShopProductDetailHref((resolvedShop as ShopData).shop_slug || (resolvedShop as ShopData).slug, product.product_slug || product.product_id));
+              const shopSlug = (resolvedShop as ShopData).shop_slug || (resolvedShop as ShopData).slug || (resolvedShop as ShopData).shop_id || (resolvedShop as ShopData).id || "";
+              router.push(getShopProductDetailHref(shopSlug, product.product_slug || product.product_id || product.id || ""));
               return;
             }
 

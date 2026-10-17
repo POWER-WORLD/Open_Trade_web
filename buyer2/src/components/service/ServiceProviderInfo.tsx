@@ -11,18 +11,19 @@ type ServiceProviderInfoProps = {
 };
 
 export function ServiceProviderInfo({ provider, fallbackProviderId, onViewProvider }: ServiceProviderInfoProps) {
-  const providerName = provider?.name ?? `Provider ${fallbackProviderId.replace("provider_", "#")}`;
-  const providerRating = provider?.rating ?? 4.5;
-  const experienceYears = provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 0;
+  const providerName = provider?.provider_name ?? provider?.name ?? `Provider ${fallbackProviderId.replace("provider_", "#")}`;
+  const providerRating = Number(provider?.provider_rating ?? provider?.rating ?? 4.5);
+  const experienceYears = provider?.provider_experience ?? provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 0;
   const responseRate = provider?.stats?.responseRate ?? 85;
+  const avatarUrl = provider?.provider_logo_url || provider?.provider?.avatar || provider?.media?.logoImage;
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          {provider?.provider?.avatar ? (
+          {avatarUrl ? (
             <div className="relative h-14 w-14 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-              <Image src={provider.provider.avatar} alt={providerName} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
+              <Image src={avatarUrl} alt={providerName} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
             </div>
           ) : (
             <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-slate-800 text-base font-semibold text-white">

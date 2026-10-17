@@ -30,8 +30,8 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
             shop_description={shop.shop_description}
             shopId={shop.shop_id}
             slug={shop.shop_slug || shop.shop_id}
-            bannerImage={shop.shop_banner_url || shop.media.bannerImage}
-            logoImage={shop.shop_logo_url || shop.media.logoImage}
+            bannerImage={shop.shop_banner_url || shop.media?.bannerImage}
+            logoImage={shop.shop_logo_url || shop.media?.logoImage}
             logoBg={logoBgPalette[idx % logoBgPalette.length]}
             logoText={shop.shop_name.slice(0, 2).toUpperCase()}
             name={shop.shop_name}

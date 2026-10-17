@@ -20,22 +20,27 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
     const search_query = filters.searchQuery.trim().toLowerCase();
 
     const filtered = productsData.filter((product) => {
-      const discountPercent = product.pricing.discountPercent ?? 0;
+      const discountPercent =
+        product.pricing?.discountPercent ??
+        (product.product_price && product.product_discount_price
+          ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100)
+          : 0);
 
       if (discountPercent < minDiscount) {
         return false;
       }
 
-      if (filters.minRating > 0 && product.rating < filters.minRating) {
+      if (filters.minRating > 0 && (product.rating ?? 0) < filters.minRating) {
         return false;
       }
 
-      if (filters.showAvailableOnly && !product.stock.inStock) {
+      const inStock = product.stock?.inStock ?? (product.product_stock_quantity !== undefined ? product.product_stock_quantity > 0 : true);
+      if (filters.showAvailableOnly && !inStock) {
         return false;
       }
 
       if (search_query) {
-        const haystack = `${product.product_name} ${product.brand} ${product.category} ${product.subCategory} ${product.product_description} ${product.tags.join(" ")}`.toLowerCase();
+        const haystack = `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`.toLowerCase();
 
         if (!haystack.includes(search_query)) {
           return false;
@@ -46,15 +51,21 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
     });
 
     return filtered.sort((a, b) => {
-      const discountA = a.pricing.discountPercent ?? 0;
-      const discountB = b.pricing.discountPercent ?? 0;
-      const hasDiscountA = a.pricing.discountPrice < a.pricing.price;
-      const hasDiscountB = b.pricing.discountPrice < b.pricing.price;
-      const priceA = hasDiscountA ? a.pricing.discountPrice : a.pricing.price * (1 - discountA / 100);
-      const priceB = hasDiscountB ? b.pricing.discountPrice : b.pricing.price * (1 - discountB / 100);
+      const discountA =
+        a.pricing?.discountPercent ??
+        (a.product_price && a.product_discount_price
+          ? Math.round(((a.product_price - a.product_discount_price) / a.product_price) * 100)
+          : 0);
+      const discountB =
+        b.pricing?.discountPercent ??
+        (b.product_price && b.product_discount_price
+          ? Math.round(((b.product_price - b.product_discount_price) / b.product_price) * 100)
+          : 0);
+      const priceA = a.product_discount_price || a.pricing?.discountPrice || a.product_price || a.pricing?.price || 0;
+      const priceB = b.product_discount_price || b.pricing?.discountPrice || b.product_price || b.pricing?.price || 0;
 
       if (filters.sortBy === "rating_desc") {
-        return b.rating - a.rating;
+        return (b.rating ?? 0) - (a.rating ?? 0);
       }
 
       if (filters.sortBy === "price_low_high") {
@@ -82,14 +93,17 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
         <div className={`grid ${PRODUCT_CARD_GRID_CLASS}`}>
           {dealProducts.map((product) => {
             const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
-            const discountPercent = product.pricing.discountPercent ?? 0;
+            const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
             const discountedPrice = hasDiscount
               ? product.product_discount_price
               : product.product_price * (1 - discountPercent / 100);
-            const shippingText = product.shipping.freeShipping
-              ? `Free shipping · ${product.shipping.estimatedDays} days`
-              : `$4.99 shipping · ${product.shipping.estimatedDays} days`;
-            const stockText = product.stock.inStock ? `${product.stock.quantity} left` : "Out of stock";
+            const shippingDays = product.shipping?.estimatedDays || "3-5";
+            const shippingText = product.shipping?.freeShipping
+              ? `Free shipping · ${shippingDays} days`
+              : `$4.99 shipping · ${shippingDays} days`;
+            const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
+            const stockText = (product.stock?.inStock ?? (stockQuantity > 0)) ? `${stockQuantity} left` : "Out of stock";
+            const currency = product.pricing?.currency || "INR";
 
             return (
               <div key={product.product_id} className="transition-transform duration-200 hover:-translate-y-0.5">
@@ -103,12 +117,12 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
                   seller_id={product.seller_id}
                   href={getProductDetailHref(product.product_slug || product.product_id)}
                   image={product.product_images?.[0] || product.media?.thumbnail}
-                  discountBadge={`${discountPercent}% OFF`}
+                  discountBadge={discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
                   storeName={product.brand}
                   title={product.product_name}
                   rating={product.rating}
-                  price={formatMoney(discountedPrice, product.pricing.currency)}
-                  oldPrice={formatMoney(product.product_price, product.pricing.currency)}
+                  price={formatMoney(discountedPrice, currency)}
+                  oldPrice={formatMoney(product.product_price, currency)}
                   shippingText={shippingText}
                   stockText={stockText}
                   actionLabel="View Product"

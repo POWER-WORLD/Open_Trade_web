@@ -365,7 +365,7 @@ export function AddressManager({
   );
 }
 
-type InputFieldProps = {
+type AddressInputFieldProps = {
   label: string;
   value: string;
   placeholder?: string;
@@ -374,7 +374,7 @@ type InputFieldProps = {
   disabled?: boolean;
 };
 
-function InputField({ label, value, placeholder, onChange, error, disabled = false }: InputFieldProps) {
+function InputField({ label, value, placeholder, onChange, error, disabled = false }: AddressInputFieldProps) {
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-medium text-slate-700">{label}</span>

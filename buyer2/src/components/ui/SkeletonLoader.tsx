@@ -122,12 +122,12 @@ type CardGridSkeletonProps = {
 };
 
 /** CardGridSkeleton — single block representing loading items container. */
-export function CardGridSkeleton({ count, variant, gridClassName = "" }: CardGridSkeletonProps) {
+export function CardGridSkeleton({ gridClassName = "" }: CardGridSkeletonProps) {
   return (
     <div
       aria-busy="true"
       aria-label="Loading items"
-      className="h-[420px] sm:h-[500px] w-full rounded-[22px] border border-slate-200/60 bg-slate-100/80 animate-pulse"
+      className={`h-[420px] sm:h-[500px] w-full rounded-[22px] border border-slate-200/60 bg-slate-100/80 animate-pulse ${gridClassName}`.trim()}
     />
   );
 }
@@ -345,7 +345,7 @@ export function UserProfileSkeleton() {
 }
 
 /** CategorySkeleton — single block representing loading category bar. */
-export function CategorySkeleton({ count = 8 }: { count?: number }) {
+export function CategorySkeleton() {
   return (
     <div
       aria-hidden="true"
@@ -372,7 +372,7 @@ export function NavbarSkeleton() {
 }
 
 /** TableSkeleton — single block representing a loading table. */
-export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
+export function TableSkeleton() {
   return (
     <div
       aria-hidden="true"

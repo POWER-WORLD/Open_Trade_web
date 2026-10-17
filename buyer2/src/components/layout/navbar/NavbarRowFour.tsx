@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import {NavbarCategory, shopCategories, productCategories, serviceCategories, serviceProviderCategories } from "@/components/layout/navbar/navbarCategoryData";
 
-type ViewType = "shops" | "products" | "serviceProviders" | "allServices";
+import type { ViewType } from "@/types/navigation";
 
 type NavbarRowFourProps = {
   viewType: ViewType;

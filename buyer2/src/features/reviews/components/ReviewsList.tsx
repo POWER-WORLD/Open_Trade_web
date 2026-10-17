@@ -2,7 +2,7 @@
 
 import { ReviewCard } from "./ReviewCard";
 import { ReviewSkeleton } from "@/components/ui/SkeletonLoader";
-import type { ReviewData } from "@/features/reviews/api/reviewApi";
+import type { ReviewData } from "@/types/review";
 
 type ReviewsListProps = {
   reviews: ReviewData[];

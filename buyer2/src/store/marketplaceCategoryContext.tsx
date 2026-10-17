@@ -97,10 +97,10 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
           : viewMode === "serviceDetail"
             ? "service_detail"
             : "default";
-  const selectedShopId = selectedEntity?.type === "shop" ? selectedEntity.data.id : selectedEntity?.type === "product" ? selectedEntity.data.shopId : null;
-  const selectedProviderId = selectedEntity?.type === "provider" ? selectedEntity.data.id : selectedEntity?.type === "service" ? selectedEntity.data.providerId : null;
-  const selectedProductId = selectedEntity?.type === "product" ? selectedEntity.data.id : null;
-  const selectedServiceId = selectedEntity?.type === "service" ? selectedEntity.data.id : null;
+  const selectedShopId = selectedEntity?.type === "shop" ? (selectedEntity.data.id || selectedEntity.data.shop_id || null) : selectedEntity?.type === "product" ? (selectedEntity.data.shopId || selectedEntity.data.shop_id || null) : null;
+  const selectedProviderId = selectedEntity?.type === "provider" ? (selectedEntity.data.id || selectedEntity.data.provider_id || null) : selectedEntity?.type === "service" ? (selectedEntity.data.providerId || selectedEntity.data.provider_id || null) : null;
+  const selectedProductId = selectedEntity?.type === "product" ? (selectedEntity.data.id || selectedEntity.data.product_id || null) : null;
+  const selectedServiceId = selectedEntity?.type === "service" ? (selectedEntity.data.id || selectedEntity.data.service_id || null) : null;
   const selectedProductData = selectedEntity?.type === "product" ? selectedEntity.data : null;
   const selectedServiceData = selectedEntity?.type === "service" ? selectedEntity.data : null;
 

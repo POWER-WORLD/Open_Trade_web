@@ -71,6 +71,8 @@ export const ProductCard = memo(function ProductCard({
   soldCount,
   price,
   oldPrice,
+  currency = "$",
+  unitPrice,
   shippingText = "Free shipping",
   stockText = "In Stock",
   isVerified,
@@ -95,8 +97,9 @@ export const ProductCard = memo(function ProductCard({
   const resolvedTitle = product_name || title || "";
   const resolvedImage = (product_images && product_images[0]) || image || "/assets/images/placeholder-product.svg";
   const resolvedStoreName = shop_name || storeName || "";
-  const resolvedOldPrice = oldPrice ?? (product_discount_price && product_price && product_discount_price < product_price ? `$${product_price.toFixed(2)}` : undefined);
-  const resolvedPrice = price ?? (product_discount_price ? `$${product_discount_price.toFixed(2)}` : product_price ? `$${product_price.toFixed(2)}` : "$0.00");
+  const effectiveBasePrice = product_price ?? unitPrice;
+  const resolvedOldPrice = oldPrice ?? (product_discount_price && effectiveBasePrice && product_discount_price < effectiveBasePrice ? `${currency}${effectiveBasePrice.toFixed(2)}` : undefined);
+  const resolvedPrice = price ?? (product_discount_price ? `${currency}${product_discount_price.toFixed(2)}` : effectiveBasePrice ? `${currency}${effectiveBasePrice.toFixed(2)}` : `${currency}0.00`);
   const resolvedLogoImage = (shop_logo_url || logoImage)?.trim() || resolvedImage;
 
   const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));

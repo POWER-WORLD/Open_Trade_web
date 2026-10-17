@@ -15,10 +15,8 @@ import {
   voteReview,
   reportReview,
   checkReviewEligibility,
-  type EntityType,
-  type ReviewData,
-  type RatingStats,
 } from "@/features/reviews/api/reviewApi";
+import type { EntityType, ReviewData, RatingStats } from "@/types/review";
 import { useAuthContext } from "@/contexts/AuthContext";
 
 type EntityReviewsSectionProps = {

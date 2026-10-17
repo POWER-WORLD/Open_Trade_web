@@ -9,8 +9,7 @@ import { NavbarRowThree } from "@/components/layout/navbar/NavbarRowThree";
 import { NavbarRowTwo } from "@/components/layout/navbar/NavbarRowTwo";
 import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
 
-type ViewType = "shops" | "products" | "serviceProviders" | "allServices";
-type ActiveTab = ViewType | "featured" | "deals" | "new";
+import type { ActiveTab, ViewType } from "@/types/navigation";
 
 type NavbarShellProps = {
   viewType?: ViewType;

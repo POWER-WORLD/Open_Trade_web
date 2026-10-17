@@ -37,7 +37,7 @@ type ReviewEligibility = {
   eligibilityReason?: string;
 };
 
-type ActiveTab = "orders" | "bookings";
+type OrdersActiveTab = "orders" | "bookings";
 type StatusFilter = "all" | "active" | "in_transit" | "delivered" | "cancelled";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -689,14 +689,14 @@ function OrdersPageContent() {
   const justPlaced = searchParams?.get("placed") === "1";
   const tabParam = searchParams?.get("tab");
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+  const [activeTab, setActiveTab] = useState<OrdersActiveTab>(() => {
     if (tabParam === "bookings") return "bookings";
     return "orders";
   });
 
   useEffect(() => {
     if (tabParam === "bookings" || tabParam === "orders") {
-      setActiveTab(tabParam as ActiveTab);
+      setActiveTab(tabParam as OrdersActiveTab);
     }
   }, [tabParam]);
 
@@ -763,7 +763,8 @@ function OrdersPageContent() {
 
         const lookup: Record<string, ShopData> = {};
         shops.forEach((shop) => {
-          lookup[shop.shop_id || shop.id] = shop;
+          const key = shop.shop_id || shop.id;
+          if (key) lookup[key] = shop;
           if (shop.seller_id) lookup[shop.seller_id] = shop;
           if (shop.sellerId) lookup[shop.sellerId] = shop;
         });
@@ -786,19 +787,20 @@ function OrdersPageContent() {
 
   const resolveShopMeta = useCallback(
     (order: BuyerOrder) => {
-      const sellerKey = order.seller_id;
       const shopKey = order.shop_id;
-      const shop = (shopKey && shopLookup[shopKey]) || (sellerKey && shopLookup[sellerKey]);
+      const sellerKey = order.seller_id;
+      const shop = (shopKey ? shopLookup[shopKey] : undefined) || (sellerKey ? shopLookup[sellerKey] : undefined);
 
-      if (!shop) {
+      const shopId = shop?.shop_id || shop?.id || order.shop_id;
+      if (!shopId) {
         return null;
       }
 
       return {
-        shopId: shop.shop_id || shop.id,
-        name: shop.shop_name || shop.name,
-        logo: shop.shop_logo_url || shop.media?.logoImage,
-        sellerId: shop.seller_id || shop.sellerId || order.seller_id,
+        shopId,
+        name: shop?.shop_name || shop?.name || "Shop",
+        logo: shop?.shop_logo_url || shop?.media?.logoImage,
+        sellerId: shop?.seller_id || shop?.sellerId || order.seller_id,
       };
     },
     [shopLookup],
@@ -878,16 +880,19 @@ function OrdersPageContent() {
         return;
       }
 
+      const productId = product.product_id || product.id || item.product_id;
+      const shopId = product.shop_id || product.shopId || order.shop_id || "";
+
       await openReviewTarget({
-        key: buildReviewKey("product", product.product_id || product.id),
+        key: buildReviewKey("product", productId),
         entityType: "product",
-        entityId: product.product_id || product.id,
-        shopId: product.shop_id || product.shopId,
+        entityId: productId,
+        shopId,
         sellerId: product.seller_id || product.sellerId || order.seller_id,
         orderId: order.order_id,
-        label: product.product_name || product.name,
+        label: product.product_name || product.name || item.order_item_name,
         subtitle: item.order_item_name ?? (product.product_name || product.name),
-        thumbnail: product.media?.thumbnail ?? item.order_item_thumbnail ?? undefined,
+        thumbnail: product.product_images?.[0] ?? product.media?.thumbnail ?? item.order_item_thumbnail ?? undefined,
       });
     },
     [loadProductById, openReviewTarget],
@@ -984,7 +989,7 @@ function OrdersPageContent() {
 
         {/* Tab Switcher */}
         <div className="mb-5 flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm w-fit">
-          {(["orders", "bookings"] as ActiveTab[]).map((tab) => (
+          {(["orders", "bookings"] as OrdersActiveTab[]).map((tab) => (
             <button
               key={tab}
               type="button"

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { StarRatingDisplay } from "@/components/ui/StarRatingDisplay";
-import type { ReviewData } from "@/features/reviews/api/reviewApi";
+import type { ReviewData } from "@/types/review";
 
 type ReviewCardProps = {
   review: ReviewData;

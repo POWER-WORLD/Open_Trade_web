@@ -11,6 +11,7 @@ import { buyerApi } from "@/services/api";
 import { clearAuthData, getUser, setUser } from "@/services/auth";
 import { uploadFileDirectToCloudinary } from "@/services/cloudinaryUpload";
 import type { BuyerPreferences, BuyerProfile } from "@/types/account";
+import type { InputFieldProps } from "@/types/form";
 
 const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1558,18 +1559,6 @@ export default function SettingsPage() {
     </RequireAuth>
   );
 }
-
-type InputFieldProps = {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  error?: string;
-  type?: string;
-  autoComplete?: string;
-  placeholder?: string;
-  disabled?: boolean;
-};
 
 function InputField({
   id,
