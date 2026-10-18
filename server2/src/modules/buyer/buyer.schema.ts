@@ -70,6 +70,7 @@ export const createOrderSchema = z.object({
   address_id: z.string().trim().min(1),
   seller_id: z.string().trim().min(1),
   shop_id: z.string().trim().optional(),
+  idempotency_key: z.string().trim().max(100).optional(),
   order_payment_method: z.enum(['card', 'upi', 'net_banking', 'wallet', 'cod']).default('card'),
   cart_item_ids: z.array(z.string().trim()).optional(),
   // Optional: direct buy-now item (skip cart lookup)

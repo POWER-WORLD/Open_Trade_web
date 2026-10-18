@@ -82,6 +82,8 @@ model Order {
   seller_id             String      @map("seller_id") @db.VarChar(32)
   shop_id               String?     @map("shop_id")
   delivery_id           String?     @map("delivery_id") @db.VarChar(40)
+  order_number          String?     @unique @map("order_number") @db.VarChar(32)
+  idempotency_key       String?     @unique @map("idempotency_key") @db.VarChar(100)
   order_total_amount    Decimal     @map("order_total_amount") @db.Decimal(12, 2)
   order_status          String      @default("pending") @map("order_status") @db.VarChar(50)
   order_payment_method  String      @default("card") @map("order_payment_method") @db.VarChar(30)
@@ -92,10 +94,12 @@ model Order {
   order_updated_at      DateTime    @updatedAt @map("order_updated_at") @db.Timestamptz(6)
 
   order_items           OrderItem[]
+  order_events          OrderEvent[]
   buyer                 BuyerUser   @relation(fields: [buyer_id], references: [buyer_id])
 
   @@index([buyer_id], map: "idx_orders_buyer_id")
   @@index([seller_id], map: "idx_orders_seller_id")
+  @@index([order_number], map: "idx_orders_order_number")
   @@index([order_status], map: "idx_orders_status")
   @@index([delivery_id], map: "idx_orders_delivery_id")
   @@index([order_shipping_status], map: "idx_orders_shipping_status")
@@ -119,6 +123,24 @@ model OrderItem {
 
   @@index([order_id], map: "idx_order_items_order_id")
   @@map("order_items")
+}
+
+model OrderEvent {
+  event_id        String   @id @default(uuid()) @map("event_id")
+  order_id        String   @map("order_id")
+  previous_status String?  @map("previous_status") @db.VarChar(50)
+  new_status      String   @map("new_status") @db.VarChar(50)
+  changed_by      String?  @map("changed_by") @db.VarChar(50)
+  actor_type      String   @default("system") @map("actor_type") @db.VarChar(30)
+  message         String?  @map("message") @db.VarChar(500)
+  metadata        Json?    @map("metadata")
+  created_at      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order           Order    @relation(fields: [order_id], references: [order_id], onDelete: Cascade)
+
+  @@index([order_id], map: "idx_order_events_order_id")
+  @@index([created_at], map: "idx_order_events_created_at")
+  @@map("order_events")
 }
 
 model Booking {

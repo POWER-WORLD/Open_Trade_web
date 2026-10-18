@@ -16,7 +16,7 @@
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:migrate": "prisma migrate dev",
-    "test": "echo \"No tests configured\""
+    "test": "ts-node --transpile-only src/tests/orderLifecycle.test.ts"
   },
   "keywords": [],
   "author": "",

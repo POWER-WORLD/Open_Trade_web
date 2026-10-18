@@ -29,7 +29,7 @@ import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import { formatDateTime, formatCurrency } from '@/utils/formatters';
 
-type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'packed' | 'pickup_requested' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'returned' | 'refunded';
+type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'packed' | 'pickup_requested' | 'shipped' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'returned' | 'refunded';
 type OrderFilterStatus = OrderStatus | 'all';
 
 interface RawOrderItem {
@@ -54,6 +54,8 @@ interface RawOrderItem {
 interface RawOrder {
   order_id?: string | number;
   orderId?: string | number;
+  order_number?: string;
+  orderNumber?: string;
   invoice_id?: string | number;
   invoiceId?: string | number;
   tracking_id?: string | number;
@@ -103,6 +105,7 @@ interface OrderItem {
 
 interface Order {
   id: string;
+  orderNumber: string;
   invoiceId: string;
   trackingId: string;
   buyerId: string;
@@ -193,8 +196,8 @@ interface FiltersState {
   maxValue: string;
 }
 
-const STATUS_FILTERS: OrderFilterStatus[] = ['all', 'pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
-const STATUS_OPTIONS: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
+const STATUS_FILTERS: OrderFilterStatus[] = ['all', 'pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
+const STATUS_OPTIONS: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
 const PAGE_SIZE = 20;
 const DEFAULT_FILTERS: FiltersState = {
   status: 'all',
@@ -222,6 +225,7 @@ const STATUS_META: Record<OrderStatus, { label: string; className: string }> = {
   packed: { label: 'Packed', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200' },
   pickup_requested: { label: 'Pickup requested', className: 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200' },
   shipped: { label: 'Shipped', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200' },
+  in_transit: { label: 'In transit', className: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200' },
   out_for_delivery: { label: 'Out for delivery', className: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200' },
   delivered: { label: 'Delivered', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' },
   cancelled: { label: 'Cancelled', className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' },
@@ -337,6 +341,7 @@ function normalizeOrder(order: RawOrder): Order {
 
   return {
     id: asString(order.order_id ?? order.orderId),
+    orderNumber: asString(order.order_number ?? order.orderNumber, asString(order.order_id ?? order.orderId)),
     invoiceId: asString(order.invoice_id ?? order.invoiceId),
     trackingId: asString(order.tracking_id ?? order.trackingId),
     buyerId: asString(order.buyer_id ?? order.buyerId),
@@ -411,7 +416,7 @@ function normalizeResponse(response: ApiResponse): { orders: Order[]; pagination
       pendingOrders: asNumber(stats.pending_count, statusCounts.pending ?? 0),
       processingOrders: asNumber(stats.processing_count, statusCounts.processing ?? 0),
       packedOrders: asNumber(stats.packed_count, statusCounts.packed ?? 0),
-      shippedOrders: asNumber(stats.shipped_count, (statusCounts.shipped ?? 0) + (statusCounts.pickup_requested ?? 0) + (statusCounts.out_for_delivery ?? 0)),
+      shippedOrders: asNumber(stats.shipped_count, (statusCounts.shipped ?? 0) + (statusCounts.pickup_requested ?? 0) + (statusCounts.in_transit ?? 0) + (statusCounts.out_for_delivery ?? 0)),
       deliveredOrders: asNumber(stats.delivered_count ?? stats.completed_count, statusCounts.delivered ?? 0),
       cancelledOrders: asNumber(stats.cancelled_count, statusCounts.cancelled ?? 0),
       returnRequests: asNumber(stats.return_count, statusCounts.returned ?? 0),
@@ -424,7 +429,7 @@ function normalizeResponse(response: ApiResponse): { orders: Order[]; pagination
 }
 
 function StatusBadge({ status }: { status: OrderStatus }): JSX.Element {
-  const meta = STATUS_META[status];
+  const meta = STATUS_META[status] ?? { label: status, className: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200' };
   return <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}>{meta.label}</span>;
 }
 
@@ -1041,7 +1046,9 @@ export default function OrdersPage(): JSX.Element {
                       </td>
                       <td className="px-4 py-4 align-top">
                         <div className="space-y-1">
-                          <div className="text-sm font-semibold text-slate-900">#{order.id.slice(0, 10).toUpperCase()}</div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-xs font-bold text-slate-900 tracking-tight">{order.orderNumber || `#${order.id.slice(0, 8).toUpperCase()}`}</span>
+                          </div>
                           <div className="text-xs text-slate-500">Invoice: {order.invoiceId || '—'}</div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                             <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${priorityMeta.className}`}>{priorityMeta.label}</span>

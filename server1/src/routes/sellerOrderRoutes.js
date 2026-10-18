@@ -5,7 +5,20 @@ import { requireAuth } from '../modules/identity/index.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 
 const router = express.Router();
-const ORDER_STATUS_VALUES = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
+const ORDER_STATUS_VALUES = [
+  'pending',
+  'confirmed',
+  'processing',
+  'packed',
+  'pickup_requested',
+  'shipped',
+  'in_transit',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+  'returned',
+  'refunded',
+];
 
 const getInternalKey = () => {
   const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
@@ -65,8 +78,10 @@ router.get('/', requireAuth, async (req, res, next) => {
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
     const queryParams = new URLSearchParams();
     queryParams.set('sellerId', sellerId);
+    queryParams.set('seller_id', sellerId);
     if (sellerIdentifiers.length > 0) {
       queryParams.set('sellerIdentifiers', sellerIdentifiers.join(','));
+      queryParams.set('seller_identifiers', sellerIdentifiers.join(','));
     }
 
     // Forward all parameters from the client query string
@@ -158,7 +173,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     const resData = await response.json();
 
     // Security validation: verify order belongs to this seller
-    const orderSellerId = resData.data?.order?.sellerId;
+    const orderSellerId = resData.data?.order?.sellerId || resData.data?.order?.seller_id || resData.data?.order?.shopId || resData.data?.order?.shop_id;
     if (orderSellerId && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(orderSellerId)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
     }
@@ -184,10 +199,34 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
     }
 
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, message, notes } = req.body;
 
-    if (!ORDER_STATUS_VALUES.includes(normalizeStatus(status))) {
-      return res.status(400).json({ status: 'error', message: 'Invalid status' });
+    const normalizedStatus = normalizeStatus(status);
+    if (!ORDER_STATUS_VALUES.includes(normalizedStatus)) {
+      return res.status(400).json({ status: 'error', message: `Invalid status "${status}". Allowed statuses: ${ORDER_STATUS_VALUES.join(', ')}` });
+    }
+
+    const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
+    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+
+    // Verify order ownership before updating
+    const checkUrl = `${buyerBackendUrl}/api/internal/orders/${id}`;
+    const checkRes = await fetch(checkUrl, {
+      headers: {
+        'x-internal-service-key': getInternalKey()
+      }
+    });
+
+    if (checkRes.status === 404) {
+      return res.status(404).json({ status: 'error', message: 'Order not found' });
+    }
+
+    if (checkRes.ok) {
+      const checkData = await checkRes.json();
+      const orderSellerId = checkData.data?.order?.sellerId || checkData.data?.order?.seller_id || checkData.data?.order?.shopId || checkData.data?.order?.shop_id;
+      if (orderSellerId && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(orderSellerId)) {
+        return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
+      }
     }
 
     const url = `${buyerBackendUrl}/api/internal/orders/${id}/status`;
@@ -198,7 +237,17 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
         'Content-Type': 'application/json',
         'x-internal-service-key': getInternalKey()
       },
-      body: JSON.stringify({ status })
+      body: JSON.stringify({
+        status: normalizedStatus,
+        order_status: normalizedStatus,
+        actor_type: 'seller',
+        actorType: 'seller',
+        changed_by: sellerId,
+        changedBy: sellerId,
+        seller_id: sellerId,
+        sellerId: sellerId,
+        message: message || notes || undefined,
+      })
     });
 
     if (response.status === 404) {
@@ -207,9 +256,13 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
 
     if (!response.ok) {
       const errText = await response.text();
+      let parsedErr = { message: errText };
+      try {
+        parsedErr = JSON.parse(errText);
+      } catch {}
       return res.status(response.status).json({
         status: 'error',
-        message: `Failed to update order status on buyer backend: ${errText}`
+        message: parsedErr.message || `Failed to update order status: ${errText}`
       });
     }
 
@@ -217,7 +270,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
 
     res.json({
       status: 'success',
-      message: 'Order status updated',
+      message: 'Order status updated successfully',
       data: resData.data
     });
   } catch (error) {

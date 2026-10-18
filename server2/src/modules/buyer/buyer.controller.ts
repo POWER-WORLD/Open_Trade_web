@@ -437,7 +437,14 @@ export async function createBuyerOrderController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const payload = createOrderSchema.parse(req.body);
+    const rawHeaderKey = req.headers['x-idempotency-key'] || req.headers['idempotency-key'];
+    const headerIdempotencyKey = typeof rawHeaderKey === 'string' ? rawHeaderKey.trim() : undefined;
+
+    const payload = createOrderSchema.parse({
+      ...req.body,
+      idempotency_key: req.body?.idempotency_key || headerIdempotencyKey,
+    });
+
     const order = await buyerService.createOrder(requireBuyerId(req), payload);
 
     sendSuccess(res, 201, 'Order created successfully.', { order });
@@ -456,6 +463,21 @@ export async function getOrderByIdController(
     if (!order_id) throw new AppError(400, 'Order ID is required.');
     const order = await buyerService.getOrderById(requireBuyerId(req), order_id);
     sendSuccess(res, 200, 'Order fetched successfully.', { order });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getOrderTrackingController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const order_id = String(req.params.order_id || '');
+    if (!order_id) throw new AppError(400, 'Order ID is required.');
+    const tracking = await buyerService.getOrderTracking(requireBuyerId(req), order_id);
+    sendSuccess(res, 200, 'Order tracking fetched successfully.', tracking);
   } catch (error) {
     next(error);
   }

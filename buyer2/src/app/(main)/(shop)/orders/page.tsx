@@ -92,7 +92,7 @@ function formatDateTime(dateStr: string) {
 }
 
 // ─── Order Status Timeline ────────────────────────────────────────────────────
-function OrderTimeline({ status }: { status: string }) {
+function OrderTimeline({ status, events }: { status: string; events?: any[] }) {
   const order_status = String(status || "").toLowerCase();
 
   if (order_status === "cancelled") {
@@ -167,9 +167,298 @@ function OrderTimeline({ status }: { status: string }) {
           );
         })}
       </div>
-      <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-100 px-3 py-1.5 text-xs text-slate-600">
-        <i className={`${cfg.icon} text-slate-400 text-xs`} />
-        <span>{cfg.description}</span>
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-100 px-3 py-1.5 text-xs text-slate-600">
+        <div className="flex items-center gap-2">
+          <i className={`${cfg.icon} text-slate-400 text-xs`} />
+          <span>{cfg.description}</span>
+        </div>
+        {events && events.length > 0 && (
+          <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
+            {events.length} {events.length === 1 ? "status event" : "status events"} logged
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Track Order Modal ────────────────────────────────────────────────────────
+function TrackOrderModal({
+  order,
+  onClose,
+}: {
+  order: BuyerOrder;
+  onClose: () => void;
+}) {
+  const [tracking, setTracking] = useState<any>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const fetchTracking = async () => {
+      try {
+        const res = await buyerApi.getOrderTracking(order.order_id);
+        if (active && (res as any)?.data) {
+          setTracking((res as any).data);
+        }
+      } catch (err) {
+        console.warn("Failed to fetch dedicated order tracking, using local events:", err);
+      }
+    };
+    void fetchTracking();
+    return () => {
+      active = false;
+    };
+  }, [order.order_id]);
+
+  const publicOrderNumber =
+    tracking?.order_number ||
+    order.order_number ||
+    `OT-${new Date(order.order_created_at).getFullYear()}-${order.order_id.slice(0, 8).toUpperCase()}`;
+
+  const currentStatus = String(tracking?.order_status || order.order_status).toLowerCase();
+  const statusCfg = STATUS_CONFIG[currentStatus] ?? STATUS_CONFIG.pending;
+  const isCancelled = ["cancelled", "returned", "refunded"].includes(currentStatus);
+
+  const copyToClipboard = () => {
+    void navigator.clipboard.writeText(publicOrderNumber);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const milestones = tracking?.milestones || [
+    { key: "pending", label: "Order Placed", is_completed: true, is_current: currentStatus === "pending" },
+    { key: "confirmed", label: "Confirmed", is_completed: ["confirmed", "processing", "packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "confirmed" },
+    { key: "processing", label: "Processing", is_completed: ["processing", "packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "processing" },
+    { key: "packed", label: "Packed", is_completed: ["packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "packed" },
+    { key: "pickup_requested", label: "Ready for Pickup", is_completed: ["pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "pickup_requested" },
+    { key: "shipped", label: "Shipped", is_completed: ["shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "shipped" },
+    { key: "in_transit", label: "In Transit", is_completed: ["in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "in_transit" },
+    { key: "out_for_delivery", label: "Out for Delivery", is_completed: ["out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "out_for_delivery" },
+    { key: "delivered", label: "Delivered", is_completed: currentStatus === "delivered", is_current: currentStatus === "delivered" },
+  ];
+
+  const events = tracking?.events || order.order_events || [
+    {
+      event_id: "evt_init",
+      status: currentStatus,
+      new_status: currentStatus,
+      actor_type: "customer",
+      message: statusCfg.description,
+      created_at: order.order_created_at,
+    },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-100 flex flex-col">
+        {/* Modal Header */}
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-4 backdrop-blur-md">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <i className="fa-solid fa-truck-fast text-lg" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900">Track Order</h3>
+                <span className="font-mono text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                  {publicOrderNumber}
+                </span>
+                <button
+                  type="button"
+                  onClick={copyToClipboard}
+                  className="text-xs text-slate-400 hover:text-slate-600 transition"
+                  title="Copy Order ID"
+                >
+                  <i className={`fa-solid ${copied ? "fa-check text-emerald-500" : "fa-copy"}`} />
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Placed on {formatDateTime(order.order_created_at)}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+          >
+            <i className="fa-solid fa-xmark text-sm" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-6 flex-1">
+          {/* Status Hero Card */}
+          <div className={`rounded-2xl border p-5 ${statusCfg.bg}`}>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${statusCfg.color} bg-white shadow-sm border`}>
+                  <i className={`${statusCfg.icon} text-xs`} />
+                  {statusCfg.label}
+                </span>
+                <h4 className="mt-3 text-lg font-bold text-slate-900">
+                  {statusCfg.description}
+                </h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  Last updated: {formatDateTime(order.order_updated_at || order.order_created_at)}
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total</span>
+                <p className="text-base font-extrabold text-slate-900">
+                  {order.order_items[0]?.order_item_currency ?? "USD"} {order.order_total_amount.toFixed(2)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Stepper Progress */}
+          {!isCancelled && (
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-5">
+              <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
+                Fulfillment Milestones
+              </h5>
+              <div className="relative">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {milestones.slice(0, 6).map((ms: any, idx: number) => {
+                    const isDone = ms.is_completed;
+                    const isCur = ms.is_current;
+                    return (
+                      <div key={ms.key || idx} className="flex flex-col items-center text-center">
+                        <div
+                          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all shadow-sm ${
+                            isCur
+                              ? "bg-primary text-white ring-4 ring-primary/20 scale-110"
+                              : isDone
+                              ? "bg-emerald-500 text-white"
+                              : "bg-white text-slate-300 border border-slate-200"
+                          }`}
+                        >
+                          {isDone && !isCur ? (
+                            <i className="fa-solid fa-check text-[10px]" />
+                          ) : (
+                            <span>{idx + 1}</span>
+                          )}
+                        </div>
+                        <span className={`mt-2 text-[10px] font-semibold leading-tight line-clamp-2 ${isCur ? "text-primary font-bold" : isDone ? "text-slate-800" : "text-slate-400"}`}>
+                          {ms.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Detailed Audit Event Timeline */}
+          <div>
+            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+              <i className="fa-solid fa-timeline text-slate-400" />
+              Status &amp; Activity Log
+            </h5>
+            <div className="space-y-3 relative pl-6 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
+              {events.map((evt: any, idx: number) => {
+                const evtCfg = STATUS_CONFIG[evt.status || evt.new_status] ?? STATUS_CONFIG.pending;
+                const isLatest = idx === events.length - 1;
+                const actorLabel =
+                  evt.actor_type === "seller"
+                    ? "Merchant"
+                    : evt.actor_type === "buyer"
+                    ? "Customer"
+                    : evt.actor_type === "delivery"
+                    ? "Delivery Partner"
+                    : "System";
+
+                return (
+                  <div key={evt.event_id || idx} className="relative flex items-start gap-3">
+                    <span
+                      className={`absolute -left-6 mt-1 flex h-3 w-3 items-center justify-center rounded-full ring-4 ring-white ${
+                        isLatest ? "bg-primary ring-primary/20" : "bg-emerald-500"
+                      }`}
+                    />
+                    <div className="flex-1 rounded-xl border border-slate-100 bg-white p-3.5 shadow-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${evtCfg.bg} ${evtCfg.color}`}>
+                            {evtCfg.label}
+                          </span>
+                          <span className="text-[10px] font-medium text-slate-400 bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded">
+                            {actorLabel}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-mono text-slate-400">
+                          {formatDateTime(evt.created_at || evt.timestamp)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
+                        {evt.message || evtCfg.description}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Shipping Address & Summary Box */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                <i className="fa-solid fa-location-dot mr-1" />
+                Delivery Destination
+              </span>
+              <p className="text-xs font-semibold text-slate-900">
+                {order.order_shipping_address?.address_recipient_name || "Recipient"}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {[
+                  order.order_shipping_address?.address_line_1,
+                  order.order_shipping_address?.address_city,
+                  order.order_shipping_address?.address_state,
+                  order.order_shipping_address?.address_pin_code,
+                ].filter(Boolean).join(", ")}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Phone: {order.order_shipping_address?.address_phone_number || "N/A"}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                <i className="fa-solid fa-box mr-1" />
+                Items in Package ({order.order_items.length})
+              </span>
+              <div className="space-y-1.5 max-h-24 overflow-y-auto pr-1">
+                {order.order_items.map((i) => (
+                  <div key={i.order_item_id} className="flex items-center justify-between text-xs">
+                    <span className="text-slate-700 truncate max-w-[150px]">
+                      {i.order_item_name ?? i.product_id}
+                    </span>
+                    <span className="font-semibold text-slate-900">
+                      ×{i.order_item_quantity}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Footer */}
+        <div className="border-t border-slate-100 bg-slate-50 px-6 py-3 flex items-center justify-between">
+          <span className="text-xs text-slate-400 flex items-center gap-1.5">
+            <i className="fa-solid fa-circle-check text-emerald-500 text-[10px]" />
+            Live tracking active
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
+          >
+            Close
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -179,6 +468,7 @@ function OrderTimeline({ status }: { status: string }) {
 function OrderCard({
   order,
   onCancel,
+  onTrackOrder,
   onReviewShop,
   onReviewProduct,
   resolveShopMeta,
@@ -187,6 +477,7 @@ function OrderCard({
 }: {
   order: BuyerOrder;
   onCancel: (id: string) => void;
+  onTrackOrder: (order: BuyerOrder) => void;
   onReviewShop: (order: BuyerOrder) => void;
   onReviewProduct: (order: BuyerOrder, item: BuyerOrderItem) => void;
   resolveShopMeta: (order: BuyerOrder) => { shopId: string; name: string; logo?: string; sellerId?: string } | null;
@@ -221,8 +512,15 @@ function OrderCard({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Order #{order.order_id.slice(0, 8).toUpperCase()}
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+            {order.order_number ? (
+              <span className="inline-flex items-center gap-1.5 font-mono text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                <i className="fa-solid fa-receipt text-[11px]" />
+                {order.order_number}
+              </span>
+            ) : (
+              `Order #${order.order_id.slice(0, 8).toUpperCase()}`
+            )}
           </span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusCfg.bg} ${statusCfg.color}`}
@@ -239,7 +537,7 @@ function OrderCard({
       <div className="p-5">
         {/* Status Timeline */}
         <div className="mb-4">
-          <OrderTimeline status={order.order_status} />
+          <OrderTimeline status={order.order_status} events={order.order_events} />
         </div>
 
         {/* Items preview */}
@@ -284,6 +582,14 @@ function OrderCard({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onTrackOrder(order)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary hover:text-white shadow-xs"
+            >
+              <i className="fa-solid fa-location-crosshairs text-[10px]" />
+              Track Order
+            </button>
             <button
               type="button"
               onClick={() => window.print()}
@@ -702,6 +1008,7 @@ function OrdersPageContent() {
 
   const [orders, setOrders] = useState<BuyerOrder[]>([]);
   const [bookings, setBookings] = useState<BuyerBooking[]>([]);
+  const [trackingOrder, setTrackingOrder] = useState<BuyerOrder | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -751,6 +1058,36 @@ function OrdersPageContent() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  // Auto-open tracking modal if order_id is in URL query parameters
+  useEffect(() => {
+    const targetOrderId = searchParams?.get("order_id");
+    if (targetOrderId && orders.length > 0) {
+      const found = orders.find(
+        (o) => o.order_id === targetOrderId || o.order_number === targetOrderId
+      );
+      if (found) {
+        setTrackingOrder(found);
+      }
+    }
+  }, [searchParams, orders]);
+
+  // Real-time synchronization polling: Every 15 seconds, silently check for updates if active orders exist
+  useEffect(() => {
+    const hasActiveOrders = orders.some((o) =>
+      ["pending", "confirmed", "processing", "packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery"].includes(
+        String(o.order_status || "").toLowerCase()
+      )
+    );
+
+    if (!hasActiveOrders) return;
+
+    const interval = setInterval(() => {
+      void loadData(false);
+    }, 15000);
+
+    return () => clearInterval(interval);
+  }, [orders, loadData]);
 
   useEffect(() => {
     if (orders.length === 0) return;
@@ -1077,6 +1414,7 @@ function OrdersPageContent() {
                     key={order.order_id}
                     order={order}
                     onCancel={handleCancelled}
+                    onTrackOrder={(o) => setTrackingOrder(o)}
                     onReviewShop={handleReviewShop}
                     onReviewProduct={handleReviewProduct}
                     resolveShopMeta={resolveShopMeta}
@@ -1202,6 +1540,12 @@ function OrdersPageContent() {
               )}
             </div>
           </div>
+        )}
+        {trackingOrder && (
+          <TrackOrderModal
+            order={trackingOrder}
+            onClose={() => setTrackingOrder(null)}
+          />
         )}
       </AccountPageShell>
     </RequireAuth>

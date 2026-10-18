@@ -11,9 +11,104 @@ import {
 } from '../messages/messages.model';
 import { emitMessagesNew, emitMessagesRead } from '../messages/messages.socket';
 import { buildParticipantsKey, getSellerIdentityAliases } from '../messages/messages.service';
+import { validateStatusTransition, normalizeOrderStatus, getDefaultEventMessage, CanonicalOrderStatus } from '../orders/orderStateMachine';
+import { generateEventId, getPublicOrderNumber } from '../orders/orderUtils';
 
 const formatStatus = (value: unknown) => String(value || '').trim().toLowerCase();
 const formatTextVal = (v: unknown) => String(v || '').trim().toLowerCase();
+
+function mapOrderToDualDto(o: any) {
+  const addr = (o.order_shipping_address && typeof o.order_shipping_address === 'object' ? o.order_shipping_address : {}) as Record<string, unknown>;
+  const buyerName = o.buyer?.buyer_full_name || (addr.buyer_full_name as string) || (addr.full_name as string) || (addr.fullName as string) || 'Anonymous buyer';
+  const buyerEmail = o.buyer?.buyer_email || (addr.buyer_email as string) || (addr.email as string) || '';
+  const buyerPhone = o.buyer?.buyer_phone_number || (addr.buyer_phone_number as string) || (addr.phone as string) || '';
+  const publicOrderNumber = getPublicOrderNumber(o.order_number, o.order_id, o.order_created_at);
+
+  const mappedItems = (o.order_items || []).map((i: any) => ({
+    order_item_id: i.order_item_id,
+    orderItemId: i.order_item_id,
+    order_id: i.order_id,
+    orderId: i.order_id,
+    product_id: i.product_id,
+    productId: i.product_id,
+    order_item_name: i.order_item_name,
+    name: i.order_item_name,
+    order_item_quantity: i.order_item_quantity,
+    quantity: i.order_item_quantity,
+    order_item_price: Number(i.order_item_price),
+    price: Number(i.order_item_price),
+    order_item_total_amount: Number(i.order_item_total_amount),
+    totalPrice: Number(i.order_item_total_amount),
+    order_item_thumbnail: i.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+    image: i.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+    order_item_currency: i.order_item_currency || 'INR',
+    currency: i.order_item_currency || 'INR',
+  }));
+
+  const mappedEvents = (o.order_events || []).map((e: any) => ({
+    event_id: e.event_id,
+    eventId: e.event_id,
+    order_id: e.order_id,
+    orderId: e.order_id,
+    previous_status: e.previous_status,
+    previousStatus: e.previous_status,
+    status: e.new_status,
+    new_status: e.new_status,
+    newStatus: e.new_status,
+    actor_type: e.actor_type,
+    actorType: e.actor_type,
+    changed_by: e.changed_by,
+    changedBy: e.changed_by,
+    message: e.message,
+    note: e.message,
+    timestamp: e.created_at,
+    created_at: e.created_at,
+    createdAt: e.created_at,
+  }));
+
+  return {
+    order_id: o.order_id,
+    orderId: o.order_id,
+    order_number: publicOrderNumber,
+    orderNumber: publicOrderNumber,
+    buyer_id: o.buyer_id,
+    buyerId: o.buyer_id,
+    seller_id: o.seller_id,
+    sellerId: o.seller_id,
+    shop_id: o.shop_id,
+    shopId: o.shop_id,
+    delivery_id: o.delivery_id,
+    deliveryId: o.delivery_id,
+    order_total_amount: Number(o.order_total_amount),
+    totalAmount: Number(o.order_total_amount),
+    order_status: o.order_status,
+    status: o.order_status,
+    order_payment_method: o.order_payment_method,
+    paymentMethod: o.order_payment_method,
+    order_payment_status: o.order_payment_status,
+    paymentStatus: o.order_payment_status,
+    order_shipping_status: o.order_shipping_status,
+    shippingStatus: o.order_shipping_status,
+    deliveryStatus: o.order_shipping_status,
+    order_shipping_address: o.order_shipping_address,
+    shippingAddress: o.order_shipping_address,
+    address: o.order_shipping_address,
+    order_created_at: o.order_created_at,
+    createdAt: o.order_created_at,
+    order_updated_at: o.order_updated_at,
+    updatedAt: o.order_updated_at,
+    buyer_name: buyerName,
+    buyerName,
+    buyer_email: buyerEmail,
+    buyerEmail,
+    buyer_phone: buyerPhone,
+    buyerPhone,
+    items: mappedItems,
+    order_items: mappedItems,
+    events: mappedEvents,
+    order_events: mappedEvents,
+  };
+}
 
 export async function getInternalOrdersController(
   req: Request,
@@ -21,8 +116,16 @@ export async function getInternalOrdersController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const rawSellerId = typeof req.query.seller_id === 'string' ? req.query.seller_id : '';
-    const rawIdentifiers = typeof req.query.seller_identifiers === 'string' ? req.query.seller_identifiers : '';
+    const rawSellerId = typeof req.query.seller_id === 'string'
+      ? req.query.seller_id
+      : typeof req.query.sellerId === 'string'
+      ? req.query.sellerId
+      : '';
+    const rawIdentifiers = typeof req.query.seller_identifiers === 'string'
+      ? req.query.seller_identifiers
+      : typeof req.query.sellerIdentifiers === 'string'
+      ? req.query.sellerIdentifiers
+      : '';
 
     const identifierSet = new Set<string>();
     if (rawSellerId) {
@@ -55,6 +158,9 @@ export async function getInternalOrdersController(
         },
         include: {
           order_items: true,
+          order_events: {
+            orderBy: { created_at: 'asc' },
+          },
           buyer: {
             select: {
               buyer_full_name: true,
@@ -62,7 +168,7 @@ export async function getInternalOrdersController(
               buyer_phone_number: true,
             },
           },
-        },
+        } as any,
         orderBy: {
           order_created_at: 'desc',
         },
@@ -71,6 +177,7 @@ export async function getInternalOrdersController(
 
     let totalRevenue = 0;
     let pendingCount = 0;
+    let confirmedCount = 0;
     let processingCount = 0;
     let packedCount = 0;
     let shippedCount = 0;
@@ -88,9 +195,10 @@ export async function getInternalOrdersController(
       const deliveryStatus = formatStatus(order.order_shipping_status);
 
       if (s === 'pending') pendingCount++;
+      if (s === 'confirmed') confirmedCount++;
       if (s === 'processing') processingCount++;
       if (s === 'packed') packedCount++;
-      if (s === 'shipped' || s === 'pickup_requested' || s === 'out_for_delivery') shippedCount++;
+      if (s === 'shipped' || s === 'pickup_requested' || s === 'in_transit' || s === 'out_for_delivery') shippedCount++;
       if (s === 'delivered') deliveredCount++;
       if (s === 'cancelled') cancelledCount++;
       if (s === 'returned') returnCount++;
@@ -103,6 +211,7 @@ export async function getInternalOrdersController(
       total_orders: orders.length,
       total_revenue: totalRevenue,
       pending_count: pendingCount,
+      confirmed_count: confirmedCount,
       processing_count: processingCount,
       packed_count: packedCount,
       shipped_count: shippedCount,
@@ -114,43 +223,7 @@ export async function getInternalOrdersController(
       delayed_delivery_count: delayedDeliveryCount,
     };
 
-    let filteredOrders = orders.map((o) => {
-      const addr = (o.order_shipping_address && typeof o.order_shipping_address === 'object' ? o.order_shipping_address : {}) as Record<string, unknown>;
-      const buyerName = o.buyer?.buyer_full_name || (addr.buyer_full_name as string) || (addr.full_name as string) || (addr.fullName as string) || 'Anonymous buyer';
-      const buyerEmail = o.buyer?.buyer_email || (addr.buyer_email as string) || (addr.email as string) || '';
-      const buyerPhone = o.buyer?.buyer_phone_number || (addr.buyer_phone_number as string) || (addr.phone as string) || '';
-
-      return {
-        // Canonical fields
-        order_id: o.order_id,
-        buyer_id: o.buyer_id,
-        seller_id: o.seller_id,
-        shop_id: o.shop_id,
-        delivery_id: o.delivery_id,
-        order_total_amount: Number(o.order_total_amount),
-        order_status: o.order_status,
-        order_payment_method: o.order_payment_method,
-        order_payment_status: o.order_payment_status,
-        order_shipping_status: o.order_shipping_status,
-        order_shipping_address: o.order_shipping_address,
-        order_created_at: o.order_created_at,
-        order_updated_at: o.order_updated_at,
-        buyer_name: buyerName,
-        buyer_email: buyerEmail,
-        buyer_phone: buyerPhone,
-        items: o.order_items.map((i) => ({
-          order_item_id: i.order_item_id,
-          order_id: i.order_id,
-          product_id: i.product_id,
-          order_item_name: i.order_item_name,
-          order_item_quantity: i.order_item_quantity,
-          order_item_price: Number(i.order_item_price),
-          order_item_total_amount: Number(i.order_item_total_amount),
-          order_item_thumbnail: i.order_item_thumbnail,
-          order_item_currency: i.order_item_currency,
-        })),
-      };
-    });
+    let filteredOrders = orders.map((o) => mapOrderToDualDto(o));
 
     if (status && status !== 'all') {
       filteredOrders = filteredOrders.filter(
@@ -163,6 +236,8 @@ export async function getInternalOrdersController(
       filteredOrders = filteredOrders.filter(
         (o) =>
           (o.order_id && o.order_id.toLowerCase().includes(term)) ||
+          (o.order_number && o.order_number.toLowerCase().includes(term)) ||
+          (o.buyer_name && o.buyer_name.toLowerCase().includes(term)) ||
           (o.buyer_id && o.buyer_id.toLowerCase().includes(term)) ||
           (o.order_shipping_status && o.order_shipping_status.toLowerCase().includes(term)),
       );
@@ -226,7 +301,7 @@ export async function getInternalOrdersController(
         let prio = 'standard';
         if (['delayed', 'failed'].includes(oDeliveryStatus) || ['cancelled', 'returned', 'refunded'].includes(oStatus)) {
           prio = 'critical';
-        } else if (['out_for_delivery', 'shipped', 'pickup_requested'].includes(oStatus) || oDeliveryStatus === 'near_destination') {
+        } else if (['out_for_delivery', 'shipped', 'pickup_requested', 'in_transit'].includes(oStatus) || oDeliveryStatus === 'near_destination') {
           prio = 'express';
         }
         return prio === formatTextVal(priority);
@@ -327,12 +402,20 @@ export async function getInternalOrderByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const order_id = String(req.params.order_id);
+    const rawId = String(req.params.order_id || '').trim();
+    if (!rawId) {
+      throw new AppError(400, 'Order ID is required.');
+    }
 
-    const order = await prisma.order.findUnique({
-      where: { order_id },
+    const order = await prisma.order.findFirst({
+      where: {
+        OR: [{ order_id: rawId }, { order_number: rawId }],
+      } as any,
       include: {
         order_items: true,
+        order_events: {
+          orderBy: { created_at: 'asc' },
+        },
         buyer: {
           select: {
             buyer_full_name: true,
@@ -340,50 +423,15 @@ export async function getInternalOrderByIdController(
             buyer_phone_number: true,
           },
         },
-      },
+      } as any,
     });
 
     if (!order) {
       throw new AppError(404, 'Order not found.');
     }
 
-    const addr = (order.order_shipping_address && typeof order.order_shipping_address === 'object' ? order.order_shipping_address : {}) as Record<string, unknown>;
-    const buyerName = order.buyer?.buyer_full_name || (addr.buyer_full_name as string) || (addr.full_name as string) || 'Anonymous buyer';
-    const buyerEmail = order.buyer?.buyer_email || (addr.buyer_email as string) || '';
-    const buyerPhone = order.buyer?.buyer_phone_number || (addr.buyer_phone_number as string) || '';
-
-    const orderData = {
-      order_id: order.order_id,
-      buyer_id: order.buyer_id,
-      seller_id: order.seller_id,
-      shop_id: order.shop_id,
-      delivery_id: order.delivery_id,
-      order_total_amount: Number(order.order_total_amount),
-      order_status: order.order_status,
-      order_payment_method: order.order_payment_method,
-      order_payment_status: order.order_payment_status,
-      order_shipping_status: order.order_shipping_status,
-      order_shipping_address: order.order_shipping_address,
-      order_created_at: order.order_created_at,
-      order_updated_at: order.order_updated_at,
-      buyer_name: buyerName,
-      buyer_email: buyerEmail,
-      buyer_phone: buyerPhone,
-      items: order.order_items.map((i) => ({
-        order_item_id: i.order_item_id,
-        order_id: i.order_id,
-        product_id: i.product_id,
-        order_item_name: i.order_item_name,
-        order_item_quantity: i.order_item_quantity,
-        order_item_price: Number(i.order_item_price),
-        order_item_total_amount: Number(i.order_item_total_amount),
-        order_item_thumbnail: i.order_item_thumbnail,
-        order_item_currency: i.order_item_currency,
-      })),
-    };
-
     sendSuccess(res, 200, 'Internal order fetched.', {
-      order: orderData,
+      order: mapOrderToDualDto(order),
     });
   } catch (error) {
     next(error);
@@ -396,43 +444,54 @@ export async function patchInternalOrderStatusController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const order_id = String(req.params.order_id);
-    const {
-      order_status,
-      order_shipping_status,
-      order_payment_status,
-      delivery_id,
-    } = req.body;
+    const rawId = String(req.params.order_id || '').trim();
+    if (!rawId) {
+      throw new AppError(400, 'Order ID is required.');
+    }
 
-    const order = await prisma.order.findUnique({
-      where: { order_id },
+    const order = await prisma.order.findFirst({
+      where: {
+        OR: [{ order_id: rawId }, { order_number: rawId }],
+      } as any,
     });
 
     if (!order) {
       throw new AppError(404, 'Order not found.');
     }
 
-    const targetStatus = order_status;
-    const targetShippingStatus = order_shipping_status;
-    const targetPaymentStatus = order_payment_status;
-    const targetDeliveryId = delivery_id;
+    const rawStatus = req.body.order_status || req.body.status;
+    const rawShippingStatus = req.body.order_shipping_status || req.body.shipping_status || req.body.delivery_status || req.body.deliveryStatus;
+    const rawPaymentStatus = req.body.order_payment_status || req.body.payment_status || req.body.paymentStatus;
+    const rawDeliveryId = req.body.delivery_id || req.body.deliveryId;
+    const actorType = (req.body.actor_type || req.body.actorType || 'seller') as any;
+    const changedBy = req.body.changed_by || req.body.changedBy || req.body.seller_id || req.body.sellerId || 'seller';
+    const message = req.body.message || req.body.notes || req.body.note;
 
-    const target_order_status = String(targetStatus || '').trim().toLowerCase();
+    let target_order_status: CanonicalOrderStatus | undefined = undefined;
+
+    if (rawStatus) {
+      const validation = validateStatusTransition(order.order_status, rawStatus, actorType);
+      if (!validation.valid) {
+        throw new AppError(400, validation.errorMessage || `Invalid transition from "${order.order_status}" to "${rawStatus}".`);
+      }
+      target_order_status = validation.normalizedTarget;
+    }
+
     const updateData: Record<string, any> = {
       order_updated_at: new Date(),
     };
 
-    if (targetDeliveryId !== undefined) {
-      updateData.delivery_id = targetDeliveryId ? String(targetDeliveryId).trim() : null;
+    if (rawDeliveryId !== undefined) {
+      updateData.delivery_id = rawDeliveryId ? String(rawDeliveryId).trim() : null;
     }
 
     if (target_order_status) {
       updateData.order_status = target_order_status;
 
       if (target_order_status === 'shipped') {
-        updateData.order_shipping_status = targetShippingStatus || (order.order_shipping_status === 'pending' ? 'in_transit' : order.order_shipping_status);
+        updateData.order_shipping_status = rawShippingStatus || (order.order_shipping_status === 'pending' ? 'in_transit' : order.order_shipping_status);
       } else if (target_order_status === 'out_for_delivery') {
-        updateData.order_shipping_status = targetShippingStatus || 'near_destination';
+        updateData.order_shipping_status = rawShippingStatus || 'near_destination';
       } else if (target_order_status === 'delivered') {
         updateData.order_shipping_status = 'delivered';
         if (order.order_payment_method === 'cod' && order.order_payment_status !== 'paid') {
@@ -448,8 +507,8 @@ export async function patchInternalOrderStatusController(
       }
     }
 
-    if (targetShippingStatus && !updateData.order_shipping_status) {
-      const normDelivery = String(targetShippingStatus).trim().toLowerCase();
+    if (rawShippingStatus && !updateData.order_shipping_status) {
+      const normDelivery = String(rawShippingStatus).trim().toLowerCase();
       updateData.order_shipping_status = normDelivery;
       if (normDelivery === 'delivered' && !updateData.order_status) {
         updateData.order_status = 'delivered';
@@ -460,56 +519,56 @@ export async function patchInternalOrderStatusController(
         updateData.order_status = 'shipped';
       }
     }
-    if (targetPaymentStatus && !updateData.order_payment_status) {
-      updateData.order_payment_status = String(targetPaymentStatus).trim().toLowerCase();
+
+    if (rawPaymentStatus && !updateData.order_payment_status) {
+      updateData.order_payment_status = String(rawPaymentStatus).trim().toLowerCase();
     }
 
-    const updated = await prisma.order.update({
-      where: { order_id },
-      data: updateData,
+    const updated = await prisma.$transaction(async (tx) => {
+      const updatedRecord = await tx.order.update({
+        where: { order_id: order.order_id },
+        data: updateData,
+        include: {
+          order_items: true,
+          order_events: { orderBy: { created_at: 'asc' } },
+          buyer: {
+            select: { buyer_full_name: true, buyer_email: true, buyer_phone_number: true },
+          },
+        } as any,
+      });
+
+      if (target_order_status && target_order_status !== order.order_status) {
+        const eventId = generateEventId();
+        await (tx as any).orderEvent.create({
+          data: {
+            event_id: eventId,
+            order_id: order.order_id,
+            previous_status: order.order_status,
+            new_status: target_order_status,
+            actor_type: actorType,
+            changed_by: String(changedBy),
+            message: message || getDefaultEventMessage(target_order_status, actorType),
+          },
+        });
+      }
+
+      return updatedRecord;
+    });
+
+    // Re-fetch with all events included in transaction
+    const finalOrder = await prisma.order.findUnique({
+      where: { order_id: order.order_id },
       include: {
         order_items: true,
+        order_events: { orderBy: { created_at: 'asc' } },
         buyer: {
           select: { buyer_full_name: true, buyer_email: true, buyer_phone_number: true },
         },
-      },
+      } as any,
     });
 
-    const addr = (updated.order_shipping_address && typeof updated.order_shipping_address === 'object' ? updated.order_shipping_address : {}) as Record<string, unknown>;
-    const buyerName = updated.buyer?.buyer_full_name || (addr.buyer_full_name as string) || (addr.full_name as string) || 'Anonymous buyer';
-    const buyerEmail = updated.buyer?.buyer_email || (addr.buyer_email as string) || '';
-    const buyerPhone = updated.buyer?.buyer_phone_number || (addr.buyer_phone_number as string) || '';
-
     sendSuccess(res, 200, 'Order status updated.', {
-      order: {
-        order_id: updated.order_id,
-        buyer_id: updated.buyer_id,
-        seller_id: updated.seller_id,
-        shop_id: updated.shop_id,
-        delivery_id: updated.delivery_id,
-        order_total_amount: Number(updated.order_total_amount),
-        order_status: updated.order_status,
-        order_payment_method: updated.order_payment_method,
-        order_payment_status: updated.order_payment_status,
-        order_shipping_status: updated.order_shipping_status,
-        order_shipping_address: updated.order_shipping_address,
-        order_created_at: updated.order_created_at,
-        order_updated_at: updated.order_updated_at,
-        buyer_name: buyerName,
-        buyer_email: buyerEmail,
-        buyer_phone: buyerPhone,
-        items: updated.order_items.map((i) => ({
-          order_item_id: i.order_item_id,
-          order_id: i.order_id,
-          product_id: i.product_id,
-          order_item_name: i.order_item_name,
-          order_item_quantity: i.order_item_quantity,
-          order_item_price: Number(i.order_item_price),
-          order_item_total_amount: Number(i.order_item_total_amount),
-          order_item_thumbnail: i.order_item_thumbnail,
-          order_item_currency: i.order_item_currency,
-        })),
-      },
+      order: mapOrderToDualDto(finalOrder || updated),
     });
   } catch (error) {
     next(error);

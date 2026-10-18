@@ -36,6 +36,7 @@ type OrderStatus =
   | 'packed'
   | 'pickup_requested'
   | 'shipped'
+  | 'in_transit'
   | 'out_for_delivery'
   | 'delivered'
   | 'cancelled'
@@ -84,6 +85,10 @@ type RawOrderItem = {
 type RawOrder = {
   order_id?: string | number;
   orderId?: string | number;
+  order_number?: string;
+  orderNumber?: string;
+  order_events?: any[];
+  events?: any[];
   buyer_id?: string | number;
   buyerId?: string | number;
   buyer_name?: string;
@@ -190,6 +195,8 @@ type OrderItem = {
 
 type Order = {
   id: string;
+  orderNumber: string;
+  events: any[];
   invoiceId: string;
   trackingId: string;
   buyerId: string;
@@ -237,8 +244,8 @@ type Order = {
   items: OrderItem[];
 };
 
-const STATUS_OPTIONS: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
-const ORDER_FLOW: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'out_for_delivery', 'delivered'];
+const STATUS_OPTIONS: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled', 'returned', 'refunded'];
+const ORDER_FLOW: OrderStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'pickup_requested', 'shipped', 'in_transit', 'out_for_delivery', 'delivered'];
 
 const STATUS_META: Record<OrderStatus, { label: string; className: string; icon: React.ReactNode }> = {
   pending: { label: 'Pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200', icon: <FiClock className="h-4 w-4" /> },
@@ -247,6 +254,7 @@ const STATUS_META: Record<OrderStatus, { label: string; className: string; icon:
   packed: { label: 'Packed', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200', icon: <FiPackage className="h-4 w-4" /> },
   pickup_requested: { label: 'Pickup requested', className: 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200', icon: <FiTruck className="h-4 w-4" /> },
   shipped: { label: 'Shipped', className: 'bg-violet-50 text-violet-700 ring-1 ring-violet-200', icon: <FiTruck className="h-4 w-4" /> },
+  in_transit: { label: 'In transit', className: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200', icon: <FiTruck className="h-4 w-4" /> },
   out_for_delivery: { label: 'Out for delivery', className: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200', icon: <FiTruck className="h-4 w-4" /> },
   delivered: { label: 'Delivered', className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200', icon: <FiCheckCircle className="h-4 w-4" /> },
   cancelled: { label: 'Cancelled', className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200', icon: <FiXCircle className="h-4 w-4" /> },
@@ -379,6 +387,8 @@ function normalizeOrder(order: RawOrder): Order {
 
   return {
     id: asString(order.order_id ?? order.orderId, ''),
+    orderNumber: asString(order.order_number ?? order.orderNumber, asString(order.order_id ?? order.orderId, '')),
+    events: Array.isArray(order.order_events) ? order.order_events : Array.isArray(order.events) ? order.events : [],
     invoiceId: asString(order.invoice_id ?? order.invoiceId, `INV-${asString(order.order_id ?? order.orderId, '').slice(-8).toUpperCase()}`),
     trackingId: asString(order.tracking_id ?? order.trackingId ?? order.tracking_number ?? order.trackingNumber, '—'),
     buyerId: asString(order.buyer_id ?? order.buyerId),
@@ -481,6 +491,62 @@ function ItemRow({ item }: { item: OrderItem }): JSX.Element {
   );
 }
 
+function getSellerAllowedActions(currentStatus: OrderStatus): Array<{ targetStatus: OrderStatus; label: string; tone: 'blue' | 'violet' | 'emerald' | 'amber' | 'rose' | 'neutral' }> {
+  switch (currentStatus) {
+    case 'pending':
+      return [
+        { targetStatus: 'confirmed', label: 'Confirm Order', tone: 'emerald' },
+        { targetStatus: 'cancelled', label: 'Cancel Order', tone: 'rose' },
+      ];
+    case 'confirmed':
+      return [
+        { targetStatus: 'processing', label: 'Start Processing', tone: 'blue' },
+        { targetStatus: 'cancelled', label: 'Cancel Order', tone: 'rose' },
+      ];
+    case 'processing':
+      return [
+        { targetStatus: 'packed', label: 'Mark as Packed', tone: 'violet' },
+        { targetStatus: 'cancelled', label: 'Cancel Order', tone: 'rose' },
+      ];
+    case 'packed':
+      return [
+        { targetStatus: 'pickup_requested', label: 'Request Pickup', tone: 'blue' },
+        { targetStatus: 'shipped', label: 'Mark as Shipped', tone: 'emerald' },
+        { targetStatus: 'cancelled', label: 'Cancel Order', tone: 'rose' },
+      ];
+    case 'pickup_requested':
+      return [
+        { targetStatus: 'shipped', label: 'Mark as Shipped', tone: 'emerald' },
+        { targetStatus: 'cancelled', label: 'Cancel Order', tone: 'rose' },
+      ];
+    case 'shipped':
+      return [
+        { targetStatus: 'in_transit', label: 'Mark In Transit', tone: 'blue' },
+        { targetStatus: 'out_for_delivery', label: 'Out for Delivery', tone: 'blue' },
+        { targetStatus: 'delivered', label: 'Mark as Delivered', tone: 'emerald' },
+      ];
+    case 'in_transit':
+      return [
+        { targetStatus: 'out_for_delivery', label: 'Out for Delivery', tone: 'blue' },
+        { targetStatus: 'delivered', label: 'Mark as Delivered', tone: 'emerald' },
+      ];
+    case 'out_for_delivery':
+      return [
+        { targetStatus: 'delivered', label: 'Mark as Delivered', tone: 'emerald' },
+      ];
+    case 'delivered':
+      return [
+        { targetStatus: 'returned', label: 'Mark Return Requested', tone: 'amber' },
+      ];
+    case 'returned':
+      return [
+        { targetStatus: 'refunded', label: 'Issue Refund', tone: 'rose' },
+      ];
+    default:
+      return [];
+  }
+}
+
 export default function OrderDetailsPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -558,41 +624,68 @@ export default function OrderDetailsPage(): JSX.Element {
   const total = order?.totalAmount ?? subtotal + shipping + tax;
   const settlementAmount = order?.settlementAmount ?? Math.max(0, total - platformFee - codCharges);
   const expectedDeliveryLabel = order?.expectedDeliveryAt ? formatDateTime(order.expectedDeliveryAt) : '—';
-  const quickActions = order
-    ? [
-        { label: 'Print invoice', tone: 'blue' as const, onClick: () => toast.info('Invoice PDF pipeline is ready to connect.') },
-        { label: 'Print shipping label', tone: 'violet' as const, onClick: () => toast.info('Shipping label PDF pipeline is ready to connect.') },
-        { label: 'Download PDF', tone: 'neutral' as const, onClick: () => toast.info('Combined order document export is ready to connect.') },
-        { label: 'Mark packed', tone: 'emerald' as const, onClick: () => void handleStatusChange('packed') },
-        { label: 'Mark shipped', tone: 'emerald' as const, onClick: () => void handleStatusChange('shipped') },
-        { label: 'Cancel order', tone: 'rose' as const, onClick: () => void handleStatusChange('cancelled') },
-        { label: 'Refund order', tone: 'amber' as const, onClick: () => void handleStatusChange('refunded') },
-        {
-          label: 'Contact buyer',
-          tone: 'blue' as const,
-          onClick: () => {
-            if (order.buyerPhone && order.buyerPhone !== '—') {
-              window.open(`tel:${order.buyerPhone}`, '_self');
-              return;
-            }
+  const allowedStatusActions = useMemo(() => {
+    if (!order) return [];
+    return getSellerAllowedActions(order.status).map((action) => ({
+      label: action.label,
+      tone: action.tone,
+      onClick: () => void handleStatusChange(action.targetStatus),
+    }));
+  }, [handleStatusChange, order]);
 
-            toast.info('Buyer contact information is not available in this order payload.');
-          },
+  const quickActions = useMemo(() => {
+    if (!order) return [];
+    return [
+      ...allowedStatusActions,
+      { label: 'Print invoice', tone: 'neutral' as const, onClick: () => toast.info('Invoice PDF pipeline is ready to connect.') },
+      { label: 'Print shipping label', tone: 'neutral' as const, onClick: () => toast.info('Shipping label PDF pipeline is ready to connect.') },
+      {
+        label: 'Contact buyer',
+        tone: 'blue' as const,
+        onClick: () => {
+          if (order.buyerPhone && order.buyerPhone !== '—') {
+            window.open(`tel:${order.buyerPhone}`, '_self');
+            return;
+          }
+
+          toast.info('Buyer contact information is not available in this order payload.');
         },
-      ]
-    : [];
-  const orderActivity = order
-    ? [
-        { label: 'Order placed', value: order.orderPlacedAt ? formatDateTime(order.orderPlacedAt) : formatDateTime(order.createdAt), tone: 'blue' as const },
-        { label: 'Seller confirmed', value: order.sellerConfirmedAt ? formatDateTime(order.sellerConfirmedAt) : '—', tone: 'emerald' as const },
-        { label: 'Packed', value: order.packedAt ? formatDateTime(order.packedAt) : '—', tone: 'violet' as const },
-        { label: 'Pickup requested', value: order.pickupRequestedAt ? formatDateTime(order.pickupRequestedAt) : '—', tone: 'blue' as const },
-        { label: 'Shipped', value: order.shippedAt ? formatDateTime(order.shippedAt) : '—', tone: 'blue' as const },
-        { label: 'Delivered', value: order.deliveredAt ? formatDateTime(order.deliveredAt) : '—', tone: 'emerald' as const },
-        { label: 'Return requested', value: order.returnRequestedAt ? formatDateTime(order.returnRequestedAt) : '—', tone: 'amber' as const },
-        { label: 'Refund processed', value: order.refundProcessedAt ? formatDateTime(order.refundProcessedAt) : '—', tone: 'rose' as const },
-      ]
-    : [];
+      },
+    ];
+  }, [allowedStatusActions, order]);
+
+  const orderActivity = useMemo(() => {
+    if (!order) return [];
+    if (Array.isArray(order.events) && order.events.length > 0) {
+      return [...order.events]
+        .sort((a, b) => new Date(a.created_at || a.timestamp || 0).getTime() - new Date(b.created_at || b.timestamp || 0).getTime())
+        .map((evt: any) => {
+          const st = evt.status || evt.newStatus || evt.new_status;
+          const tone =
+            st === 'delivered' ? ('emerald' as const) :
+            st === 'cancelled' ? ('rose' as const) :
+            st === 'packed' ? ('violet' as const) : ('blue' as const);
+          const actor = evt.actor_type || evt.actorType || 'system';
+          return {
+            label: evt.message || `Status updated to ${st || 'active'}`,
+            value: `${formatDateTime(evt.created_at || evt.timestamp || evt.createdAt)} • by ${actor}`,
+            tone,
+          };
+        });
+    }
+
+    return [
+      { label: 'Order placed', value: order.orderPlacedAt ? formatDateTime(order.orderPlacedAt) : formatDateTime(order.createdAt), tone: 'blue' as const },
+      ...(order.sellerConfirmedAt ? [{ label: 'Seller confirmed', value: formatDateTime(order.sellerConfirmedAt), tone: 'emerald' as const }] : []),
+      ...(order.packedAt ? [{ label: 'Packed', value: formatDateTime(order.packedAt), tone: 'violet' as const }] : []),
+      ...(order.pickupRequestedAt ? [{ label: 'Pickup requested', value: formatDateTime(order.pickupRequestedAt), tone: 'blue' as const }] : []),
+      ...(order.shippedAt ? [{ label: 'Shipped', value: formatDateTime(order.shippedAt), tone: 'blue' as const }] : []),
+      ...(order.deliveredAt ? [{ label: 'Delivered', value: formatDateTime(order.deliveredAt), tone: 'emerald' as const }] : []),
+      ...(order.returnRequestedAt ? [{ label: 'Return requested', value: formatDateTime(order.returnRequestedAt), tone: 'amber' as const }] : []),
+      ...(order.refundProcessedAt ? [{ label: 'Refund processed', value: formatDateTime(order.refundProcessedAt), tone: 'rose' as const }] : []),
+    ];
+  }, [order]);
+
   const documentActions = order
     ? [
         { label: 'Invoice', description: `Invoice ${order.invoiceId}`, tone: 'blue' as const, onClick: () => toast.info('Invoice generation is scaffolded for the backend PDF service.') },
@@ -605,7 +698,7 @@ export default function OrderDetailsPage(): JSX.Element {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
       <Helmet>
-        <title>{order ? `Order Details #${order.id.slice(-8).toUpperCase()}` : 'Order Details'} | OpenedTrade Seller Operations</title>
+        <title>{order ? `Order Details #${order.orderNumber || order.id.slice(-8).toUpperCase()}` : 'Order Details'} | OpenedTrade Seller Operations</title>
         <meta name="description" content="View comprehensive order details including customer details, logistics parameters, shipping address, invoice documents, return workflow, and settlement summary." />
       </Helmet>
       <div className="relative overflow-hidden rounded-3xl border border-blue-200/50 bg-gradient-to-br from-white via-blue-50 to-blue-600 px-6 py-8 shadow-[0_24px_80px_rgba(59,130,246,0.15)] sm:px-8">
@@ -624,10 +717,15 @@ export default function OrderDetailsPage(): JSX.Element {
               >
                 <FiArrowLeft className="h-4 w-4" />
               </button>
-              <div>
+              <div className="flex flex-col">
                 <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                  {order ? `Order #${order.id.slice(-8).toUpperCase()}` : 'Order Details'}
+                  {order ? (order.orderNumber || `Order #${order.id.slice(-8).toUpperCase()}`) : 'Order Details'}
                 </h1>
+                {order && (
+                  <p className="mt-1 font-mono text-xs text-slate-500">
+                    ID: {order.id} {order.orderNumber && order.orderNumber !== order.id ? `• Reference: ${order.orderNumber}` : ''}
+                  </p>
+                )}
                 <p className="mt-1 text-sm leading-6 text-slate-700 sm:text-base">Track fulfillment, payment, and customer context in a seller-first order workspace.</p>
               </div>
             </div>
@@ -683,20 +781,15 @@ export default function OrderDetailsPage(): JSX.Element {
               <select
                 className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 value={order.status}
-                disabled={order.status === 'delivered' || order.status === 'cancelled' || order.status === 'returned' || order.status === 'refunded' || statusSaving}
+                disabled={getSellerAllowedActions(order.status).length === 0 || statusSaving}
                 onChange={(event) => void handleStatusChange(event.target.value as OrderStatus)}
               >
-                <option value="pending">Pending</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="processing">Processing</option>
-                <option value="packed">Packed</option>
-                <option value="pickup_requested">Pickup Requested</option>
-                <option value="shipped">Shipped</option>
-                <option value="out_for_delivery">Out for Delivery</option>
-                <option value="delivered">Delivered</option>
-                <option value="cancelled">Cancelled</option>
-                <option value="returned">Returned</option>
-                <option value="refunded">Refunded</option>
+                <option value={order.status}>{STATUS_META[order.status]?.label ?? order.status} (Current)</option>
+                {getSellerAllowedActions(order.status).map((action) => (
+                  <option key={action.targetStatus} value={action.targetStatus}>
+                    → {action.label}
+                  </option>
+                ))}
               </select>
             </div>
           )}

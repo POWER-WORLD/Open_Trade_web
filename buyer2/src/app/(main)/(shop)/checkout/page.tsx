@@ -324,7 +324,10 @@ function CheckoutPageContent() {
         throw new Error("Unable to determine the seller for this order. Please re-open checkout from the product page.");
       }
 
+      const idempotencyKey = `idemp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
       const orderPayload: Record<string, unknown> = {
+        idempotency_key: idempotencyKey,
         address_id: selectedAddressId,
         seller_id: resolvedSellerId,
         order_payment_method: paymentMethod,
@@ -351,8 +354,9 @@ function CheckoutPageContent() {
         orderPayload.cart_item_ids = cartItems.map((item) => item.ref_id || item.item_id);
       }
 
-      await buyerApi.createOrder(orderPayload);
-      router.push("/orders?placed=1");
+      const orderRes = await buyerApi.createOrder(orderPayload);
+      const createdOrderId = (orderRes as any)?.data?.order?.order_id || (orderRes as any)?.data?.order?.order_number;
+      router.push(`/orders?placed=1${createdOrderId ? `&order_id=${encodeURIComponent(createdOrderId)}` : ""}`);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Order placement failed. Please try again.";
       setError(message);

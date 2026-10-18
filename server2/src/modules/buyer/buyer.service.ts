@@ -25,6 +25,8 @@ import {
   ConversationModel,
   NotificationModel,
 } from '../messages/messages.model';
+import { generateOrderNumber, getPublicOrderNumber, generateEventId } from '../orders/orderUtils';
+import { validateStatusTransition, getDefaultEventMessage } from '../orders/orderStateMachine';
 import type {
   AddAddressInput,
   AddCartItemInput,
@@ -269,17 +271,37 @@ async function notifySellerOrderCreated(orderData: {
         'x-internal-service-key': internalKey,
       },
       body: JSON.stringify({
+        orderId: orderData.order_id,
         order_id: orderData.order_id,
+        sellerId: orderData.seller_id,
         seller_id: orderData.seller_id,
+        shopId: orderData.shop_id,
         shop_id: orderData.shop_id,
+        totalAmount: orderData.order_total_amount,
         order_total_amount: orderData.order_total_amount,
+        items: orderData.items.map((i) => ({
+          product_id: i.product_id,
+          productId: i.product_id,
+          order_item_quantity: i.order_item_quantity,
+          quantity: i.order_item_quantity,
+          order_item_price: i.order_item_price,
+          price: i.order_item_price,
+          order_item_name: i.order_item_name,
+          name: i.order_item_name,
+        })),
         order_items: orderData.items.map((i) => ({
           product_id: i.product_id,
+          productId: i.product_id,
           order_item_quantity: i.order_item_quantity,
+          quantity: i.order_item_quantity,
           order_item_price: i.order_item_price,
+          price: i.order_item_price,
           order_item_name: i.order_item_name,
+          name: i.order_item_name,
         })),
+        address: orderData.order_shipping_address,
         order_shipping_address: orderData.order_shipping_address,
+        paymentMethod: orderData.order_payment_method,
         order_payment_method: orderData.order_payment_method,
       }),
       signal: AbortSignal.timeout(2000),
@@ -1705,20 +1727,35 @@ export const buyerService = {
   },
 
   async getOrders(buyer_id: string) {
-    const orders = await prisma.order.findMany({
+    const orders: any[] = await prisma.order.findMany({
       where: { buyer_id },
-      include: { order_items: true },
+      include: {
+        order_items: true,
+        order_events: { orderBy: { created_at: 'asc' } },
+      } as any,
       orderBy: { order_created_at: 'desc' },
     });
     return {
-      items: orders.map((order) => ({
+      items: orders.map((order: any) => ({
         ...order,
+        order_number: getPublicOrderNumber(order.order_number, order.order_id),
         order_total_amount: Number(order.order_total_amount),
-        order_items: order.order_items.map((item) => ({
+        order_items: (order.order_items || []).map((item: any) => ({
           ...item,
           order_item_price: Number(item.order_item_price),
           order_item_total_amount: Number(item.order_item_total_amount),
           order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+        })),
+        order_events: (order.order_events || []).map((e: any) => ({
+          event_id: e.event_id,
+          order_id: e.order_id,
+          previous_status: e.previous_status,
+          status: e.new_status,
+          new_status: e.new_status,
+          actor_type: e.actor_type,
+          changed_by: e.changed_by,
+          message: e.message,
+          created_at: e.created_at,
         })),
       })),
       total_items: orders.length,
@@ -1726,9 +1763,15 @@ export const buyerService = {
   },
 
   async getOrderById(buyer_id: string, order_id: string) {
-    const order = await prisma.order.findFirst({
-      where: { order_id, buyer_id },
-      include: { order_items: true },
+    const order: any = await prisma.order.findFirst({
+      where: {
+        buyer_id,
+        OR: [{ order_id }, { order_number: order_id }],
+      } as any,
+      include: {
+        order_items: true,
+        order_events: { orderBy: { created_at: 'asc' } },
+      } as any,
     });
 
     if (!order) {
@@ -1737,19 +1780,148 @@ export const buyerService = {
 
     return {
       ...order,
+      order_number: getPublicOrderNumber(order.order_number, order.order_id),
       order_total_amount: Number(order.order_total_amount),
-      order_items: order.order_items.map((item) => ({
+      order_items: (order.order_items || []).map((item: any) => ({
         ...item,
         order_item_price: Number(item.order_item_price),
         order_item_total_amount: Number(item.order_item_total_amount),
         order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
       })),
+      order_events: (order.order_events || []).map((e: any) => ({
+        event_id: e.event_id,
+        order_id: e.order_id,
+        previous_status: e.previous_status,
+        status: e.new_status,
+        new_status: e.new_status,
+        actor_type: e.actor_type,
+        changed_by: e.changed_by,
+        message: e.message,
+        created_at: e.created_at,
+      })),
+    };
+  },
+
+  async getOrderTracking(buyer_id: string, order_id: string) {
+    const order: any = await prisma.order.findFirst({
+      where: {
+        buyer_id,
+        OR: [{ order_id }, { order_number: order_id }],
+      } as any,
+      include: {
+        order_items: true,
+        order_events: { orderBy: { created_at: 'asc' } },
+      } as any,
+    });
+
+    if (!order) {
+      throw new AppError(404, 'Order not found.');
+    }
+
+    const publicOrderNumber = getPublicOrderNumber(order.order_number, order.order_id);
+    const events = (order.order_events || []).map((e: any) => ({
+      event_id: e.event_id,
+      order_id: e.order_id,
+      previous_status: e.previous_status,
+      status: e.new_status,
+      new_status: e.new_status,
+      actor_type: e.actor_type,
+      changed_by: e.changed_by,
+      message: e.message,
+      timestamp: e.created_at,
+      created_at: e.created_at,
+    }));
+
+    // Standard progression steps for timeline
+    const timelineStepDefs = [
+      { key: 'pending', label: 'Order Placed', description: 'Order received and waiting for seller review' },
+      { key: 'confirmed', label: 'Order Confirmed', description: 'Seller confirmed order and accepted fulfillment' },
+      { key: 'processing', label: 'Processing', description: 'Items being picked and prepared in warehouse' },
+      { key: 'packed', label: 'Packed', description: 'Package boxed, weighed, and shipping label attached' },
+      { key: 'pickup_requested', label: 'Ready for Pickup', description: 'Courier partner scheduled for consignment pickup' },
+      { key: 'shipped', label: 'Shipped', description: 'Package dispatched from merchant fulfillment center' },
+      { key: 'in_transit', label: 'In Transit', description: 'Consignment moving through logistics network hubs' },
+      { key: 'out_for_delivery', label: 'Out for Delivery', description: 'Courier executive assigned and delivering package today' },
+      { key: 'delivered', label: 'Delivered', description: 'Package delivered to recipient' },
+    ];
+
+    const currentStatus = order.order_status.toLowerCase();
+    const isCancelled = currentStatus === 'cancelled';
+    const isReturned = currentStatus === 'returned';
+    const isRefunded = currentStatus === 'refunded';
+
+    // Map of event timestamps by status
+    const eventTimeMap: Record<string, Date> = {};
+    const eventMessageMap: Record<string, string> = {};
+    for (const evt of events) {
+      if (!eventTimeMap[evt.new_status]) {
+        eventTimeMap[evt.new_status] = evt.created_at;
+      }
+      if (evt.message) {
+        eventMessageMap[evt.new_status] = evt.message;
+      }
+    }
+
+    const currentStepIndex = timelineStepDefs.findIndex((step) => step.key === currentStatus);
+
+    const milestones = timelineStepDefs.map((step, idx) => {
+      const stepHasEvent = Boolean(eventTimeMap[step.key]);
+      let isCompleted = false;
+      let isCurrent = false;
+
+      if (!isCancelled && !isReturned && !isRefunded) {
+        if (currentStepIndex >= 0) {
+          isCompleted = idx <= currentStepIndex;
+          isCurrent = idx === currentStepIndex;
+        } else {
+          isCompleted = stepHasEvent;
+        }
+      } else {
+        isCompleted = stepHasEvent;
+      }
+
+      return {
+        key: step.key,
+        label: step.label,
+        description: eventMessageMap[step.key] || step.description,
+        is_completed: isCompleted,
+        is_current: isCurrent,
+        timestamp: eventTimeMap[step.key] || null,
+      };
+    });
+
+    return {
+      order_id: order.order_id,
+      order_number: publicOrderNumber,
+      order_status: order.order_status,
+      order_shipping_status: order.order_shipping_status,
+      order_payment_status: order.order_payment_status,
+      order_payment_method: order.order_payment_method,
+      order_total_amount: Number(order.order_total_amount),
+      items_count: ((order as any).order_items || []).length,
+      order_items: ((order as any).order_items || []).map((item: any) => ({
+        ...item,
+        order_item_price: Number(item.order_item_price),
+        order_item_total_amount: Number(item.order_item_total_amount),
+        order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+      })),
+      order_shipping_address: order.order_shipping_address,
+      created_at: order.order_created_at,
+      updated_at: order.order_updated_at,
+      is_cancelled: isCancelled,
+      is_returned: isReturned,
+      is_refunded: isRefunded,
+      milestones,
+      events,
     };
   },
 
   async cancelOrder(buyer_id: string, order_id: string) {
-    const order = await prisma.order.findFirst({
-      where: { order_id, buyer_id },
+    const order: any = await prisma.order.findFirst({
+      where: {
+        buyer_id,
+        OR: [{ order_id }, { order_number: order_id }],
+      } as any,
       include: { order_items: true },
     });
 
@@ -1757,26 +1929,42 @@ export const buyerService = {
       throw new AppError(404, 'Order not found.');
     }
 
-    const cancellableStatuses = ['pending', 'confirmed'];
-    if (!cancellableStatuses.includes(order.order_status.toLowerCase())) {
-      throw new AppError(400, `Order cannot be cancelled. Current status: ${order.order_status}.`);
+    const validation = validateStatusTransition(order.order_status, 'cancelled', 'buyer');
+    if (!validation.valid) {
+      throw new AppError(400, validation.errorMessage || `Order cannot be cancelled in status ${order.order_status}.`);
     }
 
-    const updated = await prisma.order.update({
-      where: { order_id },
-      data: {
-        order_status: 'cancelled',
-        order_shipping_status: 'cancelled',
-        order_payment_status: order.order_payment_status === 'paid' ? 'refunded' : order.order_payment_status,
-        order_updated_at: new Date(),
-      },
-      include: { order_items: true },
+    const updated: any = await prisma.$transaction(async (tx) => {
+      const updatedOrder = await tx.order.update({
+        where: { order_id: order.order_id },
+        data: {
+          order_status: 'cancelled',
+          order_shipping_status: 'cancelled',
+          order_payment_status: order.order_payment_status === 'paid' ? 'refunded' : order.order_payment_status,
+          order_updated_at: new Date(),
+        },
+        include: { order_items: true, order_events: { orderBy: { created_at: 'asc' } } } as any,
+      });
+
+      await (tx as any).orderEvent.create({
+        data: {
+          event_id: generateEventId(),
+          order_id: order.order_id,
+          previous_status: order.order_status,
+          new_status: 'cancelled',
+          actor_type: 'buyer',
+          changed_by: buyer_id,
+          message: 'Order cancelled by customer.',
+        },
+      });
+
+      return updatedOrder;
     });
 
     void notifySellerOrderCancelled({
       order_id: updated.order_id,
       seller_id: updated.seller_id,
-      items: updated.order_items.map((i) => ({
+      items: ((updated as any).order_items || []).map((i: any) => ({
         product_id: i.product_id,
         order_item_quantity: i.order_item_quantity,
       })),
@@ -1784,8 +1972,9 @@ export const buyerService = {
 
     return {
       ...updated,
+      order_number: getPublicOrderNumber(updated.order_number, updated.order_id),
       order_total_amount: Number(updated.order_total_amount),
-      order_items: updated.order_items.map((item) => ({
+      order_items: ((updated as any).order_items || []).map((item: any) => ({
         ...item,
         order_item_price: Number(item.order_item_price),
         order_item_total_amount: Number(item.order_item_total_amount),
@@ -1794,7 +1983,44 @@ export const buyerService = {
   },
 
   async createOrder(buyer_id: string, payload: CreateOrderInput) {
-    const buyer = await ensureActiveBuyer(buyer_id);
+    await ensureActiveBuyer(buyer_id);
+
+    // Idempotency protection check
+    if (payload.idempotency_key) {
+      const existingOrder: any = await prisma.order.findFirst({
+        where: { buyer_id, idempotency_key: payload.idempotency_key } as any,
+        include: {
+          order_items: true,
+          order_events: { orderBy: { created_at: 'asc' } },
+        } as any,
+      });
+
+      if (existingOrder) {
+        logger.info(`[Idempotency] Returning existing order #${existingOrder.order_id} for key ${payload.idempotency_key}`);
+        return {
+          ...existingOrder,
+          order_number: getPublicOrderNumber(existingOrder.order_number, existingOrder.order_id),
+          order_total_amount: Number(existingOrder.order_total_amount),
+          order_items: (existingOrder.order_items || []).map((item: any) => ({
+            ...item,
+            order_item_price: Number(item.order_item_price),
+            order_item_total_amount: Number(item.order_item_total_amount),
+            order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+          })),
+          order_events: (existingOrder.order_events || []).map((e: any) => ({
+            event_id: e.event_id,
+            order_id: e.order_id,
+            previous_status: e.previous_status,
+            status: e.new_status,
+            new_status: e.new_status,
+            actor_type: e.actor_type,
+            changed_by: e.changed_by,
+            message: e.message,
+            created_at: e.created_at,
+          })),
+        };
+      }
+    }
 
     const address = await prisma.buyerAddress.findFirst({
       where: { address_id: parseAddressId(payload.address_id), buyer_id },
@@ -1806,6 +2032,7 @@ export const buyerService = {
 
     const paymentMethod = payload.order_payment_method ?? 'card';
     let resolvedShopId: string | null = payload.shop_id || null;
+    const generatedOrderNum = generateOrderNumber();
 
     // --- Direct Buy-Now flow (no cart) ---
     if (payload.buy_now_item) {
@@ -1839,33 +2066,52 @@ export const buyerService = {
         throw new AppError(400, deductRes.message || `Unable to reserve stock for "${product.product_name}". Item may be out of stock.`);
       }
 
-      const order = await prisma.order.create({
-        data: {
-          buyer_id,
-          seller_id,
-          shop_id: resolvedShopId,
-          order_total_amount: lineTotal,
-          order_payment_method: paymentMethod,
-          order_payment_status: paymentMethod === 'cod' ? 'pending' : 'paid',
-          order_status: 'pending',
-          order_shipping_status: 'pending',
-          order_shipping_address: JSON.parse(JSON.stringify(toAddress(address))),
-          order_items: {
-            create: [
-              {
-                product_id: item.item_id,
-                order_item_quantity: item.order_item_quantity,
-                order_item_price: authoritativeUnitPrice,
-                order_item_total_amount: lineTotal,
-                order_item_name: product.product_name || item.order_item_name || null,
-                order_item_thumbnail: product.product_images?.[0] || item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
-                item_type: item.item_type || 'product',
-                order_item_currency: item.order_item_currency || 'INR',
-              },
-            ],
-          },
-        },
-        include: { order_items: true },
+      const order: any = await prisma.$transaction(async (tx) => {
+        return tx.order.create({
+          data: {
+            order_number: generatedOrderNum,
+            idempotency_key: payload.idempotency_key || null,
+            buyer_id,
+            seller_id,
+            shop_id: resolvedShopId,
+            order_total_amount: lineTotal,
+            order_payment_method: paymentMethod,
+            order_payment_status: paymentMethod === 'cod' ? 'pending' : 'paid',
+            order_status: 'pending',
+            order_shipping_status: 'pending',
+            order_shipping_address: JSON.parse(JSON.stringify(toAddress(address))),
+            order_items: {
+              create: [
+                {
+                  product_id: item.item_id,
+                  order_item_quantity: item.order_item_quantity,
+                  order_item_price: authoritativeUnitPrice,
+                  order_item_total_amount: lineTotal,
+                  order_item_name: product.product_name || item.order_item_name || null,
+                  order_item_thumbnail: product.product_images?.[0] || item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+                  item_type: item.item_type || 'product',
+                  order_item_currency: item.order_item_currency || 'INR',
+                },
+              ],
+            },
+            order_events: {
+              create: [
+                {
+                  event_id: generateEventId(),
+                  previous_status: null,
+                  new_status: 'pending',
+                  actor_type: 'buyer',
+                  changed_by: buyer_id,
+                  message: 'Order placed by customer via direct buy.',
+                },
+              ],
+            },
+          } as any,
+          include: {
+            order_items: true,
+            order_events: { orderBy: { created_at: 'asc' } },
+          } as any,
+        });
       });
 
       void notifySellerOrderCreated({
@@ -1887,11 +2133,23 @@ export const buyerService = {
 
       return {
         ...order,
+        order_number: getPublicOrderNumber(order.order_number, order.order_id),
         order_total_amount: Number(order.order_total_amount),
-        order_items: order.order_items.map((order_item) => ({
+        order_items: (order.order_items || []).map((order_item: any) => ({
           ...order_item,
           order_item_price: Number(order_item.order_item_price),
           order_item_total_amount: Number(order_item.order_item_total_amount),
+        })),
+        order_events: (order.order_events || []).map((e: any) => ({
+          event_id: e.event_id,
+          order_id: e.order_id,
+          previous_status: e.previous_status,
+          status: e.new_status,
+          new_status: e.new_status,
+          actor_type: e.actor_type,
+          changed_by: e.changed_by,
+          message: e.message,
+          created_at: e.created_at,
         })),
       };
     }
@@ -1906,10 +2164,16 @@ export const buyerService = {
       throw new AppError(400, 'Your cart is currently empty.');
     }
 
-    const productCartItems = rawCartItems.filter((i) => !i.item_type || i.item_type === 'product');
+    let productCartItems = rawCartItems.filter((i) => !i.item_type || i.item_type === 'product');
+
+    // Filter to selected cart item IDs if specified
+    if (payload.cart_item_ids && payload.cart_item_ids.length > 0) {
+      const selectedIds = new Set(payload.cart_item_ids.map(String));
+      productCartItems = productCartItems.filter((i) => selectedIds.has(String(i.id)));
+    }
 
     if (productCartItems.length === 0) {
-      throw new AppError(400, 'No products in cart to order. Services must be booked separately.');
+      throw new AppError(400, 'No products in cart selected to order. Services must be booked separately.');
     }
 
     const validatedItems = await Promise.all(
@@ -1974,9 +2238,11 @@ export const buyerService = {
       throw new AppError(400, deductRes.message || 'Failed to reserve inventory for one or more items. Please review your cart.');
     }
 
-    const order = await prisma.$transaction(async (tx) => {
+    const order: any = await prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
+          order_number: generatedOrderNum,
+          idempotency_key: payload.idempotency_key || null,
           buyer_id,
           seller_id,
           shop_id: resolvedShopId,
@@ -1998,8 +2264,23 @@ export const buyerService = {
               order_item_currency: item.order_item_currency,
             })),
           },
-        },
-        include: { order_items: true },
+          order_events: {
+            create: [
+              {
+                event_id: generateEventId(),
+                previous_status: null,
+                new_status: 'pending',
+                actor_type: 'buyer',
+                changed_by: buyer_id,
+                message: 'Order placed by customer from shopping cart.',
+              },
+            ],
+          },
+        } as any,
+        include: {
+          order_items: true,
+          order_events: { orderBy: { created_at: 'asc' } },
+        } as any,
       });
 
       await tx.buyerCart.deleteMany({
@@ -2014,7 +2295,7 @@ export const buyerService = {
       seller_id,
       shop_id: resolvedShopId,
       order_total_amount: totalAmount,
-      items: order.order_items.map((i) => ({
+      items: (order.order_items || []).map((i: any) => ({
         product_id: i.product_id,
         order_item_quantity: i.order_item_quantity,
         order_item_price: Number(i.order_item_price),
@@ -2026,11 +2307,23 @@ export const buyerService = {
 
     return {
       ...order,
+      order_number: getPublicOrderNumber(order.order_number, order.order_id),
       order_total_amount: Number(order.order_total_amount),
-      order_items: order.order_items.map((item) => ({
+      order_items: (order.order_items || []).map((item: any) => ({
         ...item,
         order_item_price: Number(item.order_item_price),
         order_item_total_amount: Number(item.order_item_total_amount),
+      })),
+      order_events: (order.order_events || []).map((e: any) => ({
+        event_id: e.event_id,
+        order_id: e.order_id,
+        previous_status: e.previous_status,
+        status: e.new_status,
+        new_status: e.new_status,
+        actor_type: e.actor_type,
+        changed_by: e.changed_by,
+        message: e.message,
+        created_at: e.created_at,
       })),
     };
   },

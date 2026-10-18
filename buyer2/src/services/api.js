@@ -399,6 +399,11 @@ export const buyerApi = {
       requiresAuth: true,
     }),
 
+  getOrderTracking: (order_id) =>
+    apiRequest(`/buyer/orders/${encodeURIComponent(order_id)}/tracking`, {
+      requiresAuth: true,
+    }),
+
   createOrder: (input) =>
     apiRequest('/buyer/orders', {
       method: 'POST',

@@ -12,6 +12,7 @@ import {
   getBuyerCartController,
   getBuyerOrdersController,
   getOrderByIdController,
+  getOrderTrackingController,
   cancelOrderController,
   getBuyerProfileController,
   getBuyerWishlistController,
@@ -67,6 +68,7 @@ buyerRouter.patch('/addresses/:address_id/default', setDefaultBuyerAddressContro
 buyerRouter.get('/orders', getBuyerOrdersController);
 buyerRouter.post('/orders', createBuyerOrderController);
 buyerRouter.get('/orders/:order_id', getOrderByIdController);
+buyerRouter.get('/orders/:order_id/tracking', getOrderTrackingController);
 buyerRouter.patch('/orders/:order_id/cancel', cancelOrderController);
 
 buyerRouter.get('/bookings', getBuyerBookingsController);

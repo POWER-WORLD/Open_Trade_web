@@ -146,11 +146,74 @@ async function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export async function ensureOrderSchemaInitialized(): Promise<void> {
+  try {
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_number VARCHAR(32);
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(100);
+      CREATE INDEX IF NOT EXISTS idx_orders_order_number ON orders (order_number);
+
+      CREATE TABLE IF NOT EXISTS order_events (
+        event_id VARCHAR(36) PRIMARY KEY,
+        order_id VARCHAR(36) NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+        previous_status VARCHAR(50),
+        new_status VARCHAR(50) NOT NULL,
+        changed_by VARCHAR(50),
+        actor_type VARCHAR(30) NOT NULL DEFAULT 'system',
+        message VARCHAR(500),
+        metadata JSONB,
+        created_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_order_events_order_id ON order_events (order_id);
+      CREATE INDEX IF NOT EXISTS idx_order_events_created_at ON order_events (created_at);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_order_number ON orders (order_number) WHERE order_number IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_idempotency_key ON orders (idempotency_key) WHERE idempotency_key IS NOT NULL;
+    `);
+
+    const unnumbered: Array<{ order_id: string; order_status: string; order_created_at: Date }> =
+      await prisma.$queryRawUnsafe(`
+        SELECT order_id, order_status, order_created_at 
+        FROM orders 
+        WHERE order_number IS NULL
+      `);
+
+    for (const ord of unnumbered) {
+      const year = new Date(ord.order_created_at || Date.now()).getFullYear();
+      const hex = String(ord.order_id).replace(/-/g, '').slice(0, 8).toUpperCase();
+      const num = `OT-${year}-${hex}`;
+      await prisma.$executeRawUnsafe(`UPDATE orders SET order_number = $1 WHERE order_id = $2`, num, ord.order_id);
+
+      const events: any[] = await prisma.$queryRawUnsafe(
+        `SELECT event_id FROM order_events WHERE order_id = $1 LIMIT 1`,
+        ord.order_id
+      );
+
+      if (events.length === 0) {
+        const eventId = `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const status = ord.order_status || 'pending';
+        await prisma.$executeRawUnsafe(
+          `INSERT INTO order_events (event_id, order_id, previous_status, new_status, changed_by, actor_type, message, created_at)
+           VALUES ($1, $2, NULL, $3, 'system', 'system', $4, $5)`,
+          eventId,
+          ord.order_id,
+          status,
+          `Order registered with status: ${status}`,
+          ord.order_created_at || new Date()
+        );
+      }
+    }
+  } catch (err: any) {
+    logger.warn({ err: err?.message || err }, '[PostgreSQL] Order schema ensure warning (non-fatal)');
+  }
+}
+
 export async function connectPostgresWithRetry(maxRetries = 3, initialDelayMs = 1500): Promise<boolean> {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       await prisma.$connect();
       postgresConnectedState = true;
+      void ensureOrderSchemaInitialized();
       return true;
     } catch (error) {
       postgresConnectedState = false;

@@ -58,7 +58,21 @@ export const orderService = {
     return apiRequest(`/api/seller/orders/${orderId}`, { method: "GET", token });
   },
 
-  updateOrderStatus: async ({ token, orderId, status }) => {
-    return apiRequest(`/api/seller/orders/${orderId}/status`, { method: "PATCH", token, body: { status } });
+  updateOrderStatus: async ({
+    token,
+    orderId,
+    status,
+    message
+  }: {
+    token?: string;
+    orderId: string;
+    status: string;
+    message?: string;
+  }) => {
+    return apiRequest(`/api/seller/orders/${orderId}/status`, {
+      method: "PATCH",
+      token,
+      body: { status, message }
+    });
   },
 };

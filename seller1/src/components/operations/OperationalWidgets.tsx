@@ -140,6 +140,7 @@ export function OrderTimeline({ status, className }: { status: string; className
         { id: 'packed', label: 'Packed', helperText: 'Ready for dispatch' },
         { id: 'pickup_requested', label: 'Pickup requested', helperText: 'Courier assignment' },
         { id: 'shipped', label: 'Shipped', helperText: 'In courier network' },
+        { id: 'in_transit', label: 'In transit', helperText: 'Moving to local hub' },
         { id: 'out_for_delivery', label: 'Out for delivery', helperText: 'Last mile delivery' },
         { id: 'delivered', label: 'Delivered', helperText: 'Completed order' },
       ]}

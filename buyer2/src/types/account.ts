@@ -137,8 +137,22 @@ export type BuyerOrderItem = {
   item_type: string;
 };
 
+export type BuyerOrderEvent = {
+  event_id: string;
+  order_id: string;
+  previous_status?: string | null;
+  status: string;
+  new_status?: string;
+  actor_type: string;
+  changed_by?: string | null;
+  message?: string | null;
+  timestamp?: string;
+  created_at: string;
+};
+
 export type BuyerOrder = {
   order_id: string;
+  order_number?: string;
   buyer_id: string;
   seller_id: string;
   shop_id?: string | null;
@@ -152,6 +166,7 @@ export type BuyerOrder = {
   order_created_at: string;
   order_updated_at: string;
   order_items: BuyerOrderItem[];
+  order_events?: BuyerOrderEvent[];
 };
 
 export type BuyerBooking = {
