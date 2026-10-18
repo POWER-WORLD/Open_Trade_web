@@ -90,14 +90,17 @@ function CartItemRow({
             <button type="button" disabled={isBusy || item.order_item_quantity <= 1} onClick={() => onUpdateQuantity(Math.max(1, item.order_item_quantity - 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
               <i className="fa-solid fa-minus text-[9px]" />
             </button>
-            <span className="min-w-[20px] text-center text-xs font-bold text-slate-900">{item.order_item_quantity}</span>
+            <span className="min-w-[20px] text-center text-xs font-bold text-slate-900 flex items-center justify-center">
+              {isBusy ? <CircularSpinner sizeClass="h-3 w-3" colorClass="border-slate-800" /> : item.order_item_quantity}
+            </span>
             <button type="button" disabled={isBusy} onClick={() => onUpdateQuantity(Math.min(99, item.order_item_quantity + 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
               <i className="fa-solid fa-plus text-[9px]" />
             </button>
           </div>
         )}
-        <button type="button" disabled={isBusy} onClick={onRemove} className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50">
-          Remove
+        <button type="button" disabled={isBusy} onClick={onRemove} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50">
+          {isBusy && <CircularSpinner sizeClass="h-2.5 w-2.5" colorClass="border-rose-600" />}
+          <span>Remove</span>
         </button>
       </div>
     </div>
@@ -310,9 +313,10 @@ export default function CartPage() {
                           setIsSaving(false);
                         }
                       }}
-                      className="rounded-lg bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition"
                     >
-                      Remove Unavailable
+                      {isSaving && <CircularSpinner sizeClass="h-3 w-3" colorClass="border-white" />}
+                      <span>{isSaving ? "Removing..." : "Remove Unavailable"}</span>
                     </button>
                   </div>
                 )}

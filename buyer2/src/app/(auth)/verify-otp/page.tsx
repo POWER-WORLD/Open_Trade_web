@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, type FormEvent, useEffect, useState } from "react";
 
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { authApi } from "@/services/api";
 import { OtpInput } from "@/components/auth/OtpInput";
 import { CountdownTimer } from "@/components/auth/CountdownTimer";
@@ -185,9 +186,11 @@ function VerifyOtpPageContent() {
           <button
             type="submit"
             disabled={isLoading || !password || !confirmPassword}
-            className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
+            aria-busy={isLoading}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {isLoading ? "Saving password..." : "Reset Password"}
+            {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-dark-bg" />}
+            <span>{isLoading ? "Saving password..." : "Reset Password"}</span>
           </button>
         </form>
       </section>
@@ -220,9 +223,11 @@ function VerifyOtpPageContent() {
         <button
           type="submit"
           disabled={isLoading || otp.length !== 6 || !email}
-          className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
+          aria-busy={isLoading}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isLoading ? "Verifying..." : "Verify Code"}
+          {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-dark-bg" />}
+          <span>{isLoading ? "Verifying..." : "Verify Code"}</span>
         </button>
       </form>
 
@@ -238,9 +243,11 @@ function VerifyOtpPageContent() {
             <button
               onClick={handleResend}
               disabled={isResending || isLoading || !email}
-              className="font-bold text-primary hover:text-primary-dark hover:underline disabled:opacity-50"
+              aria-busy={isResending}
+              className="inline-flex items-center gap-1.5 font-bold text-primary hover:text-primary-dark hover:underline disabled:opacity-50"
             >
-              Resend Code
+              {isResending && <CircularSpinner sizeClass="h-3 w-3" colorClass="border-primary" />}
+              <span>{isResending ? "Resending..." : "Resend Code"}</span>
             </button>
           )}
         </p>

@@ -41,6 +41,9 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(defaultVariantSelection);
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
+  const [isCartBusy, setIsCartBusy] = useState(false);
+  const [isBuyNowBusy, setIsBuyNowBusy] = useState(false);
+  const [isWishlistBusy, setIsWishlistBusy] = useState(false);
 
   const selectVariant = useCallback((name: string, option: string) => {
     setSelectedVariants((previous) => ({
@@ -89,6 +92,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       return false;
     }
 
+    setIsCartBusy(true);
     try {
       await buyerApi.addCartItem({
         item_type: "product",
@@ -106,6 +110,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       const message = requestError instanceof Error ? requestError.message : "Unable to add item to cart.";
       setActionError(message);
       return false;
+    } finally {
+      setIsCartBusy(false);
     }
   }, [effectivePrice, ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media, product.pricing]);
 
@@ -116,6 +122,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   const handleBuyNow = useCallback(() => {
     if (!ensureAuthenticated()) return;
 
+    setIsBuyNowBusy(true);
     // Derive seller ID from product data
     const sellerId = product.seller_id || shop?.seller_id || "";
 
@@ -159,6 +166,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
         return;
       }
 
+      setIsWishlistBusy(true);
       try {
         await buyerApi.addWishlistItem({
           item_type: "product",
@@ -171,6 +179,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       } catch (requestError) {
         const message = requestError instanceof Error ? requestError.message : "Unable to add item to wishlist.";
         setActionError(message);
+      } finally {
+        setIsWishlistBusy(false);
       }
     })();
   }, [ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media]);
@@ -255,6 +265,9 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
             >
               <ProductActions
                 inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
+                isCartBusy={isCartBusy}
+                isBuyNowBusy={isBuyNowBusy}
+                isWishlistBusy={isWishlistBusy}
                 onAddToCart={handleAddToCart}
                 onBuyNow={handleBuyNow}
                 onContactSeller={handleContactSeller}
@@ -362,6 +375,9 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
         <ProductActions
           inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
           variant="sticky"
+          isCartBusy={isCartBusy}
+          isBuyNowBusy={isBuyNowBusy}
+          isWishlistBusy={isWishlistBusy}
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}
           onContactSeller={handleContactSeller}

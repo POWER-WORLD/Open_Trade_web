@@ -46,6 +46,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
   const [selectedPlanId, setSelectedPlanId] = useState(detail.plans[0]?.id ?? "");
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
+  const [isCartBusy, setIsCartBusy] = useState(false);
+  const [isSaveBusy, setIsSaveBusy] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
 
   const selectedPlan = useMemo(() => {
@@ -77,6 +79,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       return false;
     }
 
+    setIsCartBusy(true);
     try {
       await buyerApi.addCartItem({
         item_type: "service",
@@ -94,6 +97,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       const message = requestError instanceof Error ? requestError.message : "Unable to add service to cart.";
       setActionError(message);
       return false;
+    } finally {
+      setIsCartBusy(false);
     }
   };
 
@@ -150,6 +155,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
         return;
       }
 
+      setIsSaveBusy(true);
       try {
         await buyerApi.addWishlistItem({
           item_type: "service",
@@ -162,6 +168,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       } catch (requestError) {
         const message = requestError instanceof Error ? requestError.message : "Unable to save service.";
         setActionError(message);
+      } finally {
+        setIsSaveBusy(false);
       }
     })();
   };
@@ -237,6 +245,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
             >
               <ServiceActions
                 isBookable={isBookable}
+                isCartBusy={isCartBusy}
+                isSaveBusy={isSaveBusy}
                 onAddToWorkCart={handleAddToWorkCart}
                 onBookNow={handleBookNow}
                 onContactProvider={handleContactProvider}
@@ -358,6 +368,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
         <ServiceActions
           isBookable={isBookable}
           variant="sticky"
+          isCartBusy={isCartBusy}
+          isSaveBusy={isSaveBusy}
           onAddToWorkCart={handleAddToWorkCart}
           onBookNow={handleBookNow}
           onContactProvider={handleContactProvider}

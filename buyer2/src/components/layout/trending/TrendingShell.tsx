@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { ProductCard } from "@/features/products/components/ProductCard";
 import { ServiceProvidersCard } from "@/features/providers/components/ServiceProvidersCard";
@@ -19,7 +20,7 @@ import {
   getServiceCardColumnCount,
   getShopCardColumnCount,
 } from "@/constants/cardLayout";
-import { getProductDetailHref, getServiceDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
+import { getProductDetailHref, getProviderDetailHref, getServiceDetailHref, getShopDetailHref, getShopProductDetailHref } from "@/utils/detailRoutes";
 import { formatMoney } from "@/utils/formatters";
 import {
   buildProviderCatalogIndex,
@@ -498,6 +499,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
 }
 
 export function TrendingShell({ children, shopsData, productsData, servicesData, providersData }: TrendingShellProps) {
+  const router = useRouter();
   const { activeView, selectedShopId, selectedProviderId, selectedProductData, selectedServiceData, selectedEntity, selectedCategory, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategory();
   const shopSlug = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_slug || selectedEntity.data.slug) : null;
   const shopsById = useMemo(() => new Map((shopsData ?? []).map((shop) => [shop.shop_id, shop])), [shopsData]);
@@ -584,15 +586,19 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
     () => ({
       onVisitShop: (shop) => {
         setShopDetailView(shop);
+        router.push(getShopDetailHref(shop.shop_slug || shop.shop_id));
       },
       onViewProvider: (provider) => {
         setProviderDetailView(provider);
+        router.push(getProviderDetailHref(provider.slug || provider.provider_id));
       },
       onViewProduct: activeView === "shop_detail" ? undefined : (product) => {
         setProductDetailView(product);
+        router.push(getProductDetailHref(product.product_slug || product.product_id));
       },
       onViewService: (service) => {
         setServiceDetailView(service);
+        router.push(getServiceDetailHref(service.service_id || service.slug || ""));
       },
       getProductLogoImage: (product) => shopsById.get(product.shop_id)?.shop_logo_url || shopsById.get(product.shop_id)?.media?.logoImage,
       getProductShopData: (product) => shopsById.get(product.shop_id),
@@ -619,7 +625,7 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
       productsData,
       catalogIndex: buildProviderCatalogIndex({ productsData, shopsData, servicesData }),
     }),
-    [activeView, productsData, providersById, servicesData, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView, shopSlug, shopsById, shopsData],
+    [activeView, productsData, providersById, router, servicesData, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView, shopSlug, shopsById, shopsData],
   );
 
   const carouselKey = useMemo(() => {

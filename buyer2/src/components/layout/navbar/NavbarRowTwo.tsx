@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import {
   AUTH_CHANGED_EVENT_NAME,
@@ -274,21 +275,27 @@ function NavbarSearch() {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [category, setCategory] = useState("all");
+  const [isSearching, setIsSearching] = useState(false);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = searchTerm.trim();
     if (!query) return;
 
+    setIsSearching(true);
+    let target = `/products?q=${encodeURIComponent(query)}`;
     if (category === "shops") {
-      router.push(`/shops?q=${encodeURIComponent(query)}`);
+      target = `/shops?q=${encodeURIComponent(query)}`;
     } else if (category === "services") {
-      router.push(`/services?q=${encodeURIComponent(query)}`);
+      target = `/services?q=${encodeURIComponent(query)}`;
     } else if (category === "providers") {
-      router.push(`/providers?q=${encodeURIComponent(query)}`);
-    } else {
-      router.push(`/products?q=${encodeURIComponent(query)}`);
+      target = `/providers?q=${encodeURIComponent(query)}`;
     }
+
+    router.push(target);
+    setTimeout(() => {
+      setIsSearching(false);
+    }, 1200);
   };
 
   return (
@@ -316,10 +323,11 @@ function NavbarSearch() {
         />
         <button
           type="submit"
-          className="bg-primary px-3 py-1.5 text-dark-bg transition-colors hover:bg-primary-dark sm:px-4 cursor-pointer"
+          disabled={isSearching}
+          className="bg-primary px-3 py-1.5 text-dark-bg transition-colors hover:bg-primary-dark sm:px-4 cursor-pointer disabled:opacity-75 flex items-center justify-center min-w-[42px]"
           aria-label="Submit search"
         >
-          <i className="fa-solid fa-magnifying-glass" />
+          {isSearching ? <CircularSpinner sizeClass="h-4 w-4" /> : <i className="fa-solid fa-magnifying-glass" />}
         </button>
       </div>
     </form>

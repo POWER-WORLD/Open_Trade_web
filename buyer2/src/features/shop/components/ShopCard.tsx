@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useState } from "react";
 
 import { CardWrapper } from "@/components/ui/CardWrapper";
+import { EcomImage } from "@/components/ui/EcomImage";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import { getShopDetailHref } from "@/utils/detailRoutes";
@@ -450,13 +452,12 @@ export const ShopCard = memo(function ShopCard({
 
       {/* ── Top Banner Image & Badges (Refined reduced height) ── */}
       <div className="relative h-32 sm:h-36 w-full overflow-hidden rounded-t-[20px]">
-        <Image
+        <EcomImage
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           src={resolvedBannerImage}
           alt={resolvedShopOrSpaceName}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1536px) 33vw, 25vw"
-          unoptimized={resolvedBannerImage.startsWith("http") || resolvedBannerImage.startsWith("/")}
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10" />
 
@@ -496,13 +497,12 @@ export const ShopCard = memo(function ShopCard({
         <div className="-mt-8 sm:-mt-9 relative shrink-0 rounded-full p-[2.5px] bg-gradient-to-b from-white via-slate-200 to-slate-400 shadow-md ring-1 ring-white/80">
           <div className="relative h-[56px] w-[56px] sm:h-[60px] sm:w-[60px] overflow-hidden rounded-full bg-gradient-to-br from-[#1e2633] via-[#2a3545] to-[#141b24] flex items-center justify-center border border-slate-500/25">
             {resolvedLogoImage ? (
-              <Image
+              <EcomImage
                 src={resolvedLogoImage}
                 alt={`${resolvedShopOrSpaceName} logo`}
                 fill
                 sizes="64px"
                 className="object-cover"
-                unoptimized={resolvedLogoImage.startsWith("http") || resolvedLogoImage.startsWith("/")}
               />
             ) : (
               <svg viewBox="0 0 100 100" className="h-full w-full p-2" fill="none">
@@ -717,9 +717,10 @@ export const ShopCard = memo(function ShopCard({
           onClick={handleVisitShop}
           disabled={isNavigating}
           aria-busy={isNavigating}
-          className="flex h-9 sm:h-9.5 flex-1 cursor-pointer items-center justify-center rounded-full bg-gradient-to-r from-[#0070f3] to-[#0051cc] px-4 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-blue-500/25 transition-all duration-200 hover:from-[#0060df] hover:to-[#0047b3] hover:shadow-md hover:shadow-blue-500/35 active:scale-[0.98] disabled:cursor-wait disabled:opacity-85"
+          className="flex h-9 sm:h-9.5 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0070f3] to-[#0051cc] px-4 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-blue-500/25 transition-all duration-200 hover:from-[#0060df] hover:to-[#0047b3] hover:shadow-md hover:shadow-blue-500/35 active:scale-[0.98] disabled:cursor-wait disabled:opacity-85"
         >
-          {isNavigating ? "Opening..." : actionLabel}
+          {isNavigating && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />}
+          <span>{isNavigating ? "Opening..." : actionLabel}</span>
         </button>
 
         {/* Add to Watchlist Button */}
@@ -732,11 +733,15 @@ export const ShopCard = memo(function ShopCard({
           aria-label="Add to Watchlist"
           title="Add to Watchlist"
         >
-          <svg className="h-3.5 w-3.5 text-slate-700 transition-colors group-hover:text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-          </svg>
+          {isWatchlistBusy ? (
+            <CircularSpinner sizeClass="h-3.5 w-3.5" colorClass="border-blue-600" />
+          ) : (
+            <svg className="h-3.5 w-3.5 text-slate-700 transition-colors group-hover:text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+            </svg>
+          )}
           <span className="max-w-[36px] text-center text-[5.5px] sm:text-[6px] font-bold leading-[7px] tracking-tight text-slate-600 transition-colors group-hover:text-blue-600">
-            Add to Watchlist
+            {isWatchlistBusy ? "..." : "Add to Watchlist"}
           </span>
         </button>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
+import { EcomImage } from "@/components/ui/EcomImage";
 
 type ProductGalleryProps = {
   images: string[];
@@ -29,7 +29,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
           onMouseLeave={() => setIsZooming(false)}
         >
           <div className="relative aspect-[16/10] w-full">
-            <Image src={resolvedActiveImage} alt={productName} fill sizes="(max-width: 1024px) 100vw, 48vw" className="object-cover" unoptimized loading="eager" />
+            <EcomImage src={resolvedActiveImage} alt={productName} fill sizes="(max-width: 1024px) 100vw, 48vw" className="object-cover" priority />
           </div>
 
           {isZooming ? (
@@ -53,7 +53,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               className={`relative overflow-hidden rounded-xl border lg:w-full ${image === resolvedActiveImage ? "border-primary ring-2 ring-primary/20" : "border-slate-200"}`}
             >
               <div className="relative aspect-square w-full">
-                <Image src={image} alt={`${productName} image ${index + 1}`} fill sizes="120px" className="object-cover" unoptimized loading="lazy" />
+                <EcomImage src={image} alt={`${productName} image ${index + 1}`} fill sizes="120px" className="object-cover" loading="lazy" />
               </div>
             </button>
           ))}

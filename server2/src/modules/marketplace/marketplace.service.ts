@@ -1586,7 +1586,14 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       logger.warn(`[Marketplace] Error reading catalog from MongoDB: ${error instanceof Error ? error.message : error}. Serving stale cache.`);
       return catalogCache;
     }
-    throw error;
+    logger.error(`[Marketplace] Error reading catalog from MongoDB and no cache available: ${error instanceof Error ? error.message : error}. Returning resilient empty catalog fallback.`);
+    return {
+      shops: [],
+      products: [],
+      services: [],
+      providers: [],
+      timestamp: now - CACHE_TTL_MS + 5_000,
+    };
   }
 }
 

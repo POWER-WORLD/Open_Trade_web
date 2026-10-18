@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { authApi } from "@/services/api";
 
 export default function ForgotPasswordPage() {
@@ -71,9 +72,11 @@ export default function ForgotPasswordPage() {
         <button
           type="submit"
           disabled={isLoading || !email}
-          className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
+          aria-busy={isLoading}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isLoading ? "Sending code..." : "Send Verification Code"}
+          {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-dark-bg" />}
+          <span>{isLoading ? "Sending code..." : "Send Verification Code"}</span>
         </button>
       </form>
 

@@ -86,7 +86,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const [servicesAvailableOnly, setServicesAvailableOnly] = useState(false);
   const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
   const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
-  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selectedProductId, selectedServiceId } = useMarketplaceCategory();
+  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selectedProductId, selectedServiceId, resetViewMode } = useMarketplaceCategory();
   const router = useRouter();
   const pathname = usePathname() ?? "";
 
@@ -170,6 +170,12 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   );
 
   const handleBackToListing = () => {
+    resetViewMode();
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+
     if (isStandaloneProductRoute) {
       router.push("/products");
       return;
@@ -623,9 +629,32 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
         />
       ) : (
         isShopDetailView ? (
-          <IndividualShopShell shop={resolvedShop as ShopData} productsData={productsData} onBackToBrowse={() => router.push("/shops")} />
+          <IndividualShopShell
+            shop={resolvedShop as ShopData}
+            productsData={productsData}
+            onBackToBrowse={() => {
+              resetViewMode();
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/shops");
+              }
+            }}
+          />
         ) : isProviderDetailView ? (
-          <IndividualProviderShell provider={resolvedProvider as ServiceProviderData} servicesData={servicesData} onBackToBrowse={() => router.push("/providers")} onSelectService={(service) => router.push(getServiceDetailHref(service.service_id))} />
+          <IndividualProviderShell
+            provider={resolvedProvider as ServiceProviderData}
+            servicesData={servicesData}
+            onBackToBrowse={() => {
+              resetViewMode();
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/providers");
+              }
+            }}
+            onSelectService={(service) => router.push(getServiceDetailHref(service.service_id))}
+          />
         ) : (
           <>
             <HeroBannerShell />

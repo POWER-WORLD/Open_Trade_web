@@ -6,8 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useState } from "react";
 
 import { CardWrapper } from "@/components/ui/CardWrapper";
+import { EcomImage } from "@/components/ui/EcomImage";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 
@@ -185,7 +187,7 @@ export const ServicesCard = memo(function ServicesCard({
     <CardWrapper className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:scale-[1.01] hover:shadow-xl ${className}`}>
       {/* ── Image area ── */}
       <div className="relative aspect-[4/3] w-full overflow-hidden">
-        <Image src={resolvedImage} alt={resolvedTitle} width={800} height={600} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" unoptimized />
+        <EcomImage src={resolvedImage} alt={resolvedTitle} width={800} height={600} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
         {/* top-left badges */}
@@ -217,7 +219,7 @@ export const ServicesCard = memo(function ServicesCard({
         {/* offset avatar */}
         <div className="absolute -top-5 left-4">
           <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
-            <Image src={resolvedProviderImage} alt={resolvedProviderName} fill sizes="40px" className="object-cover" unoptimized={resolvedProviderImage.startsWith("http")} />
+            <EcomImage src={resolvedProviderImage} alt={resolvedProviderName} fill sizes="40px" className="object-cover" />
           </div>
         </div>
 
@@ -260,7 +262,8 @@ export const ServicesCard = memo(function ServicesCard({
             disabled={isNavigating}
             aria-busy={isNavigating}
           >
-            {isNavigating ? "Opening..." : actionLabel}
+            {isNavigating && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />}
+            <span>{isNavigating ? "Opening..." : actionLabel}</span>
           </button>
 
           <button
@@ -268,9 +271,14 @@ export const ServicesCard = memo(function ServicesCard({
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition-all duration-200 hover:border-primary hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-70"
             type="button"
             disabled={isWatchlistBusy}
+            aria-busy={isWatchlistBusy}
             aria-label="Add service to watchlist"
           >
-            <i className="fa-solid fa-heart text-sm" />
+            {isWatchlistBusy ? (
+              <CircularSpinner sizeClass="h-4 w-4" colorClass="border-primary" />
+            ) : (
+              <i className="fa-solid fa-heart text-sm" />
+            )}
           </button>
         </div>
 

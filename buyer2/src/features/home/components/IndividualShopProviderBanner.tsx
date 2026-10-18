@@ -502,7 +502,12 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-transparent px-3 py-2 sm:px-4">
             <Link
               href={backHref}
-              onClick={onBackToBrowse}
+              onClick={(e) => {
+                if (onBackToBrowse) {
+                  e.preventDefault();
+                  onBackToBrowse();
+                }
+              }}
               className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-transparent px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-white/15"
             >
               <i className="fa-solid fa-arrow-left" />

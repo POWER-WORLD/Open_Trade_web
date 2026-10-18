@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { StarRatingInput } from "@/components/ui/StarRatingInput";
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 
 type ReviewFormProps = {
   onSubmit: (data: {
@@ -117,11 +118,13 @@ export function ReviewForm({
         )}
         <button
           type="submit"
-          className="rv-btn rv-btn--primary"
+          className="rv-btn rv-btn--primary inline-flex items-center justify-center gap-2"
           disabled={submitting || rating < 1}
+          aria-busy={submitting}
           id="submit-review-btn"
         >
-          {submitting ? "Submitting..." : submitLabel}
+          {submitting && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />}
+          <span>{submitting ? "Submitting..." : submitLabel}</span>
         </button>
       </div>
     </form>

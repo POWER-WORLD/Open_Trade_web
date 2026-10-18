@@ -6,8 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useState } from "react";
 
 import { CardWrapper } from "@/components/ui/CardWrapper";
+import { EcomImage } from "@/components/ui/EcomImage";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 
@@ -177,10 +179,10 @@ export const ProductCard = memo(function ProductCard({
       <div className="relative aspect-4/3 w-full overflow-hidden">
         {href ? (
           <Link href={href} aria-label={`View ${resolvedTitle}`} className="block h-full">
-            <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} unoptimized />
+            <EcomImage className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} />
           </Link>
         ) : (
-          <Image className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} unoptimized />
+          <EcomImage className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} />
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
 
@@ -213,7 +215,7 @@ export const ProductCard = memo(function ProductCard({
         {/* offset store logo */}
         <div className="absolute -top-5 left-4">
           <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
-            <Image src={resolvedLogoImage} alt={`${resolvedStoreName} logo`} fill sizes="40px" className="object-cover" unoptimized={resolvedLogoImage.startsWith("http")} />
+            <EcomImage src={resolvedLogoImage} alt={`${resolvedStoreName} logo`} fill sizes="40px" className="object-cover" />
           </div>
         </div>
 
@@ -262,7 +264,8 @@ export const ProductCard = memo(function ProductCard({
             disabled={isNavigating}
             aria-busy={isNavigating}
           >
-            {isNavigating ? "Opening..." : actionLabel}
+            {isNavigating && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />}
+            <span>{isNavigating ? "Opening..." : actionLabel}</span>
           </button>
           <button
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition-all duration-200 hover:border-primary hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-70"
@@ -270,8 +273,13 @@ export const ProductCard = memo(function ProductCard({
             aria-label="Add product to watchlist"
             onClick={() => void handleAddToWishlist()}
             disabled={isWatchlistBusy}
+            aria-busy={isWatchlistBusy}
           >
-            <i className="fa-solid fa-heart text-sm" />
+            {isWatchlistBusy ? (
+              <CircularSpinner sizeClass="h-4 w-4" colorClass="border-primary" />
+            ) : (
+              <i className="fa-solid fa-heart text-sm" />
+            )}
           </button>
         </div>
 
