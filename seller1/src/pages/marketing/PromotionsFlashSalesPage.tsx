@@ -547,18 +547,19 @@ const PromotionsFlashSalesPage: React.FC = () => {
                     ) : (
                       <div className="max-h-[160px] overflow-y-auto space-y-1.5 pr-2">
                         {catalogProducts.map((p) => {
-                          const isSelected = formState.targetIds.includes(p.product_id);
+                          const product_id = p.product_id || p._id;
+                          const isSelected = formState.targetIds.includes(product_id);
                           return (
                             <button
-                              key={p.product_id}
+                              key={product_id}
                               type="button"
-                              onClick={() => handleToggleTarget(p.product_id)}
+                              onClick={() => handleToggleTarget(product_id)}
                               className="flex items-center gap-2.5 w-full text-left p-2.5 hover:bg-slate-100/50 rounded-xl transition cursor-pointer text-xs"
                             >
                               {isSelected ? <CheckSquare className="w-4 h-4 text-indigo-600 shrink-0" /> : <Square className="w-4 h-4 text-slate-300 shrink-0" />}
                               <div className="truncate">
-                                <p className="font-semibold text-slate-800 truncate">{p.productName}</p>
-                                <p className="text-[10px] text-slate-500 truncate">{p.product_id}</p>
+                                <p className="font-semibold text-slate-800 truncate">{p.product_name || p.productName}</p>
+                                <p className="text-[10px] text-slate-500 truncate">{product_id}</p>
                               </div>
                             </button>
                           );
@@ -571,19 +572,19 @@ const PromotionsFlashSalesPage: React.FC = () => {
                     ) : (
                       <div className="max-h-[160px] overflow-y-auto space-y-1.5 pr-2">
                         {catalogServices.map((s) => {
-                          const isSelected = formState.targetIds.includes(s.serviceId || s._id);
-                          const serviceId = s.serviceId || s._id;
+                          const service_id = s.service_id || s._id;
+                          const isSelected = formState.targetIds.includes(service_id);
                           return (
                             <button
-                              key={serviceId}
+                              key={service_id}
                               type="button"
-                              onClick={() => handleToggleTarget(serviceId)}
+                              onClick={() => handleToggleTarget(service_id)}
                               className="flex items-center gap-2.5 w-full text-left p-2.5 hover:bg-slate-100/50 rounded-xl transition cursor-pointer text-xs"
                             >
                               {isSelected ? <CheckSquare className="w-4 h-4 text-indigo-600 shrink-0" /> : <Square className="w-4 h-4 text-slate-300 shrink-0" />}
                               <div className="truncate">
-                                <p className="font-semibold text-slate-800 truncate">{s.serviceName}</p>
-                                <p className="text-[10px] text-slate-500 truncate">{serviceId}</p>
+                                <p className="font-semibold text-slate-800 truncate">{s.service_name || s.serviceName}</p>
+                                <p className="text-[10px] text-slate-500 truncate">{service_id}</p>
                               </div>
                             </button>
                           );

@@ -34,37 +34,22 @@ type BookingFilterStatus = BookingStatus | 'all';
 
 interface RawBooking {
   booking_id?: string | number;
-  bookingId?: string | number;
   buyer_id?: string | number;
-  buyerId?: string | number;
   buyer_name?: string;
-  buyerName?: string;
   buyer_phone?: string;
-  buyerPhone?: string;
   service_id?: string | number;
-  serviceId?: string | number;
   service_name?: string;
-  serviceName?: string;
   service_image?: string;
-  serviceImage?: string;
   service_thumbnail?: string;
-  serviceThumbnail?: string;
   service_category?: string;
-  serviceCategory?: string;
   status?: string;
   notes?: string;
   executor_id?: string | number;
-  executorId?: string | number;
   executor_name?: string;
-  executorName?: string;
   executor_phone?: string;
-  executorPhone?: string;
   payment_status?: string;
-  paymentStatus?: string;
   booking_date?: string;
-  bookingDate?: string;
   time_slot?: string;
-  timeSlot?: string;
   location?: string;
 }
 
@@ -204,23 +189,23 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     : 'pending';
 
   return {
-    id: asString(rawBooking.booking_id ?? rawBooking.bookingId),
-    buyerId: asString(rawBooking.buyer_id ?? rawBooking.buyerId),
-    serviceId: asString(rawBooking.service_id ?? rawBooking.serviceId),
-    buyerName: asString(rawBooking.buyer_name ?? rawBooking.buyerName, 'Anonymous client'),
-    buyerPhone: asString(rawBooking.buyer_phone ?? rawBooking.buyerPhone, '—'),
-    serviceName: asString(rawBooking.service_name ?? rawBooking.serviceName, 'Service booking'),
-    serviceImage: asString(rawBooking.service_image ?? rawBooking.serviceImage ?? rawBooking.service_thumbnail ?? rawBooking.serviceThumbnail),
-    serviceCategory: asString(rawBooking.service_category ?? rawBooking.serviceCategory, '—'),
-    executorId: asString(rawBooking.executor_id ?? rawBooking.executorId, '—'),
-    executorName: asString(rawBooking.executor_name ?? rawBooking.executorName, 'Unassigned'),
-    executorPhone: asString(rawBooking.executor_phone ?? rawBooking.executorPhone, '—'),
+    id: asString(rawBooking.booking_id),
+    buyerId: asString(rawBooking.buyer_id),
+    serviceId: asString(rawBooking.service_id),
+    buyerName: asString(rawBooking.buyer_name, 'Anonymous client'),
+    buyerPhone: asString(rawBooking.buyer_phone, '—'),
+    serviceName: asString(rawBooking.service_name, 'Service booking'),
+    serviceImage: asString(rawBooking.service_image ?? rawBooking.service_thumbnail),
+    serviceCategory: asString(rawBooking.service_category, '—'),
+    executorId: asString(rawBooking.executor_id, '—'),
+    executorName: asString(rawBooking.executor_name, 'Unassigned'),
+    executorPhone: asString(rawBooking.executor_phone, '—'),
     status: normalizedStatus,
     notes: asString(rawBooking.notes),
-    bookingDate: asString(rawBooking.booking_date ?? rawBooking.bookingDate),
-    timeSlot: asString(rawBooking.time_slot ?? rawBooking.timeSlot),
+    bookingDate: asString(rawBooking.booking_date),
+    timeSlot: asString(rawBooking.time_slot),
     location: asString(rawBooking.location, '—'),
-    paymentStatus: normalizeMaybeStatus(rawBooking.payment_status ?? rawBooking.paymentStatus)
+    paymentStatus: normalizeMaybeStatus(rawBooking.payment_status)
   };
 }
 
@@ -335,17 +320,17 @@ export const BookingsPage: React.FC = () => {
   }, [fetchBookings]);
 
   const handleStatusChange = useCallback(
-    async (bookingId: string, nextStatus: BookingStatus): Promise<void> => {
+    async (booking_id: string, nextStatus: BookingStatus): Promise<void> => {
       if (!token) return;
 
       const previousBookings = bookings;
-      setMutatingBookingId(bookingId);
+      setMutatingBookingId(booking_id);
       setBookings((currentBookings) =>
-        currentBookings.map((booking) => (booking.id === bookingId ? { ...booking, status: nextStatus } : booking))
+        currentBookings.map((booking) => (booking.id === booking_id ? { ...booking, status: nextStatus } : booking))
       );
 
       try {
-        await bookingService.updateBookingStatus({ token, booking_id: bookingId, status: nextStatus });
+        await bookingService.updateBookingStatus({ token, booking_id, status: nextStatus });
         await fetchBookings();
       } catch (bookingError) {
         setBookings(previousBookings);

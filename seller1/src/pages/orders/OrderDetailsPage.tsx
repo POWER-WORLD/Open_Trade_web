@@ -55,122 +55,72 @@ type OrderAddress = {
 
 type RawOrderItem = {
   order_item_id?: string | number;
-  orderItemId?: string | number;
   product_id?: string | number;
-  productId?: string | number;
   title?: string;
   product_name?: string;
-  productName?: string;
   sku?: string;
   sku_code?: string;
-  skuCode?: string;
   thumbnail?: string;
   quantity?: number | string;
   price?: number | string;
   subtotal?: number | string;
   subtotal_price?: number | string;
   total_price?: number | string;
-  totalPrice?: number | string;
   discount_amount?: number | string;
-  discountAmount?: number | string;
   tax_amount?: number | string;
-  taxAmount?: number | string;
   variation?: string;
   variant?: string;
   currency?: string;
-  itemType?: string;
   item_type?: string;
 };
 
 type RawOrder = {
   order_id?: string | number;
-  orderId?: string | number;
   order_number?: string;
-  orderNumber?: string;
   order_events?: any[];
   events?: any[];
   buyer_id?: string | number;
-  buyerId?: string | number;
   buyer_name?: string;
-  buyerName?: string;
   buyer_email?: string;
-  buyerEmail?: string;
   buyer_phone?: string;
-  buyerPhone?: string;
   total_amount?: number | string;
-  totalAmount?: number | string;
   subtotal_amount?: number | string;
-  subtotalAmount?: number | string;
   tax_amount?: number | string;
-  taxAmount?: number | string;
   shipping_fee?: number | string;
-  shippingFee?: number | string;
   platform_fee?: number | string;
-  platformFee?: number | string;
   cod_charges?: number | string;
-  codCharges?: number | string;
   status?: string;
   payment_method?: string;
-  paymentMethod?: string;
   payment_status?: string;
-  paymentStatus?: string;
   delivery_status?: string;
-  deliveryStatus?: string;
   settlement_status?: string;
-  settlementStatus?: string;
   created_at?: string;
-  createdAt?: string;
   updated_at?: string;
-  updatedAt?: string;
   invoice_id?: string | number;
-  invoiceId?: string | number;
   tracking_id?: string | number;
-  trackingId?: string | number;
   expected_delivery_at?: string;
-  expectedDeliveryAt?: string;
   shipping_address_id?: string | number | null;
-  shippingAddressId?: string | number | null;
   shipping_provider?: string;
-  shippingProvider?: string;
   tracking_number?: string;
-  trackingNumber?: string;
   shipped_at?: string;
-  shippedAt?: string;
   order_placed_at?: string;
-  orderPlacedAt?: string;
   seller_confirmed_at?: string;
-  sellerConfirmedAt?: string;
   packed_at?: string;
-  packedAt?: string;
   pickup_requested_at?: string;
-  pickupRequestedAt?: string;
   out_for_delivery_at?: string;
-  outForDeliveryAt?: string;
   delivered_at?: string;
-  deliveredAt?: string;
   return_requested_at?: string;
-  returnRequestedAt?: string;
   refund_processed_at?: string;
-  refundProcessedAt?: string;
   return_status?: string;
-  returnStatus?: string;
   refund_status?: string;
-  refundStatus?: string;
   package_weight?: string | number;
-  packageWeight?: string | number;
   package_dimensions?: string;
-  packageDimensions?: string;
   fragile?: boolean | string;
   packaging_type?: string;
-  packagingType?: string;
   warehouse_location?: string;
-  warehouseLocation?: string;
   pickup_ready?: boolean | string;
-  pickupReady?: boolean | string;
   billing_address?: Partial<OrderAddress> & Record<string, unknown>;
-  billingAddress?: Partial<OrderAddress> & Record<string, unknown>;
   seller_notes?: string;
-  sellerNotes?: string;
   notes?: string;
   address?: Partial<OrderAddress> & Record<string, unknown>;
   items?: RawOrderItem[];
@@ -178,7 +128,7 @@ type RawOrder = {
 
 type OrderItem = {
   id: string;
-  productId: string;
+  product_id: string;
   title: string;
   quantity: number;
   price: number;
@@ -368,38 +318,38 @@ function normalizeAddress(address: RawOrder['address']): OrderAddress | null {
   };
 }
 
-function normalizeNullableAddress(address: RawOrder['billingAddress']): OrderAddress | null {
+function normalizeNullableAddress(address: RawOrder['billing_address']): OrderAddress | null {
   return normalizeAddress(address as RawOrder['address']);
 }
 
 function normalizeOrder(order: RawOrder): Order {
   const rawItems = Array.isArray(order.items) ? order.items : [];
-  const createdAt = asString(order.created_at ?? order.createdAt, '');
+  const createdAt = asString(order.created_at, '');
   const shippingAddress = normalizeAddress(order.address);
-  const billingAddress = normalizeNullableAddress(order.billing_address ?? order.billingAddress) ?? shippingAddress;
-  const subtotalAmount = asNumber(order.subtotal_amount ?? order.subtotalAmount, 0);
-  const taxAmount = asNumber(order.tax_amount ?? order.taxAmount, 0);
-  const shippingFee = asNumber(order.shipping_fee ?? order.shippingFee, 0);
-  const platformFee = asNumber(order.platform_fee ?? order.platformFee, 0);
-  const codCharges = asNumber(order.cod_charges ?? order.codCharges, 0);
-  const totalAmount = asNumber(order.total_amount ?? order.totalAmount, subtotalAmount + taxAmount + shippingFee + codCharges);
+  const billingAddress = normalizeNullableAddress(order.billing_address) ?? shippingAddress;
+  const subtotalAmount = asNumber(order.subtotal_amount, 0);
+  const taxAmount = asNumber(order.tax_amount, 0);
+  const shippingFee = asNumber(order.shipping_fee, 0);
+  const platformFee = asNumber(order.platform_fee, 0);
+  const codCharges = asNumber(order.cod_charges, 0);
+  const totalAmount = asNumber(order.total_amount, subtotalAmount + taxAmount + shippingFee + codCharges);
   const settlementAmount = Math.max(0, totalAmount - platformFee - codCharges);
 
   return {
-    id: asString(order.order_id ?? order.orderId, ''),
-    orderNumber: asString(order.order_number ?? order.orderNumber, asString(order.order_id ?? order.orderId, '')),
+    id: asString(order.order_id, ''),
+    orderNumber: asString(order.order_number, asString(order.order_id, '')),
     events: Array.isArray(order.order_events) ? order.order_events : Array.isArray(order.events) ? order.events : [],
-    invoiceId: asString(order.invoice_id ?? order.invoiceId, `INV-${asString(order.order_id ?? order.orderId, '').slice(-8).toUpperCase()}`),
-    trackingId: asString(order.tracking_id ?? order.trackingId ?? order.tracking_number ?? order.trackingNumber, '—'),
-    buyerId: asString(order.buyer_id ?? order.buyerId),
-    buyerName: asString(order.buyer_name ?? order.buyerName, 'Anonymous buyer'),
-    buyerEmail: asString(order.buyer_email ?? order.buyerEmail, '—'),
-    buyerPhone: asString(order.buyer_phone ?? order.buyerPhone, '—'),
+    invoiceId: asString(order.invoice_id, `INV-${asString(order.order_id, '').slice(-8).toUpperCase()}`),
+    trackingId: asString(order.tracking_id ?? order.tracking_number, '—'),
+    buyerId: asString(order.buyer_id),
+    buyerName: asString(order.buyer_name, 'Anonymous buyer'),
+    buyerEmail: asString(order.buyer_email, '—'),
+    buyerPhone: asString(order.buyer_phone, '—'),
     status: normalizeStatus(order.status),
-    paymentMethod: asString(order.payment_method ?? order.paymentMethod, 'cod'),
-    paymentStatus: normalizeMaybeStatus(order.payment_status ?? order.paymentStatus),
-    deliveryStatus: normalizeMaybeStatus(order.delivery_status ?? order.deliveryStatus),
-    settlementStatus: normalizeMaybeStatus(order.settlement_status ?? order.settlementStatus),
+    paymentMethod: asString(order.payment_method, 'cod'),
+    paymentStatus: normalizeMaybeStatus(order.payment_status),
+    deliveryStatus: normalizeMaybeStatus(order.delivery_status),
+    settlementStatus: normalizeMaybeStatus(order.settlement_status),
     totalAmount,
     subtotalAmount,
     taxAmount,
@@ -408,46 +358,46 @@ function normalizeOrder(order: RawOrder): Order {
     codCharges,
     settlementAmount,
     createdAt,
-    updatedAt: asString(order.updated_at ?? order.updatedAt, ''),
-    expectedDeliveryAt: asString(order.expected_delivery_at ?? order.expectedDeliveryAt, createdAt ? addDays(createdAt, 5) : ''),
-    shippingAddressId: asString(order.shipping_address_id ?? order.shippingAddressId),
-    shippingProvider: asString(order.shipping_provider ?? order.shippingProvider, '—'),
-    trackingNumber: asString(order.tracking_number ?? order.trackingNumber, '—'),
-    shippedAt: asString(order.shipped_at ?? order.shippedAt, ''),
-    orderPlacedAt: asString(order.order_placed_at ?? order.orderPlacedAt, createdAt),
-    sellerConfirmedAt: asString(order.seller_confirmed_at ?? order.sellerConfirmedAt, ''),
-    packedAt: asString(order.packed_at ?? order.packedAt, ''),
-    pickupRequestedAt: asString(order.pickup_requested_at ?? order.pickupRequestedAt, ''),
-    outForDeliveryAt: asString(order.out_for_delivery_at ?? order.outForDeliveryAt, ''),
-    deliveredAt: asString(order.delivered_at ?? order.deliveredAt, ''),
-    returnRequestedAt: asString(order.return_requested_at ?? order.returnRequestedAt, ''),
-    refundProcessedAt: asString(order.refund_processed_at ?? order.refundProcessedAt, ''),
-    returnStatus: normalizeMaybeStatus(order.return_status ?? order.returnStatus),
-    refundStatus: normalizeMaybeStatus(order.refund_status ?? order.refundStatus),
-    packageWeight: asString(order.package_weight ?? order.packageWeight, '—'),
-    packageDimensions: asString(order.package_dimensions ?? order.packageDimensions, '—'),
+    updatedAt: asString(order.updated_at, ''),
+    expectedDeliveryAt: asString(order.expected_delivery_at, createdAt ? addDays(createdAt, 5) : ''),
+    shippingAddressId: asString(order.shipping_address_id),
+    shippingProvider: asString(order.shipping_provider, '—'),
+    trackingNumber: asString(order.tracking_number, '—'),
+    shippedAt: asString(order.shipped_at, ''),
+    orderPlacedAt: asString(order.order_placed_at, createdAt),
+    sellerConfirmedAt: asString(order.seller_confirmed_at, ''),
+    packedAt: asString(order.packed_at, ''),
+    pickupRequestedAt: asString(order.pickup_requested_at, ''),
+    outForDeliveryAt: asString(order.out_for_delivery_at, ''),
+    deliveredAt: asString(order.delivered_at, ''),
+    returnRequestedAt: asString(order.return_requested_at, ''),
+    refundProcessedAt: asString(order.refund_processed_at, ''),
+    returnStatus: normalizeMaybeStatus(order.return_status),
+    refundStatus: normalizeMaybeStatus(order.refund_status),
+    packageWeight: asString(order.package_weight, '—'),
+    packageDimensions: asString(order.package_dimensions, '—'),
     fragile: asString(order.fragile ?? 'false', 'false'),
-    packagingType: asString(order.packaging_type ?? order.packagingType, '—'),
-    warehouseLocation: asString(order.warehouse_location ?? order.warehouseLocation, '—'),
-    pickupReady: asString(order.pickup_ready ?? order.pickupReady ?? 'false', 'false'),
-    sellerNotes: asString(order.seller_notes ?? order.sellerNotes ?? order.notes, ''),
+    packagingType: asString(order.packaging_type, '—'),
+    warehouseLocation: asString(order.warehouse_location, '—'),
+    pickupReady: asString(order.pickup_ready ?? 'false', 'false'),
+    sellerNotes: asString(order.seller_notes ?? order.notes, ''),
     address: shippingAddress,
     billingAddress,
     items: rawItems.map((item) => ({
-      id: asString(item.order_item_id ?? item.orderItemId ?? item.product_id ?? item.productId),
-      productId: asString(item.product_id ?? item.productId),
-      title: asString(item.title ?? item.product_name ?? item.productName, 'Untitled item'),
+      id: asString(item.order_item_id ?? item.product_id),
+      product_id: asString(item.product_id),
+      title: asString(item.title ?? item.product_name, 'Untitled item'),
       quantity: asNumber(item.quantity, 1),
       price: asNumber(item.price),
-      totalPrice: asNumber(item.total_price ?? item.totalPrice),
-      subtotal: asNumber(item.subtotal ?? item.subtotal_price ?? item.total_price ?? item.totalPrice),
-      discountAmount: asNumber(item.discount_amount ?? item.discountAmount),
-      taxAmount: asNumber(item.tax_amount ?? item.taxAmount),
+      totalPrice: asNumber(item.total_price),
+      subtotal: asNumber(item.subtotal ?? item.subtotal_price ?? item.total_price),
+      discountAmount: asNumber(item.discount_amount),
+      taxAmount: asNumber(item.tax_amount),
       variation: asString(item.variation ?? item.variant, '—'),
       thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
       currency: asString(item.currency, 'USD'),
-      itemType: asString(item.itemType ?? item.item_type, 'product'),
-      sku: asString(item.sku ?? item.sku_code ?? item.skuCode, asString(item.product_id ?? item.productId)),
+      itemType: asString(item.item_type, 'product'),
+      sku: asString(item.sku ?? item.sku_code, asString(item.product_id)),
     })),
   };
 }
@@ -477,7 +427,7 @@ function ItemRow({ item }: { item: OrderItem }): JSX.Element {
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-slate-950">{item.title}</p>
-        <p className="mt-1 text-xs text-slate-500">Product ID: {item.productId}</p>
+        <p className="mt-1 text-xs text-slate-500">Product ID: {item.product_id}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium">Qty {item.quantity}</span>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium capitalize">{item.itemType}</span>

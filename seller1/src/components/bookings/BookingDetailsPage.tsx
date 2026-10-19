@@ -41,100 +41,58 @@ type BookingAddress = {
 
 type RawBooking = {
   booking_id?: string | number;
-  bookingId?: string | number;
   buyer_id?: string | number;
-  buyerId?: string | number;
   buyer_name?: string;
-  buyerName?: string;
   buyer_email?: string;
-  buyerEmail?: string;
   buyer_phone?: string;
-  buyerPhone?: string;
   service_id?: string | number;
-  serviceId?: string | number;
   service_name?: string;
-  serviceName?: string;
   service_category?: string;
-  serviceCategory?: string;
   package_selected?: string;
-  packageSelected?: string;
   addons?: string;
   estimated_duration?: string | number;
-  estimatedDuration?: string | number;
   service_requirements?: string;
-  serviceRequirements?: string;
   service_notes?: string;
-  serviceNotes?: string;
   provider_id?: string | number;
-  providerId?: string | number;
   provider_name?: string;
-  providerName?: string;
   executor_id?: string | number;
-  executorId?: string | number;
   executor_name?: string;
-  executorName?: string;
   executor_phone?: string;
-  executorPhone?: string;
   executor_status?: string;
-  executorStatus?: string;
   expertise_category?: string;
-  expertiseCategory?: string;
   arrival_eta?: string;
-  arrivalEta?: string;
   status?: string;
   notes?: string;
   special_instructions?: string;
-  specialInstructions?: string;
   booking_date?: string;
-  bookingDate?: string;
   time_slot?: string;
-  timeSlot?: string;
   duration?: string | number;
   price?: string | number;
   booking_amount?: string | number;
-  bookingAmount?: string | number;
   taxes?: string | number;
-  taxAmount?: string | number;
+  tax_amount?: string | number;
   platform_fee?: string | number;
-  platformFee?: string | number;
   seller_settlement_amount?: string | number;
-  sellerSettlementAmount?: string | number;
   executor_payout?: string | number;
-  executorPayout?: string | number;
   payment_status?: string;
-  paymentStatus?: string;
   settlement_status?: string;
-  settlementStatus?: string;
   created_at?: string;
-  createdAt?: string;
   updated_at?: string;
-  updatedAt?: string;
   location?: string;
   customer_address?: Partial<BookingAddress> & Record<string, unknown>;
-  customerAddress?: Partial<BookingAddress> & Record<string, unknown>;
   address?: Partial<BookingAddress> & {
     address_line?: string;
-    addressLine1?: string;
     line1?: string;
   };
   contact_phone?: string;
-  contactPhone?: string;
   customer_otp_verified?: string | boolean;
-  customerOtpVerified?: string | boolean;
   customer_signature?: string;
-  customerSignature?: string;
   before_images?: string[] | string;
-  beforeImages?: string[] | string;
   after_images?: string[] | string;
-  afterImages?: string[] | string;
   completion_notes?: string;
-  completionNotes?: string;
   reschedule_reason?: string;
-  rescheduleReason?: string;
   cancellation_reason?: string;
-  cancellationReason?: string;
   refund_eligible?: string | boolean;
-  refundEligible?: string | boolean;
 };
 
 type Booking = {
@@ -284,12 +242,12 @@ function normalizeMaybeStatus(value: string | undefined): string {
   return asString(value, 'pending').toLowerCase().replace(/\s+/g, '_');
 }
 
-function normalizeNullableAddress(address: RawBooking['customerAddress'] | RawBooking['address']): BookingAddress | null {
+function normalizeNullableAddress(address: RawBooking['customer_address'] | RawBooking['address']): BookingAddress | null {
   if (!address || typeof address !== 'object') return null;
 
   return {
     label: asString((address as Record<string, unknown>).label ?? (address as Record<string, unknown>).name, 'Service address'),
-    line1: asString((address as Record<string, unknown>).line1 ?? (address as Record<string, unknown>).address_line ?? (address as Record<string, unknown>).addressLine1, '—'),
+    line1: asString((address as Record<string, unknown>).line1 ?? (address as Record<string, unknown>).address_line, '—'),
     city: asString((address as Record<string, unknown>).city, '—'),
     state: asString((address as Record<string, unknown>).state, '—'),
     country: asString((address as Record<string, unknown>).country, '—'),
@@ -297,43 +255,43 @@ function normalizeNullableAddress(address: RawBooking['customerAddress'] | RawBo
 }
 
 function normalizeBooking(rawBooking: RawBooking): Booking {
-  const createdAt = asString(rawBooking.created_at ?? rawBooking.createdAt, '');
-  const normalizedAddress = normalizeNullableAddress(rawBooking.customer_address ?? rawBooking.customerAddress ?? rawBooking.address);
-  const paymentStatus = normalizeMaybeStatus(rawBooking.payment_status ?? rawBooking.paymentStatus);
-  const settlementStatus = normalizeMaybeStatus(rawBooking.settlement_status ?? rawBooking.settlementStatus);
-  const bookingAmount = asNumber(rawBooking.booking_amount ?? rawBooking.bookingAmount ?? rawBooking.price);
-  const taxAmount = asNumber(rawBooking.taxes ?? rawBooking.taxAmount);
-  const platformFee = asNumber(rawBooking.platform_fee ?? rawBooking.platformFee);
-  const sellerSettlementAmount = asNumber(rawBooking.seller_settlement_amount ?? rawBooking.sellerSettlementAmount, Math.max(0, bookingAmount + taxAmount - platformFee));
-  const executorPayout = asNumber(rawBooking.executor_payout ?? rawBooking.executorPayout);
+  const createdAt = asString(rawBooking.created_at, '');
+  const normalizedAddress = normalizeNullableAddress(rawBooking.customer_address ?? rawBooking.address);
+  const paymentStatus = normalizeMaybeStatus(rawBooking.payment_status);
+  const settlementStatus = normalizeMaybeStatus(rawBooking.settlement_status);
+  const bookingAmount = asNumber(rawBooking.booking_amount ?? rawBooking.price);
+  const taxAmount = asNumber(rawBooking.taxes ?? rawBooking.tax_amount);
+  const platformFee = asNumber(rawBooking.platform_fee);
+  const sellerSettlementAmount = asNumber(rawBooking.seller_settlement_amount, Math.max(0, bookingAmount + taxAmount - platformFee));
+  const executorPayout = asNumber(rawBooking.executor_payout);
 
   return {
-    id: asString(rawBooking.booking_id ?? rawBooking.bookingId, ''),
-    bookingReference: asString(rawBooking.booking_id ?? rawBooking.bookingId, '').slice(-8).toUpperCase(),
-    buyerId: asString(rawBooking.buyer_id ?? rawBooking.buyerId),
-    buyerName: asString(rawBooking.buyer_name ?? rawBooking.buyerName, 'Anonymous client'),
-    buyerEmail: asString(rawBooking.buyer_email ?? rawBooking.buyerEmail, '—'),
-    buyerPhone: asString(rawBooking.buyer_phone ?? rawBooking.buyerPhone, '—'),
-    serviceId: asString(rawBooking.service_id ?? rawBooking.serviceId),
-    serviceName: asString(rawBooking.service_name ?? rawBooking.serviceName, 'Service booking'),
-    serviceCategory: asString(rawBooking.service_category ?? rawBooking.serviceCategory, '—'),
-    packageSelected: asString(rawBooking.package_selected ?? rawBooking.packageSelected, '—'),
+    id: asString(rawBooking.booking_id, ''),
+    bookingReference: asString(rawBooking.booking_id, '').slice(-8).toUpperCase(),
+    buyerId: asString(rawBooking.buyer_id),
+    buyerName: asString(rawBooking.buyer_name, 'Anonymous client'),
+    buyerEmail: asString(rawBooking.buyer_email, '—'),
+    buyerPhone: asString(rawBooking.buyer_phone, '—'),
+    serviceId: asString(rawBooking.service_id),
+    serviceName: asString(rawBooking.service_name, 'Service booking'),
+    serviceCategory: asString(rawBooking.service_category, '—'),
+    packageSelected: asString(rawBooking.package_selected, '—'),
     addons: asString(rawBooking.addons, '—'),
-    serviceRequirements: asString(rawBooking.service_requirements ?? rawBooking.serviceRequirements, '—'),
-    serviceNotes: asString(rawBooking.service_notes ?? rawBooking.serviceNotes, '—'),
-    providerId: asString(rawBooking.provider_id ?? rawBooking.providerId),
-    providerName: asString(rawBooking.provider_name ?? rawBooking.providerName, 'Assigned provider'),
-    executorId: asString(rawBooking.executor_id ?? rawBooking.executorId, '—'),
-    executorName: asString(rawBooking.executor_name ?? rawBooking.executorName, 'Unassigned'),
-    executorPhone: asString(rawBooking.executor_phone ?? rawBooking.executorPhone, '—'),
-    executorStatus: asString(rawBooking.executor_status ?? rawBooking.executorStatus, 'unassigned'),
-    expertiseCategory: asString(rawBooking.expertise_category ?? rawBooking.expertiseCategory, '—'),
-    arrivalEta: asString(rawBooking.arrival_eta ?? rawBooking.arrivalEta, '—'),
+    serviceRequirements: asString(rawBooking.service_requirements, '—'),
+    serviceNotes: asString(rawBooking.service_notes, '—'),
+    providerId: asString(rawBooking.provider_id),
+    providerName: asString(rawBooking.provider_name, 'Assigned provider'),
+    executorId: asString(rawBooking.executor_id, '—'),
+    executorName: asString(rawBooking.executor_name, 'Unassigned'),
+    executorPhone: asString(rawBooking.executor_phone, '—'),
+    executorStatus: asString(rawBooking.executor_status, 'unassigned'),
+    expertiseCategory: asString(rawBooking.expertise_category, '—'),
+    arrivalEta: asString(rawBooking.arrival_eta, '—'),
     status: normalizeStatus(rawBooking.status),
     notes: asString(rawBooking.notes, ''),
-    specialInstructions: asString(rawBooking.special_instructions ?? rawBooking.specialInstructions, '—'),
-    bookingDate: asString(rawBooking.booking_date ?? rawBooking.bookingDate, ''),
-    timeSlot: asString(rawBooking.time_slot ?? rawBooking.timeSlot, 'Flexible'),
+    specialInstructions: asString(rawBooking.special_instructions, '—'),
+    bookingDate: asString(rawBooking.booking_date, ''),
+    timeSlot: asString(rawBooking.time_slot, 'Flexible'),
     duration: asString(rawBooking.duration, 'Not specified'),
     price: bookingAmount,
     bookingAmount,
@@ -344,19 +302,19 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
     paymentStatus,
     settlementStatus,
     createdAt,
-    updatedAt: asString(rawBooking.updated_at ?? rawBooking.updatedAt, ''),
+    updatedAt: asString(rawBooking.updated_at, ''),
     location: asString(rawBooking.location, 'On location'),
-    contactPhone: asString(rawBooking.contact_phone ?? rawBooking.contactPhone, '—'),
+    contactPhone: asString(rawBooking.contact_phone, '—'),
     address: normalizedAddress,
     customerAddress: normalizedAddress,
-    beforeImages: asStringArray(rawBooking.before_images ?? rawBooking.beforeImages),
-    afterImages: asStringArray(rawBooking.after_images ?? rawBooking.afterImages),
-    completionNotes: asString(rawBooking.completion_notes ?? rawBooking.completionNotes, '—'),
-    customerOtpVerified: normalizeFlag(rawBooking.customer_otp_verified ?? rawBooking.customerOtpVerified),
-    customerSignature: asString(rawBooking.customer_signature ?? rawBooking.customerSignature, '—'),
-    rescheduleReason: asString(rawBooking.reschedule_reason ?? rawBooking.rescheduleReason, '—'),
-    cancellationReason: asString(rawBooking.cancellation_reason ?? rawBooking.cancellationReason, '—'),
-    refundEligible: normalizeFlag(rawBooking.refund_eligible ?? rawBooking.refundEligible),
+    beforeImages: asStringArray(rawBooking.before_images),
+    afterImages: asStringArray(rawBooking.after_images),
+    completionNotes: asString(rawBooking.completion_notes, '—'),
+    customerOtpVerified: normalizeFlag(rawBooking.customer_otp_verified),
+    customerSignature: asString(rawBooking.customer_signature, '—'),
+    rescheduleReason: asString(rawBooking.reschedule_reason, '—'),
+    cancellationReason: asString(rawBooking.cancellation_reason, '—'),
+    refundEligible: normalizeFlag(rawBooking.refund_eligible),
   };
 }
 

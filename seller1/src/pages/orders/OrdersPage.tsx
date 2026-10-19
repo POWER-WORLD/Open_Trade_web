@@ -34,66 +34,44 @@ type OrderFilterStatus = OrderStatus | 'all';
 
 interface RawOrderItem {
   order_item_id?: string | number;
-  orderItemId?: string | number;
   product_id?: string | number;
-  productId?: string | number;
   title?: string;
   product_name?: string;
-  productName?: string;
   sku?: string;
   sku_code?: string;
-  skuCode?: string;
   thumbnail?: string;
   quantity?: number | string;
   price?: number | string;
   total_price?: number | string;
-  totalPrice?: number | string;
   currency?: string;
 }
 
 interface RawOrder {
   order_id?: string | number;
-  orderId?: string | number;
   order_number?: string;
-  orderNumber?: string;
   invoice_id?: string | number;
-  invoiceId?: string | number;
   tracking_id?: string | number;
-  trackingId?: string | number;
   buyer_id?: string | number;
-  buyerId?: string | number;
   buyer_name?: string;
-  buyerName?: string;
   buyer_phone?: string;
-  buyerPhone?: string;
   total_amount?: number | string;
-  totalAmount?: number | string;
   status?: string;
   payment_method?: string;
-  paymentMethod?: string;
   payment_status?: string;
-  paymentStatus?: string;
   delivery_status?: string;
-  deliveryStatus?: string;
   shipping_provider?: string;
-  shippingProvider?: string;
   tracking_number?: string;
-  trackingNumber?: string;
   expected_delivery_at?: string;
-  expectedDeliveryAt?: string;
   return_status?: string;
-  returnStatus?: string;
   created_at?: string;
-  createdAt?: string;
   updated_at?: string;
-  updatedAt?: string;
   address?: Record<string, unknown>;
   items?: RawOrderItem[];
 }
 
 interface OrderItem {
   id: string;
-  productId: string;
+  product_id: string;
   title: string;
   sku: string;
   quantity: number;
@@ -297,7 +275,7 @@ function normalizeOptionalStatus(value: string | undefined): string {
 function buyerNameFrom(order: RawOrder): string {
   const address = order.address;
   const addressName = address && typeof address === 'object' ? asString((address as Record<string, unknown>).full_name, '') : '';
-  return asString(order.buyer_name ?? order.buyerName ?? addressName, 'Anonymous buyer');
+  return asString(order.buyer_name ?? addressName, 'Anonymous buyer');
 }
 
 function resolveRegion(order: Order): string {
@@ -340,33 +318,33 @@ function normalizeOrder(order: RawOrder): Order {
   const rawItems = Array.isArray(order.items) ? order.items : [];
 
   return {
-    id: asString(order.order_id ?? order.orderId),
-    orderNumber: asString(order.order_number ?? order.orderNumber, asString(order.order_id ?? order.orderId)),
-    invoiceId: asString(order.invoice_id ?? order.invoiceId),
-    trackingId: asString(order.tracking_id ?? order.trackingId),
-    buyerId: asString(order.buyer_id ?? order.buyerId),
+    id: asString(order.order_id),
+    orderNumber: asString(order.order_number, asString(order.order_id)),
+    invoiceId: asString(order.invoice_id),
+    trackingId: asString(order.tracking_id),
+    buyerId: asString(order.buyer_id),
     buyerName: buyerNameFrom(order),
-    buyerPhone: asString(order.buyer_phone ?? order.buyerPhone),
+    buyerPhone: asString(order.buyer_phone),
     status: normalizeOrderStatus(order.status),
-    paymentMethod: asString(order.payment_method ?? order.paymentMethod, 'cod'),
-    paymentStatus: normalizeMaybeStatus(order.payment_status ?? order.paymentStatus),
-    deliveryStatus: normalizeMaybeStatus(order.delivery_status ?? order.deliveryStatus),
-    shippingProvider: asString(order.shipping_provider ?? order.shippingProvider),
-    trackingNumber: asString(order.tracking_number ?? order.trackingNumber),
-    expectedDeliveryAt: asString(order.expected_delivery_at ?? order.expectedDeliveryAt),
-    returnStatus: normalizeOptionalStatus(order.return_status ?? order.returnStatus),
-    totalAmount: asNumber(order.total_amount ?? order.totalAmount),
-    createdAt: asString(order.created_at ?? order.createdAt),
-    updatedAt: asString(order.updated_at ?? order.updatedAt),
+    paymentMethod: asString(order.payment_method, 'cod'),
+    paymentStatus: normalizeMaybeStatus(order.payment_status),
+    deliveryStatus: normalizeMaybeStatus(order.delivery_status),
+    shippingProvider: asString(order.shipping_provider),
+    trackingNumber: asString(order.tracking_number),
+    expectedDeliveryAt: asString(order.expected_delivery_at),
+    returnStatus: normalizeOptionalStatus(order.return_status),
+    totalAmount: asNumber(order.total_amount),
+    createdAt: asString(order.created_at),
+    updatedAt: asString(order.updated_at),
     address: order.address && typeof order.address === 'object' ? order.address : null,
     items: rawItems.map((item) => ({
-      id: asString(item.order_item_id ?? item.orderItemId ?? item.product_id ?? item.productId),
-      productId: asString(item.product_id ?? item.productId),
-      title: asString(item.title ?? item.product_name ?? item.productName, 'Untitled item'),
-      sku: asString(item.sku ?? item.sku_code ?? item.skuCode),
+      id: asString(item.order_item_id ?? item.product_id),
+      product_id: asString(item.product_id),
+      title: asString(item.title ?? item.product_name, 'Untitled item'),
+      sku: asString(item.sku ?? item.sku_code),
       quantity: asNumber(item.quantity),
       price: asNumber(item.price),
-      totalPrice: asNumber(item.total_price ?? item.totalPrice),
+      totalPrice: asNumber(item.total_price),
       thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
       currency: typeof item.currency === 'string' ? item.currency : undefined
     }))
@@ -545,15 +523,15 @@ export default function OrdersPage(): JSX.Element {
   const visibleOrders = orders;
 
   const updateOrderStatus = useCallback(
-    async (orderId: string, nextStatus: OrderStatus): Promise<void> => {
+    async (order_id: string, nextStatus: OrderStatus): Promise<void> => {
       if (!token) return;
 
       const previousOrders = orders;
-      setMutatingOrderId(orderId);
-      setOrders((currentOrders) => currentOrders.map((order) => (order.id === orderId ? { ...order, status: nextStatus } : order)));
+      setMutatingOrderId(order_id);
+      setOrders((currentOrders) => currentOrders.map((order) => (order.id === order_id ? { ...order, status: nextStatus } : order)));
 
       try {
-        await orderService.updateOrderStatus({ token, order_id: orderId, status: nextStatus });
+        await orderService.updateOrderStatus({ token, order_id, status: nextStatus });
         await fetchOrders();
       } catch (orderError) {
         setOrders(previousOrders);
@@ -572,8 +550,8 @@ export default function OrdersPage(): JSX.Element {
     [selectedOrderIds, visibleOrders]
   );
 
-  const toggleOrderSelection = useCallback((orderId: string): void => {
-    setSelectedOrderIds((current) => (current.includes(orderId) ? current.filter((id) => id !== orderId) : [...current, orderId]));
+  const toggleOrderSelection = useCallback((order_id: string): void => {
+    setSelectedOrderIds((current) => (current.includes(order_id) ? current.filter((id) => id !== order_id) : [...current, order_id]));
   }, []);
 
   const toggleSelectAll = useCallback((): void => {
@@ -605,7 +583,7 @@ export default function OrdersPage(): JSX.Element {
       const nextStatus = statusMap[bulkAction];
       setBulkUpdating(true);
       try {
-        await Promise.all(selectedOrderIds.map((orderId) => orderService.updateOrderStatus({ token, order_id: orderId, status: nextStatus })));
+        await Promise.all(selectedOrderIds.map((order_id) => orderService.updateOrderStatus({ token, order_id, status: nextStatus })));
         await fetchOrders();
         toast.success(`Updated ${selectedOrderIds.length} orders.`);
         setSelectedOrderIds([]);
@@ -1062,7 +1040,7 @@ export default function OrdersPage(): JSX.Element {
                         <div className="space-y-1">
                           <div className="text-sm font-medium text-slate-900">{primaryItem?.title ?? 'Items'}</div>
                           <div className="text-xs text-slate-500">
-                            SKU: {primaryItem?.sku || primaryItem?.productId || '—'} • Qty {primaryItem?.quantity ?? '—'}
+                            SKU: {primaryItem?.sku || primaryItem?.product_id || '—'} • Qty {primaryItem?.quantity ?? '—'}
                           </div>
                           {order.items.length > 1 && <div className="text-xs text-slate-500">+{order.items.length - 1} more item(s)</div>}
                         </div>

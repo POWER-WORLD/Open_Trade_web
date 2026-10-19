@@ -145,7 +145,7 @@ const DashboardOverviewPage: React.FC = () => {
         {/* Unified Header */}
         <PageHeader
           title="Dashboard Overview"
-          subtitle={`Welcome back, ${currentUser?.fullName || 'Seller'}! Performance analytics, feeds, and catalog snapshot for ${shopName}.`}
+          subtitle={`Welcome back, ${currentUser?.full_name || 'Seller'}! Performance analytics, feeds, and catalog snapshot for ${shopName}.`}
           variant="gradient"
           breadcrumbs={[
             { label: 'Home', href: '/seller' },
@@ -435,25 +435,28 @@ const DashboardOverviewPage: React.FC = () => {
                           <span>No customer orders placed yet.</span>
                         </div>
                       ) : (
-                        stats.orders.orders.map((order: any) => (
-                          <div key={order.orderId} className="py-3 flex items-center justify-between hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-bold text-slate-800">#{order.orderId.slice(0, 8)}</span>
-                                <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(order.status)}`}>
-                                  {order.status}
-                                </Badge>
+                        stats.orders.orders.map((order: any) => {
+                          const order_id = String(order.order_id || '');
+                          return (
+                            <div key={order_id} className="py-3 flex items-center justify-between hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-bold text-slate-800">#{order_id.slice(0, 8)}</span>
+                                  <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(order.status)}`}>
+                                    {order.status}
+                                  </Badge>
+                                </div>
+                                <p className="text-xs text-slate-500 font-medium">
+                                  {order.items?.length || 1} item{order.items?.length > 1 ? 's' : ''} • {formatDateTime(order.created_at)}
+                                </p>
                               </div>
-                              <p className="text-xs text-slate-500 font-medium">
-                                {order.items?.length || 1} item{order.items?.length > 1 ? 's' : ''} • {formatDateTime(order.createdAt)}
-                              </p>
+                              <div className="text-right">
+                                <span className="text-sm font-extrabold text-slate-800">{formatCurrency(Number(order.total_amount))}</span>
+                                <p className="text-[10px] text-slate-400 font-medium uppercase">{order.payment_status || 'PREPAID'}</p>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <span className="text-sm font-extrabold text-slate-800">{formatCurrency(Number(order.totalAmount))}</span>
-                              <p className="text-[10px] text-slate-400 font-medium uppercase">{order.paymentStatus || 'PREPAID'}</p>
-                            </div>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   )}
@@ -467,25 +470,28 @@ const DashboardOverviewPage: React.FC = () => {
                           <span>No service bookings scheduled yet.</span>
                         </div>
                       ) : (
-                        stats.bookings.bookings.map((booking: any) => (
-                          <div key={booking.bookingId} className="py-3 flex items-center justify-between hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-bold text-slate-800">#{booking.bookingId.slice(0, 8)}</span>
-                                <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(booking.status)}`}>
-                                  {booking.status}
-                                </Badge>
+                        stats.bookings.bookings.map((booking: any) => {
+                          const booking_id = String(booking.booking_id || '');
+                          return (
+                            <div key={booking_id} className="py-3 flex items-center justify-between hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-bold text-slate-800">#{booking_id.slice(0, 8)}</span>
+                                  <Badge variant="default" className={`text-[10px] font-semibold px-2 py-0.2 ${getOrderStatusColor(booking.status)}`}>
+                                    {booking.status}
+                                  </Badge>
+                                </div>
+                                <p className="text-xs text-slate-500 font-medium">
+                                  Slot: {booking.time_slot || ''} • {formatDateTime(booking.created_at)}
+                                </p>
                               </div>
-                              <p className="text-xs text-slate-500 font-medium">
-                                Slot: {booking.timeSlot} • {formatDateTime(booking.createdAt)}
-                              </p>
+                              <div className="text-right">
+                                <span className="text-sm font-extrabold text-slate-800">{formatCurrency(Number(booking.price))}</span>
+                                <p className="text-[10px] text-slate-400 font-medium uppercase">{booking.payment_status || 'PREPAID'}</p>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <span className="text-sm font-extrabold text-slate-800">{formatCurrency(Number(booking.price))}</span>
-                              <p className="text-[10px] text-slate-400 font-medium uppercase">{booking.paymentStatus || 'PREPAID'}</p>
-                            </div>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   )}

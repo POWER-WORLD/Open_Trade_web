@@ -24,7 +24,7 @@ interface RestockRow {
 
 const ProductMovementPage: React.FC = () => {
   const { token, currentUser } = useAuth() as any;
-  const shopId = currentUser?.shop_id || currentUser?.shopId;
+  const shop_id = currentUser?.shop_id;
 
   const [loading, setLoading] = useState(false);
   const [inventoryRows, setInventoryRows] = useState<any[]>([]);
@@ -33,8 +33,8 @@ const ProductMovementPage: React.FC = () => {
     if (!token) return;
     setLoading(true);
     try {
-      if (shopId) {
-        const res = await getPriceInventoryRows({ token, searchParams: { shop_id: shopId } }).catch(() => null);
+      if (shop_id) {
+        const res = await getPriceInventoryRows({ token, searchParams: { shop_id } }).catch(() => null);
         if (res?.data && Array.isArray(res.data)) {
           setInventoryRows(res.data);
           return;
@@ -45,12 +45,12 @@ const ProductMovementPage: React.FC = () => {
       const rawProducts = Array.isArray(prodRes?.products) ? prodRes.products : Array.isArray(prodRes?.data) ? prodRes.data : [];
       setInventoryRows(
         rawProducts.map((p: any) => ({
-          productId: p.product_id || p._id || p.id,
-          productName: p.product_name || p.name || 'Product',
-          sku: p.sku || p.attributes?.sku || p.product_id,
+          product_id: p.product_id || p._id || p.id,
+          product_name: p.product_name || 'Product',
+          sku: p.sku || p.product_id,
           inventory: {
-            inventory_available_quantity: Number(p.stockQuantity || p.attributes?.stockQuantity || 0),
-            inventory_reorder_level: Number(p.reorderLevel || p.attributes?.reorderLevel || 10)
+            inventory_available_quantity: Number(p.stock_quantity ?? p.inventory?.inventory_available_quantity ?? 0),
+            inventory_reorder_level: Number(p.reorder_level ?? p.inventory?.inventory_reorder_level ?? 10)
           }
         }))
       );
@@ -59,7 +59,7 @@ const ProductMovementPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [token, shopId]);
+  }, [token, shop_id]);
 
   useEffect(() => {
     fetchInventory();
@@ -74,9 +74,9 @@ const ProductMovementPage: React.FC = () => {
         const rec = Math.max(0, min * 2 - current);
 
         return {
-          id: String(row.productId || `inv_${idx + 1}`),
-          name: String(row.productName || 'Catalog Product'),
-          sku: String(row.sku || row.productId || `SKU-${idx + 1}`),
+          id: String(row.product_id || `inv_${idx + 1}`),
+          name: String(row.product_name || 'Catalog Product'),
+          sku: String(row.sku || row.product_id || `SKU-${idx + 1}`),
           currentStock: current,
           minThreshold: min,
           recommendedOrder: rec

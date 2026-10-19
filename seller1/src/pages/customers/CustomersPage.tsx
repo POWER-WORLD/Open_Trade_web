@@ -34,38 +34,25 @@ type CustomerSortKey = 'recent' | 'value' | 'activity' | 'orders';
 
 interface RawOrder {
   order_id?: string | number;
-  orderId?: string | number;
   buyer_id?: string | number;
-  buyerId?: string | number;
   buyer_name?: string;
-  buyerName?: string;
   total_amount?: number | string;
-  totalAmount?: number | string;
   status?: string;
   created_at?: string;
-  createdAt?: string;
   updated_at?: string;
-  updatedAt?: string;
   address?: Record<string, unknown>;
 }
 
 interface RawBooking {
   booking_id?: string | number;
-  bookingId?: string | number;
   buyer_id?: string | number;
-  buyerId?: string | number;
   service_id?: string | number;
-  serviceId?: string | number;
   status?: string;
   notes?: string;
   booking_date?: string;
-  bookingDate?: string;
   time_slot?: string;
-  timeSlot?: string;
   created_at?: string;
-  createdAt?: string;
   updated_at?: string;
-  updatedAt?: string;
 }
 
 interface InquiryProfile {
@@ -278,25 +265,25 @@ function normalizeOrder(rawOrder: RawOrder): OrderRecord {
     : '';
 
   return {
-    id: asString(rawOrder.order_id ?? rawOrder.orderId),
-    buyerId: asString(rawOrder.buyer_id ?? rawOrder.buyerId),
-    buyerName: asString(rawOrder.buyer_name ?? rawOrder.buyerName ?? addressName, 'Anonymous buyer'),
-    totalAmount: asNumber(rawOrder.total_amount ?? rawOrder.totalAmount),
+    id: asString(rawOrder.order_id),
+    buyerId: asString(rawOrder.buyer_id),
+    buyerName: asString(rawOrder.buyer_name ?? addressName, 'Anonymous buyer'),
+    totalAmount: asNumber(rawOrder.total_amount),
     status: asString(rawOrder.status, 'pending'),
-    createdAt: asString(rawOrder.created_at ?? rawOrder.createdAt ?? rawOrder.updated_at ?? rawOrder.updatedAt)
+    createdAt: asString(rawOrder.created_at ?? rawOrder.updated_at)
   };
 }
 
 function normalizeBooking(rawBooking: RawBooking): BookingRecord {
   return {
-    id: asString(rawBooking.booking_id ?? rawBooking.bookingId),
-    buyerId: asString(rawBooking.buyer_id ?? rawBooking.buyerId),
-    serviceId: asString(rawBooking.service_id ?? rawBooking.serviceId),
+    id: asString(rawBooking.booking_id),
+    buyerId: asString(rawBooking.buyer_id),
+    serviceId: asString(rawBooking.service_id),
     status: asString(rawBooking.status, 'pending'),
     notes: asString(rawBooking.notes),
-    bookingDate: asString(rawBooking.booking_date ?? rawBooking.bookingDate),
-    createdAt: asString(rawBooking.created_at ?? rawBooking.createdAt ?? rawBooking.updated_at ?? rawBooking.updatedAt ?? rawBooking.booking_date ?? rawBooking.bookingDate),
-    timeSlot: asString(rawBooking.time_slot ?? rawBooking.timeSlot)
+    bookingDate: asString(rawBooking.booking_date),
+    createdAt: asString(rawBooking.created_at ?? rawBooking.updated_at ?? rawBooking.booking_date),
+    timeSlot: asString(rawBooking.time_slot)
   };
 }
 

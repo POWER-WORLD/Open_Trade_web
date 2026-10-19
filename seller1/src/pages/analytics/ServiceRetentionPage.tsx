@@ -60,15 +60,15 @@ const ServiceRetentionPage: React.FC = () => {
     const map: Record<string, ClientRecord> = {};
 
     bookingList.forEach((b: any, idx: number) => {
-      const buyerId = String(b.buyer_id || b.buyerId || b.buyer_name || b.buyerName || `client_${idx + 1}`);
-      const name = String(b.buyer_name || b.buyerName || 'Client');
-      const contact = String(b.buyer_phone || b.buyerPhone || b.buyer_email || b.buyerEmail || '—');
-      const price = Number(b.price || b.total_amount || b.totalAmount || 0);
-      const date = b.booking_date || b.createdAt || new Date().toISOString();
+      const buyer_id = String(b.buyer_id || b.buyer_name || `client_${idx + 1}`);
+      const name = String(b.buyer_name || 'Client');
+      const contact = String(b.buyer_phone || b.buyer_email || '—');
+      const price = Number(b.price || b.total_amount || 0);
+      const date = b.booking_date || b.created_at || new Date().toISOString();
 
-      if (!map[buyerId]) {
-        map[buyerId] = {
-          id: buyerId,
+      if (!map[buyer_id]) {
+        map[buyer_id] = {
+          id: buyer_id,
           name,
           contact,
           totalBookings: 0,
@@ -78,13 +78,13 @@ const ServiceRetentionPage: React.FC = () => {
         };
       }
 
-      map[buyerId].totalBookings += 1;
-      map[buyerId].totalSpent += price;
-      if (new Date(date) > new Date(map[buyerId].lastBookingDate)) {
-        map[buyerId].lastBookingDate = date;
+      map[buyer_id].totalBookings += 1;
+      map[buyer_id].totalSpent += price;
+      if (new Date(date) > new Date(map[buyer_id].lastBookingDate)) {
+        map[buyer_id].lastBookingDate = date;
       }
-      if (map[buyerId].totalBookings > 1) {
-        map[buyerId].isRepeat = true;
+      if (map[buyer_id].totalBookings > 1) {
+        map[buyer_id].isRepeat = true;
       }
     });
 

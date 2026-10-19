@@ -65,25 +65,25 @@ const ServiceCompletionPage: React.FC = () => {
     { 
       key: 'id', 
       label: 'Booking ID',
-      render: (row: any) => <span className="font-mono text-xs">{row.booking_id || row.bookingId || row.id}</span>
+      render: (row: any) => <span className="font-mono text-xs">{row.booking_id || row.id}</span>
     },
     { 
       key: 'buyerName', 
       label: 'Client Name', 
       sortable: true,
-      render: (row: any) => <span>{row.buyer_name || row.buyerName || 'Client'}</span>
+      render: (row: any) => <span>{row.buyer_name || 'Client'}</span>
     },
     { 
       key: 'serviceName', 
       label: 'Service', 
       sortable: true,
-      render: (row: any) => <span>{row.service_name || row.serviceName || 'Service'}</span>
+      render: (row: any) => <span>{row.service_name || 'Service'}</span>
     },
     { 
       key: 'date', 
       label: 'Date', 
       sortable: true,
-      render: (row: any) => <span>{formatDateTime(row.booking_date || row.createdAt)}</span>
+      render: (row: any) => <span>{formatDateTime(row.booking_date || row.created_at)}</span>
     },
     { 
       key: 'status', 

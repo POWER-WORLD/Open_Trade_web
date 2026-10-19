@@ -327,9 +327,9 @@ const ProductShowPage: FC = () => {
   };
 
   const onManagePriceInventory = (product: any) => {
-    const primaryProductId = String(product?.product_id || '').trim();
-    const alternateProductId = String(product?._id || '').trim();
-    const productIdentifier = primaryProductId || alternateProductId;
+    const primary_product_id = String(product?.product_id || '').trim();
+    const alternate_product_id = String(product?._id || '').trim();
+    const productIdentifier = primary_product_id || alternate_product_id;
 
     if (!productIdentifier) {
       toast.error('Unable to open inventory for this product');
@@ -338,24 +338,24 @@ const ProductShowPage: FC = () => {
 
     const queryParams = new URLSearchParams();
     queryParams.set('product_id', productIdentifier);
-    if (alternateProductId && alternateProductId !== productIdentifier) {
-      queryParams.set('alt_product_id', alternateProductId);
+    if (alternate_product_id && alternate_product_id !== productIdentifier) {
+      queryParams.set('alt_product_id', alternate_product_id);
     }
 
     navigate(`/seller/inventory?${queryParams.toString()}`, {
       state: {
         highlight_product_id: productIdentifier,
-        highlight_product_alt_id: alternateProductId || undefined,
-        highlight_product_ids: [productIdentifier, alternateProductId].filter(Boolean),
+        highlight_product_alt_id: alternate_product_id || undefined,
+        highlight_product_ids: [productIdentifier, alternate_product_id].filter(Boolean),
         highlight_product_name: product?.product_name || ''
       }
     });
   };
 
   const onManageSku = (product: any) => {
-    const primaryProductId = String(product?.product_id || '').trim();
-    const alternateProductId = String(product?._id || '').trim();
-    const productIdentifier = primaryProductId || alternateProductId;
+    const primary_product_id = String(product?.product_id || '').trim();
+    const alternate_product_id = String(product?._id || '').trim();
+    const productIdentifier = primary_product_id || alternate_product_id;
 
     if (!productIdentifier) {
       toast.error('Unable to open SKU editor for this product');
@@ -364,15 +364,15 @@ const ProductShowPage: FC = () => {
 
     const queryParams = new URLSearchParams();
     queryParams.set('product_id', productIdentifier);
-    if (alternateProductId && alternateProductId !== productIdentifier) {
-      queryParams.set('alt_product_id', alternateProductId);
+    if (alternate_product_id && alternate_product_id !== productIdentifier) {
+      queryParams.set('alt_product_id', alternate_product_id);
     }
 
     navigate(`/seller/inventory/sku?${queryParams.toString()}`, {
       state: {
         highlight_product_id: productIdentifier,
-        highlight_product_alt_id: alternateProductId || undefined,
-        highlight_product_ids: [productIdentifier, alternateProductId].filter(Boolean),
+        highlight_product_alt_id: alternate_product_id || undefined,
+        highlight_product_ids: [productIdentifier, alternate_product_id].filter(Boolean),
         highlight_product_name: product?.product_name || ''
       }
     });
