@@ -44,20 +44,18 @@ const resolveSellerIdentifiers = async (auth = {}) => {
   const shops = await SellerShop.find(
     {
       $or: [
-        { sellerId: { $in: baseIdentifiers } },
-        { shopId: { $in: baseIdentifiers } },
         { seller_id: { $in: baseIdentifiers } },
         { shop_id: { $in: baseIdentifiers } }
       ]
     },
-    { sellerId: 1, shopId: 1, seller_id: 1, shop_id: 1 }
+    { seller_id: 1, shop_id: 1 }
   )
     .lean()
     .exec();
 
   const expandedIdentifiers = [
     ...baseIdentifiers,
-    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId, shop?.seller_id, shop?.shop_id])
+    ...shops.flatMap((shop) => [shop?.seller_id, shop?.shop_id])
   ];
 
   return normalizeIdentifiers(expandedIdentifiers);
@@ -74,13 +72,11 @@ router.get('/', requireAuth, async (req, res, next) => {
       });
     }
 
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
     const queryParams = new URLSearchParams();
-    queryParams.set('sellerId', sellerId);
-    queryParams.set('seller_id', sellerId);
+    queryParams.set('seller_id', seller_id);
     if (sellerIdentifiers.length > 0) {
-      queryParams.set('sellerIdentifiers', sellerIdentifiers.join(','));
       queryParams.set('seller_identifiers', sellerIdentifiers.join(','));
     }
 
@@ -173,8 +169,8 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     const resData = await response.json();
 
     // Security validation: verify order belongs to this seller
-    const orderSellerId = resData.data?.order?.sellerId || resData.data?.order?.seller_id || resData.data?.order?.shopId || resData.data?.order?.shop_id;
-    if (orderSellerId && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(orderSellerId)) {
+    const order_seller_id = resData.data?.order?.seller_id || resData.data?.order?.shop_id;
+    if (order_seller_id && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(order_seller_id)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
     }
 
@@ -207,7 +203,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
     }
 
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
 
     // Verify order ownership before updating
     const checkUrl = `${buyerBackendUrl}/api/internal/orders/${id}`;
@@ -223,8 +219,8 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
 
     if (checkRes.ok) {
       const checkData = await checkRes.json();
-      const orderSellerId = checkData.data?.order?.sellerId || checkData.data?.order?.seller_id || checkData.data?.order?.shopId || checkData.data?.order?.shop_id;
-      if (orderSellerId && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(orderSellerId)) {
+      const order_seller_id = checkData.data?.order?.seller_id || checkData.data?.order?.shop_id;
+      if (order_seller_id && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(order_seller_id)) {
         return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
       }
     }
@@ -238,14 +234,10 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
         'x-internal-service-key': getInternalKey()
       },
       body: JSON.stringify({
-        status: normalizedStatus,
         order_status: normalizedStatus,
         actor_type: 'seller',
-        actorType: 'seller',
-        changed_by: sellerId,
-        changedBy: sellerId,
-        seller_id: sellerId,
-        sellerId: sellerId,
+        changed_by: seller_id,
+        seller_id: seller_id,
         message: message || notes || undefined,
       })
     });

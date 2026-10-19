@@ -31,12 +31,12 @@ export const deliveryAdminRouter = Router();
 deliveryAdminRouter.get(
   '/applications/pending',
   asyncHandler(async (_req: Request, res: Response) => {
-    const { city, state, vehicleType, page = 1, limit = 20 } = _req.query;
+    const { city, state, delivery_vehicle_type, page = 1, limit = 20 } = _req.query;
 
     const result = await getPendingApplications({
       city: city as string,
       state: state as string,
-      vehicleType: vehicleType as string,
+      delivery_vehicle_type: delivery_vehicle_type as string,
       skip: ((Number(page) - 1) * Number(limit)) || 0,
       limit: Number(limit),
     });
@@ -70,11 +70,11 @@ deliveryAdminRouter.patch(
     const validated = deliveryApplicationApprovalSchema.parse(_req.body);
 
     // In production, get admin ID from authenticated session
-    const adminId = _req.headers['x-admin-id'] as string || 'admin-system';
+    const admin_id = _req.headers['x-admin-id'] as string || 'admin-system';
 
     const result = await approveDeliveryApplication(
       { ...validated, applicationId },
-      adminId,
+      admin_id,
     );
 
     res.status(200).json({
@@ -91,11 +91,11 @@ deliveryAdminRouter.patch(
     const { applicationId } = _req.params;
     const validated = deliveryApplicationRejectionSchema.parse(_req.body);
 
-    const adminId = _req.headers['x-admin-id'] as string || 'admin-system';
+    const admin_id = _req.headers['x-admin-id'] as string || 'admin-system';
 
     const result = await rejectDeliveryApplication(
       { ...validated, applicationId },
-      adminId,
+      admin_id,
     );
 
     res.status(200).json({
@@ -147,11 +147,11 @@ deliveryAdminRouter.patch(
     const { employeeId } = _req.params;
     const validated = deliveryAgentUpdateSchema.parse(_req.body);
 
-    const adminId = _req.headers['x-admin-id'] as string || 'admin-system';
+    const admin_id = _req.headers['x-admin-id'] as string || 'admin-system';
 
     const result = await updateDeliveryAgent(
       { ...validated, employeeId },
-      adminId,
+      admin_id,
     );
 
     res.status(200).json({
@@ -188,9 +188,9 @@ deliveryAdminRouter.post(
   '/assignments',
   asyncHandler(async (_req: Request, res: Response) => {
     const validated = deliveryAssignmentSchema.parse(_req.body);
-    const adminId = _req.headers['x-admin-id'] as string || 'admin-system';
+    const admin_id = _req.headers['x-admin-id'] as string || 'admin-system';
 
-    const result = await assignDelivery(validated, adminId);
+    const result = await assignDelivery(validated, admin_id);
 
     res.status(201).json({
       success: true,

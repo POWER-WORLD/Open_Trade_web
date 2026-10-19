@@ -14,7 +14,7 @@ import { authService } from '../auth/auth.service';
 import { AppError } from '../../utils/appError';
 
 function getProviderId(req: Request): string | number {
-  const provider_id = req.auth?.provider_id ?? req.auth?.operatorId;
+  const provider_id = req.auth?.provider_id ?? req.auth?.employeeId;
   if (!provider_id) {
     throw new AppError(403, 'Authorization required.');
   }

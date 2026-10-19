@@ -9,9 +9,9 @@ type ReviewCardProps = {
   review: ReviewData;
   isOwn?: boolean;
   onEdit?: (review: ReviewData) => void;
-  onDelete?: (reviewId: string) => void;
-  onVote?: (reviewId: string, voteType: "helpful" | "unhelpful") => void;
-  onReport?: (reviewId: string) => void;
+  onDelete?: (review_id: string) => void;
+  onVote?: (review_id: string, voteType: "helpful" | "unhelpful") => void;
+  onReport?: (review_id: string) => void;
 };
 
 function timeAgo(dateStr: string): string {
@@ -41,13 +41,13 @@ export function ReviewCard({
   const [expanded, setExpanded] = useState(false);
   const [showReportConfirm, setShowReportConfirm] = useState(false);
 
-  const reviewId = review.review_id;
+  const review_id = review.review_id;
   const description = review.review_description || "";
   const isLong = description.length > 300;
   const displayDescription = isLong && !expanded ? description.slice(0, 300) + "..." : description;
 
   return (
-    <article className="rv-card" id={`review-${reviewId}`}>
+    <article className="rv-card" id={`review-${review_id}`}>
       <div className="rv-card-header">
         <div className="rv-card-avatar">
           {(review.reviewer_name || "A").charAt(0).toUpperCase()}
@@ -119,7 +119,7 @@ export function ReviewCard({
               <button
                 type="button"
                 className="rv-vote-btn"
-                onClick={() => onVote(reviewId, "helpful")}
+                onClick={() => onVote(review_id, "helpful")}
                 title="Helpful"
               >
                 👍 {review.helpful_count || 0}
@@ -127,7 +127,7 @@ export function ReviewCard({
               <button
                 type="button"
                 className="rv-vote-btn"
-                onClick={() => onVote(reviewId, "unhelpful")}
+                onClick={() => onVote(review_id, "unhelpful")}
                 title="Not helpful"
               >
                 👎 {review.unhelpful_count || 0}
@@ -143,7 +143,7 @@ export function ReviewCard({
                     type="button"
                     className="rv-report-yes"
                     onClick={() => {
-                      onReport(reviewId);
+                      onReport(review_id);
                       setShowReportConfirm(false);
                     }}
                   >
@@ -186,7 +186,7 @@ export function ReviewCard({
               <button
                 type="button"
                 className="rv-btn rv-btn--small rv-btn--danger"
-                onClick={() => onDelete(reviewId)}
+                onClick={() => onDelete(review_id)}
               >
                 Delete
               </button>

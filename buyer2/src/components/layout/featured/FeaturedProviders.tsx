@@ -47,7 +47,6 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
               provider_description={provider.provider_description}
               provider_experience={provider.provider_experience}
               provider_rating={provider.provider_rating}
-              providerId={provider.provider_id}
               slug={provider.slug || provider.provider_id}
               bannerImage={provider.provider_banner_url || provider.media?.bannerImage}
               avatarImage={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar}
@@ -58,7 +57,7 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
               shop_type={resolvedSellerType}
               seller_type={resolvedSellerType}
               isHybrid={isHybrid}
-              serviceCategory={(provider.categories?.[0] || "").toLowerCase().replace(/[^a-z0-9]+/g, "_")}
+              serviceCategory={(provider.seller_space_categories?.[0] || "").toLowerCase().replace(/[^a-z0-9]+/g, "_")}
               specialty={provider.tagline || provider.provider_description || provider.description}
               rating={provider.provider_rating ?? provider.rating}
               reviewsCount={provider.reviewsCount}
@@ -67,7 +66,7 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
               servicesList={providerServices}
               servicesCount={providerServices.length}
               services_count={providerServices.length}
-              categories={provider.categories}
+              categories={provider.seller_space_categories}
               jobsCompleted={provider.stats?.jobsCompleted}
               followers_count={provider.followersCount}
               distance={provider.distance}

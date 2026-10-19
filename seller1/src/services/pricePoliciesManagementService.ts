@@ -21,8 +21,16 @@ export const getPricePoliciesRows = async ({ token, searchParams = {} }) => {
   });
 };
 
-export const upsertPricePoliciesByServiceId = async ({ token, serviceId, payload }) => {
-  const result = await apiRequest(`/api/price-policies-management/rows/${serviceId}`, {
+export const upsertPricePoliciesByServiceId = async ({
+  token,
+  service_id,
+  payload
+}: {
+  token?: string | null;
+  service_id: string;
+  payload: Record<string, unknown>;
+}) => {
+  const result = await apiRequest(`/api/price-policies-management/rows/${service_id}`, {
     method: 'PUT',
     token,
     body: payload

@@ -4,11 +4,11 @@ export class PriceInventoryManagementController {
   }
 
   getRows = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.priceInventoryManagementService.getRows({
-      shopId,
+      shop_id,
       filters: {
         search: req.query.search,
         status: req.query.status
@@ -19,13 +19,14 @@ export class PriceInventoryManagementController {
   };
 
   upsertByProductId = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const product_id = req.params.product_id;
 
     const result = await this.priceInventoryManagementService.upsertByProductId({
-      shopId,
-      sellerId,
-      productId: req.params.productId,
+      shop_id,
+      seller_id,
+      product_id,
       payload: req.body
     });
 

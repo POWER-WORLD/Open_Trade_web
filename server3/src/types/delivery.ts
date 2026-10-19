@@ -94,10 +94,12 @@ export interface DeliveryAgent {
   phone: string;
   profileImage?: string;
   address: string;
+  address_line_1?: string;
   city: string;
   state: string;
   country: string;
   pincode: string;
+  address_pin_code?: string;
   
   // Vehicle Information
   vehicleType: 'motorcycle' | 'bicycle' | 'car' | 'van' | 'truck';
@@ -137,8 +139,8 @@ export interface DeliveryAgent {
 export interface DeliveryAgentAssignment {
   _id?: string;
   assignmentId: string;
-  orderId: string;
-  deliveryAgentId: string;
+  order_id: string;
+  delivery_id: string;
   employeeId: string;
   
   // Assignment Details
@@ -194,8 +196,8 @@ export interface DeliveryCODRecord {
   _id?: string;
   delivery_id?: string;
   codId: string;
-  orderId: string;
-  deliveryAgentId: string;
+  order_id: string;
+  delivery_id_ref?: string;
   employeeId: string;
   
   // Amount

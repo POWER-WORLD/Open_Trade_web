@@ -90,13 +90,13 @@ type DeliveryApplicationRecord = DeliveryAgentApplication & {
 
 function normalizeApplication(application: DeliveryApplicationRecord): DeliveryAgentApplication {
   const draft = application.draft ?? {};
-  const vType = (application.delivery_vehicle_type || application.vehicleType || String(draft.delivery_vehicle_type || draft.vehicleType || '')) as any;
-  const vNumber = application.delivery_vehicle_number || application.vehicleNumber || String(draft.delivery_vehicle_number || draft.vehicleNumber || '');
+  const vType = (application.delivery_vehicle_type || String(draft.delivery_vehicle_type || '')) as any;
+  const vNumber = application.delivery_vehicle_number || String(draft.delivery_vehicle_number || '');
   const fullName = application.delivery_full_name || application.fullName || String(draft.delivery_full_name || draft.fullName || '');
   const email = application.delivery_email || application.email || String(draft.delivery_email || draft.email || '');
   const phone = application.delivery_phone_number || application.phone || String(draft.delivery_phone_number || draft.phone || '');
-  const addressLine = application.address_line_1 || application.address || String(draft.address_line_1 || draft.address || '');
-  const pinCode = application.address_pin_code || application.pincode || String(draft.address_pin_code || draft.pincode || '');
+  const addressLine = application.address_line_1 || String(draft.address_line_1 || '');
+  const pinCode = application.address_pin_code || String(draft.address_pin_code || '');
 
   return {
     ...application,
@@ -149,7 +149,6 @@ export async function getPendingApplications(
     city?: string;
     state?: string;
     delivery_vehicle_type?: string;
-    vehicleType?: string;
     skip?: number;
     limit?: number;
   },
@@ -163,14 +162,8 @@ export async function getPendingApplications(
 
   if (filter?.city) query.city = filter.city;
   if (filter?.state) query.state = filter.state;
-  const vType = filter?.delivery_vehicle_type || filter?.vehicleType;
-  if (vType) {
-    query.$or = [
-      { delivery_vehicle_type: vType },
-      { vehicleType: vType },
-      { 'draft.delivery_vehicle_type': vType },
-      { 'draft.vehicleType': vType },
-    ];
+  if (filter?.delivery_vehicle_type) {
+    query.delivery_vehicle_type = filter.delivery_vehicle_type;
   }
 
   const skip = filter?.skip || 0;
@@ -208,7 +201,7 @@ export async function getApplicationById(applicationId: string) {
 
 export async function approveDeliveryApplication(
   input: DeliveryApplicationApprovalInput,
-  adminId: string,
+  admin_id: string,
 ) {
   const db = getDb();
 
@@ -236,18 +229,19 @@ export async function approveDeliveryApplication(
     delivery_rating: 0,
     applicationId: input.applicationId,
     employeeId,
-    agentId: employeeId,
     passwordHash,
     fullName: application.delivery_full_name || application.fullName,
     email: application.delivery_email || application.email,
     phone: application.delivery_phone_number || application.phone,
     address: application.address_line_1 || application.address,
+    address_line_1: application.address_line_1,
     city: application.city,
     state: application.state,
     country: application.country,
     pincode: application.address_pin_code || application.pincode,
-    vehicleType: application.vehicleType,
-    vehicleNumber: application.vehicleNumber,
+    address_pin_code: application.address_pin_code,
+    vehicleType: (application.delivery_vehicle_type || application.vehicleType) as any,
+    vehicleNumber: application.delivery_vehicle_number || application.vehicleNumber,
     assignedRegions: input.assignedRegions,
     status: 'active',
     mustChangePassword: true,
@@ -280,7 +274,7 @@ export async function approveDeliveryApplication(
           temporaryPassword: finalPassword,
           mustChangePassword: true,
           isTemporaryPassword: true,
-          reviewedBy: adminId,
+          reviewedBy: admin_id,
           reviewedAt: new Date(),
           reviewNotes: input.reviewNotes,
           updatedAt: new Date(),
@@ -297,7 +291,7 @@ export async function approveDeliveryApplication(
     'status_change',
     `Application approved. Employee ID: ${employeeId}`,
     { applicationId: input.applicationId, assignedRegions: input.assignedRegions },
-    adminId,
+    admin_id,
   );
 
   await db
@@ -326,7 +320,7 @@ export async function approveDeliveryApplication(
 
 export async function rejectDeliveryApplication(
   input: DeliveryApplicationRejectionInput,
-  adminId: string,
+  admin_id: string,
 ) {
   const db = getDb();
 
@@ -335,7 +329,7 @@ export async function rejectDeliveryApplication(
   const updateData: Partial<DeliveryAgentApplication> = {
     status: 'rejected',
     rejectionReason: input.reason,
-    reviewedBy: adminId,
+    reviewedBy: admin_id,
     reviewedAt: new Date(),
     updatedAt: new Date(),
   };
@@ -355,7 +349,7 @@ export async function rejectDeliveryApplication(
     'status_change',
     `Application rejected/resubmission required: ${input.reason}`,
     { applicationId: input.applicationId },
-    adminId,
+    admin_id,
   );
 
   await db
@@ -420,7 +414,7 @@ export async function getAgentByEmployeeId(employeeId: string) {
   return agent;
 }
 
-export async function updateDeliveryAgent(input: DeliveryAgentUpdateInput, adminId: string) {
+export async function updateDeliveryAgent(input: DeliveryAgentUpdateInput, admin_id: string) {
   const agent = await getAgentByEmployeeId(input.employeeId);
 
   const db = getDb();
@@ -439,7 +433,7 @@ export async function updateDeliveryAgent(input: DeliveryAgentUpdateInput, admin
       previousStatus: agent.status,
       newStatus: input.status,
       reason: input.reviewNotes || 'Admin update',
-      performedBy: adminId,
+      performedBy: admin_id,
       createdAt: new Date(),
     };
 
@@ -462,7 +456,7 @@ export async function updateDeliveryAgent(input: DeliveryAgentUpdateInput, admin
     'profile_update',
     'Agent profile updated by admin',
     { changes: updateData },
-    adminId,
+    admin_id,
   );
 
   await db
@@ -477,7 +471,7 @@ export async function updateDeliveryAgent(input: DeliveryAgentUpdateInput, admin
 
 export async function resetDeliveryAgentPassword(
   input: { employeeId: string; newPassword: string },
-  adminId: string,
+  admin_id: string,
 ) {
   const agent = await getAgentByEmployeeId(input.employeeId);
 
@@ -497,7 +491,7 @@ export async function resetDeliveryAgentPassword(
     'password_reset',
     'Password reset by admin',
     {},
-    adminId,
+    admin_id,
   );
 
   await db
@@ -512,15 +506,15 @@ export async function resetDeliveryAgentPassword(
 }
 
 // Delivery Assignments
-export async function assignDelivery(input: DeliveryAssignmentInput, adminId: string) {
+export async function assignDelivery(input: DeliveryAssignmentInput, admin_id: string) {
   const agent = await getAgentByEmployeeId(input.employeeId);
 
   const db = getDb();
 
   const assignment: DeliveryAgentAssignment = {
     assignmentId: `ASSIGN-${Date.now()}-${Math.random().toString(36).substring(7)}`,
-    orderId: input.orderId,
-    deliveryAgentId: agent._id?.toString() || '',
+    order_id: input.order_id,
+    delivery_id: agent._id?.toString() || agent.delivery_id || '',
     employeeId: input.employeeId,
     pickupAddress: input.pickupAddress,
     deliveryAddress: input.deliveryAddress,
@@ -543,9 +537,9 @@ export async function assignDelivery(input: DeliveryAssignmentInput, adminId: st
   const activityLog = buildActivityLog(
     input.employeeId,
     'delivery_completed',
-    `Delivery assigned for order: ${input.orderId}`,
-    { orderId: input.orderId, codAmount: input.codAmount },
-    adminId,
+    `Delivery assigned for order: ${input.order_id}`,
+    { order_id: input.order_id, codAmount: input.codAmount },
+    admin_id,
   );
 
   await db
@@ -558,9 +552,9 @@ export async function assignDelivery(input: DeliveryAssignmentInput, adminId: st
     employeeId: input.employeeId,
     type: 'order_assigned',
     title: 'New Delivery Assigned',
-    message: `A new delivery has been assigned. Order ID: ${input.orderId}`,
+    message: `A new delivery has been assigned. Order ID: ${input.order_id}`,
     isRead: false,
-    metadata: { orderId: input.orderId },
+    metadata: { order_id: input.order_id },
     actionUrl: `/delivery/assignments/${assignment.assignmentId}`,
     createdAt: new Date(),
   };

@@ -19,10 +19,10 @@ const CalendarHolidaysPage: React.FC = () => {
     setLoading(true);
     try {
       const response = await getShopSettings({ token });
-      const hours = response?.shop?.operatingHours || {};
+      const hours = response?.shop?.operating_hours || {};
       setCurrentHours(hours);
-      // The holidayMode can be returned at the top level or within operatingHours
-      setHolidayMode(response?.shop?.holidayMode ?? hours?.holidayMode ?? false);
+      // The holiday_mode can be returned at the top level or within operating_hours
+      setHolidayMode(response?.shop?.holiday_mode ?? hours?.holidayMode ?? false);
     } catch (error: any) {
       toast.error(error?.message || 'Failed to load holiday settings');
     } finally {
@@ -47,7 +47,8 @@ const CalendarHolidaysPage: React.FC = () => {
       await updateShopSettings({
         token,
         payload: {
-          operatingHours: updatedHours
+          operating_hours: updatedHours,
+          holiday_mode: newStatus
         }
       });
 

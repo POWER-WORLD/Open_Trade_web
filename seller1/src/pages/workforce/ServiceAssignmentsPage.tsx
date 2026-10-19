@@ -41,7 +41,7 @@ function AssignmentCard({
 }) {
   const status = (assignment.status || 'assigned').toLowerCase().replace(/ /g, '_');
   const statusClass = STATUS_STYLES[status] || STATUS_STYLES.assigned;
-  const bookingRef = assignment.bookingId || assignment.requestId;
+  const bookingRef = assignment.booking_id || assignment.requestId;
   const address = assignment.serviceAddress || assignment.serviceLocation;
   const dateValue = assignment.scheduledAt || assignment.assignedAt || assignment.createdAt;
 
@@ -135,7 +135,7 @@ function ServiceAssignmentDetailModal({
 
   const status = (assignment.status || 'assigned').toLowerCase().replace(/ /g, '_');
   const statusClass = STATUS_STYLES[status] || STATUS_STYLES.assigned;
-  const bookingRef = assignment.bookingId || assignment.requestId;
+  const bookingRef = assignment.booking_id || assignment.requestId;
   const address = assignment.serviceAddress || assignment.serviceLocation;
   const dateValue = assignment.scheduledAt || assignment.assignedAt || assignment.createdAt;
 
@@ -269,7 +269,7 @@ const ServiceAssignmentsPage: React.FC = () => {
     return assignments.filter(
       (a) =>
         a.assignmentId?.toLowerCase().includes(q) ||
-        a.bookingId?.toLowerCase().includes(q) ||
+        a.booking_id?.toLowerCase().includes(q) ||
         a.requestId?.toLowerCase().includes(q) ||
         a.employeeId?.toLowerCase().includes(q) ||
         a.customerName?.toLowerCase().includes(q) ||

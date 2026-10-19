@@ -141,7 +141,7 @@ const ShippingTrackingPage: React.FC = () => {
     try {
       await updateShipmentStatus({
         token,
-        shipmentId: selectedShipment.shipment_id,
+        shipment_id: selectedShipment.shipment_id,
         payload: updateForm
       });
       toast.success('Shipment status updated');

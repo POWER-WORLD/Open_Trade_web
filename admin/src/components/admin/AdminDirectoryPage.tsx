@@ -34,14 +34,10 @@ export const SELLER_TYPE_DISPLAY: Record<SellerTypeKey, string> = {
 export type DirectoryRecord = {
   record_type?: 'buyer' | 'seller' | 'user';
   account_type?: 'buyer' | 'seller' | 'user';
-  recordType?: string;
-  accountType?: string;
 
   user_id?: string;
-  userId?: string;
 
   buyer_id?: string;
-  buyerId?: string;
   buyer_full_name?: string;
   buyer_email?: string;
   buyer_phone_number?: string;
@@ -52,7 +48,6 @@ export type DirectoryRecord = {
   buyer_updated_at?: string;
 
   seller_id?: string;
-  sellerId?: string;
   seller_full_name?: string;
   seller_email?: string;
   seller_phone_number?: string;
@@ -65,27 +60,17 @@ export type DirectoryRecord = {
   seller_type_label?: string;
 
   shop_id?: string;
-  shopId?: string;
   shop_name?: string;
-  shopName?: string;
   shop_status?: string;
   shop_type?: string;
-  shopType?: string;
-  categories?: string[];
-  subcategories?: string[];
-  shop_categories?: string[];
-  shop_subcategories?: string[];
+  seller_space_categories?: string[];
+  seller_space_subcategories?: string[];
 
   // Fallbacks
-  fullName?: string;
-  email?: string;
-  phone?: string;
   account_status?: string;
   status?: string;
   created_at?: string;
   updated_at?: string;
-  createdAt?: string;
-  updatedAt?: string;
 };
 
 const SCOPE_META: Record<DirectoryScope, { title: string; subtitle: string; endpoint: string }> = {
@@ -110,8 +95,7 @@ export function isSellerItem(item: Partial<DirectoryRecord>): boolean {
   return (
     item.record_type === 'seller' ||
     item.account_type === 'seller' ||
-    item.recordType === 'seller' ||
-    Boolean(item.seller_id || item.sellerId || item.shop_id || item.shopId)
+    Boolean(item.seller_id || item.shop_id)
   );
 }
 
@@ -119,13 +103,12 @@ export function isBuyerItem(item: Partial<DirectoryRecord>): boolean {
   return (
     item.record_type === 'buyer' ||
     item.account_type === 'buyer' ||
-    item.recordType === 'buyer' ||
-    (Boolean(item.buyer_id || item.buyerId) && !isSellerItem(item))
+    (Boolean(item.buyer_id) && !isSellerItem(item))
   );
 }
 
 export function normalizeSellerType(item: Partial<DirectoryRecord>): { key: SellerTypeKey; label: string } {
-  const rawType = String(item.shop_type || item.shopType || 'goods').toLowerCase().trim();
+  const rawType = String(item.shop_type || 'goods').toLowerCase().trim();
   if (rawType.includes('service')) {
     return { key: 'services', label: SELLER_TYPE_DISPLAY.services };
   }
@@ -139,8 +122,7 @@ export function formatJoinedDate(item: DirectoryRecord): { dateStr: string; time
   const rawDate =
     item.buyer_created_at ||
     item.seller_created_at ||
-    item.created_at ||
-    item.createdAt;
+    item.created_at;
 
   if (rawDate) {
     const parsed = new Date(rawDate);
@@ -199,8 +181,8 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
   const navigateToUserDetails = (item: DirectoryRecord) => {
     const isSeller = isSellerItem(item);
     const targetId = isSeller
-      ? (item.seller_id || item.sellerId || item.shop_id || item.user_id || item.userId || '')
-      : (item.buyer_id || item.buyerId || item.user_id || item.userId || '');
+      ? (item.seller_id || item.shop_id || item.user_id || '')
+      : (item.buyer_id || item.user_id || '');
 
     const role = isSeller ? 'seller' : 'buyer';
 
@@ -344,32 +326,25 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
     return result.filter((item) => {
       const typeInfo = normalizeSellerType(item);
       const joined = formatJoinedDate(item);
-      const categories = item.shop_categories || item.categories || [];
-      const subcategories = item.shop_subcategories || item.subcategories || [];
+      const seller_space_categories = item.seller_space_categories || [];
+      const seller_space_subcategories = item.seller_space_subcategories || [];
 
       const searchableText = [
         item.buyer_full_name,
         item.seller_full_name,
-        item.fullName,
         item.buyer_email,
         item.seller_email,
-        item.email,
         item.buyer_phone_number,
         item.seller_phone_number,
-        item.phone,
         item.buyer_id,
-        item.buyerId,
         item.seller_id,
-        item.sellerId,
         item.user_id,
-        item.userId,
         item.shop_name,
-        item.shopName,
         typeInfo.label,
         typeInfo.key,
         joined.dateStr,
-        ...categories,
-        ...subcategories,
+        ...seller_space_categories,
+        ...seller_space_subcategories,
       ]
         .filter(Boolean)
         .join(' ')
@@ -824,20 +799,20 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                   const isBuyer = isBuyerItem(item);
 
                   const displayName = isSeller
-                    ? item.seller_full_name || item.fullName || 'Seller'
-                    : item.buyer_full_name || item.fullName || 'Buyer';
+                    ? item.seller_full_name || 'Seller'
+                    : item.buyer_full_name || 'Buyer';
 
                   const displayEmail = isSeller
-                    ? item.seller_email || item.email || ''
-                    : item.buyer_email || item.email || '';
+                    ? item.seller_email || ''
+                    : item.buyer_email || '';
 
                   const displayPhone = isSeller
-                    ? item.seller_phone_number || item.phone || ''
-                    : item.buyer_phone_number || item.phone || '';
+                    ? item.seller_phone_number || ''
+                    : item.buyer_phone_number || '';
 
                   const displayId = isSeller
-                    ? item.seller_id || item.sellerId || item.user_id || item.userId || ''
-                    : item.buyer_id || item.buyerId || item.user_id || item.userId || '';
+                    ? item.seller_id || item.user_id || ''
+                    : item.buyer_id || item.user_id || '';
 
                   const initials = displayName.charAt(0)?.toUpperCase() || (isSeller ? 'S' : 'B');
                   const sellerTypeInfo = normalizeSellerType(item);
@@ -856,8 +831,8 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                     item.buyer_phone_verified
                   );
 
-                  const categories = item.shop_categories || item.categories || [];
-                  const categoriesText = summarizeCategories(categories);
+                  const seller_space_categories = item.seller_space_categories || [];
+                  const categoriesText = summarizeCategories(seller_space_categories);
                   const joined = formatJoinedDate(item);
 
                   return (
@@ -888,10 +863,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
                                 <p className="truncate text-sm font-semibold text-zinc-900">{displayName}</p>
                                 <p className="truncate text-xs text-zinc-400">{displayEmail}</p>
-                                {isSeller && (item.shop_name || item.shopName) && (
+                                {isSeller && (item.shop_name) && (
                                   <div className="flex items-center gap-1 mt-0.5 text-[11px] font-medium text-zinc-600 truncate">
                                     <Store className="h-3 w-3 shrink-0 text-zinc-500" />
-                                    <span className="truncate">{item.shop_name || item.shopName}</span>
+                                    <span className="truncate">{item.shop_name}</span>
                                   </div>
                                 )}
                               </div>
@@ -1009,21 +984,21 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
                                 <p className="truncate text-sm font-semibold text-zinc-900">
-                                  {item.buyer_full_name || item.fullName || 'Buyer'}
+                                  {item.buyer_full_name || 'Buyer'}
                                 </p>
                                 <p className="truncate text-xs text-zinc-400">
-                                  {item.buyer_email || item.email || ''}
+                                  {item.buyer_email || ''}
                                 </p>
                               </div>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm font-mono text-zinc-600">
-                            {item.buyer_id || item.buyerId || item.user_id || ''}
+                            {item.buyer_id || item.user_id || ''}
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-600">
-                            <div>{item.buyer_phone_number || item.phone || '—'}</div>
+                            <div>{item.buyer_phone_number || '—'}</div>
                             <div className="mt-0.5 text-xs text-zinc-400">
-                              {item.buyer_email || item.email || ''}
+                              {item.buyer_email || ''}
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
@@ -1090,10 +1065,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
                                 <p className="truncate text-sm font-semibold text-zinc-900">
-                                  {item.seller_full_name || item.fullName || 'Seller'}
+                                  {item.seller_full_name || 'Seller'}
                                 </p>
                                 <p className="truncate text-xs text-zinc-400">
-                                  {item.seller_email || item.email || ''}
+                                  {item.seller_email || ''}
                                 </p>
                               </div>
                             </div>
@@ -1113,10 +1088,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-700">
                             <div className="font-semibold text-zinc-900">
-                              {item.shop_name || item.shopName || 'Registered Storefront'}
+                              {item.shop_name || 'Registered Storefront'}
                             </div>
                             <div className="mt-0.5 text-xs font-mono text-zinc-400">
-                              {item.seller_id || item.sellerId || item.shop_id || ''}
+                              {item.seller_id || item.shop_id || ''}
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-600">

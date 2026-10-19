@@ -60,15 +60,15 @@ export default function BookingsPage() {
     if (query) {
       result = result.filter(
         (b) => {
-          const bookingId = (b.booking_id || '').toLowerCase();
-          const buyerId = (b.buyer_id || '').toLowerCase();
-          const providerId = (b.provider_id || '').toLowerCase();
-          const serviceId = (b.service_id || '').toLowerCase();
+          const booking_id = (b.booking_id || '').toLowerCase();
+          const buyer_id = (b.buyer_id || '').toLowerCase();
+          const provider_id = (b.provider_id || '').toLowerCase();
+          const service_id = (b.service_id || '').toLowerCase();
           return (
-            bookingId.includes(query) ||
-            buyerId.includes(query) ||
-            providerId.includes(query) ||
-            serviceId.includes(query)
+            booking_id.includes(query) ||
+            buyer_id.includes(query) ||
+            provider_id.includes(query) ||
+            service_id.includes(query)
           );
         }
       );

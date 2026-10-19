@@ -78,8 +78,8 @@ interface ProfileData {
 interface ShopData {
   shop_name?: string;
   shop_type?: string;
-  categories?: string | string[];
-  subcategories?: string | string[];
+  seller_space_categories?: string | string[];
+  seller_space_subcategories?: string | string[];
   established_year?: string;
   business_email?: string;
   business_phone?: string;
@@ -378,8 +378,8 @@ const AccReviewPage: React.FC = () => {
               <div className="bg-gray-50 rounded-lg p-4 space-y-1">
                 <InfoRow icon={Store} label="Shop Name" value={shop?.shop_name} />
                 <InfoRow icon={Building2} label="Shop Type" value={shop?.shop_type} />
-                <InfoRow icon={Building2} label="Categories" value={shop?.categories} />
-                <InfoRow icon={Building2} label="Subcategories" value={shop?.subcategories} />
+                <InfoRow icon={Building2} label="Categories" value={shop?.seller_space_categories} />
+                <InfoRow icon={Building2} label="Subcategories" value={shop?.seller_space_subcategories} />
                 <InfoRow icon={Calendar} label="Established Year" value={shop?.established_year} />
                 <InfoRow icon={Mail} label="Business Email" value={shop?.business_email} />
                 <InfoRow icon={Phone} label="Business Phone" value={shop?.business_phone} />

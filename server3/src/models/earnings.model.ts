@@ -110,7 +110,7 @@ const codRecordSchema = new Schema(
       trim: true,
       maxlength: 120
     },
-    agent_id: {
+    delivery_id: {
       type: String,
       required: true,
       index: true,
@@ -149,7 +149,7 @@ const codRecordSchema = new Schema(
   }
 );
 
-codRecordSchema.index({ agent_id: 1, status: 1 });
+codRecordSchema.index({ delivery_id: 1, status: 1 });
 
 // ── settlements ──
 

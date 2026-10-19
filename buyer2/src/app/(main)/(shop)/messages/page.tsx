@@ -56,11 +56,11 @@ type ConversationSummary = {
 
 type MessageItem = {
   id: string;
-  conversationId: string;
+  conversation_id: string;
   senderId: string;
   receiverId: string;
   clientMessageId: string | null;
-  messageText: string;
+  message_content: string;
   messageType: string;
   media: {
     url?: string;
@@ -221,7 +221,7 @@ function getMessageImageUrl(message: MessageItem): string | null {
     }
   }
 
-  const trimmedText = message.messageText.trim();
+  const trimmedText = message.message_content.trim();
 
   if (isLikelyImageUrl(trimmedText)) {
     return trimmedText;
@@ -233,11 +233,11 @@ function getMessageImageUrl(message: MessageItem): string | null {
 function toMessageItem(raw: LooseObject): MessageItem {
   return {
     id: String(raw?.id || ''),
-    conversationId: String(raw?.conversationId || ''),
+    conversation_id: String(raw?.conversation_id || ''),
     senderId: formatIdentity(raw?.senderId),
     receiverId: formatIdentity(raw?.receiverId),
     clientMessageId: raw?.clientMessageId ? String(raw.clientMessageId) : null,
-    messageText: String(raw?.messageText || ''),
+    message_content: String(raw?.message_content || ''),
     messageType: String(raw?.messageType || 'text'),
     media: raw?.media || null,
     context: raw?.context || null,
@@ -312,15 +312,15 @@ function MessagesPageContent() {
   const activeConversationIdRef = useRef('');
   const primaryActorIdRef = useRef('');
   const mergeConversationRef = useRef<((incomingRaw: LooseObject, incomingMessage?: MessageItem) => void) | null>(null);
-  const markActiveConversationReadRef = useRef<((conversationId: string) => Promise<void>) | null>(null);
+  const markActiveConversationReadRef = useRef<((conversation_id: string) => Promise<void>) | null>(null);
   const silentSyncRef = useRef<(() => Promise<void>) | null>(null);
 
-  const directReceiverId = formatIdentity(params.get('receiverId') || params.get('directReceiverId'));
-  const requestedConversationId = String(params.get('conversationId') || '');
+  const directReceiverId = formatIdentity(params.get('receiver_id') || params.get('seller_id'));
+  const requestedConversationId = String(params.get('conversation_id') || '');
 
   const pendingContext = useMemo<PendingContext | null>(() => {
-    const entityType = String(params.get('contextType') || params.get('entityType') || '').trim();
-    const entityId = String(params.get('contextId') || params.get('entityId') || params.get('inquiryId') || '').trim();
+    const entityType = String(params.get('context_type') || '').trim();
+    const entityId = String(params.get('context_id') || params.get('inquiry_id') || params.get('shop_id') || params.get('provider_id') || '').trim();
 
     if (!entityType || !entityId) {
       return null;
@@ -401,48 +401,48 @@ function MessagesPageContent() {
     const parsedPrice = priceMatch ? priceMatch[0].replace(/,/g, '') : '0';
 
     const checkoutParams = new URLSearchParams({
-      buyNow: 'true',
-      productId: itemContext.entityId,
+      buy_now: 'true',
+      product_id: itemContext.entityId,
       title: itemContext.title || '',
       thumbnail: itemContext.imageUrl || '',
       price: parsedPrice,
-      sellerId: counterpartId || '',
+      seller_id: counterpartId || '',
     });
     router.push(`/checkout?${checkoutParams.toString()}`);
   };
 
-  const resetRemoteTyping = useCallback((conversationId: string) => {
+  const resetRemoteTyping = useCallback((conversation_id: string) => {
     setTypingByConversation((previous) => {
-      if (!previous[conversationId]) {
+      if (!previous[conversation_id]) {
         return previous;
       }
 
       const next = { ...previous };
-      delete next[conversationId];
+      delete next[conversation_id];
       return next;
     });
   }, []);
 
   const markActiveConversationRead = useCallback(
-    async (conversationId: string) => {
-      if (!conversationId || !token) {
+    async (conversation_id: string) => {
+      if (!conversation_id || !token) {
         return;
       }
 
       const socketRead = socketReady
         ? await emitWithAck('messages:read', {
-            conversationId,
+            conversation_id,
             readerId: primaryActorId,
           })
         : { ok: false };
 
       if (!socketRead?.ok) {
-        await communicationService.markConversationRead(conversationId);
+        await communicationService.markConversationRead(conversation_id);
       }
 
       setConversations((previous) =>
         previous.map((conversation) =>
-          conversation.id === conversationId
+          conversation.id === conversation_id
             ? {
                 ...conversation,
                 unreadCount: 0,
@@ -517,8 +517,8 @@ function MessagesPageContent() {
   }, [activeConversationId, actorIds]);
 
   const loadMessages = useCallback(
-    async (conversationId: string, pageNumber: number, append = false, silent = false) => {
-      if (!conversationId || !token) {
+    async (conversation_id: string, pageNumber: number, append = false, silent = false) => {
+      if (!conversation_id || !token) {
         return;
       }
 
@@ -527,7 +527,7 @@ function MessagesPageContent() {
       }
 
       try {
-        const response = await communicationService.getMessages(conversationId, {
+        const response = await communicationService.getMessages(conversation_id, {
           page: pageNumber,
           limit: 30,
           q: messageSearch || undefined,
@@ -786,7 +786,7 @@ function MessagesPageContent() {
       const currentActiveConversationId = activeConversationIdRef.current;
       const currentActiveConv = conversationsRef.current.find((c) => c.id === currentActiveConversationId);
       const isForActiveThread =
-        incomingMessage.conversationId === currentActiveConversationId ||
+        incomingMessage.conversation_id === currentActiveConversationId ||
         Boolean(
           currentActiveConv &&
             incomingMessage.senderId &&
@@ -804,14 +804,15 @@ function MessagesPageContent() {
     };
 
     const handleReadReceipt = (payload: LooseObject) => {
-      if (!payload?.conversationId) {
+      const conv_id = payload?.conversation_id;
+      if (!conv_id) {
         return;
       }
 
       const currentActiveConversationId = activeConversationIdRef.current;
       const currentPrimaryActorId = primaryActorIdRef.current;
 
-      if (payload.conversationId === currentActiveConversationId) {
+      if (conv_id === currentActiveConversationId) {
         setMessages((previous) =>
           previous.map((message) => {
             if (formatIdentity(message.senderId) !== formatIdentity(currentPrimaryActorId)) {
@@ -830,7 +831,7 @@ function MessagesPageContent() {
 
       setConversations((previous) =>
         previous.map((conversation) =>
-          conversation.id === payload.conversationId
+          conversation.id === conv_id
             ? {
                 ...conversation,
                 unreadCount: 0,
@@ -841,31 +842,32 @@ function MessagesPageContent() {
     };
 
     const handleTyping = (payload: LooseObject) => {
-      if (!payload?.conversationId || !payload?.senderId) {
+      const conv_id = payload?.conversation_id;
+      if (!conv_id || !payload?.senderId) {
         return;
       }
 
-      const conversationId = String(payload.conversationId);
+      const conversation_id = String(conv_id);
 
       if (!payload.isTyping) {
-        resetRemoteTyping(conversationId);
+        resetRemoteTyping(conversation_id);
         return;
       }
 
       setTypingByConversation((previous) => ({
         ...previous,
-        [conversationId]: {
+        [conversation_id]: {
           senderId: formatIdentity(payload.senderId),
         },
       }));
 
-      const existingTimeout = typingTimeoutsRef.current[conversationId];
+      const existingTimeout = typingTimeoutsRef.current[conversation_id];
       if (existingTimeout) {
         window.clearTimeout(existingTimeout);
       }
 
-      typingTimeoutsRef.current[conversationId] = window.setTimeout(() => {
-        resetRemoteTyping(conversationId);
+      typingTimeoutsRef.current[conversation_id] = window.setTimeout(() => {
+        resetRemoteTyping(conversation_id);
       }, 3500);
     };
 
@@ -962,7 +964,7 @@ function MessagesPageContent() {
       }
 
       void emitWithAck('messages:typing', {
-        conversationId: activeConversationId,
+        conversation_id: activeConversationId,
         senderId: primaryActorId,
         receiverId: counterpartId,
         isTyping,
@@ -1057,11 +1059,11 @@ function MessagesPageContent() {
 
     const optimisticMessage: MessageItem = {
       id: clientMessageId,
-      conversationId: activeConversationId,
+      conversation_id: activeConversationId,
       senderId: primaryActorId,
       receiverId: counterpartId,
       clientMessageId,
-      messageText: trimmed,
+      message_content: trimmed,
       messageType: attachedMedia
         ? attachedMedia.mimeType?.startsWith('image/')
           ? 'image'
@@ -1088,7 +1090,7 @@ function MessagesPageContent() {
       const payload = {
         senderId: primaryActorId,
         receiverId: counterpartId,
-        messageText: trimmed,
+        message_content: trimmed,
         messageType: optimisticMessage.messageType,
         media: attachedMedia || undefined,
         context: chosenContext || undefined,
@@ -1441,7 +1443,7 @@ function MessagesPageContent() {
                           const imageUrl = getMessageImageUrl(message);
                           const hideTextUrl =
                             Boolean(imageUrl) &&
-                            message.messageText.trim().toLowerCase() === String(imageUrl).trim().toLowerCase();
+                            message.message_content.trim().toLowerCase() === String(imageUrl).trim().toLowerCase();
 
                           return (
                             <article
@@ -1611,8 +1613,8 @@ function MessagesPageContent() {
                                 </a>
                               ) : null}
 
-                              {message.messageText && !hideTextUrl ? (
-                                <p className="whitespace-pre-wrap leading-relaxed">{message.messageText}</p>
+                              {message.message_content && !hideTextUrl ? (
+                                <p className="whitespace-pre-wrap leading-relaxed">{message.message_content}</p>
                               ) : null}
 
                               {message.media?.url && !imageUrl ? (

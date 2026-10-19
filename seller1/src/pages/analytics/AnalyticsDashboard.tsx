@@ -19,7 +19,7 @@ const COLORS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
 
 const AnalyticsDashboard: React.FC = () => {
   const { token, currentUser } = useAuth() as any;
-  const isServices = currentUser?.spaceType === 'services';
+  const isServices = currentUser?.shop_type === 'services';
 
   const [loading, setLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState<any>(null);

@@ -290,7 +290,7 @@ export const BookingsPage: React.FC = () => {
         status: filters.status,
         search: filters.search,
         executor: filters.executor,
-        paymentStatus: filters.paymentStatus
+        payment_status: filters.paymentStatus
       })) as BookingApiResponse;
 
       const normalized = normalizeResponse(response);
@@ -345,7 +345,7 @@ export const BookingsPage: React.FC = () => {
       );
 
       try {
-        await bookingService.updateBookingStatus({ token, bookingId, status: nextStatus });
+        await bookingService.updateBookingStatus({ token, booking_id: bookingId, status: nextStatus });
         await fetchBookings();
       } catch (bookingError) {
         setBookings(previousBookings);

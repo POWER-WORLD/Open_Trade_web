@@ -13,7 +13,7 @@ import { formatCurrency } from '@/utils/formatters';
 
 const AnalyticsPerformancePage: React.FC = () => {
   const { token, currentUser } = useAuth() as any;
-  const isServices = currentUser?.spaceType === 'services';
+  const isServices = currentUser?.shop_type === 'services';
 
   const [loading, setLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState<any>(null);

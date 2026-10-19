@@ -9,15 +9,9 @@ const formatUserProfileResponse = (user) => {
   return {
     ...user,
     email_verified: isEmailVerified,
-    emailVerified: isEmailVerified,
     phone_verified: isPhoneVerified,
-    phoneVerified: isPhoneVerified,
-    is_verified: isEmailVerified,
-    isVerified: isEmailVerified,
     seller_verification_status: verificationStatus,
-    verification_status: verificationStatus,
-    seller_account_status: user.seller_account_status || 'active',
-    account_status: user.seller_account_status || 'active'
+    seller_account_status: user.seller_account_status || 'active'
   };
 };
 
@@ -26,16 +20,16 @@ export class ProfileService {
     this.accountRepository = accountRepository;
   }
 
-  async getMyProfile({ userId, sellerId }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async getMyProfile({ user_id, seller_id }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
     return { profile: formatUserProfileResponse(user) };
   }
 
-  async updateMyProfile({ userId, sellerId, payload }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async updateMyProfile({ user_id, seller_id, payload }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
@@ -56,7 +50,7 @@ export class ProfileService {
       );
     }
 
-    const updatedUser = await this.accountRepository.updateSellerUserProfile(userId, payload);
+    const updatedUser = await this.accountRepository.updateSellerUserProfile(user_id, payload);
     try {
       const { SellerShop } = await import('../entities/SellerShopEntity.js');
       const { dispatchSyncEvent } = await import('../../../shared/utils/eventDispatcher.js');
@@ -73,18 +67,18 @@ export class ProfileService {
     };
   }
 
-  async getMyPaymentDetails({ userId, sellerId }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async getMyPaymentDetails({ user_id, seller_id }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    const paymentDetails = await this.accountRepository.getSellerUserPaymentDetails(sellerId);
+    const paymentDetails = await this.accountRepository.getSellerUserPaymentDetails(seller_id);
     return { paymentDetails: paymentDetails || {} };
   }
 
-  async updateMyPaymentDetails({ userId, sellerId, payload }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async updateMyPaymentDetails({ user_id, seller_id, payload }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
@@ -95,7 +89,7 @@ export class ProfileService {
       paypal: payload.paypal || {}
     };
 
-    const updatedPayment = await this.accountRepository.updateSellerUserPaymentDetails(sellerId, normalizedPayload);
+    const updatedPayment = await this.accountRepository.updateSellerUserPaymentDetails(seller_id, normalizedPayload);
 
     return {
       message: 'Payment details updated successfully',
@@ -103,13 +97,13 @@ export class ProfileService {
     };
   }
 
-  async clearMyPaymentDetails({ userId, sellerId }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async clearMyPaymentDetails({ user_id, seller_id }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    await this.accountRepository.clearSellerUserPaymentDetails(sellerId);
+    await this.accountRepository.clearSellerUserPaymentDetails(seller_id);
 
     return {
       message: 'Payment details cleared successfully',

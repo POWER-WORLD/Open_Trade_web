@@ -26,61 +26,38 @@ function mapOrderToDualDto(o: any) {
 
   const mappedItems = (o.order_items || []).map((i: any) => ({
     order_item_id: i.order_item_id,
-    orderItemId: i.order_item_id,
     order_id: i.order_id,
-    orderId: i.order_id,
     product_id: i.product_id,
-    productId: i.product_id,
     order_item_name: i.order_item_name,
-    name: i.order_item_name,
     order_item_quantity: i.order_item_quantity,
-    quantity: i.order_item_quantity,
     order_item_price: Number(i.order_item_price),
-    price: Number(i.order_item_price),
     order_item_total_amount: Number(i.order_item_total_amount),
-    totalPrice: Number(i.order_item_total_amount),
     order_item_thumbnail: i.order_item_thumbnail || '/assets/images/placeholder-product.svg',
-    image: i.order_item_thumbnail || '/assets/images/placeholder-product.svg',
     order_item_currency: i.order_item_currency || 'INR',
-    currency: i.order_item_currency || 'INR',
   }));
 
   const mappedEvents = (o.order_events || []).map((e: any) => ({
     event_id: e.event_id,
-    eventId: e.event_id,
     order_id: e.order_id,
-    orderId: e.order_id,
     previous_status: e.previous_status,
-    previousStatus: e.previous_status,
     status: e.new_status,
     new_status: e.new_status,
-    newStatus: e.new_status,
     actor_type: e.actor_type,
-    actorType: e.actor_type,
     changed_by: e.changed_by,
-    changedBy: e.changed_by,
     message: e.message,
     note: e.message,
     timestamp: e.created_at,
     created_at: e.created_at,
-    createdAt: e.created_at,
   }));
 
   return {
     order_id: o.order_id,
-    orderId: o.order_id,
     order_number: publicOrderNumber,
-    orderNumber: publicOrderNumber,
     buyer_id: o.buyer_id,
-    buyerId: o.buyer_id,
     seller_id: o.seller_id,
-    sellerId: o.seller_id,
     shop_id: o.shop_id,
-    shopId: o.shop_id,
     delivery_id: o.delivery_id,
-    deliveryId: o.delivery_id,
     order_total_amount: Number(o.order_total_amount),
-    totalAmount: Number(o.order_total_amount),
     order_status: o.order_status,
     status: o.order_status,
     order_payment_method: o.order_payment_method,
@@ -118,13 +95,9 @@ export async function getInternalOrdersController(
   try {
     const rawSellerId = typeof req.query.seller_id === 'string'
       ? req.query.seller_id
-      : typeof req.query.sellerId === 'string'
-      ? req.query.sellerId
       : '';
     const rawIdentifiers = typeof req.query.seller_identifiers === 'string'
       ? req.query.seller_identifiers
-      : typeof req.query.sellerIdentifiers === 'string'
-      ? req.query.sellerIdentifiers
       : '';
 
     const identifierSet = new Set<string>();
@@ -462,9 +435,9 @@ export async function patchInternalOrderStatusController(
     const rawStatus = req.body.order_status || req.body.status;
     const rawShippingStatus = req.body.order_shipping_status || req.body.shipping_status || req.body.delivery_status || req.body.deliveryStatus;
     const rawPaymentStatus = req.body.order_payment_status || req.body.payment_status || req.body.paymentStatus;
-    const rawDeliveryId = req.body.delivery_id || req.body.deliveryId;
-    const actorType = (req.body.actor_type || req.body.actorType || 'seller') as any;
-    const changedBy = req.body.changed_by || req.body.changedBy || req.body.seller_id || req.body.sellerId || 'seller';
+    const rawDeliveryId = req.body.delivery_id;
+    const actorType = (req.body.actor_type || 'seller') as any;
+    const changedBy = req.body.changed_by || req.body.seller_id || 'seller';
     const message = req.body.message || req.body.notes || req.body.note;
 
     let target_order_status: CanonicalOrderStatus | undefined = undefined;
@@ -1512,10 +1485,10 @@ export async function postInternalReviewResponseController(
 ): Promise<void> {
   try {
     const review_id = String(req.params.review_id);
-    const { text, respondedBy, clearResponse } = req.body;
+    const { response_text, responded_by, clear_response } = req.body;
 
-    if (!clearResponse && (!text || !String(text).trim())) {
-      throw new AppError(400, 'Response text is required.');
+    if (!clear_response && (!response_text || !String(response_text).trim())) {
+      throw new AppError(400, 'response_text is required.');
     }
 
     const db = mongoose.connection.db;
@@ -1524,16 +1497,16 @@ export async function postInternalReviewResponseController(
     }
 
     const reviewsCol = db.collection('reviews');
-    const responseObj = clearResponse
+    const responseObj = clear_response
       ? {
           text: '',
-          respondedBy: '',
-          respondedAt: null,
+          responded_by: '',
+          responded_at: null,
         }
       : {
-          text: String(text).trim(),
-          respondedBy: String(respondedBy || 'Seller').trim(),
-          respondedAt: new Date(),
+          text: String(response_text).trim(),
+          responded_by: String(responded_by || 'Seller').trim(),
+          responded_at: new Date(),
         };
 
     const updated = await reviewsCol.findOneAndUpdate(

@@ -134,7 +134,7 @@ router.get('/sellers/:id', async (req, res, next) => {
     const user = users[0] || null;
     const sId = user?.seller_id || user?.user_id || id;
     const shop = await SellerShop.findOne({
-      $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }]
+      $or: [{ seller_id: sId }, { shop_id: id }]
     }).lean().exec();
 
     if (!user && !shop) {
@@ -226,33 +226,27 @@ router.patch('/sellers/:id', async (req, res, next) => {
     const shopUpdate = {};
     if (payload.shop_name) {
       shopUpdate.shop_name = payload.shop_name;
-      shopUpdate.spaceName = payload.shop_name;
-      shopUpdate.space_name = payload.shop_name;
     }
     if (payload.shop_type) {
       shopUpdate.shop_type = payload.shop_type;
-      shopUpdate.spaceType = payload.shop_type;
-      shopUpdate.space_type = payload.shop_type;
     }
     if (payload.shop_status) {
       shopUpdate.shop_status = payload.shop_status;
-      shopUpdate.status = payload.shop_status;
-    } else if (payload.seller_account_status || payload.account_status || payload.status) {
-      const rawStatus = String(payload.seller_account_status || payload.account_status || payload.status).toLowerCase();
+    } else if (payload.seller_account_status) {
+      const rawStatus = String(payload.seller_account_status).toLowerCase();
       const derivedShopStatus = rawStatus === 'active' ? 'active' : (rawStatus === 'suspended' ? 'suspended' : 'inactive');
       shopUpdate.shop_status = derivedShopStatus;
-      shopUpdate.status = derivedShopStatus;
     }
-    if (Array.isArray(payload.categories)) {
-      shopUpdate.categories = payload.categories;
+    if (Array.isArray(payload.seller_space_categories)) {
+      shopUpdate.seller_space_categories = payload.seller_space_categories;
     }
-    if (Array.isArray(payload.subcategories)) {
-      shopUpdate.subcategories = payload.subcategories;
+    if (Array.isArray(payload.seller_space_subcategories)) {
+      shopUpdate.seller_space_subcategories = payload.seller_space_subcategories;
     }
 
     if (Object.keys(shopUpdate).length > 0) {
       await SellerShop.findOneAndUpdate(
-        { $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }] },
+        { $or: [{ seller_id: sId }, { shop_id: id }] },
         { $set: shopUpdate },
         { new: true }
       ).exec();
@@ -277,7 +271,7 @@ router.patch('/sellers/:id', async (req, res, next) => {
       [id]
     );
     const updatedShop = await SellerShop.findOne({
-      $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }]
+      $or: [{ seller_id: sId }, { shop_id: id }]
     }).lean().exec();
 
     res.json({
@@ -311,7 +305,7 @@ router.delete('/sellers/:id', async (req, res, next) => {
     }
 
     await SellerShop.deleteOne({
-      $or: [{ seller_id: sId }, { sellerId: sId }, { shop_id: id }]
+      $or: [{ seller_id: sId }, { shop_id: id }]
     }).exec();
 
     res.json({
@@ -389,22 +383,16 @@ router.get('/marketplace/products/:idOrSlug', async (req, res, next) => {
     }
 
     const inventory = await PriceInventoryManagement.findOne({
-      $or: [
-        { product_id: product.product_id },
-        { productId: product.product_id }
-      ]
+      product_id: product.product_id
     }).lean().exec();
     const shop = await SellerShop.findOne({
-      $or: [
-        { shop_id: product.shop_id || product.shopId },
-        { shopId: product.shop_id || product.shopId }
-      ]
+      shop_id: product.shop_id
     }).lean().exec();
     let sellerUser = null;
-    if (shop?.seller_id || shop?.sellerId) {
+    if (shop?.seller_id) {
       const userResult = await pgPool.query(
         'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
-        [shop.seller_id || shop.sellerId]
+        [shop.seller_id]
       );
       sellerUser = userResult.rows[0] || null;
     }
@@ -430,7 +418,6 @@ router.get('/marketplace/shops/:idOrSlug', async (req, res, next) => {
     const shop = await SellerShop.findOne({
       $or: [
         { shop_id: idOrSlug },
-        { shopId: idOrSlug },
         { slug: idOrSlug }
       ]
     }).lean().exec();
@@ -441,7 +428,7 @@ router.get('/marketplace/shops/:idOrSlug', async (req, res, next) => {
 
     const userResult = await pgPool.query(
       'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
-      [shop.seller_id || shop.sellerId]
+      [shop.seller_id]
     );
 
     res.json({
@@ -471,13 +458,13 @@ router.get('/marketplace/services/:idOrSlug', async (req, res, next) => {
       return res.status(404).json({ status: 'error', message: 'Service not found' });
     }
 
-    const policy = await PricePoliciesManagement.findOne({ serviceId: service.service_id }).lean().exec();
-    const provider = await SellerShop.findOne({ shopId: service.shopId }).lean().exec();
+    const policy = await PricePoliciesManagement.findOne({ service_id: service.service_id }).lean().exec();
+    const provider = await SellerShop.findOne({ shop_id: service.shop_id }).lean().exec();
     let sellerUser = null;
-    if (provider?.sellerId) {
+    if (provider?.seller_id) {
       const userResult = await pgPool.query(
         'SELECT user_id, seller_id, full_name, email, phone, status, email_verified, phone_verified, profile_photo_url, short_bio, created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
-        [provider.sellerId]
+        [provider.seller_id]
       );
       sellerUser = userResult.rows[0] || null;
     }
@@ -509,27 +496,19 @@ router.post('/inventory/deduct', async (req, res, next) => {
 
     const results = [];
     for (const item of items) {
-      const productId = String(item.product_id || item.productId || item.itemId || '').trim();
+      const product_id = String(item.product_id || '').trim();
       const qty = Math.max(1, Number(item.quantity) || 1);
-      if (!productId) continue;
+      if (!product_id) continue;
 
       // Atomic decrement with condition availableStock >= qty
       const updatedInv = await PriceInventoryManagement.findOneAndUpdate(
         {
-          $or: [{ product_id: productId }, { productId }],
-          $and: [
-            {
-              $or: [
-                { 'inventory.inventory_available_quantity': { $gte: qty } },
-                { 'inventory.availableStock': { $gte: qty } }
-              ]
-            }
-          ]
+          product_id,
+          'inventory.inventory_available_quantity': { $gte: qty }
         },
         {
           $inc: {
-            'inventory.inventory_available_quantity': -qty,
-            'inventory.availableStock': -qty
+            'inventory.inventory_available_quantity': -qty
           },
           $set: { updatedAt: new Date() }
         },
@@ -537,39 +516,35 @@ router.post('/inventory/deduct', async (req, res, next) => {
       );
 
       if (!updatedInv) {
-        const currentInv = await PriceInventoryManagement.findOne({ $or: [{ product_id: productId }, { productId }] }).lean();
-        const availableStock = currentInv?.inventory?.inventory_available_quantity ?? currentInv?.inventory?.availableStock ?? 0;
+        const currentInv = await PriceInventoryManagement.findOne({ product_id }).lean();
+        const availableStock = currentInv?.inventory?.inventory_available_quantity ?? 0;
         results.push({
-          product_id: productId,
-          productId,
+          product_id,
           requested: qty,
           success: false,
           inventory_available_quantity: availableStock,
-          availableStock,
           reason: currentInv ? 'Insufficient stock' : 'Product inventory record not found'
         });
         continue;
       }
 
-      const remainingStock = updatedInv.inventory?.inventory_available_quantity ?? updatedInv.inventory?.availableStock ?? 0;
+      const remainingStock = updatedInv.inventory?.inventory_available_quantity ?? 0;
       // Check if stock reached 0, transition status if needed
       if (remainingStock <= 0) {
         await PriceInventoryManagement.updateOne(
-          { $or: [{ product_id: productId }, { productId }] },
+          { product_id },
           { $set: { status: 'out_of_stock' } }
         );
       }
 
       // Dispatch real-time sync event so buyer storefront cache invalidates instantly
-      void dispatchSyncEvent('ProductUpdated', productId);
+      void dispatchSyncEvent('ProductUpdated', product_id);
 
       results.push({
-        product_id: productId,
-        productId,
+        product_id,
         requested: qty,
         success: true,
-        inventory_available_quantity: remainingStock,
-        remainingStock
+        inventory_available_quantity: remainingStock
       });
     }
 
@@ -594,7 +569,7 @@ router.post('/reviews/sync', async (req, res) => {
 // POST /api/internal/messages/sync
 router.post('/messages/sync', async (req, res, next) => {
   try {
-    const { event, message, conversation, conversationId, readerId } = req.body;
+    const { event, message, conversation, conversation_id, reader_id } = req.body;
     if (!event) {
       return res.status(400).json({ status: 'error', message: 'event is required' });
     }
@@ -604,92 +579,99 @@ router.post('/messages/sync', async (req, res, next) => {
 
     if (event === 'inquiry:created' && req.body.inquiry) {
       const inq = req.body.inquiry;
-      const customerId = String(inq.customerId || '').trim().toUpperCase();
-      const sellerId = String(inq.sellerId || '').trim().toUpperCase();
+      const buyer_id = String(inq.buyer_id || '').trim().toUpperCase();
+      const seller_id = String(inq.seller_id || '').trim().toUpperCase();
 
-      let existingInquiry = inq.id ? await CustomerInquiry.findById(inq.id) : null;
+      let existingInquiry = inq.inquiry_id ? await CustomerInquiry.findById(inq.inquiry_id) : null;
       if (!existingInquiry) {
         existingInquiry = await CustomerInquiry.create({
-          ...(inq.id ? { _id: inq.id } : {}),
-          customerId,
-          sellerId,
-          shopId: inq.shopId || '',
-          targetType: inq.targetType || 'generic',
-          targetId: inq.targetId || '',
+          ...(inq.inquiry_id ? { _id: inq.inquiry_id } : {}),
+          buyer_id,
+          seller_id,
+          shop_id: inq.shop_id || '',
+          target_type: inq.target_type || 'generic',
+          target_id: inq.target_id || '',
           subject: inq.subject || 'Customer Inquiry',
-          message: inq.message || '',
+          message_content: inq.message_content || '',
           status: inq.status || 'open',
           priority: inq.priority || 'medium',
-          isReadBySeller: false,
-          isReadByCustomer: true,
-          customerProfile: inq.customerProfile || { role: 'customer' },
-          sellerProfile: inq.sellerProfile || { role: 'seller' },
+          is_read_by_seller: false,
+          is_read_by_buyer: true,
+          buyer_profile: inq.buyer_profile || { role: 'customer' },
+          seller_profile: inq.seller_profile || { role: 'seller' },
           replies: inq.replies || [],
-          lastMessageAt: inq.lastMessageAt ? new Date(inq.lastMessageAt) : new Date(),
+          last_message_at: inq.last_message_at ? new Date(inq.last_message_at) : new Date(),
           metadata: inq.metadata || {}
         });
       }
 
       await Notification.create({
-        recipientId: sellerId,
-        actorId: customerId,
-        type: 'inquiry',
-        title: 'New customer inquiry',
-        body: inq.subject || 'You received a new customer inquiry',
-        entityType: 'inquiry',
-        entityId: String(existingInquiry._id),
-        metadata: {
-          inquiryId: String(existingInquiry._id),
-          customerId,
-          sellerId
+        notification_recipient_id: seller_id,
+        actor_id: buyer_id,
+        notification_type: 'inquiry',
+        notification_title: 'New customer inquiry',
+        notification_content: inq.subject || 'You received a new customer inquiry',
+        entity_type: 'inquiry',
+        entity_id: String(existingInquiry._id),
+        notification_metadata: {
+          inquiry_id: String(existingInquiry._id),
+          buyer_id,
+          seller_id
         }
       });
 
       return res.json({ status: 'success', message: 'Inquiry synced to seller' });
     }
 
-    if (event === 'inquiry:replied' && req.body.inquiryId && req.body.reply) {
-      const { inquiryId, reply, status } = req.body;
-      const inq = await CustomerInquiry.findById(inquiryId);
+    if (event === 'inquiry:replied' && req.body.inquiry_id && req.body.reply) {
+      const inquiry_id = req.body.inquiry_id;
+      const { reply, status } = req.body;
+      const inq = await CustomerInquiry.findById(inquiry_id);
       if (inq) {
+        const sender_id = reply.message_sender_id;
+        const sender_role = reply.sender_role;
+        const message_content = reply.message_content;
+        const message_created_at = reply.message_created_at;
+
         inq.replies.push({
-          senderId: reply.senderId,
-          senderRole: reply.senderRole,
-          message: reply.message,
-          createdAt: reply.createdAt ? new Date(reply.createdAt) : new Date()
+          message_sender_id: sender_id,
+          sender_role: sender_role,
+          message_content: message_content,
+          message_created_at: message_created_at ? new Date(message_created_at) : new Date()
         });
-        if (reply.senderRole === 'customer') {
-          inq.isReadBySeller = false;
+        if (sender_role === 'customer') {
+          inq.is_read_by_seller = false;
         }
         if (status) {
           inq.status = status;
         }
-        inq.lastMessageAt = new Date();
+        inq.last_message_at = new Date();
         await inq.save();
 
-        if (reply.senderRole === 'customer') {
+        if (sender_role === 'customer') {
           await Notification.create({
-            recipientId: inq.sellerId,
-            actorId: reply.senderId,
-            type: 'inquiry',
-            title: 'Customer replied to inquiry',
-            body: reply.message || 'New reply from customer',
-            entityType: 'inquiry',
-            entityId: String(inq._id),
-            metadata: { inquiryId: String(inq._id) }
+            notification_recipient_id: inq.seller_id,
+            actor_id: sender_id,
+            notification_type: 'inquiry',
+            notification_title: 'Customer replied to inquiry',
+            notification_content: message_content || 'New reply from customer',
+            entity_type: 'inquiry',
+            entity_id: String(inq._id),
+            notification_metadata: { inquiry_id: String(inq._id) }
           });
         }
       }
       return res.json({ status: 'success', message: 'Inquiry reply synced to seller' });
     }
 
-    if (event === 'inquiry:status_updated' && req.body.inquiryId && req.body.status) {
-      const { inquiryId, status } = req.body;
-      const inq = await CustomerInquiry.findById(inquiryId);
+    if (event === 'inquiry:status_updated' && req.body.inquiry_id && req.body.status) {
+      const inquiry_id = req.body.inquiry_id;
+      const { status } = req.body;
+      const inq = await CustomerInquiry.findById(inquiry_id);
       if (inq) {
         inq.status = status;
         if (status === 'resolved' || status === 'closed') {
-          inq.isReadBySeller = true;
+          inq.is_read_by_seller = true;
         }
         await inq.save();
       }
@@ -697,22 +679,22 @@ router.post('/messages/sync', async (req, res, next) => {
     }
 
     if (event === 'message:created' && message) {
-      const senderId = String(message.senderId || '').trim().toUpperCase();
-      const receiverId = String(message.receiverId || '').trim().toUpperCase();
-      const participants = [senderId, receiverId].filter(Boolean).sort();
-      const participantsKey = participants.join('::');
+      const sender_id = String(message.message_sender_id || '').trim().toUpperCase();
+      const receiver_id = String(message.message_receiver_id || '').trim().toUpperCase();
+      const participants = [sender_id, receiver_id].filter(Boolean).sort();
+      const participants_key = participants.join('::');
 
       // Resolve all identity aliases for the receiver (seller)
-      let sellerAliases = [receiverId];
+      let sellerAliases = [receiver_id];
       try {
         const uRes = await pgPool.query(
           'SELECT user_id, seller_id FROM seller_users WHERE user_id = $1 OR seller_id = $1',
-          [receiverId]
+          [receiver_id]
         );
         if (uRes.rows.length > 0) {
           const row = uRes.rows[0];
           sellerAliases = Array.from(
-            new Set([receiverId, row.user_id, row.seller_id].filter(Boolean).map((s) => String(s).toUpperCase()))
+            new Set([receiver_id, row.user_id, row.seller_id].filter(Boolean).map((s) => String(s).toUpperCase()))
           );
         }
       } catch (e) {
@@ -720,17 +702,17 @@ router.post('/messages/sync', async (req, res, next) => {
       }
 
       let convDoc = null;
-      if (participantsKey) {
+      if (participants_key) {
         convDoc = await Conversation.findOne({
           $or: [
-            { participantsKey },
+            { participants_key },
             {
-              participants: senderId,
+              participants: sender_id,
               $or: [
                 { participants: { $in: sellerAliases } },
                 {
-                  participantsKey: {
-                    $in: sellerAliases.map((alias) => [senderId, alias].sort().join('::'))
+                  participants_key: {
+                    $in: sellerAliases.map((alias) => [sender_id, alias].sort().join('::'))
                   }
                 }
               ]
@@ -738,96 +720,109 @@ router.post('/messages/sync', async (req, res, next) => {
           ]
         });
 
+        const last_msg_content = message.message_content || (message.context?.title ? `[Inquiry: ${message.context.title}]` : '');
+
         if (!convDoc) {
           convDoc = await Conversation.create({
             participants,
-            participantsKey,
-            participantProfiles: {},
-            lastMessage: message.messageText || (message.context?.title ? `[Inquiry: ${message.context.title}]` : ''),
-            lastMessageAt: message.createdAt ? new Date(message.createdAt) : new Date()
+            participants_key,
+            participant_profiles: {},
+            message_content: last_msg_content,
+            message_type: message.message_type || 'text',
+            message_sender_id: sender_id,
+            message_created_at: message.message_created_at ? new Date(message.message_created_at) : new Date()
           });
         } else {
-          convDoc.lastMessage = message.messageText || convDoc.lastMessage;
-          convDoc.lastMessageAt = message.createdAt ? new Date(message.createdAt) : new Date();
+          convDoc.message_content = last_msg_content || convDoc.message_content;
+          convDoc.message_created_at = message.message_created_at ? new Date(message.message_created_at) : new Date();
           await convDoc.save();
         }
       }
 
-      const clientMessageId = message.clientMessageId
-        ? String(message.clientMessageId).trim()
-        : (message.id ? `sync_${message.id}` : null);
+      const client_message_id = message.client_message_id
+        ? String(message.client_message_id).trim()
+        : (message.message_id ? `sync_${message.message_id}` : null);
       let existing = null;
-      if (message.id) {
-        existing = await BuyerMessage.findById(message.id);
+      const msgId = message.message_id;
+      if (msgId) {
+        existing = await BuyerMessage.findById(msgId);
       }
-      if (!existing && clientMessageId && convDoc) {
-        existing = await BuyerMessage.findOne({ conversationId: convDoc._id, senderId, clientMessageId });
+      if (!existing && client_message_id && convDoc) {
+        existing = await BuyerMessage.findOne({
+          message_conversation_id: convDoc._id,
+          message_sender_id: sender_id,
+          client_message_id
+        });
       }
 
       let savedMsg = existing;
       if (!savedMsg && convDoc) {
         savedMsg = await BuyerMessage.create({
-          conversationId: convDoc._id,
-          senderId,
-          receiverId,
-          clientMessageId: clientMessageId || undefined,
-          messageText: message.messageText || '',
-          messageType: message.messageType || 'text',
-          media: message.media || undefined,
+          message_conversation_id: convDoc._id,
+          message_sender_id: sender_id,
+          message_receiver_id: receiver_id,
+          client_message_id: client_message_id || undefined,
+          message_content: message.message_content || '',
+          message_type: message.message_type || 'text',
+          message_media: message.message_media || undefined,
           context: message.context || undefined,
-          isRead: Boolean(message.isRead),
-          createdAt: message.createdAt ? new Date(message.createdAt) : new Date(),
-          updatedAt: message.updatedAt ? new Date(message.updatedAt) : new Date()
+          message_is_read: Boolean(message.message_is_read),
+          delivery_status: message.delivery_status || 'sent',
+          createdAt: message.message_created_at ? new Date(message.message_created_at) : new Date(),
+          updatedAt: new Date()
         });
       }
 
-      const messageItem = {
-        id: String(savedMsg?._id || message.id),
-        conversationId: String(convDoc?._id || message.conversationId),
-        senderId,
-        receiverId,
-        clientMessageId,
-        messageText: message.messageText || '',
-        messageType: message.messageType || 'text',
-        media: message.media || null,
+      const message_item = {
+        message_id: String(savedMsg?._id || msgId),
+        conversation_id: String(convDoc?._id || message.message_conversation_id),
+        sender_id,
+        receiver_id,
+        client_message_id,
+        message_content: message.message_content || '',
+        message_type: message.message_type || 'text',
+        message_media: message.message_media || null,
         context: message.context || null,
-        isRead: Boolean(message.isRead),
-        createdAt: String(savedMsg?.createdAt?.toISOString?.() || message.createdAt || new Date().toISOString()),
-        updatedAt: String(savedMsg?.updatedAt?.toISOString?.() || message.updatedAt || new Date().toISOString())
+        is_read: Boolean(savedMsg?.message_is_read !== undefined ? savedMsg.message_is_read : message.message_is_read),
+        created_at: String(savedMsg?.createdAt?.toISOString?.() || new Date().toISOString()),
+        updated_at: String(savedMsg?.updatedAt?.toISOString?.() || new Date().toISOString())
       };
 
       const conversationSummary = conversation || (convDoc ? {
-        conversationId: String(convDoc._id),
+        conversation_id: String(convDoc._id),
         participants: convDoc.participants,
-        counterpart: { id: senderId },
-        lastMessage: convDoc.lastMessage,
-        lastMessageAt: convDoc.lastMessageAt,
-        unreadCount: 1
+        counterpart: { id: sender_id },
+        message_content: convDoc.message_content,
+        message_created_at: convDoc.message_created_at,
+        unread_count: 1
       } : null);
 
       emitMessageCreatedEvent({
         conversation: conversationSummary,
-        messageItem
+        message_item
       });
 
       return res.json({ status: 'success', message: 'Message synced to seller' });
     }
 
     if (event === 'message:read') {
-      const convId = String(conversationId || '').trim();
-      const reader = String(readerId || '').trim().toUpperCase();
+      const conv_id = String(req.body.conversation_id || conversation_id || '').trim();
+      const reader = String(req.body.reader_id || reader_id || '').trim().toUpperCase();
 
-      if (convId) {
+      if (conv_id) {
         await BuyerMessage.updateMany(
-          { receiverId: reader, isRead: false },
-          { $set: { isRead: true, updatedAt: new Date() } }
+          {
+            message_receiver_id: reader,
+            message_is_read: false
+          },
+          { $set: { message_is_read: true, updatedAt: new Date() } }
         );
       }
 
       emitMessageReadEvent({
-        conversationId: convId,
-        readerId: reader,
-        updatedCount: 1
+        conversation_id: conv_id,
+        reader_id: reader,
+        updated_count: 1
       });
 
       return res.json({ status: 'success', message: 'Read receipt synced to seller' });
@@ -843,19 +838,19 @@ router.post('/messages/sync', async (req, res, next) => {
 // Domain event receiver when an order is placed in Buyer Service (Eventual Consistency)
 router.post('/orders/created', async (req, res, next) => {
   try {
-    const { orderId, sellerId, shopId, totalAmount, items, address, paymentMethod } = req.body;
-    if (!orderId || !sellerId) {
-      return res.status(400).json({ status: 'error', message: 'orderId and sellerId are required' });
+    const { order_id, seller_id, shop_id, total_amount, items, address, payment_method } = req.body;
+    if (!order_id || !seller_id) {
+      return res.status(400).json({ status: 'error', message: 'order_id and seller_id are required' });
     }
 
     // 1. Initialize shipment in Seller MongoDB if not already existing
-    let shipment = await Shipment.findOne({ order_id: orderId });
+    let shipment = await Shipment.findOne({ order_id });
     if (!shipment) {
-      const shipmentId = 'sh_' + Math.floor(100000 + Math.random() * 900000);
+      const shipment_id = 'sh_' + Math.floor(100000 + Math.random() * 900000);
       shipment = await Shipment.create({
-        shipment_id: shipmentId,
-        seller_id: sellerId,
-        order_id: orderId,
+        shipment_id,
+        seller_id,
+        order_id,
         carrier_name: 'Standard Delivery',
         status: 'pending',
         tracking_history: [
@@ -873,20 +868,20 @@ router.post('/orders/created', async (req, res, next) => {
     try {
       const { Notification } = await import('../modules/communication/communication.model.js');
       await Notification.create({
-        recipientId: String(sellerId).trim().toUpperCase(),
-        actorId: 'SYSTEM',
-        type: 'order',
-        title: 'New Order Received',
-        body: `You received a new order #${orderId} for ₹${Number(totalAmount || 0).toFixed(2)}.`,
-        entityType: 'order',
-        entityId: orderId,
-        metadata: {
-          orderId,
-          sellerId,
-          shopId,
-          totalAmount,
-          itemCount: Array.isArray(items) ? items.length : 1,
-          paymentMethod
+        notification_recipient_id: String(seller_id).trim().toUpperCase(),
+        actor_id: 'SYSTEM',
+        notification_type: 'order',
+        notification_title: 'New Order Received',
+        notification_content: `You received a new order #${order_id} for ₹${Number(total_amount || 0).toFixed(2)}.`,
+        entity_type: 'order',
+        entity_id: order_id,
+        notification_metadata: {
+          order_id,
+          seller_id,
+          shop_id,
+          total_amount,
+          item_count: Array.isArray(items) ? items.length : 1,
+          payment_method
         }
       });
     } catch (notifErr) {
@@ -907,13 +902,13 @@ router.post('/orders/created', async (req, res, next) => {
 // Domain event receiver when an order is cancelled in Buyer Service
 router.post('/orders/cancelled', async (req, res, next) => {
   try {
-    const { orderId, sellerId, items } = req.body;
-    if (!orderId) {
-      return res.status(400).json({ status: 'error', message: 'orderId is required' });
+    const { order_id, seller_id, items } = req.body;
+    if (!order_id) {
+      return res.status(400).json({ status: 'error', message: 'order_id is required' });
     }
 
     // 1. Update Shipment record to cancelled
-    const shipment = await Shipment.findOne({ order_id: orderId });
+    const shipment = await Shipment.findOne({ order_id });
     if (shipment) {
       shipment.status = 'cancelled';
       shipment.tracking_history.push({
@@ -928,15 +923,14 @@ router.post('/orders/cancelled', async (req, res, next) => {
     // 2. Restore inventory for cancelled items
     if (Array.isArray(items)) {
       for (const item of items) {
-        const productId = String(item.product_id || item.productId || item.item_id || item.itemId || '').trim();
+        const product_id = String(item.product_id || '').trim();
         const qty = Math.max(1, Number(item.quantity) || 1);
-        if (productId) {
+        if (product_id) {
           await PriceInventoryManagement.updateOne(
-            { $or: [{ product_id: productId }, { productId }] },
+            { product_id },
             {
               $inc: {
-                'inventory.inventory_available_quantity': qty,
-                'inventory.availableStock': qty
+                'inventory.inventory_available_quantity': qty
               },
               $set: { updatedAt: new Date() }
             }
@@ -946,18 +940,18 @@ router.post('/orders/cancelled', async (req, res, next) => {
     }
 
     // 3. Create cancellation notification for seller
-    if (sellerId) {
+    if (seller_id) {
       try {
         const { Notification } = await import('../modules/communication/communication.model.js');
         await Notification.create({
-          recipientId: String(sellerId).trim().toUpperCase(),
-          actorId: 'SYSTEM',
-          type: 'order',
-          title: 'Order Cancelled',
-          body: `Order #${orderId} was cancelled by the buyer. Inventory was restored.`,
-          entityType: 'order',
-          entityId: orderId,
-          metadata: { orderId, sellerId }
+          notification_recipient_id: String(seller_id).trim().toUpperCase(),
+          actor_id: 'SYSTEM',
+          notification_type: 'order',
+          notification_title: 'Order Cancelled',
+          notification_content: `Order #${order_id} was cancelled by the buyer. Inventory was restored.`,
+          entity_type: 'order',
+          entity_id: order_id,
+          notification_metadata: { order_id, seller_id }
         });
       } catch (notifErr) {
         console.warn('Could not create seller order cancellation notification:', notifErr.message);
@@ -978,22 +972,22 @@ router.post('/orders/cancelled', async (req, res, next) => {
 // Domain event receiver when a service booking is placed in Buyer Service (Eventual Consistency)
 router.post('/bookings/created', async (req, res, next) => {
   try {
-    const { bookingId, providerId, serviceId, bookingDate, timeSlot, price } = req.body;
-    if (!bookingId || !providerId) {
-      return res.status(400).json({ status: 'error', message: 'bookingId and providerId are required' });
+    const { booking_id, provider_id, service_id, booking_date, time_slot, price } = req.body;
+    if (!booking_id || !provider_id) {
+      return res.status(400).json({ status: 'error', message: 'booking_id and provider_id are required' });
     }
 
     try {
       const { Notification } = await import('../modules/communication/communication.model.js');
       await Notification.create({
-        recipientId: String(providerId).trim().toUpperCase(),
-        actorId: 'SYSTEM',
-        type: 'booking',
-        title: 'New Service Booking Received',
-        body: `You received a new service booking #${bookingId} for ₹${Number(price || 0).toFixed(2)} scheduled on ${bookingDate ? new Date(bookingDate).toLocaleDateString() : 'scheduled date'}${timeSlot ? ` (${timeSlot})` : ''}.`,
-        entityType: 'booking',
-        entityId: bookingId,
-        metadata: { bookingId, providerId, serviceId, bookingDate, timeSlot, price }
+        notification_recipient_id: String(provider_id).trim().toUpperCase(),
+        actor_id: 'SYSTEM',
+        notification_type: 'booking',
+        notification_title: 'New Service Booking Received',
+        notification_content: `You received a new service booking #${booking_id} for ₹${Number(price || 0).toFixed(2)} scheduled on ${booking_date ? new Date(booking_date).toLocaleDateString() : 'scheduled date'}${time_slot ? ` (${time_slot})` : ''}.`,
+        entity_type: 'booking',
+        entity_id: booking_id,
+        notification_metadata: { booking_id, provider_id, service_id, booking_date, time_slot, price }
       });
     } catch (notifErr) {
       console.warn('[Booking Sync] Could not create provider booking notification:', notifErr.message);
@@ -1012,23 +1006,23 @@ router.post('/bookings/created', async (req, res, next) => {
 // Domain event receiver when a service booking is cancelled in Buyer Service
 router.post('/bookings/cancelled', async (req, res, next) => {
   try {
-    const { bookingId, providerId } = req.body;
-    if (!bookingId) {
-      return res.status(400).json({ status: 'error', message: 'bookingId is required' });
+    const { booking_id, provider_id } = req.body;
+    if (!booking_id) {
+      return res.status(400).json({ status: 'error', message: 'booking_id is required' });
     }
 
-    if (providerId) {
+    if (provider_id) {
       try {
         const { Notification } = await import('../modules/communication/communication.model.js');
         await Notification.create({
-          recipientId: String(providerId).trim().toUpperCase(),
-          actorId: 'SYSTEM',
-          type: 'booking',
-          title: 'Service Booking Cancelled',
-          body: `Booking #${bookingId} was cancelled by the buyer.`,
-          entityType: 'booking',
-          entityId: bookingId,
-          metadata: { bookingId, providerId }
+          notification_recipient_id: String(provider_id).trim().toUpperCase(),
+          actor_id: 'SYSTEM',
+          notification_type: 'booking',
+          notification_title: 'Service Booking Cancelled',
+          notification_content: `Booking #${booking_id} was cancelled by the buyer.`,
+          entity_type: 'booking',
+          entity_id: booking_id,
+          notification_metadata: { booking_id, provider_id }
         });
       } catch (notifErr) {
         console.warn('[Booking Sync] Could not create provider cancellation notification:', notifErr.message);

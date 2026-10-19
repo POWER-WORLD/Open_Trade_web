@@ -23,16 +23,14 @@ const deliveryDefaults: DeliveryApplicationDraft = {
   fullName: "",
   phone: "",
   email: "",
-  shopId: "",
-  shopName: "",
-  sellerId: "",
+  shop_id: "",
+  shop_name: "",
+  seller_id: "",
   address_line_1: "",
-  address: "",
   city: "",
   state: "",
   country: "",
   address_pin_code: "",
-  pincode: "",
   emergencyContact: "",
   availability: "",
   previousDeliveryExperience: "",
@@ -69,14 +67,6 @@ export default function DeliveryAgentApplicationForm({
     setValidationError(null);
     setForm((state) => {
       const next: DeliveryApplicationDraft = { ...state, [key]: value };
-      if (key === "delivery_vehicle_type") next.vehicleType = value;
-      if (key === "delivery_vehicle_number") next.vehicleNumber = value;
-      if (key === "vehicleType") next.delivery_vehicle_type = value;
-      if (key === "vehicleNumber") next.delivery_vehicle_number = value;
-      if (key === "address_pin_code") next.pincode = value;
-      if (key === "pincode") next.address_pin_code = value;
-      if (key === "address_line_1") next.address = value;
-      if (key === "address") next.address_line_1 = value;
       onDraftChange?.(next);
       return next;
     });
@@ -87,9 +77,9 @@ export default function DeliveryAgentApplicationForm({
     setForm((state) => {
       const next: DeliveryApplicationDraft = {
         ...state,
-        shopId: shop.shopId,
-        shopName: shop.shopName,
-        sellerId: shop.sellerId || ""
+        shop_id: shop.shop_id || '',
+        shop_name: shop.shop_name || '',
+        seller_id: shop.seller_id || '',
       };
       onDraftChange?.(next);
       return next;
@@ -100,9 +90,9 @@ export default function DeliveryAgentApplicationForm({
     setForm((state) => {
       const next: DeliveryApplicationDraft = {
         ...state,
-        shopId: "",
-        shopName: "",
-        sellerId: ""
+        shop_id: '',
+        shop_name: '',
+        seller_id: '',
       };
       onDraftChange?.(next);
       return next;
@@ -115,7 +105,7 @@ export default function DeliveryAgentApplicationForm({
 
     // Step 1 validation: Must select a shop
     if (currentStep === 1) {
-      if (!form.shopId.trim()) {
+      if (!form.shop_id.trim()) {
         setValidationError("Please select a merchant store to apply to before proceeding.");
         return;
       }
@@ -135,9 +125,9 @@ export default function DeliveryAgentApplicationForm({
 
     // Step 3 validation: Vehicle details
     if (currentStep === 3) {
-      const vehicleType = form.delivery_vehicle_type || form.vehicleType;
-      const vehicleNumber = form.delivery_vehicle_number || form.vehicleNumber;
-      if (!vehicleType?.trim() || !vehicleNumber?.trim()) {
+      const delivery_vehicle_type = form.delivery_vehicle_type;
+      const delivery_vehicle_number = form.delivery_vehicle_number;
+      if (!delivery_vehicle_type?.trim() || !delivery_vehicle_number?.trim()) {
         setValidationError("Please provide your delivery vehicle type and registration number.");
         return;
       }
@@ -206,14 +196,14 @@ export default function DeliveryAgentApplicationForm({
 
       <form className="space-y-6 px-6 py-6 sm:px-8" onSubmit={handleSubmit}>
         {/* Sticky Selected Store Banner in subsequent steps */}
-        {currentStep > 1 && form.shopId ? (
+        {currentStep > 1 && form.shop_id ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-900 bg-slate-900 px-5 py-3 text-xs text-white shadow-sm">
             <div className="flex items-center gap-2.5">
               <Store className="h-4 w-4 text-emerald-400 shrink-0" />
               <span className="font-medium text-slate-300">Applying exclusively to:</span>
-              <span className="font-bold text-white text-sm">{form.shopName || form.shopId}</span>
+              <span className="font-bold text-white text-sm">{form.shop_name || form.shop_id}</span>
               <span className="font-mono text-xs bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-700">
-                {form.shopId}
+                {form.shop_id}
               </span>
             </div>
             <button
@@ -238,12 +228,12 @@ export default function DeliveryAgentApplicationForm({
         {currentStep === 1 ? (
           <ShopSelectionStep
             role="delivery-agent"
-            selectedShopId={form.shopId}
-            selectedShopName={form.shopName}
+            selectedShopId={form.shop_id}
+            selectedShopName={form.shop_name}
             onSelectShop={handleSelectShop}
             onClearShop={handleClearShop}
             onContinue={() => {
-              if (!form.shopId.trim()) {
+              if (!form.shop_id.trim()) {
                 setValidationError("Please click on a store card to select it before continuing.");
                 return;
               }
@@ -296,8 +286,8 @@ export default function DeliveryAgentApplicationForm({
               <div className="md:col-span-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Residential Address *</label>
                 <Input
-                  value={form.address}
-                  onChange={(event) => updateField("address", event.target.value)}
+                  value={form.address_line_1}
+                  onChange={(event) => updateField("address_line_1", event.target.value)}
                   className="mt-1.5"
                   placeholder="House / Flat No., Street, Locality"
                   required
@@ -336,8 +326,8 @@ export default function DeliveryAgentApplicationForm({
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Pincode *</label>
                 <Input
-                  value={form.pincode}
-                  onChange={(event) => updateField("pincode", event.target.value)}
+                  value={form.address_pin_code}
+                  onChange={(event) => updateField("address_pin_code", event.target.value)}
                   className="mt-1.5"
                   placeholder="Pincode"
                   required
@@ -359,7 +349,7 @@ export default function DeliveryAgentApplicationForm({
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Vehicle Type *</label>
                 <Input
-                  value={form.delivery_vehicle_type || form.vehicleType || ""}
+                  value={form.delivery_vehicle_type || ""}
                   onChange={(event) => updateField("delivery_vehicle_type", event.target.value)}
                   className="mt-1.5"
                   placeholder="e.g. Motorcycle, Scooter, Electric Van, Bicycle"
@@ -369,7 +359,7 @@ export default function DeliveryAgentApplicationForm({
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Vehicle Registration Number *</label>
                 <Input
-                  value={form.delivery_vehicle_number || form.vehicleNumber || ""}
+                  value={form.delivery_vehicle_number || ""}
                   onChange={(event) => updateField("delivery_vehicle_number", event.target.value)}
                   className="mt-1.5"
                   placeholder="e.g. MH-12-AB-1234"
@@ -469,7 +459,7 @@ export default function DeliveryAgentApplicationForm({
                 { type: "driving_license" as const, label: "Driving license", files: drivingLicense }
               ]}
               title="Review your delivery agent application"
-              description={`Verify all details before submitting. Your application will be sent directly to ${form.shopName || form.shopId}.`}
+              description={`Verify all details before submitting. Your application will be sent directly to ${form.shop_name || form.shop_id}.`}
             />
           </section>
         ) : null}

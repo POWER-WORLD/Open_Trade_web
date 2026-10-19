@@ -21,9 +21,9 @@ type AddressManagerProps = {
   isBusy?: boolean;
   isLoading?: boolean;
   onAddAddress?: (input: AddressFormInput) => Promise<void>;
-  onUpdateAddress?: (addressId: string, input: AddressFormInput) => Promise<void>;
-  onDeleteAddress?: (addressId: string) => Promise<void>;
-  onSetDefaultAddress?: (addressId: string) => Promise<void>;
+  onUpdateAddress?: (address_id: string, input: AddressFormInput) => Promise<void>;
+  onDeleteAddress?: (address_id: string) => Promise<void>;
+  onSetDefaultAddress?: (address_id: string) => Promise<void>;
 };
 
 export const EMPTY_ADDRESS_FORM: AddressFormInput = {
@@ -99,7 +99,7 @@ export function AddressManager({
   onSetDefaultAddress,
 }: AddressManagerProps) {
   const [form, setForm] = useState<AddressFormInput>(EMPTY_FORM);
-  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [editing_address_id, set_editing_address_id] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const sortedAddresses = useMemo(
@@ -148,9 +148,9 @@ export function AddressManager({
     };
 
     try {
-      if (editingAddressId) {
+      if (editing_address_id) {
         if (onUpdateAddress) {
-          await onUpdateAddress(editingAddressId, cleanedPayload);
+          await onUpdateAddress(editing_address_id, cleanedPayload);
         }
       } else {
         if (onAddAddress) {
@@ -159,7 +159,7 @@ export function AddressManager({
       }
 
       setForm(EMPTY_FORM);
-      setEditingAddressId(null);
+      set_editing_address_id(null);
       setFieldErrors({});
     } catch {
       // Keep form inputs intact on failure so user does not lose progress
@@ -167,7 +167,7 @@ export function AddressManager({
   };
 
   const startEdit = (address: BuyerAddress) => {
-    setEditingAddressId(address.address_id);
+    set_editing_address_id(address.address_id);
     setFieldErrors({});
     setForm({
       address_recipient_name: address.address_recipient_name,
@@ -183,7 +183,7 @@ export function AddressManager({
   };
 
   const cancelEdit = () => {
-    setEditingAddressId(null);
+    set_editing_address_id(null);
     setForm(EMPTY_FORM);
     setFieldErrors({});
   };
@@ -257,7 +257,7 @@ export function AddressManager({
 
       <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h3 className="text-lg font-bold text-slate-900">
-          {editingAddressId ? "Edit Address" : "Add Address"}
+          {editing_address_id ? "Edit Address" : "Add Address"}
         </h3>
 
         <div className="mt-4 space-y-3">
@@ -346,9 +346,9 @@ export function AddressManager({
               onClick={() => void handleSubmit()}
               className="flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isBusy ? "Saving..." : editingAddressId ? "Update Address" : "Add Address"}
+              {isBusy ? "Saving..." : editing_address_id ? "Update Address" : "Add Address"}
             </button>
-            {editingAddressId ? (
+            {editing_address_id ? (
               <button
                 type="button"
                 disabled={isLoading || isBusy}

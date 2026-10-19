@@ -4,8 +4,8 @@ import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
 
 export interface ProviderCatalogIndex {
-  sellerIdsWithProducts: Set<string>;
-  sellerIdsWithShops: Set<string>;
+  seller_ids_with_products: Set<string>;
+  seller_ids_with_shops: Set<string>;
   servicesByProviderOrSeller: Map<string, ServiceData[]>;
   productCountByShopOrSeller: Map<string, number>;
 }
@@ -19,19 +19,19 @@ export function buildProviderCatalogIndex(params: {
   shopsData?: ShopData[];
   servicesData?: ServiceData[];
 }): ProviderCatalogIndex {
-  const sellerIdsWithProducts = new Set<string>();
+  const seller_ids_with_products = new Set<string>();
   const productCountByShopOrSeller = new Map<string, number>();
 
   for (const product of params.productsData ?? []) {
     if (product.seller_id) {
-      sellerIdsWithProducts.add(product.seller_id);
+      seller_ids_with_products.add(product.seller_id);
       productCountByShopOrSeller.set(
         `seller:${product.seller_id}`,
         (productCountByShopOrSeller.get(`seller:${product.seller_id}`) || 0) + 1,
       );
     }
     if (product.shop_id) {
-      sellerIdsWithProducts.add(product.shop_id);
+      seller_ids_with_products.add(product.shop_id);
       productCountByShopOrSeller.set(
         product.shop_id,
         (productCountByShopOrSeller.get(product.shop_id) || 0) + 1,
@@ -39,10 +39,10 @@ export function buildProviderCatalogIndex(params: {
     }
   }
 
-  const sellerIdsWithShops = new Set<string>();
+  const seller_ids_with_shops = new Set<string>();
   for (const shop of params.shopsData ?? []) {
-    if (shop.seller_id) sellerIdsWithShops.add(shop.seller_id);
-    if (shop.shop_id) sellerIdsWithShops.add(shop.shop_id);
+    if (shop.seller_id) seller_ids_with_shops.add(shop.seller_id);
+    if (shop.shop_id) seller_ids_with_shops.add(shop.shop_id);
   }
 
   const servicesByProviderOrSeller = new Map<string, ServiceData[]>();
@@ -61,8 +61,8 @@ export function buildProviderCatalogIndex(params: {
   }
 
   return {
-    sellerIdsWithProducts,
-    sellerIdsWithShops,
+    seller_ids_with_products,
+    seller_ids_with_shops,
     servicesByProviderOrSeller,
     productCountByShopOrSeller,
   };
@@ -75,14 +75,14 @@ export function resolveProviderHybridStatus(
   provider: ServiceProviderData,
   index: ProviderCatalogIndex,
 ): { isHybrid: boolean; resolvedSellerType: "HYBRID_SELLER" | "SERVICE_SELLER" } {
-  const sellerId = provider.seller_id || provider.sellerId;
+  const seller_id = provider.seller_id;
   const hasProducts = Boolean(
-    (sellerId && index.sellerIdsWithProducts.has(sellerId)) ||
-      (provider.provider_id && index.sellerIdsWithProducts.has(provider.provider_id)),
+    (seller_id && index.seller_ids_with_products.has(seller_id)) ||
+      (provider.provider_id && index.seller_ids_with_products.has(provider.provider_id)),
   );
   const hasShop = Boolean(
-    (sellerId && index.sellerIdsWithShops.has(sellerId)) ||
-      (provider.provider_id && index.sellerIdsWithShops.has(provider.provider_id)),
+    (seller_id && index.seller_ids_with_shops.has(seller_id)) ||
+      (provider.provider_id && index.seller_ids_with_shops.has(provider.provider_id)),
   );
 
   const isHybrid =

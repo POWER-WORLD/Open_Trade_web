@@ -34,12 +34,12 @@ const offerSchema = new mongoose.Schema(
       required: true,
       min: 0
     },
-    applicableTo: {
+    applicable_to: {
       type: String,
       enum: ['all', 'products', 'services', 'categories'],
       default: 'all'
     },
-    targetIds: {
+    target_ids: {
       type: [String],
       default: []
     },

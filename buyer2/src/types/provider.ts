@@ -109,7 +109,8 @@ export type ServiceProviderData = {
   reviewsCount?: number;
   followersCount?: number;
   bookingCount?: number;
-  categories?: string[];
+  seller_space_categories?: string[];
+  seller_space_subcategories?: string[];
   tags?: ProviderTag[];
   provider?: ProviderProfile;
   stats?: ProviderStats;
@@ -121,7 +122,6 @@ export type ServiceProviderData = {
   policies?: ProviderPolicies;
   social?: ProviderSocial;
   badges?: string[];
-  sellerId?: string;
   sellerUserId?: string;
   ownerName?: string;
   ownerPhotoUrl?: string;

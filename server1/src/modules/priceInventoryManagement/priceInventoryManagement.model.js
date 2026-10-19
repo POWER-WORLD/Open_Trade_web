@@ -6,15 +6,13 @@ const priceInventoryManagementSchema = new mongoose.Schema(
       type: String,
       required: true,
       index: true,
-      trim: true,
-      alias: 'shopId'
+      trim: true
     },
     product_id: {
       type: String,
       required: true,
       index: true,
-      trim: true,
-      alias: 'productId'
+      trim: true
     },
     pricing: {
       currency: {
@@ -56,14 +54,12 @@ const priceInventoryManagementSchema = new mongoose.Schema(
       inventory_available_quantity: {
         type: Number,
         default: 0,
-        min: 0,
-        alias: 'availableStock'
+        min: 0
       },
       inventory_reserved_quantity: {
         type: Number,
         default: 0,
-        min: 0,
-        alias: 'reservedStock'
+        min: 0
       },
       incomingStock: {
         type: Number,
@@ -73,8 +69,7 @@ const priceInventoryManagementSchema = new mongoose.Schema(
       inventory_reorder_level: {
         type: Number,
         default: 0,
-        min: 0,
-        alias: 'reorderLevel'
+        min: 0
       },
       safetyStock: {
         type: Number,
@@ -102,7 +97,7 @@ const priceInventoryManagementSchema = new mongoose.Schema(
       default: 'inactive',
       index: true
     },
-    updatedBy: {
+    updated_by: {
       type: String,
       default: ''
     }

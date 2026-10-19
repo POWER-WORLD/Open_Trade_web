@@ -11,14 +11,14 @@ type ReviewsListProps = {
   totalPages: number;
   sort: string;
   ratingFilter?: number;
-  buyerId?: string;
+  buyer_id?: string;
   onPageChange: (page: number) => void;
   onSortChange: (sort: string) => void;
   onRatingFilter: (rating?: number) => void;
-  onVote?: (reviewId: string, voteType: "helpful" | "unhelpful") => void;
-  onReport?: (reviewId: string) => void;
+  onVote?: (review_id: string, voteType: "helpful" | "unhelpful") => void;
+  onReport?: (review_id: string) => void;
   onEdit?: (review: ReviewData) => void;
-  onDelete?: (reviewId: string) => void;
+  onDelete?: (review_id: string) => void;
   loading?: boolean;
 };
 
@@ -36,7 +36,7 @@ export function ReviewsList({
   totalPages,
   sort,
   ratingFilter,
-  buyerId,
+  buyer_id,
   onPageChange,
   onSortChange,
   onRatingFilter,
@@ -98,11 +98,11 @@ export function ReviewsList({
         <>
           <div className="rv-list-items">
             {reviews.map((review) => {
-              const reviewId = review.review_id || review._id || "";
-              const isOwn = Boolean(buyerId && review.buyer_id === buyerId);
+              const review_id = review.review_id || review._id || "";
+              const isOwn = Boolean(buyer_id && review.buyer_id === buyer_id);
               return (
                 <ReviewCard
-                  key={reviewId}
+                  key={review_id}
                   review={review}
                   isOwn={isOwn}
                   onVote={onVote}

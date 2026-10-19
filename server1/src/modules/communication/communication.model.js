@@ -20,7 +20,7 @@ const communicationDb =
 
 const participantProfileSchema = new mongoose.Schema(
   {
-    displayName: {
+    display_name: {
       type: String,
       default: '',
       trim: true
@@ -35,11 +35,23 @@ const participantProfileSchema = new mongoose.Schema(
       default: 'user',
       trim: true
     },
-    statusText: {
+    status_text: {
       type: String,
       default: '',
       trim: true
     }
+  },
+  {
+    _id: false
+  }
+);
+
+const participantSettingSchema = new mongoose.Schema(
+  {
+    pinned: { type: Boolean, default: false },
+    muted: { type: Boolean, default: false },
+    archived: { type: Boolean, default: false },
+    last_read_at: { type: Date, default: null }
   },
   {
     _id: false
@@ -56,27 +68,46 @@ const conversationSchema = new mongoose.Schema(
         message: 'participants must include exactly two ids'
       }
     },
-    participantsKey: {
+    participants_key: {
       type: String,
       required: true,
       unique: true,
       index: true,
       trim: true
     },
-    participantProfiles: {
+    participant_profiles: {
       type: Map,
       of: participantProfileSchema,
       default: () => ({})
     },
-    lastMessage: {
+    participant_settings: {
+      type: Map,
+      of: participantSettingSchema,
+      default: () => ({})
+    },
+    message_content: {
       type: String,
       default: '',
       trim: true
     },
-    lastMessageAt: {
+    message_type: {
+      type: String,
+      enum: ['text', 'image', 'file', 'system'],
+      default: 'text'
+    },
+    message_sender_id: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    message_created_at: {
       type: Date,
       default: Date.now,
       index: true
+    },
+    metadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({})
     }
   },
   {
@@ -87,94 +118,127 @@ const conversationSchema = new mongoose.Schema(
 );
 
 conversationSchema.index({ participants: 1 });
-conversationSchema.index({ lastMessageAt: -1 });
+conversationSchema.index({ message_created_at: -1 });
+
+const messageMediaSchema = new mongoose.Schema(
+  {
+    url: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 1200
+    },
+    public_id: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 300
+    },
+    mime_type: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 180
+    },
+    size: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    original_name: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 260
+    },
+    resource_type: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 80
+    }
+  },
+  {
+    _id: false
+  }
+);
+
+const messageContextSchema = new mongoose.Schema(
+  {
+    entity_type: {
+      type: String,
+      enum: ['product', 'service', 'shop', 'provider', 'generic', 'inquiry'],
+      default: 'generic'
+    },
+    entity_id: { type: String, default: '', trim: true, maxlength: 180 },
+    title: { type: String, default: '', trim: true, maxlength: 220 },
+    subtitle: { type: String, default: '', trim: true, maxlength: 500 },
+    image_url: { type: String, default: '', trim: true, maxlength: 2000 },
+    url: { type: String, default: '', trim: true, maxlength: 2000 }
+  },
+  {
+    _id: false
+  }
+);
 
 const buyerMessageSchema = new mongoose.Schema(
   {
-    conversationId: {
+    message_conversation_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Conversation',
       required: true,
       index: true
     },
-    senderId: {
+    message_sender_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    receiverId: {
+    message_receiver_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    clientMessageId: {
+    client_message_id: {
       type: String,
       trim: true,
       maxlength: 120
     },
-    messageText: {
+    message_content: {
       type: String,
       default: '',
       trim: true,
       maxlength: 4000
     },
-    messageType: {
+    message_type: {
       type: String,
       enum: ['text', 'image', 'file', 'system'],
       default: 'text'
     },
-    media: {
-      url: {
-        type: String,
-        default: '',
-        trim: true,
-        maxlength: 1200
-      },
-      publicId: {
-        type: String,
-        default: '',
-        trim: true,
-        maxlength: 300
-      },
-      mimeType: {
-        type: String,
-        default: '',
-        trim: true,
-        maxlength: 180
-      },
-      size: {
-        type: Number,
-        default: 0,
-        min: 0
-      },
-      originalName: {
-        type: String,
-        default: '',
-        trim: true,
-        maxlength: 260
-      },
-      resourceType: {
-        type: String,
-        default: '',
-        trim: true,
-        maxlength: 80
-      }
+    message_media: {
+      type: messageMediaSchema,
+      default: null
     },
     context: {
-      entityType: {
-        type: String,
-        enum: ['product', 'service', 'shop', 'provider', 'generic', 'inquiry'],
-        default: 'generic'
-      },
-      entityId: { type: String, default: '', trim: true, maxlength: 180 },
-      title: { type: String, default: '', trim: true, maxlength: 220 },
-      subtitle: { type: String, default: '', trim: true, maxlength: 500 },
-      imageUrl: { type: String, default: '', trim: true, maxlength: 2000 },
-      url: { type: String, default: '', trim: true, maxlength: 2000 }
+      type: messageContextSchema,
+      default: null
     },
-    isRead: {
+    delivery_status: {
+      type: String,
+      enum: ['sent', 'delivered', 'seen'],
+      default: 'sent'
+    },
+    delivered_at: {
+      type: Date,
+      default: null
+    },
+    seen_at: {
+      type: Date,
+      default: null
+    },
+    message_is_read: {
       type: Boolean,
       default: false,
       index: true
@@ -187,70 +251,70 @@ const buyerMessageSchema = new mongoose.Schema(
   }
 );
 
-buyerMessageSchema.index({ conversationId: 1, createdAt: 1 });
-buyerMessageSchema.index({ receiverId: 1, isRead: 1, conversationId: 1 });
+buyerMessageSchema.index({ message_conversation_id: 1, createdAt: 1 });
+buyerMessageSchema.index({ message_receiver_id: 1, message_is_read: 1, message_conversation_id: 1 });
 buyerMessageSchema.index({ createdAt: -1 });
 buyerMessageSchema.index(
   {
-    conversationId: 1,
-    senderId: 1,
-    clientMessageId: 1
+    message_conversation_id: 1,
+    message_sender_id: 1,
+    client_message_id: 1
   },
   {
     unique: true,
-    partialFilterExpression: { clientMessageId: { $exists: true, $type: 'string' } }
+    partialFilterExpression: { client_message_id: { $exists: true, $type: 'string' } }
   }
 );
 
 const notificationSchema = new mongoose.Schema(
   {
-    recipientId: {
+    notification_recipient_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    actorId: {
+    actor_id: {
       type: String,
       default: '',
       trim: true
     },
-    type: {
+    notification_type: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    title: {
+    notification_title: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 180
+      maxlength: 220
     },
-    body: {
+    notification_content: {
       type: String,
       default: '',
       trim: true,
       maxlength: 3000
     },
-    entityType: {
+    entity_type: {
       type: String,
       default: '',
       trim: true
     },
-    entityId: {
+    entity_id: {
       type: String,
       default: '',
       trim: true
     },
-    isRead: {
+    notification_is_read: {
       type: Boolean,
       default: false,
       index: true
     },
-    metadata: {
+    notification_metadata: {
       type: mongoose.Schema.Types.Mixed,
-      default: {}
+      default: () => ({})
     }
   },
   {
@@ -260,28 +324,28 @@ const notificationSchema = new mongoose.Schema(
   }
 );
 
-notificationSchema.index({ recipientId: 1, isRead: 1, createdAt: -1 });
-notificationSchema.index({ recipientId: 1, type: 1, createdAt: -1 });
+notificationSchema.index({ notification_recipient_id: 1, notification_is_read: 1, createdAt: -1 });
+notificationSchema.index({ notification_recipient_id: 1, notification_type: 1, createdAt: -1 });
 
 const inquiryReplySchema = new mongoose.Schema(
   {
-    senderId: {
+    message_sender_id: {
       type: String,
       required: true,
       trim: true
     },
-    senderRole: {
+    sender_role: {
       type: String,
       enum: ['customer', 'seller'],
       required: true
     },
-    message: {
+    message_content: {
       type: String,
       required: true,
       trim: true,
       maxlength: 4000
     },
-    createdAt: {
+    message_created_at: {
       type: Date,
       default: Date.now
     }
@@ -293,30 +357,30 @@ const inquiryReplySchema = new mongoose.Schema(
 
 const customerInquiriesSchema = new mongoose.Schema(
   {
-    customerId: {
+    buyer_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    sellerId: {
+    seller_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    shopId: {
+    shop_id: {
       type: String,
       default: '',
       trim: true,
       index: true
     },
-    targetType: {
+    target_type: {
       type: String,
       enum: ['product', 'service', 'shop', 'provider', 'generic'],
       default: 'generic'
     },
-    targetId: {
+    target_id: {
       type: String,
       default: '',
       trim: true
@@ -327,7 +391,7 @@ const customerInquiriesSchema = new mongoose.Schema(
       trim: true,
       maxlength: 220
     },
-    message: {
+    message_content: {
       type: String,
       required: true,
       trim: true,
@@ -345,21 +409,21 @@ const customerInquiriesSchema = new mongoose.Schema(
       default: 'medium',
       index: true
     },
-    isReadBySeller: {
+    is_read_by_seller: {
       type: Boolean,
       default: false,
       index: true
     },
-    isReadByCustomer: {
+    is_read_by_buyer: {
       type: Boolean,
       default: true,
       index: true
     },
-    customerProfile: {
+    buyer_profile: {
       type: participantProfileSchema,
       default: () => ({ role: 'customer' })
     },
-    sellerProfile: {
+    seller_profile: {
       type: participantProfileSchema,
       default: () => ({ role: 'seller' })
     },
@@ -367,14 +431,14 @@ const customerInquiriesSchema = new mongoose.Schema(
       type: [inquiryReplySchema],
       default: []
     },
-    lastMessageAt: {
+    last_message_at: {
       type: Date,
       default: Date.now,
       index: true
     },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
-      default: {}
+      default: () => ({})
     }
   },
   {
@@ -384,8 +448,8 @@ const customerInquiriesSchema = new mongoose.Schema(
   }
 );
 
-customerInquiriesSchema.index({ sellerId: 1, status: 1, updatedAt: -1 });
-customerInquiriesSchema.index({ customerId: 1, updatedAt: -1 });
+customerInquiriesSchema.index({ seller_id: 1, status: 1, updatedAt: -1 });
+customerInquiriesSchema.index({ buyer_id: 1, updatedAt: -1 });
 
 export const Conversation =
   communicationDb.models.Conversation ||

@@ -9,9 +9,9 @@ const DELIVERY_APPLICATIONS = 'delivery_agent_applications';
 const SERVICE_APPLICATIONS = 'service_executor_applications';
 
 export interface EligibleShop {
-  shopId: string;
-  sellerId: string;
-  shopName: string;
+  shop_id: string;
+  seller_id: string;
+  shop_name: string;
   shopType: 'goods' | 'services' | 'hybrid_seller';
   sellerTypeLabel: string;
   shopStatus: string;
@@ -35,14 +35,14 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
     fullName: clean(body.fullName),
     phone: clean(body.phone),
     email: clean(body.email),
-    shopId: clean(body.shopId),
-    shopName: clean(body.shopName),
-    sellerId: clean(body.sellerId),
-    address: clean(body.address),
+    shop_id: clean(body.shop_id),
+    shop_name: clean(body.shop_name),
+    seller_id: clean(body.seller_id),
+    address_line_1: clean(body.address_line_1),
     city: clean(body.city),
     state: clean(body.state),
     country: clean(body.country),
-    pincode: clean(body.pincode),
+    address_pin_code: clean(body.address_pin_code),
     status: 'pending',
     submittedAt: now,
     updatedAt: now,
@@ -92,9 +92,9 @@ export const applicationService = {
 
       const mapped: EligibleShop[] = rawShops
         .map((shop: any) => {
-          const shopId = String(shop.shop_id || shop.shopId || shop.id || '');
-          const sellerId = String(shop.seller_id || shop.sellerId || '');
-          const shopName = String(shop.shop_name || shop.shopName || shop.name || 'Unnamed Shop');
+          const shop_id = String(shop.shop_id || shop.id || '');
+          const seller_id = String(shop.seller_id || '');
+          const shop_name = String(shop.shop_name || shop.name || 'Unnamed Shop');
           const rawType = String(shop.shop_type || shop.shopType || shop.spaceType || 'goods').toLowerCase();
 
           let shopType: 'goods' | 'services' | 'hybrid_seller' = 'goods';
@@ -114,9 +114,9 @@ export const applicationService = {
           const description = shop.description || shop.tagline || undefined;
 
           return {
-            shopId,
-            sellerId,
-            shopName,
+            shop_id,
+            seller_id,
+            shop_name,
             shopType,
             sellerTypeLabel,
             shopStatus,
@@ -126,7 +126,7 @@ export const applicationService = {
             description,
           };
         })
-        .filter((s) => Boolean(s.shopId && s.shopStatus === 'active'));
+        .filter((s) => Boolean(s.shop_id && s.shopStatus === 'active'));
 
       if (role === 'delivery-agent') {
         return mapped.filter((s) => s.shopType === 'goods' || s.shopType === 'hybrid_seller');
@@ -149,8 +149,8 @@ export const applicationService = {
         applicationNumber: document.applicationId,
         status: document.status,
         role: document.role,
-        shopId: document.shopId,
-        shopName: document.shopName,
+        shop_id: document.shop_id,
+        shop_name: document.shop_name,
         reviewEta: '24-48 business hours',
         submittedAt: document.submittedAt,
       };
@@ -166,8 +166,8 @@ export const applicationService = {
         applicationNumber: document.applicationId,
         status: document.status,
         role: document.role,
-        shopId: document.shopId,
-        shopName: document.shopName,
+        shop_id: document.shop_id,
+        shop_name: document.shop_name,
         reviewEta: '24-48 business hours',
         submittedAt: document.submittedAt,
       };
@@ -209,8 +209,8 @@ export const applicationService = {
         fullName: String(application.fullName || ''),
         phone: String(application.phone || ''),
         email: String(application.email || ''),
-        shopId: String(application.shopId || application.draft?.shopId || ''),
-        shopName: String(application.shopName || application.draft?.shopName || ''),
+        shop_id: String(application.shop_id || application.draft?.shop_id || ''),
+        shop_name: String(application.shop_name || application.draft?.shop_name || ''),
         status: String(application.status || 'pending'),
         employeeId: application.employeeId ?? null,
         activatedAt: application.activatedAt ?? null,

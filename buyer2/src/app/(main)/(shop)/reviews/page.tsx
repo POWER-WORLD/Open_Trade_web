@@ -61,10 +61,10 @@ export default function MyReviewsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDelete = async (reviewId: string) => {
+  const handleDelete = async (review_id: string) => {
     if (!confirm("Are you sure you want to delete this review?")) return;
     try {
-      await deleteReview(reviewId);
+      await deleteReview(review_id);
       loadReviews(page, entityFilter);
     } catch {
       // ignore
@@ -78,8 +78,8 @@ export default function MyReviewsPage() {
     review_images: string[];
   }) => {
     if (!editingReview) return;
-    const reviewId = editingReview.review_id;
-    await updateReview(reviewId, {
+    const review_id = editingReview.review_id;
+    await updateReview(review_id, {
       review_rating: data.review_rating,
       review_title: data.review_title,
       review_description: data.review_description,
@@ -142,10 +142,10 @@ export default function MyReviewsPage() {
               <p className="text-xs text-slate-500 mb-4">{total} review{total !== 1 ? "s" : ""}</p>
               <div className="rv-list-items">
                 {reviews.map((review) => {
-                  const reviewId = review.review_id;
+                  const review_id = review.review_id;
                   return (
                     <ReviewCard
-                      key={reviewId}
+                      key={review_id}
                       review={review}
                       isOwn
                       onEdit={handleEdit}

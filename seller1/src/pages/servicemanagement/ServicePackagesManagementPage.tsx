@@ -12,12 +12,12 @@ import {
 } from '@/services/pricePoliciesManagementService';
 
 const createEmptyPackage = () => ({
-  packageName: '',
+  package_name: '',
   description: '',
   price: 0,
-  durationDays: 0,
-  maxBookings: 0,
-  isActive: true
+  duration_days: 0,
+  max_bookings: 0,
+  is_active: true
 });
 
 const toNumber = (value: any, fallback = 0) => {
@@ -26,19 +26,19 @@ const toNumber = (value: any, fallback = 0) => {
 };
 
 interface ServicePackage {
-  packageName: string;
+  package_name: string;
   description: string;
   price: number;
-  durationDays: number;
-  maxBookings: number;
-  isActive: boolean;
+  duration_days: number;
+  max_bookings: number;
+  is_active: boolean;
 }
 
 interface PricePolicyRow {
-  serviceId: string;
-  serviceName?: string;
-  category?: string;
-  packagesCount?: number;
+  service_id: string;
+  service_name?: string;
+  service_category_id?: string;
+  packages_count?: number;
   status?: string;
   packages?: ServicePackage[];
 }
@@ -55,7 +55,7 @@ const ServicePackagesManagementPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const activeRow = useMemo(
-    () => rows.find((item) => item.serviceId === editingServiceId) || null,
+    () => rows.find((item) => item.service_id === editingServiceId) || null,
     [rows, editingServiceId]
   );
 
@@ -91,17 +91,17 @@ const ServicePackagesManagementPage: React.FC = () => {
   };
 
   const onStartEdit = (row: PricePolicyRow) => {
-    setEditingServiceId(row.serviceId);
+    setEditingServiceId(row.service_id);
     setStatusValue(row.status || 'active');
 
     const nextPackages = Array.isArray(row.packages) && row.packages.length > 0
       ? row.packages.map((item) => ({
-          packageName: item.packageName || '',
+          package_name: item.package_name || '',
           description: item.description || '',
           price: toNumber(item.price, 0),
-          durationDays: Math.max(0, Math.trunc(toNumber(item.durationDays, 0))),
-          maxBookings: Math.max(0, Math.trunc(toNumber(item.maxBookings, 0))),
-          isActive: typeof item.isActive === 'boolean' ? item.isActive : true
+          duration_days: Math.max(0, Math.trunc(toNumber(item.duration_days, 0))),
+          max_bookings: Math.max(0, Math.trunc(toNumber(item.max_bookings, 0))),
+          is_active: typeof item.is_active === 'boolean' ? item.is_active : true
         }))
       : [createEmptyPackage()];
 
@@ -143,14 +143,14 @@ const ServicePackagesManagementPage: React.FC = () => {
 
     const cleanedPackages = packages
       .map((item) => ({
-        packageName: String(item.packageName || '').trim(),
+        package_name: String(item.package_name || '').trim(),
         description: String(item.description || '').trim(),
         price: toNumber(item.price, 0),
-        durationDays: Math.max(0, Math.trunc(toNumber(item.durationDays, 0))),
-        maxBookings: Math.max(0, Math.trunc(toNumber(item.maxBookings, 0))),
-        isActive: Boolean(item.isActive)
+        duration_days: Math.max(0, Math.trunc(toNumber(item.duration_days, 0))),
+        max_bookings: Math.max(0, Math.trunc(toNumber(item.max_bookings, 0))),
+        is_active: Boolean(item.is_active)
       }))
-      .filter((item) => item.packageName.length > 0);
+      .filter((item) => item.package_name.length > 0);
 
     if (cleanedPackages.length === 0) {
       toast.error('Add at least one package with name');
@@ -161,7 +161,7 @@ const ServicePackagesManagementPage: React.FC = () => {
     try {
       await upsertPricePoliciesByServiceId({
         token,
-        serviceId: editingServiceId,
+        service_id: editingServiceId,
         payload: {
           packages: cleanedPackages,
           status: statusValue
@@ -252,13 +252,13 @@ const ServicePackagesManagementPage: React.FC = () => {
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.serviceId} className="border-b last:border-0">
+                    <tr key={row.service_id} className="border-b last:border-0">
                       <td className="p-3">
-                        <p className="font-medium text-gray-900">{row.serviceName || '-'}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{row.serviceId}</p>
+                        <p className="font-medium text-gray-900">{row.service_name || '-'}</p>
+                        <p className="text-xs text-gray-500 mt-0.5">{row.service_id}</p>
                       </td>
-                      <td className="p-3">{row.category || '-'}</td>
-                      <td className="p-3">{row.packagesCount || 0}</td>
+                      <td className="p-3">{row.service_category_id || '-'}</td>
+                      <td className="p-3">{row.packages_count || 0}</td>
                       <td className="p-3">
                         <span className="inline-flex px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
                           {row.status || 'active'}
@@ -284,8 +284,8 @@ const ServicePackagesManagementPage: React.FC = () => {
           <CardContent className="p-4 md:p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Edit Packages: {activeRow.serviceName}</h2>
-                <p className="text-xs text-gray-500 mt-0.5">{activeRow.serviceId}</p>
+                <h2 className="text-lg font-semibold text-gray-900">Edit Packages: {activeRow.service_name}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{activeRow.service_id}</p>
               </div>
               <Button type="button" variant="outline" onClick={onCancelEdit}>Cancel</Button>
             </div>
@@ -325,8 +325,8 @@ const ServicePackagesManagementPage: React.FC = () => {
                       Package Name
                       <input
                         type="text"
-                        value={item.packageName}
-                        onChange={(event) => onPackageFieldChange(index, 'packageName', event.target.value)}
+                        value={item.package_name}
+                        onChange={(event) => onPackageFieldChange(index, 'package_name', event.target.value)}
                         className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
                       />
                     </label>
@@ -350,8 +350,8 @@ const ServicePackagesManagementPage: React.FC = () => {
                         type="number"
                         min="0"
                         step="1"
-                        value={item.durationDays}
-                        onChange={(event) => onPackageFieldChange(index, 'durationDays', event.target.value)}
+                        value={item.duration_days}
+                        onChange={(event) => onPackageFieldChange(index, 'duration_days', event.target.value)}
                         className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
                       />
                     </label>
@@ -361,8 +361,8 @@ const ServicePackagesManagementPage: React.FC = () => {
                         type="number"
                         min="0"
                         step="1"
-                        value={item.maxBookings}
-                        onChange={(event) => onPackageFieldChange(index, 'maxBookings', event.target.value)}
+                        value={item.max_bookings}
+                        onChange={(event) => onPackageFieldChange(index, 'max_bookings', event.target.value)}
                         className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
                       />
                     </label>
@@ -381,8 +381,8 @@ const ServicePackagesManagementPage: React.FC = () => {
                   <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                     <input
                       type="checkbox"
-                      checked={Boolean(item.isActive)}
-                      onChange={(event) => onPackageFieldChange(index, 'isActive', event.target.checked)}
+                      checked={Boolean(item.is_active)}
+                      onChange={(event) => onPackageFieldChange(index, 'is_active', event.target.checked)}
                     />
                     Package Active
                   </label>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import {NavbarCategory, shopCategories, productCategories, serviceCategories, serviceProviderCategories } from "@/components/layout/navbar/navbarCategoryData";
+import {NavbarCategory, seller_space_categories, productCategories, serviceCategories, serviceProviderCategories } from "@/components/layout/navbar/navbarCategoryData";
 
 import type { ViewType } from "@/types/navigation";
 
@@ -14,7 +14,7 @@ type NavbarRowFourProps = {
 export function NavbarRowFour({ viewType, activeCategory, onCategoryChange }: NavbarRowFourProps) {
   return (
     <>
-      {viewType === "shops" && <NavbarCategoryNav categories={shopCategories} labelSuffix="Shops" activeColorClass="text-primary" activeCategory={activeCategory} onCategoryChange={onCategoryChange} />}
+      {viewType === "shops" && <NavbarCategoryNav categories={seller_space_categories} labelSuffix="Shops" activeColorClass="text-primary" activeCategory={activeCategory} onCategoryChange={onCategoryChange} />}
       {viewType === "products" && <NavbarCategoryNav categories={productCategories} labelSuffix="Products" activeColorClass="text-primary" activeCategory={activeCategory} onCategoryChange={onCategoryChange} />}
       {viewType === "serviceProviders" && <NavbarCategoryNav categories={serviceProviderCategories} labelSuffix="Providers" activeColorClass="text-indigo-600" activeCategory={activeCategory} onCategoryChange={onCategoryChange} />}
       {viewType === "allServices" && <NavbarCategoryNav categories={serviceCategories} labelSuffix="Services" activeColorClass="text-purple-600" activeCategory={activeCategory} onCategoryChange={onCategoryChange} />}

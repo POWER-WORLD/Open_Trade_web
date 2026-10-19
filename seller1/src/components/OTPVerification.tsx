@@ -19,7 +19,7 @@ export const OTPVerification: React.FC = () => {
   const { toast } = useToast();
 
   const state = location.state as LocationState | null;
-  const initialEmail = (state?.email || currentUser?.email || currentUser?.seller_email || '').trim();
+  const initialEmail = String(state?.email || currentUser?.seller_email || currentUser?.email || '').trim();
 
   const [email, setEmail] = useState<string>(initialEmail);
   const [isEditingEmail, setIsEditingEmail] = useState<boolean>(!initialEmail);
@@ -31,7 +31,7 @@ export const OTPVerification: React.FC = () => {
 
   // If seller is already logged in and verified, redirect directly to dashboard
   useEffect(() => {
-    if (currentUser?.email_verified || currentUser?.emailVerified || currentUser?.seller_verification_status === 'verified') {
+    if (currentUser?.email_verified || currentUser?.seller_verification_status === 'verified') {
       navigate('/seller/dashboard', { replace: true });
     }
   }, [currentUser, navigate]);

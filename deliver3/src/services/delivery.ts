@@ -52,7 +52,6 @@ function buildOrderSummaryFromTask(task: (typeof deliveryTasks)[number]): Delive
     order_created_at: now,
     order_updated_at: now,
 
-    orderId: task.reference,
     buyerName: task.customerName,
     buyerPhone: null,
     deliveryAddress: {
@@ -64,7 +63,6 @@ function buildOrderSummaryFromTask(task: (typeof deliveryTasks)[number]): Delive
       line1: task.location.address,
       city: "Metro City",
       state: "Central",
-      postalCode: "000000",
       country: "India"
     },
     pickupLocation: {
@@ -86,21 +84,21 @@ function getDeliveryOrderSummaries(): DeliveryOrderSummary[] {
   return deliveryTasks.filter((task) => task.type === "delivery").map(buildOrderSummaryFromTask);
 }
 
-function getDeliveryOrderById(orderId: string): DeliveryOrderDetail | undefined {
-  const summary = getDeliveryOrderSummaries().find((order) => order.orderId === orderId);
+function getDeliveryOrderById(order_id: string): DeliveryOrderDetail | undefined {
+  const summary = getDeliveryOrderSummaries().find((order) => order.order_id === order_id);
   if (!summary) {
     return undefined;
   }
 
   return {
     ...summary,
-    sellerId: "SELLER-001",
-    shopId: "SHOP-001",
+    seller_id: "SELLER-001",
+    shop_id: "SHOP-001",
     sellerName: "openedtrade Seller",
     sellerPhone: "+91-9000000000",
     items: [
       {
-        productId: "PRD-001",
+        product_id: "PRD-001",
         name: "Fulfillment Package",
         quantity: 1,
         price: summary.codAmount,
@@ -232,10 +230,10 @@ export async function fetchDeliveryOrders(
   };
 }
 
-export async function fetchDeliveryOrder(token: string, orderId: string) {
+export async function fetchDeliveryOrder(token: string, order_id: string) {
   if (token) {
     try {
-      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${orderId}`, {
+      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${order_id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
     } catch {
@@ -243,7 +241,7 @@ export async function fetchDeliveryOrder(token: string, orderId: string) {
     }
   }
 
-  const order = getDeliveryOrderById(orderId);
+  const order = getDeliveryOrderById(order_id);
   if (!order) {
     return {
       success: false,
@@ -263,12 +261,12 @@ export async function fetchDeliveryOrder(token: string, orderId: string) {
 
 export async function updateDeliveryStatus(
   token: string,
-  orderId: string,
+  order_id: string,
   payload: { status: string; otp?: string; notes?: string; codCollectedAmount?: number }
 ) {
   if (token) {
     try {
-      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${orderId}/status`, {
+      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${order_id}/status`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload)
@@ -279,7 +277,7 @@ export async function updateDeliveryStatus(
   }
 
   // Fallback: return updated order from seeded data
-  const order = getDeliveryOrderById(orderId);
+  const order = getDeliveryOrderById(order_id);
   if (!order) {
     return {
       success: false,
@@ -300,12 +298,12 @@ export async function updateDeliveryStatus(
 
 export async function uploadDeliveryProof(
   token: string,
-  orderId: string,
+  order_id: string,
   payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }
 ) {
   if (token) {
     try {
-      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${orderId}/proof`, {
+      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${order_id}/proof`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload)
@@ -316,7 +314,7 @@ export async function uploadDeliveryProof(
   }
 
   // Fallback: return updated order
-  const order = getDeliveryOrderById(orderId);
+  const order = getDeliveryOrderById(order_id);
   if (!order) {
     return {
       success: false,
@@ -337,7 +335,7 @@ export async function uploadDeliveryProof(
 
 export async function updateDeliveryLocation(
   token: string,
-  payload: { orderId: string; latitude: number; longitude: number; accuracy?: number }
+  payload: { order_id?: string; latitude: number; longitude: number; accuracy?: number }
 ) {
   if (token) {
     try {

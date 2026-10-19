@@ -48,7 +48,7 @@ export default function DeliveryOrdersPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {activeOrders.map((order) => (
-            <DeliveryAssignmentCard key={order.orderId} order={order} />
+            <DeliveryAssignmentCard key={order.order_id} order={order} />
           ))}
         </div>
       )}

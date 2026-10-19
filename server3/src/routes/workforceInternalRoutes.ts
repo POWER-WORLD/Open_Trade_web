@@ -208,7 +208,7 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
     delete mongoUpdate.password;
 
     await db.collection(collectionName).updateOne(
-      { $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }, { agentId: employeeId }, { operatorId: employeeId }] },
+      { $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }] },
       {
         $set: mongoUpdate,
         $unset: { passwordHash: '', password_hash: '', hashedPassword: '', password: '' }
@@ -216,7 +216,7 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
     );
 
     const updatedWorker = await db.collection(collectionName).findOne({
-      $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }, { agentId: employeeId }, { operatorId: employeeId }]
+      $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }]
     });
 
     res.json({
@@ -233,15 +233,15 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
 workforceInternalRouter.post('/assignments/delivery', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const db = getMongoDb();
-    const agentId = req.body.employeeId || req.body.agentId || req.body.delivery_id;
-    if (agentId) {
+    const delivery_id = req.body.delivery_id || req.body.employeeId;
+    if (delivery_id) {
       const agent = await db.collection('delivery_agents').findOne({
-        $or: [{ delivery_id: agentId }, { agentId }, { employeeId: agentId }],
+        $or: [{ delivery_id }, { employeeId: delivery_id }],
       });
       if (agent && ['inactive', 'deactivated', 'suspended', 'rejected', 'banned'].includes(String(agent.delivery_status || agent.status || '').toLowerCase())) {
         return res.status(400).json({
           success: false,
-          message: `Cannot create delivery assignment: Delivery agent ${agentId} is currently ${agent.delivery_status || agent.status}.`,
+          message: `Cannot create delivery assignment: Delivery agent ${delivery_id} is currently ${agent.delivery_status || agent.status}.`,
         });
       }
     }

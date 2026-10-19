@@ -28,7 +28,6 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
             shop_logo_url={shop.shop_logo_url}
             shop_banner_url={shop.shop_banner_url}
             shop_description={shop.shop_description}
-            shopId={shop.shop_id}
             slug={shop.shop_slug || shop.shop_id}
             bannerImage={shop.shop_banner_url || shop.media?.bannerImage}
             logoImage={shop.shop_logo_url || shop.media?.logoImage}

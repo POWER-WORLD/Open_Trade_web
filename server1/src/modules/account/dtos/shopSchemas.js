@@ -94,8 +94,8 @@ export const updateShopSchema = z.object({
     .max(MAX_GALLERY_IMAGES, `Maximum ${MAX_GALLERY_IMAGES} shop images are allowed`)
     .optional(),
   location_type: z.enum(['online_only', 'physical_store', 'both']).optional(),
-  categories: z.preprocess(normalizeTaxonomyInput, z.array(z.string())).optional(),
-  subcategories: z.preprocess(normalizeTaxonomyInput, z.array(z.string())).optional(),
+  seller_space_categories: z.preprocess(normalizeTaxonomyInput, z.array(z.string())).optional(),
+  seller_space_subcategories: z.preprocess(normalizeTaxonomyInput, z.array(z.string())).optional(),
   store_address: z
     .object({
       country: z.string().optional(),

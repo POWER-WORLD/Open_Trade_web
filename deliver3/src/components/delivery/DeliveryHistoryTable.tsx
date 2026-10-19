@@ -16,7 +16,7 @@ function DeliveryHistoryCard({ order }: { order: DeliveryOrderSummary }) {
     <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 font-mono">{order.orderId}</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 font-mono">{order.order_id}</p>
           <h3 className="mt-1 text-base font-bold text-slate-900">{order.buyerName}</h3>
         </div>
         <DeliveryStatusBadge status={order.status} />
@@ -41,7 +41,7 @@ function DeliveryHistoryCard({ order }: { order: DeliveryOrderSummary }) {
       </div>
       <div className="flex items-center justify-between gap-3 text-xs font-bold text-slate-700 pt-2 border-t border-slate-200">
         <Badge tone="info">Priority {order.priority}</Badge>
-        <Link href={ROUTES.delivery.order(order.orderId)} className="text-slate-900 hover:underline">
+        <Link href={ROUTES.delivery.order(order.order_id)} className="text-slate-900 hover:underline">
           Open Delivery
         </Link>
       </div>
@@ -58,7 +58,7 @@ export function DeliveryHistoryTable({ orders }: DeliveryHistoryTableProps) {
     <div className="space-y-4">
       <div className="grid gap-4 lg:hidden">
         {orders.map((order) => (
-          <DeliveryHistoryCard key={order.orderId} order={order} />
+          <DeliveryHistoryCard key={order.order_id} order={order} />
         ))}
       </div>
 
@@ -77,11 +77,11 @@ export function DeliveryHistoryTable({ orders }: DeliveryHistoryTableProps) {
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">
               {orders.map((order) => (
-                <tr key={order.orderId} className="hover:bg-slate-50 transition-colors">
+                <tr key={order.order_id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-5 py-4">
                     <div className="space-y-0.5">
-                      <Link href={ROUTES.delivery.order(order.orderId)} className="font-bold text-slate-900 hover:underline font-mono">
-                        {order.orderId}
+                      <Link href={ROUTES.delivery.order(order.order_id)} className="font-bold text-slate-900 hover:underline font-mono">
+                        {order.order_id}
                       </Link>
                       <p className="text-xs font-medium text-slate-600">{order.buyerName}</p>
                     </div>

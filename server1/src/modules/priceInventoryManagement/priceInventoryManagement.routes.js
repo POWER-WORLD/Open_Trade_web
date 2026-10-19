@@ -38,7 +38,7 @@ export function createPriceInventoryManagementRouter({ controller }) {
 
   router.get('/rows', asyncHandler(controller.getRows));
   router.put(
-    '/rows/:productId',
+    '/rows/:product_id',
     validateBody(upsertSchema),
     asyncHandler(controller.upsertByProductId)
   );

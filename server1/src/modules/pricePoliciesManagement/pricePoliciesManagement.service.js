@@ -59,87 +59,87 @@ const normalizePackages = (packages, existing = []) => {
   const source = Array.isArray(packages) ? packages : existing;
 
   return source.map((item) => ({
-    packageName: normalizeText(item?.packageName, ''),
+    package_name: normalizeText(item?.package_name, ''),
     description: normalizeText(item?.description, ''),
     price: clampNumber(item?.price, 0, 0),
-    durationDays: Math.trunc(clampNumber(item?.durationDays, 0, 0)),
-    maxBookings: Math.trunc(clampNumber(item?.maxBookings, 0, 0)),
-    isActive: typeof item?.isActive === 'boolean' ? item.isActive : true
+    duration_days: Math.trunc(clampNumber(item?.duration_days, 0, 0)),
+    max_bookings: Math.trunc(clampNumber(item?.max_bookings, 0, 0)),
+    is_active: typeof item?.is_active === 'boolean' ? item?.is_active : true
   }));
 };
 
-const buildIdentifierFilter = (serviceId) => {
-  if (mongoose.Types.ObjectId.isValid(serviceId)) {
+const buildIdentifierFilter = (service_id) => {
+  if (mongoose.Types.ObjectId.isValid(service_id)) {
     return {
-      $or: [{ _id: serviceId }, { service_id: serviceId }]
+      $or: [{ _id: service_id }, { service_id }]
     };
   }
 
-  return { service_id: serviceId };
+  return { service_id };
 };
 
 const buildRow = (service, record) => {
   const pricing = normalizePricing(record?.pricing, {
-    listPrice: service?.price,
-    salePrice: service?.price
+    listPrice: service?.service_price,
+    salePrice: service?.service_price
   });
 
   const policies = normalizePolicies(record?.policies);
   const packages = normalizePackages(record?.packages);
 
   return {
-    serviceId: service?.service_id || String(service?._id || ''),
-    serviceName: service?.serviceName || '',
-    serviceStatus: service?.status || 'inactive',
-    category: service?.category || '',
-    subcategory: service?.subcategory || '',
+    service_id: service?.service_id || String(service?._id || ''),
+    service_name: service?.service_name || '',
+    service_status: service?.service_status || 'inactive',
+    service_category_id: service?.service_category_id || '',
+    service_subcategory_id: service?.service_subcategory_id || '',
     location: service?.location || '',
     pricing,
     policies,
     packages,
-    packagesCount: packages.length,
-    status: record?.status || service?.status || 'active',
-    updatedBy: record?.updatedBy || '',
-    updatedAt: record?.updatedAt || service?.updatedAt,
-    createdAt: record?.createdAt || service?.createdAt
+    packages_count: packages.length,
+    status: record?.status || service?.service_status || 'active',
+    updated_by: record?.updated_by || '',
+    updated_at: record?.updatedAt || service?.updatedAt,
+    created_at: record?.createdAt || service?.createdAt
   };
 };
 
 export class PricePoliciesManagementService {
-  async getRows({ shopId, filters = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getRows({ shop_id, filters = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const search = normalizeText(filters.search);
     const statusFilter = normalizeText(filters.status);
 
-    const serviceQuery = { shopId };
+    const serviceQuery = { provider_id: shop_id };
     if (search) {
       const escaped = escapeRegex(search);
       serviceQuery.$or = [
         { service_id: { $regex: escaped, $options: 'i' } },
-        { serviceName: { $regex: escaped, $options: 'i' } },
-        { category: { $regex: escaped, $options: 'i' } }
+        { service_name: { $regex: escaped, $options: 'i' } },
+        { service_category_id: { $regex: escaped, $options: 'i' } }
       ];
     }
 
     const services = await Service.find(serviceQuery)
-      .select('service_id serviceName status category subcategory location price updatedAt createdAt')
+      .select('service_id service_name service_status service_category_id service_subcategory_id location service_price updatedAt createdAt')
       .sort({ updatedAt: -1 })
       .lean();
 
-    const serviceIds = services.map((item) => item.service_id || String(item._id || '')).filter(Boolean);
+    const service_ids = services.map((item) => item.service_id || String(item._id || '')).filter(Boolean);
 
-    const records = serviceIds.length
-      ? await PricePoliciesManagement.find({ shopId, serviceId: { $in: serviceIds } }).lean()
+    const records = service_ids.length
+      ? await PricePoliciesManagement.find({ shop_id, service_id: { $in: service_ids } }).lean()
       : [];
 
-    const recordMap = new Map(records.map((item) => [item.serviceId, item]));
+    const recordMap = new Map(records.map((item) => [item.service_id, item]));
 
     let rows = services.map((service) => {
-      const serviceId = service.service_id || String(service._id || '');
-      return buildRow(service, recordMap.get(serviceId));
+      const service_id = service.service_id || String(service._id || '');
+      return buildRow(service, recordMap.get(service_id));
     });
 
     if (statusFilter) {
@@ -152,55 +152,55 @@ export class PricePoliciesManagementService {
     };
   }
 
-  async upsertByServiceId({ shopId, sellerId, serviceId, payload = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async upsertByServiceId({ shop_id, seller_id, service_id, payload = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const normalizedServiceId = normalizeText(serviceId);
-    if (!normalizedServiceId) {
-      throw new AppError(400, 'serviceId is required');
+    const normalized_service_id = normalizeText(service_id);
+    if (!normalized_service_id) {
+      throw new AppError(400, 'service_id is required');
     }
 
     const service = await Service.findOne({
-      shopId,
-      ...buildIdentifierFilter(normalizedServiceId)
+      provider_id: shop_id,
+      ...buildIdentifierFilter(normalized_service_id)
     }).lean();
 
     if (!service) {
       throw new AppError(404, 'Service not found for this shop');
     }
 
-    const resolvedServiceId = service.service_id || String(service._id || normalizedServiceId);
+    const resolved_service_id = service.service_id || String(service._id || normalized_service_id);
 
     const existingRecord = await PricePoliciesManagement.findOne({
-      shopId,
-      serviceId: resolvedServiceId
+      shop_id,
+      service_id: resolved_service_id
     }).lean();
 
-    const pricing = normalizePricing(payload.pricing, existingRecord?.pricing || { listPrice: service.price, salePrice: service.price });
+    const pricing = normalizePricing(payload.pricing, existingRecord?.pricing || { listPrice: service.service_price, salePrice: service.service_price });
     const policies = normalizePolicies(payload.policies, existingRecord?.policies);
     const packages = normalizePackages(payload.packages, existingRecord?.packages);
 
     const nextStatus = ['active', 'inactive', 'draft'].includes(payload.status)
       ? payload.status
-      : existingRecord?.status || service.status || 'active';
+      : existingRecord?.status || service.service_status || 'active';
 
     const updatedRecord = await PricePoliciesManagement.findOneAndUpdate(
-      { shopId, serviceId: resolvedServiceId },
+      { shop_id, service_id: resolved_service_id },
       {
         $set: {
           pricing,
           policies,
           packages,
           status: nextStatus,
-          updatedBy: normalizeText(sellerId)
+          updated_by: normalizeText(seller_id)
         }
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     ).lean();
 
-    dispatchSyncEvent('ServiceUpdated', resolvedServiceId);
+    dispatchSyncEvent('ServiceUpdated', resolved_service_id);
 
     return {
       message: 'Price and policies updated successfully',

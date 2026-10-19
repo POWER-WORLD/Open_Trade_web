@@ -58,7 +58,7 @@ async function generateUniqueEmployeeId() {
   return `SRV-${year}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
 }
 
-export async function approveApplication(applicationId: string, { password, tempPassword, assignedZones, assignedCategories }: any, adminId?: string) {
+export async function approveApplication(applicationId: string, { password, tempPassword, assignedZones, assignedCategories }: any, admin_id?: string) {
   const db = getDb();
   const app = await getApplicationById(applicationId);
   if (!app) throw new Error('Application not found');
@@ -101,25 +101,25 @@ export async function approveApplication(applicationId: string, { password, temp
         mustChangePassword: true,
         isTemporaryPassword: true,
         activatedAt: new Date().toISOString(),
-        adminNotes: (app.adminNotes || []).concat([`Approved by ${adminId || 'system'}`]),
+        adminNotes: (app.adminNotes || []).concat([`Approved by ${admin_id || 'system'}`]),
       },
     }
   );
 
   // activity log
-  const log: ServiceActivityLog = { action: 'application_approved', applicationId, adminId, employeeId, createdAt: new Date() } as any;
+  const log: ServiceActivityLog = { action: 'application_approved', applicationId, admin_id, employeeId, createdAt: new Date() } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
 
   return { employeeId };
 }
 
-export async function rejectApplication(applicationId: string, { reason, resubmissionRequiredFor }: any, adminId?: string) {
+export async function rejectApplication(applicationId: string, { reason, resubmissionRequiredFor }: any, admin_id?: string) {
   const db = getDb();
   const app = await getApplicationById(applicationId);
   if (!app) throw new Error('Application not found');
-  await db.collection(COLLECTION_APPLICATIONS).updateOne({ applicationId }, { $set: { status: resubmissionRequiredFor && resubmissionRequiredFor.length ? 'resubmission_required' : 'rejected', adminNotes: (app.adminNotes || []).concat([`Rejected by ${adminId || 'system'}: ${reason}`]) } });
+  await db.collection(COLLECTION_APPLICATIONS).updateOne({ applicationId }, { $set: { status: resubmissionRequiredFor && resubmissionRequiredFor.length ? 'resubmission_required' : 'rejected', adminNotes: (app.adminNotes || []).concat([`Rejected by ${admin_id || 'system'}: ${reason}`]) } });
 
-  const log: ServiceActivityLog = { action: 'application_rejected', applicationId, adminId, details: { reason, resubmissionRequiredFor }, createdAt: new Date() } as any;
+  const log: ServiceActivityLog = { action: 'application_rejected', applicationId, admin_id, details: { reason, resubmissionRequiredFor }, createdAt: new Date() } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
 
   return { success: true };
@@ -143,31 +143,31 @@ export async function getExecutorById(employeeId: string) {
   return executor as ServiceExecutor | null;
 }
 
-export async function updateExecutor(employeeId: string, updates: any, adminId?: string) {
+export async function updateExecutor(employeeId: string, updates: any, admin_id?: string) {
   const db = getDb();
   const now = new Date();
   updates.updatedAt = now;
   await db.collection(COLLECTION_EXECUTORS).updateOne({ employeeId }, { $set: updates });
-  const log: ServiceActivityLog = { action: 'executor_updated', employeeId, adminId, details: updates, createdAt: now } as any;
+  const log: ServiceActivityLog = { action: 'executor_updated', employeeId, admin_id, details: updates, createdAt: now } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
   return { success: true };
 }
 
-export async function resetExecutorPassword(employeeId: string, newPassword: string, adminId?: string) {
+export async function resetExecutorPassword(employeeId: string, newPassword: string, admin_id?: string) {
   const db = getDb();
   const passwordHash = await hashPassword(newPassword);
   await db.collection(COLLECTION_EXECUTORS).updateOne(
     { employeeId },
     { $set: { passwordHash, updatedAt: new Date() } }
   );
-  const log: ServiceActivityLog = { action: 'password_reset', employeeId, adminId, createdAt: new Date() } as any;
+  const log: ServiceActivityLog = { action: 'password_reset', employeeId, admin_id, createdAt: new Date() } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
   return { success: true };
 }
 
 export async function createAssignment(
   payload: Omit<ServiceAssignment, 'assignmentId' | 'status' | 'createdAt'> & Partial<Pick<ServiceAssignment, 'status'>>,
-  adminId?: string,
+  admin_id?: string,
 ) {
   const db = getDb();
   const assignmentId = 'ASSIGN-' + Date.now();
@@ -179,7 +179,7 @@ export async function createAssignment(
     createdAt: createdAt as any,
   };
   await db.collection(COLLECTION_ASSIGNMENTS).insertOne(assignment as any);
-  const log: ServiceActivityLog = { action: 'assignment_created', adminId, details: { assignmentId, employeeId: assignment.employeeId }, createdAt: new Date() as any } as any;
+  const log: ServiceActivityLog = { action: 'assignment_created', admin_id, details: { assignmentId, employeeId: assignment.employeeId }, createdAt: new Date() as any } as any;
   await db.collection(COLLECTION_ACTIVITY).insertOne(log as any);
   return { assignmentId };
 }

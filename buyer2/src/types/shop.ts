@@ -100,7 +100,8 @@ export type ShopData = {
   reviewsCount?: number;
   followersCount?: number;
   wishlistCount?: number;
-  categories?: string[];
+  seller_space_categories?: string[];
+  seller_space_subcategories?: string[];
   tags?: ShopTag[];
   seller?: ShopSeller;
   stats?: ShopStats;
@@ -111,7 +112,6 @@ export type ShopData = {
   badges?: string[];
   createdAt?: string;
   updatedAt?: string;
-  sellerId?: string;
   sellerUserId?: string;
   ownerName?: string;
   ownerPhotoUrl?: string;

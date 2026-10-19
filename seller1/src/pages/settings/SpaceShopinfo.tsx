@@ -27,8 +27,8 @@ interface SpaceShopFormData {
   shop_name: string;
   shop_id: string;
   spaceType: string;
-  categories: string;
-  subcategories: string;
+  seller_space_categories: string;
+  seller_space_subcategories: string;
   shop_logo_url: string | null;
   shop_banner_url: string | null;
   shopImages: string[];
@@ -84,8 +84,8 @@ const SpaceShopinfo: React.FC = () => {
     shop_name: '',
     shop_id: '',
     spaceType: '',
-    categories: '',
-    subcategories: '',
+    seller_space_categories: '',
+    seller_space_subcategories: '',
     shop_logo_url: null,
     shop_banner_url: null,
     shopImages: [],
@@ -172,19 +172,15 @@ const SpaceShopinfo: React.FC = () => {
   };
 
   const mapShopToForm = (shop: any) => {
-    const storeAddress = shop.storeAddress || shop.store_address || {};
-    const operatingHours = shop.operatingHours || shop.operating_hours || {};
-    const workingDaysValue = operatingHours.workingDays || operatingHours.working_days;
+    const storeAddress = shop.store_address || {};
+    const operatingHours = shop.operating_hours || {};
+    const workingDaysValue = operatingHours.working_days;
     const isCustomWorkingDays = Array.isArray(workingDaysValue);
-    const categoryValues = Array.isArray(shop.categories)
-      ? shop.categories.filter(Boolean)
-      : shop.categories
-      ? [shop.categories]
+    const categoryValues = Array.isArray(shop.seller_space_categories)
+      ? shop.seller_space_categories.filter(Boolean)
       : [];
-    const subcategoryValues = Array.isArray(shop.subcategories)
-      ? shop.subcategories.filter(Boolean)
-      : shop.subcategories
-      ? [shop.subcategories]
+    const subcategoryValues = Array.isArray(shop.seller_space_subcategories)
+      ? shop.seller_space_subcategories.filter(Boolean)
       : [];
 
     // Translate server workingDays enum/array to UI-friendly values
@@ -195,31 +191,31 @@ const SpaceShopinfo: React.FC = () => {
       return workingDaysValue || '';
     })();
 
-    const resolvedShopName = shop.shop_name || shop.spaceName || currentUser?.shop_name || currentUser?.spaceName || '';
-    const resolvedShopId = shop.shop_id || shop.shopId || currentUser?.shop_id || currentUser?.shopId || '';
-    const resolvedShopDesc = shop.shop_description || shop.spaceDescription || '';
-    const resolvedPinCode = shop.shop_pin_code || storeAddress.shop_pin_code || storeAddress.postalCode || storeAddress.postal_code || '';
+    const resolvedShopName = shop.shop_name || currentUser?.shop_name || '';
+    const resolvedShopId = shop.shop_id || currentUser?.shop_id || '';
+    const resolvedShopDesc = shop.shop_description || '';
+    const resolvedPinCode = shop.shop_pin_code || storeAddress.shop_pin_code || '';
 
     setFormData({
       shop_name: resolvedShopName,
       shop_id: resolvedShopId,
-      spaceType: shop.shop_type || shop.spaceType || currentUser?.shop_type || currentUser?.spaceType || '',
-      categories: categoryValues.join(', '),
-      subcategories: subcategoryValues.join(', '),
-      shop_logo_url: shop.shop_logo_url || shop.shopLogoUrl || null,
-      shop_banner_url: shop.shop_banner_url || shop.shopBannerUrl || null,
-      shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : (Array.isArray(shop.shopImages) ? shop.shopImages.filter(Boolean) : []),
-      establishedYear: shop.established_year || shop.establishedYear || '',
+      spaceType: shop.shop_type || currentUser?.shop_type || '',
+      seller_space_categories: categoryValues.join(', '),
+      seller_space_subcategories: subcategoryValues.join(', '),
+      shop_logo_url: shop.shop_logo_url || null,
+      shop_banner_url: shop.shop_banner_url || null,
+      shopImages: Array.isArray(shop.shop_images) ? shop.shop_images.filter(Boolean) : [],
+      establishedYear: shop.established_year || '',
       shop_description: resolvedShopDesc,
-      businessEmail: shop.business_email || shop.businessEmail || '',
-      businessPhone: shop.business_phone || shop.businessPhone || '',
-      customerSupportNumber: shop.customer_support_number || shop.customerSupportNumber || '',
-      locationType: shop.location_type || shop.locationType || 'online_only',
+      businessEmail: shop.business_email || '',
+      businessPhone: shop.business_phone || '',
+      customerSupportNumber: shop.customer_support_number || '',
+      locationType: shop.location_type || 'online_only',
       country: storeAddress.country || '',
       state: storeAddress.state || '',
       city: storeAddress.city || '',
       shop_pin_code: resolvedPinCode,
-      fullAddress: storeAddress.fullAddress || storeAddress.full_address || '',
+      fullAddress: storeAddress.full_address || '',
       latitude:
         storeAddress.latitude !== undefined && storeAddress.latitude !== null
           ? String(storeAddress.latitude)
@@ -232,17 +228,17 @@ const SpaceShopinfo: React.FC = () => {
         storeAddress.altitude !== undefined && storeAddress.altitude !== null
           ? String(storeAddress.altitude)
           : '',
-      openingTime: operatingHours.openingTime || operatingHours.opening_time || '',
-      closingTime: operatingHours.closingTime || operatingHours.closing_time || '',
+      openingTime: operatingHours.opening_time || '',
+      closingTime: operatingHours.closing_time || '',
       workingDays: translatedWorkingDays,
       customWorkingDays: isCustomWorkingDays
         ? (workingDaysValue as any[]).map((d) => String(d || '').toLowerCase())
         : [],
-      holidayMode: !!(operatingHours.holidayMode ?? operatingHours.holiday_mode ?? shop.holiday_mode ?? shop.holidayMode)
+      holidayMode: !!(operatingHours.holiday_mode ?? shop.holiday_mode)
     });
 
-    setShopLogoPreview(shop.shop_logo_url || shop.shopLogoUrl || '');
-    setBannerPreview(shop.shop_banner_url || shop.shopBannerUrl || '');
+    setShopLogoPreview(shop.shop_logo_url || '');
+    setBannerPreview(shop.shop_banner_url || '');
   };
 
   const clearImage = (type: 'logo' | 'banner') => {
@@ -477,7 +473,7 @@ const SpaceShopinfo: React.FC = () => {
         shop_banner_url: formData.shop_banner_url,
         shop_description: formData.shop_description,
         established_year: formData.establishedYear ? Number(formData.establishedYear) : undefined,
-        subcategories: formData.subcategories
+        seller_space_subcategories: formData.seller_space_subcategories
           .split(',')
           .map((item) => item.trim())
           .filter(Boolean)
@@ -510,9 +506,6 @@ const SpaceShopinfo: React.FC = () => {
         state: formData.state,
         city: formData.city,
         shop_pin_code: formData.shop_pin_code,
-        postal_code: formData.shop_pin_code,
-        postalCode: formData.shop_pin_code,
-        fullAddress: formData.fullAddress,
         full_address: formData.fullAddress,
         latitude:
           formData.latitude !== '' && !Number.isNaN(Number(formData.latitude))
@@ -528,7 +521,6 @@ const SpaceShopinfo: React.FC = () => {
             : undefined
       };
       return {
-        storeAddress: addressPayload,
         store_address: addressPayload
       };
     }
@@ -546,18 +538,13 @@ const SpaceShopinfo: React.FC = () => {
     };
 
     const hoursPayload = {
-      openingTime: formData.openingTime,
-      closingTime: formData.closingTime,
       opening_time: formData.openingTime,
       closing_time: formData.closingTime,
-      workingDays: translateWorkingDaysToServer(),
       working_days: translateWorkingDaysToServer(),
-      holidayMode: formData.holidayMode,
       holiday_mode: formData.holidayMode
     };
 
     return {
-      operatingHours: hoursPayload,
       operating_hours: hoursPayload
     };
   };
@@ -726,7 +713,7 @@ const SpaceShopinfo: React.FC = () => {
               />
             </div>
             <FormInput label="Established Year" value={formData.establishedYear} onChange={setField('establishedYear')} disabled={loading} />
-            <FormInput label="Subcategories (comma separated)" value={formData.subcategories} onChange={setField('subcategories')} disabled={loading} />
+            <FormInput label="Subcategories (comma separated)" value={formData.seller_space_subcategories} onChange={setField('seller_space_subcategories')} disabled={loading} />
           </div>
 
           <RichTextEditor label="Shop Description" value={formData.shop_description} onChange={setRichField('shop_description')} />

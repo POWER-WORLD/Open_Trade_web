@@ -74,13 +74,13 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const galleryImages = resolveImageList(isShop ? shopEntity.media?.gallery : providerEntity.media?.gallery).slice(0, 8);
   const rating = Number(isShop ? shopEntity.rating : (providerEntity.provider_rating ?? 0));
   const reviewsCount = Number(isShop ? shopEntity.reviewsCount : (providerEntity.reviewsCount ?? 0));
-  const categories = (isShop ? shopEntity.categories : providerEntity.categories) ?? [];
+  const categories = (isShop ? shopEntity.seller_space_categories : providerEntity.seller_space_categories) ?? [];
   const tags = (isShop ? shopEntity.tags?.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name)) ?? [];
   const rawSellerName = isShop ? shopEntity.seller_full_name : providerEntity.provider_name;
   const ownerName = rawSellerName && rawSellerName.trim().length > 0
     ? rawSellerName.trim()
     : isShop ? "Shop Owner" : "Service Provider";
-  const ownerRole = (isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.categories?.[0])) || "Professional Service";
+  const ownerRole = (isShop ? shopEntity.seller?.role : (providerEntity.provider?.role || providerEntity.seller_space_categories?.[0])) || "Professional Service";
   const rawOwnerAvatar = resolveImageSource(
     isShop ? shopEntity.seller_profile_image : (providerEntity.provider_logo_url || "")
   );
@@ -107,8 +107,8 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const ownerInitials = getInitials(ownerName);
 
   const rawSellerUserId = isShop
-    ? (shopEntity.seller?.userId || shopEntity.seller?.user_id || shopEntity.sellerUserId || shopEntity.seller_id || shopEntity.sellerId || shopEntity.shop_id || "")
-    : (providerEntity.provider?.userId || providerEntity.provider?.user_id || providerEntity.sellerUserId || providerEntity.seller_id || providerEntity.sellerId || providerEntity.provider_id || "");
+    ? (shopEntity.seller?.user_id || shopEntity.seller_id || shopEntity.shop_id || "")
+    : (providerEntity.provider?.user_id || providerEntity.seller_id || providerEntity.provider_id || "");
 
   const resolvedTargetId = isShop
     ? (shopEntity.shop_id || shopEntity.id || shopEntity.slug || shopEntity.shop_slug || entity.id)

@@ -76,18 +76,22 @@ interface InquiryProfile {
 }
 
 interface RawInquiry {
-  id?: string | number;
   inquiry_id?: string | number;
-  customerId?: string;
+  buyer_id?: string;
   subject?: string;
-  message?: string;
+  message_content?: string;
   status?: string;
   priority?: string;
-  isReadBySeller?: boolean;
-  createdAt?: string;
-  updatedAt?: string;
-  customerProfile?: InquiryProfile;
-  replies?: Array<{ message?: string; createdAt?: string; senderRole?: string }>;
+  is_read_by_seller?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  buyer_profile?: {
+    display_name?: string;
+    avatar?: string;
+    role?: string;
+    status_text?: string;
+  };
+  replies?: Array<{ message_content?: string; message_created_at?: string; sender_role?: string }>;
 }
 
 interface OrderRecord {
@@ -298,16 +302,16 @@ function normalizeBooking(rawBooking: RawBooking): BookingRecord {
 
 function normalizeInquiry(rawInquiry: RawInquiry): InquiryRecord {
   return {
-    id: asString(rawInquiry.id ?? rawInquiry.inquiry_id),
-    customerId: asString(rawInquiry.customerId),
+    id: asString(rawInquiry.inquiry_id),
+    customerId: asString(rawInquiry.buyer_id),
     subject: asString(rawInquiry.subject, 'Customer inquiry'),
-    message: asString(rawInquiry.message),
+    message: asString(rawInquiry.message_content),
     status: asString(rawInquiry.status, 'open'),
     priority: asString(rawInquiry.priority, 'medium'),
-    isReadBySeller: Boolean(rawInquiry.isReadBySeller),
-    createdAt: asString(rawInquiry.createdAt),
-    updatedAt: asString(rawInquiry.updatedAt ?? rawInquiry.createdAt),
-    customerName: asString(rawInquiry.customerProfile?.displayName, '')
+    isReadBySeller: Boolean(rawInquiry.is_read_by_seller),
+    createdAt: asString(rawInquiry.created_at),
+    updatedAt: asString(rawInquiry.updated_at ?? rawInquiry.created_at),
+    customerName: asString(rawInquiry.buyer_profile?.display_name, '')
   };
 }
 

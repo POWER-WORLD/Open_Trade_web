@@ -12,11 +12,9 @@ export class ProductController {
     if (req.headers?.['x-shop-id']) return req.headers['x-shop-id'];
 
     if (seller_id) {
-      const shop = await SellerShop.findOne({
-        $or: [{ seller_id }, { sellerId: seller_id }]
-      }).lean();
-      if (shop?.shop_id || shop?.shopId) {
-        return shop.shop_id || shop.shopId;
+      const shop = await SellerShop.findOne({ seller_id }).lean();
+      if (shop?.shop_id) {
+        return shop.shop_id;
       }
     }
     return null;

@@ -35,8 +35,8 @@ router.patch('/service-applications/:id/approve', async (req, res) => {
   try {
     const id = req.params.id;
     const parsed = schema.approveApplicationSchema.parse(req.body);
-    const adminId = req.headers['x-admin-id'] as string | undefined;
-    const result = await svc.approveApplication(id, parsed, adminId);
+    const admin_id = req.headers['x-admin-id'] as string | undefined;
+    const result = await svc.approveApplication(id, parsed, admin_id);
     res.json({ success: true, data: result });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err.message });
@@ -48,8 +48,8 @@ router.patch('/service-applications/:id/reject', async (req, res) => {
   try {
     const id = req.params.id;
     const parsed = schema.rejectApplicationSchema.parse(req.body);
-    const adminId = req.headers['x-admin-id'] as string | undefined;
-    const result = await svc.rejectApplication(id, parsed, adminId);
+    const admin_id = req.headers['x-admin-id'] as string | undefined;
+    const result = await svc.rejectApplication(id, parsed, admin_id);
     res.json({ success: true, data: result });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err.message });
@@ -84,8 +84,8 @@ router.get('/service-executors/:employeeId', async (req, res) => {
 router.patch('/service-executors/:employeeId', async (req, res) => {
   try {
     const emp = req.params.employeeId;
-    const adminId = req.headers['x-admin-id'] as string | undefined;
-    const result = await svc.updateExecutor(emp, req.body, adminId);
+    const admin_id = req.headers['x-admin-id'] as string | undefined;
+    const result = await svc.updateExecutor(emp, req.body, admin_id);
     res.json({ success: true, data: result });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err.message });
@@ -98,8 +98,8 @@ router.post('/service-executors/:employeeId/reset-password', async (req, res) =>
     const emp = req.params.employeeId;
     const newPassword = req.body.newPassword;
     if (!newPassword || newPassword.length < 8) return res.status(400).json({ success: false, error: 'Invalid password' });
-    const adminId = req.headers['x-admin-id'] as string | undefined;
-    const result = await svc.resetExecutorPassword(emp, newPassword, adminId);
+    const admin_id = req.headers['x-admin-id'] as string | undefined;
+    const result = await svc.resetExecutorPassword(emp, newPassword, admin_id);
     res.json({ success: true, data: result });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -110,8 +110,8 @@ router.post('/service-executors/:employeeId/reset-password', async (req, res) =>
 router.post('/service-assignments', async (req, res) => {
   try {
     const parsed = schema.createAssignmentSchema.parse(req.body);
-    const adminId = req.headers['x-admin-id'] as string | undefined;
-    const result = await svc.createAssignment(parsed, adminId);
+    const admin_id = req.headers['x-admin-id'] as string | undefined;
+    const result = await svc.createAssignment(parsed, admin_id);
     res.json({ success: true, data: result });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err.message });

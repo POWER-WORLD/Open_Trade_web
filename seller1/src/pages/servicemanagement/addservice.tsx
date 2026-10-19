@@ -422,8 +422,8 @@ const AddServicePage: React.FC = () => {
 
 				{activeSubcategory ? (
 					<DynamicServiceCategoryForm
-						sellerType={currentUser?.sellerType || currentUser?.category || ''}
-						sellerSubType={activeSubcategory}
+						service_category_id={currentUser?.service_category_id || currentUser?.category || ''}
+						service_subcategory_id={activeSubcategory}
 						editPayload={editPayload}
 						config={activeConfig}
 					/>

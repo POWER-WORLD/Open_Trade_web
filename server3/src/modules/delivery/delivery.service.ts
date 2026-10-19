@@ -176,8 +176,7 @@ function mapOrderDetail(row: DeliveryOrderRow, logs: DeliveryStatusLogRow[]) {
     sellerPhone: null,
     items: items.map((item: any) => ({
       order_item_id: String(item.order_item_id ?? item.id ?? item.product_id ?? item.productId ?? ''),
-      product_id: String(item.product_id ?? item.productId ?? ''),
-      productId: String(item.product_id ?? item.productId ?? ''),
+      product_id: String(item.product_id ?? ''),
       order_item_name: String(item.order_item_name ?? item.name ?? 'Product'),
       name: String(item.order_item_name ?? item.name ?? 'Product'),
       order_item_quantity: Number(item.order_item_quantity ?? item.quantity ?? 0),
@@ -363,7 +362,7 @@ export const deliveryService = {
     };
   },
 
-  async getOrderById(agentDbId: string | number, orderId: string) {
+  async getOrderById(agentDbId: string | number, order_id: string) {
     const row = await queryOne<DeliveryOrderRow>(
       `SELECT
         o.order_id,
@@ -407,7 +406,7 @@ export const deliveryService = {
       LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
       WHERE o.order_id = $1 AND o.assigned_delivery_agent_id = $2
       GROUP BY o.order_id, b.full_name, b.email, b.phone`,
-      [orderId, agentDbId],
+      [order_id, agentDbId],
     );
 
     if (!row) {
@@ -416,7 +415,7 @@ export const deliveryService = {
 
     const logs = await query<DeliveryStatusLogRow>(
       'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC',
-      [orderId],
+      [order_id],
     );
 
     return mapOrderDetail(row, logs);
@@ -424,7 +423,7 @@ export const deliveryService = {
 
   async updateOrderStatus(
     agentDbId: string | number,
-    orderId: string,
+    order_id: string,
     nextStatus: string,
     otp?: string,
     notes?: string,
@@ -441,7 +440,7 @@ export const deliveryService = {
     const current = await queryOne<OrderState>(
       `SELECT order_id, delivery_status, status, otp, payment_type, cod_amount
        FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2`,
-      [orderId, agentDbId],
+      [order_id, agentDbId],
     );
 
     if (!current) {
@@ -515,7 +514,7 @@ export const deliveryService = {
     const updated = await queryOne<DeliveryOrderRow>(updateSql, [
       nextStatus,
       statusValue,
-      orderId,
+      order_id,
       agentDbId,
       notes || null,
       typeof codCollectedAmount === 'number' ? codCollectedAmount : null,
@@ -527,21 +526,21 @@ export const deliveryService = {
 
     await query(
       'INSERT INTO delivery_status_logs (order_id, agent_id, status, notes) VALUES ($1, $2, $3, $4)',
-      [orderId, agentDbId, nextStatus, notes || null],
+      [order_id, agentDbId, nextStatus, notes || null],
     );
 
     const logs = await query<DeliveryStatusLogRow>(
       'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC',
-      [orderId],
+      [order_id],
     );
 
     return mapOrderDetail(updated, logs);
   },
 
-  async saveProof(agentDbId: string | number, orderId: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) {
+  async saveProof(agentDbId: string | number, order_id: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) {
     const current = await queryOne<OrderState>(
       'SELECT order_id, delivery_status, otp FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
-      [orderId, agentDbId],
+      [order_id, agentDbId],
     );
 
     if (!current) {
@@ -555,7 +554,7 @@ export const deliveryService = {
     await query(
       `INSERT INTO delivery_proofs (order_id, agent_id, photo_url, signature_name, note)
        VALUES ($1, $2, $3, $4, $5)`,
-      [orderId, agentDbId, payload.photoUrl || null, payload.signatureName || null, payload.note || null],
+      [order_id, agentDbId, payload.photoUrl || null, payload.signatureName || null, payload.note || null],
     );
 
     const updated = await queryOne<DeliveryOrderRow>(
@@ -571,7 +570,7 @@ export const deliveryService = {
                  cod_collected_amount::text AS cod_collected_amount, delivery_distance_km::text AS delivery_distance_km,
                  estimated_time_minutes, priority, address, pickup_location, proof_photo_url, proof_signature_name,
                  proof_notes, customer_rating, created_at, updated_at`,
-      [payload.photoUrl || null, payload.signatureName || null, payload.note || null, orderId, agentDbId],
+      [payload.photoUrl || null, payload.signatureName || null, payload.note || null, order_id, agentDbId],
     );
 
     if (!updated) {
@@ -580,16 +579,16 @@ export const deliveryService = {
 
     const logs = await query<DeliveryStatusLogRow>(
       'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC',
-      [orderId],
+      [order_id],
     );
 
     return mapOrderDetail(updated, logs);
   },
 
-  async saveLocation(agentDbId: string | number, orderId: string, latitude: number, longitude: number, accuracy?: number) {
+  async saveLocation(agentDbId: string | number, order_id: string, latitude: number, longitude: number, accuracy?: number) {
     const order = await queryOne<{ order_id: string }>(
       'SELECT order_id FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
-      [orderId, agentDbId],
+      [order_id, agentDbId],
     );
 
     if (!order) {
@@ -599,7 +598,7 @@ export const deliveryService = {
     await query(
       `INSERT INTO delivery_locations (agent_id, order_id, latitude, longitude, accuracy_meters)
        VALUES ($1, $2, $3, $4, $5)`,
-      [agentDbId, orderId, latitude, longitude, accuracy ?? null],
+      [agentDbId, order_id, latitude, longitude, accuracy ?? null],
     );
   },
 

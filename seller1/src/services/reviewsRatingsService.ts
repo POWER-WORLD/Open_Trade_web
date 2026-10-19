@@ -1,6 +1,6 @@
 import { apiRequest } from './apiClient';
 
-const buildQueryString = (searchParams = {}) => {
+const buildQueryString = (searchParams: Record<string, unknown> = {}) => {
   const params = new URLSearchParams();
 
   Object.entries(searchParams).forEach(([key, value]) => {
@@ -16,7 +16,13 @@ const buildQueryString = (searchParams = {}) => {
   return queryString ? `?${queryString}` : '';
 };
 
-export const getReviewsRatings = async ({ token, searchParams = {} }) => {
+export const getReviewsRatings = async ({
+  token,
+  searchParams = {}
+}: {
+  token?: string | null;
+  searchParams?: Record<string, unknown>;
+}) => {
   const queryString = buildQueryString(searchParams);
   return apiRequest(`/api/reviews-ratings${queryString}`, {
     method: 'GET',
@@ -24,7 +30,13 @@ export const getReviewsRatings = async ({ token, searchParams = {} }) => {
   });
 };
 
-export const getReviewsRatingsStats = async ({ token, searchParams = {} }) => {
+export const getReviewsRatingsStats = async ({
+  token,
+  searchParams = {}
+}: {
+  token?: string | null;
+  searchParams?: Record<string, unknown>;
+}) => {
   const queryString = buildQueryString(searchParams);
   return apiRequest(`/api/reviews-ratings/stats${queryString}`, {
     method: 'GET',
@@ -32,7 +44,13 @@ export const getReviewsRatingsStats = async ({ token, searchParams = {} }) => {
   });
 };
 
-export const createReviewRating = async ({ token, payload }) => {
+export const createReviewRating = async ({
+  token,
+  payload
+}: {
+  token?: string | null;
+  payload: Record<string, unknown>;
+}) => {
   return apiRequest('/api/reviews-ratings', {
     method: 'POST',
     token,
@@ -40,42 +58,80 @@ export const createReviewRating = async ({ token, payload }) => {
   });
 };
 
-export const getSingleReviewRating = async ({ token, reviewId }) => {
-  return apiRequest(`/api/reviews-ratings/${reviewId}`, {
+export const getSingleReviewRating = async ({
+  token,
+  review_id
+}: {
+  token?: string | null;
+  review_id: string;
+}) => {
+  return apiRequest(`/api/reviews-ratings/${encodeURIComponent(review_id)}`, {
     method: 'GET',
     token
   });
 };
 
-export const updateReviewRating = async ({ token, reviewId, payload }) => {
-  return apiRequest(`/api/reviews-ratings/${reviewId}`, {
+export const updateReviewRating = async ({
+  token,
+  review_id,
+  payload
+}: {
+  token?: string | null;
+  review_id: string;
+  payload: Record<string, unknown>;
+}) => {
+  return apiRequest(`/api/reviews-ratings/${encodeURIComponent(review_id)}`, {
     method: 'PUT',
     token,
     body: payload
   });
 };
 
-export const changeReviewRatingStatus = async ({ token, reviewId, status }) => {
-  return apiRequest(`/api/reviews-ratings/${reviewId}/status`, {
+export const changeReviewRatingStatus = async ({
+  token,
+  review_id,
+  status
+}: {
+  token?: string | null;
+  review_id: string;
+  status: string;
+}) => {
+  return apiRequest(`/api/reviews-ratings/${encodeURIComponent(review_id)}/status`, {
     method: 'PATCH',
     token,
     body: { status }
   });
 };
 
-export const upsertReviewRatingResponse = async ({ token, reviewId, responseText = '', clearResponse = false }) => {
-  return apiRequest(`/api/reviews-ratings/${reviewId}/response`, {
+export const upsertReviewRatingResponse = async ({
+  token,
+  review_id,
+  response_text = '',
+  clear_response = false
+}: {
+  token?: string | null;
+  review_id: string;
+  response_text?: string;
+  clear_response?: boolean;
+}) => {
+  return apiRequest(`/api/reviews-ratings/${encodeURIComponent(review_id)}/response`, {
     method: 'PATCH',
     token,
     body: {
-      responseText,
-      clearResponse
+      response_text,
+      clear_response
     }
   });
 };
 
-export const deleteReviewRating = async ({ token, reviewId }) => {
-  return apiRequest(`/api/reviews-ratings/${reviewId}`, {
+export const deleteReviewRating = async ({
+  token,
+  review_id
+}: {
+  token?: string | null;
+  review_id: string;
+}) => {
+  return apiRequest(`/api/reviews-ratings/${encodeURIComponent(review_id)}`, {
     method: 'DELETE',
     token
   });

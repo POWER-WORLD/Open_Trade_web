@@ -290,28 +290,28 @@ const ProductShowPage: FC = () => {
     loadProducts();
   }, [token, (currentUser as any)?.shop_id]);
 
-  const onDeleteProduct = async (productId: string) => {
+  const onDeleteProduct = async (product_id: string) => {
     if (!token) return;
 
     const confirmed = window.confirm('Are you sure you want to delete this product?');
     if (!confirmed) return;
 
     try {
-      await deleteProduct({ token, product_id: productId });
-      setProducts((previous) => previous.filter((item: any) => (item.product_id || item._id) !== productId));
+      await deleteProduct({ token, product_id });
+      setProducts((previous) => previous.filter((item: any) => (item.product_id || item._id) !== product_id));
       toast.success('Product deleted successfully');
     } catch (error: any) {
       toast.error(error?.message || 'Failed to delete product');
     }
   };
 
-  const onChangeStatus = async (productId: string, status: string) => {
+  const onChangeStatus = async (product_id: string, status: string) => {
     if (!token) return;
 
     try {
-      const response = await changeProductStatus({ token, product_id: productId, product_status: status });
+      const response = await changeProductStatus({ token, product_id, product_status: status });
       setProducts((previous) =>
-        previous.map((item: any) => ((item.product_id || item._id) === productId ? response.product : item))
+        previous.map((item: any) => ((item.product_id || item._id) === product_id ? response.product : item))
       );
       toast.success('Product status updated successfully');
     } catch (error: any) {
@@ -344,10 +344,10 @@ const ProductShowPage: FC = () => {
 
     navigate(`/seller/inventory?${queryParams.toString()}`, {
       state: {
-        highlightProductId: productIdentifier,
-        highlightProductAltId: alternateProductId || undefined,
-        highlightProductIds: [productIdentifier, alternateProductId].filter(Boolean),
-        highlightProductName: product?.product_name || product?.productName || ''
+        highlight_product_id: productIdentifier,
+        highlight_product_alt_id: alternateProductId || undefined,
+        highlight_product_ids: [productIdentifier, alternateProductId].filter(Boolean),
+        highlight_product_name: product?.product_name || ''
       }
     });
   };
@@ -370,10 +370,10 @@ const ProductShowPage: FC = () => {
 
     navigate(`/seller/inventory/sku?${queryParams.toString()}`, {
       state: {
-        highlightProductId: productIdentifier,
-        highlightProductAltId: alternateProductId || undefined,
-        highlightProductIds: [productIdentifier, alternateProductId].filter(Boolean),
-        highlightProductName: product?.product_name || product?.productName || ''
+        highlight_product_id: productIdentifier,
+        highlight_product_alt_id: alternateProductId || undefined,
+        highlight_product_ids: [productIdentifier, alternateProductId].filter(Boolean),
+        highlight_product_name: product?.product_name || ''
       }
     });
   };

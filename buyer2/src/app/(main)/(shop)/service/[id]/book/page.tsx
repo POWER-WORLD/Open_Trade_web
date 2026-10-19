@@ -14,7 +14,7 @@ import { buyerApi } from "@/services/api";
 export default function BookServicePage() {
   const router = useRouter();
   const params = useParams();
-  const serviceId = params?.id as string;
+  const service_id = params?.id as string;
 
   const [service, setService] = useState<ServiceData | null>(null);
   const [isLoadingService, setIsLoadingService] = useState(true);
@@ -29,7 +29,7 @@ export default function BookServicePage() {
     const loadService = async () => {
       setIsLoadingService(true);
       try {
-        const found = await getServiceById(serviceId);
+        const found = await getServiceById(service_id);
         if (isMounted) {
           setService(found ?? null);
         }
@@ -45,13 +45,13 @@ export default function BookServicePage() {
       }
     };
 
-    if (serviceId) {
+    if (service_id) {
       void loadService();
     }
     return () => {
       isMounted = false;
     };
-  }, [serviceId]);
+  }, [service_id]);
 
   const servicePrice = Number(
     service?.service_discount_price ||
@@ -73,19 +73,17 @@ export default function BookServicePage() {
     setError("");
 
     try {
-      const providerId = String(
-        service?.provider_id || service?.providerId || service?.seller_id || service?.sellerId || ""
-      ).trim();
-      const sellerId = String(service?.seller_id || service?.sellerId || "").trim();
+      const provider_id = String(service?.provider_id || "").trim();
+      const seller_id = String(service?.seller_id || "").trim();
 
-      if (!providerId) {
+      if (!provider_id) {
         throw new Error("Unable to determine service provider for this appointment. Please retry.");
       }
 
       await buyerApi.createBooking({
-        provider_id: providerId,
-        service_id: service?.service_id ?? serviceId,
-        seller_id: sellerId || undefined,
+        provider_id,
+        service_id: service?.service_id ?? service_id,
+        seller_id: seller_id || undefined,
         booking_date: bookingDate,
         time_slot: timeSlot,
         price: servicePrice,
@@ -239,7 +237,7 @@ export default function BookServicePage() {
 
               <div className="text-center pt-2">
                 <Link
-                  href={`/service/${encodeURIComponent(serviceId)}`}
+                  href={`/service/${encodeURIComponent(service_id)}`}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-700 hover:underline"
                 >
                   ← Back to service overview

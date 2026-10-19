@@ -152,7 +152,7 @@ export const filterShopsForNavbarCategory = (shops: ShopData[], selectedCategory
   filterByCategoryTerms(
     shops,
     selectedCategory,
-    (shop) => `${shop.name} ${shop.description} ${shop.tagline} ${(shop.categories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`,
+    (shop) => `${shop.name} ${shop.description} ${shop.tagline} ${(shop.seller_space_categories ?? []).join(" ")} ${(shop.seller_space_subcategories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`,
   );
 
 export const filterProductsForNavbarCategory = (products: ProductData[], selectedCategory: string) =>
@@ -168,7 +168,7 @@ export const filterProvidersForNavbarCategory = (providers: ServiceProviderData[
     selectedCategory,
     (provider) => {
       const inferredMode = (provider.serviceAreas ?? []).some((area) => /remote|global/i.test(area)) ? "online remote virtual" : "local onsite";
-      return `${provider.name} ${provider.description} ${provider.tagline ?? ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name ?? "").join(" ")} ${(provider.serviceAreas ?? []).join(" ")} ${provider.business?.type ?? ""} ${inferredMode}`;
+      return `${provider.name} ${provider.description} ${provider.tagline ?? ""} ${(provider.seller_space_categories ?? []).join(" ")} ${(provider.seller_space_subcategories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name ?? "").join(" ")} ${(provider.serviceAreas ?? []).join(" ")} ${provider.business?.type ?? ""} ${inferredMode}`;
     },
   );
 

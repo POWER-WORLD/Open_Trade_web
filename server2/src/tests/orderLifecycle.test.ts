@@ -102,7 +102,7 @@ test('Public Order Number resolution - fallback and preservation', () => {
     'OT-2026-ABCDEF12'
   );
   assert.equal(
-    getPublicOrderNumber({ orderNumber: 'OT-2026-ZYXWV987', orderId: '456' }),
+    getPublicOrderNumber({ order_number: 'OT-2026-ZYXWV987', order_id: '456' }),
     'OT-2026-ZYXWV987'
   );
   assert.equal(

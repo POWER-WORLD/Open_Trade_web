@@ -32,20 +32,18 @@ const resolveSellerIdentifiers = async (auth = {}) => {
   const shops = await SellerShop.find(
     {
       $or: [
-        { sellerId: { $in: baseIdentifiers } },
-        { shopId: { $in: baseIdentifiers } },
         { seller_id: { $in: baseIdentifiers } },
         { shop_id: { $in: baseIdentifiers } }
       ]
     },
-    { sellerId: 1, shopId: 1, seller_id: 1, shop_id: 1 }
+    { seller_id: 1, shop_id: 1 }
   )
     .lean()
     .exec();
 
   const expandedIdentifiers = [
     ...baseIdentifiers,
-    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId, shop?.seller_id, shop?.shop_id])
+    ...shops.flatMap((shop) => [shop?.seller_id, shop?.shop_id])
   ];
 
   return normalizeIdentifiers(expandedIdentifiers);
@@ -69,7 +67,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     }
 
     const queryParams = new URLSearchParams();
-    queryParams.set('sellerIdentifiers', sellerIdentifiers.join(','));
+    queryParams.set('seller_identifiers', sellerIdentifiers.join(','));
 
     // Forward all parameters from the client query string
     Object.entries(req.query).forEach(([key, val]) => {
@@ -163,7 +161,8 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     const resData = await response.json();
 
     // Security validation: verify booking belongs to this seller
-    if (!sellerIdentifiers.includes(resData.data?.booking?.providerId)) {
+    const booking_provider_id = resData.data?.booking?.provider_id || resData.data?.booking?.seller_id;
+    if (!sellerIdentifiers.includes(booking_provider_id)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this booking' });
     }
 

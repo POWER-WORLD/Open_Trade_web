@@ -61,7 +61,6 @@ const ShippingReturnsPage: React.FC = () => {
       if (statusFilter !== 'all') filters.status = statusFilter;
       if (search.trim()) {
         filters.order_id = search.trim();
-        filters.orderId = search.trim();
       }
 
       const response = await getReturns({ token, searchParams: filters });
@@ -110,7 +109,7 @@ const ShippingReturnsPage: React.FC = () => {
 
       await updateReturnStatus({
         token,
-        returnId: selectedReturn.return_id,
+        return_id: selectedReturn.return_id,
         payload: {
           status: processForm.status,
           notes: processForm.notes,

@@ -415,8 +415,8 @@ export const authService = {
       mustChangePassword: Boolean(user.mustChangePassword),
       isTemporaryPassword: Boolean(user.isTemporaryPassword),
       ...(user.role === 'delivery_person'
-        ? { delivery_id: user.dbId, agentId: user.dbId }
-        : { provider_id: user.dbId, operatorId: user.dbId, provider_name: user.name, provider_email: user.email }),
+        ? { delivery_id: user.dbId }
+        : { provider_id: user.dbId, provider_name: user.name, provider_email: user.email }),
     };
 
     return jwt.sign(payload, env.jwtSecret, {

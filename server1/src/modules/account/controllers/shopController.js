@@ -4,16 +4,16 @@ export class ShopController {
   }
 
   getMyShop = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const result = await this.shopService.getMyShop({ userId: req.auth.user_id, sellerId });
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const result = await this.shopService.getMyShop({ user_id: req.auth.user_id, seller_id });
     return res.json(result);
   };
 
   updateMyShop = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
     const result = await this.shopService.updateMyShop({
-      userId: req.auth.user_id,
-      sellerId,
+      user_id: req.auth.user_id,
+      seller_id,
       payload: req.body
     });
 
@@ -21,10 +21,10 @@ export class ShopController {
   };
 
   updateMyShopStatus = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
     const result = await this.shopService.updateMyShopStatus({
-      userId: req.auth.user_id,
-      sellerId,
+      user_id: req.auth.user_id,
+      seller_id,
       status: req.body.status || req.body.shop_status
     });
 

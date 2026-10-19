@@ -55,8 +55,8 @@ const toDateOnly = (value) => {
 };
 
 const normalizeCategories = (shop) => {
-  const categories = Array.isArray(shop?.categories)
-    ? shop.categories.filter(Boolean)
+  const categories = Array.isArray(shop?.seller_space_categories)
+    ? shop.seller_space_categories.filter(Boolean)
     : [];
 
   const rawType = String(shop?.space_type || shop?.shop_type || shop?.spaceType || '').trim().toLowerCase();
@@ -65,7 +65,7 @@ const normalizeCategories = (shop) => {
 };
 
 const getSharedData = ({ user, shop }) => {
-  const categories = normalizeCategories(shop);
+  const seller_space_categories = normalizeCategories(shop);
   const residentialAddress = user?.personal_address?.fullAddressLine || '';
   const businessAddress = shop?.store_address?.fullAddress || '';
   const countryCode = normalizeCountryCode(user?.personal_address?.country || shop?.store_address?.country || 'IN');
@@ -73,7 +73,7 @@ const getSharedData = ({ user, shop }) => {
   return {
     country: countryCode,
     countryCode,
-    sellerCategory: categories,
+    seller_space_categories,
     seller_full_name: user?.seller_full_name || user?.full_name || '',
     seller_date_of_birth: toDateOnly(user?.date_of_birth),
     shop_name: shop?.shop_name || shop?.space_name || '',
@@ -88,9 +88,7 @@ const getSharedData = ({ user, shop }) => {
     registeredBusinessAddress: businessAddress,
     registeredOfficeAddress: businessAddress,
     seller_id: shop?.seller_id || user?.seller_id || user?.user_id || '',
-    sellerId: shop?.seller_id || user?.seller_id || user?.user_id || '',
-    shop_id: shop?.shop_id || '',
-    shopId: shop?.shop_id || ''
+    shop_id: shop?.shop_id || ''
   };
 };
 
@@ -127,18 +125,18 @@ export class BusinessDetailsService {
     this.accountRepository = accountRepository;
   }
 
-  async getMyBusinessDetails({ userId, sellerId }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async getMyBusinessDetails({ user_id, seller_id }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    const shop = await this.accountRepository.findShopByUserId(userId, sellerId);
+    const shop = await this.accountRepository.findShopByUserId(user_id, seller_id);
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
 
-    const businessDetails = await this.accountRepository.findBusinessDetailsBySellerId(sellerId);
+    const businessDetails = await this.accountRepository.findBusinessDetailsBySellerId(seller_id);
     const businessDetail = businessDetails?.business_detail || businessDetails?.details || {};
 
     return {
@@ -148,19 +146,19 @@ export class BusinessDetailsService {
     };
   }
 
-  async upsertMyBusinessDetails({ userId, sellerId, payload }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async upsertMyBusinessDetails({ user_id, seller_id, payload }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    const shop = await this.accountRepository.findShopByUserId(userId, sellerId);
+    const shop = await this.accountRepository.findShopByUserId(user_id, seller_id);
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
 
     const cleanedDetails = sanitizeDetailsPayload(payload || {});
-    const record = await this.accountRepository.upsertBusinessDetails(sellerId, cleanedDetails);
+    const record = await this.accountRepository.upsertBusinessDetails(seller_id, cleanedDetails);
     const businessDetail = record?.business_detail || record?.details || {};
 
     return {
@@ -171,15 +169,15 @@ export class BusinessDetailsService {
     };
   }
 
-  async clearMyBusinessDetails({ userId, sellerId }) {
-    const user = await this.accountRepository.findUserByOwner(userId, sellerId);
+  async clearMyBusinessDetails({ user_id, seller_id }) {
+    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    await this.accountRepository.deleteBusinessDetailsBySellerId(sellerId);
+    await this.accountRepository.deleteBusinessDetailsBySellerId(seller_id);
 
-    const shop = await this.accountRepository.findShopByUserId(userId, sellerId);
+    const shop = await this.accountRepository.findShopByUserId(user_id, seller_id);
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }

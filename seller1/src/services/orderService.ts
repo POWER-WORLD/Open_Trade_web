@@ -7,20 +7,40 @@ export const orderService = {
     limit = 10,
     status = 'all',
     search = '',
-    paymentStatus = 'all',
-    paymentType = 'all',
-    deliveryStatus = 'all',
+    payment_status = 'all',
+    payment_type = 'all',
+    delivery_status = 'all',
     fulfillment = 'all',
     channel = 'all',
     priority = 'all',
-    returnStatus = 'all',
-    deliveryPartner = '',
+    return_status = 'all',
+    delivery_partner = '',
     region = '',
-    dateRange = 'all',
-    dateFrom = '',
-    dateTo = '',
-    minValue = '',
-    maxValue = ''
+    date_range = 'all',
+    date_from = '',
+    date_to = '',
+    min_value = '',
+    max_value = ''
+  }: {
+    token?: string;
+    page?: number;
+    limit?: number;
+    status?: string;
+    search?: string;
+    payment_status?: string;
+    payment_type?: string;
+    delivery_status?: string;
+    fulfillment?: string;
+    channel?: string;
+    priority?: string;
+    return_status?: string;
+    delivery_partner?: string;
+    region?: string;
+    date_range?: string;
+    date_from?: string;
+    date_to?: string;
+    min_value?: string;
+    max_value?: string;
   }) => {
     const params = new URLSearchParams({
       page: String(page),
@@ -30,20 +50,20 @@ export const orderService = {
     });
 
     const optionalParams: Record<string, string> = {
-      paymentStatus: String(paymentStatus),
-      paymentType: String(paymentType),
-      deliveryStatus: String(deliveryStatus),
+      payment_status: String(payment_status),
+      payment_type: String(payment_type),
+      delivery_status: String(delivery_status),
       fulfillment: String(fulfillment),
       channel: String(channel),
       priority: String(priority),
-      returnStatus: String(returnStatus),
-      deliveryPartner: String(deliveryPartner),
+      return_status: String(return_status),
+      delivery_partner: String(delivery_partner),
       region: String(region),
-      dateRange: String(dateRange),
-      dateFrom: String(dateFrom),
-      dateTo: String(dateTo),
-      minValue: String(minValue),
-      maxValue: String(maxValue)
+      date_range: String(date_range),
+      date_from: String(date_from),
+      date_to: String(date_to),
+      min_value: String(min_value),
+      max_value: String(max_value)
     };
 
     Object.entries(optionalParams).forEach(([key, value]) => {
@@ -54,22 +74,22 @@ export const orderService = {
     return apiRequest(`/api/seller/orders?${params.toString()}`, { method: "GET", token });
   },
 
-  getOrderById: async ({ token, orderId }) => {
-    return apiRequest(`/api/seller/orders/${orderId}`, { method: "GET", token });
+  getOrderById: async ({ token, order_id }: { token?: string; order_id: string }) => {
+    return apiRequest(`/api/seller/orders/${order_id}`, { method: "GET", token });
   },
 
   updateOrderStatus: async ({
     token,
-    orderId,
+    order_id,
     status,
     message
   }: {
     token?: string;
-    orderId: string;
+    order_id: string;
     status: string;
     message?: string;
   }) => {
-    return apiRequest(`/api/seller/orders/${orderId}/status`, {
+    return apiRequest(`/api/seller/orders/${order_id}/status`, {
       method: "PATCH",
       token,
       body: { status, message }

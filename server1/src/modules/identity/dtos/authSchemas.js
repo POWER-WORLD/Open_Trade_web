@@ -150,44 +150,22 @@ export const registerSchema = z
     seller_email: emailValidation,
     seller_phone_number: phonePreprocessor,
     seller_password: passwordSchema,
-    shop_name: z.string().optional(),
-    spaceName: z.string().optional(),
-    space_name: z.string().optional(),
-    shop_type: spaceTypeSchema.optional(),
-    space_type: spaceTypeSchema.optional(),
-    spaceType: spaceTypeSchema.optional(),
-    categories: z
+    shop_name: z.string().min(2, 'Shop name is required (minimum 2 characters)'),
+    shop_type: spaceTypeSchema.default('goods'),
+    seller_space_categories: z
       .preprocess((value) => normalizeMultiValues(value, CATEGORY_ALIASES), z.array(z.string()))
       .refine((val) => val.length > 0, 'At least one category is required')
       .refine(
         (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
         'Each category must be between 2 and 100 characters'
       ),
-    subcategories: z
+    seller_space_subcategories: z
       .preprocess((value) => normalizeMultiValues(value, SUBCATEGORY_ALIASES), z.array(z.string()))
       .default([])
       .refine(
         (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
         'Each subcategory must be between 2 and 100 characters'
       )
-  })
-  .transform((data) => {
-    const shop_name = (data.shop_name || data.spaceName || data.space_name || '').trim();
-    const rawType = data.shop_type || data.space_type || data.spaceType || 'goods';
-    const shop_type = normalizeSpaceType(rawType);
-    return {
-      ...data,
-      shop_name,
-      spaceName: shop_name,
-      space_name: shop_name,
-      shop_type,
-      space_type: shop_type,
-      spaceType: shop_type
-    };
-  })
-  .refine((data) => data.shop_name.length >= 2, {
-    message: 'Shop name is required (minimum 2 characters)',
-    path: ['shop_name']
   });
 
 export const loginSchema = z.object({

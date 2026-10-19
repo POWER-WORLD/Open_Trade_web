@@ -4,17 +4,17 @@ export class ReviewsRatingsController {
   }
 
   listReviews = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.reviewsRatingsService.listReviews({
-      shopId,
+      shop_id,
       filters: {
-        targetType: req.query.targetType,
-        targetId: req.query.targetId,
+        target_type: req.query.target_type,
+        target_id: req.query.target_id,
         status: req.query.status,
         rating: req.query.rating,
-        hasResponse: req.query.hasResponse,
+        has_response: req.query.has_response,
         search: req.query.search,
         page: req.query.page,
         limit: req.query.limit
@@ -25,14 +25,14 @@ export class ReviewsRatingsController {
   };
 
   getReviewStats = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.reviewsRatingsService.getReviewStats({
-      shopId,
+      shop_id,
       filters: {
-        targetType: req.query.targetType,
-        targetId: req.query.targetId
+        target_type: req.query.target_type,
+        target_id: req.query.target_id
       }
     });
 
@@ -40,12 +40,12 @@ export class ReviewsRatingsController {
   };
 
   createReview = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.reviewsRatingsService.createReview({
-      shopId,
-      sellerId,
+      shop_id,
+      seller_id,
       payload: req.body
     });
 
@@ -53,25 +53,27 @@ export class ReviewsRatingsController {
   };
 
   getReviewById = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.getReviewById({
-      shopId,
-      reviewId: req.params.reviewId
+      shop_id,
+      review_id
     });
 
     return res.json(result);
   };
 
   updateReview = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.updateReview({
-      shopId,
-      sellerId,
-      reviewId: req.params.reviewId,
+      shop_id,
+      seller_id,
+      review_id,
       payload: req.body
     });
 
@@ -79,12 +81,13 @@ export class ReviewsRatingsController {
   };
 
   updateReviewStatus = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.updateReviewStatus({
-      shopId,
-      reviewId: req.params.reviewId,
+      shop_id,
+      review_id,
       status: req.body.status
     });
 
@@ -92,27 +95,29 @@ export class ReviewsRatingsController {
   };
 
   upsertReviewResponse = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.upsertReviewResponse({
-      shopId,
-      sellerId,
-      reviewId: req.params.reviewId,
-      responseText: req.body.responseText,
-      clearResponse: req.body.clearResponse
+      shop_id,
+      seller_id,
+      review_id,
+      response_text: req.body.response_text,
+      clear_response: req.body.clear_response
     });
 
     return res.json(result);
   };
 
   deleteReview = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.deleteReview({
-      shopId,
-      reviewId: req.params.reviewId
+      shop_id,
+      review_id
     });
 
     return res.json(result);

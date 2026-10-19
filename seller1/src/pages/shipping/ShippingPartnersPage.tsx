@@ -216,7 +216,7 @@ const ShippingPartnersPage: React.FC = () => {
     const nextStatus = partner.status === 'active' ? 'inactive' : 'active';
     try {
       const payload = { status: nextStatus };
-      await updateDeliveryPartner({ token, partnerId: partner.partner_id, payload });
+      await updateDeliveryPartner({ token, partner_id: partner.partner_id, payload });
       toast.success(`${partner.name} status updated to ${nextStatus}`);
       fetchPartners();
     } catch (error: any) {
@@ -242,7 +242,7 @@ const ShippingPartnersPage: React.FC = () => {
     try {
       await updateDeliveryPartner({
         token,
-        partnerId: selectedPartner.partner_id,
+        partner_id: selectedPartner.partner_id,
         payload: {
           status: partnerForm.status,
           api_key: partnerForm.api_key,

@@ -8,9 +8,9 @@ export class PromotionsService {
   // ==========================================
   // COUPONS CRUD
   // ==========================================
-  async addCoupon({ sellerId, shopId, payload }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async addCoupon({ seller_id, shop_id, payload }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const {
@@ -34,7 +34,7 @@ export class PromotionsService {
 
     // Check if code already exists for this shop
     const existing = await Coupon.findOne({
-      shop_id: shopId,
+      shop_id,
       coupon_code: resolvedCode,
       is_deleted: { $ne: true }
     });
@@ -44,7 +44,7 @@ export class PromotionsService {
 
     const coupon = await Coupon.create({
       coupon_id: createCouponId(),
-      shop_id: shopId,
+      shop_id,
       coupon_code: resolvedCode,
       coupon_description,
       coupon_discount_type,
@@ -55,7 +55,7 @@ export class PromotionsService {
       coupon_valid_from: coupon_valid_from ? new Date(coupon_valid_from) : null,
       coupon_valid_until: coupon_valid_until ? new Date(coupon_valid_until) : null,
       coupon_status,
-      created_by: sellerId || ''
+      created_by: seller_id || ''
     });
 
     return {
@@ -64,12 +64,12 @@ export class PromotionsService {
     };
   }
 
-  async getCoupons({ shopId, filters = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getCoupons({ shop_id, filters = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const query = { shop_id: shopId, is_deleted: { $ne: true } };
+    const query = { shop_id, is_deleted: { $ne: true } };
 
     if (filters.status) {
       query.coupon_status = filters.status;
@@ -91,12 +91,12 @@ export class PromotionsService {
     };
   }
 
-  async updateCoupon({ shopId, couponId, payload, sellerId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async updateCoupon({ shop_id, coupon_id, payload, seller_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const coupon = await Coupon.findOne({ coupon_id: couponId, shop_id: shopId, is_deleted: { $ne: true } });
+    const coupon = await Coupon.findOne({ coupon_id, shop_id, is_deleted: { $ne: true } });
     if (!coupon) {
       throw new AppError(404, 'Coupon not found');
     }
@@ -119,7 +119,7 @@ export class PromotionsService {
       if (uppercaseCode !== coupon.coupon_code) {
         // Ensure new code doesn't duplicate
         const existing = await Coupon.findOne({
-          shop_id: shopId,
+          shop_id,
           coupon_code: uppercaseCode,
           is_deleted: { $ne: true }
         });
@@ -157,7 +157,7 @@ export class PromotionsService {
     if (coupon_status !== undefined) {
       coupon.coupon_status = coupon_status;
     }
-    coupon.updated_by = sellerId || '';
+    coupon.updated_by = seller_id || '';
 
     await coupon.save();
 
@@ -167,19 +167,19 @@ export class PromotionsService {
     };
   }
 
-  async deleteCoupon({ shopId, couponId, sellerId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async deleteCoupon({ shop_id, coupon_id, seller_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const coupon = await Coupon.findOne({ coupon_id: couponId, shop_id: shopId, is_deleted: { $ne: true } });
+    const coupon = await Coupon.findOne({ coupon_id, shop_id, is_deleted: { $ne: true } });
     if (!coupon) {
       throw new AppError(404, 'Coupon not found');
     }
 
     coupon.is_deleted = true;
     coupon.deleted_at = new Date();
-    coupon.updated_by = sellerId || '';
+    coupon.updated_by = seller_id || '';
     await coupon.save();
 
     return {
@@ -187,18 +187,18 @@ export class PromotionsService {
     };
   }
 
-  async changeCouponStatus({ shopId, couponId, status, sellerId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async changeCouponStatus({ shop_id, coupon_id, status, seller_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const coupon = await Coupon.findOne({ coupon_id: couponId, shop_id: shopId, is_deleted: { $ne: true } });
+    const coupon = await Coupon.findOne({ coupon_id, shop_id, is_deleted: { $ne: true } });
     if (!coupon) {
       throw new AppError(404, 'Coupon not found');
     }
 
     coupon.coupon_status = status;
-    coupon.updated_by = sellerId || '';
+    coupon.updated_by = seller_id || '';
     await coupon.save();
 
     return {
@@ -210,11 +210,9 @@ export class PromotionsService {
   // ==========================================
   // OFFERS CRUD
   // ==========================================
-  // OFFERS / FLASH SALES MANAGEMENT
-  // ==========================================
-  async addOffer({ sellerId, shopId, payload }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async addOffer({ seller_id, shop_id, payload }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const {
@@ -222,8 +220,8 @@ export class PromotionsService {
       offer_description = '',
       offer_discount_type,
       offer_discount_value,
-      applicableTo = 'all',
-      targetIds = [],
+      applicable_to = 'all',
+      target_ids = [],
       offer_valid_from = null,
       offer_valid_until = null,
       offer_status = 'active'
@@ -235,17 +233,17 @@ export class PromotionsService {
 
     const offer = await Offer.create({
       offer_id: createOfferId(),
-      shop_id: shopId,
+      shop_id,
       offer_title,
       offer_description,
       offer_discount_type,
       offer_discount_value,
-      applicableTo,
-      targetIds: Array.isArray(targetIds) ? targetIds : [],
+      applicable_to,
+      target_ids: Array.isArray(target_ids) ? target_ids : [],
       offer_valid_from: offer_valid_from ? new Date(offer_valid_from) : null,
       offer_valid_until: offer_valid_until ? new Date(offer_valid_until) : null,
       offer_status,
-      created_by: sellerId || ''
+      created_by: seller_id || ''
     });
 
     return {
@@ -254,12 +252,12 @@ export class PromotionsService {
     };
   }
 
-  async getOffers({ shopId, filters = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getOffers({ shop_id, filters = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const query = { shop_id: shopId, is_deleted: { $ne: true } };
+    const query = { shop_id, is_deleted: { $ne: true } };
 
     if (filters.status) {
       query.offer_status = filters.status;
@@ -281,12 +279,12 @@ export class PromotionsService {
     };
   }
 
-  async updateOffer({ shopId, offerId, payload, sellerId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async updateOffer({ shop_id, offer_id, payload, seller_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const offer = await Offer.findOne({ offer_id: offerId, shop_id: shopId, is_deleted: { $ne: true } });
+    const offer = await Offer.findOne({ offer_id, shop_id, is_deleted: { $ne: true } });
     if (!offer) {
       throw new AppError(404, 'Offer not found');
     }
@@ -296,8 +294,8 @@ export class PromotionsService {
       offer_description,
       offer_discount_type,
       offer_discount_value,
-      applicableTo,
-      targetIds,
+      applicable_to,
+      target_ids,
       offer_valid_from,
       offer_valid_until,
       offer_status
@@ -315,8 +313,8 @@ export class PromotionsService {
     if (offer_discount_value !== undefined) {
       offer.offer_discount_value = offer_discount_value;
     }
-    if (applicableTo !== undefined) offer.applicableTo = applicableTo;
-    if (targetIds !== undefined) offer.targetIds = Array.isArray(targetIds) ? targetIds : [];
+    if (applicable_to !== undefined) offer.applicable_to = applicable_to;
+    if (target_ids !== undefined) offer.target_ids = Array.isArray(target_ids) ? target_ids : [];
     if (offer_valid_from !== undefined) {
       offer.offer_valid_from = offer_valid_from ? new Date(offer_valid_from) : null;
     }
@@ -326,7 +324,7 @@ export class PromotionsService {
     if (offer_status !== undefined) {
       offer.offer_status = offer_status;
     }
-    offer.updated_by = sellerId || '';
+    offer.updated_by = seller_id || '';
 
     await offer.save();
 
@@ -336,19 +334,19 @@ export class PromotionsService {
     };
   }
 
-  async deleteOffer({ shopId, offerId, sellerId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async deleteOffer({ shop_id, offer_id, seller_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const offer = await Offer.findOne({ offer_id: offerId, shop_id: shopId, is_deleted: { $ne: true } });
+    const offer = await Offer.findOne({ offer_id, shop_id, is_deleted: { $ne: true } });
     if (!offer) {
       throw new AppError(404, 'Offer not found');
     }
 
     offer.is_deleted = true;
     offer.deleted_at = new Date();
-    offer.updated_by = sellerId || '';
+    offer.updated_by = seller_id || '';
     await offer.save();
 
     return {
@@ -356,18 +354,18 @@ export class PromotionsService {
     };
   }
 
-  async changeOfferStatus({ shopId, offerId, status, sellerId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async changeOfferStatus({ shop_id, offer_id, status, seller_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const offer = await Offer.findOne({ offer_id: offerId, shop_id: shopId, is_deleted: { $ne: true } });
+    const offer = await Offer.findOne({ offer_id, shop_id, is_deleted: { $ne: true } });
     if (!offer) {
       throw new AppError(404, 'Offer not found');
     }
 
     offer.offer_status = status;
-    offer.updated_by = sellerId || '';
+    offer.updated_by = seller_id || '';
     await offer.save();
 
     return {

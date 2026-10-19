@@ -30,25 +30,25 @@ const resolveSellerIdentifiers = async (auth = {}) => {
   const shops = await SellerShop.find(
     {
       $or: [
-        { sellerId: { $in: baseIdentifiers } },
-        { shopId: { $in: baseIdentifiers } }
+        { seller_id: { $in: baseIdentifiers } },
+        { shop_id: { $in: baseIdentifiers } }
       ]
     },
-    { sellerId: 1, shopId: 1 }
+    { seller_id: 1, shop_id: 1 }
   )
     .lean()
     .exec();
 
   const expandedIdentifiers = [
     ...baseIdentifiers,
-    ...shops.flatMap((shop) => [shop?.sellerId, shop?.shopId])
+    ...shops.flatMap((shop) => [shop?.seller_id, shop?.shop_id])
   ];
 
   return normalizeIdentifiers(expandedIdentifiers);
 };
 
 // Sync completed orders & bookings into transaction ledger
-async function syncTransactions(sellerId, sellerIdentifiers) {
+async function syncTransactions(seller_id, sellerIdentifiers) {
   if (!sellerIdentifiers || sellerIdentifiers.length === 0) return;
 
   try {
@@ -59,7 +59,7 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
     }
 
     const queryParams = new URLSearchParams({
-      sellerIdentifiers: sellerIdentifiers.join(',')
+      seller_identifiers: sellerIdentifiers.join(',')
     });
     const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
 
@@ -91,7 +91,7 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
         await pgPool.query(
           `INSERT INTO seller_transactions (transaction_id, seller_id, amount, type, reference_id, status, description, created_at)
            VALUES ($1, $2, $3, 'order_earnings', $4, 'completed', $5, $6)`,
-          [txnId, sellerId, parseFloat(order.total_amount), order.order_id, `Earnings from Order #${order.order_id}`, order.created_at]
+          [txnId, seller_id, parseFloat(order.total_amount), order.order_id, `Earnings from Order #${order.order_id}`, order.created_at]
         );
       }
     }
@@ -109,7 +109,7 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
         await pgPool.query(
           `INSERT INTO seller_transactions (transaction_id, seller_id, amount, type, reference_id, status, description, created_at)
            VALUES ($1, $2, $3, 'booking_earnings', $4, 'completed', $5, $6)`,
-          [txnId, sellerId, parseFloat(booking.price), booking.booking_id, `Earnings from Booking #${booking.booking_id}`, booking.created_at]
+          [txnId, seller_id, parseFloat(booking.price), booking.booking_id, `Earnings from Booking #${booking.booking_id}`, booking.created_at]
         );
       }
     }
@@ -121,31 +121,31 @@ async function syncTransactions(sellerId, sellerIdentifiers) {
 // GET /api/financial/earnings
 router.get('/earnings', requireAuth, async (req, res, next) => {
   try {
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     // Sync transactions in background
-    await syncTransactions(sellerId, sellerIdentifiers);
+    await syncTransactions(seller_id, sellerIdentifiers);
 
     // Calculate metrics
     const creditsResult = await pgPool.query(
       `SELECT SUM(amount) as total_earnings FROM seller_transactions
        WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
-      [sellerId]
+      [seller_id]
     );
     const totalEarnings = parseFloat(creditsResult.rows[0]?.total_earnings || 0);
 
     const debitsResult = await pgPool.query(
       `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
        WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
-      [sellerId]
+      [seller_id]
     );
     const totalDebits = parseFloat(debitsResult.rows[0]?.total_debits || 0);
 
     const withdrawnResult = await pgPool.query(
       `SELECT SUM(ABS(amount)) as total_withdrawn FROM seller_transactions
        WHERE seller_id = $1 AND amount < 0 AND type = 'payout' AND status = 'completed'`,
-      [sellerId]
+      [seller_id]
     );
     const withdrawnAmount = parseFloat(withdrawnResult.rows[0]?.total_withdrawn || 0);
 
@@ -157,7 +157,7 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
     if (buyerBackendUrl) {
       try {
         const queryParams = new URLSearchParams({
-          sellerIdentifiers: sellerIdentifiers.join(',')
+          seller_identifiers: sellerIdentifiers.join(',')
         });
         const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
 
@@ -186,7 +186,7 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
          AND created_at >= NOW() - INTERVAL '30 days'
        GROUP BY DATE_TRUNC('day', created_at)
        ORDER BY date ASC`,
-      [sellerId]
+      [seller_id]
     );
 
     const chartData = chartResult.rows.map(row => ({
@@ -199,13 +199,13 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
       `SELECT * FROM seller_transactions
        WHERE seller_id = $1
        ORDER BY created_at DESC LIMIT 5`,
-      [sellerId]
+      [seller_id]
     );
 
     // Payout method config check
     const paymentMethodsResult = await pgPool.query(
       `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
-      [sellerId]
+      [seller_id]
     );
     const hasPayoutMethod = paymentMethodsResult.rows.length > 0 && (
       paymentMethodsResult.rows[0].bank1_account_number ||
@@ -234,15 +234,15 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
 // GET /api/financial/transactions
 router.get('/transactions', requireAuth, async (req, res, next) => {
   try {
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
-    await syncTransactions(sellerId, sellerIdentifiers);
+    await syncTransactions(seller_id, sellerIdentifiers);
 
     const { type = 'all', status = 'all', search, page = 1, limit = 10 } = req.query;
 
     let query = `SELECT * FROM seller_transactions WHERE seller_id = $1`;
-    const params = [sellerId];
+    const params = [seller_id];
     let paramIndex = 2;
 
     if (type !== 'all') {
@@ -303,20 +303,20 @@ router.get('/transactions', requireAuth, async (req, res, next) => {
 // GET /api/financial/payouts
 router.get('/payouts', requireAuth, async (req, res, next) => {
   try {
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
 
     // Get available balance
     const creditsResult = await pgPool.query(
       `SELECT SUM(amount) as total_earnings FROM seller_transactions
        WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
-      [sellerId]
+      [seller_id]
     );
     const totalEarnings = parseFloat(creditsResult.rows[0]?.total_earnings || 0);
 
     const debitsResult = await pgPool.query(
       `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
        WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
-      [sellerId]
+      [seller_id]
     );
     const totalDebits = parseFloat(debitsResult.rows[0]?.total_debits || 0);
     const availableBalance = Math.max(0, totalEarnings - totalDebits);
@@ -326,13 +326,13 @@ router.get('/payouts', requireAuth, async (req, res, next) => {
       `SELECT * FROM seller_payout_requests
        WHERE seller_id = $1
        ORDER BY created_at DESC`,
-      [sellerId]
+      [seller_id]
     );
 
     // Payment details settings check
     const paymentMethodsResult = await pgPool.query(
       `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
-      [sellerId]
+      [seller_id]
     );
 
     res.json({
@@ -352,7 +352,7 @@ router.get('/payouts', requireAuth, async (req, res, next) => {
 // POST /api/financial/payouts
 router.post('/payouts', requireAuth, async (req, res, next) => {
   try {
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
     const { amount, payoutMethod } = req.body;
 
     const withdrawAmount = parseFloat(amount);
@@ -372,14 +372,14 @@ router.post('/payouts', requireAuth, async (req, res, next) => {
     const creditsResult = await pgPool.query(
       `SELECT SUM(amount) as total_earnings FROM seller_transactions
        WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
-      [sellerId]
+      [seller_id]
     );
     const totalEarnings = parseFloat(creditsResult.rows[0]?.total_earnings || 0);
 
     const debitsResult = await pgPool.query(
       `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
        WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
-      [sellerId]
+      [seller_id]
     );
     const totalDebits = parseFloat(debitsResult.rows[0]?.total_debits || 0);
     const availableBalance = Math.max(0, totalEarnings - totalDebits);
@@ -391,7 +391,7 @@ router.post('/payouts', requireAuth, async (req, res, next) => {
     // Verify selected method is configured
     const paymentMethodsResult = await pgPool.query(
       `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
-      [sellerId]
+      [seller_id]
     );
 
     if (paymentMethodsResult.rows.length === 0) {
@@ -440,14 +440,14 @@ router.post('/payouts', requireAuth, async (req, res, next) => {
     await pgPool.query(
       `INSERT INTO seller_payout_requests (payout_id, seller_id, amount, status, payout_method, payout_details)
        VALUES ($1, $2, $3, 'pending', $4, $5)`,
-      [payoutId, sellerId, withdrawAmount, payoutMethod, JSON.stringify(snapshot)]
+      [payoutId, seller_id, withdrawAmount, payoutMethod, JSON.stringify(snapshot)]
     );
 
     // Insert transaction (negative value since it's a debit from balance)
     await pgPool.query(
       `INSERT INTO seller_transactions (transaction_id, seller_id, amount, type, reference_id, status, description)
        VALUES ($1, $2, $3, 'payout', $4, 'pending', $5)`,
-      [txnId, sellerId, -withdrawAmount, payoutId, `Payout request via ${payoutMethod === 'bank_transfer' ? 'Bank Transfer' : payoutMethod.toUpperCase()}`]
+      [txnId, seller_id, -withdrawAmount, payoutId, `Payout request via ${payoutMethod === 'bank_transfer' ? 'Bank Transfer' : payoutMethod.toUpperCase()}`]
     );
 
     res.status(201).json({

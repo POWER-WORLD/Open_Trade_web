@@ -90,22 +90,22 @@ const buildRow = (product, record) => {
     pricing: normalizePricing(pricing),
     inventory: normalizedInventory,
     status: record?.status || (toNumber(normalizedInventory.inventory_available_quantity, 0) <= 0 ? 'out_of_stock' : 'inactive'),
-    updatedBy: record?.updatedBy || '',
-    updatedAt: record?.updatedAt || product.updatedAt,
-    createdAt: record?.createdAt || product.createdAt
+    updated_by: record?.updated_by || '',
+    updated_at: record?.updatedAt || product.updatedAt,
+    created_at: record?.createdAt || product.createdAt
   };
 };
 
 export class PriceInventoryManagementService {
-  async getRows({ shopId, filters = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getRows({ shop_id, filters = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const search = String(filters.search || '').trim();
     const statusFilter = String(filters.status || '').trim();
 
-    const productQuery = { shop_id: shopId };
+    const productQuery = { shop_id };
     if (search) {
       const escaped = escapeRegex(search);
       productQuery.$and = [
@@ -123,12 +123,12 @@ export class PriceInventoryManagementService {
       .sort({ updatedAt: -1 })
       .lean();
 
-    const productIds = products.map((item) => item.product_id).filter(Boolean);
+    const product_ids = products.map((item) => item.product_id).filter(Boolean);
 
-    const records = productIds.length > 0
+    const records = product_ids.length > 0
       ? await PriceInventoryManagement.find({
-          shop_id: shopId,
-          product_id: { $in: productIds }
+          shop_id,
+          product_id: { $in: product_ids }
         }).lean()
       : [];
 
@@ -146,27 +146,27 @@ export class PriceInventoryManagementService {
     };
   }
 
-  async upsertByProductId({ shopId, sellerId, productId, payload }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async upsertByProductId({ shop_id, seller_id, product_id, payload }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
-    const normalizedProductId = String(productId || '').trim();
-    if (!normalizedProductId) {
-      throw new AppError(400, 'productId is required');
+    const normalized_product_id = String(product_id || '').trim();
+    if (!normalized_product_id) {
+      throw new AppError(400, 'product_id is required');
     }
 
     const product = await Product.findOne({
-      shop_id: shopId,
-      product_id: normalizedProductId
+      shop_id,
+      product_id: normalized_product_id
     }).lean();
     if (!product) {
       throw new AppError(404, 'Product not found for this shop');
     }
 
     const existingRecord = await PriceInventoryManagement.findOne({
-      shop_id: shopId,
-      product_id: normalizedProductId
+      shop_id,
+      product_id: normalized_product_id
     }).lean();
 
     const pricing = normalizePricing(payload.pricing, existingRecord?.pricing);
@@ -175,23 +175,23 @@ export class PriceInventoryManagementService {
 
     const updatedRecord = await PriceInventoryManagement.findOneAndUpdate(
       {
-        shop_id: shopId,
-        product_id: normalizedProductId
+        shop_id,
+        product_id: normalized_product_id
       },
       {
         $set: {
-          shop_id: shopId,
-          product_id: normalizedProductId,
+          shop_id,
+          product_id: normalized_product_id,
           pricing,
           inventory,
           status,
-          updatedBy: sellerId || ''
+          updated_by: seller_id || ''
         }
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     ).lean();
 
-    dispatchSyncEvent('ProductUpdated', normalizedProductId);
+    dispatchSyncEvent('ProductUpdated', normalized_product_id);
 
     return {
       message: 'Price and inventory updated successfully',

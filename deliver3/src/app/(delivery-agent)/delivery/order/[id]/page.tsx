@@ -21,20 +21,14 @@ function formatAddress(address: {
   address_state?: string;
   address_pin_code?: string;
   address_country?: string;
-  line1?: string;
-  line2?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  country?: string;
 }) {
   const parts = [
-    address.address_line_1 || address.line1,
-    address.address_line_2 || address.line2,
-    address.address_city || address.city,
-    address.address_state || address.state,
-    address.address_pin_code || address.postalCode,
-    address.address_country || address.country,
+    address.address_line_1,
+    address.address_line_2,
+    address.address_city,
+    address.address_state,
+    address.address_pin_code,
+    address.address_country,
   ];
   return parts.filter(Boolean).join(", ");
 }
@@ -50,7 +44,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
     void fetchOrder(token, params.id);
   }, [fetchOrder, params.id, ready, token]);
 
-  if (!activeOrder || activeOrder.orderId !== params.id) {
+  if (!activeOrder || activeOrder.order_id !== params.id) {
     return (
       <EmptyState
         title="Loading delivery"
@@ -66,7 +60,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
       <Card className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Order {activeOrder.orderId}</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Order {activeOrder.order_id}</p>
             <h2 className="mt-2 text-2xl font-semibold text-slate-100">{activeOrder.buyerName}</h2>
           </div>
           <DeliveryStatusBadge status={activeOrder.status} />
@@ -88,7 +82,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
               </div>
               <div>
                 <p className="uppercase tracking-[0.2em]">Seller</p>
-                <p className="mt-1 text-slate-100">{activeOrder.sellerName ?? activeOrder.sellerId ?? "Seller"}</p>
+                <p className="mt-1 text-slate-100">{activeOrder.sellerName ?? activeOrder.seller_id ?? "Seller"}</p>
                 <p>{activeOrder.sellerPhone ?? "Contact via dispatch"}</p>
               </div>
               <div>
@@ -108,7 +102,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
             <h3 className="text-sm font-semibold text-slate-100">Product summary</h3>
             <div className="space-y-2 text-xs text-slate-400">
               {activeOrder.items.map((item) => (
-                <div key={item.productId} className="flex items-center justify-between">
+                <div key={item.product_id} className="flex items-center justify-between">
                   <span>
                     {item.name} x{item.quantity}
                   </span>
@@ -120,7 +114,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
 
           <DeliveryProofUploader
             proof={activeOrder.proof}
-            onSubmit={(payload) => token && uploadProof(token, activeOrder.orderId, payload)}
+            onSubmit={(payload) => token && uploadProof(token, activeOrder.order_id, payload)}
             busy={status === "loading"}
           />
         </div>
@@ -132,7 +126,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
             onSendLocation={(coords) =>
               token &&
               updateLocation(token, {
-                orderId: activeOrder.orderId,
+                order_id: activeOrder.order_id,
                 latitude: coords.latitude,
                 longitude: coords.longitude,
                 accuracy: coords.accuracy
@@ -141,7 +135,7 @@ export default function DeliveryOrderDetailPage({ params }: { params: { id: stri
           />
           <DeliveryActionPanel
             order={activeOrder}
-            onAction={(statusValue, payload) => token && updateStatus(token, activeOrder.orderId, { status: statusValue, ...payload })}
+            onAction={(statusValue, payload) => token && updateStatus(token, activeOrder.order_id, { status: statusValue, ...payload })}
             busy={status === "loading"}
             sticky
           />

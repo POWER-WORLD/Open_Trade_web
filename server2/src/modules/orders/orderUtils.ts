@@ -16,7 +16,7 @@ export function generateOrderNumber(date: Date = new Date()): string {
  */
 export function getPublicOrderNumber(
   orderOrNumber?: any,
-  orderIdParam?: string,
+  order_id_param?: string,
   createdAtParam?: Date | string
 ): string {
   if (typeof orderOrNumber === 'string' && orderOrNumber.trim()) {
@@ -24,22 +24,22 @@ export function getPublicOrderNumber(
   }
 
   if (orderOrNumber && typeof orderOrNumber === 'object') {
-    const directNumber = orderOrNumber.order_number ?? orderOrNumber.orderNumber;
+    const directNumber = orderOrNumber.order_number;
     if (directNumber && String(directNumber).trim()) {
       return String(directNumber).trim();
     }
-    const id = orderOrNumber.order_id ?? orderOrNumber.orderId ?? orderIdParam;
-    const createdAt = orderOrNumber.order_created_at ?? orderOrNumber.created_at ?? orderOrNumber.createdAt ?? createdAtParam;
+    const id = orderOrNumber.order_id ?? order_id_param;
+    const createdAt = orderOrNumber.order_created_at ?? orderOrNumber.created_at ?? createdAtParam;
     const date = createdAt ? new Date(createdAt) : new Date();
     const year = Number.isNaN(date.getFullYear()) ? new Date().getFullYear() : date.getFullYear();
     const cleanId = String(id || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase();
     return `OT-${year}-${cleanId || '00000000'}`;
   }
 
-  if (orderIdParam) {
+  if (order_id_param) {
     const date = createdAtParam ? new Date(createdAtParam) : new Date();
     const year = Number.isNaN(date.getFullYear()) ? new Date().getFullYear() : date.getFullYear();
-    const cleanId = String(orderIdParam).replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase();
+    const cleanId = String(order_id_param).replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase();
     return `OT-${year}-${cleanId || '00000000'}`;
   }
 

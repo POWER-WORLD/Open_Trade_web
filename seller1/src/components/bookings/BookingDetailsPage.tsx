@@ -392,7 +392,7 @@ export const BookingDetailsPage: React.FC = () => {
     try {
       setLoading(true);
       setError('');
-      const response = await bookingService.getBookingById({ token, bookingId: id });
+      const response = await bookingService.getBookingById({ token, booking_id: id });
       const rawBooking = (response as { data?: { booking?: RawBooking } }).data?.booking;
       setBooking(rawBooking ? normalizeBooking(rawBooking) : null);
     } catch (requestError) {
@@ -417,7 +417,7 @@ export const BookingDetailsPage: React.FC = () => {
       setBooking((currentBooking) => (currentBooking ? { ...currentBooking, status: nextStatus } : currentBooking));
 
       try {
-        await bookingService.updateBookingStatus({ token, bookingId: id, status: nextStatus });
+        await bookingService.updateBookingStatus({ token, booking_id: id, status: nextStatus });
         await fetchBooking();
         toast.success('Booking status updated');
       } catch (requestError) {

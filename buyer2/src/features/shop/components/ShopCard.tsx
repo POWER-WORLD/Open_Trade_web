@@ -21,7 +21,6 @@ import {
 } from "@/utils/formatters";
 
 export type ShopCardProps = {
-  shopId?: string;
   slug?: string;
   bannerImage?: string;
   logoImage?: string;
@@ -48,7 +47,6 @@ export type ShopCardProps = {
   seller_id?: string;
   shop_name?: string;
   space_name?: string;
-  spaceName?: string;
   shop_slug?: string;
   shop_logo_url?: string;
   shop_banner_url?: string;
@@ -63,7 +61,6 @@ export type ShopCardProps = {
   city?: string;
   shop_pin_code?: string;
   pin_code?: string;
-  pincode?: string;
   postal_code?: string;
   distance?: string;
   fullAddress?: string;
@@ -107,7 +104,6 @@ function buildResolvedFullAddress(params: {
   shop_country?: string;
   pin_code?: string;
   shop_pin_code?: string;
-  pincode?: string;
   postal_code?: string;
 }): string {
   const explicit = (params.full_address || params.fullAddress || "").trim();
@@ -133,8 +129,6 @@ function buildResolvedFullAddress(params: {
   const pin = (
     params.shop_pin_code ||
     params.pin_code ||
-    params.pincode ||
-    params.postal_code ||
     ""
   ).trim();
   const country = (params.shop_country || "").trim();
@@ -181,7 +175,6 @@ function buildResolvedFullAddress(params: {
 }
 
 export const ShopCard = memo(function ShopCard({
-  shopId,
   slug = "",
   bannerImage,
   logoImage,
@@ -200,7 +193,6 @@ export const ShopCard = memo(function ShopCard({
   seller_id,
   shop_name,
   space_name,
-  spaceName,
   shop_slug,
   shop_logo_url,
   shop_banner_url,
@@ -214,7 +206,6 @@ export const ShopCard = memo(function ShopCard({
   city,
   shop_pin_code,
   pin_code,
-  pincode,
   postal_code,
   distance,
   fullAddress,
@@ -237,8 +228,8 @@ export const ShopCard = memo(function ShopCard({
   onMessage,
   onWatchlist,
 }: ShopCardProps) {
-  const resolvedShopId = shop_id || shopId || "";
-  const resolvedSlug = shop_slug || slug || resolvedShopId;
+  const resolved_shop_id = shop_id || "";
+  const resolvedSlug = shop_slug || slug || resolved_shop_id;
   const resolvedBannerImage = shop_banner_url || bannerImage?.trim() || fallbackBannerImage;
   const resolvedLogoImage = (shop_logo_url || logoImage || "").trim();
 
@@ -246,7 +237,6 @@ export const ShopCard = memo(function ShopCard({
   const resolvedShopOrSpaceName =
     shop_name ||
     space_name ||
-    spaceName ||
     name ||
     "Shop";
 
@@ -303,12 +293,11 @@ export const ShopCard = memo(function ShopCard({
   const resolvedPinCode =
     shop_pin_code ||
     pin_code ||
-    pincode ||
     postal_code ||
     "";
 
   const resolvedDistance = resolveDeterministicDistance(
-    resolvedShopId || resolvedSlug || resolvedShopOrSpaceName,
+    resolved_shop_id || resolvedSlug || resolvedShopOrSpaceName,
     distance
   );
 
@@ -349,7 +338,6 @@ export const ShopCard = memo(function ShopCard({
     shop_country,
     shop_pin_code,
     pin_code,
-    pincode,
     postal_code,
   });
 
@@ -402,8 +390,15 @@ export const ShopCard = memo(function ShopCard({
     }
 
     const params = new URLSearchParams();
-    if (resolvedShopId) params.set("shopId", resolvedShopId);
-    if (seller_id) params.set("sellerId", seller_id);
+    if (resolved_shop_id) {
+      params.set("shop_id", resolved_shop_id);
+      params.set("context_type", "shop");
+      params.set("context_id", resolved_shop_id);
+    }
+    if (seller_id) {
+      params.set("seller_id", seller_id);
+      params.set("receiver_id", seller_id);
+    }
     if (resolvedSellerName) params.set("name", resolvedSellerName);
     router.push(`/messages?${params.toString()}`);
   };
@@ -425,7 +420,7 @@ export const ShopCard = memo(function ShopCard({
     try {
       await buyerApi.addWishlistItem({
         item_type: "shop",
-        item_id: resolvedShopId || resolvedSlug,
+        item_id: resolved_shop_id || resolvedSlug,
         order_item_name: resolvedShopOrSpaceName,
         order_item_thumbnail: resolvedLogoImage || resolvedBannerImage || undefined,
       });

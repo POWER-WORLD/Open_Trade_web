@@ -562,7 +562,7 @@ export default function OrderDetailsPage(): JSX.Element {
     try {
       setLoading(true);
       setError('');
-      const response = await orderService.getOrderById({ token, orderId: id });
+      const response = await orderService.getOrderById({ token, order_id: id });
       const rawOrder = (response as { data?: { order?: RawOrder } }).data?.order;
       setOrder(rawOrder ? normalizeOrder(rawOrder) : null);
     } catch (requestError) {
@@ -587,7 +587,7 @@ export default function OrderDetailsPage(): JSX.Element {
       setOrder((currentOrder) => (currentOrder ? { ...currentOrder, status: nextStatus } : currentOrder));
 
       try {
-        await orderService.updateOrderStatus({ token, orderId: id, status: nextStatus });
+        await orderService.updateOrderStatus({ token, order_id: id, status: nextStatus });
         await fetchOrder();
         toast.success('Order status updated');
       } catch (requestError) {

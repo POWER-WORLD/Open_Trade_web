@@ -482,20 +482,20 @@ export default function OrdersPage(): JSX.Element {
         limit: PAGE_SIZE,
         status: filters.status,
         search: filters.search,
-        paymentStatus: filters.paymentStatus,
-        paymentType: filters.paymentType,
-        deliveryStatus: filters.deliveryStatus,
+        payment_status: filters.paymentStatus,
+        payment_type: filters.paymentType,
+        delivery_status: filters.deliveryStatus,
         fulfillment: filters.fulfillment,
         channel: filters.channel,
         priority: filters.priority,
-        returnStatus: filters.returnStatus,
-        deliveryPartner: filters.deliveryPartner,
+        return_status: filters.returnStatus,
+        delivery_partner: filters.deliveryPartner,
         region: filters.region,
-        dateRange: filters.dateRange,
-        dateFrom: filters.dateFrom,
-        dateTo: filters.dateTo,
-        minValue: filters.minValue,
-        maxValue: filters.maxValue
+        date_range: filters.dateRange,
+        date_from: filters.dateFrom,
+        date_to: filters.dateTo,
+        min_value: filters.minValue,
+        max_value: filters.maxValue
       })) as ApiResponse;
 
       const normalized = normalizeResponse(response);
@@ -553,7 +553,7 @@ export default function OrdersPage(): JSX.Element {
       setOrders((currentOrders) => currentOrders.map((order) => (order.id === orderId ? { ...order, status: nextStatus } : order)));
 
       try {
-        await orderService.updateOrderStatus({ token, orderId, status: nextStatus });
+        await orderService.updateOrderStatus({ token, order_id: orderId, status: nextStatus });
         await fetchOrders();
       } catch (orderError) {
         setOrders(previousOrders);
@@ -605,7 +605,7 @@ export default function OrdersPage(): JSX.Element {
       const nextStatus = statusMap[bulkAction];
       setBulkUpdating(true);
       try {
-        await Promise.all(selectedOrderIds.map((orderId) => orderService.updateOrderStatus({ token, orderId, status: nextStatus })));
+        await Promise.all(selectedOrderIds.map((orderId) => orderService.updateOrderStatus({ token, order_id: orderId, status: nextStatus })));
         await fetchOrders();
         toast.success(`Updated ${selectedOrderIds.length} orders.`);
         setSelectedOrderIds([]);

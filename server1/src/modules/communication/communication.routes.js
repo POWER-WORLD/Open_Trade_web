@@ -5,78 +5,90 @@ import { asyncHandler } from '../../shared/middleware/asyncHandler.js';
 import { validateBody } from '../../shared/middleware/validate.js';
 
 const messageSendSchema = z.object({
-  senderId: z.string().trim().min(1).max(120),
-  receiverId: z.string().trim().min(1).max(120),
-  messageText: z.string().trim().max(4000).optional().default(''),
-  messageType: z.enum(['text', 'image', 'file', 'system']).optional().default('text'),
-  media: z
+  message_sender_id: z.string().trim().min(1).max(120),
+  message_receiver_id: z.string().trim().min(1).max(120),
+  message_content: z.string().trim().max(4000).optional().default(''),
+  message_type: z.enum(['text', 'image', 'file', 'system']).optional().default('text'),
+  message_media: z
     .object({
       url: z.string().trim().min(1).max(1200),
-      publicId: z.string().trim().max(300).optional(),
-      mimeType: z.string().trim().max(180).optional(),
+      public_id: z.string().trim().max(300).optional(),
+      mime_type: z.string().trim().max(180).optional(),
       size: z.coerce.number().int().min(0).optional(),
-      originalName: z.string().trim().max(260).optional(),
-      resourceType: z.string().trim().max(80).optional()
+      original_name: z.string().trim().max(260).optional(),
+      resource_type: z.string().trim().max(80).optional()
     })
     .optional(),
-  senderProfile: z
+  context: z
     .object({
-      displayName: z.string().trim().max(120).optional(),
-      avatar: z.string().trim().max(500).optional(),
-      role: z.string().trim().max(60).optional(),
-      statusText: z.string().trim().max(180).optional()
+      entity_type: z.enum(['product', 'service', 'shop', 'provider', 'generic', 'inquiry']).optional(),
+      entity_id: z.string().trim().max(180).optional(),
+      title: z.string().trim().max(220).optional(),
+      subtitle: z.string().trim().max(500).optional(),
+      image_url: z.string().trim().max(2000).optional(),
+      url: z.string().trim().max(2000).optional()
     })
     .optional(),
-  receiverProfile: z
+  sender_profile: z
     .object({
-      displayName: z.string().trim().max(120).optional(),
+      display_name: z.string().trim().max(120).optional(),
       avatar: z.string().trim().max(500).optional(),
       role: z.string().trim().max(60).optional(),
-      statusText: z.string().trim().max(180).optional()
+      status_text: z.string().trim().max(180).optional()
+    })
+    .optional(),
+  receiver_profile: z
+    .object({
+      display_name: z.string().trim().max(120).optional(),
+      avatar: z.string().trim().max(500).optional(),
+      role: z.string().trim().max(60).optional(),
+      status_text: z.string().trim().max(180).optional()
     })
     .optional()
 }).refine((payload) => {
-  const hasText = Boolean((payload.messageText || '').trim());
-  const hasMedia = Boolean(payload.media?.url);
+  const hasText = Boolean((payload.message_content || '').trim());
+  const hasMedia = Boolean(payload.message_media?.url);
   return hasText || hasMedia;
 }, {
-  message: 'messageText or media is required',
-  path: ['messageText']
+  message: 'message_content or message_media is required',
+  path: ['message_content']
 });
 
 const markAllNotificationsSchema = z.object({
-  type: z.string().trim().max(80).optional()
+  notification_type: z.string().trim().max(80).optional()
 });
 
 const inquirySchema = z.object({
-  customerId: z.string().trim().min(1).max(120).optional(),
-  sellerId: z.string().trim().min(1).max(120),
-  shopId: z.string().trim().max(120).optional(),
+  buyer_id: z.string().trim().min(1).max(120).optional(),
+  seller_id: z.string().trim().min(1).max(120),
+  shop_id: z.string().trim().max(120).optional(),
+  target_type: z.enum(['product', 'service', 'shop', 'provider', 'generic']).optional().default('generic'),
+  target_id: z.string().trim().max(180).optional(),
   subject: z.string().trim().min(1).max(220),
-  message: z.string().trim().min(1).max(4000),
+  message_content: z.string().trim().min(1).max(4000),
   status: z.enum(['open', 'in_progress', 'resolved', 'closed']).optional().default('open'),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional().default('medium'),
-  customerProfile: z
+  buyer_profile: z
     .object({
-      displayName: z.string().trim().max(120).optional(),
+      display_name: z.string().trim().max(120).optional(),
       avatar: z.string().trim().max(500).optional(),
       role: z.string().trim().max(60).optional(),
-      statusText: z.string().trim().max(180).optional()
+      status_text: z.string().trim().max(180).optional()
     })
     .optional(),
-  sellerProfile: z
+  seller_profile: z
     .object({
-      displayName: z.string().trim().max(120).optional(),
+      display_name: z.string().trim().max(120).optional(),
       avatar: z.string().trim().max(500).optional(),
       role: z.string().trim().max(60).optional(),
-      statusText: z.string().trim().max(180).optional()
+      status_text: z.string().trim().max(180).optional()
     })
     .optional(),
   metadata: z.record(z.any()).optional()
 });
 
 const inquiryReplySchema = z.object({
-  message: z.string().trim().min(1).max(4000),
+  message_content: z.string().trim().min(1).max(4000),
   status: z.enum(['open', 'in_progress', 'resolved', 'closed']).optional()
 });
 
@@ -89,11 +101,11 @@ export function createMessagesRouter({ controller }) {
 
   router.use(requireAuth);
 
-  router.get('/conversations/:userId', asyncHandler(controller.listConversations));
-  router.get('/:conversationId', asyncHandler(controller.getConversationMessages));
+  router.get('/conversations/:user_id', asyncHandler(controller.listConversations));
+  router.get('/:conversation_id', asyncHandler(controller.getConversationMessages));
   router.post('/send', validateBody(messageSendSchema), asyncHandler(controller.sendMessage));
-  router.patch('/read/:conversationId', asyncHandler(controller.markConversationRead));
-  router.delete('/:conversationId', asyncHandler(controller.deleteConversation));
+  router.patch('/read/:conversation_id', asyncHandler(controller.markConversationRead));
+  router.delete('/:conversation_id', asyncHandler(controller.deleteConversation));
 
   return router;
 }
@@ -105,7 +117,7 @@ export function createNotificationsRouter({ controller }) {
 
   router.get('/', asyncHandler(controller.listNotifications));
   router.patch('/read-all', validateBody(markAllNotificationsSchema), asyncHandler(controller.markAllNotificationsRead));
-  router.patch('/:notificationId/read', asyncHandler(controller.markNotificationRead));
+  router.patch('/:notification_id/read', asyncHandler(controller.markNotificationRead));
 
   return router;
 }
@@ -117,9 +129,9 @@ export function createInquiriesRouter({ controller }) {
 
   router.get('/', asyncHandler(controller.listInquiries));
   router.post('/', validateBody(inquirySchema), asyncHandler(controller.createInquiry));
-  router.post('/:inquiryId/reply', validateBody(inquiryReplySchema), asyncHandler(controller.replyInquiry));
-  router.patch('/:inquiryId/status', validateBody(inquiryStatusSchema), asyncHandler(controller.updateInquiryStatus));
-  router.patch('/:inquiryId/read', asyncHandler(controller.markInquiryRead));
+  router.post('/:inquiry_id/reply', validateBody(inquiryReplySchema), asyncHandler(controller.replyInquiry));
+  router.patch('/:inquiry_id/status', validateBody(inquiryStatusSchema), asyncHandler(controller.updateInquiryStatus));
+  router.patch('/:inquiry_id/read', asyncHandler(controller.markInquiryRead));
 
   return router;
 }

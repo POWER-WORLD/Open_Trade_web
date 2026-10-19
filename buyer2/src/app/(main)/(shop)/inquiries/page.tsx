@@ -11,26 +11,26 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { communicationService } from '@/services/communicationService';
 
 type InquiryItem = {
-  id: string;
-  customerId: string;
-  sellerId: string;
-  shopId: string | null;
-  targetType: string;
-  targetId: string | null;
+  inquiry_id: string;
+  buyer_id: string;
+  seller_id: string;
+  shop_id: string | null;
+  target_type: string;
+  target_id: string | null;
   subject: string;
-  message: string;
+  message_content: string;
   status: 'open' | 'in_progress' | 'resolved' | 'closed';
   priority: 'low' | 'medium' | 'high' | 'urgent';
-  isReadBySeller: boolean;
-  isReadByCustomer: boolean;
+  is_read_by_seller: boolean;
+  is_read_by_buyer: boolean;
   replies: Array<{
-    senderId: string;
-    senderRole: string;
-    message: string;
-    createdAt: string;
+    sender_id: string;
+    sender_role: string;
+    message_content: string;
+    created_at: string;
   }>;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 };
 
 const INQUIRY_TEMPLATES = [
@@ -55,32 +55,32 @@ function formatIdentity(value: unknown): string {
 
 function toInquiry(raw: Record<string, unknown>): InquiryItem {
   return {
-    id: String(raw?.id || ''),
-    customerId: formatIdentity(raw?.customerId),
-    sellerId: formatIdentity(raw?.sellerId),
-    shopId: raw?.shopId ? String(raw.shopId) : null,
-    targetType: String(raw?.targetType || 'generic'),
-    targetId: raw?.targetId ? String(raw.targetId) : null,
+    inquiry_id: String(raw?.inquiry_id || ''),
+    buyer_id: formatIdentity(raw?.buyer_id),
+    seller_id: formatIdentity(raw?.seller_id),
+    shop_id: raw?.shop_id ? String(raw.shop_id) : null,
+    target_type: String(raw?.target_type || 'generic'),
+    target_id: raw?.target_id ? String(raw.target_id) : null,
     subject: String(raw?.subject || ''),
-    message: String(raw?.message || ''),
+    message_content: String(raw?.message_content || ''),
     status: ((raw?.status as InquiryItem['status']) || 'open') as InquiryItem['status'],
     priority: ((raw?.priority as InquiryItem['priority']) || 'medium') as InquiryItem['priority'],
-    isReadBySeller: Boolean(raw?.isReadBySeller),
-    isReadByCustomer: Boolean(raw?.isReadByCustomer),
+    is_read_by_seller: Boolean(raw?.is_read_by_seller),
+    is_read_by_buyer: Boolean(raw?.is_read_by_buyer),
     replies: Array.isArray(raw?.replies)
       ? raw.replies.map((reply: unknown) => {
           const nextReply = reply as Record<string, unknown>;
 
           return {
-            senderId: formatIdentity(nextReply?.senderId),
-            senderRole: String(nextReply?.senderRole || ''),
-            message: String(nextReply?.message || ''),
-            createdAt: String(nextReply?.createdAt || new Date().toISOString()),
+            sender_id: formatIdentity(nextReply?.sender_id),
+            sender_role: String(nextReply?.sender_role || ''),
+            message_content: String(nextReply?.message_content || ''),
+            created_at: String(nextReply?.created_at || new Date().toISOString()),
           };
         })
       : [],
-    createdAt: String(raw?.createdAt || new Date().toISOString()),
-    updatedAt: String(raw?.updatedAt || new Date().toISOString()),
+    created_at: String(raw?.created_at || new Date().toISOString()),
+    updated_at: String(raw?.updated_at || new Date().toISOString()),
   };
 }
 
@@ -91,7 +91,7 @@ function InquiriesPageContent() {
   const { actorIds, currentUser } = useAuthContext();
 
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
-  const [activeId, setActiveId] = useState('');
+  const [active_inquiry_id, set_active_inquiry_id] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'in_progress' | 'resolved' | 'closed'>('all');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -101,8 +101,8 @@ function InquiriesPageContent() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const targetInquiryId = useMemo(
-    () => String(params.get('id') || params.get('inquiryId') || '').trim(),
+  const target_inquiry_id = useMemo(
+    () => String(params.get('inquiry_id') || '').trim(),
     [params],
   );
 
@@ -113,22 +113,22 @@ function InquiriesPageContent() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const [sellerId, setSellerId] = useState(String(params.get('sellerId') || '').trim());
-  const [targetType, setTargetType] = useState(
-    (params.get('targetType') as 'product' | 'service' | 'shop' | 'provider' | 'generic') || 'generic',
+  const [seller_id, set_seller_id] = useState(String(params.get('seller_id') || '').trim());
+  const [target_type, set_target_type] = useState(
+    (params.get('target_type') as 'product' | 'service' | 'shop' | 'provider' | 'generic') || 'generic',
   );
-  const [targetId, setTargetId] = useState(String(params.get('targetId') || '').trim());
-  const [subject, setSubject] = useState(String(params.get('subject') || params.get('contextTitle') || '').trim());
-  const [description, setDescription] = useState(
-    String(params.get('message') || params.get('contextSubtitle') || '').trim(),
+  const [target_id, set_target_id] = useState(String(params.get('target_id') || '').trim());
+  const [subject, setSubject] = useState(String(params.get('subject') || '').trim());
+  const [message_content, set_message_content] = useState(
+    String(params.get('message_content') || '').trim(),
   );
   const [priority, setPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
 
   const primaryActorId = actorIds[0] || '';
 
   const activeInquiry = useMemo(
-    () => inquiries.find((inquiry) => inquiry.id === activeId) || null,
-    [inquiries, activeId],
+    () => inquiries.find((inquiry) => inquiry.inquiry_id === active_inquiry_id) || null,
+    [inquiries, active_inquiry_id],
   );
 
   const loadInquiries = useCallback(async () => {
@@ -152,10 +152,10 @@ function InquiriesPageContent() {
       setInquiries(rows);
 
       if (rows.length > 0) {
-        if (targetInquiryId && rows.some((r: InquiryItem) => r.id === targetInquiryId)) {
-          setActiveId(targetInquiryId);
+        if (target_inquiry_id && rows.some((r: InquiryItem) => r.inquiry_id === target_inquiry_id)) {
+          set_active_inquiry_id(target_inquiry_id);
         } else {
-          setActiveId((previous) => previous || rows[0].id);
+          set_active_inquiry_id((previous) => previous || rows[0].inquiry_id);
         }
       }
     } catch (requestError) {
@@ -163,7 +163,7 @@ function InquiriesPageContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, debouncedSearch, targetInquiryId]);
+  }, [statusFilter, debouncedSearch, target_inquiry_id]);
 
   useEffect(() => {
     void loadInquiries();
@@ -174,7 +174,7 @@ function InquiriesPageContent() {
       return;
     }
 
-    void communicationService.markInquiryRead(activeInquiry.id);
+    void communicationService.markInquiryRead(activeInquiry.inquiry_id);
   }, [activeInquiry]);
 
   const createInquiry = async () => {
@@ -182,12 +182,12 @@ function InquiriesPageContent() {
       return;
     }
 
-    if (!sellerId.trim()) {
+    if (!seller_id.trim()) {
       setError('Seller ID is required to create an inquiry.');
       return;
     }
 
-    if (!subject.trim() || !description.trim()) {
+    if (!subject.trim() || !message_content.trim()) {
       setError('Subject and message are required.');
       return;
     }
@@ -197,22 +197,22 @@ function InquiriesPageContent() {
 
     try {
       await communicationService.createInquiry({
-        customerId: primaryActorId,
-        sellerId: formatIdentity(sellerId),
-        targetType,
-        targetId: targetId || undefined,
+        buyer_id: primaryActorId,
+        seller_id: formatIdentity(seller_id),
+        target_type,
+        target_id: target_id || undefined,
         subject: subject.trim(),
-        message: description.trim(),
+        message_content: message_content.trim(),
         priority,
-        customerProfile: {
-          displayName: String(currentUser?.full_name || currentUser?.name || primaryActorId),
+        buyer_profile: {
+          display_name: String(currentUser?.full_name || currentUser?.name || primaryActorId),
         },
       });
 
       setSuccess('Inquiry ticket created successfully.');
       setSubject('');
-      setDescription('');
-      setTargetId('');
+      set_message_content('');
+      set_target_id('');
       await loadInquiries();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to create inquiry.');
@@ -230,15 +230,15 @@ function InquiriesPageContent() {
     setIsSubmitting(true);
 
     try {
-      await communicationService.replyToInquiry(activeInquiry.id, {
-        senderId: primaryActorId,
-        message: replyMessage.trim(),
+      await communicationService.replyToInquiry(activeInquiry.inquiry_id, {
+        sender_id: primaryActorId,
+        message_content: replyMessage.trim(),
       });
 
       setReplyMessage('');
       setSuccess('Reply sent successfully.');
       await loadInquiries();
-      setActiveId(activeInquiry.id);
+      set_active_inquiry_id(activeInquiry.inquiry_id);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to send reply.');
     } finally {
@@ -255,13 +255,13 @@ function InquiriesPageContent() {
     setIsSubmitting(true);
 
     try {
-      await communicationService.updateInquiryStatus(activeInquiry.id, {
+      await communicationService.updateInquiryStatus(activeInquiry.inquiry_id, {
         status: nextStatus,
       });
 
       setSuccess(`Inquiry status updated to ${nextStatus}.`);
       await loadInquiries();
-      setActiveId(activeInquiry.id);
+      set_active_inquiry_id(activeInquiry.inquiry_id);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to update status.');
     } finally {
@@ -272,17 +272,17 @@ function InquiriesPageContent() {
   const handleChatLiveWithSeller = () => {
     if (!activeInquiry) return;
     const queryParams = new URLSearchParams({
-      directReceiverId: activeInquiry.sellerId,
-      entityType: 'inquiry',
-      inquiryId: activeInquiry.id,
+      direct_receiver_id: activeInquiry.seller_id,
+      entity_type: 'inquiry',
+      inquiry_id: activeInquiry.inquiry_id,
       title: activeInquiry.subject,
-      subtitle: `Ticket #${activeInquiry.id.slice(-6)} • ${activeInquiry.status.toUpperCase()}`,
+      subtitle: `Ticket #${activeInquiry.inquiry_id.slice(-6)} • ${activeInquiry.status.toUpperCase()}`,
     });
     router.push(`/messages?${queryParams.toString()}`);
   };
 
   const actorIsSeller = activeInquiry
-    ? actorIds.some((actorId) => formatIdentity(actorId) === activeInquiry.sellerId)
+    ? actorIds.some((actorId) => formatIdentity(actorId) === activeInquiry.seller_id)
     : false;
 
   const getStatusStepIndex = (status: InquiryItem['status']) => {
@@ -351,7 +351,7 @@ function InquiriesPageContent() {
                     type="button"
                     onClick={() => {
                       setSubject(tmpl.subject);
-                      setDescription(tmpl.desc);
+                      set_message_content(tmpl.desc);
                     }}
                     className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 hover:border-primary/40 hover:bg-amber-50 hover:text-primary transition"
                   >
@@ -363,8 +363,8 @@ function InquiriesPageContent() {
 
             <div className="space-y-2.5">
               <input
-                value={sellerId}
-                onChange={(event) => setSellerId(event.target.value)}
+                value={seller_id}
+                onChange={(event) => set_seller_id(event.target.value)}
                 placeholder="Seller or shop ID (e.g. SELLER-123)"
                 disabled={isLoading || isSubmitting}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400"
@@ -372,9 +372,9 @@ function InquiriesPageContent() {
 
               <div className="grid grid-cols-2 gap-2">
                 <select
-                  value={targetType}
+                  value={target_type}
                   onChange={(event) =>
-                    setTargetType(
+                    set_target_type(
                       event.target.value as 'product' | 'service' | 'shop' | 'provider' | 'generic',
                     )
                   }
@@ -387,8 +387,8 @@ function InquiriesPageContent() {
                   <option value="shop">Shop Inquiry</option>
                 </select>
                 <input
-                  value={targetId}
-                  onChange={(event) => setTargetId(event.target.value)}
+                  value={target_id}
+                  onChange={(event) => set_target_id(event.target.value)}
                   placeholder="Target Item ID"
                   disabled={isLoading || isSubmitting}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400"
@@ -406,8 +406,8 @@ function InquiriesPageContent() {
 
               <textarea
                 rows={3}
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                value={message_content}
+                onChange={(event) => set_message_content(event.target.value)}
                 placeholder="Provide detailed description of your question or issue..."
                 maxLength={4000}
                 disabled={isLoading || isSubmitting}
@@ -478,16 +478,16 @@ function InquiriesPageContent() {
             ) : (
               <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
                 {inquiries.map((inquiry) => {
-                  const active = inquiry.id === activeId;
-                  const unread = actorIds.includes(inquiry.sellerId)
-                    ? !inquiry.isReadBySeller
-                    : !inquiry.isReadByCustomer;
+                  const active = inquiry.inquiry_id === active_inquiry_id;
+                  const unread = actorIds.includes(inquiry.seller_id)
+                    ? !inquiry.is_read_by_seller
+                    : !inquiry.is_read_by_buyer;
 
                   return (
                     <button
-                      key={inquiry.id}
+                      key={inquiry.inquiry_id}
                       type="button"
-                      onClick={() => setActiveId(inquiry.id)}
+                      onClick={() => set_active_inquiry_id(inquiry.inquiry_id)}
                       className={`w-full rounded-2xl border p-3 text-left transition ${
                         active
                           ? 'border-primary bg-amber-50/50 shadow-xs'
@@ -502,7 +502,7 @@ function InquiriesPageContent() {
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-1 line-clamp-1 text-[11px] text-slate-600">{inquiry.message}</p>
+                      <p className="mt-1 line-clamp-1 text-[11px] text-slate-600">{inquiry.message_content}</p>
                       <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
                         <span
                           className={`rounded-md px-1.5 py-0.5 font-bold uppercase ${
@@ -551,14 +551,14 @@ function InquiriesPageContent() {
                           Priority: {activeInquiry.priority}
                         </span>
                         <span className="text-[11px] text-slate-400">
-                          Ticket #{activeInquiry.id.slice(-8)}
+                          Ticket #{activeInquiry.inquiry_id.slice(-8)}
                         </span>
                       </div>
                       <h3 className="mt-1.5 text-base sm:text-lg font-bold text-slate-900 leading-snug">
                         {activeInquiry.subject}
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Target: {activeInquiry.targetType} {activeInquiry.targetId ? `(${activeInquiry.targetId})` : ''} • Seller: {activeInquiry.sellerId}
+                        Target: {activeInquiry.target_type} {activeInquiry.target_id ? `(${activeInquiry.target_id})` : ''} • Seller: {activeInquiry.seller_id}
                       </p>
                     </div>
 
@@ -628,7 +628,7 @@ function InquiriesPageContent() {
                   <p className="font-semibold text-[11px] text-slate-400 uppercase tracking-wider mb-1">
                     Initial Inquiry:
                   </p>
-                  <p>{activeInquiry.message}</p>
+                  <p>{activeInquiry.message_content}</p>
                 </div>
 
                 {/* Replies Thread */}
@@ -639,11 +639,11 @@ function InquiriesPageContent() {
                     </div>
                   ) : (
                     activeInquiry.replies.map((reply, index) => {
-                      const mine = formatIdentity(reply.senderId) === formatIdentity(primaryActorId);
+                      const mine = formatIdentity(reply.sender_id) === formatIdentity(primaryActorId);
 
                       return (
                         <article
-                          key={`${reply.createdAt}-${index}`}
+                          key={`${reply.created_at}-${index}`}
                           className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                             mine
                               ? 'ml-auto rounded-br-md bg-slate-900 text-white'
@@ -652,16 +652,16 @@ function InquiriesPageContent() {
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span className="font-bold capitalize opacity-80 text-[10px]">
-                              {reply.senderRole === 'seller' ? 'Seller Support' : 'Customer'}
+                              {reply.sender_role === 'seller' ? 'Seller Support' : 'Customer'}
                             </span>
                             <span className="text-[10px] opacity-60">
-                              {new Date(reply.createdAt).toLocaleTimeString([], {
+                              {new Date(reply.created_at).toLocaleTimeString([], {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
                             </span>
                           </div>
-                          <p className="whitespace-pre-wrap leading-relaxed">{reply.message}</p>
+                          <p className="whitespace-pre-wrap leading-relaxed">{reply.message_content}</p>
                         </article>
                       );
                     })

@@ -16,9 +16,9 @@ const normalizeText = (value) => String(value ?? '').trim();
 const normalizeIdentity = (value) => normalizeText(value).toUpperCase();
 
 const getIdentityIdsFromAuth = (auth) => {
-  const userId = normalizeIdentity(auth?.user_id);
-  const sellerId = normalizeIdentity(auth?.seller_id);
-  return Array.from(new Set([userId, sellerId].filter(Boolean)));
+  const user_id = normalizeIdentity(auth?.user_id);
+  const seller_id = normalizeIdentity(auth?.seller_id);
+  return Array.from(new Set([user_id, seller_id].filter(Boolean)));
 };
 
 const markOnline = (participantId, socketId) => {
@@ -61,50 +61,50 @@ const emitPresenceUpdate = (participantId, online) => {
   }
 
   ioInstance.emit('messages:presence', {
-    participantId: normalizedParticipantId,
+    participant_id: normalizedParticipantId,
     online,
-    updatedAt: new Date().toISOString()
+    updated_at: new Date().toISOString()
   });
 };
 
-const emitNewMessage = ({ messageItem, conversation }) => {
+const emitNewMessage = ({ message_item, conversation }) => {
   if (!ioInstance || !conversation) return;
 
   const participants = Array.isArray(conversation.participants) ? conversation.participants : [];
   participants.forEach((participantId) => {
     ioInstance.to(toParticipantRoom(participantId)).emit('messages:new', {
       conversation,
-      message: messageItem
+      message: message_item
     });
   });
 };
 
-const emitReadReceipt = ({ conversationId, readerId, updatedCount }) => {
+const emitReadReceipt = ({ conversation_id, reader_id, updated_count }) => {
   if (!ioInstance) return;
 
   ioInstance.emit('messages:read', {
-    conversationId,
-    readerId,
-    updatedCount,
-    updatedAt: new Date().toISOString()
+    conversation_id,
+    reader_id,
+    updated_count,
+    updated_at: new Date().toISOString()
   });
 };
 
-const emitTyping = ({ conversationId, senderId, receiverId, isTyping }) => {
-  if (!ioInstance || !receiverId) return;
+const emitTyping = ({ conversation_id, sender_id, receiver_id, is_typing }) => {
+  if (!ioInstance || !receiver_id) return;
 
-  const normalizedSenderId = normalizeIdentity(senderId);
-  const normalizedReceiverId = normalizeIdentity(receiverId);
+  const normalizedSenderId = normalizeIdentity(sender_id);
+  const normalizedReceiverId = normalizeIdentity(receiver_id);
   if (!normalizedReceiverId || !normalizedSenderId) {
     return;
   }
 
   ioInstance.to(toParticipantRoom(normalizedReceiverId)).emit('messages:typing', {
-    conversationId,
-    senderId: normalizedSenderId,
-    receiverId: normalizedReceiverId,
-    isTyping: Boolean(isTyping),
-    updatedAt: new Date().toISOString()
+    conversation_id,
+    sender_id: normalizedSenderId,
+    receiver_id: normalizedReceiverId,
+    is_typing: Boolean(is_typing),
+    updated_at: new Date().toISOString()
   });
 };
 
@@ -169,8 +169,6 @@ export const initializeCommunicationSocket = async (httpServer) => {
 
     await Promise.all([pubClient.connect(), subClient.connect()]);
     ioInstance.adapter(createAdapter(pubClient, subClient));
-
-
   }
 
   ioInstance.use((socket, next) => {
@@ -202,7 +200,7 @@ export const initializeCommunicationSocket = async (httpServer) => {
     });
 
     socket.emit('messages:presence:snapshot', {
-      onlineIds: Array.from(onlinePresence.keys())
+      online_ids: Array.from(onlinePresence.keys())
     });
 
     socket.on('messages:send', (payload, ack) => {
@@ -213,7 +211,7 @@ export const initializeCommunicationSocket = async (httpServer) => {
         });
 
         emitNewMessage({
-          messageItem: result.messageItem,
+          message_item: result.message_item,
           conversation: result.conversation
         });
 
@@ -223,15 +221,16 @@ export const initializeCommunicationSocket = async (httpServer) => {
 
     socket.on('messages:read', (payload, ack) => {
       withAck(ack, async () => {
+        const conversation_id = payload?.conversation_id;
         const result = await communicationService.markConversationRead({
           auth,
-          conversationId: payload?.conversationId
+          conversation_id
         });
 
         emitReadReceipt({
-          conversationId: payload?.conversationId,
-          readerId: identityIds[0] || '',
-          updatedCount: result.updatedCount
+          conversation_id,
+          reader_id: identityIds[0] || '',
+          updated_count: result.updated_count
         });
 
         return result;
@@ -240,23 +239,23 @@ export const initializeCommunicationSocket = async (httpServer) => {
 
     socket.on('messages:typing', (payload, ack) => {
       withAck(ack, async () => {
-        const senderId = normalizeIdentity(payload?.senderId || identityIds[0]);
-        const receiverId = normalizeIdentity(payload?.receiverId);
-        const conversationId = normalizeText(payload?.conversationId);
+        const sender_id = normalizeIdentity(payload?.sender_id || identityIds[0]);
+        const receiver_id = normalizeIdentity(payload?.receiver_id);
+        const conversation_id = normalizeText(payload?.conversation_id);
 
-        if (!receiverId || !senderId || !conversationId) {
-          throw new Error('conversationId, senderId and receiverId are required');
+        if (!receiver_id || !sender_id || !conversation_id) {
+          throw new Error('conversation_id, sender_id and receiver_id are required');
         }
 
-        if (!identityIds.includes(senderId)) {
-          throw new Error('senderId does not match authenticated identity');
+        if (!identityIds.includes(sender_id)) {
+          throw new Error('sender_id does not match authenticated identity');
         }
 
         emitTyping({
-          conversationId,
-          senderId,
-          receiverId,
-          isTyping: Boolean(payload?.isTyping)
+          conversation_id,
+          sender_id,
+          receiver_id,
+          is_typing: Boolean(payload?.is_typing)
         });
 
         return { message: 'typing updated' };
@@ -265,14 +264,14 @@ export const initializeCommunicationSocket = async (httpServer) => {
 
     socket.on('messages:presence:check', (payload, ack) => {
       withAck(ack, async () => {
-        const participantId = normalizeIdentity(payload?.participantId);
-        if (!participantId) {
-          throw new Error('participantId is required');
+        const participant_id = normalizeIdentity(payload?.participant_id);
+        if (!participant_id) {
+          throw new Error('participant_id is required');
         }
 
         return {
-          participantId,
-          online: isOnline(participantId)
+          participant_id,
+          online: isOnline(participant_id)
         };
       });
     });
@@ -290,10 +289,14 @@ export const initializeCommunicationSocket = async (httpServer) => {
   return ioInstance;
 };
 
-export const emitMessageCreatedEvent = ({ conversation, messageItem }) => {
-  emitNewMessage({ conversation, messageItem });
+export const emitMessageCreatedEvent = ({ conversation, message_item }) => {
+  emitNewMessage({ conversation, message_item });
 };
 
-export const emitMessageReadEvent = ({ conversationId, readerId, updatedCount }) => {
-  emitReadReceipt({ conversationId, readerId, updatedCount });
+export const emitMessageReadEvent = ({ conversation_id, reader_id, updated_count }) => {
+  emitReadReceipt({
+    conversation_id,
+    reader_id,
+    updated_count
+  });
 };

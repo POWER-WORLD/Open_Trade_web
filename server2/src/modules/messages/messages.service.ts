@@ -206,9 +206,9 @@ function buildPairMessageQuery(participantsKey: string): {
   };
 }
 
-function buildMessagePreview(messageType: string, messageText: string): string {
+function buildMessagePreview(messageType: string, message_content: string): string {
   const formatted_type = formatMessageType(messageType);
-  const trimmedText = messageText.trim();
+  const trimmedText = message_content.trim();
 
   if (trimmedText.length > 0) {
     return trimmedText;
@@ -593,7 +593,7 @@ export const messagesService = {
       const fallbackRows = await BuyerMessageModel.aggregate<{
         _id: string;
         participants: string[];
-        lastMessageText: string;
+        last_message_content: string;
         lastMessageType: string;
         lastMessageSenderId: string;
         lastMessageAt: Date;
@@ -621,7 +621,7 @@ export const messagesService = {
             },
             senderId: '$message_sender_id',
             receiverId: '$message_receiver_id',
-            messageText: '$message_content',
+            message_content: '$message_content',
             messageType: '$message_type',
             createdAt: '$createdAt',
             isUnreadForUser: {
@@ -646,7 +646,7 @@ export const messagesService = {
         {
           $group: {
             _id: '$participantsKey',
-            lastMessageText: { $first: '$messageText' },
+            last_message_content: { $first: '$message_content' },
             lastMessageType: { $first: '$messageType' },
             lastMessageSenderId: { $first: '$senderId' },
             lastMessageAt: { $first: '$createdAt' },
@@ -668,7 +668,7 @@ export const messagesService = {
             ? row.participants.map((participant) => formatIdentity(participant)).filter(Boolean)
             : row._id.split('::').map((participant) => formatIdentity(participant)).filter(Boolean);
           const participantsKey = buildParticipantsKey(participants[0] ?? '', participants[1] ?? '');
-          const lastMessage = buildMessagePreview(row.lastMessageType ?? 'text', row.lastMessageText ?? '');
+          const lastMessage = buildMessagePreview(row.lastMessageType ?? 'text', row.last_message_content ?? '');
 
           return toFallbackConversationSummary({
             conversationId: participantsKey,
@@ -1624,20 +1624,20 @@ export const messagesService = {
 
     const actorAliases = ensureActorAliases(params.actorAliases);
     const actorAliasSet = new Set(actorAliases);
-    const buyerId = formatIdentity(params.payload.buyer_id);
-    const sellerId = formatIdentity(params.payload.seller_id);
+    const buyer_id = formatIdentity(params.payload.buyer_id);
+    const seller_id = formatIdentity(params.payload.seller_id);
 
-    if (!actorAliasSet.has(buyerId)) {
+    if (!actorAliasSet.has(buyer_id)) {
       throw new AppError(403, 'buyer_id must match your authenticated identity.');
     }
 
-    if (buyerId === sellerId) {
+    if (buyer_id === seller_id) {
       throw new AppError(400, 'Inquiry customer and seller must be different identities.');
     }
 
     const inquiryPayload: Record<string, unknown> = {
-      buyer_id: buyerId,
-      seller_id: sellerId,
+      buyer_id,
+      seller_id,
       target_type: params.payload.target_type,
       subject: params.payload.subject,
       message: params.payload.message,
@@ -1664,15 +1664,15 @@ export const messagesService = {
     await inquiry.save();
 
     await NotificationModel.create({
-      notification_recipient_id: sellerId,
-      actor_id: buyerId,
+      notification_recipient_id: seller_id,
+      actor_id: buyer_id,
       notification_type: 'inquiry_new',
       notification_title: 'New inquiry',
       notification_content: params.payload.subject,
       entity_type: 'inquiry',
       entity_id: inquiry._id.toString(),
       notification_metadata: {
-        inquiryId: inquiry._id.toString(),
+        inquiry_id: inquiry._id.toString(),
         target_type: params.payload.target_type,
         target_id: params.payload.target_id,
       },

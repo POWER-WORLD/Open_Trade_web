@@ -134,8 +134,8 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
         <EntityReviewsSection
           entityType="provider"
           entityId={provider.provider_id}
-          shopId={provider.provider_id}
-          sellerId={provider.seller_id}
+          shop_id={provider.provider_id}
+          seller_id={provider.seller_id}
         />
       </div>
     </>

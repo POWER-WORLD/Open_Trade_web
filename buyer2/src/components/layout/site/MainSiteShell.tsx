@@ -57,7 +57,7 @@ const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amb
 const categoryKey = (value?: string) => (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 const getShopSearchText = (shop: ShopData) =>
-  `${shop.shop_name} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${(shop.categories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`;
+  `${shop.shop_name} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${(shop.seller_space_categories ?? []).join(" ")} ${(shop.seller_space_subcategories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`;
 const getShopRating = (shop: ShopData) => shop.rating;
 
 const getProductSearchText = (product: ProductData) =>
@@ -72,7 +72,7 @@ const getServiceRating = (service: ServiceData) => service.rating ?? 0;
 const getServicePrice = (service: ServiceData) => service.service_price || service.pricing?.basePrice || 0;
 
 const getProviderSearchText = (provider: ServiceProviderData) =>
-  `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${(provider.categories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`;
+  `${provider.provider_name} ${provider.provider_description || provider.description} ${provider.tagline || ""} ${(provider.seller_space_categories ?? []).join(" ")} ${(provider.seller_space_subcategories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name).join(" ")}`;
 const getProviderRating = (provider: ServiceProviderData) =>
   provider.provider_rating ?? provider.rating ?? 0;
 
@@ -86,7 +86,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const [servicesAvailableOnly, setServicesAvailableOnly] = useState(false);
   const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
   const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
-  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selectedProductId, selectedServiceId, resetViewMode } = useMarketplaceCategory();
+  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selected_product_id, selected_service_id, resetViewMode } = useMarketplaceCategory();
   const router = useRouter();
   const pathname = usePathname() ?? "";
 
@@ -94,29 +94,29 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const productRouteMatch = pathname.match(/^\/product\/([^/]+)\/?$/);
   const serviceRouteMatch = pathname.match(/^\/service\/([^/]+)\/?$/);
   const routeShopSlug = shopRouteMatch?.[1] ?? null;
-  const routeProductId = shopRouteMatch?.[2] ?? null;
-  const routeStandaloneProductId = productRouteMatch?.[1] ?? null;
-  const routeStandaloneServiceId = serviceRouteMatch?.[1] ?? null;
+  const route_product_id = shopRouteMatch?.[2] ?? null;
+  const route_standalone_product_id = productRouteMatch?.[1] ?? null;
+  const route_standalone_service_id = serviceRouteMatch?.[1] ?? null;
   const isShopDetailRoute = pathname.startsWith("/shop/");
-  const isShopProductRoute = Boolean(routeShopSlug && routeProductId);
+  const is_shop_product_route = Boolean(routeShopSlug && route_product_id);
   const isProviderDetailRoute = pathname.startsWith("/provider/");
-  const isStandaloneProductRoute = Boolean(routeStandaloneProductId);
-  const isStandaloneServiceRoute = Boolean(routeStandaloneServiceId);
+  const is_standalone_product_route = Boolean(route_standalone_product_id);
+  const is_standalone_service_route = Boolean(route_standalone_service_id);
   const isShopListRoute = pathname === "/" || pathname === "/shops";
   const isProductListRoute = pathname === "/" || pathname === "/products";
   const isServiceListRoute = pathname === "/" || pathname === "/services";
   const isProviderListRoute = pathname === "/" || pathname === "/providers";
 
-  const detailMode: MarketplaceViewMode = isShopProductRoute || isStandaloneProductRoute ? "productDetail" : isStandaloneServiceRoute ? "serviceDetail" : isShopDetailRoute ? "shopDetail" : isProviderDetailRoute ? "providerDetail" : viewMode;
+  const detailMode: MarketplaceViewMode = is_shop_product_route || is_standalone_product_route ? "productDetail" : is_standalone_service_route ? "serviceDetail" : isShopDetailRoute ? "shopDetail" : isProviderDetailRoute ? "providerDetail" : viewMode;
   const resolvedShop = selectedShop ?? (selectedEntity?.type === "shop" ? selectedEntity.data : undefined);
   const resolvedProvider = selectedProvider ?? (selectedEntity?.type === "provider" ? selectedEntity.data : undefined);
-  const resolvedService = selectedService ?? (selectedEntity?.type === "service" ? selectedEntity.data : undefined) ?? (servicesData ?? []).find((service) => service.id === selectedServiceId || service.slug === routeStandaloneServiceId);
-  const targetResolvedShopId = selectedShop ? (selectedShop.shop_id || selectedShop.id || (selectedShop as { shopId?: string }).shopId) : null;
-  const routeScopedProduct = isShopProductRoute && selectedShop && routeProductId
+  const resolvedService = selectedService ?? (selectedEntity?.type === "service" ? selectedEntity.data : undefined) ?? (servicesData ?? []).find((service) => service.id === selected_service_id || service.slug === route_standalone_service_id);
+  const target_resolved_shop_id = selectedShop ? (selectedShop.shop_id || selectedShop.id) : null;
+  const routeScopedProduct = is_shop_product_route && selectedShop && route_product_id
     ? (productsData ?? []).find((product) => {
-        const matchesId = (product.product_id === routeProductId || product.id === routeProductId || product.product_slug === routeProductId || product.slug === routeProductId);
-        const pShopId = product.shop_id || product.shopId;
-        const matchesShop = Boolean(targetResolvedShopId && pShopId && String(pShopId).toLowerCase() === String(targetResolvedShopId).toLowerCase());
+        const matchesId = (product.product_id === route_product_id || product.id === route_product_id || product.product_slug === route_product_id || product.slug === route_product_id);
+        const p_shop_id = product.shop_id;
+        const matchesShop = Boolean(target_resolved_shop_id && p_shop_id && String(p_shop_id).toLowerCase() === String(target_resolved_shop_id).toLowerCase());
         const matchesSeller = Boolean(selectedShop.seller_id && product.seller_id && String(product.seller_id).toLowerCase() === String(selectedShop.seller_id).toLowerCase());
         return matchesId && (matchesShop || matchesSeller);
       })
@@ -124,7 +124,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const resolvedProduct = routeScopedProduct
     ?? selectedProduct
     ?? (selectedEntity?.type === "product" ? selectedEntity.data : undefined)
-    ?? (productsData ?? []).find((product) => product.product_id === selectedProductId || product.id === selectedProductId || product.product_slug === routeStandaloneProductId || product.slug === routeStandaloneProductId);
+    ?? (productsData ?? []).find((product) => product.product_id === selected_product_id || product.id === selected_product_id || product.product_slug === route_standalone_product_id || product.slug === route_standalone_product_id);
   const isShopDetailView = detailMode === "shopDetail" && Boolean(resolvedShop);
   const isProviderDetailView = detailMode === "providerDetail" && Boolean(resolvedProvider);
   const isProductDetailView = detailMode === "productDetail" && Boolean(resolvedProduct);
@@ -176,17 +176,17 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
       return;
     }
 
-    if (isStandaloneProductRoute) {
+    if (is_standalone_product_route) {
       router.push("/products");
       return;
     }
 
-    if (isStandaloneServiceRoute) {
+    if (is_standalone_service_route) {
       router.push("/services");
       return;
     }
 
-    if (isShopProductRoute && routeShopSlug) {
+    if (is_shop_product_route && routeShopSlug) {
       router.push(getShopDetailHref(routeShopSlug));
       return;
     }
@@ -195,7 +195,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   };
 
   if (shouldRenderShopListLayout) {
-    const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.categories ?? []).filter((c): c is string => Boolean(c)))).slice(0, 10);
+    const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.seller_space_categories ?? []).filter((c): c is string => Boolean(c)))).slice(0, 10);
 
     return (
       <div className="space-y-4 lg:space-y-5">
@@ -226,7 +226,6 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                 shop_logo_url={shop.shop_logo_url}
                 shop_banner_url={shop.shop_banner_url}
                 shop_description={shop.shop_description}
-                shopId={shop.shop_id}
                 slug={shop.shop_slug || shop.shop_id}
                 bannerImage={shop.shop_banner_url || shop.media?.bannerImage}
                 logoImage={shop.shop_logo_url || shop.media?.logoImage}
@@ -503,7 +502,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     return (
       <div className="space-y-4 lg:space-y-5">
         <IndividualServiceShell
-          selectedServiceId={(resolvedService as ServiceData | undefined)?.service_id ?? (resolvedService as ServiceData | undefined)?.id ?? selectedServiceId}
+          selected_service_id={(resolvedService as ServiceData | undefined)?.service_id ?? (resolvedService as ServiceData | undefined)?.id ?? selected_service_id}
           servicesData={servicesData}
           providersData={providersData}
           onBackToListing={handleBackToListing}
@@ -520,7 +519,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     const providerCategories = Array.from(
       new Set(
         navbarFilteredProviders
-          .flatMap((provider) => provider.categories ?? [])
+          .flatMap((provider) => provider.seller_space_categories ?? [])
           .filter((cat): cat is string => Boolean(cat))
           .map((category) => category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")),
       ),
@@ -564,7 +563,6 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   provider_description={provider.provider_description}
                   provider_experience={provider.provider_experience}
                   provider_rating={provider.provider_rating}
-                  providerId={provider.provider_id}
                   slug={provider.slug || provider.provider_id}
                   bannerImage={provider.provider_banner_url || provider.media?.bannerImage}
                   avatarImage={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar}
@@ -575,7 +573,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   shop_type={resolvedSellerType}
                   seller_type={resolvedSellerType}
                   isHybrid={isHybrid}
-                  serviceCategory={provider.categories?.[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
+                  serviceCategory={provider.seller_space_categories?.[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
                   specialty={provider.tagline || provider.provider_description || provider.description}
                   rating={provider.provider_rating ?? provider.rating}
                   reviewsCount={provider.reviewsCount}
@@ -584,7 +582,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   servicesList={providerServices}
                   servicesCount={providerServices.length}
                   services_count={providerServices.length}
-                  categories={provider.categories}
+                  categories={provider.seller_space_categories}
                   jobsCompleted={provider.stats?.jobsCompleted}
                   followers_count={provider.followersCount}
                   distance={provider.distance}
@@ -613,7 +611,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     <div className="space-y-4 lg:space-y-5">
       {isProductDetailView ? (
         <IndividualProductShell
-          selectedProductId={(resolvedProduct as ProductData).product_id}
+          selected_product_id={(resolvedProduct as ProductData).product_id}
           productsData={productsData}
           shopsData={shopsData}
           onBackToListing={handleBackToListing}

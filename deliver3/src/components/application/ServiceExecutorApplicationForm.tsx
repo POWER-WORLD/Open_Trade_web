@@ -23,14 +23,14 @@ const serviceDefaults: ServiceExecutorApplicationDraft = {
   fullName: "",
   phone: "",
   email: "",
-  shopId: "",
-  shopName: "",
-  sellerId: "",
-  address: "",
+  shop_id: "",
+  shop_name: "",
+  seller_id: "",
+  address_line_1: "",
   city: "",
   state: "",
   country: "",
-  pincode: "",
+  address_pin_code: "",
   emergencyContact: "",
   availability: "",
   skills: "",
@@ -80,9 +80,9 @@ export default function ServiceExecutorApplicationForm({
     setForm((state) => {
       const next: ServiceExecutorApplicationDraft = {
         ...state,
-        shopId: shop.shopId,
-        shopName: shop.shopName,
-        sellerId: shop.sellerId || ""
+        shop_id: shop.shop_id,
+        shop_name: shop.shop_name,
+        seller_id: shop.seller_id,
       };
       onDraftChange?.(next);
       return next;
@@ -93,9 +93,9 @@ export default function ServiceExecutorApplicationForm({
     setForm((state) => {
       const next: ServiceExecutorApplicationDraft = {
         ...state,
-        shopId: "",
-        shopName: "",
-        sellerId: ""
+        shop_id: "",
+        shop_name: "",
+        seller_id: "",
       };
       onDraftChange?.(next);
       return next;
@@ -108,7 +108,7 @@ export default function ServiceExecutorApplicationForm({
 
     // Step 1 validation: Must select a shop
     if (currentStep === 1) {
-      if (!form.shopId.trim()) {
+      if (!form.shop_id.trim()) {
         setValidationError("Please select a service provider or hybrid store to apply to before continuing.");
         return;
       }
@@ -197,14 +197,14 @@ export default function ServiceExecutorApplicationForm({
 
       <form className="space-y-6 px-6 py-6 sm:px-8" onSubmit={handleSubmit}>
         {/* Sticky Selected Store Banner */}
-        {currentStep > 1 && form.shopId ? (
+        {currentStep > 1 && form.shop_id ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-900 bg-slate-900 px-5 py-3 text-xs text-white shadow-sm">
             <div className="flex items-center gap-2.5">
               <Store className="h-4 w-4 text-emerald-400 shrink-0" />
               <span className="font-medium text-slate-300">Applying exclusively to:</span>
-              <span className="font-bold text-white text-sm">{form.shopName || form.shopId}</span>
+              <span className="font-bold text-white text-sm">{form.shop_name || form.shop_id}</span>
               <span className="font-mono text-xs bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-700">
-                {form.shopId}
+                {form.shop_id}
               </span>
             </div>
             <button
@@ -229,12 +229,12 @@ export default function ServiceExecutorApplicationForm({
         {currentStep === 1 ? (
           <ShopSelectionStep
             role="service-executor"
-            selectedShopId={form.shopId}
-            selectedShopName={form.shopName}
+            selectedShopId={form.shop_id}
+            selectedShopName={form.shop_name}
             onSelectShop={handleSelectShop}
             onClearShop={handleClearShop}
             onContinue={() => {
-              if (!form.shopId.trim()) {
+              if (!form.shop_id.trim()) {
                 setValidationError("Please click on a service provider card to select it before continuing.");
                 return;
               }
@@ -287,8 +287,8 @@ export default function ServiceExecutorApplicationForm({
               <div className="md:col-span-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Residential Address *</label>
                 <Input
-                  value={form.address}
-                  onChange={(event) => updateField("address", event.target.value)}
+                  value={form.address_line_1}
+                  onChange={(event) => updateField("address_line_1", event.target.value)}
                   className="mt-1.5"
                   placeholder="House / Flat No., Street, Locality"
                   required
@@ -327,8 +327,8 @@ export default function ServiceExecutorApplicationForm({
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Pincode *</label>
                 <Input
-                  value={form.pincode}
-                  onChange={(event) => updateField("pincode", event.target.value)}
+                  value={form.address_pin_code}
+                  onChange={(event) => updateField("address_pin_code", event.target.value)}
                   className="mt-1.5"
                   placeholder="Pincode"
                   required
@@ -487,7 +487,7 @@ export default function ServiceExecutorApplicationForm({
                 { type: "portfolio", label: "Portfolio images", files: portfolio }
               ]}
               title="Review your service executor application"
-              description={`Confirm your trade qualifications and documents. Your application will be sent directly to ${form.shopName || form.shopId}.`}
+              description={`Confirm your trade qualifications and documents. Your application will be sent directly to ${form.shop_name || form.shop_id}.`}
             />
           </section>
         ) : null}

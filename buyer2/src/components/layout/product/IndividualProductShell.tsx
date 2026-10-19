@@ -18,7 +18,7 @@ import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
 
 type IndividualProductShellProps = {
-  selectedProductId: string | null;
+  selected_product_id: string | null;
   productsData?: ProductData[];
   shopsData?: ShopData[];
   onBackToListing: () => void;
@@ -124,22 +124,20 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
 
     setIsBuyNowBusy(true);
     // Derive seller ID from product data
-    const sellerId = product.seller_id || shop?.seller_id || "";
+    const seller_id = product.seller_id || shop?.seller_id || "";
 
     const params = new URLSearchParams({
+      buy_now: "true",
       buyNow: "true",
-      productId: product.product_id,
       product_id: product.product_id,
-      shopId: product.shop_id,
       shop_id: product.shop_id,
-      title: product.product_name,
       product_name: product.product_name,
+      title: product.product_name,
       thumbnail: product.product_images?.[0] || product.media?.thumbnail || "",
-      price: String(effectivePrice),
       product_price: String(effectivePrice),
+      price: String(effectivePrice),
       currency: product.pricing?.currency || "INR",
-      sellerId,
-      seller_id: sellerId,
+      seller_id,
     });
 
     router.push(`/checkout?${params.toString()}`);
@@ -320,8 +318,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
         <EntityReviewsSection
           entityType="product"
           entityId={product.product_id}
-          shopId={product.shop_id}
-          sellerId={product.seller_id ?? shop?.seller_id ?? ""}
+          shop_id={product.shop_id}
+          seller_id={product.seller_id ?? shop?.seller_id ?? ""}
         />
 
         <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4">
@@ -388,8 +386,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   );
 }
 
-export function IndividualProductShell({ selectedProductId, productsData, shopsData, onBackToListing, onSelectProduct }: IndividualProductShellProps) {
-  const selectedProduct = (productsData ?? []).find((product) => product.product_id === selectedProductId || product.id === selectedProductId) ?? null;
+export function IndividualProductShell({ selected_product_id, productsData, shopsData, onBackToListing, onSelectProduct }: IndividualProductShellProps) {
+  const selectedProduct = (productsData ?? []).find((product) => product.product_id === selected_product_id || product.id === selected_product_id) ?? null;
 
   if (!selectedProduct) {
     return (

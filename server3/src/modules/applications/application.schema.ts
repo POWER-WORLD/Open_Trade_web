@@ -16,25 +16,25 @@ const baseApplicationSchema = z.object({
   fullName: z.string().trim().min(2),
   phone: z.string().trim().min(6),
   email: z.string().trim().email(),
-  address: z.string().trim().min(3),
+  address_line_1: z.string().trim().min(3),
   city: z.string().trim().min(2),
   state: z.string().trim().min(2),
   country: z.string().trim().min(2),
-  pincode: z.string().trim().min(3),
+  address_pin_code: z.string().trim().min(3),
   emergencyContact: z.string().trim().min(6),
   availability: z.string().trim().min(3),
   uploads: z.array(uploadManifestSchema).default([]),
-  shopId: z.string().trim().min(1, 'Please select a shop to apply to'),
-  shopName: z.string().trim().min(1, 'Shop name is required'),
-  sellerId: z.string().trim().optional(),
+  shop_id: z.string().trim().min(1, 'Please select a shop to apply to'),
+  shop_name: z.string().trim().min(1, 'Shop name is required'),
+  seller_id: z.string().trim().optional(),
 });
 
 export const deliveryApplicationSchema = baseApplicationSchema.extend({
   previousDeliveryExperience: z.string().trim().min(2),
   preferredDeliveryZones: z.string().trim().min(2),
   languagePreferences: z.string().trim().min(2),
-  vehicleType: z.string().trim().min(2),
-  vehicleNumber: z.string().trim().min(2),
+  delivery_vehicle_type: z.string().trim().min(2),
+  delivery_vehicle_number: z.string().trim().min(2),
 });
 
 export const serviceExecutorApplicationSchema = baseApplicationSchema.extend({

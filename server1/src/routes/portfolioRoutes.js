@@ -6,13 +6,13 @@ import { SellerPortfolio } from '../modules/account/entities/SellerPortfolioEnti
 const router = Router();
 
 const getSellerId = (req) => {
-  const sellerId = req.auth?.seller_id || req.auth?.user_id;
-  if (!sellerId) {
+  const seller_id = req.auth?.seller_id || req.auth?.user_id;
+  if (!seller_id) {
     const error = new Error('Authentication required: seller identity not found');
     error.statusCode = 401;
     throw error;
   }
-  return String(sellerId);
+  return String(seller_id);
 };
 
 // GET /api/portfolio - Get full portfolio data for logged-in seller
@@ -20,11 +20,11 @@ router.get(
   '/',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
-    let portfolio = await SellerPortfolio.findOne({ sellerId });
+    const seller_id = getSellerId(req);
+    let portfolio = await SellerPortfolio.findOne({ seller_id });
 
     if (!portfolio) {
-      portfolio = await SellerPortfolio.create({ sellerId, workSamples: [], certifications: [], experiences: [] });
+      portfolio = await SellerPortfolio.create({ seller_id, workSamples: [], certifications: [], experiences: [] });
     }
 
     res.json({
@@ -39,15 +39,15 @@ router.post(
   '/samples',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const sampleData = {
       id: `sample_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
       ...req.body
     };
 
-    let portfolio = await SellerPortfolio.findOne({ sellerId });
+    let portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
-      portfolio = new SellerPortfolio({ sellerId, workSamples: [], certifications: [], experiences: [] });
+      portfolio = new SellerPortfolio({ seller_id, workSamples: [], certifications: [], experiences: [] });
     }
 
     portfolio.workSamples.push(sampleData);
@@ -66,10 +66,10 @@ router.put(
   '/samples/:id',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const { id } = req.params;
 
-    const portfolio = await SellerPortfolio.findOne({ sellerId });
+    const portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
       return res.status(404).json({ status: 'error', message: 'Portfolio not found' });
     }
@@ -99,10 +99,10 @@ router.delete(
   '/samples/:id',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const { id } = req.params;
 
-    const portfolio = await SellerPortfolio.findOne({ sellerId });
+    const portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
       return res.status(404).json({ status: 'error', message: 'Portfolio not found' });
     }
@@ -122,15 +122,15 @@ router.post(
   '/certifications',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const certData = {
       id: `cert_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
       ...req.body
     };
 
-    let portfolio = await SellerPortfolio.findOne({ sellerId });
+    let portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
-      portfolio = new SellerPortfolio({ sellerId, workSamples: [], certifications: [], experiences: [] });
+      portfolio = new SellerPortfolio({ seller_id, workSamples: [], certifications: [], experiences: [] });
     }
 
     portfolio.certifications.push(certData);
@@ -149,10 +149,10 @@ router.put(
   '/certifications/:id',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const { id } = req.params;
 
-    const portfolio = await SellerPortfolio.findOne({ sellerId });
+    const portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
       return res.status(404).json({ status: 'error', message: 'Portfolio not found' });
     }
@@ -182,10 +182,10 @@ router.delete(
   '/certifications/:id',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const { id } = req.params;
 
-    const portfolio = await SellerPortfolio.findOne({ sellerId });
+    const portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
       return res.status(404).json({ status: 'error', message: 'Portfolio not found' });
     }
@@ -205,15 +205,15 @@ router.post(
   '/experience',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const expData = {
       id: `exp_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
       ...req.body
     };
 
-    let portfolio = await SellerPortfolio.findOne({ sellerId });
+    let portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
-      portfolio = new SellerPortfolio({ sellerId, workSamples: [], certifications: [], experiences: [] });
+      portfolio = new SellerPortfolio({ seller_id, workSamples: [], certifications: [], experiences: [] });
     }
 
     portfolio.experiences.push(expData);
@@ -232,10 +232,10 @@ router.put(
   '/experience/:id',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const { id } = req.params;
 
-    const portfolio = await SellerPortfolio.findOne({ sellerId });
+    const portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
       return res.status(404).json({ status: 'error', message: 'Portfolio not found' });
     }
@@ -265,10 +265,10 @@ router.delete(
   '/experience/:id',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const sellerId = getSellerId(req);
+    const seller_id = getSellerId(req);
     const { id } = req.params;
 
-    const portfolio = await SellerPortfolio.findOne({ sellerId });
+    const portfolio = await SellerPortfolio.findOne({ seller_id });
     if (!portfolio) {
       return res.status(404).json({ status: 'error', message: 'Portfolio not found' });
     }

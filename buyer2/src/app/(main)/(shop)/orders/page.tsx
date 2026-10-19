@@ -23,9 +23,9 @@ type ReviewTarget = {
   key: string;
   entityType: EntityType;
   entityId: string;
-  shopId: string;
-  sellerId?: string;
-  orderId?: string;
+  shop_id: string;
+  seller_id?: string;
+  order_id?: string;
   label: string;
   subtitle?: string;
   thumbnail?: string;
@@ -480,7 +480,7 @@ function OrderCard({
   onTrackOrder: (order: BuyerOrder) => void;
   onReviewShop: (order: BuyerOrder) => void;
   onReviewProduct: (order: BuyerOrder, item: BuyerOrderItem) => void;
-  resolveShopMeta: (order: BuyerOrder) => { shopId: string; name: string; logo?: string; sellerId?: string } | null;
+  resolveShopMeta: (order: BuyerOrder) => { shop_id: string; name: string; logo?: string; seller_id?: string } | null;
   reviewedTargets: Record<string, boolean>;
   reviewBusyKey: string | null;
 }) {
@@ -491,7 +491,7 @@ function OrderCard({
   const canCancel = ["pending", "confirmed"].includes(order.order_status);
   const canReviewOrder = order.order_status === "delivered" || order.order_shipping_status === "delivered";
   const shopMeta = resolveShopMeta(order);
-  const shopKey = shopMeta ? buildReviewKey("shop", shopMeta.shopId) : "";
+  const shopKey = shopMeta ? buildReviewKey("shop", shopMeta.shop_id) : "";
   const shopReviewed = Boolean(shopKey && reviewedTargets[shopKey]);
 
   const handleCancel = async () => {
@@ -1061,10 +1061,10 @@ function OrdersPageContent() {
 
   // Auto-open tracking modal if order_id is in URL query parameters
   useEffect(() => {
-    const targetOrderId = searchParams?.get("order_id");
-    if (targetOrderId && orders.length > 0) {
+    const target_order_id = searchParams?.get("order_id");
+    if (target_order_id && orders.length > 0) {
       const found = orders.find(
-        (o) => o.order_id === targetOrderId || o.order_number === targetOrderId
+        (o) => o.order_id === target_order_id || o.order_number === target_order_id
       );
       if (found) {
         setTrackingOrder(found);
@@ -1100,10 +1100,9 @@ function OrdersPageContent() {
 
         const lookup: Record<string, ShopData> = {};
         shops.forEach((shop) => {
-          const key = shop.shop_id || shop.id;
+          const key = shop.shop_id;
           if (key) lookup[key] = shop;
           if (shop.seller_id) lookup[shop.seller_id] = shop;
-          if (shop.sellerId) lookup[shop.sellerId] = shop;
         });
 
         setShopLookup(lookup);
@@ -1118,8 +1117,8 @@ function OrdersPageContent() {
     };
   }, [orders.length]);
 
-  const handleCancelled = useCallback((orderId: string) => {
-    setOrders((prev) => prev.map((o) => (o.order_id === orderId ? { ...o, order_status: "cancelled" } : o)));
+  const handleCancelled = useCallback((order_id: string) => {
+    setOrders((prev) => prev.map((o) => (o.order_id === order_id ? { ...o, order_status: "cancelled" } : o)));
   }, []);
 
   const resolveShopMeta = useCallback(
@@ -1128,30 +1127,30 @@ function OrdersPageContent() {
       const sellerKey = order.seller_id;
       const shop = (shopKey ? shopLookup[shopKey] : undefined) || (sellerKey ? shopLookup[sellerKey] : undefined);
 
-      const shopId = shop?.shop_id || shop?.id || order.shop_id;
-      if (!shopId) {
+      const shop_id = shop?.shop_id || order.shop_id;
+      if (!shop_id) {
         return null;
       }
 
       return {
-        shopId,
-        name: shop?.shop_name || shop?.name || "Shop",
+        shop_id,
+        name: shop?.shop_name || "Shop",
         logo: shop?.shop_logo_url || shop?.media?.logoImage,
-        sellerId: shop?.seller_id || shop?.sellerId || order.seller_id,
+        seller_id: shop?.seller_id || order.seller_id,
       };
     },
     [shopLookup],
   );
 
-  const loadProductById = useCallback(async (productId: string) => {
-    if (!productId) return null;
-    if (productCacheRef.current[productId]) {
-      return productCacheRef.current[productId];
+  const loadProductById = useCallback(async (product_id: string) => {
+    if (!product_id) return null;
+    if (productCacheRef.current[product_id]) {
+      return productCacheRef.current[product_id];
     }
 
-    const product = await getProductById(productId);
+    const product = await getProductById(product_id);
     if (product) {
-      productCacheRef.current[productId] = product;
+      productCacheRef.current[product_id] = product;
     }
 
     return product ?? null;
@@ -1194,12 +1193,12 @@ function OrdersPageContent() {
       }
 
       await openReviewTarget({
-        key: buildReviewKey("shop", shopMeta.shopId),
+        key: buildReviewKey("shop", shopMeta.shop_id),
         entityType: "shop",
-        entityId: shopMeta.shopId,
-        shopId: shopMeta.shopId,
-        sellerId: shopMeta.sellerId,
-        orderId: order.order_id,
+        entityId: shopMeta.shop_id,
+        shop_id: shopMeta.shop_id,
+        seller_id: shopMeta.seller_id,
+        order_id: order.order_id,
         label: shopMeta.name,
         subtitle: "Shop review",
         thumbnail: shopMeta.logo,
@@ -1217,18 +1216,18 @@ function OrdersPageContent() {
         return;
       }
 
-      const productId = product.product_id || product.id || item.product_id;
-      const shopId = product.shop_id || product.shopId || order.shop_id || "";
+      const product_id = product.product_id || item.product_id;
+      const shop_id = product.shop_id || order.shop_id || "";
 
       await openReviewTarget({
-        key: buildReviewKey("product", productId),
+        key: buildReviewKey("product", product_id),
         entityType: "product",
-        entityId: productId,
-        shopId,
-        sellerId: product.seller_id || product.sellerId || order.seller_id,
-        orderId: order.order_id,
-        label: product.product_name || product.name || item.order_item_name,
-        subtitle: item.order_item_name ?? (product.product_name || product.name),
+        entityId: product_id,
+        shop_id,
+        seller_id: product.seller_id || order.seller_id,
+        order_id: order.order_id,
+        label: product.product_name || item.order_item_name,
+        subtitle: item.order_item_name ?? product.product_name,
         thumbnail: product.product_images?.[0] ?? product.media?.thumbnail ?? item.order_item_thumbnail ?? undefined,
       });
     },
@@ -1249,9 +1248,9 @@ function OrdersPageContent() {
       await createReview({
         review_entity_type: reviewState.target.entityType,
         review_entity_id: reviewState.target.entityId,
-        shop_id: reviewState.target.shopId,
-        seller_id: reviewState.target.sellerId,
-        order_id: reviewState.target.orderId,
+        shop_id: reviewState.target.shop_id,
+        seller_id: reviewState.target.seller_id,
+        order_id: reviewState.target.order_id,
         review_rating: data.review_rating,
         review_title: data.review_title,
         review_description: data.review_description,
@@ -1508,8 +1507,8 @@ function OrdersPageContent() {
                 <div className="min-w-0">
                   <p className="text-[10px] uppercase tracking-wide text-slate-400">{reviewState.target.entityType} review</p>
                   <p className="line-clamp-1 text-sm font-semibold text-slate-900">{reviewState.target.label}</p>
-                  {reviewState.target.orderId ? (
-                    <p className="text-[11px] text-slate-500">Order #{reviewState.target.orderId.slice(0, 8).toUpperCase()}</p>
+                  {reviewState.target.order_id ? (
+                    <p className="text-[11px] text-slate-500">Order #{reviewState.target.order_id.slice(0, 8).toUpperCase()}</p>
                   ) : null}
                 </div>
               </div>

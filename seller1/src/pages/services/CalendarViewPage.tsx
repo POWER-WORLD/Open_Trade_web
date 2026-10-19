@@ -127,15 +127,15 @@ const CalendarViewPage: React.FC = () => {
 
   const events = useMemo(() => {
     return bookings.map((booking) => {
-      const dateStr = booking.booking_date || booking.bookingDate;
-      const slotStr = booking.time_slot || booking.timeSlot;
+      const dateStr = booking.booking_date;
+      const slotStr = booking.time_slot;
       const { start, end } = parseSlot(dateStr, slotStr);
 
-      const buyerName = booking.buyer_name || booking.buyerName || 'Anonymous client';
+      const buyerName = booking.buyer_name || 'Anonymous client';
       const serviceName = booking.service_name || 'Service appointment';
 
       return {
-        id: String(booking.booking_id || booking.bookingId),
+        id: String(booking.booking_id),
         title: `${serviceName} (${buyerName})`,
         start,
         end,

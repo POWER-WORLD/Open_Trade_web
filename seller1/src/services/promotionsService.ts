@@ -35,23 +35,45 @@ export const createCoupon = async ({ token, payload }) => {
   });
 };
 
-export const updateCoupon = async ({ token, couponId, payload }) => {
-  return apiRequest(`/api/promotions/coupons/${couponId}`, {
+export const updateCoupon = async ({
+  token,
+  coupon_id,
+  payload
+}: {
+  token?: string;
+  coupon_id: string;
+  payload: Record<string, unknown>;
+}) => {
+  return apiRequest(`/api/promotions/coupons/${coupon_id}`, {
     method: 'PUT',
     token,
     body: payload
   });
 };
 
-export const deleteCoupon = async ({ token, couponId }) => {
-  return apiRequest(`/api/promotions/coupons/${couponId}`, {
+export const deleteCoupon = async ({
+  token,
+  coupon_id
+}: {
+  token?: string;
+  coupon_id: string;
+}) => {
+  return apiRequest(`/api/promotions/coupons/${coupon_id}`, {
     method: 'DELETE',
     token
   });
 };
 
-export const changeCouponStatus = async ({ token, couponId, status }) => {
-  return apiRequest(`/api/promotions/coupons/${couponId}/status`, {
+export const changeCouponStatus = async ({
+  token,
+  coupon_id,
+  status
+}: {
+  token?: string;
+  coupon_id: string;
+  status: string;
+}) => {
+  return apiRequest(`/api/promotions/coupons/${coupon_id}/status`, {
     method: 'PATCH',
     token,
     body: { coupon_status: status }
@@ -61,7 +83,7 @@ export const changeCouponStatus = async ({ token, couponId, status }) => {
 // ==========================================
 // OFFERS SERVICES
 // ==========================================
-export const getOffers = async ({ token, searchParams = {} }) => {
+export const getOffers = async ({ token, searchParams = {} }: { token?: string; searchParams?: Record<string, unknown> }) => {
   const queryString = buildQueryString(searchParams);
   return apiRequest(`/api/promotions/offers${queryString}`, {
     method: 'GET',
@@ -69,7 +91,7 @@ export const getOffers = async ({ token, searchParams = {} }) => {
   });
 };
 
-export const createOffer = async ({ token, payload }) => {
+export const createOffer = async ({ token, payload }: { token?: string; payload: Record<string, unknown> }) => {
   return apiRequest('/api/promotions/offers', {
     method: 'POST',
     token,
@@ -77,23 +99,45 @@ export const createOffer = async ({ token, payload }) => {
   });
 };
 
-export const updateOffer = async ({ token, offerId, payload }) => {
-  return apiRequest(`/api/promotions/offers/${offerId}`, {
+export const updateOffer = async ({
+  token,
+  offer_id,
+  payload
+}: {
+  token?: string;
+  offer_id: string;
+  payload: Record<string, unknown>;
+}) => {
+  return apiRequest(`/api/promotions/offers/${offer_id}`, {
     method: 'PUT',
     token,
     body: payload
   });
 };
 
-export const deleteOffer = async ({ token, offerId }) => {
-  return apiRequest(`/api/promotions/offers/${offerId}`, {
+export const deleteOffer = async ({
+  token,
+  offer_id
+}: {
+  token?: string;
+  offer_id: string;
+}) => {
+  return apiRequest(`/api/promotions/offers/${offer_id}`, {
     method: 'DELETE',
     token
   });
 };
 
-export const changeOfferStatus = async ({ token, offerId, status }) => {
-  return apiRequest(`/api/promotions/offers/${offerId}/status`, {
+export const changeOfferStatus = async ({
+  token,
+  offer_id,
+  status
+}: {
+  token?: string;
+  offer_id: string;
+  status: string;
+}) => {
+  return apiRequest(`/api/promotions/offers/${offer_id}/status`, {
     method: 'PATCH',
     token,
     body: { offer_status: status }

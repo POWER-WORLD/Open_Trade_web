@@ -17,7 +17,7 @@ export function DeliveryAssignmentCard({ order }: DeliveryAssignmentCardProps) {
     <Card className="flex h-full flex-col gap-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Delivery {order.orderId}</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Delivery {order.order_id}</p>
           <h3 className="mt-2 text-lg font-semibold text-slate-100">{order.buyerName}</h3>
         </div>
         <DeliveryStatusBadge status={order.status} />
@@ -26,7 +26,7 @@ export function DeliveryAssignmentCard({ order }: DeliveryAssignmentCardProps) {
       <div className="grid gap-2 text-xs text-slate-400">
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4" />
-          <span>{order.deliveryAddress.line1}</span>
+          <span>{order.deliveryAddress.address_line_1}</span>
         </div>
         <div className="flex items-center gap-2">
           <Route className="h-4 w-4" />
@@ -40,7 +40,7 @@ export function DeliveryAssignmentCard({ order }: DeliveryAssignmentCardProps) {
         </div>
         <div className="flex items-center gap-2">
           <Truck className="h-4 w-4" />
-          <span>{order.deliveryAddress.city}, {order.deliveryAddress.state}</span>
+          <span>{order.deliveryAddress.address_city}, {order.deliveryAddress.address_state}</span>
         </div>
       </div>
 
@@ -51,7 +51,7 @@ export function DeliveryAssignmentCard({ order }: DeliveryAssignmentCardProps) {
       </div>
 
       <Link
-        href={ROUTES.delivery.order(order.orderId)}
+        href={ROUTES.delivery.order(order.order_id)}
         className="inline-flex items-center justify-center gap-2 rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-[color:var(--color-ops-800)]"
       >
         Open delivery

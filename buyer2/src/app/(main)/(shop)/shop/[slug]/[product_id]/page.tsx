@@ -5,11 +5,11 @@ import { getAllProducts } from "@/lib/productData";
 import { getShopBySlug } from "@/lib/shopData";
 
 type ShopProductRoutePageProps = {
-  params: Promise<{ slug: string; productId: string }>;
+  params: Promise<{ slug: string; product_id: string }>;
 };
 
 export default async function ShopProductRoutePage({ params }: ShopProductRoutePageProps) {
-  const { slug, productId } = await params;
+  const { slug, product_id } = await params;
   const [shop, products] = await Promise.all([getShopBySlug(slug), getAllProducts()]);
 
   if (!shop) {
@@ -17,7 +17,7 @@ export default async function ShopProductRoutePage({ params }: ShopProductRouteP
   }
 
   const shopProducts = products.filter((product) => product.shop_id === shop.shop_id);
-  const routeProduct = shopProducts.find((product) => product.product_id === productId || product.product_slug === productId || product.id === productId || product.slug === productId);
+  const routeProduct = shopProducts.find((product) => product.product_id === product_id || product.product_slug === product_id);
 
   if (!routeProduct) {
     notFound();

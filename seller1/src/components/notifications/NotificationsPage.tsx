@@ -92,11 +92,11 @@ export const NotificationsPage: React.FC = () => {
 
   const handleMarkSingleRead = async (notificationId: string) => {
     try {
-      await markSingleNotificationRead({ token, notificationId });
+      await markSingleNotificationRead({ token, notification_id: notificationId });
       setNotifications((previous) =>
         previous.map((notification) =>
-          notification.id === notificationId
-            ? { ...notification, isRead: true }
+          (notification.notification_id || notification.id) === notificationId
+            ? { ...notification, is_read: true, isRead: true }
             : notification
         )
       );
@@ -111,8 +111,8 @@ export const NotificationsPage: React.FC = () => {
 
     setIsMarkingAll(true);
     try {
-      await markAllNotificationsRead({ token, type: undefined as any });
-      setNotifications((previous) => previous.map((notification) => ({ ...notification, isRead: true })));
+      await markAllNotificationsRead({ token, notification_type: category === 'all' ? undefined : category });
+      setNotifications((previous) => previous.map((notification) => ({ ...notification, is_read: true, isRead: true })));
       setUnreadCount(0);
       toast.success('All notifications marked as read');
     } catch (error: any) {
@@ -123,12 +123,14 @@ export const NotificationsPage: React.FC = () => {
   };
 
   const handleActionClick = (notification: any) => {
-    if (!notification.isRead) {
-      handleMarkSingleRead(notification.id);
+    const isRead = Boolean(notification.is_read ?? notification.isRead);
+    const nId = notification.notification_id || notification.id;
+    if (!isRead) {
+      handleMarkSingleRead(nId);
     }
 
-    const type = String(notification.type || '').toLowerCase();
-    const entityType = String(notification.entityType || '').toLowerCase();
+    const type = String(notification.notification_type || notification.type || '').toLowerCase();
+    const entityType = String(notification.entity_type || notification.entityType || '').toLowerCase();
 
     if (type.includes('order') || entityType === 'order') {
       navigate('/seller/orders');
@@ -141,21 +143,21 @@ export const NotificationsPage: React.FC = () => {
     }
 
     if (type.includes('inquiry') || entityType === 'inquiry') {
-      const inqId = notification.metadata?.inquiryId || notification.entityId;
+      const inqId = notification.notification_metadata?.inquiry_id || notification.metadata?.inquiryId || notification.entity_id || notification.entityId;
       navigate(`/seller/inquiries${inqId ? `?id=${inqId}` : ''}`);
       return;
     }
 
-    if (notification.metadata?.url) {
-      navigate(notification.metadata.url);
+    if (notification.notification_metadata?.url || notification.metadata?.url) {
+      navigate(notification.notification_metadata?.url || notification.metadata.url);
     }
   };
 
   const filteredNotifications = useMemo(() => {
     if (category === 'all') return notifications;
     return notifications.filter((n) => {
-      const t = String(n.type || '').toLowerCase();
-      const e = String(n.entityType || '').toLowerCase();
+      const t = String(n.notification_type || n.type || '').toLowerCase();
+      const e = String(n.entity_type || n.entityType || '').toLowerCase();
       if (category === 'order') return t.includes('order') || e === 'order';
       if (category === 'message') return t.includes('message') || e === 'conversation';
       if (category === 'inquiry') return t.includes('inquiry') || e === 'inquiry';
@@ -318,9 +320,9 @@ export const NotificationsPage: React.FC = () => {
 
               return (
                 <div
-                  key={notification.id}
+                  key={notification.notification_id || notification.id}
                   className={`p-4 rounded-2xl border transition flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 ${
-                    notification.isRead
+                    (notification.is_read ?? notification.isRead)
                       ? 'border-slate-200 bg-white hover:border-slate-300'
                       : 'border-blue-200 bg-gradient-to-r from-blue-50/50 via-white to-amber-50/30 shadow-xs'
                   }`}
@@ -335,19 +337,19 @@ export const NotificationsPage: React.FC = () => {
                         <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${theme.badgeClass}`}>
                           {theme.badge}
                         </span>
-                        <h3 className="text-sm font-bold text-slate-900 leading-snug">{notification.title}</h3>
-                        {!notification.isRead && (
+                        <h3 className="text-sm font-bold text-slate-900 leading-snug">{notification.notification_title || notification.title}</h3>
+                        {!(notification.is_read ?? notification.isRead) && (
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-600 text-white font-extrabold">New</span>
                         )}
                       </div>
 
-                      {notification.body && (
-                        <p className="text-xs text-slate-600 mt-1 leading-relaxed break-words">{notification.body}</p>
+                      {(notification.notification_content || notification.body) && (
+                        <p className="text-xs text-slate-600 mt-1 leading-relaxed break-words">{notification.notification_content || notification.body}</p>
                       )}
 
                       <div className="mt-2 text-[11px] text-slate-400 flex flex-wrap gap-3">
-                        <span>{formatDateTime(notification.createdAt)}</span>
-                        {notification.actorId && <span>From: {notification.actorId}</span>}
+                        <span>{formatDateTime(notification.created_at || notification.createdAt)}</span>
+                        {(notification.actor_id || notification.actorId) && <span>From: {notification.actor_id || notification.actorId}</span>}
                       </div>
                     </div>
                   </div>
@@ -362,10 +364,10 @@ export const NotificationsPage: React.FC = () => {
                       <ArrowRight size={12} />
                     </button>
 
-                    {!notification.isRead && (
+                    {!(notification.is_read ?? notification.isRead) && (
                       <button
                         type="button"
-                        onClick={() => handleMarkSingleRead(notification.id)}
+                        onClick={() => handleMarkSingleRead(notification.notification_id || notification.id)}
                         className="rounded-xl border border-slate-200 text-slate-600 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 transition"
                       >
                         Mark read

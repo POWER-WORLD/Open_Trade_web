@@ -67,21 +67,21 @@ const InventorySkuPage = () => {
 	}, [location.search]);
 
 	const preselectedProductName =
-		(location.state && typeof location.state === 'object' && (location.state as any).highlightProductName) || '';
+		(location.state && typeof location.state === 'object' && (location.state as any).highlight_product_name) || '';
 
 	const preselectedProductIds = useMemo(() => {
 		if (!location.state || typeof location.state !== 'object') {
 			return [...new Set(routeProductIds)];
 		}
 
-		const stateIds = Array.isArray((location.state as any).highlightProductIds)
-			? (location.state as any).highlightProductIds
+		const stateIds = Array.isArray((location.state as any).highlight_product_ids)
+			? (location.state as any).highlight_product_ids
 			: [];
 
 		const mergedIds = [
 			...stateIds,
-			(location.state as any).highlightProductId,
-			(location.state as any).highlightProductAltId,
+			(location.state as any).highlight_product_id,
+			(location.state as any).highlight_product_alt_id,
 			...routeProductIds
 		]
 			.map((item) => String(item || '').trim())

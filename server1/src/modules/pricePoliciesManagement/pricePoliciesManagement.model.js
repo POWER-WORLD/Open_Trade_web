@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const packageSchema = new mongoose.Schema(
   {
-    packageName: {
+    package_name: {
       type: String,
       default: '',
       trim: true
@@ -17,17 +17,17 @@ const packageSchema = new mongoose.Schema(
       default: 0,
       min: 0
     },
-    durationDays: {
+    duration_days: {
       type: Number,
       default: 0,
       min: 0
     },
-    maxBookings: {
+    max_bookings: {
       type: Number,
       default: 0,
       min: 0
     },
-    isActive: {
+    is_active: {
       type: Boolean,
       default: true
     }
@@ -39,13 +39,13 @@ const packageSchema = new mongoose.Schema(
 
 const pricePoliciesManagementSchema = new mongoose.Schema(
   {
-    shopId: {
+    shop_id: {
       type: String,
       required: true,
       index: true,
       trim: true
     },
-    serviceId: {
+    service_id: {
       type: String,
       required: true,
       index: true,
@@ -126,7 +126,7 @@ const pricePoliciesManagementSchema = new mongoose.Schema(
       default: 'active',
       index: true
     },
-    updatedBy: {
+    updated_by: {
       type: String,
       default: ''
     }
@@ -140,15 +140,7 @@ const pricePoliciesManagementSchema = new mongoose.Schema(
   }
 );
 
-pricePoliciesManagementSchema.virtual('service_id')
-  .get(function () {
-    return this.serviceId;
-  })
-  .set(function (val) {
-    this.serviceId = val;
-  });
-
-pricePoliciesManagementSchema.index({ shopId: 1, serviceId: 1 }, { unique: true });
+pricePoliciesManagementSchema.index({ shop_id: 1, service_id: 1 }, { unique: true });
 
 export const PricePoliciesManagement =
   mongoose.models.PricePoliciesManagement ||

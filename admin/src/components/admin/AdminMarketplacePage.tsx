@@ -94,11 +94,11 @@ function getSellerName(item: MarketplaceRecord) {
 }
 
 function getCategories(item: MarketplaceRecord) {
-  return toArray(item.categories || item.shop_categories);
+  return toArray(item.seller_space_categories);
 }
 
 function getSubcategories(item: MarketplaceRecord) {
-  return toArray(item.subcategories || item.shop_subcategories);
+  return toArray(item.seller_space_subcategories);
 }
 
 function getContactEmail(item: MarketplaceRecord) {
@@ -413,7 +413,7 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                                 title="View Shop Action Page"
                                 aria-label="View Shop Action Page"
                                 onClick={() => {
-                                  const targetId = item.seller_id || item.sellerId || item.shop_id || '';
+                                  const targetId = item.seller_id || item.shop_id || '';
                                   if (targetId) {
                                     router.push(`/users/${encodeURIComponent(targetId)}?type=seller`);
                                   }

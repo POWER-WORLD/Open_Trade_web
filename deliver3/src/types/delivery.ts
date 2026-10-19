@@ -16,20 +16,18 @@ export type PaymentType = "prepaid" | "cod";
 export type DeliveryPriority = "low" | "medium" | "high" | "urgent";
 
 export interface DeliveryAddress {
-  // Canonical fields (SSOT)
-  address_line_1?: string;
+  address_line_1: string;
   address_line_2?: string;
-  address_city?: string;
-  address_state?: string;
-  address_pin_code?: string;
-  address_country?: string;
+  address_city: string;
+  address_state: string;
+  address_pin_code: string;
+  address_country: string;
 
-  line1: string;
+  line1?: string;
   line2?: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
+  city?: string;
+  state?: string;
+  country?: string;
   latitude?: number;
   longitude?: number;
 }
@@ -43,13 +41,13 @@ export interface DeliveryLocation {
 
 export interface DeliveryOrderItem {
   // Canonical fields (SSOT)
-  product_id?: string;
+  product_id: string;
+  order_item_id?: string;
   order_item_name?: string;
   order_item_quantity?: number;
   order_item_price?: number;
   order_item_total_amount?: number;
 
-  productId: string;
   name: string;
   quantity: number;
   price: number;
@@ -81,7 +79,7 @@ export interface DeliveryProof {
 
 export interface DeliveryOrderSummary {
   // Canonical fields (SSOT)
-  order_id?: string;
+  order_id: string;
   buyer_id?: string;
   buyer_full_name?: string;
   buyer_phone_number?: string | null;
@@ -92,7 +90,6 @@ export interface DeliveryOrderSummary {
   order_created_at?: string;
   order_updated_at?: string;
 
-  orderId: string;
   buyerName: string;
   buyerPhone?: string | null;
   deliveryAddress: DeliveryAddress;
@@ -109,12 +106,10 @@ export interface DeliveryOrderSummary {
 
 export interface DeliveryOrderDetail extends DeliveryOrderSummary {
   // Canonical fields (SSOT)
-  shop_id?: string | null;
-  seller_id?: string | null;
+  shop_id: string | null;
+  seller_id: string | null;
   delivery_status?: DeliveryStatus;
 
-  sellerId?: string | null;
-  shopId?: string | null;
   sellerName?: string | null;
   sellerPhone?: string | null;
   items: DeliveryOrderItem[];

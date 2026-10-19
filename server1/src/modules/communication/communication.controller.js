@@ -8,7 +8,7 @@ export class CommunicationController {
   listConversations = async (req, res) => {
     const result = await this.communicationService.listConversations({
       auth: req.auth,
-      requestedUserId: req.params.userId
+      requested_user_id: req.params.user_id
     });
 
     return res.json(result);
@@ -17,7 +17,7 @@ export class CommunicationController {
   getConversationMessages = async (req, res) => {
     const result = await this.communicationService.getConversationMessages({
       auth: req.auth,
-      conversationId: req.params.conversationId,
+      conversation_id: req.params.conversation_id,
       page: req.query.page,
       limit: req.query.limit
     });
@@ -33,7 +33,7 @@ export class CommunicationController {
 
     emitMessageCreatedEvent({
       conversation: result.conversation,
-      messageItem: result.messageItem
+      message_item: result.message_item
     });
 
     return res.status(201).json(result);
@@ -42,13 +42,13 @@ export class CommunicationController {
   markConversationRead = async (req, res) => {
     const result = await this.communicationService.markConversationRead({
       auth: req.auth,
-      conversationId: req.params.conversationId
+      conversation_id: req.params.conversation_id
     });
 
     emitMessageReadEvent({
-      conversationId: req.params.conversationId,
-      readerId: req.auth?.seller_id || req.auth?.user_id || '',
-      updatedCount: result.updatedCount
+      conversation_id: req.params.conversation_id,
+      reader_id: req.auth?.seller_id || req.auth?.user_id || '',
+      updated_count: result.updated_count
     });
 
     return res.json(result);
@@ -57,7 +57,7 @@ export class CommunicationController {
   deleteConversation = async (req, res) => {
     const result = await this.communicationService.deleteConversation({
       auth: req.auth,
-      conversationId: req.params.conversationId
+      conversation_id: req.params.conversation_id
     });
 
     return res.json(result);
@@ -69,8 +69,8 @@ export class CommunicationController {
       filters: {
         page: req.query.page,
         limit: req.query.limit,
-        type: req.query.type,
-        isRead: req.query.isRead,
+        notification_type: req.query.notification_type,
+        notification_is_read: req.query.notification_is_read,
         search: req.query.search
       }
     });
@@ -81,7 +81,7 @@ export class CommunicationController {
   markNotificationRead = async (req, res) => {
     const result = await this.communicationService.markNotificationRead({
       auth: req.auth,
-      notificationId: req.params.notificationId
+      notification_id: req.params.notification_id
     });
 
     return res.json(result);
@@ -90,7 +90,7 @@ export class CommunicationController {
   markAllNotificationsRead = async (req, res) => {
     const result = await this.communicationService.markAllNotificationsRead({
       auth: req.auth,
-      type: req.body.type
+      notification_type: req.body.notification_type
     });
 
     return res.json(result);
@@ -124,7 +124,7 @@ export class CommunicationController {
   replyInquiry = async (req, res) => {
     const result = await this.communicationService.replyInquiry({
       auth: req.auth,
-      inquiryId: req.params.inquiryId,
+      inquiry_id: req.params.inquiry_id,
       payload: req.body
     });
 
@@ -134,7 +134,7 @@ export class CommunicationController {
   updateInquiryStatus = async (req, res) => {
     const result = await this.communicationService.updateInquiryStatus({
       auth: req.auth,
-      inquiryId: req.params.inquiryId,
+      inquiry_id: req.params.inquiry_id,
       status: req.body.status
     });
 
@@ -144,7 +144,7 @@ export class CommunicationController {
   markInquiryRead = async (req, res) => {
     const result = await this.communicationService.markInquiryRead({
       auth: req.auth,
-      inquiryId: req.params.inquiryId
+      inquiry_id: req.params.inquiry_id
     });
 
     return res.json(result);

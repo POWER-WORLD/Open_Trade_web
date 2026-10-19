@@ -59,7 +59,7 @@ const experienceSchema = new mongoose.Schema(
 
 const sellerPortfolioSchema = new mongoose.Schema(
   {
-    sellerId: {
+    seller_id: {
       type: String,
       required: true,
       unique: true,

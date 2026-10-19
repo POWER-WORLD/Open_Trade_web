@@ -5,12 +5,16 @@ import { asyncHandler } from '../../shared/middleware/asyncHandler.js';
 import { validateBody } from '../../shared/middleware/validate.js';
 
 const packageSchema = z.object({
-  packageName: z.string().trim().min(1).max(120),
+  package_name: z.string().trim().min(1).max(120).optional(),
+  packageName: z.string().trim().min(1).max(120).optional(),
   description: z.string().trim().max(500).optional().default(''),
   price: z.coerce.number().min(0).optional().default(0),
-  durationDays: z.coerce.number().int().min(0).optional().default(0),
-  maxBookings: z.coerce.number().int().min(0).optional().default(0),
-  isActive: z.boolean().optional().default(true)
+  duration_days: z.coerce.number().int().min(0).optional(),
+  durationDays: z.coerce.number().int().min(0).optional(),
+  max_bookings: z.coerce.number().int().min(0).optional(),
+  maxBookings: z.coerce.number().int().min(0).optional(),
+  is_active: z.boolean().optional(),
+  isActive: z.boolean().optional()
 });
 
 const upsertSchema = z.object({
@@ -45,7 +49,7 @@ export function createPricePoliciesManagementRouter({ controller }) {
   router.use(requireAuth);
 
   router.get('/rows', asyncHandler(controller.getRows));
-  router.put('/rows/:serviceId', validateBody(upsertSchema), asyncHandler(controller.upsertByServiceId));
+  router.put('/rows/:service_id', validateBody(upsertSchema), asyncHandler(controller.upsertByServiceId));
 
   return router;
 }

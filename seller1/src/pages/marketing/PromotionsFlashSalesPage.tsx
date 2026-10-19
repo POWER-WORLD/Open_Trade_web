@@ -140,7 +140,7 @@ const PromotionsFlashSalesPage: React.FC = () => {
     const currentStatus = offer.offer_status || 'active';
     const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
     try {
-      await changeOfferStatus({ token, offerId: offer.offer_id, status: nextStatus });
+      await changeOfferStatus({ token, offer_id: offer.offer_id, status: nextStatus });
       toast.success(`Offer set to ${nextStatus}`);
       fetchOffers();
     } catch (error: any) {
@@ -154,7 +154,7 @@ const PromotionsFlashSalesPage: React.FC = () => {
     if (!window.confirm(`Are you sure you want to delete offer '${offerTitle}'?`)) return;
 
     try {
-      await deleteOffer({ token, offerId: offer.offer_id });
+      await deleteOffer({ token, offer_id: offer.offer_id });
       toast.success('Offer deleted');
       fetchOffers();
     } catch (error: any) {
@@ -210,7 +210,7 @@ const PromotionsFlashSalesPage: React.FC = () => {
       if (editingOffer) {
         await updateOffer({
           token,
-          offerId: editingOffer.offer_id,
+          offer_id: editingOffer.offer_id,
           payload
         });
         toast.success('Offer updated successfully');

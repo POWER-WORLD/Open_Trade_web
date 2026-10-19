@@ -31,10 +31,10 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
       return [];
     }
 
-    const targetShopId = shop.shop_id || shop.id || (shop as { shopId?: string }).shopId;
+    const target_shop_id = shop.shop_id || shop.id;
     return productsData.filter((product) => {
-      const pShopId = product.shop_id || product.shopId;
-      const matchesShop = Boolean(targetShopId && pShopId && String(pShopId).toLowerCase() === String(targetShopId).toLowerCase());
+      const p_shop_id = product.shop_id;
+      const matchesShop = Boolean(target_shop_id && p_shop_id && String(p_shop_id).toLowerCase() === String(target_shop_id).toLowerCase());
       const matchesSeller = Boolean(shop.seller_id && product.seller_id && String(product.seller_id).toLowerCase() === String(shop.seller_id).toLowerCase());
       return matchesShop || matchesSeller;
     });
@@ -142,8 +142,8 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
         <EntityReviewsSection
           entityType="shop"
           entityId={shop.shop_id}
-          shopId={shop.shop_id}
-          sellerId={shop.seller_id}
+          shop_id={shop.shop_id}
+          seller_id={shop.seller_id}
         />
       </div>
     </>

@@ -27,7 +27,7 @@ export const rejectApplicationSchema = z.object({
 });
 
 export const createAssignmentSchema = z.object({
-  orderId: z.string().min(1),
+  order_id: z.string().min(1),
   employeeId: z.string().min(1),
   customerName: z.string().min(1),
   customerPhone: z.string().min(6),

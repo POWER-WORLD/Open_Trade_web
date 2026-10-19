@@ -24,9 +24,9 @@ const formatSellerResponse = (user, shop) => {
   const seller_email = user.seller_email || user.email || '';
   const seller_phone_number = user.seller_phone_number || user.phone || null;
   const seller_profile_image = user.seller_profile_image || user.profile_photo_url || null;
-  const shop_name = shop?.shop_name || shop?.spaceName || shop?.space_name || '';
-  const shop_status = shop?.shop_status || shop?.status || 'active';
-  const rawType = String(shop?.shop_type || shop?.space_type || shop?.spaceType || 'goods').trim().toLowerCase();
+  const shop_name = shop?.shop_name || '';
+  const shop_status = shop?.shop_status || 'active';
+  const rawType = String(shop?.shop_type || 'goods').trim().toLowerCase();
   const resolvedType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawType)
     ? 'services'
     : ['hybrid', 'hybrid_seller'].includes(rawType)
@@ -40,41 +40,22 @@ const formatSellerResponse = (user, shop) => {
 
   return {
     user_id: user.user_id,
-    userId: user.user_id,
     seller_id,
-    sellerId: seller_id,
-    shop_id: shop?.shop_id || shop?.shopId || null,
-    shopId: shop?.shop_id || shop?.shopId || null,
+    shop_id: shop?.shop_id || null,
     seller_full_name,
-    fullName: seller_full_name,
     seller_email,
-    email: seller_email,
     seller_phone_number,
-    phone: seller_phone_number,
     seller_profile_image,
     shop_name,
-    shopName: shop_name,
-    spaceName: shop_name,
-    space_name: shop_name,
     shop_type: resolvedType,
-    shopType: resolvedType,
-    space_type: resolvedType,
-    spaceType: resolvedType,
     shop_status,
-    status: shop_status,
     seller_account_status: accountStatus,
-    account_status: accountStatus,
     seller_verification_status: verificationStatus,
-    verification_status: verificationStatus,
     email_verified: isEmailVerified,
-    emailVerified: isEmailVerified,
-    is_verified: isEmailVerified,
-    isVerified: isEmailVerified,
     phone_verified: isPhoneVerified,
-    phoneVerified: isPhoneVerified,
     date_of_birth: user.date_of_birth || null,
-    categories: shop?.categories || [],
-    subcategories: shop?.subcategories || []
+    seller_space_categories: shop?.seller_space_categories || [],
+    seller_space_subcategories: shop?.seller_space_subcategories || []
   };
 };
 
@@ -105,8 +86,8 @@ export class AuthService {
       seller_password,
       shop_name,
       shop_type,
-      categories = [],
-      subcategories = []
+      seller_space_categories = [],
+      seller_space_subcategories = []
     } = payload;
     const normalizedPhone = typeof seller_phone_number === 'string' && seller_phone_number.trim() ? seller_phone_number.trim() : null;
 
@@ -122,14 +103,14 @@ export class AuthService {
       }
     }
 
-    const userId = this.idGenerator.createUserId();
-    const sellerId = this.idGenerator.createSellerId();
-    const shopId = this.idGenerator.createShopId();
+    const user_id = this.idGenerator.createUserId();
+    const seller_id = this.idGenerator.createSellerId();
+    const shop_id = this.idGenerator.createShopId();
     const passwordHash = await bcrypt.hash(seller_password, 12);
 
     const createdUser = await this.identityRepository.createSellerUser({
-      user_id: userId,
-      seller_id: sellerId,
+      user_id,
+      seller_id,
       seller_full_name,
       seller_email,
       seller_phone_number: normalizedPhone,
@@ -138,8 +119,8 @@ export class AuthService {
       phone_verified: normalizedPhone ? false : true
     });
 
-    const rawCategories = normalizeToArray(categories).map((item) => String(item).trim()).filter(Boolean);
-    const rawSubcategories = normalizeToArray(subcategories).map((item) => String(item).trim()).filter(Boolean);
+    const rawCategories = normalizeToArray(seller_space_categories).map((item) => String(item).trim()).filter(Boolean);
+    const rawSubcategories = normalizeToArray(seller_space_subcategories).map((item) => String(item).trim()).filter(Boolean);
 
     if (rawCategories.length === 0) {
       throw new AppError(400, 'At least one category is required');
@@ -148,8 +129,8 @@ export class AuthService {
     const categoriesForShop = Array.from(new Set(rawCategories));
     const subcategoriesForShop = Array.from(new Set(rawSubcategories));
 
-    const resolvedShopName = shop_name || payload.spaceName || payload.space_name;
-    const rawShopType = String(shop_type || payload.space_type || payload.spaceType || 'goods').trim().toLowerCase();
+    const resolvedShopName = shop_name;
+    const rawShopType = String(shop_type || 'goods').trim().toLowerCase();
     const resolvedShopType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawShopType)
       ? 'services'
       : ['hybrid', 'hybrid_seller'].includes(rawShopType)
@@ -157,26 +138,23 @@ export class AuthService {
         : 'goods';
 
     await this.identityRepository.createSellerShop({
-      shop_id: shopId,
-      user_id: userId,
-      seller_id: sellerId,
+      shop_id,
+      user_id,
+      seller_id,
       shop_name: resolvedShopName,
-      spaceName: resolvedShopName,
       shop_type: resolvedShopType,
-      space_type: resolvedShopType,
-      spaceType: resolvedShopType,
-      categories: categoriesForShop,
-      subcategories: subcategoriesForShop,
+      seller_space_categories: categoriesForShop,
+      seller_space_subcategories: subcategoriesForShop,
       business_email: seller_email,
       business_phone: normalizedPhone
     });
 
-    dispatchSyncEvent('ShopUpdated', shopId);
+    dispatchSyncEvent('ShopUpdated', shop_id);
 
     const emailOtpResult = await this.otpService.issueOtp({
       identifier: seller_email,
       purpose: 'registration_email',
-      metadata: { userId }
+      metadata: { user_id }
     });
 
     // Send the email OTP via Nodemailer with fail-safe logging
@@ -191,7 +169,7 @@ export class AuthService {
       ? await this.otpService.issueOtp({
           identifier: normalizedPhone,
           purpose: 'registration_phone',
-          metadata: { userId }
+          metadata: { user_id }
         })
       : null;
 
@@ -205,7 +183,7 @@ export class AuthService {
         message: 'Registration successful. Verify email with OTP.',
         ids: {
           user_id: createdUser.user_id,
-          shop_id: shopId
+          shop_id
         },
         otp: {
           email: emailOtp
@@ -325,7 +303,7 @@ export class AuthService {
     const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId);
     
     if (shop) {
-      dispatchSyncEvent('ShopUpdated', shop.shopId || shop.shop_id);
+      dispatchSyncEvent('ShopUpdated', shop.shop_id);
     }
 
     const token = this.tokenService.signAccessToken({

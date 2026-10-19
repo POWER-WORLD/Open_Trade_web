@@ -90,6 +90,7 @@ export interface User {
   seller_profile_image?: string;
   shop_id?: string;
   shop_name?: string;
-  subcategories?: string[];
+  seller_space_categories?: string[];
+  seller_space_subcategories?: string[];
   [key: string]: any;
 }

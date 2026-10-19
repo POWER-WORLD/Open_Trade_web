@@ -11,8 +11,6 @@ export type AuthPayload = {
   provider_id?: string | number;
   provider_name?: string;
   provider_email?: string;
-  agentId?: string | number;
-  operatorId?: string | number;
   name: string;
   email: string;
   mustChangePassword?: boolean;

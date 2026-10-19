@@ -44,8 +44,8 @@ export const getDeliveryPartners = async ({ token }: { token: string }) => {
   });
 };
 
-export const updateDeliveryPartner = async ({ token, partnerId, payload }: { token: string; partnerId: string; payload: any }) => {
-  return apiRequest(`/api/shipping/partners/${partnerId}`, {
+export const updateDeliveryPartner = async ({ token, partner_id, payload }: { token: string; partner_id: string; payload: any }) => {
+  return apiRequest(`/api/shipping/partners/${partner_id}`, {
     method: 'PUT',
     token,
     body: payload
@@ -71,8 +71,8 @@ export const createShipment = async ({ token, payload }: { token: string; payloa
   });
 };
 
-export const updateShipmentStatus = async ({ token, shipmentId, payload }: { token: string; shipmentId: string; payload: any }) => {
-  return apiRequest(`/api/shipping/shipments/${shipmentId}/status`, {
+export const updateShipmentStatus = async ({ token, shipment_id, payload }: { token: string; shipment_id: string; payload: any }) => {
+  return apiRequest(`/api/shipping/shipments/${shipment_id}/status`, {
     method: 'PATCH',
     token,
     body: payload
@@ -98,8 +98,8 @@ export const createReturnRequest = async ({ token, payload }: { token: string; p
   });
 };
 
-export const updateReturnStatus = async ({ token, returnId, payload }: { token: string; returnId: string; payload: any }) => {
-  return apiRequest(`/api/shipping/returns/${returnId}/status`, {
+export const updateReturnStatus = async ({ token, return_id, payload }: { token: string; return_id: string; payload: any }) => {
+  return apiRequest(`/api/shipping/returns/${return_id}/status`, {
     method: 'PATCH',
     token,
     body: payload

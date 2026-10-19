@@ -110,9 +110,9 @@ export const buyerApiClient = {
     return data?.data || { totalBuyers: 0, totalOrders: 0, totalBookings: 0, totalRevenue: 0 };
   },
 
-  async getOrders(sellerId?: string) {
+  async getOrders(seller_id?: string) {
     const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
-    const query = sellerId ? `?sellerId=${encodeURIComponent(sellerId)}` : '';
+    const query = seller_id ? `?seller_id=${encodeURIComponent(seller_id)}` : '';
     const data = await fetchFromService(`${baseUrl}/api/internal/orders${query}`, env.BUYER_INTERNAL_API_KEY);
     return data?.data?.orders || [];
   },
@@ -155,9 +155,9 @@ export const buyerApiClient = {
     return data?.data || { items: [], pagination: { total: 0 } };
   },
 
-  async updateReviewStatus(reviewId: string, status: string) {
+  async updateReviewStatus(review_id: string, status: string) {
     const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
-    const data = await fetchFromService(`${baseUrl}/api/internal/reviews/${encodeURIComponent(reviewId)}/status`, env.BUYER_INTERNAL_API_KEY, {
+    const data = await fetchFromService(`${baseUrl}/api/internal/reviews/${encodeURIComponent(review_id)}/status`, env.BUYER_INTERNAL_API_KEY, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',

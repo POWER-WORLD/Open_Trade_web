@@ -4,11 +4,10 @@ export class PricePoliciesManagementController {
   }
 
   getRows = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const shop_id = req.auth.shop_id;
 
     const result = await this.pricePoliciesManagementService.getRows({
-      shopId,
+      shop_id,
       filters: {
         search: req.query.search,
         status: req.query.status
@@ -19,13 +18,14 @@ export class PricePoliciesManagementController {
   };
 
   upsertByServiceId = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id;
+    const shop_id = req.auth.shop_id;
+    const service_id = req.params.service_id;
 
     const result = await this.pricePoliciesManagementService.upsertByServiceId({
-      shopId,
-      sellerId,
-      serviceId: req.params.serviceId,
+      shop_id,
+      seller_id,
+      service_id,
       payload: req.body
     });
 

@@ -20,8 +20,7 @@ import {
 } from "@/utils/formatters";
 
 export type ServiceProvidersCardProps = {
-  // Legacy / convenience props
-  providerId?: string;
+  // Canonical props
   slug?: string;
   bannerImage?: string;
   avatarBg?: string;
@@ -148,11 +147,10 @@ export type ServiceProvidersCardProps = {
   provider_city?: string;
   state?: string;
   provider_state?: string;
-  country?: string;
   provider_country?: string;
+  country?: string;
   pin_code?: string;
   provider_pin_code?: string;
-  pincode?: string;
   postal_code?: string;
 
   // Interaction
@@ -233,7 +231,6 @@ function buildResolvedLocation(params: {
   country?: string;
   provider_pin_code?: string;
   pin_code?: string;
-  pincode?: string;
   postal_code?: string;
   distance?: string;
   seedId?: string;
@@ -248,7 +245,6 @@ function buildResolvedLocation(params: {
   const pin = (
     params.provider_pin_code ||
     params.pin_code ||
-    params.pincode ||
     params.postal_code ||
     ""
   ).trim();
@@ -320,7 +316,6 @@ function buildResolvedLocation(params: {
 }
 
 export const ServiceProvidersCard = memo(function ServiceProvidersCard({
-  providerId,
   slug = "",
   bannerImage,
   avatarText,
@@ -390,14 +385,13 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   provider_country,
   pin_code,
   provider_pin_code,
-  pincode,
   postal_code,
   onMessage,
   onWatchlist,
   onAddToWishlist,
 }: ServiceProvidersCardProps) {
-  const resolvedProviderId = provider_id || providerId || "";
-  const resolvedSlug = slug || resolvedProviderId;
+  const resolved_provider_id = provider_id || "";
+  const resolvedSlug = slug || resolved_provider_id;
   const resolvedBannerImage = provider_banner_url || bannerImage?.trim() || fallbackBannerImage;
   const resolvedLogoImage = (provider_logo_url || avatarImage || logoImage || "").trim();
 
@@ -480,7 +474,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   const resolvedResponseTime = formatResponseTime({
     responseTime,
     response_time,
-    seedId: resolvedProviderId || resolvedSlug || resolvedName,
+    seedId: resolved_provider_id || resolvedSlug || resolvedName,
   });
 
   // 7. Location resolution
@@ -503,10 +497,9 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
     country,
     provider_pin_code,
     pin_code,
-    pincode,
     postal_code,
     distance,
-    seedId: resolvedProviderId || resolvedSlug || resolvedName,
+    seedId: resolved_provider_id || resolvedSlug || resolvedName,
   });
 
   const providerHref = href ?? getProviderDetailHref(resolvedSlug);
@@ -564,8 +557,15 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
     }
 
     const params = new URLSearchParams();
-    if (resolvedProviderId) params.set("providerId", resolvedProviderId);
-    if (seller_id) params.set("sellerId", seller_id);
+    if (resolved_provider_id) {
+      params.set("provider_id", resolved_provider_id);
+      params.set("context_type", "provider");
+      params.set("context_id", resolved_provider_id);
+    }
+    if (seller_id) {
+      params.set("seller_id", seller_id);
+      params.set("receiver_id", seller_id);
+    }
     if (resolvedName) params.set("name", resolvedName);
     router.push(`/messages?${params.toString()}`);
   };
@@ -591,7 +591,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
     try {
       await buyerApi.addWishlistItem({
         item_type: "provider",
-        item_id: resolvedProviderId || resolvedSlug,
+        item_id: resolved_provider_id || resolvedSlug,
         order_item_name: resolvedName,
         order_item_thumbnail: resolvedLogoImage || resolvedBannerImage || undefined,
       });

@@ -11,13 +11,13 @@ import { PricePoliciesManagement } from '../../modules/pricePoliciesManagement/p
  * Dispatches a marketplace sync event asynchronously to the buyer backend (server2).
  * Fetches the required raw documents from the seller database and sends them in the payload.
  * 
- * @param {string} eventType - The type of sync event (e.g. ProductCreated, ProductUpdated)
- * @param {string} entityId - The ID of the modified entity
+ * @param {string} event_type - The type of sync event (e.g. ProductCreated, ProductUpdated)
+ * @param {string} entity_id - The ID of the modified entity
  */
-export function dispatchSyncEvent(eventType, entityId) {
+export function dispatchSyncEvent(event_type, entity_id) {
   const base = urlsConfig.backend?.buyer || '';
   if (!base) {
-    console.warn(`[Sync Dispatch] Skipping dispatch for event ${eventType} because buyer backend URL is not configured.`);
+    console.warn(`[Sync Dispatch] Skipping dispatch for event ${event_type} because buyer backend URL is not configured.`);
     return;
   }
   const apiBase = base.replace(/\/internal\/?$/, '');
@@ -28,34 +28,26 @@ export function dispatchSyncEvent(eventType, entityId) {
     try {
       let payload = null;
 
-      if (eventType === 'ProductCreated' || eventType === 'ProductUpdated') {
-        const productDoc = await Product.findOne({ product_id: entityId }).lean().exec();
+      if (event_type === 'ProductCreated' || event_type === 'ProductUpdated') {
+        const productDoc = await Product.findOne({ product_id: entity_id }).lean().exec();
         if (productDoc) {
-          const inventoryDoc = await PriceInventoryManagement.findOne({
-            $or: [{ product_id: entityId }, { productId: entityId }]
-          }).lean().exec();
-          const shopDoc = await SellerShop.findOne({
-            $or: [{ shop_id: productDoc.shop_id || productDoc.shopId }, { shopId: productDoc.shop_id || productDoc.shopId }]
-          }).lean().exec();
+          const inventoryDoc = await PriceInventoryManagement.findOne({ product_id: entity_id }).lean().exec();
+          const shopDoc = await SellerShop.findOne({ shop_id: productDoc.shop_id }).lean().exec();
           payload = { productDoc, inventoryDoc, shopDoc };
         }
-      } else if (eventType === 'ServiceCreated' || eventType === 'ServiceUpdated') {
-        const serviceDoc = await Service.findOne({ service_id: entityId }).lean().exec();
+      } else if (event_type === 'ServiceCreated' || event_type === 'ServiceUpdated') {
+        const serviceDoc = await Service.findOne({ service_id: entity_id }).lean().exec();
         if (serviceDoc) {
-          const policyDoc = await PricePoliciesManagement.findOne({ serviceId: entityId }).lean().exec();
-          const providerDoc = await SellerShop.findOne({
-            $or: [{ shop_id: serviceDoc.shopId || serviceDoc.shop_id }, { shopId: serviceDoc.shopId || serviceDoc.shop_id }]
-          }).lean().exec();
+          const policyDoc = await PricePoliciesManagement.findOne({ service_id: entity_id }).lean().exec();
+          const providerDoc = await SellerShop.findOne({ shop_id: serviceDoc.shop_id }).lean().exec();
           payload = { serviceDoc, policyDoc, providerDoc };
         }
-      } else if (eventType === 'ShopUpdated' || eventType === 'ProviderUpdated') {
-        const shopDoc = await SellerShop.findOne({
-          $or: [{ shop_id: entityId }, { shopId: entityId }, { slug: entityId }]
-        }).lean().exec();
+      } else if (event_type === 'ShopUpdated' || event_type === 'ProviderUpdated') {
+        const shopDoc = await SellerShop.findOne({ shop_id: entity_id }).lean().exec();
         if (shopDoc) {
           const userResult = await pgPool.query(
-            'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 OR user_id = $1 LIMIT 1',
-            [shopDoc.seller_id || shopDoc.sellerId]
+            'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
+            [shopDoc.seller_id]
           );
           const sellerUser = userResult.rows[0] || null;
           payload = { shopDoc, sellerUser };
@@ -71,17 +63,17 @@ export function dispatchSyncEvent(eventType, entityId) {
           'Content-Type': 'application/json',
           'x-internal-service-key': internalKey
         },
-        body: JSON.stringify({ eventType, entityId, payload }),
+        body: JSON.stringify({ event_type, entity_id, payload }),
       });
 
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        console.warn(`[Sync Dispatch] Warning: Sync event ${eventType} for ${entityId} failed (${res.status}): ${text}`);
+        console.warn(`[Sync Dispatch] Warning: Sync event ${event_type} for ${entity_id} failed (${res.status}): ${text}`);
       } else {
-        console.info(`[Sync Dispatch] Successfully dispatched ${eventType} for ${entityId}`);
+        console.info(`[Sync Dispatch] Successfully dispatched ${event_type} for ${entity_id}`);
       }
     } catch (err) {
-      console.error(`[Sync Dispatch] Error dispatching ${eventType} for ${entityId}:`, err);
+      console.error(`[Sync Dispatch] Error dispatching ${event_type} for ${entity_id}:`, err);
     }
   });
 }

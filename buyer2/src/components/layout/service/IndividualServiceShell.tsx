@@ -22,7 +22,7 @@ import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
 
 type IndividualServiceShellProps = {
-  selectedServiceId: string | null;
+  selected_service_id: string | null;
   servicesData?: ServiceData[];
   providersData?: ServiceProviderData[];
   onBackToListing: () => void;
@@ -115,24 +115,22 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
   // Called when user confirms booking details in modal
   const handleBookingConfirm = (data: BookingFormData) => {
     setShowBookingModal(false);
-    const sellerId = service.seller_id || detail.provider?.seller_id || "";
+    const seller_id = service.seller_id || detail.provider?.seller_id || "";
 
     const params = new URLSearchParams({
+      booking_mode: "true",
       bookingMode: "true",
-      serviceId: service.service_id,
       service_id: service.service_id,
-      providerId: service.provider_id,
       provider_id: service.provider_id,
-      sellerId,
-      seller_id: sellerId,
-      title: service.service_name,
+      seller_id,
       service_name: service.service_name,
+      title: service.service_name,
       thumbnail: service.service_images?.[0] || service.media?.thumbnail || "",
-      price: String(data.planPrice),
       service_price: String(data.planPrice),
+      price: String(data.planPrice),
       currency: service.pricing?.currency || "INR",
-      planId: data.planId,
-      planName: data.planName,
+      plan_id: data.planId,
+      plan_name: data.planName,
       bookingDate: data.bookingDate,
       booking_date: data.bookingDate,
       timeSlot: data.timeSlot,
@@ -267,7 +265,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
           </div>
         </div>
 
-        <ServiceProviderInfo provider={detail.provider} fallbackProviderId={service.provider_id} onViewProvider={onViewProvider} />
+        <ServiceProviderInfo provider={detail.provider} fallback_provider_id={service.provider_id} onViewProvider={onViewProvider} />
 
         <ServicePackages plans={detail.plans} selectedPlanId={selectedPlanId} onSelectPlan={setSelectedPlanId} />
 
@@ -288,8 +286,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
         <EntityReviewsSection
           entityType="service"
           entityId={service.service_id}
-          shopId={service.provider_id}
-          sellerId={detail.provider?.seller_id ?? service.seller_id ?? ""}
+          shop_id={service.provider_id}
+          seller_id={detail.provider?.seller_id ?? service.seller_id ?? ""}
         />
 
         <ResponseAlert message={actionError} variant="error" />
@@ -395,8 +393,8 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
   );
 }
 
-export function IndividualServiceShell({ selectedServiceId, servicesData, providersData, onBackToListing, onSelectService, onViewProvider }: IndividualServiceShellProps) {
-  const selectedService = (servicesData ?? []).find((service) => service.service_id === selectedServiceId || service.id === selectedServiceId) ?? null;
+export function IndividualServiceShell({ selected_service_id, servicesData, providersData, onBackToListing, onSelectService, onViewProvider }: IndividualServiceShellProps) {
+  const selectedService = (servicesData ?? []).find((service) => service.service_id === selected_service_id || service.id === selected_service_id) ?? null;
 
   if (!selectedService) {
     return (

@@ -58,13 +58,13 @@ export default function AddressesPage() {
     }
   };
 
-  const updateAddress = async (addressId: string, input: AddressFormInput) => {
+  const updateAddress = async (address_id: string, input: AddressFormInput) => {
     setError("");
     setSuccess("");
     setIsSaving(true);
 
     try {
-      await buyerApi.updateAddress(addressId, input);
+      await buyerApi.updateAddress(address_id, input);
       setSuccess("Address updated successfully.");
       await loadAddresses(false);
     } catch (requestError) {
@@ -76,13 +76,13 @@ export default function AddressesPage() {
     }
   };
 
-  const deleteAddress = async (addressId: string) => {
+  const deleteAddress = async (address_id: string) => {
     setError("");
     setSuccess("");
     setIsSaving(true);
 
     try {
-      await buyerApi.deleteAddress(addressId);
+      await buyerApi.deleteAddress(address_id);
       setSuccess("Address deleted successfully.");
       await loadAddresses(false);
     } catch (requestError) {
@@ -94,13 +94,13 @@ export default function AddressesPage() {
     }
   };
 
-  const setDefaultAddress = async (addressId: string) => {
+  const setDefaultAddress = async (address_id: string) => {
     setError("");
     setSuccess("");
     setIsSaving(true);
 
     try {
-      await buyerApi.setDefaultAddress(addressId);
+      await buyerApi.setDefaultAddress(address_id);
       setSuccess("Default address updated.");
       await loadAddresses(false);
     } catch (requestError) {

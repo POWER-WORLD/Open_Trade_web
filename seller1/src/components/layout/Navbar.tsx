@@ -71,11 +71,11 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick }) => {
                 className="flex items-center gap-2 focus:outline-none"
               >
                 <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-700 font-bold border border-indigo-200">
-                  {currentUser?.fullName?.[0] || 'U'}
+                  {(currentUser?.seller_full_name || currentUser?.full_name)?.[0] || 'U'}
                 </div>
                 <div className="hidden md:block text-left">
                   <p className="text-sm font-medium text-gray-700 max-w-[100px] truncate">
-                    {currentUser?.fullName || 'User'}
+                    {currentUser?.seller_full_name || currentUser?.full_name || 'User'}
                   </p>
                 </div>
               </button>
@@ -83,8 +83,8 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick }) => {
               {isProfileOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
                   <div className="px-4 py-3 border-b border-gray-100">
-                    <p className="text-sm font-medium text-gray-900">{currentUser?.fullName}</p>
-                    <p className="text-xs text-gray-500 truncate">{currentUser?.email}</p>
+                    <p className="text-sm font-medium text-gray-900">{currentUser?.seller_full_name || currentUser?.full_name}</p>
+                    <p className="text-xs text-gray-500 truncate">{currentUser?.seller_email || currentUser?.email}</p>
                   </div>
 
                   <Link to="/seller/account-review" className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">

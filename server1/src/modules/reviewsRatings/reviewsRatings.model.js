@@ -7,12 +7,12 @@ const reviewResponseSchema = new mongoose.Schema(
       default: '',
       trim: true
     },
-    respondedBy: {
+    responded_by: {
       type: String,
       default: '',
       trim: true
     },
-    respondedAt: {
+    responded_at: {
       type: Date,
       default: null
     }
@@ -27,37 +27,49 @@ const reviewsRatingsSchema = new mongoose.Schema(
     review_id: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      index: true
     },
-    shopId: {
+    shop_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    targetType: {
+    target_type: {
       type: String,
       required: true,
       enum: ['shop', 'product', 'service', 'provider'],
       index: true
     },
-    targetId: {
+    target_id: {
       type: String,
       required: true,
       trim: true,
       index: true
     },
-    targetName: {
+    target_name: {
       type: String,
       default: '',
       trim: true
     },
-    reviewerId: {
+    buyer_id: {
+      type: String,
+      default: '',
+      trim: true,
+      index: true
+    },
+    buyer_name: {
+      type: String,
+      default: 'Anonymous',
+      trim: true
+    },
+    reviewer_id: {
       type: String,
       default: '',
       trim: true
     },
-    reviewerName: {
+    reviewer_name: {
       type: String,
       default: 'Anonymous',
       trim: true
@@ -85,11 +97,16 @@ const reviewsRatingsSchema = new mongoose.Schema(
       default: 'published',
       index: true
     },
-    verifiedPurchase: {
+    verified_purchase: {
       type: Boolean,
       default: false
     },
-    helpfulCount: {
+    helpful_count: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    unhelpful_count: {
       type: Number,
       default: 0,
       min: 0
@@ -98,38 +115,27 @@ const reviewsRatingsSchema = new mongoose.Schema(
       type: reviewResponseSchema,
       default: () => ({})
     },
-    buyerId: {
-      type: String,
-      default: '',
-      trim: true,
-      index: true
-    },
-    orderId: {
+    order_id: {
       type: String,
       default: '',
       trim: true
     },
-    bookingId: {
+    booking_id: {
       type: String,
       default: '',
       trim: true
     },
-    mediaUrls: {
+    media_urls: {
       type: [String],
       default: []
     },
-    isEdited: {
+    is_edited: {
       type: Boolean,
       default: false
     },
-    unhelpfulCount: {
-      type: Number,
-      default: 0,
-      min: 0
-    },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
-      default: {}
+      default: () => ({})
     }
   },
   {
@@ -139,12 +145,12 @@ const reviewsRatingsSchema = new mongoose.Schema(
   }
 );
 
-reviewsRatingsSchema.index({ shopId: 1, targetType: 1, targetId: 1, createdAt: -1 });
-reviewsRatingsSchema.index({ shopId: 1, targetType: 1, status: 1, createdAt: -1 });
-reviewsRatingsSchema.index({ shopId: 1, targetType: 1, rating: 1 });
+reviewsRatingsSchema.index({ shop_id: 1, target_type: 1, target_id: 1, createdAt: -1 });
+reviewsRatingsSchema.index({ shop_id: 1, target_type: 1, status: 1, createdAt: -1 });
+reviewsRatingsSchema.index({ shop_id: 1, target_type: 1, rating: 1 });
 reviewsRatingsSchema.index({ review_id: 1 }, { unique: true, sparse: true });
-reviewsRatingsSchema.index({ buyerId: 1, targetType: 1, targetId: 1 });
-reviewsRatingsSchema.index({ targetType: 1, targetId: 1, status: 1, createdAt: -1 });
+reviewsRatingsSchema.index({ buyer_id: 1, target_type: 1, target_id: 1 });
+reviewsRatingsSchema.index({ target_type: 1, target_id: 1, status: 1, createdAt: -1 });
 
 export const ReviewsRatings =
   mongoose.models.ReviewsRatings ||

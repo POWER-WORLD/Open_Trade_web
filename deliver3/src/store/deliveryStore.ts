@@ -41,10 +41,10 @@ interface DeliveryState {
   setLimit: (limit: number) => void;
   fetchDashboard: (token: string) => Promise<void>;
   fetchOrders: (token: string) => Promise<void>;
-  fetchOrder: (token: string, orderId: string) => Promise<void>;
-  updateStatus: (token: string, orderId: string, payload: { status: string; otp?: string; notes?: string; codCollectedAmount?: number }) => Promise<void>;
-  uploadProof: (token: string, orderId: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) => Promise<void>;
-  updateLocation: (token: string, payload: { orderId: string; latitude: number; longitude: number; accuracy?: number }) => Promise<void>;
+  fetchOrder: (token: string, order_id: string) => Promise<void>;
+  updateStatus: (token: string, order_id: string, payload: { status: string; otp?: string; notes?: string; codCollectedAmount?: number }) => Promise<void>;
+  uploadProof: (token: string, order_id: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) => Promise<void>;
+  updateLocation: (token: string, payload: { order_id?: string; latitude: number; longitude: number; accuracy?: number }) => Promise<void>;
   fetchNotifications: (token: string) => Promise<void>;
   fetchEarnings: (token: string) => Promise<void>;
   fetchPerformance: (token: string) => Promise<void>;
@@ -111,23 +111,23 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
       set({ status: "error", error: error instanceof Error ? error.message : "Unable to load orders" });
     }
   },
-  fetchOrder: async (token, orderId) => {
+  fetchOrder: async (token, order_id) => {
     set({ status: "loading" });
     try {
-      const response = await fetchDeliveryOrder(token, orderId);
+      const response = await fetchDeliveryOrder(token, order_id);
       set({ activeOrder: response.data.order, status: "ready", error: null });
     } catch (error) {
       set({ status: "error", error: error instanceof Error ? error.message : "Unable to load order" });
     }
   },
-  updateStatus: async (token, orderId, payload) => {
+  updateStatus: async (token, order_id, payload) => {
     set({ status: "loading" });
     try {
-      const response = await updateDeliveryStatus(token, orderId, payload);
+      const response = await updateDeliveryStatus(token, order_id, payload);
       set((state) => ({
         activeOrder: response.data.order,
         orders: state.orders.map((order) =>
-          order.orderId === response.data.order.orderId ? response.data.order : order
+          order.order_id === response.data.order.order_id ? response.data.order : order
         ),
         status: "ready"
       }));
@@ -135,14 +135,14 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => ({
       set({ status: "error", error: error instanceof Error ? error.message : "Unable to update status" });
     }
   },
-  uploadProof: async (token, orderId, payload) => {
+  uploadProof: async (token, order_id, payload) => {
     set({ status: "loading" });
     try {
-      const response = await uploadDeliveryProof(token, orderId, payload);
+      const response = await uploadDeliveryProof(token, order_id, payload);
       set((state) => ({
         activeOrder: response.data.order,
         orders: state.orders.map((order) =>
-          order.orderId === response.data.order.orderId ? response.data.order : order
+          order.order_id === response.data.order.order_id ? response.data.order : order
         ),
         status: "ready"
       }));

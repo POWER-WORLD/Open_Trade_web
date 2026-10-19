@@ -22,37 +22,24 @@ export interface StoreAddress {
 
 export interface ShopSettings {
   shop_id?: string;
-  shopId?: string;
   seller_id?: string;
-  sellerId?: string;
   shop_name?: string;
-  spaceName?: string;
   shop_type?: string;
-  spaceType?: string;
-  categories?: string[];
-  subcategories?: string[];
+  seller_space_categories?: string[];
+  seller_space_subcategories?: string[];
   shop_logo_url?: string;
-  shopLogo?: string;
   shop_banner_url?: string;
-  coverBannerImage?: string;
-  shopImages?: string[];
+  shop_images?: string[];
   shop_description?: string;
-  shopDescription?: string;
   established_year?: number;
-  establishedYear?: number;
   business_email?: string;
-  businessEmail?: string;
   business_phone?: string;
-  businessPhone?: string;
   customer_support_number?: string;
-  customerSupportNumber?: string;
   shop_status?: string;
-  status?: string;
   location_type?: string;
-  locationType?: string;
-  storeAddress?: StoreAddress;
-  operatingHours?: OperatingHours;
-  holidayMode?: boolean;
+  store_address?: StoreAddress;
+  operating_hours?: OperatingHours;
+  holiday_mode?: boolean;
 }
 
 export const getShopSettings = async ({ token }: { token: string }): Promise<{ shop: ShopSettings }> => {
@@ -67,7 +54,7 @@ export const updateShopSettings = async ({
   payload
 }: {
   token: string;
-  payload: Partial<Omit<ShopSettings, 'shopId' | 'sellerId'>>;
+  payload: Partial<Omit<ShopSettings, 'shop_id' | 'seller_id'>>;
 }): Promise<{ message: string; shop: ShopSettings }> => {
   const result = await apiRequest('/api/shop/me', {
     method: 'PUT',

@@ -79,9 +79,9 @@ export default function ShopSelectionStep({
         return true;
       }
       const q = searchQuery.toLowerCase();
-      const matchName = shop.shopName.toLowerCase().includes(q);
-      const matchId = shop.shopId.toLowerCase().includes(q);
-      const matchSeller = shop.sellerId.toLowerCase().includes(q);
+      const matchName = shop.shop_name.toLowerCase().includes(q);
+      const matchId = shop.shop_id.toLowerCase().includes(q);
+      const matchSeller = shop.seller_id.toLowerCase().includes(q);
       const matchCity = (shop.city || "").toLowerCase().includes(q);
       const matchType = (shop.sellerTypeLabel || "").toLowerCase().includes(q);
       return matchName || matchId || matchSeller || matchCity || matchType;
@@ -89,19 +89,19 @@ export default function ShopSelectionStep({
   }, [shops, searchQuery, typeFilter]);
 
   const selectedShop = useMemo(() => {
-    return shops.find((s) => s.shopId === selectedShopId) || null;
+    return shops.find((s) => s.shop_id === selectedShopId) || null;
   }, [shops, selectedShopId]);
 
   function handleManualApply() {
     if (!customShopId.trim()) return;
-    const existing = shops.find((s) => s.shopId.toLowerCase() === customShopId.trim().toLowerCase());
+    const existing = shops.find((s) => s.shop_id.toLowerCase() === customShopId.trim().toLowerCase());
     if (existing) {
       onSelectShop(existing);
     } else {
       onSelectShop({
-        shopId: customShopId.trim(),
-        sellerId: "",
-        shopName: `Shop (${customShopId.trim()})`,
+        shop_id: customShopId.trim(),
+        seller_id: "",
+        shop_name: `Shop (${customShopId.trim()})`,
         shopType: role === "delivery-agent" ? "goods" : "services",
         sellerTypeLabel: role === "delivery-agent" ? "Goods Seller" : "Services Seller",
         shopStatus: "active"
@@ -144,7 +144,7 @@ export default function ShopSelectionStep({
                 Target Merchant Selected
               </div>
               <h3 className="text-2xl font-black tracking-tight text-white">
-                {selectedShop?.shopName || selectedShopName || selectedShopId}
+                {selectedShop?.shop_name || selectedShopName || selectedShopId}
               </h3>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
                 <span className="font-mono bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-700">
@@ -276,14 +276,14 @@ export default function ShopSelectionStep({
       ) : filteredShops.length > 0 ? (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredShops.map((shop) => {
-            const isSelected = selectedShopId === shop.shopId;
+            const isSelected = selectedShopId === shop.shop_id;
             const isGoods = shop.shopType === "goods";
             const isServices = shop.shopType === "services";
             const isHybrid = shop.shopType === "hybrid_seller";
 
             return (
               <div
-                key={shop.shopId}
+                key={shop.shop_id}
                 onClick={() => onSelectShop(shop)}
                 className={cn(
                   "group relative flex cursor-pointer flex-col justify-between rounded-3xl border p-5 transition-all duration-200 hover:-translate-y-0.5",
@@ -334,7 +334,7 @@ export default function ShopSelectionStep({
                         isSelected ? "text-white" : "text-slate-900"
                       )}
                     >
-                      {shop.shopName}
+                      {shop.shop_name}
                     </h5>
                     <p
                       className={cn(
@@ -342,7 +342,7 @@ export default function ShopSelectionStep({
                         isSelected ? "text-slate-300" : "text-slate-500"
                       )}
                     >
-                      ID: {shop.shopId}
+                      ID: {shop.shop_id}
                     </p>
                   </div>
 

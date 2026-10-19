@@ -40,7 +40,8 @@ export interface IMarketplaceShop {
   reviewsCount: number;
   followersCount: number;
   wishlistCount: number;
-  categories: string[];
+  seller_space_categories: string[];
+  seller_space_subcategories?: string[];
   tags: Array<{ name: string; color: string }>;
   seller: {
     avatar: string;
@@ -88,7 +89,6 @@ export interface IMarketplaceShop {
   };
   badges: string[];
   sellerUserId: string;
-  sellerId: string;
   createdAt?: Date | string;
   updatedAt?: Date | string;
 }
@@ -125,7 +125,8 @@ export interface IMarketplaceProvider {
   reviewsCount: number;
   followersCount: number;
   bookingCount: number;
-  categories: string[];
+  seller_space_categories: string[];
+  seller_space_subcategories?: string[];
   tags: Array<{ name: string; color: string }>;
   provider: {
     avatar: string;
@@ -158,7 +159,6 @@ export interface IMarketplaceProvider {
     warrantyPolicy: string;
   };
   sellerUserId: string;
-  sellerId: string;
   createdAt?: Date | string;
   updatedAt?: Date | string;
 }
@@ -183,9 +183,7 @@ export interface IMarketplaceProduct {
 
   // Projection / UI helper properties
   id: string; // product_id
-  sellerId: string;
   sellerUserId: string;
-  shopId: string;
   name: string;
   slug: string;
   brand: string;
@@ -243,8 +241,6 @@ export interface IMarketplaceService {
 
   // Projection / UI helper properties
   id: string; // service_id
-  providerId: string; // provider_id
-  sellerId: string;
   sellerUserId: string;
   name: string;
   slug: string;

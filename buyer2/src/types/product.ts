@@ -46,10 +46,8 @@ export type ProductData = {
 
   // Legacy / projection fields (optional for compatibility)
   id?: string;
-  shopId?: string;
   shop_name?: string;
   shopName?: string;
-  sellerId?: string;
   sellerUserId?: string;
   name?: string;
   slug?: string;

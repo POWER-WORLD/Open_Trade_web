@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Bell,
-  Check,
   HelpCircle,
   Loader2,
   MessageCircleReply,
@@ -45,24 +44,26 @@ const formatDateTime = (value: string | number | Date) => {
 };
 
 interface Reply {
-  senderId: string;
-  senderRole: string;
-  message: string;
-  createdAt: string;
+  message_sender_id: string;
+  sender_role: string;
+  message_content: string;
+  message_created_at: string;
 }
 
 interface Inquiry {
-  id: string;
+  inquiry_id: string;
   subject: string;
-  customerId: string;
-  isReadBySeller: boolean;
+  buyer_id: string;
+  seller_id: string;
+  shop_id?: string;
+  is_read_by_seller: boolean;
   status: string;
   priority: string;
-  targetType?: string;
-  targetId?: string;
-  updatedAt: string;
-  createdAt: string;
-  message: string;
+  target_type?: string;
+  target_id?: string;
+  updated_at: string;
+  created_at: string;
+  message_content: string;
   replies?: Reply[];
 }
 
@@ -81,7 +82,7 @@ const InquiriesPage: React.FC = () => {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const activeInquiry = useMemo(
-    () => inquiries.find((inquiry) => inquiry.id === activeInquiryId) || null,
+    () => inquiries.find((inquiry) => inquiry.inquiry_id === activeInquiryId) || null,
     [inquiries, activeInquiryId]
   );
 
@@ -109,13 +110,13 @@ const InquiriesPage: React.FC = () => {
       }
 
       const searchParams = new URLSearchParams(location.search);
-      const targetId = String(searchParams.get('id') || searchParams.get('inquiryId') || '').trim();
-      if (targetId && nextInquiries.some((inq: Inquiry) => inq.id === targetId)) {
+      const targetId = String(searchParams.get('inquiry_id') || searchParams.get('id') || '').trim();
+      if (targetId && nextInquiries.some((inq: Inquiry) => inq.inquiry_id === targetId)) {
         setActiveInquiryId(targetId);
       } else {
         setActiveInquiryId((previousId) => {
-          const stillExists = nextInquiries.some((inquiry: Inquiry) => inquiry.id === previousId);
-          return stillExists ? previousId : nextInquiries[0].id;
+          const stillExists = nextInquiries.some((inquiry: Inquiry) => inquiry.inquiry_id === previousId);
+          return stillExists ? previousId : nextInquiries[0].inquiry_id;
         });
       }
     } catch (error: any) {
@@ -130,16 +131,16 @@ const InquiriesPage: React.FC = () => {
   }, [loadInquiries]);
 
   useEffect(() => {
-    if (!token || !activeInquiry || activeInquiry.isReadBySeller) {
+    if (!token || !activeInquiry || activeInquiry.is_read_by_seller) {
       return;
     }
 
-    markInquiryAsRead({ token, inquiryId: activeInquiry.id })
+    markInquiryAsRead({ token, inquiry_id: activeInquiry.inquiry_id })
       .then(() => {
         setInquiries((previous) =>
           previous.map((inquiry) =>
-            inquiry.id === activeInquiry.id
-              ? { ...inquiry, isReadBySeller: true }
+            inquiry.inquiry_id === activeInquiry.inquiry_id
+              ? { ...inquiry, is_read_by_seller: true }
               : inquiry
           )
         );
@@ -158,7 +159,7 @@ const InquiriesPage: React.FC = () => {
     try {
       const response = await updateInquiryStatus({
         token,
-        inquiryId: activeInquiry.id,
+        inquiry_id: activeInquiry.inquiry_id,
         status: nextStatus
       });
 
@@ -166,7 +167,7 @@ const InquiriesPage: React.FC = () => {
       if (!updatedInquiry) return;
 
       setInquiries((previous) =>
-        previous.map((inquiry) => (inquiry.id === updatedInquiry.id ? updatedInquiry : inquiry))
+        previous.map((inquiry) => (inquiry.inquiry_id === updatedInquiry.inquiry_id ? updatedInquiry : inquiry))
       );
       toast.success(`Inquiry status set to ${nextStatus.replace('_', ' ')}`);
     } catch (error) {
@@ -186,8 +187,8 @@ const InquiriesPage: React.FC = () => {
     try {
       const response = await replyToInquiry({
         token,
-        inquiryId: activeInquiry.id,
-        payload: { message }
+        inquiry_id: activeInquiry.inquiry_id,
+        payload: { message_content: message }
       });
 
       const updatedInquiry = response?.inquiry;
@@ -196,10 +197,10 @@ const InquiriesPage: React.FC = () => {
       }
 
       setInquiries((previous) => {
-        const withoutCurrent = previous.filter((inquiry) => inquiry.id !== updatedInquiry.id);
+        const withoutCurrent = previous.filter((inquiry) => inquiry.inquiry_id !== updatedInquiry.inquiry_id);
         return [updatedInquiry, ...withoutCurrent];
       });
-      setActiveInquiryId(updatedInquiry.id);
+      setActiveInquiryId(updatedInquiry.inquiry_id);
       setReplyMessage('');
       toast.success('Reply sent successfully');
     } catch (error) {
@@ -212,7 +213,7 @@ const InquiriesPage: React.FC = () => {
   const handleChatLiveWithCustomer = () => {
     if (!activeInquiry) return;
     navigate(
-      `/seller/messages?receiverId=${activeInquiry.customerId}&inquiryId=${activeInquiry.id}&subject=${encodeURIComponent(activeInquiry.subject)}`
+      `/seller/messages?receiver_id=${activeInquiry.buyer_id}&inquiry_id=${activeInquiry.inquiry_id}&subject=${encodeURIComponent(activeInquiry.subject)}`
     );
   };
 
@@ -308,13 +309,13 @@ const InquiriesPage: React.FC = () => {
               </div>
             ) : (
               inquiries.map((inquiry) => {
-                const isActive = inquiry.id === activeInquiryId;
+                const isActive = inquiry.inquiry_id === activeInquiryId;
 
                 return (
                   <button
-                    key={inquiry.id}
+                    key={inquiry.inquiry_id}
                     type="button"
-                    onClick={() => setActiveInquiryId(inquiry.id)}
+                    onClick={() => setActiveInquiryId(inquiry.inquiry_id)}
                     className={`w-full text-left p-3.5 rounded-2xl border transition ${
                       isActive
                         ? 'border-blue-300 bg-blue-50/70 shadow-xs'
@@ -323,18 +324,18 @@ const InquiriesPage: React.FC = () => {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold text-slate-900 truncate">{inquiry.subject}</p>
-                      {!inquiry.isReadBySeller && (
+                      {!inquiry.is_read_by_seller && (
                         <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600 ring-2 ring-blue-100" />
                       )}
                     </div>
 
-                    <p className="text-[11px] text-slate-500 mt-1 truncate">Customer: {inquiry.customerId}</p>
+                    <p className="text-[11px] text-slate-500 mt-1 truncate">Customer: {inquiry.buyer_id}</p>
 
                     <div className="flex items-center justify-between mt-2 text-[10px]">
                       <span className={`px-2 py-0.5 rounded-md font-bold uppercase ${getStatusColor(inquiry.status)}`}>
                         {inquiry.status.replace('_', ' ')}
                       </span>
-                      <span className="text-slate-400">{formatDateTime(inquiry.updatedAt)}</span>
+                      <span className="text-slate-400">{formatDateTime(inquiry.updated_at || inquiry.created_at)}</span>
                     </div>
                   </button>
                 );
@@ -362,14 +363,14 @@ const InquiriesPage: React.FC = () => {
                           Priority: {activeInquiry.priority}
                         </span>
                         <span className="text-[11px] text-slate-400">
-                          Ticket #{activeInquiry.id.slice(-8)}
+                          Ticket #{activeInquiry.inquiry_id.slice(-8)}
                         </span>
                       </div>
                       <h2 className="text-base font-bold text-slate-900 mt-1 leading-snug">{activeInquiry.subject}</h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Customer: <span className="font-medium text-slate-700">{activeInquiry.customerId}</span>
-                        {activeInquiry.targetType && activeInquiry.targetType !== 'generic' && (
-                          <span> • Target: {activeInquiry.targetType} {activeInquiry.targetId ? `(${activeInquiry.targetId})` : ''}</span>
+                        Customer: <span className="font-medium text-slate-700">{activeInquiry.buyer_id}</span>
+                        {activeInquiry.target_type && activeInquiry.target_type !== 'generic' && (
+                          <span> • Target: {activeInquiry.target_type} {activeInquiry.target_id ? `(${activeInquiry.target_id})` : ''}</span>
                         )}
                       </p>
                     </div>
@@ -404,16 +405,16 @@ const InquiriesPage: React.FC = () => {
                 <div className="flex-1 overflow-y-auto p-5 bg-slate-50/50 space-y-3">
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                     <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Initial Customer Question</p>
-                    <p className="text-xs sm:text-sm text-slate-800 mt-1.5 whitespace-pre-wrap leading-relaxed">{activeInquiry.message}</p>
-                    <p className="text-[11px] text-slate-400 mt-2">{formatDateTime(activeInquiry.createdAt)}</p>
+                    <p className="text-xs sm:text-sm text-slate-800 mt-1.5 whitespace-pre-wrap leading-relaxed">{activeInquiry.message_content}</p>
+                    <p className="text-[11px] text-slate-400 mt-2">{formatDateTime(activeInquiry.created_at)}</p>
                   </div>
 
                   {(activeInquiry.replies || []).map((reply, index) => {
-                    const isSellerReply = reply.senderRole === 'seller';
+                    const isSellerReply = reply.sender_role === 'seller';
 
                     return (
                       <div
-                        key={`${reply.createdAt}-${index}`}
+                        key={`${reply.message_created_at}-${index}`}
                         className={`rounded-2xl border p-4 shadow-xs ${
                           isSellerReply
                             ? 'border-blue-200 bg-blue-50/70 ml-6'
@@ -424,9 +425,9 @@ const InquiriesPage: React.FC = () => {
                           <span className={`text-[10px] uppercase font-bold ${isSellerReply ? 'text-blue-700' : 'text-slate-600'}`}>
                             {isSellerReply ? 'Your Response (Seller)' : 'Customer Reply'}
                           </span>
-                          <span className="text-[10px] text-slate-400">{formatDateTime(reply.createdAt)}</span>
+                          <span className="text-[10px] text-slate-400">{formatDateTime(reply.message_created_at)}</span>
                         </div>
-                        <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">{reply.message}</p>
+                        <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">{reply.message_content}</p>
                       </div>
                     );
                   })}

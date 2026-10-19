@@ -12,7 +12,7 @@ const deliveryActivityLogSchema = new Schema(
       trim: true,
       maxlength: 120
     },
-    agent_id: {
+    delivery_id: {
       type: String,
       required: true,
       index: true,
@@ -59,7 +59,7 @@ const deliveryActivityLogSchema = new Schema(
   }
 );
 
-deliveryActivityLogSchema.index({ agent_id: 1, createdAt: -1 });
+deliveryActivityLogSchema.index({ delivery_id: 1, createdAt: -1 });
 
 // ── executor_activity_logs ──
 

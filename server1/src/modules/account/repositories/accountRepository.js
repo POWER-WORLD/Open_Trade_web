@@ -146,18 +146,18 @@ const mapPaymentMethodRowToPayload = (row) => {
 };
 
 export class AccountRepository {
-  async resolveSellerIdByUserId(userId, fallbackSellerId = userId) {
+  async resolveSellerIdByUserId(user_id, fallback_seller_id = user_id) {
     const { rows } = await pgPool.query(
       `SELECT user_id, seller_id
        FROM seller_users
        WHERE user_id = $1
        LIMIT 1`,
-      [userId]
+      [user_id]
     );
 
     const row = rows[0];
     if (!row) {
-      return fallbackSellerId || userId;
+      return fallback_seller_id || user_id;
     }
 
     const existingSellerId = typeof row.seller_id === 'string' ? row.seller_id.trim() : '';
@@ -171,16 +171,16 @@ export class AccountRepository {
        SET seller_id = $2, updated_at = NOW()
        WHERE user_id = $1
          AND (seller_id IS NULL OR BTRIM(seller_id) = '')`,
-      [userId, row.user_id]
+      [user_id, row.user_id]
     );
 
     return row.user_id;
   }
 
-  async findUserByOwner(userId, sellerId = userId) {
+  async findUserByOwner(user_id, seller_id = user_id) {
     const { rows } = await pgPool.query(
       `SELECT * FROM seller_users WHERE user_id = $1 AND COALESCE(seller_id, user_id) = $2 LIMIT 1`,
-      [userId, sellerId]
+      [user_id, seller_id]
     );
 
     return rows[0] || null;
@@ -268,10 +268,10 @@ export class AccountRepository {
     return updatedUser;
   }
 
-  async getSellerUserPaymentDetails(sellerId) {
+  async getSellerUserPaymentDetails(seller_id) {
     const { rows } = await pgPool.query(
       `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
-      [sellerId]
+      [seller_id]
     );
 
     if (!rows[0]) {
@@ -281,7 +281,7 @@ export class AccountRepository {
     return mapPaymentMethodRowToPayload(rows[0]);
   }
 
-  async updateSellerUserPaymentDetails(sellerId, paymentDetails) {
+  async updateSellerUserPaymentDetails(seller_id, paymentDetails) {
     const [bank1 = {}, bank2 = {}] = Array.isArray(paymentDetails?.bankAccounts)
       ? paymentDetails.bankAccounts.slice(0, 2)
       : [];
@@ -343,7 +343,7 @@ export class AccountRepository {
          updated_at = NOW()
        RETURNING *`,
       [
-        sellerId,
+        seller_id,
         bank1.accountHolderName || null,
         bank1.bankName || null,
         bank1.accountNumber || null,
@@ -367,20 +367,20 @@ export class AccountRepository {
     return mapPaymentMethodRowToPayload(rows[0] || null);
   }
 
-  async clearSellerUserPaymentDetails(sellerId) {
+  async clearSellerUserPaymentDetails(seller_id) {
     const { rowCount } = await pgPool.query(
       `DELETE FROM seller_payment_methods
        WHERE seller_id = $1`,
-      [sellerId]
+      [seller_id]
     );
 
     return rowCount > 0;
   }
 
-  async findShopByUserId(userId, sellerId = userId) {
-    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, sellerId || userId);
+  async findShopByUserId(userId, seller_id = userId) {
+    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, seller_id || userId);
     const shopFromMongo = await SellerShop.findOne({
-      $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }]
+      $or: [{ seller_id: resolvedSellerId }, { user_id: userId }]
     }).lean();
     if (shopFromMongo) {
       return shopFromMongo;
@@ -389,37 +389,35 @@ export class AccountRepository {
     return null;
   }
 
-  async updateSellerShop(userId, sellerId, payload) {
-    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, sellerId || userId);
-    const existingShop = await this.findShopByUserId(userId, resolvedSellerId);
+  async updateSellerShop(user_id, seller_id, payload) {
+    const resolvedSellerId = await this.resolveSellerIdByUserId(user_id, seller_id || user_id);
+    const existingShop = await this.findShopByUserId(user_id, resolvedSellerId);
     if (!existingShop) {
       return null;
     }
 
-    const shop_name = payload.shop_name ?? payload.spaceName ?? payload.shopName;
-    const shop_logo_url = payload.shop_logo_url ?? payload.shopLogoUrl;
-    const shop_banner_url = payload.shop_banner_url ?? payload.shopBannerUrl ?? payload.coverBannerImageUrl;
-    const seller_profile_image = payload.seller_profile_image ?? payload.sellerProfileImage ?? payload.ownerPhotoUrl;
-    const shop_images = payload.shop_images ?? payload.shopImages;
-    const shop_description = payload.shop_description ?? payload.spaceDescription ?? payload.shopDescription;
-    const established_year = payload.established_year ?? payload.establishedYear;
-    const business_email = payload.business_email ?? payload.businessEmail ?? payload.shop_email;
-    const business_phone = payload.business_phone ?? payload.businessPhone ?? payload.shop_phone_number;
-    const customer_support_number = payload.customer_support_number ?? payload.customerSupportNumber;
-    const location_type = payload.location_type ?? payload.locationType;
-    const shop_type = payload.shop_type ?? payload.space_type ?? payload.spaceType;
-    const shop_status = payload.shop_status ?? payload.status;
-    const categories = payload.categories;
-    const subcategories = payload.subcategories;
-    const store_address = payload.store_address ?? payload.storeAddress;
-    const operating_hours = payload.operating_hours ?? payload.operatingHours;
+    const shop_name = payload.shop_name;
+    const shop_logo_url = payload.shop_logo_url;
+    const shop_banner_url = payload.shop_banner_url;
+    const seller_profile_image = payload.seller_profile_image;
+    const shop_images = payload.shop_images;
+    const shop_description = payload.shop_description;
+    const established_year = payload.established_year;
+    const business_email = payload.business_email;
+    const business_phone = payload.business_phone;
+    const customer_support_number = payload.customer_support_number;
+    const location_type = payload.location_type;
+    const shop_type = payload.shop_type;
+    const shop_status = payload.shop_status;
+    const seller_space_categories = payload.seller_space_categories;
+    const seller_space_subcategories = payload.seller_space_subcategories;
+    const store_address = payload.store_address;
+    const operating_hours = payload.operating_hours;
 
     const setPayload = {};
 
     if (shop_name !== undefined) {
       setPayload.shop_name = shop_name;
-      setPayload.spaceName = shop_name;
-      setPayload.space_name = shop_name;
     }
 
     if (shop_type !== undefined) {
@@ -430,13 +428,10 @@ export class AccountRepository {
           ? 'hybrid_seller'
           : 'goods';
       setPayload.shop_type = resolvedType;
-      setPayload.space_type = resolvedType;
-      setPayload.spaceType = resolvedType;
     }
 
     if (shop_status !== undefined) {
       setPayload.shop_status = shop_status;
-      setPayload.status = shop_status;
     }
 
     if (shop_logo_url !== undefined) {
@@ -445,12 +440,10 @@ export class AccountRepository {
 
     if (shop_banner_url !== undefined) {
       setPayload.shop_banner_url = shop_banner_url;
-      setPayload.coverBannerImageUrl = shop_banner_url;
     }
 
     if (seller_profile_image !== undefined) {
       setPayload.seller_profile_image = seller_profile_image;
-      setPayload.ownerPhotoUrl = seller_profile_image;
     }
 
     if (shop_images !== undefined) {
@@ -459,60 +452,47 @@ export class AccountRepository {
 
     if (shop_description !== undefined) {
       setPayload.shop_description = shop_description;
-      setPayload.spaceDescription = shop_description;
     }
 
     if (established_year !== undefined) {
-      const parsedYear = toIntegerOrNull(established_year);
-      setPayload.established_year = parsedYear;
-      setPayload.establishedYear = parsedYear;
+      setPayload.established_year = toIntegerOrNull(established_year);
     }
 
     if (business_email !== undefined) {
       setPayload.business_email = business_email;
-      setPayload.businessEmail = business_email;
-      setPayload.shop_email = business_email;
     }
 
     if (business_phone !== undefined) {
       setPayload.business_phone = business_phone;
-      setPayload.businessPhone = business_phone;
-      setPayload.shop_phone_number = business_phone;
     }
 
     if (customer_support_number !== undefined) {
       setPayload.customer_support_number = customer_support_number;
-      setPayload.customerSupportNumber = customer_support_number;
     }
 
     if (location_type !== undefined) {
       setPayload.location_type = location_type;
-      setPayload.locationType = location_type;
     }
 
     if (store_address !== undefined) {
-      const normAddr = normalizeObject(store_address);
-      setPayload.store_address = normAddr;
-      setPayload.storeAddress = normAddr;
+      setPayload.store_address = normalizeObject(store_address);
     }
 
     if (operating_hours !== undefined) {
-      const normHours = normalizeObject(operating_hours);
-      setPayload.operating_hours = normHours;
-      setPayload.operatingHours = normHours;
+      setPayload.operating_hours = normalizeObject(operating_hours);
     }
 
-    if (categories !== undefined || subcategories !== undefined) {
+    if (seller_space_categories !== undefined || seller_space_subcategories !== undefined) {
       const normalizedTaxonomy = normalizeShopTaxonomyFields({
-        categories,
-        subcategories
+        seller_space_categories,
+        seller_space_subcategories
       });
 
-      if (categories !== undefined) {
-        setPayload.categories = normalizedTaxonomy.categories;
+      if (seller_space_categories !== undefined) {
+        setPayload.seller_space_categories = normalizedTaxonomy.seller_space_categories;
       }
-      if (subcategories !== undefined) {
-        setPayload.subcategories = normalizedTaxonomy.subcategories;
+      if (seller_space_subcategories !== undefined) {
+        setPayload.seller_space_subcategories = normalizedTaxonomy.seller_space_subcategories;
       }
     }
 
@@ -523,7 +503,7 @@ export class AccountRepository {
     setPayload.updatedAt = new Date();
 
     const updatedShop = await SellerShop.findOneAndUpdate(
-      { $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }] },
+      { seller_id: resolvedSellerId },
       { $set: setPayload },
       { returnDocument: 'after' }
     );
@@ -543,15 +523,15 @@ export class AccountRepository {
     return updatedShop?.toObject ? updatedShop.toObject() : updatedShop;
   }
 
-  async updateSellerShopStatus(userId, sellerId, status) {
-    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, sellerId || userId);
+  async updateSellerShopStatus(userId, seller_id, status) {
+    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, seller_id || userId);
     const existingShop = await this.findShopByUserId(userId, resolvedSellerId);
     if (!existingShop) {
       return null;
     }
 
     const updatedShop = await SellerShop.findOneAndUpdate(
-      { $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }] },
+      { seller_id: resolvedSellerId },
       {
         $set: {
           shop_status: status,
@@ -564,35 +544,35 @@ export class AccountRepository {
     return updatedShop?.toObject ? updatedShop.toObject() : updatedShop;
   }
 
-  async findBusinessDetailsBySellerId(sellerId) {
+  async findBusinessDetailsBySellerId(seller_id) {
     const { rows } = await pgPool.query(
       `SELECT * FROM seller_business_details
        WHERE seller_id = $1
        LIMIT 1`,
-      [sellerId]
+      [seller_id]
     );
 
     return rows[0] || null;
   }
 
-  async upsertBusinessDetails(sellerId, businessDetail) {
+  async upsertBusinessDetails(seller_id, businessDetail) {
     const { rows } = await pgPool.query(
       `INSERT INTO seller_business_details (seller_id, business_detail)
        VALUES ($1, $2::jsonb)
        ON CONFLICT (seller_id)
        DO UPDATE SET business_detail = COALESCE(seller_business_details.business_detail, '{}'::jsonb) || EXCLUDED.business_detail, updated_at = NOW()
        RETURNING *`,
-      [sellerId, JSON.stringify(businessDetail || {})]
+      [seller_id, JSON.stringify(businessDetail || {})]
     );
 
     return rows[0] || null;
   }
 
-  async deleteBusinessDetailsBySellerId(sellerId) {
+  async deleteBusinessDetailsBySellerId(seller_id) {
     const { rowCount } = await pgPool.query(
       `DELETE FROM seller_business_details
        WHERE seller_id = $1`,
-      [sellerId]
+      [seller_id]
     );
 
     return rowCount > 0;

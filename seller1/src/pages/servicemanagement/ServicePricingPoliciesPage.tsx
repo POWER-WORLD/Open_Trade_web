@@ -56,8 +56,8 @@ interface Policies {
 }
 
 interface ServicePricingRow {
-  serviceId: string;
-  serviceName?: string;
+  service_id: string;
+  service_name?: string;
   pricing?: Pricing;
   policies?: Policies;
   status?: string;
@@ -78,27 +78,27 @@ const ServicePricingPoliciesPage: React.FC = () => {
 
   const routeServiceIds = useMemo(() => {
     const query = new URLSearchParams(location.search);
-    return [query.get('serviceId'), query.get('altServiceId')]
+    return [query.get('service_id'), query.get('alt_service_id')]
       .map((item) => String(item || '').trim())
       .filter(Boolean);
   }, [location.search]);
 
   const preselectedServiceName =
-    (location.state && typeof location.state === 'object' && location.state.highlightServiceName) || '';
+    (location.state && typeof location.state === 'object' && location.state.highlight_service_name) || '';
 
   const preselectedServiceIds = useMemo(() => {
     if (!location.state || typeof location.state !== 'object') {
       return [...new Set(routeServiceIds)];
     }
 
-    const stateIds = Array.isArray(location.state.highlightServiceIds)
-      ? location.state.highlightServiceIds
+    const stateIds = Array.isArray(location.state.highlight_service_ids)
+      ? location.state.highlight_service_ids
       : [];
 
     const mergedIds = [
       ...stateIds,
-      location.state.highlightServiceId,
-      location.state.highlightServiceAltId,
+      location.state.highlight_service_id,
+      location.state.highlight_service_alt_id,
       ...routeServiceIds
     ]
       .map((item) => String(item || '').trim())
@@ -110,7 +110,7 @@ const ServicePricingPoliciesPage: React.FC = () => {
   const preselectedServiceId = preselectedServiceIds[0] || '';
 
   const activeRow = useMemo(
-    () => rows.find((item) => item.serviceId === editingServiceId) || null,
+    () => rows.find((item) => item.service_id === editingServiceId) || null,
     [rows, editingServiceId]
   );
 
@@ -154,7 +154,7 @@ const ServicePricingPoliciesPage: React.FC = () => {
   };
 
   const onStartEdit = (row: ServicePricingRow) => {
-    setEditingServiceId(row.serviceId);
+    setEditingServiceId(row.service_id);
     setFormState({
       currency: row?.pricing?.currency || 'INR',
       listPrice: toNumber(row?.pricing?.listPrice, 0),
@@ -180,7 +180,7 @@ const ServicePricingPoliciesPage: React.FC = () => {
   useEffect(() => {
     if (!preselectedServiceId || preselectHandled || !hasLoadedOnce || loading) return;
 
-    const matchedRow = rows.find((item) => preselectedServiceIds.includes(item.serviceId));
+    const matchedRow = rows.find((item) => preselectedServiceIds.includes(item.service_id));
 
     if (matchedRow) {
       onStartEdit(matchedRow);
@@ -211,7 +211,7 @@ const ServicePricingPoliciesPage: React.FC = () => {
     try {
       await upsertPricePoliciesByServiceId({
         token,
-        serviceId: editingServiceId,
+        service_id: editingServiceId,
         payload: {
           pricing: {
             currency: String(formState.currency || 'INR').trim().toUpperCase(),
@@ -319,10 +319,10 @@ const ServicePricingPoliciesPage: React.FC = () => {
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.serviceId} className="border-b last:border-0">
+                    <tr key={row.service_id} className="border-b last:border-0">
                       <td className="p-3">
-                        <p className="font-medium text-gray-900">{row.serviceName || '-'}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{row.serviceId}</p>
+                        <p className="font-medium text-gray-900">{row.service_name || '-'}</p>
+                        <p className="text-xs text-gray-500 mt-0.5">{row.service_id}</p>
                       </td>
                       <td className="p-3">{toDisplayNumber(row?.pricing?.listPrice)}</td>
                       <td className="p-3">{toDisplayNumber(row?.pricing?.salePrice)}</td>
@@ -352,8 +352,8 @@ const ServicePricingPoliciesPage: React.FC = () => {
           <CardContent className="p-4 md:p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Edit: {activeRow.serviceName}</h2>
-                <p className="text-xs text-gray-500 mt-0.5">{activeRow.serviceId}</p>
+                <h2 className="text-lg font-semibold text-gray-900">Edit: {activeRow.service_name}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{activeRow.service_id}</p>
               </div>
               <Button type="button" variant="outline" onClick={onCancelEdit}>Cancel</Button>
             </div>

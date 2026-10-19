@@ -28,38 +28,38 @@ const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; icon: string; descrip
 const BANKS = ["SBI", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Bank", "Bank of Baroda", "Punjab National Bank", "Canara Bank"];
 const WALLETS = ["Paytm Wallet", "Amazon Pay", "Mobikwik", "Freecharge", "Airtel Money"];
 
-async function resolveCartSellerId(items: BuyerCartItem[]): Promise<{ sellerId: string; shopId?: string }> {
+async function resolve_cart_seller_id(items: BuyerCartItem[]): Promise<{ seller_id: string; shop_id?: string }> {
   const productItems = items.filter((item) => (item.product_or_service ?? item.item_type ?? "product") === "product");
 
   if (productItems.length === 0) {
-    return { sellerId: "" };
+    return { seller_id: "" };
   }
 
   const resolved = await Promise.all(
     productItems.map(async (item) => {
       if (item.seller_id) {
         return {
-          sellerId: String(item.seller_id).trim(),
-          shopId: String(item.shop_id || "").trim(),
+          seller_id: String(item.seller_id).trim(),
+          shop_id: String(item.shop_id || "").trim(),
         };
       }
       const product = await getProductById(item.item_id);
-      const sellerId = String(product?.seller_id || product?.sellerId || product?.sellerUserId || product?.shop_id || product?.shopId || "").trim();
-      const shopId = String(product?.shop_id || product?.shopId || "").trim();
-      return { sellerId, shopId };
+      const seller_id = String(product?.seller_id || product?.shop_id || "").trim();
+      const shop_id = String(product?.shop_id || "").trim();
+      return { seller_id, shop_id };
     }),
   );
 
-  const uniqueSellerIds = Array.from(new Set(resolved.map((r) => r.sellerId).filter(Boolean)));
+  const unique_seller_ids = Array.from(new Set(resolved.map((r) => r.seller_id).filter(Boolean)));
 
-  if (uniqueSellerIds.length > 1) {
+  if (unique_seller_ids.length > 1) {
     throw new Error("Your cart contains products from multiple sellers. Please checkout each seller separately.");
   }
 
-  const primary = resolved.find((r) => Boolean(r.sellerId));
+  const primary = resolved.find((r) => Boolean(r.seller_id));
   return {
-    sellerId: uniqueSellerIds[0] || "",
-    shopId: primary?.shopId || undefined,
+    seller_id: unique_seller_ids[0] || "",
+    shop_id: primary?.shop_id || undefined,
   };
 }
 
@@ -70,21 +70,21 @@ function CheckoutPageContent() {
 
   // Buy-Now params
   const isBuyNow = searchParams?.get("buyNow") === "true";
-  const buyNowProductId = searchParams?.get("product_id") ?? searchParams?.get("productId") ?? "";
+  const buy_now_product_id = searchParams?.get("product_id") ?? "";
   const buyNowTitle = searchParams?.get("product_name") ?? searchParams?.get("title") ?? "";
   const buyNowThumbnail = searchParams?.get("thumbnail") ?? "";
   const buyNowPrice = parseFloat(searchParams?.get("product_price") ?? searchParams?.get("price") ?? "0");
   const buyNowCurrency = searchParams?.get("currency") ?? "USD";
-  const buyNowSellerId = searchParams?.get("seller_id") ?? searchParams?.get("sellerId") ?? "";
+  const buy_now_seller_id = searchParams?.get("seller_id") ?? "";
 
   // Booking mode params (from Book Now modal or cart service checkout)
   const isBookingMode = searchParams?.get("bookingMode") === "true";
   const fromCart = searchParams?.get("fromCart") === "true";
   // When coming from cart Products section — only show/process product items
   const productsOnly = searchParams?.get("productsOnly") === "true";
-  const bServiceId = searchParams?.get("service_id") ?? searchParams?.get("serviceId") ?? "";
-  const bProviderId = searchParams?.get("provider_id") ?? searchParams?.get("providerId") ?? "";
-  const bSellerId = searchParams?.get("seller_id") ?? searchParams?.get("sellerId") ?? "";
+  const b_service_id = searchParams?.get("service_id") ?? "";
+  const b_provider_id = searchParams?.get("provider_id") ?? "";
+  const b_seller_id = searchParams?.get("seller_id") ?? "";
   const bTitle = searchParams?.get("service_name") ?? searchParams?.get("title") ?? "";
   const bThumbnail = searchParams?.get("thumbnail") ?? "";
   const bPrice = parseFloat(searchParams?.get("service_price") ?? searchParams?.get("price") ?? "0");
@@ -215,9 +215,9 @@ function CheckoutPageContent() {
   // Items shown in the summary panel
   const displayItems: { title: string; thumbnail?: string; quantity: number; unit_price: number; currency: string; item_id: string }[] =
     isBookingMode
-      ? [{ title: bTitle, thumbnail: bThumbnail, quantity: 1, unit_price: bPrice, currency: bCurrency, item_id: bServiceId }]
+      ? [{ title: bTitle, thumbnail: bThumbnail, quantity: 1, unit_price: bPrice, currency: bCurrency, item_id: b_service_id }]
       : isBuyNow
-      ? [{ title: buyNowTitle, thumbnail: buyNowThumbnail, quantity: 1, unit_price: buyNowPrice, currency: buyNowCurrency, item_id: buyNowProductId }]
+      ? [{ title: buyNowTitle, thumbnail: buyNowThumbnail, quantity: 1, unit_price: buyNowPrice, currency: buyNowCurrency, item_id: buy_now_product_id }]
       : cartItems.map((i) => ({
           title: i.order_item_name,
           thumbnail: i.order_item_thumbnail ?? undefined,
@@ -229,7 +229,7 @@ function CheckoutPageContent() {
 
   const orderTotal = isBookingMode ? bPrice : isBuyNow ? buyNowPrice : cartTotal;
   const orderCurrency = isBookingMode ? bCurrency : isBuyNow ? buyNowCurrency : cartCurrency;
-  const cartSellerId = isBookingMode ? bSellerId : buyNowSellerId;
+  const cart_seller_id = isBookingMode ? b_seller_id : buy_now_seller_id;
 
   const validatePayment = useCallback((): boolean => {
     if (paymentMethod === "card") {
@@ -273,22 +273,22 @@ function CheckoutPageContent() {
           return;
         }
 
-        let resolvedProviderId = bProviderId;
-        let resolvedSellerId = bSellerId;
-        if ((!resolvedProviderId || !resolvedSellerId) && bServiceId) {
-          const service = await getServiceById(bServiceId);
-          if (!resolvedProviderId) resolvedProviderId = service?.provider_id ?? "";
-          if (!resolvedSellerId) resolvedSellerId = service?.seller_id ?? "";
+        let resolved_provider_id = b_provider_id;
+        let resolved_seller_id = b_seller_id;
+        if ((!resolved_provider_id || !resolved_seller_id) && b_service_id) {
+          const service = await getServiceById(b_service_id);
+          if (!resolved_provider_id) resolved_provider_id = service?.provider_id ?? "";
+          if (!resolved_seller_id) resolved_seller_id = service?.seller_id ?? "";
         }
 
-        if (!resolvedProviderId) {
+        if (!resolved_provider_id) {
           throw new Error("Unable to determine service provider for this booking. Please retry from the service details page.");
         }
 
         await buyerApi.createBooking({
-          provider_id: resolvedProviderId,
-          service_id: bServiceId,
-          seller_id: resolvedSellerId || undefined,
+          provider_id: resolved_provider_id,
+          service_id: b_service_id,
+          seller_id: resolved_seller_id || undefined,
           booking_date: bBookingDate,
           time_slot: bTimeSlot,
           price: bPrice,
@@ -309,18 +309,18 @@ function CheckoutPageContent() {
       }
 
       // ── Product / Buy-Now order ─────────────────────────────────────────
-      let resolvedSellerId = cartSellerId;
-      let resolvedShopId: string | undefined = undefined;
+      let resolved_seller_id = cart_seller_id;
+      let resolved_shop_id: string | undefined = undefined;
 
       if (isBuyNow) {
-        resolvedSellerId = buyNowSellerId;
+        resolved_seller_id = buy_now_seller_id;
       } else if (!isBookingMode) {
-        const cartSellerInfo = await resolveCartSellerId(cartItems);
-        resolvedSellerId = cartSellerId || cartSellerInfo.sellerId;
-        resolvedShopId = cartSellerInfo.shopId;
+        const cartSellerInfo = await resolve_cart_seller_id(cartItems);
+        resolved_seller_id = cart_seller_id || cartSellerInfo.seller_id;
+        resolved_shop_id = cartSellerInfo.shop_id;
       }
 
-      if (!resolvedSellerId) {
+      if (!resolved_seller_id) {
         throw new Error("Unable to determine the seller for this order. Please re-open checkout from the product page.");
       }
 
@@ -329,17 +329,17 @@ function CheckoutPageContent() {
       const orderPayload: Record<string, unknown> = {
         idempotency_key: idempotencyKey,
         address_id: selectedAddressId,
-        seller_id: resolvedSellerId,
+        seller_id: resolved_seller_id,
         order_payment_method: paymentMethod,
       };
 
-      if (resolvedShopId) {
-        orderPayload.shop_id = resolvedShopId;
+      if (resolved_shop_id) {
+        orderPayload.shop_id = resolved_shop_id;
       }
 
       if (isBuyNow) {
         orderPayload.buy_now_item = {
-          item_id: buyNowProductId,
+          item_id: buy_now_product_id,
           item_type: "product",
           order_item_name: buyNowTitle,
           order_item_thumbnail: buyNowThumbnail,
@@ -347,16 +347,16 @@ function CheckoutPageContent() {
           order_item_price: buyNowPrice,
           order_item_currency: buyNowCurrency,
         };
-        if (buyNowSellerId) {
-          orderPayload.seller_id = buyNowSellerId;
+        if (buy_now_seller_id) {
+          orderPayload.seller_id = buy_now_seller_id;
         }
       } else {
         orderPayload.cart_item_ids = cartItems.map((item) => item.ref_id || item.item_id);
       }
 
       const orderRes = await buyerApi.createOrder(orderPayload);
-      const createdOrderId = (orderRes as any)?.data?.order?.order_id || (orderRes as any)?.data?.order?.order_number;
-      router.push(`/orders?placed=1${createdOrderId ? `&order_id=${encodeURIComponent(createdOrderId)}` : ""}`);
+      const created_order_id = (orderRes as any)?.data?.order?.order_id || (orderRes as any)?.data?.order?.order_number;
+      router.push(`/orders?placed=1${created_order_id ? `&order_id=${encodeURIComponent(created_order_id)}` : ""}`);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Order placement failed. Please try again.";
       setError(message);

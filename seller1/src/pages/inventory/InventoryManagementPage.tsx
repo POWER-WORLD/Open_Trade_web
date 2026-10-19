@@ -82,21 +82,21 @@ const InventoryManagementPage: React.FC = () => {
   }, [location.search]);
 
   const preselectedProductName =
-    (location.state && typeof location.state === 'object' && location.state.highlightProductName) || '';
+    (location.state && typeof location.state === 'object' && location.state.highlight_product_name) || '';
 
   const preselectedProductIds = useMemo(() => {
     if (!location.state || typeof location.state !== 'object') {
       return [...new Set(routeProductIds)];
     }
 
-    const stateIds = Array.isArray(location.state.highlightProductIds)
-      ? location.state.highlightProductIds
+    const stateIds = Array.isArray(location.state.highlight_product_ids)
+      ? location.state.highlight_product_ids
       : [];
 
     const mergedIds = [
       ...stateIds,
-      location.state.highlightProductId,
-      location.state.highlightProductAltId,
+      location.state.highlight_product_id,
+      location.state.highlight_product_alt_id,
       ...routeProductIds
     ]
       .map((item) => String(item || '').trim())

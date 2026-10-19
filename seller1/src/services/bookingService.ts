@@ -1,7 +1,23 @@
 import { apiRequest } from "./apiClient";
 
 export const bookingService = {
-  getBookings: async ({ token, page = 1, limit = 10, status = 'all', search = '', executor = 'all', paymentStatus = 'all' }) => {
+  getBookings: async ({
+    token,
+    page = 1,
+    limit = 10,
+    status = 'all',
+    search = '',
+    executor = 'all',
+    payment_status = 'all'
+  }: {
+    token?: string;
+    page?: number;
+    limit?: number;
+    status?: string;
+    search?: string;
+    executor?: string;
+    payment_status?: string;
+  }) => {
     const params = new URLSearchParams({
       page: String(page),
       limit: String(limit),
@@ -11,7 +27,7 @@ export const bookingService = {
 
     const optionalParams: Record<string, string> = {
       executor: String(executor),
-      paymentStatus: String(paymentStatus)
+      payment_status: String(payment_status)
     };
 
     Object.entries(optionalParams).forEach(([key, value]) => {
@@ -22,11 +38,19 @@ export const bookingService = {
     return apiRequest(`/api/seller/bookings?${params.toString()}`, { method: "GET", token });
   },
 
-  getBookingById: async ({ token, bookingId }) => {
-    return apiRequest(`/api/seller/bookings/${bookingId}`, { method: "GET", token });
+  getBookingById: async ({ token, booking_id }: { token?: string; booking_id: string }) => {
+    return apiRequest(`/api/seller/bookings/${booking_id}`, { method: "GET", token });
   },
 
-  updateBookingStatus: async ({ token, bookingId, status }) => {
-    return apiRequest(`/api/seller/bookings/${bookingId}/status`, { method: "PATCH", token, body: { status } });
+  updateBookingStatus: async ({
+    token,
+    booking_id,
+    status
+  }: {
+    token?: string;
+    booking_id: string;
+    status: string;
+  }) => {
+    return apiRequest(`/api/seller/bookings/${booking_id}/status`, { method: "PATCH", token, body: { status } });
   },
 };

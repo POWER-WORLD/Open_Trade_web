@@ -41,8 +41,8 @@ const createOfferSchema = z.object({
   offer_description: z.string().optional().default(''),
   offer_discount_type: z.enum(['percentage', 'flat', 'buy_x_get_y']),
   offer_discount_value: z.number().min(0, 'offer_discount_value cannot be negative'),
-  applicableTo: z.enum(['all', 'products', 'services', 'categories']).optional().default('all'),
-  targetIds: z.array(z.string().trim()).optional().default([]),
+  applicable_to: z.enum(['all', 'products', 'services', 'categories']).optional().default('all'),
+  target_ids: z.array(z.string().trim()).optional().default([]),
   offer_valid_from: z.string().trim().optional().nullable(),
   offer_valid_until: z.string().trim().optional().nullable(),
   offer_status: z.enum(['active', 'inactive', 'expired']).optional().default('active')
@@ -53,8 +53,8 @@ const updateOfferSchema = z.object({
   offer_description: z.string().optional(),
   offer_discount_type: z.enum(['percentage', 'flat', 'buy_x_get_y']).optional(),
   offer_discount_value: z.number().min(0).optional(),
-  applicableTo: z.enum(['all', 'products', 'services', 'categories']).optional(),
-  targetIds: z.array(z.string().trim()).optional(),
+  applicable_to: z.enum(['all', 'products', 'services', 'categories']).optional(),
+  target_ids: z.array(z.string().trim()).optional(),
   offer_valid_from: z.string().trim().optional().nullable(),
   offer_valid_until: z.string().trim().optional().nullable(),
   offer_status: z.enum(['active', 'inactive', 'expired']).optional()
@@ -72,16 +72,16 @@ export function createPromotionsRouter({ controller }) {
   // Coupons endpoints
   router.post('/coupons', validateBody(createCouponSchema), asyncHandler(controller.addCoupon));
   router.get('/coupons', asyncHandler(controller.getCoupons));
-  router.put('/coupons/:couponId', validateBody(updateCouponSchema), asyncHandler(controller.updateCoupon));
-  router.delete('/coupons/:couponId', asyncHandler(controller.deleteCoupon));
-  router.patch('/coupons/:couponId/status', validateBody(changeCouponStatusSchema), asyncHandler(controller.changeCouponStatus));
+  router.put('/coupons/:coupon_id', validateBody(updateCouponSchema), asyncHandler(controller.updateCoupon));
+  router.delete('/coupons/:coupon_id', asyncHandler(controller.deleteCoupon));
+  router.patch('/coupons/:coupon_id/status', validateBody(changeCouponStatusSchema), asyncHandler(controller.changeCouponStatus));
 
   // Offers endpoints
   router.post('/offers', validateBody(createOfferSchema), asyncHandler(controller.addOffer));
   router.get('/offers', asyncHandler(controller.getOffers));
-  router.put('/offers/:offerId', validateBody(updateOfferSchema), asyncHandler(controller.updateOffer));
-  router.delete('/offers/:offerId', asyncHandler(controller.deleteOffer));
-  router.patch('/offers/:offerId/status', validateBody(changeOfferStatusSchema), asyncHandler(controller.changeOfferStatus));
+  router.put('/offers/:offer_id', validateBody(updateOfferSchema), asyncHandler(controller.updateOffer));
+  router.delete('/offers/:offer_id', asyncHandler(controller.deleteOffer));
+  router.patch('/offers/:offer_id/status', validateBody(changeOfferStatusSchema), asyncHandler(controller.changeOfferStatus));
 
   return router;
 }

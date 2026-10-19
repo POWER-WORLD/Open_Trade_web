@@ -171,17 +171,8 @@ export const normalizeCategory = (category) => {
 export const getCategoriesFromSeller = (sellerProfile) => {
   if (!sellerProfile) return [];
 
-  // For hybrid sellers
-  if (Array.isArray(sellerProfile.categories) && sellerProfile.categories.length > 0) {
-    return sellerProfile.categories.map(normalizeCategory);
-  }
-
-  // Single category seller
-  if (
-    typeof sellerProfile.category === 'string' &&
-    sellerProfile.category !== 'hybrid_seller'
-  ) {
-    return [normalizeCategory(sellerProfile.category)];
+  if (Array.isArray(sellerProfile.seller_space_categories) && sellerProfile.seller_space_categories.length > 0) {
+    return sellerProfile.seller_space_categories.map(normalizeCategory);
   }
 
   return [];

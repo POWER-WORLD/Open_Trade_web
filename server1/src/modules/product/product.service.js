@@ -39,30 +39,17 @@ const mapProductForResponse = (productLike) => {
   };
 };
 
-const buildIdentifierFilter = (productId) => {
-  if (mongoose.Types.ObjectId.isValid(productId)) {
+const buildIdentifierFilter = (product_id) => {
+  if (mongoose.Types.ObjectId.isValid(product_id)) {
     return {
       $or: [
-        { _id: productId },
-        { product_id: productId }
+        { _id: product_id },
+        { product_id }
       ]
     };
   }
 
-  return { product_id: productId };
-};
-
-const buildLegacyIdentifierFilter = (productId) => {
-  if (mongoose.Types.ObjectId.isValid(productId)) {
-    return {
-      $or: [
-        { _id: new mongoose.Types.ObjectId(productId) },
-        { product_id: productId }
-      ]
-    };
-  }
-
-  return { product_id: productId };
+  return { product_id };
 };
 
 const BLOCKED_PRODUCT_ATTRIBUTE_KEYS = new Set([
@@ -131,9 +118,9 @@ const buildAttributes = (payload = {}) => {
 
 const ensureShopActive = async (shop_id, seller_id) => {
   const shop = await SellerShop.findOne({
-    $or: [{ shop_id }, { shopId: shop_id }, { seller_id }, { sellerId: seller_id }]
+    $or: [{ shop_id }, { seller_id }]
   }).lean();
-  if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || shop.status || '').toLowerCase())) {
+  if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || '').toLowerCase())) {
     throw new AppError(403, 'Your seller account or shop is currently deactivated/suspended. Product operations are restricted.');
   }
 };
@@ -226,46 +213,6 @@ export class ProductService {
   async getProducts({ seller_id, shop_id, filters }) {
     if (!shop_id) {
       throw new AppError(400, 'shop_id is required');
-    }
-
-    // Migrate legacy documents that were keyed by sellerId/category/subcategory.
-    if (seller_id) {
-      const legacyProducts = await Product.collection
-        .find({ shopId: { $exists: false }, sellerId: seller_id })
-        .toArray();
-
-      await Promise.all(
-        legacyProducts.map((item) => {
-          const nextAttributes = item.attributes && typeof item.attributes === 'object'
-            ? { ...item.attributes }
-            : {};
-
-          if (normalizeText(item.category)) {
-            nextAttributes.sellerType = normalizeText(item.category);
-            nextAttributes.category = normalizeText(item.category);
-          }
-
-          if (normalizeText(item.subcategory)) {
-            nextAttributes.sellerSubType = normalizeText(item.subcategory);
-            nextAttributes.subcategory = normalizeText(item.subcategory);
-          }
-
-          return Product.collection.updateOne(
-            { _id: item._id },
-            {
-              $set: {
-                shop_id,
-                attributes: nextAttributes
-              },
-              $unset: {
-                sellerId: '',
-                category: '',
-                subcategory: ''
-              }
-            }
-          );
-        })
-      );
     }
 
     const andFilters = [{ shop_id }];

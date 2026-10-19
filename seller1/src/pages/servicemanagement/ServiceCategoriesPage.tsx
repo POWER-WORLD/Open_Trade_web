@@ -33,14 +33,14 @@ const ServiceCategoriesPage: React.FC = () => {
 
   const sellerCategories: string[] = useMemo(() => {
     if (!currentUser) return [];
-    const raw = (currentUser.categories || currentUser.category || []) as string | string[];
+    const raw = (currentUser.seller_space_categories || []) as string | string[];
     const list = Array.isArray(raw) ? raw : [raw];
     return list.map((item) => String(item).trim()).filter(Boolean);
   }, [currentUser]);
 
   const sellerSubcategories: string[] = useMemo(() => {
     if (!currentUser) return [];
-    const raw = (currentUser.subcategories || currentUser.subcategory || []) as string | string[];
+    const raw = (currentUser.seller_space_subcategories || []) as string | string[];
     const list = Array.isArray(raw) ? raw : [raw];
     return list.map((item) => String(item).trim()).filter(Boolean);
   }, [currentUser]);
@@ -145,7 +145,7 @@ const ServiceCategoriesPage: React.FC = () => {
               <div>
                 <p className="text-xs font-semibold text-purple-600 uppercase tracking-wider">Account Mode</p>
                 <h3 className="text-2xl font-bold text-gray-900 mt-1 capitalize">
-                  {currentUser?.space_type?.replace(/_/g, ' ') || 'Services'}
+                  {String(currentUser?.space_type || 'Services').replace(/_/g, ' ')}
                 </h3>
                 <p className="text-xs text-gray-500 mt-1">Verified seller profile</p>
               </div>

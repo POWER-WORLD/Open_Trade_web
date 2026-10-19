@@ -22,18 +22,20 @@ import { useAuthContext } from "@/contexts/AuthContext";
 type EntityReviewsSectionProps = {
   entityType: EntityType;
   entityId: string;
-  shopId: string;
-  sellerId?: string;
+  shop_id?: string;
+  seller_id?: string;
 };
 
 export function EntityReviewsSection({
   entityType,
   entityId,
-  shopId,
-  sellerId = "",
+  shop_id = "",
+  seller_id = "",
 }: EntityReviewsSectionProps) {
+  const resolved_shop_id = shop_id;
+  const resolved_seller_id = seller_id;
   const { token, currentUser } = useAuthContext();
-  const buyerId = (currentUser?.buyer_id as string) || "";
+  const buyer_id = (currentUser?.buyer_id as string) || "";
 
   const [reviews, setReviews] = useState<ReviewData[]>([]);
   const [stats, setStats] = useState<RatingStats>({
@@ -151,8 +153,8 @@ export function EntityReviewsSection({
       await createReview({
         review_entity_type: entityType,
         review_entity_id: entityId,
-        shop_id: shopId,
-        seller_id: sellerId,
+        shop_id: resolved_shop_id,
+        seller_id: resolved_seller_id,
         review_rating: data.review_rating,
         review_title: data.review_title,
         review_description: data.review_description,
@@ -171,10 +173,10 @@ export function EntityReviewsSection({
     setShowForm(true);
   };
 
-  const handleDelete = async (reviewId: string) => {
+  const handleDelete = async (review_id: string) => {
     if (!confirm("Are you sure you want to delete this review?")) return;
     try {
-      await deleteReview(reviewId);
+      await deleteReview(review_id);
       loadReviews(page, sort, ratingFilter);
       loadStats();
       loadEligibility();
@@ -183,20 +185,20 @@ export function EntityReviewsSection({
     }
   };
 
-  const handleVote = async (reviewId: string, voteType: "helpful" | "unhelpful") => {
+  const handleVote = async (review_id: string, voteType: "helpful" | "unhelpful") => {
     if (!token) return;
     try {
-      await voteReview(reviewId, voteType);
+      await voteReview(review_id, voteType);
       loadReviews(page, sort, ratingFilter);
     } catch {
       // ignore
     }
   };
 
-  const handleReport = async (reviewId: string) => {
+  const handleReport = async (review_id: string) => {
     if (!token) return;
     try {
-      await reportReview(reviewId, "inappropriate");
+      await reportReview(review_id, "inappropriate");
     } catch {
       // ignore
     }
@@ -276,7 +278,7 @@ export function EntityReviewsSection({
         totalPages={totalPages}
         sort={sort}
         ratingFilter={ratingFilter}
-        buyerId={buyerId}
+        buyer_id={buyer_id}
         onPageChange={handlePageChange}
         onSortChange={handleSortChange}
         onRatingFilter={handleRatingFilter}

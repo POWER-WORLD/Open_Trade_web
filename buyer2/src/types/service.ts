@@ -44,8 +44,6 @@ export type ServiceData = {
 
   // Legacy / projection fields (optional for compatibility)
   id?: string;
-  providerId?: string;
-  sellerId?: string;
   sellerUserId?: string;
   name?: string;
   slug?: string;

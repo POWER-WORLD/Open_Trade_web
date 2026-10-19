@@ -79,9 +79,9 @@ export interface DeliveryApplication {
   updatedAt?: string;
   delivery_status?: string;
   status?: string;
-  shopId?: string;
+  shop_id?: string;
   shopName?: string;
-  sellerId?: string;
+  seller_id?: string;
   uploads?: ApplicationUploadItem[];
   documents?: any[];
   trustScore?: number;
@@ -98,7 +98,7 @@ export interface DeliveryApplication {
 
 export interface DeliveryAssignment {
   assignmentId: string;
-  orderId?: string;
+  order_id?: string;
   employeeId: string;
   customerName?: string;
   customerPhone?: string;
@@ -161,9 +161,9 @@ export interface ServiceApplication {
   status?: string;
   delivery_status?: string;
   provider_status?: string;
-  shopId?: string;
+  shop_id?: string;
   shopName?: string;
-  sellerId?: string;
+  seller_id?: string;
   uploads?: ApplicationUploadItem[];
   documents?: any[];
   portfolio?: any[];
@@ -181,7 +181,7 @@ export interface ServiceApplication {
 
 export interface ServiceAssignment {
   assignmentId: string;
-  bookingId?: string;
+  booking_id?: string;
   requestId?: string;
   employeeId: string;
   customerName?: string;

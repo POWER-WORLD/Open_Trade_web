@@ -34,7 +34,7 @@ const CalendarHoursPage: React.FC = () => {
     setLoading(true);
     try {
       const response = await getShopSettings({ token });
-      const hours = response?.shop?.operatingHours || {};
+      const hours = response?.shop?.operating_hours || {};
       
       if (hours.openingTime) setOpeningTime(hours.openingTime);
       if (hours.closingTime) setClosingTime(hours.closingTime);
@@ -103,7 +103,7 @@ const CalendarHoursPage: React.FC = () => {
 
       await updateShopSettings({
         token,
-        payload: { operatingHours: payload }
+        payload: { operating_hours: payload }
       });
 
       toast.success('Operating hours updated successfully');

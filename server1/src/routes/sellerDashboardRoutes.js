@@ -33,19 +33,17 @@ const resolveSellerIdentifiers = async (auth = {}) => {
     {
       $or: [
         { seller_id: { $in: baseIdentifiers } },
-        { sellerId: { $in: baseIdentifiers } },
-        { shop_id: { $in: baseIdentifiers } },
-        { shopId: { $in: baseIdentifiers } }
+        { shop_id: { $in: baseIdentifiers } }
       ]
     },
-    { seller_id: 1, sellerId: 1, shop_id: 1, shopId: 1 }
+    { seller_id: 1, shop_id: 1 }
   )
     .lean()
     .exec();
 
   const expandedIdentifiers = [
     ...baseIdentifiers,
-    ...shops.flatMap((shop) => [shop?.seller_id, shop?.sellerId, shop?.shop_id, shop?.shopId])
+    ...shops.flatMap((shop) => [shop?.seller_id, shop?.shop_id])
   ];
 
   return normalizeIdentifiers(expandedIdentifiers);
@@ -54,21 +52,19 @@ const resolveSellerIdentifiers = async (auth = {}) => {
 // GET /api/seller/dashboard/stats
 router.get('/stats', requireAuth, async (req, res, next) => {
   try {
-    const sellerId = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     // 1. Fetch shop profile info to identify commercial type (goods/services/hybrid)
     const shop = await SellerShop.findOne({
       $or: [
-        { seller_id: sellerId },
-        { sellerId },
-        { shop_id: req.auth.shop_id },
-        { shopId: req.auth.shop_id }
+        { seller_id },
+        { shop_id: req.auth.shop_id }
       ]
     }).lean().exec();
 
-    const shopId = shop ? (shop.shop_id || shop.shopId) : null;
-    const rawType = shop ? (shop.shop_type || shop.space_type || shop.spaceType || 'goods') : 'goods';
+    const shop_id = shop ? shop.shop_id : null;
+    const rawType = shop ? (shop.shop_type || shop.space_type || 'goods') : 'goods';
     const spaceType = normalizeSpaceType(rawType);
 
     // 2. Prepare parallel queries
@@ -76,10 +72,10 @@ router.get('/stats', requireAuth, async (req, res, next) => {
 
     // Query 2.1: Products metrics (if applicable)
     let productsPromise = Promise.resolve({ total: 0, active: 0, inactive: 0 });
-    if (shopId && (spaceType === 'goods' || spaceType === 'hybrid_seller')) {
+    if (shop_id && (spaceType === 'goods' || spaceType === 'hybrid_seller')) {
       productsPromise = Promise.all([
-        Product.countDocuments({ $or: [{ shop_id: shopId }, { shopId }] }),
-        Product.countDocuments({ $or: [{ shop_id: shopId }, { shopId }], $or: [{ product_status: 'active' }, { status: 'active' }] })
+        Product.countDocuments({ shop_id }),
+        Product.countDocuments({ shop_id, product_status: 'active' })
       ]).then(([total, active]) => ({
         total,
         active,
@@ -90,10 +86,10 @@ router.get('/stats', requireAuth, async (req, res, next) => {
 
     // Query 2.2: Services metrics (if applicable)
     let servicesPromise = Promise.resolve({ total: 0, active: 0, inactive: 0 });
-    if (shopId && (spaceType === 'services' || spaceType === 'hybrid_seller')) {
+    if (shop_id && (spaceType === 'services' || spaceType === 'hybrid_seller')) {
       servicesPromise = Promise.all([
-        Service.countDocuments({ shopId }),
-        Service.countDocuments({ shopId, status: 'active' })
+        Service.countDocuments({ shop_id }),
+        Service.countDocuments({ shop_id, service_status: 'active' })
       ]).then(([total, active]) => ({
         total,
         active,
@@ -104,9 +100,9 @@ router.get('/stats', requireAuth, async (req, res, next) => {
 
     // Query 2.3: Reviews summary from buyer backend
     let reviewsPromise = Promise.resolve({ averageRating: 0, totalReviews: 0, ratingDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
-    if (shopId && (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL)) {
+    if (shop_id && (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL)) {
       const buyerUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
-      const url = `${buyerUrl}/api/internal/reviews/stats?shopId=${encodeURIComponent(shopId)}`;
+      const url = `${buyerUrl}/api/internal/reviews/stats?shop_id=${encodeURIComponent(shop_id)}`;
       reviewsPromise = fetch(url, {
         headers: { 'x-internal-service-key': getInternalKey() }
       })
@@ -127,14 +123,14 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     const dbEarningsPromise = pgPool.query(
       `SELECT SUM(amount) as total_earnings FROM seller_transactions
        WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
-      [sellerId]
+      [seller_id]
     ).then((res) => parseFloat(res.rows[0]?.total_earnings || 0));
     queries.push(dbEarningsPromise);
 
     const dbDebitsPromise = pgPool.query(
       `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
        WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
-      [sellerId]
+      [seller_id]
     ).then((res) => parseFloat(res.rows[0]?.total_debits || 0));
     queries.push(dbDebitsPromise);
 
@@ -146,7 +142,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
          AND created_at >= NOW() - INTERVAL '30 days'
        GROUP BY DATE_TRUNC('day', created_at)
        ORDER BY date ASC`,
-      [sellerId]
+      [seller_id]
     ).then((res) => res.rows.map(row => ({
       date: new Date(row.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
       earnings: parseFloat(row.amount || 0),
@@ -159,7 +155,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
       `SELECT * FROM seller_transactions
        WHERE seller_id = $1
        ORDER BY created_at DESC LIMIT 5`,
-      [sellerId]
+      [seller_id]
     ).then((res) => res.rows);
     queries.push(recentTxnsPromise);
 
@@ -169,7 +165,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     let pendingClearancePromise = Promise.resolve(0);
     if (sellerIdentifiers.length > 0 && buyerBackendUrl) {
       const queryParams = new URLSearchParams({
-        sellerIdentifiers: sellerIdentifiers.join(',')
+        seller_identifiers: sellerIdentifiers.join(',')
       });
       const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
       pendingClearancePromise = fetch(url, {
@@ -185,12 +181,12 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     let ordersDataPromise = Promise.resolve({ stats: null, orders: [] });
     if (buyerBackendUrl && (spaceType === 'goods' || spaceType === 'hybrid_seller')) {
       const queryParams = new URLSearchParams({
-        sellerId,
+        seller_id,
         page: '1',
         limit: '5'
       });
       if (sellerIdentifiers.length > 0) {
-        queryParams.set('sellerIdentifiers', sellerIdentifiers.join(','));
+        queryParams.set('seller_identifiers', sellerIdentifiers.join(','));
       }
       const url = `${buyerBackendUrl}/api/internal/orders?${queryParams.toString()}`;
       ordersDataPromise = fetch(url, {
@@ -206,7 +202,7 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     let bookingsDataPromise = Promise.resolve({ stats: null, bookings: [] });
     if (buyerBackendUrl && sellerIdentifiers.length > 0 && (spaceType === 'services' || spaceType === 'hybrid_seller')) {
       const queryParams = new URLSearchParams({
-        sellerIdentifiers: sellerIdentifiers.join(','),
+        seller_identifiers: sellerIdentifiers.join(','),
         page: '1',
         limit: '5'
       });
@@ -239,23 +235,16 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     // 4. Send combined dashboard payload
     const resolvedShopName = shop ? (shop.shop_name || 'My Shop') : 'My Shop';
     const resolvedShopId = shop ? shop.shop_id : null;
-    const resolvedSellerId = req.auth?.seller_id || req.auth?.user_id || sellerId;
+    const resolvedSellerId = req.auth?.seller_id || req.auth?.user_id || seller_id;
 
     res.json({
       status: 'success',
       data: {
-        spaceType,
         space_type: spaceType,
         shop_type: spaceType,
-        shopType: spaceType,
         shop_name: resolvedShopName,
-        shopName: resolvedShopName,
-        spaceName: resolvedShopName,
-        space_name: resolvedShopName,
         shop_id: resolvedShopId,
-        shopId: resolvedShopId,
         seller_id: resolvedSellerId,
-        sellerId: resolvedSellerId,
         products: productsStats,
         services: servicesStats,
         reviews: reviewsStats,

@@ -61,8 +61,8 @@ function AssignmentCard({
               <h3 className="font-semibold text-slate-900 text-sm group-hover:text-violet-600 transition-colors">
                 {assignment.assignmentId}
               </h3>
-              {assignment.orderId && (
-                <p className="text-xs text-slate-400 font-mono">Order: {assignment.orderId}</p>
+              {assignment.order_id && (
+                <p className="text-xs text-slate-400 font-mono">Order: {assignment.order_id}</p>
               )}
             </div>
           </div>
@@ -176,8 +176,8 @@ function AssignmentDetailModal({
                   {status.replace(/_/g, ' ')}
                 </span>
               </div>
-              {assignment.orderId && (
-                <p className="text-violet-100 text-xs font-mono mt-0.5">Order Ref: {assignment.orderId}</p>
+              {assignment.order_id && (
+                <p className="text-violet-100 text-xs font-mono mt-0.5">Order Ref: {assignment.order_id}</p>
               )}
             </div>
           </div>
@@ -299,7 +299,7 @@ const DeliveryAssignmentsPage: React.FC = () => {
     return assignments.filter(
       (a) =>
         a.assignmentId?.toLowerCase().includes(q) ||
-        a.orderId?.toLowerCase().includes(q) ||
+        a.order_id?.toLowerCase().includes(q) ||
         a.employeeId?.toLowerCase().includes(q) ||
         a.customerName?.toLowerCase().includes(q) ||
         a.deliveryAddress?.toLowerCase().includes(q)

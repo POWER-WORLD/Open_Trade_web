@@ -22,60 +22,11 @@ const buildIdentifierFilter = (service_id) => {
   return { service_id };
 };
 
-const ensureServiceId = (serviceLike = {}) => {
-  const current_service_id = normalizeText(serviceLike.service_id);
-  return current_service_id || createServiceId();
-};
-
-const migrateLegacyServiceDocument = async ({ serviceDocument, provider_id }) => {
-  if (!serviceDocument?._id || !provider_id) {
-    return;
-  }
-
-  let next_service_id = ensureServiceId(serviceDocument);
-
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    try {
-      await Service.collection.updateOne(
-        { _id: serviceDocument._id },
-        {
-          $set: {
-            provider_id,
-            service_id: next_service_id
-          },
-          $unset: {
-            shopId: '',
-            sellerId: '',
-            serviceName: '',
-            description: '',
-            category: '',
-            subcategory: '',
-            price: '',
-            images: '',
-            status: '',
-            slug: '',
-            visibility: ''
-          }
-        }
-      );
-
-      return;
-    } catch (error) {
-      if (error?.code === 11000 && attempt < 3) {
-        next_service_id = createServiceId();
-        continue;
-      }
-
-      throw error;
-    }
-  }
-};
-
 const ensureProviderActive = async (provider_id, seller_id) => {
   const shop = await SellerShop.findOne({
-    $or: [{ shop_id: provider_id }, { shopId: provider_id }, { seller_id: provider_id }, { sellerId: provider_id }, { seller_id }]
+    $or: [{ shop_id: provider_id }, { seller_id: provider_id }, ...(seller_id ? [{ seller_id }] : [])]
   }).lean();
-  if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || shop.status || '').toLowerCase())) {
+  if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || '').toLowerCase())) {
     throw new AppError(403, 'Your seller account or service provider profile is currently deactivated/suspended. Service operations are restricted.');
   }
 };
@@ -86,7 +37,7 @@ export class ServicesService {
       throw new AppError(400, 'provider_id is required');
     }
 
-    await ensureProviderActive(provider_id);
+    await ensureProviderActive(provider_id, payload.seller_id);
 
     let service = null;
 
@@ -132,8 +83,8 @@ export class ServicesService {
 
     // Automatically create a default price policy so that the service is valid in the marketplace
     await PricePoliciesManagement.create({
-      shopId: provider_id,
-      serviceId: service.service_id,
+      shop_id: provider_id,
+      service_id: service.service_id,
       pricing: {
         currency: 'INR',
         listPrice: 99,
@@ -153,7 +104,7 @@ export class ServicesService {
       },
       packages: [],
       status: 'active',
-      updatedBy: ''
+      updated_by: payload.seller_id || ''
     });
 
     dispatchSyncEvent('ServiceCreated', service.service_id);
@@ -167,16 +118,6 @@ export class ServicesService {
   async getServices({ seller_id, provider_id, filters }) {
     if (!provider_id) {
       throw new AppError(400, 'provider_id is required');
-    }
-
-    if (seller_id) {
-      const legacyServices = await Service.collection
-        .find({ shopId: { $exists: true }, sellerId: seller_id, provider_id: { $exists: false } })
-        .toArray();
-
-      await Promise.all(
-        legacyServices.map((item) => migrateLegacyServiceDocument({ serviceDocument: item, provider_id }))
-      );
     }
 
     const andFilters = [{ provider_id }];
@@ -205,7 +146,7 @@ export class ServicesService {
         $lookup: {
           from: 'price_policies_management',
           localField: 'service_id',
-          foreignField: 'serviceId',
+          foreignField: 'service_id',
           as: 'pricePolicies'
         }
       },
@@ -219,38 +160,6 @@ export class ServicesService {
       { $project: { pricePolicies: 0 } }
     ]);
 
-    const missingServiceIds = services.filter((item) => !normalizeText(item.service_id));
-    if (missingServiceIds.length > 0) {
-      await Promise.all(
-        missingServiceIds.map((item) => migrateLegacyServiceDocument({ serviceDocument: item, provider_id }))
-      );
-
-      const refreshedServices = await Service.aggregate([
-        { $match: query },
-        { $sort: { createdAt: -1 } },
-        {
-          $lookup: {
-            from: 'price_policies_management',
-            localField: 'service_id',
-            foreignField: 'serviceId',
-            as: 'pricePolicies'
-          }
-        },
-        {
-          $addFields: {
-            pricing: { $arrayElemAt: ['$pricePolicies.pricing', 0] },
-            policies: { $arrayElemAt: ['$pricePolicies.policies', 0] },
-            packages: { $arrayElemAt: ['$pricePolicies.packages', 0] }
-          }
-        },
-        { $project: { pricePolicies: 0 } }
-      ]);
-      return {
-        services: refreshedServices,
-        total: refreshedServices.length
-      };
-    }
-
     return {
       services,
       total: services.length
@@ -262,23 +171,7 @@ export class ServicesService {
       throw new AppError(400, 'provider_id is required');
     }
 
-    const service = await Service.findOne({
-      provider_id,
-      ...buildIdentifierFilter(service_id)
-    });
-
-    if (!service && seller_id) {
-      const legacyService = await Service.collection.findOne({
-        sellerId: seller_id,
-        ...buildIdentifierFilter(service_id)
-      });
-
-      if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
-      }
-    }
-
-    const resolvedService = service || await Service.findOne({
+    const resolvedService = await Service.findOne({
       provider_id,
       ...buildIdentifierFilter(service_id)
     });
@@ -292,7 +185,7 @@ export class ServicesService {
       await resolvedService.save();
     }
 
-    const pricePolicy = await PricePoliciesManagement.findOne({ serviceId: resolvedService.service_id });
+    const pricePolicy = await PricePoliciesManagement.findOne({ service_id: resolvedService.service_id });
     const serviceObj = typeof resolvedService.toObject === 'function' ? resolvedService.toObject() : resolvedService;
 
     if (pricePolicy) {
@@ -310,23 +203,7 @@ export class ServicesService {
 
     await ensureProviderActive(provider_id, seller_id);
 
-    const service = await Service.findOne({
-      provider_id,
-      ...buildIdentifierFilter(service_id)
-    });
-
-    if (!service && seller_id) {
-      const legacyService = await Service.collection.findOne({
-        sellerId: seller_id,
-        ...buildIdentifierFilter(service_id)
-      });
-
-      if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
-      }
-    }
-
-    const resolvedService = service || await Service.findOne({
+    const resolvedService = await Service.findOne({
       provider_id,
       ...buildIdentifierFilter(service_id)
     });
@@ -382,21 +259,6 @@ export class ServicesService {
       ...buildIdentifierFilter(service_id)
     });
 
-    if (!service && seller_id) {
-      const legacyService = await Service.collection.findOne({
-        sellerId: seller_id,
-        ...buildIdentifierFilter(service_id)
-      });
-
-      if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
-        await Service.findOneAndDelete({
-          provider_id,
-          ...buildIdentifierFilter(service_id)
-        });
-      }
-    }
-
     if (!service) {
       throw new AppError(404, 'Service not found');
     }
@@ -415,23 +277,7 @@ export class ServicesService {
 
     await ensureProviderActive(provider_id, seller_id);
 
-    const service = await Service.findOne({
-      provider_id,
-      ...buildIdentifierFilter(service_id)
-    });
-
-    if (!service && seller_id) {
-      const legacyService = await Service.collection.findOne({
-        sellerId: seller_id,
-        ...buildIdentifierFilter(service_id)
-      });
-
-      if (legacyService) {
-        await migrateLegacyServiceDocument({ serviceDocument: legacyService, provider_id });
-      }
-    }
-
-    const resolvedService = service || await Service.findOne({
+    const resolvedService = await Service.findOne({
       provider_id,
       ...buildIdentifierFilter(service_id)
     });

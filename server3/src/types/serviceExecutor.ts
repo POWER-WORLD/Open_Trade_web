@@ -67,7 +67,7 @@ export interface ServiceExecutor {
 export interface ServiceAssignment {
   _id?: string;
   assignmentId: string;
-  orderId: string;
+  order_id: string;
   employeeId: string;
   customerName: string;
   customerPhone: string;
@@ -85,7 +85,7 @@ export interface ServiceActivityLog {
   employeeId?: string;
   applicationId?: string;
   action: string;
-  adminId?: string;
+  admin_id?: string;
   details?: any;
   createdAt: Date | string;
 }

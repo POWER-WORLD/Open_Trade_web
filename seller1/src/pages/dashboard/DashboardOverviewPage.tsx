@@ -129,11 +129,7 @@ const DashboardOverviewPage: React.FC = () => {
 
   const spaceType = normalizeSpaceType(
     stats?.shop_type ||
-    stats?.spaceType ||
-    stats?.space_type ||
     currentUser?.shop_type ||
-    currentUser?.spaceType ||
-    currentUser?.space_type ||
     'goods'
   );
   const shopName = currentUser?.shop_name || stats?.shop_name || 'My Shop';

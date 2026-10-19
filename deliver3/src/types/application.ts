@@ -34,9 +34,9 @@ export interface ApplicationUploadManifest {
 }
 
 export interface ShopOption {
-  shopId: string;
-  sellerId: string;
-  shopName: string;
+  shop_id: string;
+  seller_id: string;
+  shop_name: string;
   shopType: "goods" | "services" | "hybrid_seller";
   sellerTypeLabel: string;
   shopStatus: string;
@@ -50,16 +50,14 @@ export interface BaseApplicationDraft {
   fullName: string;
   phone: string;
   email: string;
-  shopId: string;
-  shopName: string;
-  sellerId?: string;
-  address_line_1?: string;
-  address: string;
+  shop_id: string;
+  shop_name: string;
+  seller_id?: string;
+  address_line_1: string;
   city: string;
   state: string;
   country: string;
-  address_pin_code?: string;
-  pincode: string;
+  address_pin_code: string;
   emergencyContact: string;
   availability: string;
 }
@@ -69,9 +67,7 @@ export interface DeliveryApplicationDraft extends BaseApplicationDraft {
   preferredDeliveryZones: string;
   languagePreferences: string;
   delivery_vehicle_type: string;
-  vehicleType?: string;
   delivery_vehicle_number: string;
-  vehicleNumber?: string;
 }
 
 export interface ServiceExecutorApplicationDraft extends BaseApplicationDraft {
@@ -88,8 +84,8 @@ export interface ApplicationSubmissionResult {
   applicationNumber: string;
   status: ApplicationStatus;
   role: ApplicationRole;
-  shopId?: string;
-  shopName?: string;
+  shop_id?: string;
+  shop_name?: string;
   reviewEta: string;
   submittedAt: string;
 }
@@ -107,8 +103,8 @@ export interface ApplicationStatusResult {
   fullName: string;
   phone: string;
   email: string;
-  shopId?: string | null;
-  shopName?: string | null;
+  shop_id?: string | null;
+  shop_name?: string | null;
   status: ApplicationStatus;
   employeeId?: string | null;
   activatedAt?: string | null;

@@ -58,7 +58,7 @@ async function generateUniqueWorkerId(rolePrefix: string, prismaModel: 'delivery
 
   let candidate = nextId(rolePrefix, count);
   let attempts = 0;
-  const idField = prismaModel === 'deliveryAgent' ? 'agentId' : 'operatorId';
+  const idField = prismaModel === 'deliveryAgent' ? 'delivery_id' : 'provider_id';
   while (attempts < 50) {
     try {
       const existingPg = await (prisma as any)[prismaModel].findFirst({
@@ -108,8 +108,8 @@ function publicApplication(document: any) {
   const delivery_full_name = clean(document.delivery_full_name || document.fullName || draft.fullName);
   const delivery_email = clean(document.delivery_email || document.email || draft.email);
   const delivery_phone_number = clean(document.delivery_phone_number || document.phone || draft.phone);
-  const delivery_vehicle_type = clean(document.delivery_vehicle_type || document.vehicleType || draft.delivery_vehicle_type || draft.vehicleType);
-  const delivery_vehicle_number = clean(document.delivery_vehicle_number || document.vehicleNumber || draft.delivery_vehicle_number || draft.vehicleNumber);
+  const delivery_vehicle_type = clean(document.delivery_vehicle_type || draft.delivery_vehicle_type);
+  const delivery_vehicle_number = clean(document.delivery_vehicle_number || draft.delivery_vehicle_number);
   const delivery_id = (document.delivery_id || document.employeeId) ?? null;
   const delivery_status = String(document.delivery_status || document.status || 'pending');
 
@@ -125,16 +125,16 @@ function publicApplication(document: any) {
     email: delivery_email,
     phone: delivery_phone_number,
     status: delivery_status,
-    shopId: clean(document.shopId || draft.shopId),
-    shopName: clean(document.shopName || draft.shopName),
-    sellerId: clean(document.sellerId || draft.sellerId),
+    shop_id: clean(document.shop_id || draft.shop_id),
+    shop_name: clean(document.shop_name || draft.shop_name),
+    seller_id: clean(document.seller_id || draft.seller_id),
     applicationId: String(document.applicationId || document.applicationNumber || document._id),
     role: document.role,
     address: clean(document.address || draft.address),
     city: clean(document.city || draft.city),
     state: clean(document.state || draft.state),
     country: clean(document.country || draft.country),
-    address_pin_code: clean(document.address_pin_code || document.pincode || draft.pincode || draft.address_pin_code),
+    address_pin_code: clean(document.address_pin_code || draft.address_pin_code),
     activatedAt: document.activatedAt ?? null,
     rejectionReason: document.rejectionReason ?? null,
     reviewNotes: document.reviewNotes ?? null,
@@ -163,8 +163,8 @@ function deliveryWorker(document: any, profile: any = {}) {
   const delivery_full_name = String(profile.delivery_full_name || document.delivery_full_name || profile.fullName || document.fullName || profile.name || document.name || '');
   const delivery_email = String(profile.delivery_email || document.delivery_email || profile.email || document.email || '');
   const delivery_phone_number = String(profile.delivery_phone_number || document.delivery_phone_number || profile.phone || document.phone || '');
-  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || profile.vehicleType || document.vehicleType || '');
-  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || profile.vehicleNumber || document.vehicleNumber || '');
+  const delivery_vehicle_type = String(profile.delivery_vehicle_type || document.delivery_vehicle_type || '');
+  const delivery_vehicle_number = String(profile.delivery_vehicle_number || document.delivery_vehicle_number || '');
   const delivery_status = String(profile.delivery_status || document.delivery_status || profile.status || document.status || 'active');
   const delivery_rating = Number(profile.delivery_rating ?? document.delivery_rating ?? document.rating ?? profile.customerRating ?? profile.rating ?? 0);
   const delivery_latitude = profile.delivery_latitude ?? document.delivery_latitude ?? null;
@@ -190,9 +190,9 @@ function deliveryWorker(document: any, profile: any = {}) {
     delivery_latitude,
     delivery_longitude,
     delivery_is_available,
-    shopId: String(profile.shopId || document.shopId || ''),
-    shopName: String(profile.shopName || document.shopName || ''),
-    sellerId: String(profile.sellerId || document.sellerId || ''),
+    shop_id: String(profile.shop_id || document.shop_id || ''),
+    shop_name: String(profile.shop_name || profile.shopName || document.shop_name || document.shopName || ''),
+    seller_id: String(profile.seller_id || document.seller_id || ''),
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
@@ -250,9 +250,9 @@ function serviceWorker(document: any, profile: any = {}) {
     provider_experience,
     provider_status,
     status: provider_status,
-    shopId: String(profile.shopId || document.shopId || ''),
-    shopName: String(profile.shopName || document.shopName || ''),
-    sellerId: String(profile.sellerId || document.sellerId || ''),
+    shop_id: String(profile.shop_id || document.shop_id || ''),
+    shop_name: String(profile.shop_name || profile.shopName || document.shop_name || document.shopName || ''),
+    seller_id: String(profile.seller_id || document.seller_id || ''),
     city: String(profile.city || document.city || ''),
     state: String(profile.state || document.state || ''),
     address: String(profile.address || document.address || ''),
@@ -275,7 +275,7 @@ function serviceWorker(document: any, profile: any = {}) {
     passwordResetHistory: Array.isArray(profile.passwordResetHistory) ? profile.passwordResetHistory : Array.isArray(document.passwordResetHistory) ? document.passwordResetHistory : [],
     deviceHistory: Array.isArray(profile.deviceHistory) ? profile.deviceHistory : Array.isArray(document.deviceHistory) ? document.deviceHistory : [],
     suspiciousActivities: Array.isArray(profile.suspiciousActivities) ? profile.suspiciousActivities : Array.isArray(document.suspiciousActivities) ? document.suspiciousActivities : [],
-    online: Boolean(profile.online ?? document.isAvailable ?? document.isOnline),
+    online: Boolean(profile.online ?? document.isOnline),
   };
 }
 
@@ -381,7 +381,7 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
 
   const previousStatus = String(worker.delivery_status || worker.status || 'active');
   const status = clean(forcedStatus || body.delivery_status || body.status || body.newStatus || body.action || previousStatus) || previousStatus;
-  const adminId = String(body.adminId || body.performedBy || 'admin');
+  const admin_id = String(body.admin_id || body.performedBy || 'admin');
   const reason = clean(body.reason || body.statusReason || body.reviewNotes || body.notes || `Status changed to ${status}`);
   const notes = clean(body.notes || body.reviewNotes);
   const now = new Date().toISOString();
@@ -437,7 +437,7 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
     updatePayload.statusNotes = notes;
 
     if (['suspended', 'blocked', 'unavailable'].includes(status)) {
-      updatePayload.suspendedBy = adminId;
+      updatePayload.suspendedBy = admin_id;
     }
   }
 
@@ -461,7 +461,7 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
       previousStatus,
       newStatus: status,
       reason,
-      performedBy: adminId,
+      performedBy: admin_id,
     });
 
     if (['suspended', 'blocked', 'unavailable'].includes(status)) {
@@ -472,7 +472,7 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
         currentStatus: status,
         reason,
         notes,
-        performedBy: adminId,
+        performedBy: admin_id,
         suspendedAt: now,
         statusChangedAt: now,
       });
@@ -481,14 +481,14 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
     await writeActivity(DELIVERY_ACTIVITY, {
       employeeId,
       action: 'worker_status_changed',
-      adminId,
+      admin_id,
       details: { previousStatus, status, reason, notes },
     });
   } else if (Object.keys(updatePayload).length > 1) {
     await writeActivity(DELIVERY_ACTIVITY, {
       employeeId,
       action: 'profile_update',
-      adminId,
+      admin_id,
       details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
     });
   }
@@ -507,7 +507,7 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
 
   const previousStatus = String(worker.status || 'active');
   const status = clean(forcedStatus || body.status || body.newStatus || body.action || previousStatus) || previousStatus;
-  const adminId = String(body.adminId || body.performedBy || 'admin');
+  const admin_id = String(body.admin_id || body.performedBy || 'admin');
   const reason = clean(body.reason || body.statusReason || body.reviewNotes || body.notes || `Status changed to ${status}`);
   const notes = clean(body.notes || body.reviewNotes);
   const now = new Date().toISOString();
@@ -548,7 +548,7 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
     updatePayload.statusNotes = notes;
 
     if (['suspended', 'blocked', 'unavailable'].includes(status)) {
-      updatePayload.suspendedBy = adminId;
+      updatePayload.suspendedBy = admin_id;
     }
   }
 
@@ -571,20 +571,20 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
       previousStatus,
       newStatus: status,
       reason,
-      performedBy: adminId,
+      performedBy: admin_id,
     });
 
     await writeActivity(SERVICE_ACTIVITY, {
       employeeId,
       action: 'worker_status_changed',
-      adminId,
+      admin_id,
       details: { previousStatus, status, reason, notes },
     });
   } else if (Object.keys(updatePayload).length > 1) {
     await writeActivity(SERVICE_ACTIVITY, {
       employeeId,
       action: 'profile_update',
-      adminId,
+      admin_id,
       details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
     });
   }
@@ -593,7 +593,7 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
   return serviceWorker(updatedWorker || worker, updatedWorker || worker);
 }
 
-async function resetDeliveryWorkerPassword(employeeId: string, newPassword: string, adminId: string) {
+async function resetDeliveryWorkerPassword(employeeId: string, newPassword: string, admin_id: string) {
   const workerCollection = getDb().collection(DELIVERY_WORKERS);
   const worker = await workerCollection.findOne({ employeeId });
 
@@ -603,7 +603,7 @@ async function resetDeliveryWorkerPassword(employeeId: string, newPassword: stri
 
   const passwordHash = hashPassword(newPassword);
   const now = new Date().toISOString();
-  const historyEntry = { resetAt: now, performedBy: adminId };
+  const historyEntry = { resetAt: now, performedBy: admin_id };
   const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
 
   // 1. Authoritative password update in Delivery Neon (SSOT)
@@ -628,7 +628,7 @@ async function resetDeliveryWorkerPassword(employeeId: string, newPassword: stri
   await writeActivity(DELIVERY_ACTIVITY, {
     employeeId,
     action: 'password_reset',
-    adminId,
+    admin_id,
     details: { resetAt: now },
   });
 
@@ -638,7 +638,7 @@ async function resetDeliveryWorkerPassword(employeeId: string, newPassword: stri
   };
 }
 
-async function resetServiceWorkerPassword(employeeId: string, newPassword: string, adminId: string) {
+async function resetServiceWorkerPassword(employeeId: string, newPassword: string, admin_id: string) {
   const workerCollection = getDb().collection(SERVICE_WORKERS);
   const worker = await workerCollection.findOne({ employeeId });
 
@@ -648,7 +648,7 @@ async function resetServiceWorkerPassword(employeeId: string, newPassword: strin
 
   const passwordHash = hashPassword(newPassword);
   const now = new Date().toISOString();
-  const historyEntry = { resetAt: now, performedBy: adminId };
+  const historyEntry = { resetAt: now, performedBy: admin_id };
   const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
 
   // 1. Authoritative password update in Delivery Neon (SSOT)
@@ -673,7 +673,7 @@ async function resetServiceWorkerPassword(employeeId: string, newPassword: strin
   await writeActivity(SERVICE_ACTIVITY, {
     employeeId,
     action: 'password_reset',
-    adminId,
+    admin_id,
     details: { resetAt: now },
   });
 
@@ -683,7 +683,7 @@ async function resetServiceWorkerPassword(employeeId: string, newPassword: strin
   };
 }
 
-async function softDeleteDeliveryWorker(employeeId: string, adminId: string) {
+async function softDeleteDeliveryWorker(employeeId: string, admin_id: string) {
   const workerCollection = getDb().collection(DELIVERY_WORKERS);
   const worker = await workerCollection.findOne({ employeeId });
 
@@ -698,7 +698,7 @@ async function softDeleteDeliveryWorker(employeeId: string, adminId: string) {
       $set: {
         status: 'deleted',
         deletedAt: now,
-        deletedBy: adminId,
+        deletedBy: admin_id,
         online: false,
         updatedAt: now,
       },
@@ -710,14 +710,14 @@ async function softDeleteDeliveryWorker(employeeId: string, adminId: string) {
   await writeActivity(DELIVERY_ACTIVITY, {
     employeeId,
     action: 'worker_deleted',
-    adminId,
+    admin_id,
     details: { deletedAt: now },
   });
 
   return { employeeId, status: 'deleted', deletedAt: now };
 }
 
-async function softDeleteServiceWorker(employeeId: string, adminId: string) {
+async function softDeleteServiceWorker(employeeId: string, admin_id: string) {
   const workerCollection = getDb().collection(SERVICE_WORKERS);
   const worker = await workerCollection.findOne({ employeeId });
 
@@ -732,7 +732,7 @@ async function softDeleteServiceWorker(employeeId: string, adminId: string) {
       $set: {
         status: 'deleted',
         deletedAt: now,
-        deletedBy: adminId,
+        deletedBy: admin_id,
         online: false,
         updatedAt: now,
       },
@@ -744,17 +744,17 @@ async function softDeleteServiceWorker(employeeId: string, adminId: string) {
   await writeActivity(SERVICE_ACTIVITY, {
     employeeId,
     action: 'worker_deleted',
-    adminId,
+    admin_id,
     details: { deletedAt: now },
   });
 
   return { employeeId, status: 'deleted', deletedAt: now };
 }
 
-async function deleteDeliveryWorkerPermanent(employeeId: string, adminId: string) {
+async function deleteDeliveryWorkerPermanent(employeeId: string, admin_id: string) {
   const db = getDb();
   const worker = await db.collection(DELIVERY_WORKERS).findOne({
-    $or: [{ employeeId }, { delivery_id: employeeId }, { agentId: employeeId }],
+    $or: [{ employeeId }, { delivery_id: employeeId }],
   });
 
   const email = String(worker?.email || worker?.delivery_email || '').toLowerCase().trim();
@@ -763,7 +763,6 @@ async function deleteDeliveryWorkerPermanent(employeeId: string, adminId: string
   // 1. Delete from PostgreSQL Neon canonical table (DeliveryAgent)
   try {
     const orConditions: any[] = [
-      { agentId: employeeId },
       { delivery_id: employeeId },
     ];
     if (email) {
@@ -780,7 +779,6 @@ async function deleteDeliveryWorkerPermanent(employeeId: string, adminId: string
   const mongoIdQueries: any[] = [
     { employeeId },
     { delivery_id: employeeId },
-    { agentId: employeeId },
   ];
   if (email) mongoIdQueries.push({ email }, { delivery_email: email });
   if (phone) mongoIdQueries.push({ phone }, { delivery_phone_number: phone });
@@ -791,7 +789,6 @@ async function deleteDeliveryWorkerPermanent(employeeId: string, adminId: string
     $or: [
       { employeeId },
       { delivery_id: employeeId },
-      { agentId: employeeId },
     ],
   });
   await db.collection(DELIVERY_ACTIVITY).deleteMany({ employeeId });
@@ -799,10 +796,10 @@ async function deleteDeliveryWorkerPermanent(employeeId: string, adminId: string
   await db.collection(DELIVERY_AGENT_SUSPENSIONS).deleteMany({ employeeId });
   await db.collection(DELIVERY_ASSIGNMENT_LOGS).deleteMany({ employeeId });
 
-  return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: adminId };
+  return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: admin_id };
 }
 
-async function deleteServiceWorkerPermanent(employeeId: string, adminId: string) {
+async function deleteServiceWorkerPermanent(employeeId: string, admin_id: string) {
   const db = getDb();
   const worker = await db.collection(SERVICE_WORKERS).findOne({
     $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }],
@@ -848,10 +845,10 @@ async function deleteServiceWorkerPermanent(employeeId: string, adminId: string)
   await db.collection(SERVICE_ACTIVITY).deleteMany({ employeeId });
   await db.collection(SERVICE_STATUS_LOGS).deleteMany({ employeeId });
 
-  return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: adminId };
+  return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: admin_id };
 }
 
-async function createDeliveryAgentDirect(body: Record<string, unknown>, adminId: string) {
+async function createDeliveryAgentDirect(body: Record<string, unknown>, admin_id: string) {
   const db = getDb();
   const email = String(body.email || body.delivery_email || '').toLowerCase().trim();
   const phone = String(body.phone || body.delivery_phone_number || '').trim();
@@ -875,14 +872,14 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, adminId:
   const rawPassword = String(body.password || body.tempPassword || '').trim() || `OPENTRADE@${Math.floor(100000 + Math.random() * 900000)}`;
   const hashedPassword = hashPassword(rawPassword);
 
-  const vehicleType = clean(body.vehicleType || body.delivery_vehicle_type || 'motorcycle');
-  const vehicleNumber = clean(body.vehicleNumber || body.delivery_vehicle_number || '');
+  const delivery_vehicle_type = clean(body.delivery_vehicle_type || 'motorcycle');
+  const delivery_vehicle_number = clean(body.delivery_vehicle_number || '');
   const assignedRegions = normalizeList(body.assignedRegions || body.assignedZones);
   const city = clean(body.city || '');
   const state = clean(body.state || '');
-  const shopId = clean(body.shopId || '');
-  const shopName = clean(body.shopName || '');
-  const sellerId = clean(body.sellerId || '');
+  const shop_id = clean(body.shop_id || '');
+  const shop_name = clean(body.shop_name || body.shopName || '');
+  const seller_id = clean(body.seller_id || '');
   const mustChange = body.mustChangePassword !== false;
   const now = new Date().toISOString();
   const agentUuid = crypto.randomUUID();
@@ -914,21 +911,20 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, adminId:
   const agentProfile = {
     employeeId,
     delivery_id: employeeId,
-    agentId: employeeId,
     delivery_full_name: fullName,
     fullName,
     delivery_email: email,
     email,
     delivery_phone_number: phone,
     phone,
-    delivery_vehicle_type: vehicleType,
-    delivery_vehicle_number: vehicleNumber,
+    delivery_vehicle_type,
+    delivery_vehicle_number,
     city,
     state,
     assignedRegions,
-    shopId,
-    shopName,
-    sellerId,
+    shop_id,
+    shop_name,
+    seller_id,
     delivery_status: 'active',
     status: 'active',
     delivery_rating: 0,
@@ -954,8 +950,8 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, adminId:
   await writeActivity(DELIVERY_ACTIVITY, {
     employeeId,
     action: 'worker_created',
-    adminId,
-    details: { fullName, email, createdBy: adminId },
+    admin_id,
+    details: { fullName, email, createdBy: admin_id },
   });
 
   return {
@@ -963,8 +959,8 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, adminId:
     fullName,
     email,
     phone,
-    vehicleType,
-    vehicleNumber,
+    delivery_vehicle_type,
+    delivery_vehicle_number,
     assignedRegions,
     temporaryPassword: rawPassword,
     mustChangePassword: mustChange,
@@ -973,7 +969,7 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, adminId:
   };
 }
 
-async function createServiceExecutorDirect(body: Record<string, unknown>, adminId: string) {
+async function createServiceExecutorDirect(body: Record<string, unknown>, admin_id: string) {
   const db = getDb();
   const email = String(body.email || body.provider_email || '').toLowerCase().trim();
   const phone = String(body.phone || body.provider_phone_number || '').trim();
@@ -1002,9 +998,9 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, adminI
   const assignedRegions = normalizeList(body.assignedRegions || body.assignedZones);
   const city = clean(body.city || '');
   const state = clean(body.state || '');
-  const shopId = clean(body.shopId || '');
-  const shopName = clean(body.shopName || '');
-  const sellerId = clean(body.sellerId || '');
+  const shop_id = clean(body.shop_id || '');
+  const shop_name = clean(body.shop_name || body.shopName || '');
+  const seller_id = clean(body.seller_id || '');
   const mustChange = body.mustChangePassword !== false;
   const now = new Date().toISOString();
   const opUuid = crypto.randomUUID();
@@ -1050,9 +1046,9 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, adminI
     assignedRegions,
     city,
     state,
-    shopId,
-    shopName,
-    sellerId,
+    shop_id,
+    shop_name,
+    seller_id,
     provider_status: 'active',
     status: 'active',
     provider_rating: 0,
@@ -1077,8 +1073,8 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, adminI
   await writeActivity(SERVICE_ACTIVITY, {
     employeeId,
     action: 'worker_created',
-    adminId,
-    details: { fullName, email, createdBy: adminId },
+    admin_id,
+    details: { fullName, email, createdBy: admin_id },
   });
 
   return {
@@ -1097,7 +1093,7 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, adminI
   };
 }
 
-async function forceLogoutDeliveryWorker(employeeId: string, adminId: string) {
+async function forceLogoutDeliveryWorker(employeeId: string, admin_id: string) {
   const workerCollection = getDb().collection(DELIVERY_WORKERS);
   const now = new Date().toISOString();
 
@@ -1115,14 +1111,14 @@ async function forceLogoutDeliveryWorker(employeeId: string, adminId: string) {
   await writeActivity(DELIVERY_ACTIVITY, {
     employeeId,
     action: 'force_logout',
-    adminId,
+    admin_id,
     details: { forcedAt: now },
   });
 
   return { employeeId, lastLogoutAt: now };
 }
 
-async function forceLogoutServiceWorker(employeeId: string, adminId: string) {
+async function forceLogoutServiceWorker(employeeId: string, admin_id: string) {
   const workerCollection = getDb().collection(SERVICE_WORKERS);
   const now = new Date().toISOString();
 
@@ -1140,7 +1136,7 @@ async function forceLogoutServiceWorker(employeeId: string, adminId: string) {
   await writeActivity(SERVICE_ACTIVITY, {
     employeeId,
     action: 'force_logout',
-    adminId,
+    admin_id,
     details: { forcedAt: now },
   });
 
@@ -1154,7 +1150,7 @@ async function createDeliveryAssignment(body: Record<string, unknown>, employeeI
 
   if (employeeId) {
     const worker = await getDb().collection(DELIVERY_WORKERS).findOne({
-      $or: [{ employeeId }, { delivery_id: employeeId }, { agentId: employeeId }],
+      $or: [{ employeeId }, { delivery_id: employeeId }],
     });
     if (worker) {
       const workerStatus = String(worker.delivery_status || worker.status || 'active').toLowerCase();
@@ -1166,7 +1162,7 @@ async function createDeliveryAssignment(body: Record<string, unknown>, employeeI
 
   const document = {
     assignmentId,
-    orderId: clean(body.orderId),
+    order_id: clean(body.order_id),
     employeeId,
     customerName: clean(body.customerName),
     customerPhone: clean(body.customerPhone),
@@ -1193,11 +1189,11 @@ async function createDeliveryAssignment(body: Record<string, unknown>, employeeI
     newStatus: 'assigned',
     action: 'assignment_created',
     reason: 'New assignment created by admin',
-    performedBy: String(body.adminId || body.performedBy || 'admin'),
+    performedBy: String(body.admin_id || body.performedBy || 'admin'),
     createdAt: now,
   });
-  await writeActivity(DELIVERY_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', adminId: String(body.adminId || body.performedBy || 'admin'), details: document });
-  await writeNotification(DELIVERY_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Order ${document.orderId} is ready.`, category: 'assignment', severity: 'info', meta: document });
+  await writeActivity(DELIVERY_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', admin_id: String(body.admin_id || body.performedBy || 'admin'), details: document });
+  await writeNotification(DELIVERY_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Order ${document.order_id} is ready.`, category: 'assignment', severity: 'info', meta: document });
 
   return document;
 }
@@ -1237,7 +1233,7 @@ async function createServiceAssignment(body: Record<string, unknown>, employeeId
   };
 
   await getDb().collection(SERVICE_ASSIGNMENTS).insertOne(document);
-  await writeActivity(SERVICE_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', adminId: String(body.adminId || body.performedBy || 'admin'), details: document });
+  await writeActivity(SERVICE_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', admin_id: String(body.admin_id || body.performedBy || 'admin'), details: document });
   await writeNotification(SERVICE_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Service request ${document.requestId} is ready.`, category: 'assignment', severity: 'info', meta: document });
 
   return document;
@@ -1272,7 +1268,7 @@ async function updateServiceAssignment(assignmentId: string, body: Record<string
   await writeActivity(SERVICE_ACTIVITY, {
     employeeId: nextEmployeeId || previousEmployeeId,
     action,
-    adminId: String(body.adminId || body.performedBy || 'admin'),
+    admin_id: String(body.admin_id || body.performedBy || 'admin'),
     details: {
       assignmentId,
       previousStatus,
@@ -1323,7 +1319,7 @@ async function updateDeliveryWorkerStatus(employeeId: string, status: string, bo
   }
 
   const previousStatus = String(worker.status || 'active');
-  const adminId = String(body.adminId || body.performedBy || 'admin');
+  const admin_id = String(body.admin_id || body.performedBy || 'admin');
   const reason = clean(body.reason || body.statusReason || body.reviewNotes || body.notes || `Status changed to ${status}`);
   const notes = clean(body.notes || body.reviewNotes);
   const now = new Date().toISOString();
@@ -1337,7 +1333,7 @@ async function updateDeliveryWorkerStatus(employeeId: string, status: string, bo
         statusNotes: notes,
         previousStatus,
         statusChangedAt: now,
-        suspendedBy: adminId,
+        suspendedBy: admin_id,
         updatedAt: now,
       },
     },
@@ -1350,7 +1346,7 @@ async function updateDeliveryWorkerStatus(employeeId: string, status: string, bo
     previousStatus,
     newStatus: status,
     reason,
-    performedBy: adminId,
+    performedBy: admin_id,
   });
 
   if (['suspended', 'blocked', 'unavailable'].includes(status)) {
@@ -1361,7 +1357,7 @@ async function updateDeliveryWorkerStatus(employeeId: string, status: string, bo
       currentStatus: status,
       reason,
       notes,
-      performedBy: adminId,
+      performedBy: admin_id,
       suspendedAt: now,
       statusChangedAt: now,
     });
@@ -1370,7 +1366,7 @@ async function updateDeliveryWorkerStatus(employeeId: string, status: string, bo
   await writeActivity(DELIVERY_ACTIVITY, {
     employeeId,
     action: 'worker_status_changed',
-    adminId,
+    admin_id,
     details: { previousStatus, status, reason, notes },
   });
 
@@ -1393,7 +1389,7 @@ async function updateDeliveryAssignmentStatus(assignmentId: string, body: Record
   }
 
   const previousStatus = String(assignment.status || 'assigned');
-  const adminId = String(body.adminId || body.performedBy || 'admin');
+  const admin_id = String(body.admin_id || body.performedBy || 'admin');
   const reason = clean(body.reason || body.notes || body.comment || `Assignment ${action}`);
   const now = new Date().toISOString();
 
@@ -1417,14 +1413,14 @@ async function updateDeliveryAssignmentStatus(assignmentId: string, body: Record
     newStatus: status,
     action,
     reason,
-    performedBy: adminId,
+    performedBy: admin_id,
     createdAt: now,
   });
 
   await writeActivity(DELIVERY_ACTIVITY, {
     employeeId: String(assignment.employeeId || ''),
     action,
-    adminId,
+    admin_id,
     details: { assignmentId, previousStatus, newStatus: status, reason },
   });
 
@@ -1451,9 +1447,9 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
     fullName: clean(body.fullName),
     phone: clean(body.phone),
     email: clean(body.email),
-    shopId: clean(body.shopId),
-    shopName: clean(body.shopName),
-    sellerId: clean(body.sellerId),
+    shop_id: clean(body.shop_id),
+    shop_name: clean(body.shop_name || body.shopName),
+    seller_id: clean(body.seller_id),
     address: clean(body.address),
     city: clean(body.city),
     state: clean(body.state),
@@ -1597,9 +1593,9 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     fullName: application.delivery_full_name || application.provider_name || application.fullName,
     email: application.delivery_email || application.provider_email || application.email,
     phone: application.delivery_phone_number || application.provider_phone_number || application.phone,
-    shopId: clean(application.shopId || application.draft?.shopId || body.shopId),
-    shopName: clean(application.shopName || application.draft?.shopName || body.shopName),
-    sellerId: clean(application.sellerId || application.draft?.sellerId || body.sellerId),
+    shop_id: clean(application.shop_id || application.draft?.shop_id || body.shop_id),
+    shop_name: clean(application.shop_name || application.draft?.shop_name || body.shop_name),
+    seller_id: clean(application.seller_id || application.draft?.seller_id || body.seller_id),
     city: application.city,
     state: application.state,
     status: 'active',
@@ -1637,7 +1633,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
       verificationChecklist: body.verificationChecklist || null,
       trustScore: Number(body.trustScore ?? 100),
       compensationRate: body.compensationRate || null,
-      verifiedBy: clean(body.sellerId || body.adminId || 'seller'),
+      verifiedBy: clean(body.seller_id || body.admin_id || 'seller'),
       updatedAt: now,
     },
   });
@@ -1646,7 +1642,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
     applicationId: application.applicationId,
     employeeId,
     action: 'application_approved',
-    adminId: String(body.adminId || body.sellerId || 'admin'),
+    admin_id: String(body.admin_id || body.seller_id || 'admin'),
     details: { assignedRegions: regions, serviceCategories: categories, compensationRate: body.compensationRate },
   });
 
@@ -1674,7 +1670,7 @@ async function rejectApplication(collectionName: string, body: Record<string, un
   const resubmissionRequiredFor = normalizeList(body.resubmissionRequiredFor || body.defectiveDocuments);
   const nextStatus = isResubmission ? 'resubmission_required' : 'rejected';
   const reason = clean(body.reason || body.rejectionReason || body.reviewNotes || (isResubmission ? 'Resubmission requested by shop owner' : 'Application rejected'));
-  const reviewerId = clean(body.sellerId || body.adminId || 'seller');
+  const reviewerId = clean(body.seller_id || body.admin_id || 'seller');
   const now = new Date().toISOString();
 
   await collection.updateOne({ applicationId }, {
@@ -1744,7 +1740,7 @@ router.get(['/delivery/applications', '/delivery/applications/pending'], async (
     const limit = Math.max(1, Number(req.query.limit || 20));
     const city = clean(req.query.city);
     const delivery_vehicle_type = clean(req.query.delivery_vehicle_type);
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     const status = clean(req.query.status).toLowerCase();
     const q = clean(req.query.q);
 
@@ -1792,13 +1788,12 @@ router.get(['/delivery/applications', '/delivery/applications/pending'], async (
         },
       ];
     }
-    if (shopId) {
+    if (shop_id) {
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
         {
           $or: [
-            { shopId },
-            { 'draft.shopId': shopId },
+            { shop_id }, { 'draft.shop_id': shop_id },
           ],
         },
       ];
@@ -1840,7 +1835,7 @@ const handleRejectDeliveryApp = async (req: any, res: any) => {
     await writeActivity(DELIVERY_ACTIVITY, {
       applicationId: req.params.applicationId,
       action: 'application_rejected',
-      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
+      admin_id: String(req.body.admin_id || req.body.seller_id || 'seller'),
       details: { reason: result.reason },
     });
     res.json(toSuccess('Delivery application rejected.', result));
@@ -1860,7 +1855,7 @@ router.patch('/delivery/applications/:applicationId/resubmission', async (req, r
     await writeActivity(DELIVERY_ACTIVITY, {
       applicationId: req.params.applicationId,
       action: 'application_resubmission_requested',
-      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
+      admin_id: String(req.body.admin_id || req.body.seller_id || 'seller'),
       details: { reason: result.reason, resubmissionRequiredFor: result.resubmissionRequiredFor },
     });
     res.json(toSuccess('Delivery application resubmission requested.', result));
@@ -1874,7 +1869,7 @@ router.get('/service-applications', async (req, res) => {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.max(1, Number(req.query.limit || 20));
     const q = clean(req.query.q);
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     const status = clean(req.query.status).toLowerCase();
     const filter: Record<string, unknown> = {};
 
@@ -1907,13 +1902,12 @@ router.get('/service-applications', async (req, res) => {
         },
       ];
     }
-    if (shopId) {
+    if (shop_id) {
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
         {
           $or: [
-            { shopId },
-            { 'draft.shopId': shopId },
+            { shop_id }, { 'draft.shop_id': shop_id },
           ],
         },
       ];
@@ -1955,7 +1949,7 @@ const handleRejectServiceApp = async (req: any, res: any) => {
     await writeActivity(SERVICE_ACTIVITY, {
       applicationId: req.params.applicationId,
       action: 'application_rejected',
-      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
+      admin_id: String(req.body.admin_id || req.body.seller_id || 'seller'),
       details: { reason: result.reason },
     });
     res.json(toSuccess('Service application rejected.', result));
@@ -1975,7 +1969,7 @@ router.patch('/service-applications/:applicationId/resubmission', async (req, re
     await writeActivity(SERVICE_ACTIVITY, {
       applicationId: req.params.applicationId,
       action: 'application_resubmission_requested',
-      adminId: String(req.body.adminId || req.body.sellerId || 'seller'),
+      admin_id: String(req.body.admin_id || req.body.seller_id || 'seller'),
       details: { reason: result.reason, resubmissionRequiredFor: result.resubmissionRequiredFor },
     });
     res.json(toSuccess('Service application resubmission requested.', result));
@@ -1991,11 +1985,12 @@ router.get('/delivery/agents', async (req, res) => {
     const q = clean(req.query.q);
     const status = clean(req.query.status);
     const region = clean(req.query.region);
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     const profiles = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
     const workers = profiles.map((profile: any) => deliveryWorker(profile, profile));
     const filtered = workers.filter((worker: any) => {
-      if (shopId && worker.shopId && worker.shopId !== shopId) return false;
+      const workerShopId = clean(worker.shop_id);
+      if (shop_id && workerShopId && workerShopId !== shop_id) return false;
       if (status && worker.status !== status) return false;
       if (region && !worker.assignedRegions.some((value: any) => value.toLowerCase() === region.toLowerCase())) return false;
       if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
@@ -2042,7 +2037,7 @@ router.post('/delivery/agents/:employeeId/reset-password', async (req, res) => {
       return res.status(400).json({ success: false, message: 'newPassword is required.', data: null, error: null });
     }
 
-    const result = await resetDeliveryWorkerPassword(req.params.employeeId, newPassword, String(req.body.adminId || req.body.performedBy || 'admin'));
+    const result = await resetDeliveryWorkerPassword(req.params.employeeId, newPassword, String(req.body.admin_id || req.body.performedBy || 'admin'));
     res.json(toSuccess('Delivery agent password reset.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to reset delivery agent password.', data: null, error: String(error) });
@@ -2060,7 +2055,7 @@ router.post('/delivery/agents/:employeeId/assignments', async (req, res) => {
 
 router.post('/delivery/agents/:employeeId/force-logout', async (req, res) => {
   try {
-    const result = await forceLogoutDeliveryWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
+    const result = await forceLogoutDeliveryWorker(req.params.employeeId, String(req.body.admin_id || req.body.performedBy || 'admin'));
     res.json(toSuccess('Delivery agent force logged out.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to force logout delivery agent.', data: null, error: String(error) });
@@ -2069,8 +2064,8 @@ router.post('/delivery/agents/:employeeId/force-logout', async (req, res) => {
 
 router.post('/delivery/agents', async (req, res) => {
   try {
-    const adminId = String(req.body.adminId || req.body.performedBy || req.body.sellerId || 'seller');
-    const result = await createDeliveryAgentDirect(req.body as Record<string, unknown>, adminId);
+    const admin_id = String(req.body.admin_id || req.body.performedBy || req.body.seller_id || 'seller');
+    const result = await createDeliveryAgentDirect(req.body as Record<string, unknown>, admin_id);
     res.status(201).json(toSuccess('Delivery agent created successfully.', result));
   } catch (error: any) {
     res.status(400).json({ success: false, message: error?.message || 'Failed to create delivery agent.', data: null, error: String(error) });
@@ -2079,8 +2074,8 @@ router.post('/delivery/agents', async (req, res) => {
 
 router.delete('/delivery/agents/:employeeId', async (req, res) => {
   try {
-    const adminId = String(req.body?.adminId || req.body?.performedBy || req.query.adminId || 'seller');
-    const result = await deleteDeliveryWorkerPermanent(req.params.employeeId, adminId);
+    const admin_id = String(req.body?.admin_id || req.body?.performedBy || req.query.admin_id || 'seller');
+    const result = await deleteDeliveryWorkerPermanent(req.params.employeeId, admin_id);
     res.json(toSuccess('Delivery agent and all associated data permanently deleted from database.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to delete delivery agent.', data: null, error: String(error) });
@@ -2121,11 +2116,12 @@ router.get('/service/executors', async (req, res) => {
     const q = clean(req.query.q);
     const status = clean(req.query.status);
     const category = clean(req.query.category);
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     const profiles = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
     const workers = profiles.map((profile: any) => serviceWorker(profile, profile));
     const filtered = workers.filter((worker: any) => {
-      if (shopId && worker.shopId && worker.shopId !== shopId) return false;
+      const workerShopId = clean(worker.shop_id);
+      if (shop_id && workerShopId && workerShopId !== shop_id) return false;
       if (status && worker.status !== status) return false;
       if (category && !worker.serviceCategories.some((value: any) => value.toLowerCase() === category.toLowerCase())) return false;
       if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
@@ -2172,7 +2168,7 @@ router.post('/service/executors/:employeeId/reset-password', async (req, res) =>
       return res.status(400).json({ success: false, message: 'newPassword is required.', data: null, error: null });
     }
 
-    const result = await resetServiceWorkerPassword(req.params.employeeId, newPassword, String(req.body.adminId || req.body.performedBy || 'admin'));
+    const result = await resetServiceWorkerPassword(req.params.employeeId, newPassword, String(req.body.admin_id || req.body.performedBy || 'admin'));
     res.json(toSuccess('Service executor password reset.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to reset service executor password.', data: null, error: String(error) });
@@ -2190,7 +2186,7 @@ router.post('/service/executors/:employeeId/assignments', async (req, res) => {
 
 router.post('/service/executors/:employeeId/force-logout', async (req, res) => {
   try {
-    const result = await forceLogoutServiceWorker(req.params.employeeId, String(req.body.adminId || req.body.performedBy || 'admin'));
+    const result = await forceLogoutServiceWorker(req.params.employeeId, String(req.body.admin_id || req.body.performedBy || 'admin'));
     res.json(toSuccess('Service executor force logged out.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to force logout service executor.', data: null, error: String(error) });
@@ -2199,8 +2195,8 @@ router.post('/service/executors/:employeeId/force-logout', async (req, res) => {
 
 router.post('/service/executors', async (req, res) => {
   try {
-    const adminId = String(req.body.adminId || req.body.performedBy || req.body.sellerId || 'seller');
-    const result = await createServiceExecutorDirect(req.body as Record<string, unknown>, adminId);
+    const admin_id = String(req.body.admin_id || req.body.performedBy || req.body.seller_id || 'seller');
+    const result = await createServiceExecutorDirect(req.body as Record<string, unknown>, admin_id);
     res.status(201).json(toSuccess('Service executor created successfully.', result));
   } catch (error: any) {
     res.status(400).json({ success: false, message: error?.message || 'Failed to create service executor.', data: null, error: String(error) });
@@ -2209,8 +2205,8 @@ router.post('/service/executors', async (req, res) => {
 
 router.delete('/service/executors/:employeeId', async (req, res) => {
   try {
-    const adminId = String(req.body?.adminId || req.body?.performedBy || req.query.adminId || 'seller');
-    const result = await deleteServiceWorkerPermanent(req.params.employeeId, adminId);
+    const admin_id = String(req.body?.admin_id || req.body?.performedBy || req.query.admin_id || 'seller');
+    const result = await deleteServiceWorkerPermanent(req.params.employeeId, admin_id);
     res.json(toSuccess('Service executor and all associated data permanently deleted from database.', result));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to delete service executor.', data: null, error: String(error) });
@@ -2260,17 +2256,17 @@ router.get('/delivery/assignments', async (req, res) => {
     const employeeId = clean(req.query.employeeId);
     const status = clean(req.query.status);
     const q = clean(req.query.q);
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     const filter: Record<string, unknown> = {};
     if (employeeId) filter.employeeId = employeeId;
     if (status) filter.status = status;
-    if (shopId) {
-      filter.$or = [{ shopId }, { shop_id: shopId }];
+    if (shop_id) {
+      filter.shop_id = shop_id;
     }
     if (q) {
       const qCondition = [
         { assignmentId: new RegExp(q, 'i') },
-        { orderId: new RegExp(q, 'i') },
+        { order_id: new RegExp(q, 'i') },
         { employeeId: new RegExp(q, 'i') },
         { customerName: new RegExp(q, 'i') },
         { customerPhone: new RegExp(q, 'i') },
@@ -2329,7 +2325,7 @@ router.patch('/delivery/assignments/:assignmentId/reassign', async (req, res) =>
       return response404(res, 'Target delivery agent not found.');
     }
 
-    const adminId = String(req.body.adminId || req.body.performedBy || 'admin');
+    const admin_id = String(req.body.admin_id || req.body.performedBy || 'admin');
     const reason = clean(req.body.reason || req.body.notes || 'Manual reassignment');
     const now = new Date().toISOString();
 
@@ -2355,21 +2351,21 @@ router.patch('/delivery/assignments/:assignmentId/reassign', async (req, res) =>
       newStatus: 'assigned',
       action: 'assignment_reassigned',
       reason,
-      performedBy: adminId,
+      performedBy: admin_id,
       createdAt: now,
     });
 
     await writeActivity(DELIVERY_ACTIVITY, {
       employeeId: newEmployeeId,
       action: 'assignment_reassigned',
-      adminId,
+      admin_id,
       details: { assignmentId: req.params.assignmentId, previousEmployeeId: String(assignment.employeeId || ''), reason },
     });
 
     await writeNotification(DELIVERY_NOTIFICATIONS, {
       employeeId: newEmployeeId,
       title: 'Delivery reassigned',
-      body: `Order ${String(assignment.orderId || '')} was reassigned to you.`,
+      body: `Order ${String(assignment.order_id || '')} was reassigned to you.`,
       category: 'assignment',
       severity: 'info',
       meta: { assignmentId: req.params.assignmentId, previousEmployeeId: String(assignment.employeeId || '') },
@@ -2425,7 +2421,7 @@ router.get('/delivery/deliveries/active', async (req, res) => {
     if (q) {
       filter.$or = [
         { assignmentId: new RegExp(q, 'i') },
-        { orderId: new RegExp(q, 'i') },
+        { order_id: new RegExp(q, 'i') },
         { employeeId: new RegExp(q, 'i') },
         { customerName: new RegExp(q, 'i') },
         { customerPhone: new RegExp(q, 'i') },
@@ -2447,12 +2443,12 @@ router.get('/service/assignments', async (req, res) => {
     const limit = Math.max(1, Number(req.query.limit || 25));
     const employeeId = clean(req.query.employeeId);
     const status = clean(req.query.status);
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     const filter: Record<string, unknown> = {};
     if (employeeId) filter.employeeId = employeeId;
     if (status) filter.status = status;
-    if (shopId) {
-      filter.$or = [{ shopId }, { shop_id: shopId }];
+    if (shop_id) {
+      filter.shop_id = shop_id;
     }
     const collection = getDb().collection(SERVICE_ASSIGNMENTS);
     const total = await collection.countDocuments(filter);
@@ -2540,7 +2536,7 @@ router.get('/delivery/activity-monitoring', async (req, res) => {
       filter.$or = [
         { action: new RegExp(q, 'i') },
         { employeeId: new RegExp(q, 'i') },
-        { adminId: new RegExp(q, 'i') },
+        { admin_id: new RegExp(q, 'i') },
         { 'details.reason': new RegExp(q, 'i') },
         { 'details.status': new RegExp(q, 'i') },
         { 'details.assignmentId': new RegExp(q, 'i') },
@@ -2576,7 +2572,7 @@ router.get('/service/activity-monitoring', async (req, res) => {
       filter.$or = [
         { action: new RegExp(q, 'i') },
         { employeeId: new RegExp(q, 'i') },
-        { adminId: new RegExp(q, 'i') },
+        { admin_id: new RegExp(q, 'i') },
         { 'details.reason': new RegExp(q, 'i') },
         { 'details.status': new RegExp(q, 'i') },
         { 'details.assignmentId': new RegExp(q, 'i') },
@@ -2593,12 +2589,12 @@ router.get('/service/activity-monitoring', async (req, res) => {
 
 router.get('/delivery/analytics', async (req, res) => {
   try {
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     let workers = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
     let assignments = await getDb().collection(DELIVERY_ASSIGNMENTS).find({}).toArray();
-    if (shopId) {
-      workers = workers.filter((worker: any) => clean(worker.shopId || worker.shop_id) === shopId);
-      assignments = assignments.filter((assignment: any) => clean(assignment.shopId || assignment.shop_id) === shopId);
+    if (shop_id) {
+      workers = workers.filter((worker: any) => clean(worker.shop_id) === shop_id);
+      assignments = assignments.filter((assignment: any) => clean(assignment.shop_id) === shop_id);
     }
     res.json(toSuccess('Delivery analytics fetched.', {
       stats: {
@@ -2616,12 +2612,12 @@ router.get('/delivery/analytics', async (req, res) => {
 
 router.get('/service/analytics', async (req, res) => {
   try {
-    const shopId = clean(req.query.shopId);
+    const shop_id = clean(req.query.shop_id);
     let workers = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
     let assignments = await getDb().collection(SERVICE_ASSIGNMENTS).find({}).toArray();
-    if (shopId) {
-      workers = workers.filter((worker: any) => clean(worker.shopId || worker.shop_id) === shopId);
-      assignments = assignments.filter((assignment: any) => clean(assignment.shopId || assignment.shop_id) === shopId);
+    if (shop_id) {
+      workers = workers.filter((worker: any) => clean(worker.shop_id) === shop_id);
+      assignments = assignments.filter((assignment: any) => clean(assignment.shop_id) === shop_id);
     }
     res.json(toSuccess('Service analytics fetched.', {
       stats: {
@@ -2709,7 +2705,7 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
       ? req.body.assignmentIds.map((item: unknown) => clean(item)).filter(Boolean)
       : [];
     const employeeId = clean(req.body.employeeId);
-    const adminId = String(req.body.adminId || req.body.performedBy || 'admin');
+    const admin_id = String(req.body.admin_id || req.body.performedBy || 'admin');
     const status = clean(req.body.status || 'settled') || 'settled';
     const notes = clean(req.body.notes || req.body.reason || 'COD settlement processed');
     const assignmentCollection = getDb().collection(DELIVERY_ASSIGNMENTS);
@@ -2756,7 +2752,7 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
       totalAmount,
       settledCount: assignments.length,
       notes,
-      processedBy: adminId,
+      processedBy: admin_id,
       processedAt: now,
       createdAt: now,
       updatedAt: now,
@@ -2765,9 +2761,9 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
     await getDb().collection(DELIVERY_COD_SETTLEMENTS).insertOne(settlementDocument);
 
     await writeActivity(DELIVERY_ACTIVITY, {
-      employeeId: employeeId || adminId,
+      employeeId: employeeId || admin_id,
       action: 'cod_settlement_processed',
-      adminId,
+      admin_id,
       details: settlementDocument,
     });
 

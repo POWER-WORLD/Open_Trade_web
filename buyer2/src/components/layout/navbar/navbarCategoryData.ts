@@ -7,7 +7,7 @@ export type NavbarCategory = {
   iconBg?: string;
 };
 
-export const shopCategories: NavbarCategory[] = [
+export const seller_space_categories: NavbarCategory[] = [
   { name: "All", icon: "fa-list" },
   { name: "Clothing Stores", count: "1,234", icon: "fa-shirt", bgFrom: "from-blue-50", bgTo: "to-blue-100", iconBg: "bg-blue-600" },
   { name: "Electronic Shops", count: "892", icon: "fa-laptop", bgFrom: "from-indigo-50", bgTo: "to-indigo-100", iconBg: "bg-indigo-600" },

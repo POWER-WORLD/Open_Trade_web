@@ -16,7 +16,7 @@ import { sendSuccess } from '../../utils/response';
 import { authService } from '../auth/auth.service';
 
 function getDeliveryId(req: Request): string | number {
-  const delivery_id = req.auth?.delivery_id ?? req.auth?.agentId;
+  const delivery_id = req.auth?.delivery_id ?? req.auth?.employeeId;
   if (!delivery_id) {
     throw new AppError(403, 'Authorization required.');
   }
@@ -28,7 +28,7 @@ export async function getAssignedOrdersController(req: Request, res: Response, n
     const params = deliveryParamsSchema.parse(req.params);
     const query = paginationSchema.parse(req.query);
     const delivery_id = getDeliveryId(req);
-    const targetAgentId = params.delivery_id || params.agent_id;
+    const targetAgentId = params.delivery_id;
 
     if (req.auth?.employeeId !== targetAgentId && String(delivery_id) !== String(targetAgentId)) {
       throw new AppError(403, 'You can only access your assigned orders.');

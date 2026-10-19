@@ -209,13 +209,13 @@ export default function CartPage() {
     setBookingItem(null);
 
     void (async () => {
-      let providerId = "";
-      let sellerId = "";
+      let provider_id = "";
+      let seller_id = "";
 
       try {
         const service = await getServiceById(item.item_id);
-        providerId = service?.provider_id ?? "";
-        sellerId = service?.seller_id ?? "";
+        provider_id = service?.provider_id ?? "";
+        seller_id = service?.seller_id ?? "";
       } catch {
         // Best-effort enrichment only; checkout has its own fallback resolution.
       }
@@ -223,18 +223,12 @@ export default function CartPage() {
       const params = new URLSearchParams({
         bookingMode: "true",
         fromCart: "true",
-        cartItemId: item.ref_id,
         cart_item_id: item.ref_id,
-        serviceId: item.item_id,
         service_id: item.item_id,
-        providerId,
-        provider_id: providerId,
-        sellerId,
-        seller_id: sellerId,
-        title: item.order_item_name,
+        provider_id,
+        seller_id,
         service_name: item.order_item_name,
         thumbnail: item.order_item_thumbnail ?? "",
-        price: String(data.planPrice || item.order_item_price || 0),
         service_price: String(data.planPrice || item.order_item_price || 0),
         currency: item.order_item_currency ?? "USD",
         planId: data.planId,

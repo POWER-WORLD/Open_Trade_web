@@ -5,18 +5,18 @@ import {
 } from '../../account/entities/SellerShopEntity.js';
 
 export class IdentityRepository {
-  async resolveSellerIdByUserId(userId, fallbackSellerId = userId) {
+  async resolveSellerIdByUserId(user_id, fallback_seller_id = user_id) {
     const { rows } = await pgPool.query(
       `SELECT user_id, seller_id
        FROM seller_users
        WHERE user_id = $1
        LIMIT 1`,
-      [userId]
+      [user_id]
     );
 
     const row = rows[0];
     if (!row) {
-      return fallbackSellerId || userId;
+      return fallback_seller_id || user_id;
     }
 
     const existingSellerId = typeof row.seller_id === 'string' ? row.seller_id.trim() : '';
@@ -30,7 +30,7 @@ export class IdentityRepository {
        SET seller_id = $2, updated_at = NOW()
        WHERE user_id = $1
          AND (seller_id IS NULL OR BTRIM(seller_id) = '')`,
-      [userId, row.user_id]
+      [user_id, row.user_id]
     );
 
     return row.user_id;
@@ -127,8 +127,8 @@ export class IdentityRepository {
       seller_id,
       shop_name,
       shop_type,
-      categories,
-      subcategories,
+      seller_space_categories,
+      seller_space_subcategories,
       business_email,
       business_phone
     } = shopData;
@@ -136,39 +136,30 @@ export class IdentityRepository {
     const resolvedShopId = shop_id;
     const resolvedUserId = user_id;
     const resolvedSellerId = await this.resolveSellerIdByUserId(resolvedUserId, seller_id || resolvedUserId);
-    const resolvedShopName = shop_name || shopData.spaceName || shopData.space_name;
-    const resolvedShopType = shop_type || shopData.space_type || shopData.spaceType || 'goods';
-    const resolvedBusinessEmail = business_email || shopData.businessEmail || shopData.shop_email;
-    const resolvedBusinessPhone = business_phone || shopData.businessPhone || shopData.shop_phone_number;
-    const taxonomy = normalizeShopTaxonomyFields({ categories, subcategories });
+    const resolvedShopName = shop_name;
+    const resolvedShopType = shop_type || 'goods';
+    const resolvedBusinessEmail = business_email || null;
+    const resolvedBusinessPhone = business_phone || null;
+    const taxonomy = normalizeShopTaxonomyFields({
+      seller_space_categories,
+      seller_space_subcategories
+    });
 
     const createdShop = await SellerShop.findOneAndUpdate(
-      { $or: [{ seller_id: resolvedSellerId }, { sellerId: resolvedSellerId }, { user_id: resolvedUserId }, { userId: resolvedUserId }] },
+      { $or: [{ seller_id: resolvedSellerId }, { user_id: resolvedUserId }] },
       {
         $set: {
           shop_id: resolvedShopId,
           seller_id: resolvedSellerId,
-          shopId: resolvedShopId,
-          sellerId: resolvedSellerId,
           user_id: resolvedUserId,
-          userId: resolvedUserId,
           shop_name: resolvedShopName,
-          spaceName: resolvedShopName,
-          space_name: resolvedShopName,
           shop_type: resolvedShopType,
-          space_type: resolvedShopType,
-          spaceType: resolvedShopType,
           shop_status: 'active',
-          status: 'active',
           shop_visibility: 'public',
           business_email: resolvedBusinessEmail || null,
-          businessEmail: resolvedBusinessEmail || null,
-          shop_email: resolvedBusinessEmail || null,
           business_phone: resolvedBusinessPhone || null,
-          businessPhone: resolvedBusinessPhone || null,
-          shop_phone_number: resolvedBusinessPhone || null,
-          categories: taxonomy.categories,
-          subcategories: taxonomy.subcategories
+          seller_space_categories: taxonomy.seller_space_categories,
+          seller_space_subcategories: taxonomy.seller_space_subcategories
         }
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
@@ -177,14 +168,12 @@ export class IdentityRepository {
     return createdShop?.toObject ? createdShop.toObject() : createdShop;
   }
 
-  async findShopByUserId(userId, sellerId = userId) {
-    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, sellerId || userId);
+  async findShopByUserId(userId, seller_id = userId) {
+    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, seller_id || userId);
     const shopFromMongo = await SellerShop.findOne({
       $or: [
         { seller_id: resolvedSellerId },
-        { sellerId: resolvedSellerId },
-        { user_id: userId },
-        { userId: userId }
+        { user_id: userId }
       ]
     }).lean();
     if (shopFromMongo) {

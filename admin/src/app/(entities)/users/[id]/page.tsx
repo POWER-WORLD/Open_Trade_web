@@ -166,8 +166,8 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
     shopName: '',
     shopType: 'goods',
     shopStatus: 'active',
-    categories: [] as string[],
-    subcategories: [] as string[],
+    seller_space_categories: [] as string[],
+    seller_space_subcategories: [] as string[],
 
     // New tag input states
     newCategoryInput: '',
@@ -212,8 +212,8 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
       const shopName = user.shop_name || user.shopName || '';
       const shopType = user.shop_type || user.shopType || 'goods';
       const shopStatus = user.shop_status || 'active';
-      const categories = user.shop_categories || user.categories || [];
-      const subcategories = user.shop_subcategories || user.subcategories || [];
+      const seller_space_categories = user.seller_space_categories || [];
+      const seller_space_subcategories = user.seller_space_subcategories || [];
 
       setFormData({
         fullName,
@@ -228,8 +228,8 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
         shopName,
         shopType,
         shopStatus,
-        categories: Array.isArray(categories) ? categories : [],
-        subcategories: Array.isArray(subcategories) ? subcategories : [],
+        seller_space_categories: Array.isArray(seller_space_categories) ? seller_space_categories : [],
+        seller_space_subcategories: Array.isArray(seller_space_subcategories) ? seller_space_subcategories : [],
         newCategoryInput: '',
         newSubcategoryInput: '',
       });
@@ -267,29 +267,29 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
   // Add Category Tag
   const handleAddCategory = () => {
     const trimmed = formData.newCategoryInput.trim().toLowerCase().replace(/\s+/g, '_');
-    if (trimmed && !formData.categories.includes(trimmed)) {
-      updateField('categories', [...formData.categories, trimmed]);
+    if (trimmed && !formData.seller_space_categories.includes(trimmed)) {
+      updateField('seller_space_categories', [...formData.seller_space_categories, trimmed]);
       updateField('newCategoryInput', '');
     }
   };
 
   // Remove Category Tag
   const handleRemoveCategory = (catToRemove: string) => {
-    updateField('categories', formData.categories.filter((c) => c !== catToRemove));
+    updateField('seller_space_categories', formData.seller_space_categories.filter((c) => c !== catToRemove));
   };
 
   // Add Subcategory Tag
   const handleAddSubcategory = () => {
     const trimmed = formData.newSubcategoryInput.trim().toLowerCase().replace(/\s+/g, '_');
-    if (trimmed && !formData.subcategories.includes(trimmed)) {
-      updateField('subcategories', [...formData.subcategories, trimmed]);
+    if (trimmed && !formData.seller_space_subcategories.includes(trimmed)) {
+      updateField('seller_space_subcategories', [...formData.seller_space_subcategories, trimmed]);
       updateField('newSubcategoryInput', '');
     }
   };
 
   // Remove Subcategory Tag
   const handleRemoveSubcategory = (subcatToRemove: string) => {
-    updateField('subcategories', formData.subcategories.filter((s) => s !== subcatToRemove));
+    updateField('seller_space_subcategories', formData.seller_space_subcategories.filter((s) => s !== subcatToRemove));
   };
 
   // Save Changes
@@ -324,8 +324,8 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
         updatePayload.shop_name = formData.shopName;
         updatePayload.shop_type = formData.shopType;
         updatePayload.shop_status = formData.shopStatus;
-        updatePayload.categories = formData.categories;
-        updatePayload.subcategories = formData.subcategories;
+        updatePayload.seller_space_categories = formData.seller_space_categories;
+        updatePayload.seller_space_subcategories = formData.seller_space_subcategories;
       }
 
       const response = await fetch(`/api/admin/users/${encodeURIComponent(id)}?type=${userRole}`, {
@@ -1094,7 +1094,7 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {formData.categories.map((cat) => (
+                {formData.seller_space_categories.map((cat) => (
                   <span
                     key={cat}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white px-2.5 py-1 text-xs font-medium"
@@ -1110,7 +1110,7 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
                   </span>
                 ))}
 
-                {formData.categories.length === 0 && (
+                {formData.seller_space_categories.length === 0 && (
                   <span className="text-xs text-zinc-400 italic">No categories assigned.</span>
                 )}
               </div>
@@ -1149,7 +1149,7 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {formData.subcategories.map((subcat) => (
+                {formData.seller_space_subcategories.map((subcat) => (
                   <span
                     key={subcat}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-800 px-2.5 py-1 text-xs font-medium"
@@ -1165,7 +1165,7 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
                   </span>
                 ))}
 
-                {formData.subcategories.length === 0 && (
+                {formData.seller_space_subcategories.length === 0 && (
                   <span className="text-xs text-zinc-400 italic">No subcategories assigned.</span>
                 )}
               </div>

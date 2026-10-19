@@ -4,48 +4,38 @@ import { dispatchSyncEvent } from '../../../shared/utils/eventDispatcher.js';
 const normalizeShopDoc = (shop) => {
   if (!shop) return null;
   const raw = typeof shop.toObject === 'function' ? shop.toObject() : { ...shop };
-  const shopId = raw.shop_id || raw.shopId || '';
-  const sellerId = raw.seller_id || raw.sellerId || '';
-  const shopName = raw.shop_name || raw.spaceName || raw.space_name || '';
-  const rawType = String(raw.shop_type || raw.space_type || raw.spaceType || 'goods').trim().toLowerCase();
-  const shopType = ['services', 'service', 'service_seller', 'service_provider'].includes(rawType)
+  const shop_id = raw.shop_id || '';
+  const seller_id = raw.seller_id || '';
+  const shop_name = raw.shop_name || '';
+  const rawType = String(raw.shop_type || 'goods').trim().toLowerCase();
+  const shop_type = ['services', 'service', 'service_seller', 'service_provider'].includes(rawType)
     ? 'services'
     : ['hybrid', 'hybrid_seller'].includes(rawType)
       ? 'hybrid_seller'
       : 'goods';
-  const shopStatus = raw.shop_status || raw.status || 'active';
-  const businessEmail = raw.business_email || raw.businessEmail || raw.shop_email || '';
-  const businessPhone = raw.business_phone || raw.businessPhone || raw.shop_phone_number || '';
-  const storeAddress = raw.store_address || raw.storeAddress || {};
-  const operatingHours = raw.operating_hours || raw.operatingHours || raw.shop_operating_hours || {};
-  const shopDescription = raw.shop_description || raw.spaceDescription || '';
+  const shop_status = raw.shop_status || 'active';
+  const business_email = raw.business_email || '';
+  const business_phone = raw.business_phone || '';
+  const store_address = raw.store_address || {};
+  const operating_hours = raw.operating_hours || {};
+  const shop_description = raw.shop_description || '';
+  const seller_space_categories = raw.seller_space_categories || [];
+  const seller_space_subcategories = raw.seller_space_subcategories || [];
 
   return {
     ...raw,
-    shop_id: shopId,
-    shopId,
-    seller_id: sellerId,
-    sellerId,
-    shop_name: shopName,
-    shopName,
-    spaceName: shopName,
-    space_name: shopName,
-    shop_type: shopType,
-    shopType: shopType,
-    space_type: shopType,
-    spaceType: shopType,
-    shop_description: shopDescription,
-    spaceDescription: shopDescription,
-    shop_status: shopStatus,
-    status: shopStatus,
-    business_email: businessEmail,
-    businessEmail,
-    business_phone: businessPhone,
-    businessPhone,
-    store_address: storeAddress,
-    storeAddress,
-    operating_hours: operatingHours,
-    operatingHours
+    shop_id,
+    seller_id,
+    shop_name,
+    shop_type,
+    shop_description,
+    shop_status,
+    business_email,
+    business_phone,
+    store_address,
+    operating_hours,
+    seller_space_categories,
+    seller_space_subcategories
   };
 };
 
@@ -54,17 +44,17 @@ export class ShopService {
     this.accountRepository = accountRepository;
   }
 
-  async getMyShop({ userId, sellerId }) {
-    const shop = await this.accountRepository.findShopByUserId(userId, sellerId);
+  async getMyShop({ user_id, seller_id }) {
+    const shop = await this.accountRepository.findShopByUserId(user_id, seller_id);
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
     return { shop: normalizeShopDoc(shop) };
   }
 
-  async updateMyShop({ userId, sellerId, payload }) {
-    const hasCategoriesField = Object.prototype.hasOwnProperty.call(payload, 'categories');
-    const categoriesInput = payload.categories;
+  async updateMyShop({ user_id, seller_id, payload }) {
+    const hasCategoriesField = Object.prototype.hasOwnProperty.call(payload, 'seller_space_categories');
+    const categoriesInput = payload.seller_space_categories;
     const normalizedCategories = Array.isArray(categoriesInput)
       ? categoriesInput.map((item) => String(item).trim()).filter(Boolean)
       : typeof categoriesInput === 'string'
@@ -74,8 +64,8 @@ export class ShopService {
             .filter(Boolean)
         : undefined;
 
-    const hasSubcategoriesField = Object.prototype.hasOwnProperty.call(payload, 'subcategories');
-    const subcategoriesInput = payload.subcategories;
+    const hasSubcategoriesField = Object.prototype.hasOwnProperty.call(payload, 'seller_space_subcategories');
+    const subcategoriesInput = payload.seller_space_subcategories;
     const normalizedSubcategories = Array.isArray(subcategoriesInput)
       ? subcategoriesInput.map((item) => String(item).trim()).filter(Boolean)
       : typeof subcategoriesInput === 'string'
@@ -91,10 +81,10 @@ export class ShopService {
       ? [...new Set(imagesInput.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, 12)
       : undefined;
 
-    const updatedShop = await this.accountRepository.updateSellerShop(userId, sellerId, {
+    const updatedShop = await this.accountRepository.updateSellerShop(user_id, seller_id, {
       ...payload,
-      ...(hasCategoriesField ? { categories: normalizedCategories || [] } : {}),
-      ...(hasSubcategoriesField ? { subcategories: normalizedSubcategories || [] } : {}),
+      ...(hasCategoriesField ? { seller_space_categories: normalizedCategories || [] } : {}),
+      ...(hasSubcategoriesField ? { seller_space_subcategories: normalizedSubcategories || [] } : {}),
       ...(hasShopImagesField ? { shop_images: normalizedShopImages } : {})
     });
 
@@ -102,7 +92,7 @@ export class ShopService {
       throw new AppError(404, 'Shop not found');
     }
 
-    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id || updatedShop.shopId);
+    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id);
 
     return {
       message: 'Shop/Space information updated successfully',
@@ -110,15 +100,15 @@ export class ShopService {
     };
   }
 
-  async updateMyShopStatus({ userId, sellerId, status }) {
+  async updateMyShopStatus({ user_id, seller_id, status }) {
     const normalizedStatus = status === 'inactive' ? 'inactive' : 'active';
-    const updatedShop = await this.accountRepository.updateSellerShopStatus(userId, sellerId, normalizedStatus);
+    const updatedShop = await this.accountRepository.updateSellerShopStatus(user_id, seller_id, normalizedStatus);
 
     if (!updatedShop) {
       throw new AppError(404, 'Shop not found');
     }
 
-    dispatchSyncEvent('ShopUpdated', updatedShop.shopId || updatedShop.shop_id);
+    dispatchSyncEvent('ShopUpdated', updatedShop.shop_id);
 
     return {
       message: `Shop status updated to ${normalizedStatus}`,

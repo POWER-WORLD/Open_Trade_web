@@ -10,22 +10,6 @@ const activeDeliverySchema = new Schema(
       trim: true,
       maxlength: 120
     },
-    agent_id: {
-      type: String,
-      default: null,
-      index: true,
-      trim: true,
-      maxlength: 120
-    },
-    current_latitude: {
-      type: Schema.Types.Decimal128,
-      default: null
-    },
-    current_longitude: {
-      type: Schema.Types.Decimal128,
-      default: null
-    },
-    // Canonical fields (SSOT)
     delivery_latitude: {
       type: Schema.Types.Decimal128,
       default: null
@@ -46,22 +30,16 @@ const activeDeliverySchema = new Schema(
   }
 );
 
-activeDeliverySchema.pre('save', function () {
-  const doc = this as any;
-  if (doc.delivery_id && !doc.agent_id) doc.agent_id = doc.delivery_id;
-  if (doc.agent_id && !doc.delivery_id) doc.delivery_id = doc.agent_id;
-  if (doc.current_latitude && !doc.delivery_latitude) doc.delivery_latitude = doc.current_latitude;
-  if (doc.delivery_latitude && !doc.current_latitude) doc.current_latitude = doc.delivery_latitude;
-  if (doc.current_longitude && !doc.delivery_longitude) doc.delivery_longitude = doc.current_longitude;
-  if (doc.delivery_longitude && !doc.current_longitude) doc.current_longitude = doc.delivery_longitude;
-});
-
-activeDeliverySchema.index({ agent_id: 1 });
+activeDeliverySchema.index({ delivery_id: 1 });
 activeDeliverySchema.index({ last_ping_at: -1 });
 
+export type ActiveDeliveryDoc = InferSchemaType<typeof activeDeliverySchema> & {
+  _id: mongoose.Types.ObjectId;
+};
 export type ActiveDelivery = InferSchemaType<typeof activeDeliverySchema>;
-export type ActiveDeliveryDocument = mongoose.HydratedDocument<ActiveDelivery>;
+export type ActiveDeliveryDocument = ActiveDeliveryDoc;
 
-export const ActiveDeliveryModel =
-  (mongoose.models.ActiveDelivery as mongoose.Model<ActiveDelivery>) ||
-  mongoose.model<ActiveDelivery>('ActiveDelivery', activeDeliverySchema);
+export const ActiveDelivery =
+  mongoose.models.ActiveDelivery ||
+  mongoose.model('ActiveDelivery', activeDeliverySchema);
+export const ActiveDeliveryModel = ActiveDelivery;

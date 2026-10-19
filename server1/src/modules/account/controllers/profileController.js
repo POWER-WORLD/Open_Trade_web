@@ -4,40 +4,40 @@ export class ProfileController {
   }
 
   getMyProfile = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const result = await this.profileService.getMyProfile({ userId: req.auth.user_id, sellerId });
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const result = await this.profileService.getMyProfile({ user_id: req.auth.user_id, seller_id });
     return res.json(result);
   };
 
   updateMyProfile = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
     const result = await this.profileService.updateMyProfile({
-      userId: req.auth.user_id,
-      sellerId,
+      user_id: req.auth.user_id,
+      seller_id,
       payload: req.body
     });
     return res.json(result);
   };
 
   getMyPaymentDetails = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const result = await this.profileService.getMyPaymentDetails({ userId: req.auth.user_id, sellerId });
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const result = await this.profileService.getMyPaymentDetails({ user_id: req.auth.user_id, seller_id });
     return res.json(result);
   };
 
   updateMyPaymentDetails = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
     const result = await this.profileService.updateMyPaymentDetails({
-      userId: req.auth.user_id,
-      sellerId,
+      user_id: req.auth.user_id,
+      seller_id,
       payload: req.body
     });
     return res.json(result);
   };
 
   clearMyPaymentDetails = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const result = await this.profileService.clearMyPaymentDetails({ userId: req.auth.user_id, sellerId });
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const result = await this.profileService.clearMyPaymentDetails({ user_id: req.auth.user_id, seller_id });
     return res.json(result);
   };
 }

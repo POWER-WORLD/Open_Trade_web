@@ -37,7 +37,7 @@ export const deliveryAgentPasswordResetSchema = z.object({
 });
 
 export const deliveryAssignmentSchema = z.object({
-  orderId: z.string().trim().min(1),
+  order_id: z.string().trim().min(1),
   employeeId: z.string().trim().min(1),
   pickupAddress: z.string().trim().min(5),
   deliveryAddress: z.string().trim().min(5),

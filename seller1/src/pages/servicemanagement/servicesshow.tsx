@@ -53,8 +53,8 @@ interface StatCardProps {
 interface ServiceCardProps {
   service: Service;
   onEdit: (service: Service) => void;
-  onDelete: (serviceId: string | number) => void;
-  onChangeStatus: (serviceId: string | number, status: string) => void;
+  onDelete: (service_id: string | number) => void;
+  onChangeStatus: (service_id: string | number, status: string) => void;
   onUpdatePrice: (service: Service) => void;
 }
 
@@ -306,16 +306,16 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
     loadServices();
   }, [token, currentUser?.shop_id]);
 
-  const onDeleteService = async (serviceId: string | number) => {
+  const onDeleteService = async (service_id: string | number) => {
     if (!token) return;
 
     const confirmed = window.confirm('Are you sure you want to delete this service?');
     if (!confirmed) return;
 
     try {
-      await deleteService({ token, service_id: String(serviceId) });
+      await deleteService({ token, service_id: String(service_id) });
       setServices((previous) =>
-        previous.filter((item) => (item.service_id || item._id) !== serviceId)
+        previous.filter((item) => (item.service_id || item._id) !== service_id)
       );
       toast.success('Service deleted successfully');
     } catch (error: any) {
@@ -323,13 +323,13 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
     }
   };
 
-  const onChangeStatus = async (serviceId: string | number, status: string) => {
+  const onChangeStatus = async (service_id: string | number, status: string) => {
     if (!token) return;
 
     try {
-      const response: any = await changeServiceStatus({ token, service_id: String(serviceId), service_status: status });
+      const response: any = await changeServiceStatus({ token, service_id: String(service_id), service_status: status });
       setServices((previous) =>
-        previous.map((item) => ((item.service_id || item._id) === serviceId ? response.service : item))
+        previous.map((item) => ((item.service_id || item._id) === service_id ? response.service : item))
       );
       toast.success('Service status updated successfully');
     } catch (error: any) {
@@ -354,17 +354,17 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
     }
 
     const queryParams = new URLSearchParams();
-    queryParams.set('serviceId', serviceIdentifier);
+    queryParams.set('service_id', serviceIdentifier);
     if (alternateServiceId && alternateServiceId !== serviceIdentifier) {
-      queryParams.set('altServiceId', alternateServiceId);
+      queryParams.set('alt_service_id', alternateServiceId);
     }
 
     navigate(`/seller/services/pricing?${queryParams.toString()}`, {
       state: {
-        highlightServiceId: serviceIdentifier,
-        highlightServiceAltId: alternateServiceId || undefined,
-        highlightServiceIds: [serviceIdentifier, alternateServiceId].filter(Boolean),
-        highlightServiceName: service?.serviceName || ''
+        highlight_service_id: serviceIdentifier,
+        highlight_service_alt_id: alternateServiceId || undefined,
+        highlight_service_ids: [serviceIdentifier, alternateServiceId].filter(Boolean),
+        highlight_service_name: service?.service_name || ''
       }
     });
   };

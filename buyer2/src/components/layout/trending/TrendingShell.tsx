@@ -97,7 +97,6 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         shop_logo_url={shop.shop_logo_url}
         shop_banner_url={shop.shop_banner_url}
         shop_description={shop.shop_description}
-        shopId={shop.shop_id}
         slug={shop.shop_slug || shop.shop_id}
         bannerImage={shop.shop_banner_url || shop.media?.bannerImage}
         logoImage={shop.shop_logo_url || shop.media?.logoImage}
@@ -238,19 +237,17 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
   const { isHybrid, resolvedSellerType } = handlers.catalogIndex
     ? resolveProviderHybridStatus(provider, handlers.catalogIndex)
     : (() => {
-        const sellerId = provider.seller_id || provider.sellerId;
+        const seller_id = provider.seller_id;
         const hasProducts = (handlers.productsData ?? []).some(
-          (p) => (sellerId && p.seller_id === sellerId) || p.shop_id === provider.provider_id
+          (p) => (seller_id && p.seller_id === seller_id) || p.shop_id === provider.provider_id
         );
         const hasShop = (handlers.shopsData ?? []).some(
-          (sh) => (sellerId && sh.seller_id === sellerId) || sh.shop_id === provider.provider_id
+          (sh) => (seller_id && sh.seller_id === seller_id) || sh.shop_id === provider.provider_id
         );
         const isHyb =
           Boolean(hasProducts || hasShop) ||
           Boolean(provider.shop_type?.toLowerCase().includes("hybrid")) ||
-          Boolean(provider.shopType?.toLowerCase().includes("hybrid")) ||
           Boolean(provider.seller_type?.toLowerCase().includes("hybrid")) ||
-          Boolean(provider.sellerType?.toLowerCase().includes("hybrid")) ||
           Boolean(provider.business?.type?.toLowerCase().includes("hybrid")) ||
           Boolean(provider.provider?.role?.toLowerCase().includes("hybrid"));
         return { isHybrid: isHyb, resolvedSellerType: (isHyb ? "HYBRID_SELLER" : "SERVICE_SELLER") as "HYBRID_SELLER" | "SERVICE_SELLER" };
@@ -266,7 +263,6 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
       provider_description={provider.provider_description}
       provider_experience={provider.provider_experience}
       provider_rating={provider.provider_rating}
-      providerId={provider.provider_id}
       slug={provider.slug || provider.provider_id}
       bannerImage={provider.provider_banner_url || provider.media?.bannerImage}
       avatarImage={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar}
@@ -277,7 +273,7 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
       shop_type={resolvedSellerType}
       seller_type={resolvedSellerType}
       isHybrid={isHybrid}
-      serviceCategory={(provider.categories?.[0] || "services").toLowerCase().replace(/[^a-z0-9]+/g, "_")}
+      serviceCategory={(provider.seller_space_categories?.[0] || "services").toLowerCase().replace(/[^a-z0-9]+/g, "_")}
       specialty={provider.tagline || provider.provider_description || provider.description}
       rating={provider.provider_rating ?? provider.rating}
       reviewsCount={provider.reviewsCount}
@@ -286,7 +282,7 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
       servicesList={providerServices}
       servicesCount={providerServices.length}
       services_count={providerServices.length}
-      categories={provider.categories ?? []}
+      categories={provider.seller_space_categories ?? []}
       jobsCompleted={provider.stats?.jobsCompleted}
       followers_count={provider.followersCount}
       distance={provider.distance}
@@ -500,14 +496,14 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
 
 export function TrendingShell({ children, shopsData, productsData, servicesData, providersData }: TrendingShellProps) {
   const router = useRouter();
-  const { activeView, selectedShopId, selectedProviderId, selectedProductData, selectedServiceData, selectedEntity, selectedCategory, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategory();
+  const { activeView, selected_shop_id, selected_provider_id, selectedProductData, selectedServiceData, selectedEntity, selectedCategory, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategory();
   const shopSlug = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_slug || selectedEntity.data.slug) : null;
   const shopsById = useMemo(() => new Map((shopsData ?? []).map((shop) => [shop.shop_id, shop])), [shopsData]);
   const providersById = useMemo(() => new Map((providersData ?? []).map((provider) => [provider.provider_id, provider])), [providersData]);
 
   const detailTrendingConfig = useMemo(() => {
     if (activeView === "shop_detail") {
-      const shopProducts = (productsData ?? []).filter((product) => product.shop_id === selectedShopId).slice(0, DETAIL_TRENDING_ITEMS);
+      const shopProducts = (productsData ?? []).filter((product) => product.shop_id === selected_shop_id).slice(0, DETAIL_TRENDING_ITEMS);
       const shopName = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_name || selectedEntity.data.name) : "this Shop";
 
       return {
@@ -519,7 +515,7 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
     }
 
     if (activeView === "provider_detail") {
-      const providerServices = (servicesData ?? []).filter((service) => service.provider_id === selectedProviderId).slice(0, DETAIL_TRENDING_ITEMS);
+      const providerServices = (servicesData ?? []).filter((service) => service.provider_id === selected_provider_id).slice(0, DETAIL_TRENDING_ITEMS);
       const providerName = selectedEntity?.type === "provider" ? (selectedEntity.data.provider_name || selectedEntity.data.name) : "this Provider";
 
       return {
@@ -559,7 +555,7 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
     }
 
     return null;
-  }, [activeView, productsData, selectedEntity, selectedProductData, selectedProviderId, selectedServiceData, selectedShopId, servicesData]);
+  }, [activeView, productsData, selectedEntity, selectedProductData, selected_provider_id, selectedServiceData, selected_shop_id, servicesData]);
 
   const globalTopItems = useMemo(() => {
     if (selectedCategory === "shops") {

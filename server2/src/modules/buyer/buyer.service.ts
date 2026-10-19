@@ -62,13 +62,11 @@ async function deductSellerInventory(items: Array<{ product_id: string; order_it
         const qty = Math.max(1, Number(item.order_item_quantity) || 1);
         if (!product_id) continue;
 
-        const idFilter = { $or: [{ productId: product_id }, { product_id }] };
+        const idFilter = { product_id };
         const currentInv: any = await db.collection('price_inventory_management').findOne(idFilter);
 
         if (!currentInv) {
-          const productRecord: any = await db.collection('products').findOne({
-            $or: [{ product_id }, { productId: product_id }],
-          });
+          const productRecord: any = await db.collection('products').findOne({ product_id });
           const stock = productRecord?.product_stock_quantity ?? 100;
           if (stock >= qty) {
             results.push({ product_id, requested: qty, success: true });
@@ -84,10 +82,7 @@ async function deductSellerInventory(items: Array<{ product_id: string; order_it
           continue;
         }
 
-        const isAvailableStockField = currentInv.inventory?.availableStock !== undefined;
-        const currentStock = isAvailableStockField
-          ? currentInv.inventory.availableStock
-          : currentInv.inventory?.inventory_available_quantity ?? 0;
+        const currentStock = currentInv.inventory?.inventory_available_quantity ?? 0;
 
         if (currentStock < qty) {
           results.push({
@@ -100,7 +95,7 @@ async function deductSellerInventory(items: Array<{ product_id: string; order_it
           continue;
         }
 
-        const stockField = isAvailableStockField ? 'inventory.availableStock' : 'inventory.inventory_available_quantity';
+        const stockField = 'inventory.inventory_available_quantity';
 
         const updatedInvResult = await db.collection('price_inventory_management').findOneAndUpdate(
           {
@@ -119,9 +114,7 @@ async function deductSellerInventory(items: Array<{ product_id: string; order_it
         );
 
         const updatedInv = (updatedInvResult as any)?.value || updatedInvResult;
-        const remainingStock = isAvailableStockField
-          ? updatedInv?.inventory?.availableStock ?? (currentStock - qty)
-          : updatedInv?.inventory?.inventory_available_quantity ?? (currentStock - qty);
+        const remainingStock = updatedInv?.inventory?.inventory_available_quantity ?? (currentStock - qty);
 
         if (remainingStock <= 0) {
           await db.collection('price_inventory_management').updateOne(
@@ -271,37 +264,23 @@ async function notifySellerOrderCreated(orderData: {
         'x-internal-service-key': internalKey,
       },
       body: JSON.stringify({
-        orderId: orderData.order_id,
         order_id: orderData.order_id,
-        sellerId: orderData.seller_id,
         seller_id: orderData.seller_id,
-        shopId: orderData.shop_id,
         shop_id: orderData.shop_id,
-        totalAmount: orderData.order_total_amount,
         order_total_amount: orderData.order_total_amount,
         items: orderData.items.map((i) => ({
           product_id: i.product_id,
-          productId: i.product_id,
           order_item_quantity: i.order_item_quantity,
-          quantity: i.order_item_quantity,
           order_item_price: i.order_item_price,
-          price: i.order_item_price,
           order_item_name: i.order_item_name,
-          name: i.order_item_name,
         })),
         order_items: orderData.items.map((i) => ({
           product_id: i.product_id,
-          productId: i.product_id,
           order_item_quantity: i.order_item_quantity,
-          quantity: i.order_item_quantity,
           order_item_price: i.order_item_price,
-          price: i.order_item_price,
           order_item_name: i.order_item_name,
-          name: i.order_item_name,
         })),
-        address: orderData.order_shipping_address,
         order_shipping_address: orderData.order_shipping_address,
-        paymentMethod: orderData.order_payment_method,
         order_payment_method: orderData.order_payment_method,
       }),
       signal: AbortSignal.timeout(2000),
@@ -1099,8 +1078,8 @@ export const buyerService = {
           : isService
           ? true
           : Boolean(liveProduct && (liveProduct.product_stock_quantity ?? 0) > 0);
-        const availableStock = isDiscontinued ? 0 : isService ? 999 : (liveProduct?.product_stock_quantity ?? 0);
-        const isAvailable = !isDiscontinued && !isInactive && inStock;
+        const inventory_available_quantity = isDiscontinued ? 0 : isService ? 999 : (liveProduct?.product_stock_quantity ?? 0);
+        const is_available = !isDiscontinued && !isInactive && inStock;
         const availabilityStatus: 'in_stock' | 'out_of_stock' | 'unavailable' | 'discontinued' =
           isDiscontinued ? 'discontinued' : isInactive ? 'unavailable' : !inStock ? 'out_of_stock' : 'in_stock';
 
@@ -1140,10 +1119,10 @@ export const buyerService = {
           order_item_currency: item.order_item_currency || 'INR',
           order_item_thumbnail: resolvedThumbnail,
           in_stock: inStock,
-          inventory_available_quantity: availableStock,
+          inventory_available_quantity,
           seller_id: isService ? (liveService?.seller_id || null) : (liveProduct?.seller_id || null),
           shop_id: resolvedShopId,
-          is_available: isAvailable,
+          is_available,
           availability_status: availabilityStatus,
           price_changed: priceChanged,
           original_price: priceAtAddition,
@@ -1324,7 +1303,7 @@ export const buyerService = {
         toNumber(updated.order_item_price);
 
     const inStock = isService ? true : entity?.stock?.inStock ?? true;
-    const isAvailable = Boolean(entity && (entity.status === 'active' || entity.status === 'published'));
+    const is_available = Boolean(entity && (entity.status === 'active' || entity.status === 'published'));
 
     return {
       ...toCartItem(updated),
@@ -1333,8 +1312,8 @@ export const buyerService = {
       order_item_thumbnail: entity?.media?.thumbnail || updated.order_item_thumbnail || '/assets/images/placeholder-product.svg',
       order_item_currency: entity?.pricing?.currency || updated.order_item_currency || 'INR',
       in_stock: inStock,
-      is_available: isAvailable,
-      availability_status: isAvailable ? 'in_stock' : 'out_of_stock',
+      is_available,
+      availability_status: is_available ? 'in_stock' : 'out_of_stock',
     };
   },
 
@@ -1412,7 +1391,7 @@ export const buyerService = {
           : item.item_type === 'service'
           ? true
           : Boolean(entity?.stock?.inStock && (entity?.stock?.quantity ?? 0) > 0);
-        const isAvailable = !isDiscontinued && !isInactive && inStock;
+        const is_available = !isDiscontinued && !isInactive && inStock;
 
         const livePrice =
           entity?.pricing?.discountPrice && entity.pricing.discountPrice > 0
@@ -1429,7 +1408,7 @@ export const buyerService = {
           order_item_price: isDiscontinued ? null : livePrice !== undefined && livePrice !== null ? Number(livePrice) : null,
           order_item_currency: entity?.pricing?.currency || item.order_item_currency || 'INR',
           in_stock: inStock,
-          is_available: isAvailable,
+          is_available,
           cart_created_at: item.cart_created_at,
         };
       })

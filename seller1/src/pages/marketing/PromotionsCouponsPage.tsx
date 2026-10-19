@@ -109,7 +109,7 @@ const PromotionsCouponsPage: React.FC = () => {
     const currentStatus = coupon.coupon_status || 'active';
     const nextStatus = currentStatus === 'active' ? 'inactive' : 'active';
     try {
-      await changeCouponStatus({ token, couponId: coupon.coupon_id, status: nextStatus });
+      await changeCouponStatus({ token, coupon_id: coupon.coupon_id, status: nextStatus });
       toast.success(`Coupon set to ${nextStatus}`);
       fetchCoupons();
     } catch (error: any) {
@@ -123,7 +123,7 @@ const PromotionsCouponsPage: React.FC = () => {
     if (!window.confirm(`Are you sure you want to delete coupon '${code}'?`)) return;
 
     try {
-      await deleteCoupon({ token, couponId: coupon.coupon_id });
+      await deleteCoupon({ token, coupon_id: coupon.coupon_id });
       toast.success('Coupon deleted');
       fetchCoupons();
     } catch (error: any) {
@@ -173,7 +173,7 @@ const PromotionsCouponsPage: React.FC = () => {
       if (editingCoupon) {
         await updateCoupon({
           token,
-          couponId: editingCoupon.coupon_id,
+          coupon_id: editingCoupon.coupon_id,
           payload
         });
         toast.success('Coupon updated successfully');

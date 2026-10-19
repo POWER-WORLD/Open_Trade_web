@@ -36,80 +36,67 @@ function getSellerTypeLabel(spaceType?: string | null) {
 }
 
 function mapBuyerUser(user: any) {
-  const buyer_id = String(user.buyer_id || user.buyerId || user.user_id || user.userId || '');
-  const user_id = String(user.user_id || user.userId || buyer_id);
-  const buyer_full_name = String(user.buyer_full_name || user.full_name || user.fullName || user.name || 'Buyer');
+  const buyer_id = String(user.buyer_id || user.user_id || '');
+  const user_id = String(user.user_id || buyer_id);
+  const buyer_full_name = String(user.buyer_full_name || user.full_name || 'Buyer');
   const buyer_email = String(user.buyer_email || user.email || '');
   const buyer_phone_number = String(user.buyer_phone_number || user.phone || '');
-  const buyer_email_verified = Boolean(user.buyer_email_verified ?? user.email_verified ?? user.emailVerified);
-  const buyer_phone_verified = Boolean(user.buyer_phone_verified ?? user.phone_verified ?? user.phoneVerified);
-  const buyer_account_status = String(user.buyer_account_status || user.account_status || user.status || 'active');
-  const buyer_created_at = user.buyer_created_at || user.created_at || user.createdAt || null;
-  const buyer_updated_at = user.buyer_updated_at || user.updated_at || user.updatedAt || null;
+  const buyer_email_verified = Boolean(user.buyer_email_verified ?? user.email_verified);
+  const buyer_phone_verified = Boolean(user.buyer_phone_verified ?? user.phone_verified);
+  const buyer_account_status = String(user.buyer_account_status || user.account_status || 'active');
+  const buyer_created_at = user.buyer_created_at || user.created_at || null;
+  const buyer_updated_at = user.buyer_updated_at || user.updated_at || null;
 
   return {
     record_type: 'buyer',
     account_type: 'buyer',
-    recordType: 'buyer',
-    accountType: 'buyer',
     role: 'buyer',
     id: buyer_id,
     buyer_id,
-    buyerId: buyer_id,
     user_id,
-    userId: user_id,
-    name: buyer_full_name,
-    full_name: buyer_full_name,
-    fullName: buyer_full_name,
     buyer_full_name,
-    status: buyer_account_status,
-    account_status: buyer_account_status,
     buyer_email,
-    email: buyer_email,
     buyer_phone_number,
-    phone: buyer_phone_number,
     buyer_email_verified,
-    email_verified: buyer_email_verified,
-    emailVerified: buyer_email_verified,
     buyer_phone_verified,
-    phone_verified: buyer_phone_verified,
-    phoneVerified: buyer_phone_verified,
     buyer_account_status,
     buyer_created_at,
     created_at: buyer_created_at,
-    createdAt: buyer_created_at,
     buyer_updated_at,
     updated_at: buyer_updated_at,
-    updatedAt: buyer_updated_at,
   };
 }
 
 function mapSellerUser(user: any, shop: any) {
   const seller_id = String(
-    user.seller_id || user.sellerId || user.user_id || user.userId || shop?.seller_id || shop?.sellerId || ''
+    user.seller_id || user.user_id || shop?.seller_id || ''
   );
-  const user_id = String(user.user_id || user.userId || seller_id);
+  const user_id = String(user.user_id || seller_id);
   const seller_full_name = String(
-    user.seller_full_name || user.full_name || user.fullName || user.name || shop?.seller_full_name || 'Seller'
+    user.seller_full_name || user.full_name || shop?.seller_full_name || 'Seller'
   );
   const seller_email = String(user.seller_email || user.email || shop?.seller_email || '');
   const seller_phone_number = String(user.seller_phone_number || user.phone || shop?.seller_phone || '');
-  const shop_id = String(shop?.shop_id || shop?.shopId || '');
-  const shop_name = String(shop?.shop_name || shop?.shopName || shop?.space_name || shop?.spaceName || 'Shop');
-  const shop_status = String(shop?.shop_status || shop?.status || 'active');
-  const categories = normalizeList(shop?.categories || shop?.shop_categories);
-  const subcategories = normalizeList(shop?.subcategories || shop?.shop_subcategories);
+  const shop_id = String(shop?.shop_id || '');
+  const shop_name = String(shop?.shop_name || 'Shop');
+  const shop_status = String(shop?.shop_status || 'active');
+  const seller_space_categories = Array.isArray(shop?.seller_space_categories)
+    ? shop.seller_space_categories
+    : [];
+  const seller_space_subcategories = Array.isArray(shop?.seller_space_subcategories)
+    ? shop.seller_space_subcategories
+    : [];
 
-  const rawType = String(shop?.shop_type || shop?.space_type || shop?.spaceType || user.shop_type || 'goods');
+  const rawType = String(shop?.shop_type || shop?.space_type || user.shop_type || 'goods');
   const shop_type = normalizeSellerSpaceType(rawType);
   const seller_type_label = SELLER_TYPE_DISPLAY_LABELS[shop_type] || 'Goods Seller';
 
   const seller_created_at =
-    user.seller_created_at || user.created_at || shop?.shop_created_at || shop?.createdAt || null;
+    user.seller_created_at || user.created_at || shop?.shop_created_at || null;
   const seller_updated_at =
-    user.seller_updated_at || user.updated_at || shop?.shop_updated_at || shop?.updatedAt || null;
-  const seller_email_verified = Boolean(user.seller_email_verified ?? user.email_verified ?? user.emailVerified);
-  const seller_phone_verified = Boolean(user.seller_phone_verified ?? user.phone_verified ?? user.phoneVerified);
+    user.seller_updated_at || user.updated_at || shop?.shop_updated_at || null;
+  const seller_email_verified = Boolean(user.seller_email_verified ?? user.email_verified);
+  const seller_phone_verified = Boolean(user.seller_phone_verified ?? user.phone_verified);
   const seller_account_status = String(user.seller_account_status || user.account_status || shop_status || 'active');
   const seller_verification_status = String(
     user.seller_verification_status || (seller_email_verified ? 'verified' : 'unverified')
@@ -118,51 +105,28 @@ function mapSellerUser(user: any, shop: any) {
   return {
     record_type: 'seller',
     account_type: 'seller',
-    recordType: 'seller',
-    accountType: 'seller',
     role: 'seller',
     id: seller_id,
     seller_id,
-    sellerId: seller_id,
     user_id,
-    userId: user_id,
-    name: seller_full_name,
-    full_name: seller_full_name,
-    fullName: seller_full_name,
     seller_full_name,
-    status: seller_account_status,
-    account_status: seller_account_status,
     seller_email,
-    email: seller_email,
     seller_phone_number,
-    phone: seller_phone_number,
     seller_email_verified,
-    email_verified: seller_email_verified,
-    emailVerified: seller_email_verified,
     seller_phone_verified,
-    phone_verified: seller_phone_verified,
-    phoneVerified: seller_phone_verified,
     seller_account_status,
     seller_verification_status,
-    verification_status: seller_verification_status,
     seller_created_at,
     created_at: seller_created_at,
-    createdAt: seller_created_at,
     seller_updated_at,
     updated_at: seller_updated_at,
-    updatedAt: seller_updated_at,
     shop_id,
-    shopId: shop_id,
     shop_name,
-    shopName: shop_name,
     shop_status,
     shop_type,
-    shopType: shop_type,
     seller_type_label,
-    categories,
-    subcategories,
-    shop_categories: categories,
-    shop_subcategories: subcategories,
+    seller_space_categories,
+    seller_space_subcategories,
   };
 }
 
@@ -228,31 +192,21 @@ router.get('/stats', async (req, res) => {
 });
 
 function mapDeliveryUser(worker: any) {
-  const delivery_id = String(worker.delivery_id || worker.employeeId || worker.agentId || worker.agent_id || worker.id || '');
+  const delivery_id = String(worker.delivery_id || worker.employeeId || worker.id || '');
   const delivery_full_name = String(worker.delivery_full_name || worker.fullName || worker.name || 'Delivery Agent');
   const delivery_email = String(worker.delivery_email || worker.email || '');
   const delivery_phone_number = String(worker.delivery_phone_number || worker.phone || '');
   const delivery_status = String(worker.delivery_status || worker.status || 'active');
-  const delivery_vehicle_type = String(worker.delivery_vehicle_type || worker.vehicleType || '');
-  const delivery_vehicle_number = String(worker.delivery_vehicle_number || worker.vehicleNumber || '');
-  const delivery_created_at = worker.delivery_created_at || worker.createdAt || worker.created_at || null;
-  const delivery_updated_at = worker.delivery_updated_at || worker.updatedAt || worker.updated_at || null;
+  const delivery_vehicle_type = String(worker.delivery_vehicle_type || worker.vehicle_type || '');
+  const delivery_vehicle_number = String(worker.delivery_vehicle_number || worker.vehicle_number || '');
+  const delivery_created_at = worker.delivery_created_at || worker.created_at || null;
+  const delivery_updated_at = worker.delivery_updated_at || worker.updated_at || null;
 
   return {
     record_type: 'delivery',
     account_type: 'delivery_agent',
-    recordType: 'delivery',
-    accountType: 'delivery_agent',
     id: delivery_id,
     user_id: delivery_id,
-    userId: delivery_id,
-    full_name: delivery_full_name,
-    fullName: delivery_full_name,
-    name: delivery_full_name,
-    email: delivery_email,
-    phone: delivery_phone_number,
-    status: delivery_status,
-    account_status: delivery_status,
     delivery_id,
     delivery_full_name,
     delivery_email,
@@ -266,8 +220,6 @@ function mapDeliveryUser(worker: any) {
     updated_at: delivery_updated_at,
     delivery_email_verified: true,
     delivery_phone_verified: true,
-    email_verified: true,
-    phone_verified: true,
   };
 }
 
@@ -321,6 +273,12 @@ function mapShopRecord(shop: any) {
   const shop_status = String(shop.shop_status || 'active');
   const shop_created_at = shop.shop_created_at || null;
   const shop_updated_at = shop.shop_updated_at || null;
+  const seller_space_categories = Array.isArray(shop.seller_space_categories)
+    ? shop.seller_space_categories
+    : [];
+  const seller_space_subcategories = Array.isArray(shop.seller_space_subcategories)
+    ? shop.seller_space_subcategories
+    : [];
 
   return {
     shop_id,
@@ -331,6 +289,8 @@ function mapShopRecord(shop: any) {
     shop_created_at,
     shop_updated_at,
     seller_type_label,
+    seller_space_categories,
+    seller_space_subcategories,
   };
 }
 
@@ -498,7 +458,7 @@ router.get('/users', async (req, res) => {
 
     const sellerShopsBySellerId = new Map<string, any>();
     for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || shop.sellerId || '').trim();
+      const sId = String(shop.seller_id || '').trim();
       if (sId) {
         sellerShopsBySellerId.set(sId, shop);
       }
@@ -506,7 +466,7 @@ router.get('/users', async (req, res) => {
 
     const matchedSellerIds = new Set<string>();
     const sellerRows = sellers.map((seller: any) => {
-      const sId = String(seller.seller_id || seller.sellerId || seller.user_id || seller.userId || '').trim();
+      const sId = String(seller.seller_id || seller.user_id || '').trim();
       if (sId) matchedSellerIds.add(sId);
       const shop = sellerShopsBySellerId.get(sId) || null;
       return mapSellerUser(seller, shop);
@@ -514,7 +474,7 @@ router.get('/users', async (req, res) => {
 
     // Also include any standalone registered shops if their seller wasn't already in the sellers list
     for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || shop.sellerId || '').trim();
+      const sId = String(shop.seller_id || '').trim();
       if (sId && !matchedSellerIds.has(sId)) {
         sellerRows.push(mapSellerUser({}, shop));
         matchedSellerIds.add(sId);
@@ -578,7 +538,7 @@ router.get('/sellers', async (req, res) => {
 
     const sellerShopsBySellerId = new Map<string, any>();
     for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || shop.sellerId || '').trim();
+      const sId = String(shop.seller_id || '').trim();
       if (sId) {
         sellerShopsBySellerId.set(sId, shop);
       }
@@ -586,14 +546,14 @@ router.get('/sellers', async (req, res) => {
 
     const matchedSellerIds = new Set<string>();
     const sellerRows = sellers.map((seller: any) => {
-      const sId = String(seller.seller_id || seller.sellerId || seller.user_id || seller.userId || '').trim();
+      const sId = String(seller.seller_id || seller.user_id || '').trim();
       if (sId) matchedSellerIds.add(sId);
       const shop = sellerShopsBySellerId.get(sId) || null;
       return mapSellerUser(seller, shop);
     });
 
     for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || shop.sellerId || '').trim();
+      const sId = String(shop.seller_id || '').trim();
       if (sId && !matchedSellerIds.has(sId)) {
         sellerRows.push(mapSellerUser({}, shop));
         matchedSellerIds.add(sId);
@@ -638,14 +598,14 @@ router.get('/users/:id', async (req, res) => {
     try {
       const workforceDb = getWorkforceDb();
       const mongoDel = await workforceDb.collection('delivery_agents').findOne({
-        $or: [{ employeeId: id }, { delivery_id: id }, { agentId: id }, { email: id }],
+        $or: [{ employeeId: id }, { delivery_id: id }, { email: id }],
       });
       if (mongoDel) {
         return res.json({ status: 'success', user: mapDeliveryUser(mongoDel) });
       }
       const deliveryAgent = await prisma.deliveryAgent.findFirst({
         where: {
-          OR: [{ id }, { agentId: id }, { email: id }],
+          OR: [{ id }, { delivery_id: id }, { email: id }],
         },
       });
       if (deliveryAgent) {
@@ -713,13 +673,28 @@ async function handleUserUpdate(req: any, res: any) {
     const unifiedStatus = payload.status || payload.account_status;
 
     // If it's a seller or has seller fields
-    if (recordType === 'seller' || payload.seller_id || payload.shop_name || payload.shop_type || payload.shop_status || payload.seller_account_status) {
+    if (
+      recordType === 'seller' ||
+      payload.seller_id ||
+      payload.shop_name ||
+      payload.shop_type ||
+      payload.shop_status ||
+      payload.seller_account_status ||
+      payload.seller_space_categories ||
+      payload.seller_space_subcategories
+    ) {
       const sellerPayload = { ...payload };
       if (unifiedStatus) {
         sellerPayload.seller_account_status = unifiedStatus;
         if (!sellerPayload.shop_status) {
           sellerPayload.shop_status = unifiedStatus === 'active' ? 'active' : 'inactive';
         }
+      }
+      if (Array.isArray(payload.seller_space_categories)) {
+        sellerPayload.seller_space_categories = payload.seller_space_categories;
+      }
+      if (Array.isArray(payload.seller_space_subcategories)) {
+        sellerPayload.seller_space_subcategories = payload.seller_space_subcategories;
       }
       const result = await sellerApiClient.updateSeller(id, sellerPayload);
       if (result) {
@@ -743,7 +718,7 @@ async function handleUserUpdate(req: any, res: any) {
       } catch {}
       try {
         await prisma.deliveryAgent.updateMany({
-          where: { OR: [{ id }, { agentId: id }] },
+          where: { OR: [{ id }, { delivery_id: id }] },
           data: {
             name: payload.full_name || payload.delivery_full_name,
             phone: payload.phone || payload.delivery_phone_number,
@@ -753,7 +728,7 @@ async function handleUserUpdate(req: any, res: any) {
       } catch {}
       const workforceDb = getWorkforceDb();
       await workforceDb.collection('delivery_agents').updateOne(
-        { $or: [{ employeeId: id }, { delivery_id: id }, { agentId: id }] },
+        { $or: [{ employeeId: id }, { delivery_id: id }] },
         {
           $set: {
             ...delPayload,
@@ -863,7 +838,7 @@ router.patch('/users/:id/status', async (req, res) => {
     // Auto-detect role if not passed
     if (!recordType) {
       const delDoc = await workforceDb.collection('delivery_agents').findOne({
-        $or: [{ employeeId: id }, { delivery_id: id }, { agentId: id }],
+        $or: [{ employeeId: id }, { delivery_id: id }],
       });
       if (delDoc) {
         recordType = 'delivery';
@@ -922,12 +897,12 @@ router.patch('/users/:id/status', async (req, res) => {
       });
       try {
         await prisma.deliveryAgent.updateMany({
-          where: { OR: [{ id }, { agentId: id }] },
+          where: { OR: [{ id }, { delivery_id: id }] },
           data: { status: newStatus },
         });
       } catch {}
       await workforceDb.collection('delivery_agents').updateOne(
-        { $or: [{ employeeId: id }, { delivery_id: id }, { agentId: id }] },
+        { $or: [{ employeeId: id }, { delivery_id: id }] },
         {
           $set: {
             status: newStatus,
@@ -994,7 +969,7 @@ router.delete('/users/:id', async (req, res) => {
     } else if (recordType === 'delivery') {
       try {
         await prisma.deliveryAgent.deleteMany({
-          where: { OR: [{ id }, { agentId: id }, { delivery_id: id }] },
+          where: { OR: [{ id }, { delivery_id: id }] },
         });
         deleted = true;
       } catch {}
@@ -1016,7 +991,7 @@ router.delete('/users/:id', async (req, res) => {
       if (!deleted) {
         try {
           const resDel = await prisma.deliveryAgent.deleteMany({
-            where: { OR: [{ id }, { agentId: id }, { delivery_id: id }] },
+            where: { OR: [{ id }, { delivery_id: id }] },
           });
           if (resDel.count > 0) deleted = true;
         } catch {}

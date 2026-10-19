@@ -63,14 +63,14 @@ export default function ApplicationSuccessScreen({ result }: ApplicationSuccessS
         <VerificationBadge status={result.status} />
       </div>
 
-      {result.shopName || result.shopId ? (
+      {result.shop_name || result.shop_id ? (
         <div className="rounded-2xl border border-slate-900 bg-slate-900 p-5 text-white">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
             <Store className="h-4 w-4 text-emerald-400" />
             Target Merchant & Storefront
           </div>
-          <p className="mt-2 text-lg font-bold text-white">{result.shopName || "Selected Store"}</p>
-          <p className="mt-0.5 text-xs font-mono text-slate-300">Shop ID: {result.shopId}</p>
+          <p className="mt-2 text-lg font-bold text-white">{result.shop_name || "Selected Store"}</p>
+          <p className="mt-0.5 text-xs font-mono text-slate-300">Shop ID: {result.shop_id}</p>
           <p className="mt-2 text-xs text-slate-400">
             Your application is locked to this merchant&apos;s operations desk and is hidden from all other sellers.
           </p>

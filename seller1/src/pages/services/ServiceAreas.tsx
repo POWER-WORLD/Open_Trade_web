@@ -21,7 +21,7 @@ const ServiceAreas: React.FC = () => {
     setLoading(true);
     try {
       const response = await getShopSettings({ token });
-      const address = response?.shop?.storeAddress || {};
+      const address = response?.shop?.store_address || {};
       setCurrentAddress(address);
       setServiceAreas(address.serviceAreas || []);
     } catch (error: any) {
@@ -67,7 +67,7 @@ const ServiceAreas: React.FC = () => {
       await updateShopSettings({
         token,
         payload: {
-          storeAddress: updatedAddress
+          store_address: updatedAddress
         }
       });
 

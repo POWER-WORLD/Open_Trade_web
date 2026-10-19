@@ -41,13 +41,13 @@ export async function getShopByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const shopId = typeof req.params.id === 'string' ? req.params.id : '';
+    const shop_id = typeof req.params.id === 'string' ? req.params.id : '';
 
-    if (!shopId) {
+    if (!shop_id) {
       throw new AppError(400, 'Shop id is required.');
     }
 
-    const shop = await marketplaceService.getShopById(shopId);
+    const shop = await marketplaceService.getShopById(shop_id);
 
     if (!shop) {
       throw new AppError(404, 'Shop not found.');
@@ -78,13 +78,13 @@ export async function getProductByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const productId = typeof req.params.id === 'string' ? req.params.id : '';
+    const product_id = typeof req.params.id === 'string' ? req.params.id : '';
 
-    if (!productId) {
+    if (!product_id) {
       throw new AppError(400, 'Product id is required.');
     }
 
-    const product = await marketplaceService.getProductById(productId);
+    const product = await marketplaceService.getProductById(product_id);
 
     if (!product) {
       throw new AppError(404, 'Product not found.');
@@ -115,13 +115,13 @@ export async function getServiceByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const serviceId = typeof req.params.id === 'string' ? req.params.id : '';
+    const service_id = typeof req.params.id === 'string' ? req.params.id : '';
 
-    if (!serviceId) {
+    if (!service_id) {
       throw new AppError(400, 'Service id is required.');
     }
 
-    const service = await marketplaceService.getServiceById(serviceId);
+    const service = await marketplaceService.getServiceById(service_id);
 
     if (!service) {
       throw new AppError(404, 'Service not found.');
@@ -152,13 +152,13 @@ export async function getProviderByIdController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const providerId = typeof req.params.id === 'string' ? req.params.id : '';
+    const provider_id = typeof req.params.id === 'string' ? req.params.id : '';
 
-    if (!providerId) {
+    if (!provider_id) {
       throw new AppError(400, 'Provider id is required.');
     }
 
-    const provider = await marketplaceService.getProviderById(providerId);
+    const provider = await marketplaceService.getProviderById(provider_id);
 
     if (!provider) {
       throw new AppError(404, 'Provider not found.');
@@ -177,9 +177,11 @@ export async function syncEventController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { eventType: rawEventType, entityId: rawEntityId, payload } = req.body;
+    const rawEventType = req.body.event_type || req.body.eventType;
+    const rawEntityId = req.body.entity_id || req.body.entityId;
+    const payload = req.body.payload;
     if (!rawEventType || !rawEntityId) {
-      throw new AppError(400, 'eventType and entityId are required.');
+      throw new AppError(400, 'event_type and entity_id are required.');
     }
 
     // Entity ID resolution

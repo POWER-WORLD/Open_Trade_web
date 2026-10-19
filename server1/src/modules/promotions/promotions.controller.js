@@ -7,12 +7,12 @@ export class PromotionsController {
   // COUPONS ACTIONS
   // ==========================================
   addCoupon = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.promotionsService.addCoupon({
-      sellerId,
-      shopId,
+      seller_id,
+      shop_id,
       payload: req.body
     });
 
@@ -20,11 +20,11 @@ export class PromotionsController {
   };
 
   getCoupons = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.promotionsService.getCoupons({
-      shopId,
+      shop_id,
       filters: {
         search: req.query.search,
         status: req.query.status
@@ -35,41 +35,44 @@ export class PromotionsController {
   };
 
   updateCoupon = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const coupon_id = req.params.coupon_id;
 
     const result = await this.promotionsService.updateCoupon({
-      shopId,
-      couponId: req.params.couponId,
+      shop_id,
+      coupon_id,
       payload: req.body,
-      sellerId
+      seller_id
     });
 
     return res.json(result);
   };
 
   deleteCoupon = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const coupon_id = req.params.coupon_id;
 
     const result = await this.promotionsService.deleteCoupon({
-      shopId,
-      couponId: req.params.couponId,
-      sellerId
+      shop_id,
+      coupon_id,
+      seller_id
     });
 
     return res.json(result);
   };
 
   changeCouponStatus = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const coupon_id = req.params.coupon_id;
 
     const result = await this.promotionsService.changeCouponStatus({
-      shopId,
-      couponId: req.params.couponId,
+      shop_id,
+      coupon_id,
       status: req.body.coupon_status,
-      sellerId
+      seller_id
     });
 
     return res.json(result);
@@ -79,12 +82,12 @@ export class PromotionsController {
   // OFFERS ACTIONS
   // ==========================================
   addOffer = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.promotionsService.addOffer({
-      sellerId,
-      shopId,
+      seller_id,
+      shop_id,
       payload: req.body
     });
 
@@ -92,11 +95,11 @@ export class PromotionsController {
   };
 
   getOffers = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
 
     const result = await this.promotionsService.getOffers({
-      shopId,
+      shop_id,
       filters: {
         search: req.query.search,
         status: req.query.status
@@ -107,41 +110,44 @@ export class PromotionsController {
   };
 
   updateOffer = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const offer_id = req.params.offer_id;
 
     const result = await this.promotionsService.updateOffer({
-      shopId,
-      offerId: req.params.offerId,
+      shop_id,
+      offer_id,
       payload: req.body,
-      sellerId
+      seller_id
     });
 
     return res.json(result);
   };
 
   deleteOffer = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const offer_id = req.params.offer_id;
 
     const result = await this.promotionsService.deleteOffer({
-      shopId,
-      offerId: req.params.offerId,
-      sellerId
+      shop_id,
+      offer_id,
+      seller_id
     });
 
     return res.json(result);
   };
 
   changeOfferStatus = async (req, res) => {
-    const sellerId = req.auth.seller_id || req.auth.user_id;
-    const shopId = req.auth.shop_id || req.auth.shopId || sellerId;
+    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const shop_id = req.auth.shop_id || seller_id;
+    const offer_id = req.params.offer_id;
 
     const result = await this.promotionsService.changeOfferStatus({
-      shopId,
-      offerId: req.params.offerId,
+      shop_id,
+      offer_id,
       status: req.body.offer_status,
-      sellerId
+      seller_id
     });
 
     return res.json(result);

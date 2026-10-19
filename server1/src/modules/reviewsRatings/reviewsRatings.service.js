@@ -18,21 +18,21 @@ export class ReviewsRatingsService {
   /**
    * Fetches reviews for a seller's shop dynamically from the authoritative Buyer service (server2).
    */
-  async listReviews({ shopId, filters = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async listReviews({ shop_id, filters = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const buyerBackendUrl = getBuyerBackendUrl();
     const queryParams = new URLSearchParams();
-    queryParams.set('shopId', shopId);
+    queryParams.set('shop_id', shop_id);
 
-    if (filters.targetType) queryParams.set('targetType', normalizeText(filters.targetType));
-    if (filters.targetId) queryParams.set('targetId', normalizeText(filters.targetId));
+    if (filters.target_type) queryParams.set('target_type', normalizeText(filters.target_type));
+    if (filters.target_id) queryParams.set('target_id', normalizeText(filters.target_id));
     if (filters.status) queryParams.set('status', normalizeText(filters.status));
     if (filters.rating) queryParams.set('rating', String(filters.rating));
-    if (filters.hasResponse !== undefined && filters.hasResponse !== null) {
-      queryParams.set('hasResponse', String(filters.hasResponse));
+    if (filters.has_response !== undefined && filters.has_response !== null) {
+      queryParams.set('has_response', String(filters.has_response));
     }
     if (filters.search) queryParams.set('search', normalizeText(filters.search));
     if (filters.page) queryParams.set('page', String(filters.page));
@@ -54,8 +54,32 @@ export class ReviewsRatingsService {
     const json = await res.json();
     const data = json.data || {};
 
+    const formatReview = (item) => ({
+      review_id: item.review_id || String(item._id || ''),
+      shop_id: item.shop_id || '',
+      seller_id: item.seller_id || '',
+      target_type: item.target_type || item.review_entity_type || '',
+      target_id: item.target_id || item.review_entity_id || '',
+      target_name: item.target_name || item.review_entity_name || '',
+      buyer_id: item.buyer_id || item.reviewer_id || '',
+      buyer_name: item.buyer_name || item.reviewer_name || 'Anonymous',
+      rating: Number(item.rating ?? item.review_rating ?? 5),
+      title: item.title || item.review_title || '',
+      comment: item.comment || item.review_description || '',
+      status: item.status || item.review_status || 'published',
+      verified_purchase: Boolean(item.verified_purchase ?? item.is_verified_purchase),
+      helpful_count: Number(item.helpful_count ?? 0),
+      response: {
+        text: item.response?.text || '',
+        responded_by: item.response?.responded_by || '',
+        responded_at: item.response?.responded_at || null
+      },
+      created_at: item.created_at || item.createdAt || '',
+      updated_at: item.updated_at || item.updatedAt || ''
+    });
+
     return {
-      reviews: data.items || [],
+      reviews: (data.items || []).map(formatReview),
       pagination: data.pagination || {
         page: 1,
         limit: 20,
@@ -68,17 +92,17 @@ export class ReviewsRatingsService {
   /**
    * Fetches aggregated review stats dynamically from the authoritative Buyer service (server2).
    */
-  async getReviewStats({ shopId, filters = {} }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getReviewStats({ shop_id, filters = {} }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
 
     const buyerBackendUrl = getBuyerBackendUrl();
     const queryParams = new URLSearchParams();
-    queryParams.set('shopId', shopId);
+    queryParams.set('shop_id', shop_id);
 
-    if (filters.targetType) queryParams.set('targetType', normalizeText(filters.targetType));
-    if (filters.targetId) queryParams.set('targetId', normalizeText(filters.targetId));
+    if (filters.target_type) queryParams.set('target_type', normalizeText(filters.target_type));
+    if (filters.target_id) queryParams.set('target_id', normalizeText(filters.target_id));
 
     const url = `${buyerBackendUrl}/api/internal/reviews/stats?${queryParams.toString()}`;
 
@@ -111,17 +135,17 @@ export class ReviewsRatingsService {
   /**
    * Fetches a single review by ID from the authoritative Buyer service (server2).
    */
-  async getReviewById({ shopId, reviewId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async getReviewById({ shop_id, review_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
-    const normalizedReviewId = normalizeText(reviewId);
+    const normalizedReviewId = normalizeText(review_id);
     if (!normalizedReviewId) {
-      throw new AppError(400, 'reviewId is required');
+      throw new AppError(400, 'review_id is required');
     }
 
     const buyerBackendUrl = getBuyerBackendUrl();
-    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shopId=${encodeURIComponent(shopId)}`;
+    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shop_id=${encodeURIComponent(shop_id)}`;
 
     const res = await fetch(url, {
       headers: {
@@ -140,23 +164,47 @@ export class ReviewsRatingsService {
     const json = await res.json();
     return {
       review: json.data
+        ? {
+            review_id: json.data.review_id || String(json.data._id || ''),
+            shop_id: json.data.shop_id || '',
+            seller_id: json.data.seller_id || '',
+            target_type: json.data.target_type || json.data.review_entity_type || '',
+            target_id: json.data.target_id || json.data.review_entity_id || '',
+            target_name: json.data.target_name || json.data.review_entity_name || '',
+            buyer_id: json.data.buyer_id || json.data.reviewer_id || '',
+            buyer_name: json.data.buyer_name || json.data.reviewer_name || 'Anonymous',
+            rating: Number(json.data.rating ?? json.data.review_rating ?? 5),
+            title: json.data.title || json.data.review_title || '',
+            comment: json.data.comment || json.data.review_description || '',
+            status: json.data.status || json.data.review_status || 'published',
+            verified_purchase: Boolean(json.data.verified_purchase ?? json.data.is_verified_purchase),
+            helpful_count: Number(json.data.helpful_count ?? 0),
+            response: {
+              text: json.data.response?.text || '',
+              responded_by: json.data.response?.responded_by || '',
+              responded_at: json.data.response?.responded_at || null
+            },
+            created_at: json.data.created_at || json.data.createdAt || '',
+            updated_at: json.data.updated_at || json.data.updatedAt || ''
+          }
+        : null
     };
   }
 
   /**
    * Updates or posts a seller's response to a buyer review via the Buyer service (server2).
    */
-  async upsertReviewResponse({ shopId, sellerId, reviewId, responseText, clearResponse = false }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async upsertReviewResponse({ shop_id, seller_id, review_id, response_text, clear_response = false }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
-    const normalizedReviewId = normalizeText(reviewId);
+    const normalizedReviewId = normalizeText(review_id);
     if (!normalizedReviewId) {
-      throw new AppError(400, 'reviewId is required');
+      throw new AppError(400, 'review_id is required');
     }
 
-    if (!clearResponse && !normalizeText(responseText)) {
-      throw new AppError(400, 'responseText is required');
+    if (!clear_response && !normalizeText(response_text)) {
+      throw new AppError(400, 'response_text is required');
     }
 
     const buyerBackendUrl = getBuyerBackendUrl();
@@ -169,10 +217,10 @@ export class ReviewsRatingsService {
         'x-internal-service-key': getInternalKey()
       },
       body: JSON.stringify({
-        shopId,
-        respondedBy: sellerId || shopId,
-        text: responseText,
-        clearResponse: Boolean(clearResponse)
+        shop_id,
+        responded_by: seller_id || shop_id,
+        response_text,
+        clear_response: Boolean(clear_response)
       })
     });
 
@@ -191,13 +239,13 @@ export class ReviewsRatingsService {
   /**
    * Updates review moderation status (published, hidden, flagged) via the Buyer service (server2).
    */
-  async updateReviewStatus({ shopId, reviewId, status }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async updateReviewStatus({ shop_id, review_id, status }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
-    const normalizedReviewId = normalizeText(reviewId);
+    const normalizedReviewId = normalizeText(review_id);
     if (!normalizedReviewId) {
-      throw new AppError(400, 'reviewId is required');
+      throw new AppError(400, 'review_id is required');
     }
 
     const buyerBackendUrl = getBuyerBackendUrl();
@@ -210,8 +258,8 @@ export class ReviewsRatingsService {
         'x-internal-service-key': getInternalKey()
       },
       body: JSON.stringify({
-        shopId,
-        status
+        shop_id,
+        review_status: status
       })
     });
 
@@ -230,17 +278,17 @@ export class ReviewsRatingsService {
   /**
    * Deletes a review via the Buyer service (server2).
    */
-  async deleteReview({ shopId, reviewId }) {
-    if (!shopId) {
-      throw new AppError(400, 'shopId is required');
+  async deleteReview({ shop_id, review_id }) {
+    if (!shop_id) {
+      throw new AppError(400, 'shop_id is required');
     }
-    const normalizedReviewId = normalizeText(reviewId);
+    const normalizedReviewId = normalizeText(review_id);
     if (!normalizedReviewId) {
-      throw new AppError(400, 'reviewId is required');
+      throw new AppError(400, 'review_id is required');
     }
 
     const buyerBackendUrl = getBuyerBackendUrl();
-    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shopId=${encodeURIComponent(shopId)}`;
+    const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shop_id=${encodeURIComponent(shop_id)}`;
 
     const res = await fetch(url, {
       method: 'DELETE',
@@ -267,23 +315,26 @@ export class ReviewsRatingsService {
   }
 
   /**
-   * Legacy review update placeholder - review content is owned by the buyer.
+   * Moderates review status or posts responses.
    */
-  async updateReview({ shopId, sellerId, reviewId, payload = {} }) {
-    if (payload.responseText !== undefined || payload.clearResponse !== undefined) {
+  async updateReview({ shop_id, seller_id, review_id, payload = {} }) {
+    const response_text = payload.response_text;
+    const clear_response = payload.clear_response;
+
+    if (response_text !== undefined || clear_response !== undefined) {
       return this.upsertReviewResponse({
-        shopId,
-        sellerId,
-        reviewId,
-        responseText: payload.responseText,
-        clearResponse: payload.clearResponse
+        shop_id,
+        seller_id,
+        review_id,
+        response_text,
+        clear_response
       });
     }
 
     if (payload.status !== undefined) {
       return this.updateReviewStatus({
-        shopId,
-        reviewId,
+        shop_id,
+        review_id,
         status: payload.status
       });
     }

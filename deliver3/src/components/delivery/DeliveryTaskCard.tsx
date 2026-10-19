@@ -16,7 +16,7 @@ export function DeliveryTaskCard({ order }: DeliveryTaskCardProps) {
     <Card className="flex flex-col gap-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 font-mono">Order {order.orderId}</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 font-mono">Order {order.order_id}</p>
           <h3 className="mt-1 text-lg font-bold text-slate-900">{order.buyerName}</h3>
         </div>
         <DeliveryStatusBadge status={order.status} />
@@ -25,7 +25,7 @@ export function DeliveryTaskCard({ order }: DeliveryTaskCardProps) {
       <div className="grid gap-2 text-xs font-medium text-slate-600">
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-slate-900" />
-          <span>{order.deliveryAddress.line1}</span>
+          <span>{order.deliveryAddress.address_line_1}</span>
         </div>
         <div className="flex items-center gap-2">
           <Route className="h-4 w-4 text-slate-900" />
@@ -46,7 +46,7 @@ export function DeliveryTaskCard({ order }: DeliveryTaskCardProps) {
       </div>
 
       <Link
-        href={`/delivery/order/${order.orderId}`}
+        href={`/delivery/order/${order.order_id}`}
         className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white transition hover:bg-black"
       >
         View Task Details

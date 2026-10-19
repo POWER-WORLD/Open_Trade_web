@@ -90,17 +90,17 @@ export function createShippingRouter({ controller }) {
 
   // Partners
   router.get('/partners', asyncHandler(controller.getPartners));
-  router.put('/partners/:partnerId', validateBody(updatePartnerSchema), asyncHandler(controller.updatePartner));
+  router.put('/partners/:partner_id', validateBody(updatePartnerSchema), asyncHandler(controller.updatePartner));
 
   // Shipments (Tracking)
   router.get('/shipments', asyncHandler(controller.getShipments));
   router.post('/shipments', validateBody(createShipmentSchema), asyncHandler(controller.createShipment));
-  router.patch('/shipments/:shipmentId/status', validateBody(updateShipmentStatusSchema), asyncHandler(controller.updateShipmentStatus));
+  router.patch('/shipments/:shipment_id/status', validateBody(updateShipmentStatusSchema), asyncHandler(controller.updateShipmentStatus));
 
   // Returns
   router.get('/returns', asyncHandler(controller.getReturns));
   router.post('/returns', validateBody(createReturnRequestSchema), asyncHandler(controller.createReturnRequest));
-  router.patch('/returns/:returnId/status', validateBody(updateReturnStatusSchema), asyncHandler(controller.updateReturnStatus));
+  router.patch('/returns/:return_id/status', validateBody(updateReturnStatusSchema), asyncHandler(controller.updateReturnStatus));
 
   return router;
 }

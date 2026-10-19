@@ -143,15 +143,15 @@ export default function NotificationsPage() {
 
     if (type.includes('message') || entityType === 'conversation') {
       const queryParams = new URLSearchParams();
-      if (item.metadata?.conversationId) queryParams.set('conversationId', String(item.metadata.conversationId));
-      if (item.metadata?.senderId) queryParams.set('directReceiverId', String(item.metadata.senderId));
+      if (item.metadata?.conversation_id) queryParams.set('conversation_id', String(item.metadata.conversation_id));
+      if (item.metadata?.sender_id) queryParams.set('receiver_id', String(item.metadata.sender_id));
       router.push(`/messages${queryParams.toString() ? `?${queryParams.toString()}` : ''}`);
       return;
     }
 
     if (type.includes('inquiry') || entityType === 'inquiry') {
-      const inqId = item.metadata?.inquiryId ? String(item.metadata.inquiryId) : item.entityId;
-      router.push(`/inquiries${inqId ? `?id=${inqId}` : ''}`);
+      const inq_id = item.metadata?.inquiry_id ? String(item.metadata.inquiry_id) : item.entityId;
+      router.push(`/inquiries${inq_id ? `?id=${inq_id}` : ''}`);
       return;
     }
 

@@ -6,12 +6,12 @@ import type { ServiceProviderData } from "@/types/provider";
 
 type ServiceProviderInfoProps = {
   provider: ServiceProviderData | null;
-  fallbackProviderId: string;
+  fallback_provider_id: string;
   onViewProvider?: (provider: ServiceProviderData) => void;
 };
 
-export function ServiceProviderInfo({ provider, fallbackProviderId, onViewProvider }: ServiceProviderInfoProps) {
-  const providerName = provider?.provider_name ?? provider?.name ?? `Provider ${fallbackProviderId.replace("provider_", "#")}`;
+export function ServiceProviderInfo({ provider, fallback_provider_id, onViewProvider }: ServiceProviderInfoProps) {
+  const providerName = provider?.provider_name ?? provider?.name ?? `Provider ${fallback_provider_id.replace("provider_", "#")}`;
   const providerRating = Number(provider?.provider_rating ?? provider?.rating ?? 4.5);
   const experienceYears = provider?.provider_experience ?? provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 0;
   const responseRate = provider?.stats?.responseRate ?? 85;

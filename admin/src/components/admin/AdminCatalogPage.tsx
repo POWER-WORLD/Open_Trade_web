@@ -414,7 +414,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="min-w-0 max-w-[140px] sm:max-w-[180px]">
                               <p className="truncate text-[13px] font-medium text-zinc-800">{owner}</p>
-                              <p className="text-[11px] text-zinc-400">{toText(item.sellerId || item.shopId, 'Unknown shop')}</p>
+                              <p className="text-[11px] text-zinc-400">{toText(item.seller_id || item.shop_id, 'Unknown shop')}</p>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
@@ -443,9 +443,9 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                                 title="View Product Seller Action Page"
                                 aria-label="View Product Seller Action Page"
                                 onClick={() => {
-                                  const sellerId = item.seller_id || item.sellerId || '';
-                                  if (sellerId) {
-                                    router.push(`/users/${encodeURIComponent(sellerId)}?type=seller`);
+                                  const seller_id = item.seller_id || '';
+                                  if (seller_id) {
+                                    router.push(`/users/${encodeURIComponent(seller_id)}?type=seller`);
                                   }
                                 }}
                                 className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
@@ -471,7 +471,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="min-w-0 max-w-[140px] sm:max-w-[180px]">
                               <p className="truncate text-[13px] font-medium text-zinc-800">{owner}</p>
-                              <p className="text-[11px] text-zinc-400">{toText(item.providerId || item.shopId, 'Unknown provider')}</p>
+                              <p className="text-[11px] text-zinc-400">{toText(item.provider_id || item.shop_id, 'Unknown provider')}</p>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
@@ -502,7 +502,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                                 title="View Service Provider Action Page"
                                 aria-label="View Service Provider Action Page"
                                 onClick={() => {
-                                  const targetId = item.provider_id || item.providerId || item.user_id;
+                                  const targetId = item.provider_id || item.user_id;
                                   if (targetId) {
                                     router.push(`/users/${encodeURIComponent(targetId)}`);
                                   }
