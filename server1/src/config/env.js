@@ -97,7 +97,7 @@ const envSchema = z.object({
     ),
   MESSAGES_MONGODB_DB_NAME: z.string().default('messages'),
   COMMUNICATION_MONGO_DATABASE_URL: z.string().optional(),
-  COMMUNICATION_MONGO_DB_NAME: z.string().default('opentrade_buyer_db'),
+  COMMUNICATION_MONGO_DB_NAME: z.string().default('opentrade_seller_db'),
 });
 
 const parsed = envSchema.safeParse({
