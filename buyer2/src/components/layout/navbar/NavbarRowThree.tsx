@@ -37,7 +37,7 @@ export function NavbarRowThree({ activeTab, onViewChange, onFeaturedClick, onDea
           className={`flex flex-shrink-0 items-center space-x-2 rounded-md border-2 px-2.5 py-1.5 text-sm font-semibold transition-all md:px-3 md:py-1.5 ${activeTab === "serviceProviders" ? "border-transparent bg-indigo-500 text-white hover:bg-indigo-600" : "border-gray-500 bg-transparent text-white hover:border-white"}`}
         >
           <i className="fa-solid fa-briefcase" />
-          <span>Service Providers</span>
+          <span>All Service Providers</span>
         </button>
         <button
           id="view-all-services"
