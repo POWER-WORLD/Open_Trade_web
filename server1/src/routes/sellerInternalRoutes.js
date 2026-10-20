@@ -592,7 +592,7 @@ router.post('/messages/sync', async (req, res, next) => {
           target_type: inq.target_type || 'generic',
           target_id: inq.target_id || '',
           subject: inq.subject || 'Customer Inquiry',
-          message_content: inq.message_content || '',
+          message_content: inq.message_content || inq.message || '',
           status: inq.status || 'open',
           priority: inq.priority || 'medium',
           is_read_by_seller: false,
@@ -679,8 +679,8 @@ router.post('/messages/sync', async (req, res, next) => {
     }
 
     if (event === 'message:created' && message) {
-      const sender_id = String(message.message_sender_id || '').trim().toUpperCase();
-      const receiver_id = String(message.message_receiver_id || '').trim().toUpperCase();
+      const sender_id = String(message.message_sender_id || message.sender_id || '').trim().toUpperCase();
+      const receiver_id = String(message.message_receiver_id || message.receiver_id || '').trim().toUpperCase();
       const participants = [sender_id, receiver_id].filter(Boolean).sort();
       const participants_key = participants.join('::');
 
@@ -699,6 +699,26 @@ router.post('/messages/sync', async (req, res, next) => {
         }
       } catch (e) {
         // ignore pg lookup failure
+      }
+
+      try {
+        const { SellerShop } = await import('../modules/account/models/sellerShop.model.js');
+        if (SellerShop) {
+          const shop = await SellerShop.findOne({
+            $or: [
+              { shop_id: receiver_id },
+              { seller_id: receiver_id },
+              { user_id: receiver_id }
+            ]
+          }).lean();
+          if (shop) {
+            sellerAliases = Array.from(
+              new Set([...sellerAliases, shop.shop_id, shop.seller_id, shop.user_id].filter(Boolean).map((s) => String(s).toUpperCase()))
+            );
+          }
+        }
+      } catch (e) {
+        // ignore shop lookup failure
       }
 
       let convDoc = null;
@@ -799,7 +819,8 @@ router.post('/messages/sync', async (req, res, next) => {
 
       emitMessageCreatedEvent({
         conversation: conversationSummary,
-        message_item
+        message_item,
+        recipient_aliases: sellerAliases
       });
 
       return res.json({ status: 'success', message: 'Message synced to seller' });

@@ -271,10 +271,14 @@ function toConversationSummary(
   unreadCount: number,
 ): {
   conversation_id: string;
+  id?: string;
   participants: string[];
   participants_key: string;
+  participantsKey?: string;
   counterpart_id: string;
+  counterpartId?: string;
   counterpart_profile: Record<string, unknown>;
+  counterpartProfile?: Record<string, unknown>;
   participant_profiles: Record<string, unknown>;
   preferences: {
     pinned: boolean;
@@ -283,10 +287,15 @@ function toConversationSummary(
     last_read_at: string | null;
   };
   message_content: string;
+  lastMessage?: string;
   message_type: string;
+  lastMessageType?: string;
   message_sender_id: string;
+  lastMessageSenderId?: string;
   message_created_at: string;
+  lastMessageAt?: string;
   unread_count: number;
+  unreadCount?: number;
 } {
   const counterpartId = getCounterpartId(conversation, actorAliases);
   const profilesMap = (conversation.participant_profiles instanceof Map
@@ -295,56 +304,119 @@ function toConversationSummary(
   const counterpartProfile = (profilesMap[counterpartId] as Record<string, unknown>) ?? {};
 
   const preferences = getParticipantSetting(conversation, counterpartId);
+  const convId = conversation._id.toString();
+  const createdIso = conversation.message_created_at.toISOString();
 
   return {
-    conversation_id: conversation._id.toString(),
+    conversation_id: convId,
+    id: convId,
     participants: conversation.participants,
     participants_key: conversation.participants_key,
+    participantsKey: conversation.participants_key,
     counterpart_id: counterpartId,
+    counterpartId: counterpartId,
     counterpart_profile: counterpartProfile,
+    counterpartProfile: counterpartProfile,
     participant_profiles: profilesMap,
     preferences,
     message_content: conversation.message_content,
+    lastMessage: conversation.message_content,
     message_type: conversation.message_type,
+    lastMessageType: conversation.message_type,
     message_sender_id: conversation.message_sender_id,
-    message_created_at: conversation.message_created_at.toISOString(),
+    lastMessageSenderId: conversation.message_sender_id,
+    message_created_at: createdIso,
+    lastMessageAt: createdIso,
     unread_count: unreadCount,
+    unreadCount: unreadCount,
   };
 }
 
 function toMessageRecord(message: BuyerMessageDocument): {
   message_id: string;
+  id?: string;
   message_conversation_id: string;
+  conversation_id?: string;
   message_sender_id: string;
+  sender_id?: string;
+  senderId?: string;
   message_receiver_id: string;
+  receiver_id?: string;
+  receiverId?: string;
   client_message_id: string | null;
+  clientMessageId?: string | null;
   message_content: string;
   message_type: string;
+  messageType?: string;
   message_media: Record<string, unknown> | null;
+  media?: Record<string, unknown> | null;
   context: Record<string, unknown> | null;
   message_is_read: boolean;
+  is_read?: boolean;
+  isRead?: boolean;
   delivery_status: string;
+  deliveryStatus?: string;
   delivered_at: string | null;
+  deliveredAt?: string | null;
   seen_at: string | null;
+  seenAt?: string | null;
   message_created_at: string;
+  created_at?: string;
+  createdAt?: string;
   message_updated_at: string;
+  updated_at?: string;
+  updatedAt?: string;
 } {
+  const msgId = message._id.toString();
+  const convId = message.message_conversation_id.toString();
+  const senderId = message.message_sender_id;
+  const receiverId = message.message_receiver_id;
+  const clientMsgId = message.client_message_id ?? null;
+  const content = message.message_content;
+  const type = message.message_type;
+  const media = (message.message_media as Record<string, unknown> | null) ?? null;
+  const context = (message.context as Record<string, unknown> | null) ?? null;
+  const isRead = message.message_is_read;
+  const deliveryStatus = message.delivery_status;
+  const deliveredAt = toDateIso(message.delivered_at);
+  const seenAt = toDateIso(message.seen_at);
+  const createdAtIso = message.createdAt.toISOString();
+  const updatedAtIso = message.updatedAt.toISOString();
+
   return {
-    message_id: message._id.toString(),
-    message_conversation_id: message.message_conversation_id.toString(),
-    message_sender_id: message.message_sender_id,
-    message_receiver_id: message.message_receiver_id,
-    client_message_id: message.client_message_id ?? null,
-    message_content: message.message_content,
-    message_type: message.message_type,
-    message_media: (message.message_media as Record<string, unknown> | null) ?? null,
-    context: (message.context as Record<string, unknown> | null) ?? null,
-    message_is_read: message.message_is_read,
-    delivery_status: message.delivery_status,
-    delivered_at: toDateIso(message.delivered_at),
-    seen_at: toDateIso(message.seen_at),
-    message_created_at: message.createdAt.toISOString(),
-    message_updated_at: message.updatedAt.toISOString(),
+    message_id: msgId,
+    id: msgId,
+    message_conversation_id: convId,
+    conversation_id: convId,
+    message_sender_id: senderId,
+    sender_id: senderId,
+    senderId: senderId,
+    message_receiver_id: receiverId,
+    receiver_id: receiverId,
+    receiverId: receiverId,
+    client_message_id: clientMsgId,
+    clientMessageId: clientMsgId,
+    message_content: content,
+    message_type: type,
+    messageType: type,
+    message_media: media,
+    media: media,
+    context,
+    message_is_read: isRead,
+    is_read: isRead,
+    isRead: isRead,
+    delivery_status: deliveryStatus,
+    deliveryStatus: deliveryStatus,
+    delivered_at: deliveredAt,
+    deliveredAt: deliveredAt,
+    seen_at: seenAt,
+    seenAt: seenAt,
+    message_created_at: createdAtIso,
+    created_at: createdAtIso,
+    createdAt: createdAtIso,
+    message_updated_at: updatedAtIso,
+    updated_at: updatedAtIso,
+    updatedAt: updatedAtIso,
   };
 }
 

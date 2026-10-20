@@ -214,7 +214,12 @@ const MessagesPage: React.FC = () => {
   const message_user_id = useMemo(() => String(currentUser?.user_id || ''), [currentUser]);
   const actor_id = useMemo(() => String(currentUser?.seller_id || currentUser?.user_id || ''), [currentUser]);
   const actor_identity_set = useMemo(
-    () => new Set([currentUser?.user_id, currentUser?.seller_id, actor_id].map((value) => normalizeIdentity(value)).filter(Boolean)),
+    () =>
+      new Set(
+        [currentUser?.user_id, currentUser?.seller_id, currentUser?.shop_id, actor_id]
+          .map((value) => normalizeIdentity(value))
+          .filter(Boolean)
+      ),
     [actor_id, currentUser]
   );
 
@@ -276,10 +281,16 @@ const MessagesPage: React.FC = () => {
     () => conversations.find((conversation) => conversation.conversation_id === active_conversation_id) || null,
     [conversations, active_conversation_id]
   );
-  const active_conversation_key = useMemo(
-    () => getConversationKey(active_conversation, actor_id),
-    [active_conversation, actor_id]
-  );
+  const active_conversation_key = useMemo(() => {
+    if (active_conversation) {
+      return getConversationKey(active_conversation, actor_id);
+    }
+    const clean_direct = direct_receiver_id.trim();
+    if (clean_direct) {
+      return `counterpart::${normalizeIdentity(clean_direct)}`;
+    }
+    return '';
+  }, [active_conversation, actor_id, direct_receiver_id]);
 
   const active_receiver_id = active_conversation?.counterpart?.id || direct_receiver_id.trim();
   const normalized_active_counterpart_id = normalizeIdentity(active_conversation?.counterpart?.id);
@@ -619,7 +630,9 @@ const MessagesPage: React.FC = () => {
     const handleDisconnect = () => setIsSocketConnected(false);
 
     const handlePresenceSnapshot = (payload: any) => {
-      const online_ids = Array.isArray(payload?.online_ids) ? payload.online_ids : [];
+      const online_ids = Array.isArray(payload?.online_ids)
+        ? payload.online_ids
+        : (Array.isArray(payload?.onlineIds) ? payload.onlineIds : []);
       const next_presence: Record<string, boolean> = {};
       online_ids.forEach((id: string) => {
         const normalized_id = normalizeIdentity(id);
@@ -631,7 +644,7 @@ const MessagesPage: React.FC = () => {
     };
 
     const handlePresenceUpdate = (payload: any) => {
-      const participant_id = normalizeIdentity(payload?.participant_id);
+      const participant_id = normalizeIdentity(payload?.participant_id || payload?.participantId);
       if (!participant_id) return;
 
       setOnlinePresenceByUser((previous) => ({
@@ -641,19 +654,20 @@ const MessagesPage: React.FC = () => {
     };
 
     const handleTyping = (payload: any) => {
-      const sender_id = normalizeIdentity(payload?.sender_id);
+      const sender_id = normalizeIdentity(payload?.sender_id || payload?.message_sender_id || payload?.senderId);
       if (!sender_id || actor_identity_set.has(sender_id)) {
         return;
       }
 
-      setRemoteTypingIndicator(sender_id, Boolean(payload?.is_typing));
+      const is_typing = Boolean(payload?.is_typing !== undefined ? payload.is_typing : payload?.isTyping);
+      setRemoteTypingIndicator(sender_id, is_typing);
     };
 
     const handleReadReceipt = (payload: any) => {
-      const conversation_id = payload?.conversation_id;
-      const reader_id = normalizeIdentity(payload?.reader_id);
+      const conversation_id = payload?.conversation_id || payload?.message_conversation_id;
+      const reader_id = normalizeIdentity(payload?.reader_id || payload?.readerId);
 
-      if (!conversation_id || actor_identity_set.has(reader_id)) {
+      if (!conversation_id || (reader_id && actor_identity_set.has(reader_id))) {
         return;
       }
 
@@ -667,16 +681,55 @@ const MessagesPage: React.FC = () => {
     };
 
     const handleNewMessage = (payload: any) => {
-      const incoming_conversation = payload?.conversation;
-      const incoming_message = payload?.message;
-      if (!incoming_conversation || !incoming_message) {
+      const raw_conv = payload?.conversation;
+      const raw_msg = payload?.message || payload?.message_item;
+      if (!raw_conv || !raw_msg) {
         return;
       }
 
+      const conv_id = String(raw_conv.conversation_id || raw_conv.id || raw_conv._id || raw_msg.message_conversation_id || raw_msg.conversation_id || '');
+      const counterpart_raw = raw_conv.counterpart || (raw_conv.counterpart_id ? { id: raw_conv.counterpart_id } : undefined);
+
+      const incoming_conversation: ConversationItem = {
+        conversation_id: conv_id,
+        participants: Array.isArray(raw_conv.participants) ? raw_conv.participants : [],
+        participants_key: raw_conv.participants_key || raw_conv.participantsKey,
+        participant_profiles: raw_conv.participant_profiles || raw_conv.participantProfiles,
+        counterpart: counterpart_raw,
+        message_content: raw_conv.message_content || raw_conv.lastMessage || raw_conv.content || raw_msg.message_content || raw_msg.text || '',
+        message_created_at: raw_conv.message_created_at || raw_conv.lastMessageAt || raw_conv.updated_at || new Date().toISOString(),
+        unread_count: raw_conv.unread_count ?? raw_conv.unreadCount ?? 0,
+      };
+
+      const msg_sender_id = String(raw_msg.sender_id || raw_msg.message_sender_id || raw_msg.senderId || '');
+      const msg_receiver_id = String(raw_msg.receiver_id || raw_msg.message_receiver_id || raw_msg.receiverId || '');
+      const msg_id = String(raw_msg.message_id || raw_msg.id || raw_msg._id || '');
+
+      const incoming_message: MessageItem = {
+        message_id: msg_id,
+        id: msg_id,
+        conversation_id: conv_id,
+        sender_id: msg_sender_id,
+        receiver_id: msg_receiver_id,
+        client_message_id: raw_msg.client_message_id || raw_msg.clientMessageId || null,
+        message_content: raw_msg.message_content || raw_msg.text || raw_msg.content || '',
+        message_type: raw_msg.message_type || raw_msg.messageType || 'text',
+        media: raw_msg.media || raw_msg.message_media || null,
+        context: raw_msg.context || null,
+        is_read: Boolean(raw_msg.is_read || raw_msg.message_is_read || raw_msg.isRead),
+        created_at: raw_msg.created_at || raw_msg.message_created_at || raw_msg.createdAt || new Date().toISOString(),
+        updated_at: raw_msg.updated_at || raw_msg.message_updated_at || raw_msg.updatedAt || new Date().toISOString(),
+      };
+
       const incoming_conversation_key = getConversationKey(incoming_conversation, actor_id);
       const is_incoming_active =
-        incoming_conversation.conversation_id === active_conversation_id ||
-        (Boolean(active_conversation_key) && Boolean(incoming_conversation_key) && active_conversation_key === incoming_conversation_key);
+        (Boolean(active_conversation_id) && incoming_conversation.conversation_id === active_conversation_id) ||
+        (Boolean(active_conversation_key) && Boolean(incoming_conversation_key) && active_conversation_key === incoming_conversation_key) ||
+        (Boolean(direct_receiver_id.trim()) && (
+          normalizeIdentity(msg_sender_id) === normalizeIdentity(direct_receiver_id.trim()) ||
+          normalizeIdentity(msg_receiver_id) === normalizeIdentity(direct_receiver_id.trim()) ||
+          normalizeIdentity(incoming_conversation.counterpart?.id) === normalizeIdentity(direct_receiver_id.trim())
+        ));
 
       setConversations((previous) => {
         const remaining = previous.filter((conversation) => {
@@ -1043,7 +1096,7 @@ const MessagesPage: React.FC = () => {
       }
 
       const conversation = response?.conversation;
-      const message_item = response?.message_item || response?.messageItem;
+      const message_item = response?.message_item || response?.messageItem || response?.message;
 
       if (!conversation || !message_item) {
         throw new Error('Invalid server response');

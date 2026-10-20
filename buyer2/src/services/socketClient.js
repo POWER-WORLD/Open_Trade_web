@@ -1,13 +1,15 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_BASE_URL =
-  process.env.NEXT_PUBLIC_API_ORIGIN ||
-  process.env.NEXT_PUBLIC_SOCKET_URL ||
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/api\/?$/, '') ||
-  '';
-
-if (!SOCKET_BASE_URL) {
-  throw new Error('Socket base URL is not configured.');
+function resolveSocketOrigin() {
+  const origin =
+    process.env.NEXT_PUBLIC_API_ORIGIN ||
+    process.env.NEXT_PUBLIC_SOCKET_URL ||
+    process.env.NEXT_PUBLIC_BUYER_API_URL;
+  if (origin) return origin.replace(/\/+$/, '').replace(/\/api$/, '');
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+  if (base) return base.replace(/\/+$/, '').replace(/\/api$/, '');
+  if (typeof window !== 'undefined' && window.location?.origin) return window.location.origin;
+  return 'http://localhost:5002';
 }
 
 const SOCKET_PATH = process.env.NEXT_PUBLIC_SOCKET_PATH || '/socket.io';
@@ -16,7 +18,7 @@ let socket = null;
 let activeToken = null;
 
 function createSocket(token) {
-  return io(SOCKET_BASE_URL, {
+  return io(resolveSocketOrigin(), {
     path: SOCKET_PATH,
     transports: ['websocket', 'polling'],
     autoConnect: false,

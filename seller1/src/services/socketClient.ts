@@ -7,6 +7,15 @@ let socketToken = '';
 const SOCKET_PATH = process.env.NEXT_PUBLIC_SOCKET_PATH || '/socket.io';
 const normalizeToken = (value) => String(value || '').trim();
 
+const resolveSocketOrigin = (): string => {
+  const custom = process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_SELLER_API_URL;
+  if (custom) return custom.replace(/\/+$/, '').replace(/\/api$/, '');
+  const baseUrl = getApiBaseUrl() || '';
+  if (baseUrl) return baseUrl.replace(/\/+$/, '').replace(/\/api$/, '');
+  if (typeof window !== 'undefined' && window.location?.origin) return window.location.origin;
+  return 'http://localhost:5001';
+};
+
 export const connectMessagingSocket = (token) => {
   const normalizedToken = normalizeToken(token);
   if (!normalizedToken) {
@@ -34,7 +43,7 @@ export const connectMessagingSocket = (token) => {
 
   socketToken = normalizedToken;
 
-  socketInstance = io(getApiBaseUrl(), {
+  socketInstance = io(resolveSocketOrigin(), {
     path: SOCKET_PATH,
     auth: {
       token: normalizedToken

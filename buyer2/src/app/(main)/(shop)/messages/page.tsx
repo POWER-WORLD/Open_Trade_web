@@ -231,47 +231,73 @@ function getMessageImageUrl(message: MessageItem): string | null {
 }
 
 function toMessageItem(raw: LooseObject): MessageItem {
+  const rawId = String(raw?.id || raw?.message_id || '');
+  const rawConversationId = String(raw?.conversation_id || raw?.message_conversation_id || '');
+  const rawSenderId = formatIdentity(raw?.senderId || raw?.message_sender_id || raw?.sender_id);
+  const rawReceiverId = formatIdentity(raw?.receiverId || raw?.message_receiver_id || raw?.receiver_id);
+  const rawClientMessageId = raw?.clientMessageId || raw?.client_message_id ? String(raw.clientMessageId || raw.client_message_id) : null;
+  const rawContent = String(raw?.message_content || raw?.content || '');
+  const rawType = String(raw?.messageType || raw?.message_type || 'text');
+  const rawMedia = (raw?.media || raw?.message_media || null) as MessageItem['media'];
+  const rawContext = (raw?.context || null) as MessageItem['context'];
+  const rawIsRead = Boolean(raw?.isRead !== undefined ? raw?.isRead : (raw?.message_is_read !== undefined ? raw?.message_is_read : raw?.is_read));
+  const rawDeliveryStatus = String(raw?.deliveryStatus || raw?.delivery_status || 'sent');
+  const rawDeliveredAt = raw?.deliveredAt || raw?.delivered_at ? String(raw.deliveredAt || raw.delivered_at) : null;
+  const rawSeenAt = raw?.seenAt || raw?.seen_at ? String(raw.seenAt || raw.seen_at) : null;
+  const rawCreatedAt = String(raw?.createdAt || raw?.created_at || raw?.message_created_at || new Date().toISOString());
+  const rawUpdatedAt = String(raw?.updatedAt || raw?.updated_at || raw?.message_updated_at || new Date().toISOString());
+
   return {
-    id: String(raw?.id || ''),
-    conversation_id: String(raw?.conversation_id || ''),
-    senderId: formatIdentity(raw?.senderId),
-    receiverId: formatIdentity(raw?.receiverId),
-    clientMessageId: raw?.clientMessageId ? String(raw.clientMessageId) : null,
-    message_content: String(raw?.message_content || ''),
-    messageType: String(raw?.messageType || 'text'),
-    media: raw?.media || null,
-    context: raw?.context || null,
-    isRead: Boolean(raw?.isRead),
-    deliveryStatus: String(raw?.deliveryStatus || 'sent'),
-    deliveredAt: raw?.deliveredAt ? String(raw.deliveredAt) : null,
-    seenAt: raw?.seenAt ? String(raw.seenAt) : null,
-    createdAt: String(raw?.createdAt || new Date().toISOString()),
-    updatedAt: String(raw?.updatedAt || new Date().toISOString()),
+    id: rawId,
+    conversation_id: rawConversationId,
+    senderId: rawSenderId,
+    receiverId: rawReceiverId,
+    clientMessageId: rawClientMessageId,
+    message_content: rawContent,
+    messageType: rawType,
+    media: rawMedia,
+    context: rawContext,
+    isRead: rawIsRead,
+    deliveryStatus: rawDeliveryStatus,
+    deliveredAt: rawDeliveredAt,
+    seenAt: rawSeenAt,
+    createdAt: rawCreatedAt,
+    updatedAt: rawUpdatedAt,
   };
 }
 
 function toConversationSummary(raw: LooseObject): ConversationSummary {
   const preferences = (raw?.preferences ?? {}) as LooseObject;
+  const rawId = String(raw?.id || raw?.conversation_id || raw?.message_conversation_id || '');
+  const rawParticipants = Array.isArray(raw?.participants)
+    ? raw.participants.map((participant: unknown) => formatIdentity(participant))
+    : [];
+  const rawKey = String(raw?.participantsKey || raw?.participants_key || '');
+  const rawCounterpartId = formatIdentity(raw?.counterpartId || raw?.counterpart_id || (raw?.counterpart as LooseObject)?.id);
+  const rawCounterpartProfile = (raw?.counterpartProfile || raw?.counterpart_profile || raw?.counterpart || {}) as LooseObject;
 
   return {
-    id: String(raw?.id || ''),
-    participants: Array.isArray(raw?.participants)
-      ? raw.participants.map((participant: unknown) => formatIdentity(participant))
-      : [],
-    participantsKey: String(raw?.participantsKey || ''),
-    counterpartId: formatIdentity(raw?.counterpartId),
-    counterpartProfile: raw?.counterpartProfile || {},
+    id: rawId,
+    participants: rawParticipants,
+    participantsKey: rawKey,
+    counterpartId: rawCounterpartId,
+    counterpartProfile: {
+      displayName: String(rawCounterpartProfile?.displayName || rawCounterpartProfile?.display_name || ''),
+      avatar: String(rawCounterpartProfile?.avatar || rawCounterpartProfile?.avatarUrl || ''),
+      role: String(rawCounterpartProfile?.role || 'seller'),
+      statusText: String(rawCounterpartProfile?.statusText || rawCounterpartProfile?.status_text || ''),
+    },
     preferences: {
       pinned: Boolean(preferences.pinned),
       muted: Boolean(preferences.muted),
       archived: Boolean(preferences.archived),
-      lastReadAt: preferences.lastReadAt ? String(preferences.lastReadAt) : null,
+      lastReadAt: preferences.lastReadAt || preferences.last_read_at ? String(preferences.lastReadAt || preferences.last_read_at) : null,
     },
-    lastMessage: String(raw?.lastMessage || ''),
-    lastMessageType: String(raw?.lastMessageType || 'text'),
-    lastMessageSenderId: formatIdentity(raw?.lastMessageSenderId),
-    lastMessageAt: String(raw?.lastMessageAt || new Date().toISOString()),
-    unreadCount: Number(raw?.unreadCount || 0),
+    lastMessage: String(raw?.lastMessage || raw?.message_content || raw?.content || ''),
+    lastMessageType: String(raw?.lastMessageType || raw?.message_type || 'text'),
+    lastMessageSenderId: formatIdentity(raw?.lastMessageSenderId || raw?.message_sender_id || raw?.sender_id),
+    lastMessageAt: String(raw?.lastMessageAt || raw?.message_created_at || raw?.updatedAt || new Date().toISOString()),
+    unreadCount: Number(raw?.unreadCount !== undefined ? raw.unreadCount : (raw?.unread_count !== undefined ? raw.unread_count : 0)),
   };
 }
 
@@ -315,7 +341,7 @@ function MessagesPageContent() {
   const markActiveConversationReadRef = useRef<((conversation_id: string) => Promise<void>) | null>(null);
   const silentSyncRef = useRef<(() => Promise<void>) | null>(null);
 
-  const directReceiverId = formatIdentity(params.get('receiver_id') || params.get('seller_id'));
+  const directReceiverId = formatIdentity(params.get('receiver_id') || params.get('seller_id') || params.get('shop_id'));
   const requestedConversationId = String(params.get('conversation_id') || '');
 
   const pendingContext = useMemo<PendingContext | null>(() => {
@@ -431,7 +457,9 @@ function MessagesPageContent() {
 
       const socketRead = socketReady
         ? await emitWithAck('messages:read', {
+            message_conversation_id: conversation_id,
             conversation_id,
+            reader_id: primaryActorId,
             readerId: primaryActorId,
           })
         : { ok: false };
@@ -786,19 +814,30 @@ function MessagesPageContent() {
       const currentActiveConversationId = activeConversationIdRef.current;
       const currentActiveConv = conversationsRef.current.find((c) => c.id === currentActiveConversationId);
       const isForActiveThread =
-        incomingMessage.conversation_id === currentActiveConversationId ||
+        Boolean(currentActiveConversationId && incomingMessage.conversation_id === currentActiveConversationId) ||
         Boolean(
           currentActiveConv &&
             incomingMessage.senderId &&
             formatIdentity(incomingMessage.senderId) === formatIdentity(currentActiveConv.counterpartId)
+        ) ||
+        Boolean(
+          !currentActiveConversationId &&
+            directReceiverId &&
+            incomingMessage.senderId &&
+            formatIdentity(incomingMessage.senderId) === formatIdentity(directReceiverId)
         );
 
       if (isForActiveThread) {
+        if (!activeConversationIdRef.current && incomingMessage.conversation_id) {
+          setActiveConversationId(incomingMessage.conversation_id);
+          activeConversationIdRef.current = incomingMessage.conversation_id;
+        }
+
         setMessages((previous) => dedupeMessages([...previous, incomingMessage]));
 
         const markRead = markActiveConversationReadRef.current;
-        if (markRead && currentActiveConversationId) {
-          void markRead(currentActiveConversationId);
+        if (markRead && incomingMessage.conversation_id) {
+          void markRead(incomingMessage.conversation_id);
         }
       }
     };
@@ -842,14 +881,16 @@ function MessagesPageContent() {
     };
 
     const handleTyping = (payload: LooseObject) => {
-      const conv_id = payload?.conversation_id;
-      if (!conv_id || !payload?.senderId) {
+      const conv_id = payload?.message_conversation_id || payload?.conversation_id;
+      const sender_id = payload?.message_sender_id || payload?.sender_id || payload?.senderId;
+      if (!conv_id || !sender_id) {
         return;
       }
 
       const conversation_id = String(conv_id);
+      const isTypingActive = Boolean(payload?.is_typing !== undefined ? payload.is_typing : payload?.isTyping);
 
-      if (!payload.isTyping) {
+      if (!isTypingActive) {
         resetRemoteTyping(conversation_id);
         return;
       }
@@ -857,7 +898,7 @@ function MessagesPageContent() {
       setTypingByConversation((previous) => ({
         ...previous,
         [conversation_id]: {
-          senderId: formatIdentity(payload.senderId),
+          senderId: formatIdentity(sender_id),
         },
       }));
 
@@ -872,11 +913,12 @@ function MessagesPageContent() {
     };
 
     const handlePresence = (payload: LooseObject) => {
-      if (!payload?.participantId) {
+      const pId = payload?.participant_id || payload?.participantId;
+      if (!pId) {
         return;
       }
 
-      const participantId = formatIdentity(payload.participantId);
+      const participantId = formatIdentity(pId);
 
       setOnlineMap((previous) => ({
         ...previous,
@@ -885,8 +927,9 @@ function MessagesPageContent() {
     };
 
     const handlePresenceSnapshot = (payload: LooseObject) => {
-      const ids = Array.isArray(payload?.onlineIds)
-        ? payload.onlineIds.map((id: unknown) => formatIdentity(id))
+      const rawIds = payload?.online_ids || payload?.onlineIds;
+      const ids = Array.isArray(rawIds)
+        ? rawIds.map((id: unknown) => formatIdentity(id))
         : [];
 
       setOnlineMap((previous) => {
@@ -964,9 +1007,15 @@ function MessagesPageContent() {
       }
 
       void emitWithAck('messages:typing', {
+        message_conversation_id: activeConversationId,
         conversation_id: activeConversationId,
+        message_sender_id: primaryActorId,
+        sender_id: primaryActorId,
         senderId: primaryActorId,
+        message_receiver_id: counterpartId,
+        receiver_id: counterpartId,
         receiverId: counterpartId,
+        is_typing: isTyping,
         isTyping,
       });
     },
@@ -1088,12 +1137,28 @@ function MessagesPageContent() {
 
     try {
       const payload = {
+        message_sender_id: primaryActorId,
+        sender_id: primaryActorId,
         senderId: primaryActorId,
+        message_receiver_id: counterpartId,
+        receiver_id: counterpartId,
         receiverId: counterpartId,
         message_content: trimmed,
+        message_type: optimisticMessage.messageType,
         messageType: optimisticMessage.messageType,
         media: attachedMedia || undefined,
-        context: chosenContext || undefined,
+        message_media: attachedMedia || undefined,
+        context: chosenContext
+          ? {
+              entity_type: chosenContext.entityType,
+              entity_id: chosenContext.entityId,
+              title: chosenContext.title,
+              subtitle: chosenContext.subtitle,
+              imageUrl: chosenContext.imageUrl,
+              url: chosenContext.url,
+            }
+          : undefined,
+        client_message_id: clientMessageId,
         clientMessageId,
       };
 
@@ -1127,7 +1192,13 @@ function MessagesPageContent() {
       );
 
       if (serverResult?.conversation) {
-        mergeConversation(serverResult.conversation as LooseObject, serverMessage);
+        const convObj = serverResult.conversation as LooseObject;
+        mergeConversation(convObj, serverMessage);
+        const newConvId = String(convObj.id || convObj.conversation_id || '');
+        if (newConvId && !activeConversationIdRef.current) {
+          setActiveConversationId(newConvId);
+          activeConversationIdRef.current = newConvId;
+        }
       }
 
       setSuccess('Message sent.');

@@ -59,19 +59,40 @@ export const messagesHistoryQuerySchema = paginationSchema.extend({
   q: z.string().trim().max(120).optional(),
 });
 
-export const sendMessageBodySchema = z
-  .object({
-    message_sender_id: canonicalIdentifierSchema,
-    message_receiver_id: canonicalIdentifierSchema,
-    message_content: z.string().max(4000).optional().default(''),
-    message_type: z.enum(['text', 'image', 'file', 'system']).default('text'),
-    media: mediaSchema.optional(),
-    sender_profile: profileSchema.optional(),
-    receiver_profile: profileSchema.optional(),
-    context: messageContextSchema.optional(),
-    client_message_id: z.string().trim().max(120).optional(),
-  })
-  .superRefine((value, ctx) => {
+export const sendMessageBodySchema = z.preprocess(
+  (raw) => {
+    if (typeof raw !== 'object' || raw === null) return raw;
+    const data = raw as Record<string, unknown>;
+    const sender = data.message_sender_id ?? data.sender_id ?? data.senderId;
+    const receiver = data.message_receiver_id ?? data.receiver_id ?? data.receiverId;
+    const content = data.message_content ?? data.text ?? data.content ?? '';
+    const media = data.media ?? data.message_media;
+    const clientMsgId = data.client_message_id ?? data.clientMessageId;
+    const msgType = data.message_type ?? data.messageType;
+
+    return {
+      ...data,
+      message_sender_id: sender,
+      message_receiver_id: receiver,
+      message_content: content,
+      media,
+      client_message_id: clientMsgId,
+      ...(msgType ? { message_type: msgType } : {}),
+    };
+  },
+  z
+    .object({
+      message_sender_id: canonicalIdentifierSchema,
+      message_receiver_id: canonicalIdentifierSchema,
+      message_content: z.string().max(4000).optional().default(''),
+      message_type: z.enum(['text', 'image', 'file', 'system']).default('text'),
+      media: mediaSchema.optional(),
+      sender_profile: profileSchema.optional(),
+      receiver_profile: profileSchema.optional(),
+      context: messageContextSchema.optional(),
+      client_message_id: z.string().trim().max(120).optional(),
+    })
+    .superRefine((value, ctx) => {
     const trimmedText = value.message_content.trim();
 
     if (!trimmedText && !value.media) {
@@ -89,7 +110,8 @@ export const sendMessageBodySchema = z
         message: 'Sender and receiver must be different.',
       });
     }
-  });
+  }),
+);
 
 export const readConversationParamsSchema = z.object({
   message_conversation_id: z.string().trim().min(1).max(300),

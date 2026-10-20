@@ -4,19 +4,23 @@ import { databaseConfig } from '../../config/database.config.js';
 const communicationMongoUrl =
   databaseConfig.mongo.communicationUrl ||
   process.env.COMMUNICATION_MONGO_DATABASE_URL ||
-  process.env.BUYER_MONGO_DATABASE_URL;
+  databaseConfig.mongo.url;
 
 const communicationDbName =
   databaseConfig.mongo.communicationDbName ||
   process.env.COMMUNICATION_MONGO_DB_NAME ||
-  'opentrade_buyer_db';
+  databaseConfig.mongo.databaseName ||
+  'opentrade_seller_db';
 
-const communicationDb =
-  communicationMongoUrl && communicationMongoUrl !== databaseConfig.mongo.url
-    ? mongoose.createConnection(communicationMongoUrl, {
-        dbName: communicationDbName
-      })
-    : mongoose.connection.useDb(communicationDbName, { useCache: true });
+const isSharedConnection =
+  (!communicationMongoUrl || communicationMongoUrl === databaseConfig.mongo.url) &&
+  (!communicationDbName || communicationDbName === databaseConfig.mongo.databaseName);
+
+const communicationDb = isSharedConnection
+  ? mongoose.connection
+  : mongoose.createConnection(communicationMongoUrl, {
+      dbName: communicationDbName
+    });
 
 const participantProfileSchema = new mongoose.Schema(
   {

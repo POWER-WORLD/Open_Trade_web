@@ -18,7 +18,8 @@ const normalizeIdentity = (value) => normalizeText(value).toUpperCase();
 const getIdentityIdsFromAuth = (auth) => {
   const user_id = normalizeIdentity(auth?.user_id);
   const seller_id = normalizeIdentity(auth?.seller_id);
-  return Array.from(new Set([user_id, seller_id].filter(Boolean)));
+  const shop_id = normalizeIdentity(auth?.shop_id);
+  return Array.from(new Set([user_id, seller_id, shop_id].filter(Boolean)));
 };
 
 const markOnline = (participantId, socketId) => {
@@ -67,12 +68,17 @@ const emitPresenceUpdate = (participantId, online) => {
   });
 };
 
-const emitNewMessage = ({ message_item, conversation }) => {
+const emitNewMessage = ({ message_item, conversation, recipient_aliases = [] }) => {
   if (!ioInstance || !conversation) return;
 
   const participants = Array.isArray(conversation.participants) ? conversation.participants : [];
-  participants.forEach((participantId) => {
-    ioInstance.to(toParticipantRoom(participantId)).emit('messages:new', {
+  const targetRooms = new Set([
+    ...participants.map((participantId) => toParticipantRoom(participantId)),
+    ...recipient_aliases.map((alias) => toParticipantRoom(alias))
+  ]);
+
+  targetRooms.forEach((room) => {
+    ioInstance.to(room).emit('messages:new', {
       conversation,
       message: message_item
     });
@@ -82,11 +88,16 @@ const emitNewMessage = ({ message_item, conversation }) => {
 const emitReadReceipt = ({ conversation_id, reader_id, updated_count }) => {
   if (!ioInstance) return;
 
+  const isoTime = new Date().toISOString();
   ioInstance.emit('messages:read', {
     conversation_id,
+    message_conversation_id: conversation_id,
     reader_id,
+    readerId: reader_id,
     updated_count,
-    updated_at: new Date().toISOString()
+    updatedCount: updated_count,
+    updated_at: isoTime,
+    updatedAt: isoTime
   });
 };
 
@@ -99,12 +110,18 @@ const emitTyping = ({ conversation_id, sender_id, receiver_id, is_typing }) => {
     return;
   }
 
+  const isoTime = new Date().toISOString();
   ioInstance.to(toParticipantRoom(normalizedReceiverId)).emit('messages:typing', {
     conversation_id,
+    message_conversation_id: conversation_id,
     sender_id: normalizedSenderId,
+    senderId: normalizedSenderId,
     receiver_id: normalizedReceiverId,
+    receiverId: normalizedReceiverId,
     is_typing: Boolean(is_typing),
-    updated_at: new Date().toISOString()
+    isTyping: Boolean(is_typing),
+    updated_at: isoTime,
+    updatedAt: isoTime
   });
 };
 
@@ -264,14 +281,31 @@ export const initializeCommunicationSocket = async (httpServer) => {
 
     socket.on('messages:presence:check', (payload, ack) => {
       withAck(ack, async () => {
-        const participant_id = normalizeIdentity(payload?.participant_id);
-        if (!participant_id) {
-          throw new Error('participant_id is required');
+        const participant_id = normalizeIdentity(payload?.participant_id || payload?.participantId);
+        const participant_ids = Array.isArray(payload?.participantIds || payload?.participant_ids)
+          ? (payload.participantIds || payload.participant_ids).map(normalizeIdentity).filter(Boolean)
+          : [];
+
+        if (participant_id) {
+          return {
+            participant_id,
+            online: isOnline(participant_id)
+          };
+        }
+
+        if (participant_ids.length > 0) {
+          const onlineIds = participant_ids.filter((id) => isOnline(id));
+          socket.emit('messages:presence:snapshot', {
+            online_ids: onlineIds,
+            onlineIds,
+            updated_at: new Date().toISOString()
+          });
+          return { onlineIds, online_ids: onlineIds };
         }
 
         return {
-          participant_id,
-          online: isOnline(participant_id)
+          online_ids: Array.from(onlinePresence.keys()),
+          onlineIds: Array.from(onlinePresence.keys())
         };
       });
     });
@@ -289,8 +323,8 @@ export const initializeCommunicationSocket = async (httpServer) => {
   return ioInstance;
 };
 
-export const emitMessageCreatedEvent = ({ conversation, message_item }) => {
-  emitNewMessage({ conversation, message_item });
+export const emitMessageCreatedEvent = ({ conversation, message_item, recipient_aliases = [] }) => {
+  emitNewMessage({ conversation, message_item, recipient_aliases });
 };
 
 export const emitMessageReadEvent = ({ conversation_id, reader_id, updated_count }) => {

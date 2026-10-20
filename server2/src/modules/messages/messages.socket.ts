@@ -17,12 +17,29 @@ type AuthenticatedSocket = Socket & {
   };
 };
 
-const typingPayloadSchema = z.object({
-  message_conversation_id: z.string().trim().min(1),
-  message_sender_id: z.string().trim().min(1),
-  message_receiver_id: z.string().trim().min(1),
-  is_typing: z.boolean(),
-});
+const typingPayloadSchema = z
+  .object({
+    message_conversation_id: z.string().trim().min(1).optional(),
+    conversation_id: z.string().trim().min(1).optional(),
+    message_sender_id: z.string().trim().min(1).optional(),
+    senderId: z.string().trim().min(1).optional(),
+    sender_id: z.string().trim().min(1).optional(),
+    message_receiver_id: z.string().trim().min(1).optional(),
+    receiverId: z.string().trim().min(1).optional(),
+    receiver_id: z.string().trim().min(1).optional(),
+    is_typing: z.boolean().optional(),
+    isTyping: z.boolean().optional(),
+  })
+  .transform((data) => ({
+    message_conversation_id: (data.message_conversation_id || data.conversation_id || '').trim(),
+    message_sender_id: (data.message_sender_id || data.senderId || data.sender_id || '').trim(),
+    message_receiver_id: (data.message_receiver_id || data.receiverId || data.receiver_id || '').trim(),
+    is_typing: Boolean(data.is_typing ?? data.isTyping),
+  }))
+  .refine(
+    (data) => Boolean(data.message_conversation_id && data.message_sender_id && data.message_receiver_id),
+    { message: 'message_conversation_id, message_sender_id, and message_receiver_id are required' },
+  );
 
 const presenceCheckPayloadSchema = z.object({
   participantIds: z.array(z.string().trim().min(1)).max(200).default([]),
@@ -185,8 +202,17 @@ function handleConnection(socket: AuthenticatedSocket): void {
     try {
       const payload = z
         .object({
-          message_conversation_id: readConversationParamsSchema.shape.message_conversation_id,
+          message_conversation_id: z.string().trim().min(1).optional(),
+          conversation_id: z.string().trim().min(1).optional(),
           reader_id: z.string().trim().min(1).optional(),
+          readerId: z.string().trim().min(1).optional(),
+        })
+        .transform((data) => ({
+          message_conversation_id: (data.message_conversation_id || data.conversation_id || '').trim(),
+          reader_id: (data.reader_id || data.readerId || '').trim(),
+        }))
+        .refine((data) => Boolean(data.message_conversation_id), {
+          message: 'message_conversation_id is required',
         })
         .parse(rawPayload);
 
@@ -233,9 +259,15 @@ function handleConnection(socket: AuthenticatedSocket): void {
 
       emitToParticipants([receiverId], 'messages:typing', {
         message_conversation_id: payload.message_conversation_id,
+        conversation_id: payload.message_conversation_id,
         message_sender_id: senderId,
+        sender_id: senderId,
+        senderId: senderId,
         message_receiver_id: receiverId,
+        receiver_id: receiverId,
+        receiverId: receiverId,
         is_typing: payload.is_typing,
+        isTyping: payload.is_typing,
         updated_at: new Date().toISOString(),
       });
 
@@ -263,13 +295,16 @@ function handleConnection(socket: AuthenticatedSocket): void {
 
       socket.emit('messages:presence:snapshot', {
         onlineIds,
+        online_ids: onlineIds,
         updatedAt: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       });
 
       ack?.({
         ok: true,
         data: {
           onlineIds,
+          online_ids: onlineIds,
         },
       });
     } catch (error) {
@@ -313,9 +348,13 @@ export function emitMessagesRead(payload: {
 }): void {
   emitToParticipants(payload.participantIds, 'messages:read', {
     message_conversation_id: payload.conversationId,
+    conversation_id: payload.conversationId,
     reader_id: payload.readerId,
+    readerId: payload.readerId,
     updated_count: payload.updatedCount,
+    updatedCount: payload.updatedCount,
     updated_at: payload.updatedAt,
+    updatedAt: payload.updatedAt,
   });
 }
 

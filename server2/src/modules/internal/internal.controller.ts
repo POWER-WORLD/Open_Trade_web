@@ -1069,12 +1069,27 @@ export async function postInternalMessageSyncController(
     }
 
     if (event === 'message:created' && message) {
-      const senderId = String(message.message_sender_id || '').trim().toUpperCase();
-      const receiverId = String(message.message_receiver_id || '').trim().toUpperCase();
+      const senderId = String(message.message_sender_id || message.sender_id || message.senderId || '').trim().toUpperCase();
+      const receiverId = String(message.message_receiver_id || message.receiver_id || message.receiverId || '').trim().toUpperCase();
       const participants = [senderId, receiverId].filter(Boolean).sort();
       const participantsKey = participants.join('::');
 
       const sellerAliases = await getSellerIdentityAliases(senderId);
+
+      let buyerAliases = [receiverId];
+      try {
+        const user = await prisma.buyerUser.findFirst({
+          where: {
+            OR: [{ buyer_id: receiverId }, { user_id: receiverId }],
+          },
+          select: { buyer_id: true, user_id: true },
+        });
+        if (user) {
+          buyerAliases = Array.from(new Set([receiverId, user.buyer_id, user.user_id].filter(Boolean).map((s) => s.toUpperCase())));
+        }
+      } catch {
+        // ignore prisma lookup failure
+      }
 
       let convDoc = await ConversationModel.findOne({
         $or: [
@@ -1093,8 +1108,8 @@ export async function postInternalMessageSyncController(
         ],
       });
 
-      const messageContent = message.message_content || '';
-      const messageType = message.message_type || 'text';
+      const messageContent = message.message_content || message.content || '';
+      const messageType = message.message_type || message.messageType || 'text';
       const createdAtDate = message.message_created_at ? new Date(message.message_created_at) : new Date();
 
       if (!convDoc) {
@@ -1116,8 +1131,8 @@ export async function postInternalMessageSyncController(
         await convDoc.save();
       }
 
-      const clientMessageId = message.client_message_id
-        ? String(message.client_message_id).trim()
+      const clientMessageId = message.client_message_id || message.clientMessageId
+        ? String(message.client_message_id || message.clientMessageId).trim()
         : null;
 
       let existing = null;
@@ -1138,49 +1153,83 @@ export async function postInternalMessageSyncController(
           client_message_id: clientMessageId || null,
           message_content: messageContent,
           message_type: messageType,
-          message_media: message.message_media || null,
+          message_media: message.message_media || message.media || null,
           context: message.context || null,
-          message_is_read: Boolean(message.message_is_read),
-          delivery_status: message.delivery_status || 'delivered',
+          message_is_read: Boolean(message.message_is_read !== undefined ? message.message_is_read : message.isRead),
+          delivery_status: message.delivery_status || message.deliveryStatus || 'delivered',
           createdAt: createdAtDate,
           updatedAt: message.message_updated_at ? new Date(message.message_updated_at) : new Date(),
         });
       }
 
+      const resolvedMsgId = (savedMsg?._id?.toString()) || String(message.message_id || message.id || '');
+      const resolvedConvId = (convDoc?._id?.toString()) || String(message_conversation_id || '');
+      const isReadVal = Boolean(savedMsg?.message_is_read !== undefined ? savedMsg.message_is_read : (message.message_is_read !== undefined ? message.message_is_read : message.isRead));
+      const createdIso = savedMsg?.createdAt ? savedMsg.createdAt.toISOString() : new Date().toISOString();
+      const updatedIso = savedMsg?.updatedAt ? savedMsg.updatedAt.toISOString() : new Date().toISOString();
+
       const messageItem = {
-        message_id: (savedMsg?._id?.toString()) || String(message.message_id || ''),
-        message_conversation_id: (convDoc?._id?.toString()) || String(message_conversation_id || ''),
+        message_id: resolvedMsgId,
+        id: resolvedMsgId,
+        message_conversation_id: resolvedConvId,
+        conversation_id: resolvedConvId,
         message_sender_id: senderId,
+        sender_id: senderId,
+        senderId: senderId,
         message_receiver_id: receiverId,
+        receiver_id: receiverId,
+        receiverId: receiverId,
         client_message_id: clientMessageId,
+        clientMessageId: clientMessageId,
         message_content: messageContent,
         message_type: messageType,
-        message_media: message.message_media || null,
+        messageType: messageType,
+        message_media: message.message_media || message.media || null,
+        media: message.message_media || message.media || null,
         context: message.context || null,
-        message_is_read: Boolean(message.message_is_read),
-        delivery_status: message.delivery_status || 'delivered',
+        message_is_read: isReadVal,
+        is_read: isReadVal,
+        isRead: isReadVal,
+        delivery_status: message.delivery_status || message.deliveryStatus || 'delivered',
+        deliveryStatus: message.delivery_status || message.deliveryStatus || 'delivered',
         delivered_at: new Date().toISOString(),
+        deliveredAt: new Date().toISOString(),
         seen_at: null,
-        created_at: savedMsg?.createdAt ? savedMsg.createdAt.toISOString() : new Date().toISOString(),
-        updated_at: savedMsg?.updatedAt ? savedMsg.updatedAt.toISOString() : new Date().toISOString(),
+        seenAt: null,
+        message_created_at: createdIso,
+        created_at: createdIso,
+        createdAt: createdIso,
+        message_updated_at: updatedIso,
+        updated_at: updatedIso,
+        updatedAt: updatedIso,
       };
 
       const conversationSummary = {
         message_conversation_id: convDoc._id.toString(),
+        conversation_id: convDoc._id.toString(),
+        id: convDoc._id.toString(),
         participants: convDoc.participants,
         participants_key: convDoc.participants_key,
+        participantsKey: convDoc.participants_key,
         counterpart_id: senderId,
+        counterpartId: senderId,
         counterpart_profile: {},
+        counterpartProfile: {},
         preferences: { pinned: false, muted: false, archived: false, last_read_at: null },
         message_content: convDoc.message_content,
+        lastMessage: convDoc.message_content,
         message_type: convDoc.message_type || 'text',
+        lastMessageType: convDoc.message_type || 'text',
         message_sender_id: convDoc.message_sender_id || senderId,
+        lastMessageSenderId: convDoc.message_sender_id || senderId,
         message_created_at: convDoc.message_created_at ? convDoc.message_created_at.toISOString() : new Date().toISOString(),
+        lastMessageAt: convDoc.message_created_at ? convDoc.message_created_at.toISOString() : new Date().toISOString(),
         unread_count: 1,
+        unreadCount: 1,
       };
 
       emitMessagesNew({
-        participantIds: Array.from(new Set([...participants, ...convDoc.participants])),
+        participantIds: Array.from(new Set([...participants, ...convDoc.participants, ...buyerAliases])),
         conversation: conversationSummary,
         message: messageItem,
       });

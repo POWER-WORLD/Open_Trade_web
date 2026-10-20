@@ -233,23 +233,52 @@ const dispatchMessageSyncToBuyer = async (payload) => {
   }
 };
 
-const mapMessageItem = (message) => ({
-  message_id: String(message._id),
-  conversation_id: String(message.message_conversation_id || ''),
-  sender_id: message.message_sender_id || '',
-  receiver_id: message.message_receiver_id || '',
-  client_message_id: message.client_message_id || null,
-  message_content: message.message_content || '',
-  message_type: message.message_type || 'text',
-  media: message.message_media || null,
-  context: message.context || null,
-  is_read: Boolean(message.message_is_read),
-  delivery_status: message.delivery_status || 'sent',
-  delivered_at: message.delivered_at || null,
-  seen_at: message.seen_at || null,
-  created_at: message.createdAt,
-  updated_at: message.updatedAt
-});
+const mapMessageItem = (message) => {
+  const msg_id = String(message._id);
+  const conv_id = String(message.message_conversation_id || '');
+  const sender_id = String(message.message_sender_id || '');
+  const receiver_id = String(message.message_receiver_id || '');
+  const content = String(message.message_content || '');
+  const msg_type = String(message.message_type || 'text');
+  const media = message.message_media || null;
+  const is_read = Boolean(message.message_is_read);
+
+  return {
+    message_id: msg_id,
+    id: msg_id,
+    message_conversation_id: conv_id,
+    conversation_id: conv_id,
+    message_sender_id: sender_id,
+    sender_id,
+    senderId: sender_id,
+    message_receiver_id: receiver_id,
+    receiver_id,
+    receiverId: receiver_id,
+    client_message_id: message.client_message_id || null,
+    clientMessageId: message.client_message_id || null,
+    message_content: content,
+    message_type: msg_type,
+    messageType: msg_type,
+    media,
+    message_media: media,
+    context: message.context || null,
+    is_read,
+    message_is_read: is_read,
+    isRead: is_read,
+    delivery_status: message.delivery_status || 'sent',
+    deliveryStatus: message.delivery_status || 'sent',
+    delivered_at: message.delivered_at ? (message.delivered_at.toISOString?.() || message.delivered_at) : null,
+    deliveredAt: message.delivered_at ? (message.delivered_at.toISOString?.() || message.delivered_at) : null,
+    seen_at: message.seen_at ? (message.seen_at.toISOString?.() || message.seen_at) : null,
+    seenAt: message.seen_at ? (message.seen_at.toISOString?.() || message.seen_at) : null,
+    message_created_at: message.createdAt ? (message.createdAt.toISOString?.() || message.createdAt) : new Date().toISOString(),
+    created_at: message.createdAt ? (message.createdAt.toISOString?.() || message.createdAt) : new Date().toISOString(),
+    createdAt: message.createdAt ? (message.createdAt.toISOString?.() || message.createdAt) : new Date().toISOString(),
+    message_updated_at: message.updatedAt ? (message.updatedAt.toISOString?.() || message.updatedAt) : new Date().toISOString(),
+    updated_at: message.updatedAt ? (message.updatedAt.toISOString?.() || message.updatedAt) : new Date().toISOString(),
+    updatedAt: message.updatedAt ? (message.updatedAt.toISOString?.() || message.updatedAt) : new Date().toISOString()
+  };
+};
 
 const mapNotificationItem = (notification) => ({
   notification_id: String(notification._id),
@@ -325,7 +354,11 @@ const mapConversationSummary = ({
       id: counterpart,
       ...(participant_profiles[counterpart] || {})
     },
+    counterpart_id: counterpart,
+    counterpart_profile: participant_profiles[counterpart] || {},
     message_content: conversation.message_content || '',
+    message_type: conversation.message_type || 'text',
+    message_sender_id: conversation.message_sender_id || '',
     message_created_at: conversation.message_created_at,
     unread_count
   };
@@ -346,7 +379,7 @@ const resolveAuthContext = (auth) => {
     user_id,
     seller_id,
     shop_id,
-    actor_ids: new Set([actor_id, user_id, seller_id].filter(Boolean))
+    actor_ids: new Set([actor_id, user_id, seller_id, shop_id].filter(Boolean))
   };
 };
 
@@ -450,6 +483,33 @@ export class CommunicationService {
       },
       { $sort: { last_message_at: -1 } }
     ]);
+
+    const directConversations = await Conversation.find({
+      participants: { $in: identityIds }
+    }).sort({ message_created_at: -1, updatedAt: -1 }).lean();
+
+    const seenCounterparts = new Set(messageDerivedConversations.map((item) => normalizeIdentity(item.counterpart_id)));
+    for (const conv of directConversations) {
+      const counterpart = conv.participants.find((p) => !identityIds.includes(normalizeIdentity(p))) || '';
+      const normCounterpart = normalizeIdentity(counterpart);
+      if (normCounterpart && !seenCounterparts.has(normCounterpart)) {
+        seenCounterparts.add(normCounterpart);
+        messageDerivedConversations.push({
+          _id: normCounterpart,
+          counterpart_id: normCounterpart,
+          participants: conv.participants,
+          conversation_id: conv._id,
+          all_conversation_ids: [conv._id],
+          participants_key: conv.participants_key,
+          all_participants_keys: [conv.participants_key],
+          last_message_content: conv.message_content || '',
+          last_message_type: conv.message_type || 'text',
+          last_media_name: '',
+          last_message_at: conv.message_created_at || conv.createdAt,
+          unread_count: 0
+        });
+      }
+    }
 
     if (messageDerivedConversations.length === 0) {
       return { conversations: [] };
