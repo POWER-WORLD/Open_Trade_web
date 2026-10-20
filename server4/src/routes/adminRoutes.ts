@@ -192,32 +192,39 @@ router.get('/stats', async (req, res) => {
 });
 
 function mapDeliveryUser(worker: any) {
-  const delivery_id = String(worker.delivery_id || worker.employeeId || worker.id || '');
-  const delivery_full_name = String(worker.delivery_full_name || worker.fullName || worker.name || 'Delivery Agent');
-  const delivery_email = String(worker.delivery_email || worker.email || '');
-  const delivery_phone_number = String(worker.delivery_phone_number || worker.phone || '');
-  const delivery_status = String(worker.delivery_status || worker.status || 'active');
-  const delivery_vehicle_type = String(worker.delivery_vehicle_type || worker.vehicle_type || '');
-  const delivery_vehicle_number = String(worker.delivery_vehicle_number || worker.vehicle_number || '');
-  const delivery_created_at = worker.delivery_created_at || worker.created_at || null;
-  const delivery_updated_at = worker.delivery_updated_at || worker.updated_at || null;
+  const deliver_agent_id = String(worker.deliver_agent_id ?? worker.delivery_id ?? worker.agent_id ?? worker.employeeId ?? worker.id ?? '');
+  const deliver_agent_full_name = String(worker.deliver_agent_full_name ?? worker.delivery_full_name ?? worker.fullName ?? worker.name ?? 'Delivery Agent');
+  const deliver_agent_email = String(worker.deliver_agent_email ?? worker.delivery_email ?? worker.email ?? '');
+  const deliver_agent_phone = String(worker.deliver_agent_phone ?? worker.delivery_phone_number ?? worker.phone ?? '');
+  const deliver_agent_status = String(worker.deliver_agent_status ?? worker.delivery_status ?? worker.status ?? 'active');
+  const deliver_agent_vehicle_type = String(worker.deliver_agent_vehicle_type ?? worker.delivery_vehicle_type ?? worker.vehicle_type ?? '');
+  const deliver_agent_vehicle_number = String(worker.deliver_agent_vehicle_number ?? worker.delivery_vehicle_number ?? worker.vehicle_number ?? '');
+  const created_at = worker.created_at ?? worker.delivery_created_at ?? null;
+  const updated_at = worker.updated_at ?? worker.delivery_updated_at ?? null;
 
   return {
     record_type: 'delivery',
-    account_type: 'delivery_agent',
-    id: delivery_id,
-    user_id: delivery_id,
-    delivery_id,
-    delivery_full_name,
-    delivery_email,
-    delivery_phone_number,
-    delivery_status,
-    delivery_vehicle_type,
-    delivery_vehicle_number,
-    delivery_created_at,
-    delivery_updated_at,
-    created_at: delivery_created_at,
-    updated_at: delivery_updated_at,
+    account_type: 'deliver_agent',
+    id: deliver_agent_id,
+    user_id: deliver_agent_id,
+    deliver_agent_id,
+    deliver_agent_full_name,
+    deliver_agent_email,
+    deliver_agent_phone,
+    deliver_agent_status,
+    deliver_agent_vehicle_type,
+    deliver_agent_vehicle_number,
+    created_at,
+    updated_at,
+    delivery_id: deliver_agent_id,
+    delivery_full_name: deliver_agent_full_name,
+    delivery_email: deliver_agent_email,
+    delivery_phone_number: deliver_agent_phone,
+    delivery_status: deliver_agent_status,
+    delivery_vehicle_type: deliver_agent_vehicle_type,
+    delivery_vehicle_number: deliver_agent_vehicle_number,
+    delivery_created_at: created_at,
+    delivery_updated_at: updated_at,
     delivery_email_verified: true,
     delivery_phone_verified: true,
   };

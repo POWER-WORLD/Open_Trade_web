@@ -43,6 +43,8 @@ export interface Order {
   order_return_status?: string;
   order_created_at: string;
   order_updated_at?: string;
+  buyer_full_name?: string;
+  buyer_phone_number?: string;
   buyer_name?: string;
   buyer_phone?: string;
   address: Record<string, unknown> | null;
@@ -67,6 +69,8 @@ export interface Booking {
   service_id: string;
   service_name: string;
   provider_id: string;
+  buyer_full_name?: string;
+  buyer_phone_number?: string;
   buyer_name?: string;
   buyer_phone?: string;
   service_image?: string;

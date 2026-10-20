@@ -43,7 +43,7 @@ interface DeliveryState {
   fetchOrders: (token: string) => Promise<void>;
   fetchOrder: (token: string, order_id: string) => Promise<void>;
   updateStatus: (token: string, order_id: string, payload: { status: string; otp?: string; notes?: string; codCollectedAmount?: number }) => Promise<void>;
-  uploadProof: (token: string, order_id: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) => Promise<void>;
+  uploadProof: (token: string, order_id: string, payload: { delivery_proof_image_url?: string; photoUrl?: string; otp?: string; signature_name?: string; signatureName?: string; note?: string }) => Promise<void>;
   updateLocation: (token: string, payload: { order_id?: string; latitude: number; longitude: number; accuracy?: number }) => Promise<void>;
   fetchNotifications: (token: string) => Promise<void>;
   fetchEarnings: (token: string) => Promise<void>;

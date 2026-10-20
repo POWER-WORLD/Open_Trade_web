@@ -220,27 +220,27 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     'approved'
   );
 
-  const resolvedSellerId = seller.seller_id !== undefined ? seller.seller_id : (seller.user_id !== undefined ? seller.user_id : '');
-  const resolvedUserId = seller.user_id !== undefined ? seller.user_id : (seller.seller_id !== undefined ? seller.seller_id : '');
-  const resolvedShopId = seller.shop_id !== undefined ? seller.shop_id : null;
-  const resolvedDob = String(seller.seller_date_of_birth || seller.date_of_birth || '').trim();
-  const resolvedFullName = String(seller.seller_full_name || seller.full_name || '').trim();
-  const resolvedEmail = String(seller.seller_email || seller.email || '').trim();
-  const resolvedPhone = String(seller.seller_phone_number || seller.phone || '').trim();
+  const seller_id = seller.seller_id !== undefined ? String(seller.seller_id) : (seller.user_id !== undefined ? String(seller.user_id) : '');
+  const user_id = seller.user_id !== undefined ? String(seller.user_id) : seller_id;
+  const shop_id = seller.shop_id !== undefined ? String(seller.shop_id) : null;
+  const seller_date_of_birth = String(seller.seller_date_of_birth || seller.date_of_birth || '').trim();
+  const seller_full_name = String(seller.seller_full_name || seller.full_name || '').trim();
+  const seller_email = String(seller.seller_email || seller.email || '').trim();
+  const seller_phone_number = String(seller.seller_phone_number || seller.phone || '').trim();
 
   return {
     ...seller,
-    seller_id: resolvedSellerId,
-    user_id: resolvedUserId,
-    seller_full_name: resolvedFullName,
-    full_name: resolvedFullName,
-    seller_email: resolvedEmail,
-    email: resolvedEmail,
-    seller_phone_number: resolvedPhone,
-    phone: resolvedPhone,
-    seller_date_of_birth: resolvedDob,
-    date_of_birth: resolvedDob,
-    shop_id: resolvedShopId,
+    seller_id,
+    user_id,
+    seller_full_name,
+    full_name: seller_full_name,
+    seller_email,
+    email: seller_email,
+    seller_phone_number,
+    phone: seller_phone_number,
+    seller_date_of_birth,
+    date_of_birth: seller_date_of_birth,
+    shop_id,
     shop_name: resolvedShopName,
     shop_type: fallbackSpaceType,
     space_name: resolvedShopName,
@@ -260,8 +260,8 @@ const normalizeSellerProfile = (seller: Partial<SellerProfile> | null): SellerPr
     business_info: {
       ...(seller.business_info || {}),
       business_name: seller.business_info?.business_name || resolvedShopName,
-      business_email: seller.business_info?.business_email || resolvedEmail,
-      business_phone: seller.business_info?.business_phone || resolvedPhone
+      business_email: seller.business_info?.business_email || seller_email,
+      business_phone: seller.business_info?.business_phone || seller_phone_number
     }
   };
 };
@@ -301,49 +301,49 @@ const mapProfileShopToSeller = (
   profile: ProfileResponse['profile'],
   shop: ShopResponse['shop']
 ): Partial<SellerProfile> => {
-  const normalizedCategories = normalizeTaxonomyList(shop?.categories, (shop as any)?.category);
-  const normalizedSubcategories = normalizeTaxonomyList(shop?.subcategories, (shop as any)?.subcategory);
-  const resolvedSellerId = (profile.seller_id as string | number) || (shop?.seller_id as string | number) || profile.user_id;
-  const resolvedFullName = (profile.seller_full_name as string) || '';
-  const resolvedEmail = (profile.seller_email as string) || '';
-  const resolvedPhone = (profile.seller_phone_number as string) || '';
-  const resolvedShopId = (shop?.shop_id as string | number) || null;
-  const resolvedShopName = (shop?.shop_name as string) || '';
-  const resolvedDob = (profile.seller_date_of_birth as string) || '';
-  const resolvedSpaceType = normalizeSpaceTypeValue(shop?.shop_type);
+  const categories = normalizeTaxonomyList(shop?.categories, (shop as any)?.category);
+  const subcategories = normalizeTaxonomyList(shop?.subcategories, (shop as any)?.subcategory);
+  const seller_id = profile.seller_id ?? shop?.seller_id ?? profile.user_id ?? '';
+  const seller_full_name = profile.seller_full_name ?? '';
+  const seller_email = profile.seller_email ?? '';
+  const seller_phone_number = profile.seller_phone_number ?? '';
+  const shop_id = shop?.shop_id ?? null;
+  const shop_name = shop?.shop_name ?? '';
+  const seller_date_of_birth = profile.seller_date_of_birth ?? '';
+  const shop_type = normalizeSpaceTypeValue(shop?.shop_type);
 
-  const isEmailVerified = Boolean(profile.email_verified ?? false);
-  const isPhoneVerified = Boolean(profile.phone_verified ?? false);
-  const verificationStatus = (profile.seller_verification_status as string) || (isEmailVerified ? 'verified' : 'unverified');
-  const accountStatus = (profile.seller_account_status as string) || 'approved';
+  const email_verified = Boolean(profile.email_verified ?? false);
+  const phone_verified = Boolean(profile.phone_verified ?? false);
+  const seller_verification_status = profile.seller_verification_status ?? (email_verified ? 'verified' : 'unverified');
+  const seller_account_status = profile.seller_account_status ?? 'approved';
 
   return {
-    seller_id: resolvedSellerId,
-    user_id: profile.user_id || resolvedSellerId,
-    seller_full_name: resolvedFullName,
-    seller_email: resolvedEmail,
-    seller_phone_number: resolvedPhone,
-    seller_date_of_birth: resolvedDob,
-    date_of_birth: resolvedDob,
-    shop_id: resolvedShopId,
-    shop_name: resolvedShopName,
-    shop_type: resolvedSpaceType,
-    categories: normalizedCategories,
-    subcategories: normalizedSubcategories,
-    seller_space_categories: normalizedCategories,
-    seller_space_subcategories: normalizedSubcategories,
+    seller_id,
+    user_id: profile.user_id ?? seller_id,
+    seller_full_name,
+    seller_email,
+    seller_phone_number,
+    seller_date_of_birth,
+    date_of_birth: seller_date_of_birth,
+    shop_id,
+    shop_name,
+    shop_type,
+    categories,
+    subcategories,
+    seller_space_categories: categories,
+    seller_space_subcategories: subcategories,
     business_info: {
-      business_name: resolvedShopName,
-      description: (shop?.shop_description as string) || '',
-      business_email: (shop?.business_email as string) || resolvedEmail,
-      business_phone: (shop?.business_phone as string) || resolvedPhone
+      business_name: shop_name,
+      description: shop?.shop_description ?? '',
+      business_email: shop?.business_email ?? seller_email,
+      business_phone: shop?.business_phone ?? seller_phone_number
     },
-    seller_account_status: accountStatus,
-    account_status: accountStatus,
-    seller_verification_status: verificationStatus,
-    verification_status: verificationStatus,
-    email_verified: isEmailVerified,
-    phone_verified: isPhoneVerified,
+    seller_account_status,
+    account_status: seller_account_status,
+    seller_verification_status,
+    verification_status: seller_verification_status,
+    email_verified,
+    phone_verified,
     subscription_tier: 'basic',
     feature_toggles: []
   };

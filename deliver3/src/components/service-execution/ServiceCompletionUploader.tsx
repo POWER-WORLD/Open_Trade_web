@@ -117,6 +117,7 @@ export function ServiceCompletionUploader({ proof, busy, onSubmit }: ServiceComp
             beforeImages: beforeImages.split(",").map((item) => item.trim()).filter(Boolean),
             afterImages: afterImages.split(",").map((item) => item.trim()).filter(Boolean),
             otp: otp || undefined,
+            signature_name: signatureName || undefined,
             signatureName: signatureName || undefined,
             note: note || undefined
           })

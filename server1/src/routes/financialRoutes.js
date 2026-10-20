@@ -121,7 +121,7 @@ async function syncTransactions(seller_id, sellerIdentifiers) {
 // GET /api/financial/earnings
 router.get('/earnings', requireAuth, async (req, res, next) => {
   try {
-    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     // Sync transactions in background
@@ -234,7 +234,7 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
 // GET /api/financial/transactions
 router.get('/transactions', requireAuth, async (req, res, next) => {
   try {
-    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     await syncTransactions(seller_id, sellerIdentifiers);
@@ -303,7 +303,7 @@ router.get('/transactions', requireAuth, async (req, res, next) => {
 // GET /api/financial/payouts
 router.get('/payouts', requireAuth, async (req, res, next) => {
   try {
-    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
 
     // Get available balance
     const creditsResult = await pgPool.query(
@@ -352,7 +352,7 @@ router.get('/payouts', requireAuth, async (req, res, next) => {
 // POST /api/financial/payouts
 router.post('/payouts', requireAuth, async (req, res, next) => {
   try {
-    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
     const { amount, payoutMethod } = req.body;
 
     const withdrawAmount = parseFloat(amount);

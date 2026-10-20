@@ -6,7 +6,7 @@ import { SellerPortfolio } from '../modules/account/entities/SellerPortfolioEnti
 const router = Router();
 
 const getSellerId = (req) => {
-  const seller_id = req.auth?.seller_id || req.auth?.user_id;
+  const seller_id = req.auth?.seller_id ?? req.auth?.user_id;
   if (!seller_id) {
     const error = new Error('Authentication required: seller identity not found');
     error.statusCode = 401;

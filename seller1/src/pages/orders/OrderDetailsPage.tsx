@@ -149,7 +149,7 @@ type Order = {
   events: any[];
   invoiceId: string;
   trackingId: string;
-  buyerId: string;
+  buyer_id: string;
   buyerName: string;
   buyerEmail: string;
   buyerPhone: string;
@@ -341,7 +341,7 @@ function normalizeOrder(order: RawOrder): Order {
     events: Array.isArray(order.order_events) ? order.order_events : Array.isArray(order.events) ? order.events : [],
     invoiceId: asString(order.invoice_id, `INV-${asString(order.order_id, '').slice(-8).toUpperCase()}`),
     trackingId: asString(order.tracking_id ?? order.tracking_number, '—'),
-    buyerId: asString(order.buyer_id),
+    buyer_id: asString(order.buyer_id),
     buyerName: asString(order.buyer_name, 'Anonymous buyer'),
     buyerEmail: asString(order.buyer_email, '—'),
     buyerPhone: asString(order.buyer_phone, '—'),
@@ -969,7 +969,7 @@ export default function OrderDetailsPage(): JSX.Element {
 
             <div className="mt-5 space-y-4">
               <DetailItem label="Buyer name" value={order.buyerName} />
-              <DetailItem label="Buyer ID" value={order.buyerId || '—'} />
+              <DetailItem label="Buyer ID" value={order.buyer_id || '—'} />
               <DetailItem label="Buyer email" value={order.buyerEmail} />
               <DetailItem label="Buyer phone" value={order.buyerPhone} />
             </div>

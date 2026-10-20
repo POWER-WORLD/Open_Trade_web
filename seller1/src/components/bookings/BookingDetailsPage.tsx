@@ -98,20 +98,20 @@ type RawBooking = {
 type Booking = {
   id: string;
   bookingReference: string;
-  buyerId: string;
+  buyer_id: string;
   buyerName: string;
   buyerEmail: string;
   buyerPhone: string;
-  serviceId: string;
+  service_id: string;
   serviceName: string;
   serviceCategory: string;
   packageSelected: string;
   addons: string;
   serviceRequirements: string;
   serviceNotes: string;
-  providerId: string;
+  provider_id: string;
   providerName: string;
-  executorId: string;
+  executor_id: string;
   executorName: string;
   executorPhone: string;
   executorStatus: string;
@@ -268,20 +268,20 @@ function normalizeBooking(rawBooking: RawBooking): Booking {
   return {
     id: asString(rawBooking.booking_id, ''),
     bookingReference: asString(rawBooking.booking_id, '').slice(-8).toUpperCase(),
-    buyerId: asString(rawBooking.buyer_id),
+    buyer_id: asString(rawBooking.buyer_id),
     buyerName: asString(rawBooking.buyer_name, 'Anonymous client'),
     buyerEmail: asString(rawBooking.buyer_email, '—'),
     buyerPhone: asString(rawBooking.buyer_phone, '—'),
-    serviceId: asString(rawBooking.service_id),
+    service_id: asString(rawBooking.service_id),
     serviceName: asString(rawBooking.service_name, 'Service booking'),
     serviceCategory: asString(rawBooking.service_category, '—'),
     packageSelected: asString(rawBooking.package_selected, '—'),
     addons: asString(rawBooking.addons, '—'),
     serviceRequirements: asString(rawBooking.service_requirements, '—'),
     serviceNotes: asString(rawBooking.service_notes, '—'),
-    providerId: asString(rawBooking.provider_id),
+    provider_id: asString(rawBooking.provider_id),
     providerName: asString(rawBooking.provider_name, 'Assigned provider'),
-    executorId: asString(rawBooking.executor_id, '—'),
+    executor_id: asString(rawBooking.executor_id, '—'),
     executorName: asString(rawBooking.executor_name, 'Unassigned'),
     executorPhone: asString(rawBooking.executor_phone, '—'),
     executorStatus: asString(rawBooking.executor_status, 'unassigned'),
@@ -713,7 +713,7 @@ export const BookingDetailsPage: React.FC = () => {
 
             <div className="mt-5 space-y-4">
               <DetailItem label="Client name" value={booking.buyerName} />
-              <DetailItem label="Buyer ID" value={booking.buyerId || '—'} />
+              <DetailItem label="Buyer ID" value={booking.buyer_id || '—'} />
               <DetailItem label="Email" value={booking.buyerEmail} />
               <DetailItem label="Phone" value={booking.buyerPhone} />
               <DetailItem label="Special instructions" value={booking.specialInstructions} />

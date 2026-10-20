@@ -86,7 +86,7 @@ interface Order {
   orderNumber: string;
   invoiceId: string;
   trackingId: string;
-  buyerId: string;
+  buyer_id: string;
   buyerName: string;
   buyerPhone: string;
   status: OrderStatus;
@@ -322,7 +322,7 @@ function normalizeOrder(order: RawOrder): Order {
     orderNumber: asString(order.order_number, asString(order.order_id)),
     invoiceId: asString(order.invoice_id),
     trackingId: asString(order.tracking_id),
-    buyerId: asString(order.buyer_id),
+    buyer_id: asString(order.buyer_id),
     buyerName: buyerNameFrom(order),
     buyerPhone: asString(order.buyer_phone),
     status: normalizeOrderStatus(order.status),

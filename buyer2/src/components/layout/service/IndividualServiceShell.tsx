@@ -115,7 +115,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
   // Called when user confirms booking details in modal
   const handleBookingConfirm = (data: BookingFormData) => {
     setShowBookingModal(false);
-    const seller_id = service.seller_id || detail.provider?.seller_id || "";
+    const seller_id = service.seller_id ?? detail.provider?.seller_id ?? "";
 
     const params = new URLSearchParams({
       booking_mode: "true",
@@ -180,7 +180,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
       return;
     }
 
-    const receiverId = service.seller_id || detail.provider?.seller_id || "";
+    const receiverId = service.seller_id ?? detail.provider?.seller_id ?? "";
 
     if (!receiverId) {
       setActionError("Provider identity is unavailable for direct chat.");

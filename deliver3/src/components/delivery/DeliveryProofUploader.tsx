@@ -11,12 +11,12 @@ import { uploadImageToCloudinary } from "@/services/cloudinary";
 
 interface DeliveryProofUploaderProps {
   proof: DeliveryProof;
-  onSubmit: (payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) => void;
+  onSubmit: (payload: { delivery_proof_image_url?: string; photoUrl?: string; otp?: string; signature_name?: string; signatureName?: string; note?: string }) => void;
   busy?: boolean;
 }
 
 export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUploaderProps) {
-  const [photoUrl, setPhotoUrl] = useState(proof.photoUrl ?? "");
+  const [photoUrl, setPhotoUrl] = useState(proof.delivery_proof_image_url ?? proof.photoUrl ?? "");
   const [fileName, setFileName] = useState("");
   const [otp, setOtp] = useState("");
   const [signatureName, setSignatureName] = useState(proof.signatureName ?? "");
@@ -92,7 +92,7 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
 
       <Button
         size="sm"
-        onClick={() => onSubmit({ photoUrl, otp: otp || undefined, signatureName, note })}
+        onClick={() => onSubmit({ delivery_proof_image_url: photoUrl, photoUrl, otp: otp || undefined, signature_name: signatureName, signatureName, note })}
         disabled={busy || uploading}
       >
         {busy || uploading ? "Uploading..." : "Submit proof"}

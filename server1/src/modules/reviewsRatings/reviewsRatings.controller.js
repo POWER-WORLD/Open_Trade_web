@@ -4,8 +4,8 @@ export class ReviewsRatingsController {
   }
 
   listReviews = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
 
     const result = await this.reviewsRatingsService.listReviews({
       shop_id,
@@ -25,8 +25,8 @@ export class ReviewsRatingsController {
   };
 
   getReviewStats = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
 
     const result = await this.reviewsRatingsService.getReviewStats({
       shop_id,
@@ -40,8 +40,8 @@ export class ReviewsRatingsController {
   };
 
   createReview = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
 
     const result = await this.reviewsRatingsService.createReview({
       shop_id,
@@ -53,8 +53,8 @@ export class ReviewsRatingsController {
   };
 
   getReviewById = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
     const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.getReviewById({
@@ -66,8 +66,8 @@ export class ReviewsRatingsController {
   };
 
   updateReview = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
     const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.updateReview({
@@ -81,8 +81,8 @@ export class ReviewsRatingsController {
   };
 
   updateReviewStatus = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
     const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.updateReviewStatus({
@@ -95,8 +95,8 @@ export class ReviewsRatingsController {
   };
 
   upsertReviewResponse = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
     const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.upsertReviewResponse({
@@ -111,8 +111,8 @@ export class ReviewsRatingsController {
   };
 
   deleteReview = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
-    const shop_id = req.auth.shop_id || seller_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
+    const shop_id = req.auth.shop_id ?? seller_id;
     const review_id = req.params.review_id;
 
     const result = await this.reviewsRatingsService.deleteReview({

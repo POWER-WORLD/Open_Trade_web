@@ -78,8 +78,8 @@ router.get('/delivery/applications/:application_id', async (req, res) => {
 
 router.patch('/delivery/applications/:application_id/approve', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend(
       '/admin/delivery/applications/' + req.params.application_id + '/approve',
       'PATCH',
@@ -92,8 +92,8 @@ router.patch('/delivery/applications/:application_id/approve', async (req, res) 
 
 router.patch('/delivery/applications/:application_id/reject', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend(
       '/admin/delivery/applications/' + req.params.application_id + '/reject',
       'PATCH',
@@ -106,8 +106,8 @@ router.patch('/delivery/applications/:application_id/reject', async (req, res) =
 
 router.patch('/delivery/applications/:application_id/resubmission', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend(
       '/admin/delivery/applications/' + req.params.application_id + '/resubmission',
       'PATCH',
@@ -120,8 +120,8 @@ router.patch('/delivery/applications/:application_id/resubmission', async (req, 
 
 router.post('/delivery/applications', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend('/admin/applications/delivery-agent', 'POST', {}, { ...req.body, shop_id, seller_id });
     return res.status(s).json(data);
   } catch (e) { return res.status(500).json({ success: false, message: 'Failed to submit delivery application.', data: null, error: String(e) }); }
@@ -180,8 +180,8 @@ router.get('/service/applications/:application_id', async (req, res) => {
 
 router.patch('/service/applications/:application_id/approve', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend(
       '/admin/service-applications/' + req.params.application_id + '/approve',
       'PATCH',
@@ -194,8 +194,8 @@ router.patch('/service/applications/:application_id/approve', async (req, res) =
 
 router.patch('/service/applications/:application_id/reject', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend(
       '/admin/service-applications/' + req.params.application_id + '/reject',
       'PATCH',
@@ -208,8 +208,8 @@ router.patch('/service/applications/:application_id/reject', async (req, res) =>
 
 router.patch('/service/applications/:application_id/resubmission', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend(
       '/admin/service-applications/' + req.params.application_id + '/resubmission',
       'PATCH',
@@ -222,8 +222,8 @@ router.patch('/service/applications/:application_id/resubmission', async (req, r
 
 router.post('/service/applications', async (req, res) => {
   try {
-    const shop_id = String(req.seller.shop_id || '');
-    const seller_id = String(req.seller.seller_id || '');
+    const shop_id = String(req.seller.shop_id ?? '');
+    const seller_id = String(req.seller.seller_id ?? '');
     const { status: s, data } = await proxyToAdminBackend('/admin/applications/service-executor', 'POST', {}, { ...req.body, shop_id, seller_id });
     return res.status(s).json(data);
   } catch (e) { return res.status(500).json({ success: false, message: 'Failed to submit service application.', data: null, error: String(e) }); }

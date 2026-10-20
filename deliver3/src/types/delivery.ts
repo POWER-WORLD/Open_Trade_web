@@ -71,8 +71,10 @@ export interface DeliveryCODSummary {
 }
 
 export interface DeliveryProof {
+  delivery_proof_image_url?: string | null;
   photoUrl?: string | null;
   otpRequired: boolean;
+  signature_name?: string | null;
   signatureName?: string | null;
   note?: string | null;
 }

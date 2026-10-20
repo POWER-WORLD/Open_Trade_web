@@ -299,14 +299,19 @@ export async function updateDeliveryStatus(
 export async function uploadDeliveryProof(
   token: string,
   order_id: string,
-  payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }
+  payload: { delivery_proof_image_url?: string; photoUrl?: string; otp?: string; signature_name?: string; signatureName?: string; note?: string }
 ) {
   if (token) {
     try {
       return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${order_id}/proof`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          delivery_proof_image_url: payload.delivery_proof_image_url ?? payload.photoUrl,
+          signature_name: payload.signature_name ?? payload.signatureName,
+          otp: payload.otp,
+          note: payload.note,
+        })
       });
     } catch {
       // Fall through to mock

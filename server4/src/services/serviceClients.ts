@@ -119,7 +119,7 @@ export const buyerApiClient = {
 
   async getBookings(sellerIdentifiers?: string[]) {
     const baseUrl = env.BUYER_BACKEND_URL.replace(/\/+$/, '');
-    const query = sellerIdentifiers && sellerIdentifiers.length > 0 ? `?sellerIdentifiers=${encodeURIComponent(sellerIdentifiers.join(','))}` : '';
+    const query = sellerIdentifiers && sellerIdentifiers.length > 0 ? `?seller_identifiers=${encodeURIComponent(sellerIdentifiers.join(','))}` : '';
     const data = await fetchFromService(`${baseUrl}/api/internal/bookings${query}`, env.BUYER_INTERNAL_API_KEY);
     return data?.data?.bookings || [];
   },

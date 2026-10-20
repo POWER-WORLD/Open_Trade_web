@@ -14,16 +14,16 @@ import { apiRequest } from './apiClient';
 
 export interface DeliveryAgent {
   _id: string;
-  delivery_id: string;
-  delivery_full_name: string;
-  delivery_email: string;
-  delivery_phone_number: string;
+  deliver_agent_id: string;
+  deliver_agent_full_name: string;
+  deliver_agent_email: string;
+  deliver_agent_phone: string;
   city: string;
   state: string;
-  delivery_vehicle_type: string;
-  delivery_vehicle_number?: string;
-  delivery_status: string;
-  delivery_rating: number;
+  deliver_agent_vehicle_type: string;
+  deliver_agent_vehicle_number?: string;
+  deliver_agent_status: string;
+  deliver_agent_rating: number;
   completedDeliveries: number;
   failedDeliveries: number;
   deliveryCompletionRate: number;

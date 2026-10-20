@@ -554,9 +554,11 @@ export async function getInternalBookingsController(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const rawIdentifiers = typeof req.query.seller_identifiers === 'string' ? req.query.seller_identifiers : '';
+    const rawIdentifiers = typeof req.query.seller_identifiers === 'string'
+      ? req.query.seller_identifiers
+      : (typeof req.query.seller_id === 'string' ? req.query.seller_id : '');
     if (!rawIdentifiers) {
-      throw new AppError(400, 'seller_identifiers is required.');
+      throw new AppError(400, 'seller_identifiers or seller_id is required.');
     }
     const sellerIdentifiers = rawIdentifiers.split(',').map((id) => id.trim()).filter(Boolean);
 

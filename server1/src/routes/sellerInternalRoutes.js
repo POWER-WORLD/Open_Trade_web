@@ -132,7 +132,7 @@ router.get('/sellers/:id', async (req, res, next) => {
       [id]
     );
     const user = users[0] || null;
-    const sId = user?.seller_id || user?.user_id || id;
+    const sId = user?.seller_id ?? user?.user_id ?? id;
     const shop = await SellerShop.findOne({
       $or: [{ seller_id: sId }, { shop_id: id }]
     }).lean().exec();
@@ -222,7 +222,7 @@ router.patch('/sellers/:id', async (req, res, next) => {
       }
     }
 
-    const sId = user?.seller_id || user?.user_id || id;
+    const sId = user?.seller_id ?? user?.user_id ?? id;
     const shopUpdate = {};
     if (payload.shop_name) {
       shopUpdate.shop_name = payload.shop_name;
@@ -296,7 +296,7 @@ router.delete('/sellers/:id', async (req, res, next) => {
       [id]
     );
     const user = users[0] || null;
-    const sId = user?.seller_id || user?.user_id || id;
+    const sId = user?.seller_id ?? user?.user_id ?? id;
 
     if (user) {
       await pgPool.query(`DELETE FROM seller_users WHERE user_id = $1`, [user.user_id]);
@@ -579,8 +579,8 @@ router.post('/messages/sync', async (req, res, next) => {
 
     if (event === 'inquiry:created' && req.body.inquiry) {
       const inq = req.body.inquiry;
-      const buyer_id = String(inq.buyer_id || '').trim().toUpperCase();
-      const seller_id = String(inq.seller_id || '').trim().toUpperCase();
+      const buyer_id = String(inq.buyer_id ?? '').trim().toUpperCase();
+      const seller_id = String(inq.seller_id ?? '').trim().toUpperCase();
 
       let existingInquiry = inq.inquiry_id ? await CustomerInquiry.findById(inq.inquiry_id) : null;
       if (!existingInquiry) {

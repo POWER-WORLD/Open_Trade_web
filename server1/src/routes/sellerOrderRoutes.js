@@ -72,7 +72,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       });
     }
 
-    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
     const queryParams = new URLSearchParams();
     queryParams.set('seller_id', seller_id);
@@ -169,7 +169,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     const resData = await response.json();
 
     // Security validation: verify order belongs to this seller
-    const order_seller_id = resData.data?.order?.seller_id || resData.data?.order?.shop_id;
+    const order_seller_id = resData.data?.order?.seller_id ?? resData.data?.order?.shop_id;
     if (order_seller_id && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(order_seller_id)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
     }
@@ -203,7 +203,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
     }
 
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
-    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
 
     // Verify order ownership before updating
     const checkUrl = `${buyerBackendUrl}/api/internal/orders/${id}`;
@@ -219,7 +219,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
 
     if (checkRes.ok) {
       const checkData = await checkRes.json();
-      const order_seller_id = checkData.data?.order?.seller_id || checkData.data?.order?.shop_id;
+      const order_seller_id = checkData.data?.order?.seller_id ?? checkData.data?.order?.shop_id;
       if (order_seller_id && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(order_seller_id)) {
         return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
       }

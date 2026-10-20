@@ -1136,7 +1136,7 @@ function OrdersPageContent() {
         shop_id,
         name: shop?.shop_name || "Shop",
         logo: shop?.shop_logo_url || shop?.media?.logoImage,
-        seller_id: shop?.seller_id || order.seller_id,
+        seller_id: shop?.seller_id ?? order.seller_id,
       };
     },
     [shopLookup],
@@ -1224,7 +1224,7 @@ function OrdersPageContent() {
         entityType: "product",
         entityId: product_id,
         shop_id,
-        seller_id: product.seller_id || order.seller_id,
+        seller_id: product.seller_id ?? order.seller_id,
         order_id: order.order_id,
         label: product.product_name || item.order_item_name,
         subtitle: item.order_item_name ?? product.product_name,

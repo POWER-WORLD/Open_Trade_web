@@ -688,7 +688,7 @@ function buildMarketplaceProduct(
 
   const id = asString(productDoc.product_id || productDoc._id);
   const shopId = asString(productDoc.shop_id);
-  const sellerId = asString(productDoc.seller_id || shopDoc?.seller_id);
+  const sellerId = asString(productDoc.seller_id ?? shopDoc?.seller_id);
 
   if (!id) errors.push('Product ID is missing.');
   if (!shopId) errors.push('Shop ID is missing.');
@@ -761,7 +761,7 @@ function buildMarketplaceProduct(
     if (value) specifications[label] = value;
   }
 
-  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id ?? shopDoc?.seller_id);
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
@@ -854,7 +854,7 @@ function buildMarketplaceService(
 
   const id = asString(serviceDoc.service_id || serviceDoc._id);
   const providerId = asString(serviceDoc.provider_id || serviceDoc.shop_id);
-  const sellerId = asString(serviceDoc.seller_id || providerDoc?.seller_id);
+  const sellerId = asString(serviceDoc.seller_id ?? providerDoc?.seller_id);
 
   if (!id) errors.push('Service ID is missing.');
   if (!providerId) errors.push('Provider ID is missing.');
@@ -900,7 +900,7 @@ function buildMarketplaceService(
   const location = serviceDoc.location;
   const locationList = typeof location === 'string' ? [location] : asStringArray(location);
   const serviceAreas = locationList.length > 0 ? locationList : asStringArray(attributes.serviceAreas);
-  const sellerUserId = asString(sellerUser?.user_id || providerDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id ?? providerDoc?.seller_id);
   const createdAt = toIsoDate(serviceDoc.service_created_at || serviceDoc.createdAt, now);
   const updatedAt = toIsoDate(serviceDoc.service_updated_at || serviceDoc.updatedAt, now);
 
@@ -1003,7 +1003,7 @@ function buildMarketplaceShop(
   const now = new Date();
 
   const shopId = asString(shopDoc.shop_id || shopDoc._id);
-  const sellerId = asString(shopDoc.seller_id) || shopId;
+  const sellerId = asString(shopDoc.seller_id ?? shopId);
 
   if (!shopId) errors.push('Shop ID is missing.');
 
@@ -1015,7 +1015,7 @@ function buildMarketplaceShop(
   const seller_space_subcategories = asStringArray(shopDoc.seller_space_subcategories).map((c) => asString(c).trim().toLowerCase()).filter(Boolean);
   const storeAddress = asRecord(shopDoc.store_address || shopDoc.address);
   const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id ?? shopDoc?.seller_id);
 
   const logoImage = asString(shopDoc.shop_logo_url || shopDoc.logo_url || shopDoc.logo, FALLBACK_THUMBNAIL_IMAGE);
   const bannerImage = asString(shopDoc.shop_banner_url || shopDoc.banner_url || shopDoc.banner, FALLBACK_BANNER_IMAGE);
@@ -1178,7 +1178,7 @@ function buildMarketplaceProvider(
   const now = new Date();
 
   const shopId = asString(shopDoc.provider_id || shopDoc.shop_id || shopDoc._id);
-  const sellerId = asString(shopDoc.seller_id) || shopId;
+  const sellerId = asString(shopDoc.seller_id ?? shopId);
 
   if (!shopId) errors.push('Provider ID is missing.');
 
@@ -1191,7 +1191,7 @@ function buildMarketplaceProvider(
   const providerCategories = seller_space_categories.length > 0 ? seller_space_categories : ['professional_service'];
   const storeAddress = asRecord(shopDoc.store_address || shopDoc.address);
   const operatingHours = asRecord(shopDoc.operating_hours || shopDoc.operatingHours);
-  const sellerUserId = asString(sellerUser?.user_id || shopDoc?.seller_id);
+  const sellerUserId = asString(sellerUser?.user_id ?? shopDoc?.seller_id);
 
   const logoImage = asString(shopDoc.provider_logo_url || shopDoc.shop_logo_url || shopDoc.logo_url || shopDoc.logo, FALLBACK_THUMBNAIL_IMAGE);
   const bannerImage = asString(shopDoc.provider_banner_url || shopDoc.shop_banner_url || shopDoc.banner_url || shopDoc.banner, FALLBACK_BANNER_IMAGE);
@@ -1445,7 +1445,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       // Service providers: services-only OR hybrid OR if shop has active services listed
       const isServices = isServiceOnly || isHybrid || servicesCount > 0;
 
-      const sellerKey = String(shop.seller_id || '').toLowerCase();
+      const sellerKey = String(shop.seller_id ?? '').toLowerCase();
       const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
 
       if (isGoods) {
@@ -1506,7 +1506,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       }
       const inv = inventories.find((i: any) => i.product_id === prodId) || null;
       const shop = shops.find((s: any) => s.shop_id === prod.shop_id) || null;
-      const prodSellerKey = String(prod.seller_id || shop?.seller_id || '').toLowerCase();
+      const prodSellerKey = String(prod.seller_id ?? shop?.seller_id ?? '').toLowerCase();
       const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
       const revSummary = getSummary('product', prodId);
       const { dto, isValid, errors } = buildMarketplaceProduct(prod, inv, shop, revSummary, prodSellerUser);
@@ -1544,7 +1544,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       }
       const policy = policies.find((p: any) => p.service_id === servId) || null;
       const shop = shops.find((s: any) => (s.shop_id || s.provider_id) === (serv.provider_id || serv.shop_id)) || null;
-      const servSellerKey = String(serv.seller_id || shop?.seller_id || '').toLowerCase();
+      const servSellerKey = String(serv.seller_id ?? shop?.seller_id ?? '').toLowerCase();
       const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
       const revSummary = getSummary('service', servId);
       const { dto, isValid, errors } = buildMarketplaceService(serv, policy, shop, revSummary, servSellerUser);
@@ -1640,7 +1640,7 @@ export const marketplaceService = {
                 ],
               }),
             ]);
-            const sellerKey = String(shop.seller_id || '').toLowerCase();
+            const sellerKey = String(shop.seller_id ?? '').toLowerCase();
             const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
             const revSummary = await getReviewsSummary('shop', shopId);
             const { dto, isValid } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
@@ -1698,7 +1698,7 @@ export const marketplaceService = {
               db.collection('shops').findOne({ shop_id: shopId }),
               fetchSellerUsersMap(),
             ]);
-            const prodSellerKey = String(product.seller_id || shop?.seller_id || '').toLowerCase();
+            const prodSellerKey = String(product.seller_id ?? shop?.seller_id ?? '').toLowerCase();
             const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
             const revSummary = await getReviewsSummary('product', prodId);
             const { dto, isValid } = buildMarketplaceProduct(product, inventory, shop, revSummary, prodSellerUser);
@@ -1753,7 +1753,7 @@ export const marketplaceService = {
               db.collection('shops').findOne({ $or: [{ provider_id: shopId }, { shop_id: shopId }] }),
               fetchSellerUsersMap(),
             ]);
-            const servSellerKey = String(service.seller_id || shop?.seller_id || '').toLowerCase();
+            const servSellerKey = String(service.seller_id ?? shop?.seller_id ?? '').toLowerCase();
             const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
             const revSummary = await getReviewsSummary('service', servId);
             const { dto, isValid } = buildMarketplaceService(service, policy, shop, revSummary, servSellerUser);
@@ -1818,7 +1818,7 @@ export const marketplaceService = {
                 ],
               }),
             ]);
-            const sellerKey = String(shop.seller_id || '').toLowerCase();
+            const sellerKey = String(shop.seller_id ?? '').toLowerCase();
             const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
             const revSummary = await getReviewsSummary('provider', providerId);
             const { dto, isValid } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);

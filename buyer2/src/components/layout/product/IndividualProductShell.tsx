@@ -124,7 +124,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
 
     setIsBuyNowBusy(true);
     // Derive seller ID from product data
-    const seller_id = product.seller_id || shop?.seller_id || "";
+    const seller_id = product.seller_id ?? shop?.seller_id ?? "";
 
     const params = new URLSearchParams({
       buy_now: "true",
@@ -191,7 +191,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       return;
     }
 
-    const receiverId = product.seller_id || shop?.seller_id || "";
+    const receiverId = product.seller_id ?? shop?.seller_id ?? "";
 
     if (!receiverId) {
       setActionError("Seller identity is unavailable for direct chat.");

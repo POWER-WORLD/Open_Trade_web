@@ -52,7 +52,7 @@ const resolveSellerIdentifiers = async (auth = {}) => {
 // GET /api/seller/dashboard/stats
 router.get('/stats', requireAuth, async (req, res, next) => {
   try {
-    const seller_id = (req.auth.seller_id || req.auth.user_id).toString();
+    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
     // 1. Fetch shop profile info to identify commercial type (goods/services/hybrid)
@@ -233,9 +233,9 @@ router.get('/stats', requireAuth, async (req, res, next) => {
     const availableBalance = Math.max(0, totalEarnings - totalDebits);
 
     // 4. Send combined dashboard payload
-    const resolvedShopName = shop ? (shop.shop_name || 'My Shop') : 'My Shop';
-    const resolvedShopId = shop ? shop.shop_id : null;
-    const resolvedSellerId = req.auth?.seller_id || req.auth?.user_id || seller_id;
+    const resolvedShopName = shop?.shop_name ?? 'My Shop';
+    const resolvedShopId = shop?.shop_id ?? null;
+    const resolvedSellerId = req.auth?.seller_id ?? seller_id;
 
     res.json({
       status: 'success',

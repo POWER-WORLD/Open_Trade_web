@@ -18,7 +18,7 @@ export class SkuManagementController {
   };
 
   upsertByProductId = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const shop_id = req.auth.shop_id;
 
     const result = await this.skuManagementService.upsertByProductId({

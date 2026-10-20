@@ -53,11 +53,19 @@ export interface ServiceCompletionProof {
   afterImages: string[];
   otpRequired: boolean;
   otpConfirmed: boolean;
+  signature_name?: string | null;
   signatureName?: string | null;
   note?: string | null;
 }
 
 export interface ServiceBookingSummary {
+  // Canonical fields
+  booking_id?: string;
+  service_id?: string;
+  provider_id?: string;
+  buyer_id?: string;
+  buyer_full_name?: string;
+  service_name?: string;
   bookingId: string;
   customerName: string;
   serviceName: string;
@@ -139,6 +147,7 @@ export interface ServiceCompletionPayload {
   beforeImages: string[];
   afterImages: string[];
   otp?: string;
+  signature_name?: string;
   signatureName?: string;
   note?: string;
 }

@@ -105,10 +105,9 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     ? (shopEntity.delivery?.estimatedDeliveryDays ? `${shopEntity.delivery.estimatedDeliveryDays} day delivery window` : "Standard delivery")
     : providerEntity.availability?.workingHours || (providerEntity.availability?.emergencyAvailable ? "Emergency support available" : "Scheduled appointments");
   const ownerInitials = getInitials(ownerName);
-
-  const rawSellerUserId = isShop
-    ? (shopEntity.seller?.user_id || shopEntity.seller_id || shopEntity.shop_id || "")
-    : (providerEntity.provider?.user_id || providerEntity.seller_id || providerEntity.provider_id || "");
+  const seller_id = isShop
+    ? (shopEntity.seller_id ?? shopEntity.seller?.user_id ?? shopEntity.shop_id ?? "")
+    : (providerEntity.seller_id ?? providerEntity.provider?.user_id ?? providerEntity.provider_id ?? "");
 
   const resolvedTargetId = isShop
     ? (shopEntity.shop_id || shopEntity.id || shopEntity.slug || shopEntity.shop_slug || entity.id)
@@ -216,7 +215,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
       return;
     }
 
-    const receiverId = (rawSellerUserId || entity.id || "").trim().toUpperCase();
+    const receiverId = (seller_id || entity.id || "").trim().toUpperCase();
 
     if (!receiverId) {
       setActionFeedbackVariant("error");

@@ -83,7 +83,7 @@ interface RawInquiry {
 
 interface OrderRecord {
   id: string;
-  buyerId: string;
+  buyer_id: string;
   buyerName: string;
   totalAmount: number;
   status: string;
@@ -92,8 +92,8 @@ interface OrderRecord {
 
 interface BookingRecord {
   id: string;
-  buyerId: string;
-  serviceId: string;
+  buyer_id: string;
+  service_id: string;
   status: string;
   notes: string;
   bookingDate: string;
@@ -103,7 +103,7 @@ interface BookingRecord {
 
 interface InquiryRecord {
   id: string;
-  customerId: string;
+  buyer_id: string;
   subject: string;
   message: string;
   status: string;
@@ -266,7 +266,7 @@ function normalizeOrder(rawOrder: RawOrder): OrderRecord {
 
   return {
     id: asString(rawOrder.order_id),
-    buyerId: asString(rawOrder.buyer_id),
+    buyer_id: asString(rawOrder.buyer_id),
     buyerName: asString(rawOrder.buyer_name ?? addressName, 'Anonymous buyer'),
     totalAmount: asNumber(rawOrder.total_amount),
     status: asString(rawOrder.status, 'pending'),
@@ -277,8 +277,8 @@ function normalizeOrder(rawOrder: RawOrder): OrderRecord {
 function normalizeBooking(rawBooking: RawBooking): BookingRecord {
   return {
     id: asString(rawBooking.booking_id),
-    buyerId: asString(rawBooking.buyer_id),
-    serviceId: asString(rawBooking.service_id),
+    buyer_id: asString(rawBooking.buyer_id),
+    service_id: asString(rawBooking.service_id),
     status: asString(rawBooking.status, 'pending'),
     notes: asString(rawBooking.notes),
     bookingDate: asString(rawBooking.booking_date),
@@ -290,7 +290,7 @@ function normalizeBooking(rawBooking: RawBooking): BookingRecord {
 function normalizeInquiry(rawInquiry: RawInquiry): InquiryRecord {
   return {
     id: asString(rawInquiry.inquiry_id),
-    customerId: asString(rawInquiry.buyer_id),
+    buyer_id: asString(rawInquiry.buyer_id),
     subject: asString(rawInquiry.subject, 'Customer inquiry'),
     message: asString(rawInquiry.message_content),
     status: asString(rawInquiry.status, 'open'),
@@ -431,31 +431,31 @@ function buildCustomerDirectory(state: LoadState): CustomerRecord[] {
   };
 
   for (const order of state.orders) {
-    if (!order.buyerId) continue;
-    const customer = getCustomer(order.buyerId);
+    if (!order.buyer_id) continue;
+    const customer = getCustomer(order.buyer_id);
     customer.orderCount += 1;
     customer.totalSpent += order.totalAmount;
     customer.orderActivity.push(order);
     customer.displayName = customer.displayName.startsWith('Customer ') || customer.displayName === ''
-      ? customerNameFromSources(order.buyerId, order)
+      ? customerNameFromSources(order.buyer_id, order)
       : customer.displayName;
     touchActivity(customer, order.createdAt);
   }
 
   for (const booking of state.bookings) {
-    if (!booking.buyerId) continue;
-    const customer = getCustomer(booking.buyerId);
+    if (!booking.buyer_id) continue;
+    const customer = getCustomer(booking.buyer_id);
     customer.bookingCount += 1;
     customer.bookingActivity.push(booking);
     customer.displayName = customer.displayName.startsWith('Customer ')
-      ? customerNameFromSources(booking.buyerId)
+      ? customerNameFromSources(booking.buyer_id)
       : customer.displayName;
     touchActivity(customer, booking.createdAt || booking.bookingDate);
   }
 
   for (const inquiry of state.inquiries) {
-    if (!inquiry.customerId) continue;
-    const customer = getCustomer(inquiry.customerId);
+    if (!inquiry.buyer_id) continue;
+    const customer = getCustomer(inquiry.buyer_id);
     customer.inquiryCount += 1;
     customer.inquiryActivity.push(inquiry);
     if (customer.displayName.startsWith('Customer ') && inquiry.customerName) {
@@ -488,7 +488,7 @@ function buildCustomerDirectory(state: LoadState): CustomerRecord[] {
         type: 'booking' as const,
         id: booking.id,
         title: `Booking ${booking.id}`,
-        detail: booking.serviceId ? `Service ${booking.serviceId}` : 'Service booking',
+        detail: booking.service_id ? `Service ${booking.service_id}` : 'Service booking',
         status: booking.status,
         at: booking.createdAt || booking.bookingDate,
         route: `/seller/bookings/${booking.id}`

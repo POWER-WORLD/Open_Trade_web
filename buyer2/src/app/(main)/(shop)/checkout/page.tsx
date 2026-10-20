@@ -44,7 +44,7 @@ async function resolve_cart_seller_id(items: BuyerCartItem[]): Promise<{ seller_
         };
       }
       const product = await getProductById(item.item_id);
-      const seller_id = String(product?.seller_id || product?.shop_id || "").trim();
+      const seller_id = String(product?.seller_id ?? product?.shop_id ?? "").trim();
       const shop_id = String(product?.shop_id || "").trim();
       return { seller_id, shop_id };
     }),
@@ -288,7 +288,7 @@ function CheckoutPageContent() {
         await buyerApi.createBooking({
           provider_id: resolved_provider_id,
           service_id: b_service_id,
-          seller_id: resolved_seller_id || undefined,
+          seller_id: resolved_seller_id ? resolved_seller_id : undefined,
           booking_date: bBookingDate,
           time_slot: bTimeSlot,
           price: bPrice,
@@ -316,7 +316,7 @@ function CheckoutPageContent() {
         resolved_seller_id = buy_now_seller_id;
       } else if (!isBookingMode) {
         const cartSellerInfo = await resolve_cart_seller_id(cartItems);
-        resolved_seller_id = cart_seller_id || cartSellerInfo.seller_id;
+        resolved_seller_id = cart_seller_id ?? cartSellerInfo.seller_id;
         resolved_shop_id = cartSellerInfo.shop_id;
       }
 

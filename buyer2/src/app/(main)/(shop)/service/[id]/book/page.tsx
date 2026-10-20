@@ -83,7 +83,7 @@ export default function BookServicePage() {
       await buyerApi.createBooking({
         provider_id,
         service_id: service?.service_id ?? service_id,
-        seller_id: seller_id || undefined,
+        seller_id: seller_id ? seller_id : undefined,
         booking_date: bookingDate,
         time_slot: timeSlot,
         price: servicePrice,

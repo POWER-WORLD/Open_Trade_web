@@ -80,10 +80,10 @@ function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold">{agent.delivery_full_name || 'Agent'}</h2>
-                <AgentStatusBadge status={agent.delivery_status} online={agent.online} />
+                <h2 className="text-xl font-bold">{agent.deliver_agent_full_name || 'Agent'}</h2>
+                <AgentStatusBadge status={agent.deliver_agent_status} online={agent.online} />
               </div>
-              <p className="text-blue-100 text-sm font-mono mt-0.5">{agent.delivery_id}</p>
+              <p className="text-blue-100 text-sm font-mono mt-0.5">{agent.deliver_agent_id}</p>
             </div>
           </div>
         </div>
@@ -100,12 +100,12 @@ function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
               <span className="text-xs text-slate-500 font-medium">Rating</span>
               <div className="flex items-center justify-center gap-1 mt-0.5">
                 <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                <span className="text-xl font-bold text-slate-900">{(agent.delivery_rating ?? 0).toFixed(1)}</span>
+                <span className="text-xl font-bold text-slate-900">{(agent.deliver_agent_rating ?? 0).toFixed(1)}</span>
               </div>
             </div>
             <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
               <span className="text-xs text-slate-500 font-medium">Vehicle</span>
-              <p className="text-lg font-bold text-slate-900 mt-0.5 capitalize">{agent.delivery_vehicle_type || 'Standard'}</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5 capitalize">{agent.deliver_agent_vehicle_type || 'Standard'}</p>
             </div>
           </div>
 
@@ -115,11 +115,11 @@ function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
             <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5 text-sm">
               <div className="flex items-center gap-3 text-slate-700">
                 <Mail className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                <span className="font-medium truncate">{agent.delivery_email || '—'}</span>
+                <span className="font-medium truncate">{agent.deliver_agent_email || '—'}</span>
               </div>
               <div className="flex items-center gap-3 text-slate-700">
                 <Phone className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span className="font-medium">{agent.delivery_phone_number || '—'}</span>
+                <span className="font-medium">{agent.deliver_agent_phone || '—'}</span>
               </div>
               <div className="flex items-center gap-3 text-slate-700">
                 <MapPin className="w-4 h-4 text-rose-600 flex-shrink-0" />
@@ -134,11 +134,11 @@ function AgentDetailModal({ agent, onClose }: AgentDetailModalProps) {
             <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 grid grid-cols-2 gap-3 text-sm">
               <div>
                 <span className="text-xs text-slate-500">Vehicle Type</span>
-                <p className="font-semibold text-slate-800 capitalize mt-0.5">{agent.delivery_vehicle_type || 'Not specified'}</p>
+                <p className="font-semibold text-slate-800 capitalize mt-0.5">{agent.deliver_agent_vehicle_type || 'Not specified'}</p>
               </div>
               <div>
                 <span className="text-xs text-slate-500">Vehicle Number</span>
-                <p className="font-semibold text-slate-800 mt-0.5">{agent.delivery_vehicle_number || '—'}</p>
+                <p className="font-semibold text-slate-800 mt-0.5">{agent.deliver_agent_vehicle_number || '—'}</p>
               </div>
               <div>
                 <span className="text-xs text-slate-500">Completion Rate</span>
@@ -203,23 +203,23 @@ function AgentCard({ agent, onSelect }: { agent: DeliveryAgent; onSelect: (agent
             </div>
             <div>
               <h3 className="font-semibold text-slate-900 text-sm group-hover:text-blue-600 transition-colors">
-                {agent.delivery_full_name || 'Agent'}
+                {agent.deliver_agent_full_name || 'Agent'}
               </h3>
-              <p className="text-xs text-slate-400 font-mono">{agent.delivery_id}</p>
+              <p className="text-xs text-slate-400 font-mono">{agent.deliver_agent_id}</p>
             </div>
           </div>
-          <AgentStatusBadge status={agent.delivery_status} online={agent.online} />
+          <AgentStatusBadge status={agent.deliver_agent_status} online={agent.online} />
         </div>
 
         {/* Details */}
         <div className="space-y-2 text-xs text-slate-600 mt-3 relative z-10">
           <div className="flex items-center gap-2">
             <Mail className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-            <span className="truncate">{agent.delivery_email || '—'}</span>
+            <span className="truncate">{agent.deliver_agent_email || '—'}</span>
           </div>
           <div className="flex items-center gap-2">
             <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-            <span>{agent.delivery_phone_number || '—'}</span>
+            <span>{agent.deliver_agent_phone || '—'}</span>
           </div>
           <div className="flex items-center gap-2">
             <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
@@ -237,12 +237,12 @@ function AgentCard({ agent, onSelect }: { agent: DeliveryAgent; onSelect: (agent
         <div className="text-center border-x border-slate-100">
           <div className="flex items-center justify-center gap-1">
             <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-            <p className="text-base font-bold text-slate-900">{(agent.delivery_rating ?? 0).toFixed(1)}</p>
+            <p className="text-base font-bold text-slate-900">{(agent.deliver_agent_rating ?? 0).toFixed(1)}</p>
           </div>
           <p className="text-[11px] text-slate-400 font-medium">Rating</p>
         </div>
         <div className="text-center">
-          <p className="text-base font-bold text-slate-900 capitalize truncate">{agent.delivery_vehicle_type || '—'}</p>
+          <p className="text-base font-bold text-slate-900 capitalize truncate">{agent.deliver_agent_vehicle_type || '—'}</p>
           <p className="text-[11px] text-slate-400 font-medium">Vehicle</p>
         </div>
       </div>
@@ -302,7 +302,7 @@ const DeliveryAgentsPage: React.FC = () => {
     toast.success('Fleet refreshed');
   };
 
-  const activeCount = useMemo(() => agents.filter((a) => a.delivery_status === 'active' || a.online).length, [agents]);
+  const activeCount = useMemo(() => agents.filter((a) => a.deliver_agent_status === 'active' || a.online).length, [agents]);
   const onlineCount = useMemo(() => agents.filter((a) => a.online).length, [agents]);
 
   return (
@@ -446,7 +446,7 @@ const DeliveryAgentsPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {agents.map((agent) => (
-            <AgentCard key={agent._id || agent.delivery_id} agent={agent} onSelect={setSelectedAgent} />
+            <AgentCard key={agent._id || agent.deliver_agent_id} agent={agent} onSelect={setSelectedAgent} />
           ))}
         </div>
       )}

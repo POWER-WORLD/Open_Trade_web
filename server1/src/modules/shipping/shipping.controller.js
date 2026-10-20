@@ -7,13 +7,13 @@ export class ShippingController {
   // SHIPPING SETTINGS
   // ==========================================
   getSettings = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const result = await this.shippingService.getSettings({ seller_id });
     return res.json(result);
   };
 
   updateSettings = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const result = await this.shippingService.updateSettings({
       seller_id,
       payload: req.body
@@ -25,13 +25,13 @@ export class ShippingController {
   // DELIVERY PARTNERS
   // ==========================================
   getPartners = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const result = await this.shippingService.getPartners({ seller_id });
     return res.json(result);
   };
 
   updatePartner = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const partner_id = req.params.partner_id;
     const result = await this.shippingService.updatePartner({
       seller_id,
@@ -45,7 +45,7 @@ export class ShippingController {
   // SHIPMENTS (TRACKING)
   // ==========================================
   getShipments = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const order_id = req.query.order_id;
     const { search, status } = req.query;
     const result = await this.shippingService.getShipments({
@@ -58,7 +58,7 @@ export class ShippingController {
   };
 
   createShipment = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const result = await this.shippingService.createShipment({
       seller_id,
       payload: req.body
@@ -67,7 +67,7 @@ export class ShippingController {
   };
 
   updateShipmentStatus = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const shipment_id = req.params.shipment_id;
     const result = await this.shippingService.updateShipmentStatus({
       seller_id,
@@ -81,7 +81,7 @@ export class ShippingController {
   // RETURN MANAGEMENT
   // ==========================================
   getReturns = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const order_id = req.query.order_id;
     const { status } = req.query;
     const result = await this.shippingService.getReturns({
@@ -93,7 +93,7 @@ export class ShippingController {
   };
 
   createReturnRequest = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const result = await this.shippingService.createReturnRequest({
       seller_id,
       payload: req.body
@@ -102,7 +102,7 @@ export class ShippingController {
   };
 
   updateReturnStatus = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const return_id = req.params.return_id;
     const result = await this.shippingService.updateReturnStatus({
       seller_id,

@@ -23,7 +23,7 @@ export class ServicesController {
   };
 
   addService = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.addService({
@@ -35,7 +35,7 @@ export class ServicesController {
   };
 
   getServices = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.getServices({
@@ -53,7 +53,7 @@ export class ServicesController {
   };
 
   getSingleService = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.getSingleService({
@@ -66,7 +66,7 @@ export class ServicesController {
   };
 
   updateService = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.updateService({
@@ -80,7 +80,7 @@ export class ServicesController {
   };
 
   deleteService = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.deleteService({
@@ -93,7 +93,7 @@ export class ServicesController {
   };
 
   changeServiceStatus = async (req, res) => {
-    const seller_id = req.auth.seller_id || req.auth.user_id;
+    const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const provider_id = await this.resolveProviderId(req, seller_id);
 
     const result = await this.servicesService.changeServiceStatus({
