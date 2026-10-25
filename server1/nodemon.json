@@ -1,0 +1,14 @@
+{
+  "watch": [
+    "src",
+    ".env"
+  ],
+  "ext": "js,mjs,cjs,json",
+  "ignore": [
+    "dist",
+    "node_modules",
+    "scripts"
+  ],
+  "delay": 500,
+  "exec": "tsx src/server.js"
+}

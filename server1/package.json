@@ -6,7 +6,7 @@
   "main": "src/server.js",
   "scripts": {
     "build": "tsc",
-    "dev": "nodemon --exec tsx src/server.js",
+    "dev": "nodemon",
     "start": "node dist/server.js",
     "seed:goods": "node scripts/seed-goods-sellers.js",
     "seed:services": "node scripts/seed-services-sellers.js",

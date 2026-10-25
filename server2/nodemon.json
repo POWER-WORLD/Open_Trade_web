@@ -1,6 +1,14 @@
 {
-  "watch": ["src", ".env"],
+  "watch": [
+    "src",
+    ".env"
+  ],
   "ext": "ts,json",
-  "ignore": ["dist", "node_modules"],
-  "exec": "ts-node-dev --prefer-ts-exts --respawn --transpile-only src/server.ts"
+  "ignore": [
+    "dist",
+    "node_modules",
+    "src/tests"
+  ],
+  "delay": 500,
+  "exec": "ts-node --transpile-only src/server.ts"
 }
