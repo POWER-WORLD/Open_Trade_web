@@ -56,8 +56,8 @@ export default function ShopSelectionStep({
         if (isMounted) {
           setShops(data);
         }
-      } catch (err) {
-        console.error("[ShopSelectionStep] Failed to load shops:", err);
+      } catch {
+        // Fallback handled via empty shops state in UI
       } finally {
         if (isMounted) {
           setLoading(false);

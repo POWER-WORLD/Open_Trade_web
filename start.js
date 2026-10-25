@@ -102,7 +102,9 @@ servicesToRun.forEach(service => {
     const lines = stdoutBuffer.split('\n');
     stdoutBuffer = lines.pop();
     for (const line of lines) {
-      console.log(`${service.color}[${service.name}]\x1b[0m ${line.trimEnd()}`);
+      const trimmed = line.trimEnd();
+      if (!trimmed.trim()) continue;
+      console.log(`${service.color}[${service.name}]\x1b[0m ${trimmed}`);
     }
   });
 
@@ -112,15 +114,17 @@ servicesToRun.forEach(service => {
     const lines = stderrBuffer.split('\n');
     stderrBuffer = lines.pop();
     for (const line of lines) {
-      console.log(`\x1b[31m[${service.name}-ERR]\x1b[0m ${line.trimEnd()}`);
+      const trimmed = line.trimEnd();
+      if (!trimmed.trim()) continue;
+      console.log(`\x1b[31m[${service.name}-ERR]\x1b[0m ${trimmed}`);
     }
   });
 
   child.on('close', (code) => {
-    if (stdoutBuffer) {
+    if (stdoutBuffer && stdoutBuffer.trim()) {
       console.log(`${service.color}[${service.name}]\x1b[0m ${stdoutBuffer.trimEnd()}`);
     }
-    if (stderrBuffer) {
+    if (stderrBuffer && stderrBuffer.trim()) {
       console.log(`\x1b[31m[${service.name}-ERR]\x1b[0m ${stderrBuffer.trimEnd()}`);
     }
     console.log(`${service.color}[${service.name}]\x1b[0m Process exited with code ${code}`);

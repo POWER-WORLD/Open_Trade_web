@@ -201,8 +201,8 @@ function TrackOrderModal({
         if (active && (res as any)?.data) {
           setTracking((res as any).data);
         }
-      } catch (err) {
-        console.warn("Failed to fetch dedicated order tracking, using local events:", err);
+      } catch {
+        // Fall back to local order event timeline
       }
     };
     void fetchTracking();

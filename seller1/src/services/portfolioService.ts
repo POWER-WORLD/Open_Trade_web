@@ -77,8 +77,8 @@ export const getPortfolioData = async (token?: string): Promise<PortfolioData> =
         saveLocalPortfolio(remoteData);
         return remoteData;
       }
-    } catch (e) {
-      console.warn('API fetch portfolio failed, falling back to local storage:', e);
+    } catch {
+      // Fallback to local storage portfolio
     }
   }
   return getLocalPortfolio();
@@ -114,8 +114,8 @@ export const saveWorkSample = async (
         saveLocalPortfolio({ ...current, workSamples: updatedSamples });
         return response.data;
       }
-    } catch (e) {
-      console.warn('API save work sample failed, persisting locally:', e);
+    } catch {
+      // Fallback to local storage persistence
     }
   }
 
@@ -131,8 +131,8 @@ export const deleteWorkSample = async (id: string, token?: string): Promise<bool
   if (token) {
     try {
       await apiRequest(`/api/portfolio/samples/${id}`, { method: 'DELETE', token });
-    } catch (e) {
-      console.warn('API delete work sample failed, updating local state:', e);
+    } catch {
+      // Fallback to local state update
     }
   }
 
@@ -170,8 +170,8 @@ export const saveCertification = async (
         saveLocalPortfolio({ ...current, certifications: updatedCertifications });
         return response.data;
       }
-    } catch (e) {
-      console.warn('API save certification failed, persisting locally:', e);
+    } catch {
+      // Fallback to local storage persistence
     }
   }
 
@@ -187,8 +187,8 @@ export const deleteCertification = async (id: string, token?: string): Promise<b
   if (token) {
     try {
       await apiRequest(`/api/portfolio/certifications/${id}`, { method: 'DELETE', token });
-    } catch (e) {
-      console.warn('API delete certification failed, updating local state:', e);
+    } catch {
+      // Fallback to local state update
     }
   }
 
@@ -226,8 +226,8 @@ export const saveExperience = async (
         saveLocalPortfolio({ ...current, experiences: updatedExperiences });
         return response.data;
       }
-    } catch (e) {
-      console.warn('API save experience failed, persisting locally:', e);
+    } catch {
+      // Fallback to local storage persistence
     }
   }
 
@@ -243,8 +243,8 @@ export const deleteExperience = async (id: string, token?: string): Promise<bool
   if (token) {
     try {
       await apiRequest(`/api/portfolio/experience/${id}`, { method: 'DELETE', token });
-    } catch (e) {
-      console.warn('API delete experience failed, updating local state:', e);
+    } catch {
+      // Fallback to local state update
     }
   }
 

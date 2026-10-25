@@ -41,11 +41,6 @@ export async function notifyBuyerRevalidation(
   const buyerBaseUrl = getBuyerBaseUrl();
 
   if (!buyerBaseUrl) {
-    if (typeof window !== "undefined") {
-      console.warn(
-        "[RevalidationNotifier] NEXT_PUBLIC_BUYER_URL is not configured. Skipping revalidation.",
-      );
-    }
     return;
   }
 
@@ -66,17 +61,10 @@ export async function notifyBuyerRevalidation(
       method: "POST",
       headers,
       body: JSON.stringify({ tags }),
-    }).catch((err) => {
-      console.warn(
-        `[RevalidationNotifier] Failed to notify buyer revalidation (non-critical):`,
-        err instanceof Error ? err.message : err,
-      );
+    }).catch(() => {
+      // Fire-and-forget non-critical background notification
     });
-  } catch (err) {
-    // Outer catch for synchronous failures (e.g. URL construction)
-    console.warn(
-      `[RevalidationNotifier] Unexpected error (non-critical):`,
-      err instanceof Error ? err.message : err,
-    );
+  } catch {
+    // Fire-and-forget non-critical background notification
   }
 }

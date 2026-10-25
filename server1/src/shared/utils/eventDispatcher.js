@@ -69,8 +69,6 @@ export function dispatchSyncEvent(event_type, entity_id) {
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         console.warn(`[Sync Dispatch] Warning: Sync event ${event_type} for ${entity_id} failed (${res.status}): ${text}`);
-      } else {
-        console.info(`[Sync Dispatch] Successfully dispatched ${event_type} for ${entity_id}`);
       }
     } catch (err) {
       console.error(`[Sync Dispatch] Error dispatching ${event_type} for ${entity_id}:`, err);

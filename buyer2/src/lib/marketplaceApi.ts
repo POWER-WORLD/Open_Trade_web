@@ -204,14 +204,6 @@ export async function fetchMarketplaceCollection<TItem>(
     }
 
     const items = extractCollection<TItem>(payload, resourceKey);
-
-    if (items.length === 0) {
-      console.warn(
-        `[MarketplaceAPI] Collection fetch returned 0 items. This may indicate a response-format issue.`,
-        { url, resourceKey, payloadKeys: Object.keys(payload || {}) },
-      );
-    }
-
     return items;
   } catch (error) {
     console.error("[MarketplaceAPI] Collection fetch threw an exception", {

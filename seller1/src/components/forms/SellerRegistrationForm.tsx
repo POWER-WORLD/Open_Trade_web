@@ -409,7 +409,7 @@ export const SellerRegistrationForm: React.FC = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, (err) => console.error('[SellerRegistrationForm] Validation errors:', err))} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
 
       <div className="flex items-center justify-between mb-8">
         {[1, 2, 3, 4, 5].map((s) => (
