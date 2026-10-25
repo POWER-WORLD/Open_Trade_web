@@ -28,6 +28,7 @@ import {
 } from '@/components/operations/OperationalWidgets';
 import { orderService } from '../../services/orderService';
 import { useAuth } from '../../contexts/AuthContext';
+import OrderInvoiceModal from '@/components/orders/OrderInvoiceModal';
 
 type OrderStatus =
   | 'pending'
@@ -500,11 +501,12 @@ function getSellerAllowedActions(currentStatus: OrderStatus): Array<{ targetStat
 export default function OrderDetailsPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { token } = useAuth();
+  const { token, currentUser } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusSaving, setStatusSaving] = useState(false);
+  const [isInvoiceOpen, setIsInvoiceOpen] = useState(false);
 
   const fetchOrder = useCallback(async (): Promise<void> => {
     if (!token || !id) return;
@@ -587,7 +589,7 @@ export default function OrderDetailsPage(): JSX.Element {
     if (!order) return [];
     return [
       ...allowedStatusActions,
-      { label: 'Print invoice', tone: 'neutral' as const, onClick: () => toast.info('Invoice PDF pipeline is ready to connect.') },
+      { label: 'Print invoice', tone: 'neutral' as const, onClick: () => setIsInvoiceOpen(true) },
       { label: 'Print shipping label', tone: 'neutral' as const, onClick: () => toast.info('Shipping label PDF pipeline is ready to connect.') },
       {
         label: 'Contact buyer',
@@ -638,7 +640,7 @@ export default function OrderDetailsPage(): JSX.Element {
 
   const documentActions = order
     ? [
-        { label: 'Invoice', description: `Invoice ${order.invoiceId}`, tone: 'blue' as const, onClick: () => toast.info('Invoice generation is scaffolded for the backend PDF service.') },
+        { label: 'Invoice', description: `Invoice ${order.invoiceId || 'Standard PDF'}`, tone: 'blue' as const, onClick: () => setIsInvoiceOpen(true) },
         { label: 'Shipping label', description: `Tracking ${order.trackingId}`, tone: 'violet' as const, onClick: () => toast.info('Shipping label generation is scaffolded for the backend PDF service.') },
         { label: 'Packaging slip', description: 'Warehouse picking sheet and box label', tone: 'emerald' as const, onClick: () => toast.info('Packaging slip generation is scaffolded for the backend PDF service.') },
         { label: 'Combined PDF export', description: 'Single operational export bundle', tone: 'neutral' as const, onClick: () => toast.info('Combined PDF export is scaffolded for the backend PDF service.') },
@@ -1046,6 +1048,14 @@ export default function OrderDetailsPage(): JSX.Element {
           </section>
         </aside>
       </div>
+      )}
+
+      {isInvoiceOpen && order && (
+        <OrderInvoiceModal
+          order={order}
+          currentUser={currentUser}
+          onClose={() => setIsInvoiceOpen(false)}
+        />
       )}
     </div>
   );

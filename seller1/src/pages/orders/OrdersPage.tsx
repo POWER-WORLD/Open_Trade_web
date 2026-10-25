@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Clock,
   Eye,
+  FileText,
   Filter,
   LayoutGrid,
   RefreshCw,
@@ -28,6 +29,7 @@ import { orderService } from '@/services/orderService';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import { formatDateTime, formatCurrency } from '@/utils/formatters';
+import OrderInvoiceModal from '@/components/orders/OrderInvoiceModal';
 
 type OrderStatus = 'pending' | 'confirmed' | 'processing' | 'packed' | 'pickup_requested' | 'shipped' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'returned' | 'refunded';
 type OrderFilterStatus = OrderStatus | 'all';
@@ -412,7 +414,7 @@ function StatusBadge({ status }: { status: OrderStatus }): JSX.Element {
 }
 
 export default function OrdersPage(): JSX.Element {
-  const { token } = useAuth();
+  const { token, currentUser } = useAuth();
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -440,6 +442,7 @@ export default function OrdersPage(): JSX.Element {
   const [bulkUpdating, setBulkUpdating] = useState(false);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [invoiceModalOrder, setInvoiceModalOrder] = useState<Order | null>(null);
   const [error, setError] = useState('');
 
   const handleFilterChange = useCallback((key: keyof FiltersState, value: any): void => {
@@ -598,9 +601,20 @@ export default function OrdersPage(): JSX.Element {
       return;
     }
 
+    if (bulkAction === 'download_invoice') {
+      const targetOrder = visibleOrders.find((o) => selectedOrderIds.includes(o.id)) || visibleOrders[0];
+      if (targetOrder) {
+        setInvoiceModalOrder(targetOrder);
+      } else {
+        toast.error('No order selected.');
+      }
+      setBulkAction('');
+      return;
+    }
+
     toast.success('Bulk documents are managed from each order profile.');
     setBulkAction('');
-  }, [bulkAction, fetchOrders, selectedOrderIds, token]);
+  }, [bulkAction, fetchOrders, selectedOrderIds, token, visibleOrders]);
 
   const refreshButton = (
     <button
@@ -1099,6 +1113,16 @@ export default function OrdersPage(): JSX.Element {
                             <Eye className="h-4 w-4 shrink-0" />
                             <span>View details</span>
                           </Link>
+
+                          {/* View/Print Invoice Button */}
+                          <button
+                            type="button"
+                            onClick={() => setInvoiceModalOrder(order)}
+                            className="inline-flex w-full max-w-[160px] items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 whitespace-nowrap"
+                          >
+                            <FileText className="h-3.5 w-3.5 shrink-0" />
+                            <span>Invoice</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1134,6 +1158,14 @@ export default function OrdersPage(): JSX.Element {
           </button>
         </div>
       </div>
+
+      {invoiceModalOrder && (
+        <OrderInvoiceModal
+          order={invoiceModalOrder}
+          currentUser={currentUser}
+          onClose={() => setInvoiceModalOrder(null)}
+        />
+      )}
     </div>
   );
 }

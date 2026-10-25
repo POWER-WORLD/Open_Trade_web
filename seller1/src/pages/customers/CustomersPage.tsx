@@ -153,7 +153,6 @@ interface LoadState {
 const ORDER_LIMIT = 200;
 const BOOKING_LIMIT = 200;
 const INQUIRY_LIMIT = 200;
-const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
 const SEGMENT_LABELS: Record<CustomerSegment, string> = {
   vip: 'VIP',
@@ -620,31 +619,7 @@ const CustomersPage: React.FC = () => {
   }, [token]);
 
   useEffect(() => {
-    const loadIfVisible = () => {
-      if (document.hidden) return;
-      void loadCustomers();
-    };
-
-    if (!document.hidden) {
-      void loadCustomers();
-    }
-
-    const intervalId = window.setInterval(() => {
-      loadIfVisible();
-    }, REFRESH_INTERVAL_MS);
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        void loadCustomers();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
+    void loadCustomers();
   }, [loadCustomers]);
 
   const customers = useMemo(() => buildCustomerDirectory(state), [state]);

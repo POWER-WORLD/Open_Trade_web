@@ -581,16 +581,9 @@ const MessagesPage: React.FC = () => {
     window.addEventListener('focus', handleFocusSync);
     document.addEventListener('visibilitychange', handleVisibilitySync);
 
-    const sync_interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        runBackgroundSync();
-      }
-    }, 9000);
-
     return () => {
       window.removeEventListener('focus', handleFocusSync);
       document.removeEventListener('visibilitychange', handleVisibilitySync);
-      window.clearInterval(sync_interval);
     };
   }, [auth_loading, runBackgroundSync, token]);
 

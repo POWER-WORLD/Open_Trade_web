@@ -119,7 +119,6 @@ interface BookingStats {
 const STATUS_FILTERS: BookingFilterStatus[] = ['all', 'pending', 'confirmed', 'executor_assigned', 'in_progress', 'paused', 'completed', 'cancelled', 'failed'];
 const STATUS_OPTIONS: BookingStatus[] = ['pending', 'confirmed', 'executor_assigned', 'in_progress', 'paused', 'completed', 'cancelled', 'failed'];
 const PAGE_SIZE = 10;
-const REFRESH_INTERVAL_MS = 2 * 60 * 1000;
 
 const STATUS_META: Record<BookingStatus, { label: string; className: string }> = {
   pending: { label: 'Pending', className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' },
@@ -292,31 +291,7 @@ export const BookingsPage: React.FC = () => {
   }, [filters.executor, filters.paymentStatus, filters.search, filters.status, pagination.limit, pagination.page, token]);
 
   useEffect(() => {
-    const loadIfVisible = () => {
-      if (document.hidden) return;
-      void fetchBookings();
-    };
-
-    if (!document.hidden) {
-      void fetchBookings();
-    }
-
-    const intervalId = window.setInterval(() => {
-      loadIfVisible();
-    }, REFRESH_INTERVAL_MS);
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        void fetchBookings();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
+    void fetchBookings();
   }, [fetchBookings]);
 
   const handleStatusChange = useCallback(

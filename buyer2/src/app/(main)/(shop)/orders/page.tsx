@@ -14,6 +14,7 @@ import { checkReviewEligibility, createReview, type EntityType } from "@/feature
 import { getAllShops } from "@/lib/shopData";
 import { getProductById } from "@/lib/productData";
 import { buyerApi } from "@/services/api";
+import { OrderInvoiceModal } from "@/components/orders/OrderInvoiceModal";
 import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
 import type { BuyerOrder, BuyerOrderItem, BuyerBooking } from "@/types/account";
@@ -186,30 +187,33 @@ function OrderTimeline({ status, events }: { status: string; events?: any[] }) {
 function TrackOrderModal({
   order,
   onClose,
+  onOpenInvoice,
 }: {
   order: BuyerOrder;
   onClose: () => void;
+  onOpenInvoice?: (order: BuyerOrder) => void;
 }) {
   const [tracking, setTracking] = useState<any>(null);
   const [copied, setCopied] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const fetchTracking = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const res = await buyerApi.getOrderTracking(order.order_id);
+      if ((res as any)?.data) {
+        setTracking((res as any).data);
+      }
+    } catch {
+      // Fall back to local order event timeline
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [order.order_id]);
 
   useEffect(() => {
-    let active = true;
-    const fetchTracking = async () => {
-      try {
-        const res = await buyerApi.getOrderTracking(order.order_id);
-        if (active && (res as any)?.data) {
-          setTracking((res as any).data);
-        }
-      } catch {
-        // Fall back to local order event timeline
-      }
-    };
     void fetchTracking();
-    return () => {
-      active = false;
-    };
-  }, [order.order_id]);
+  }, [fetchTracking]);
 
   const publicOrderNumber =
     tracking?.order_number ||
@@ -278,13 +282,37 @@ function TrackOrderModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
-          >
-            <i className="fa-solid fa-xmark text-sm" />
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenInvoice && (
+              <button
+                type="button"
+                onClick={() => onOpenInvoice(order)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                title="View Tax Invoice"
+              >
+                <i className="fa-solid fa-file-invoice text-slate-500" />
+                <span className="hidden sm:inline">Invoice</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void fetchTracking()}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition disabled:opacity-50"
+              title="Refresh tracking status"
+            >
+              <i className={`fa-solid fa-rotate ${isRefreshing ? "animate-spin text-primary" : "text-slate-400"}`} />
+              <span className="hidden sm:inline">{isRefreshing ? "Refreshing…" : "Refresh"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+              title="Close tracking"
+            >
+              <i className="fa-solid fa-xmark text-sm" />
+            </button>
+          </div>
         </div>
 
         <div className="p-6 space-y-6 flex-1">
@@ -469,6 +497,7 @@ function OrderCard({
   order,
   onCancel,
   onTrackOrder,
+  onOpenInvoice,
   onReviewShop,
   onReviewProduct,
   resolveShopMeta,
@@ -478,6 +507,7 @@ function OrderCard({
   order: BuyerOrder;
   onCancel: (id: string) => void;
   onTrackOrder: (order: BuyerOrder) => void;
+  onOpenInvoice: (order: BuyerOrder) => void;
   onReviewShop: (order: BuyerOrder) => void;
   onReviewProduct: (order: BuyerOrder, item: BuyerOrderItem) => void;
   resolveShopMeta: (order: BuyerOrder) => { shop_id: string; name: string; logo?: string; seller_id?: string } | null;
@@ -592,9 +622,9 @@ function OrderCard({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => onOpenInvoice(order)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              title="Print Order Receipt"
+              title="View & Print Official Tax Invoice"
             >
               <i className="fa-solid fa-file-invoice text-[10px] text-slate-500" />
               Invoice
@@ -1009,6 +1039,7 @@ function OrdersPageContent() {
   const [orders, setOrders] = useState<BuyerOrder[]>([]);
   const [bookings, setBookings] = useState<BuyerBooking[]>([]);
   const [trackingOrder, setTrackingOrder] = useState<BuyerOrder | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<BuyerOrder | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -1059,35 +1090,74 @@ function OrdersPageContent() {
     void loadData();
   }, [loadData]);
 
-  // Auto-open tracking modal if order_id is in URL query parameters
+  // Synchronize trackingOrder with URL query parameter so refreshing keeps track modal open
+  const handleTrackOrder = useCallback((order: BuyerOrder) => {
+    setTrackingOrder(order);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("order_id", order.order_id || order.order_number || "");
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
+
+  const handleCloseTrackOrder = useCallback(() => {
+    setTrackingOrder(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("order_id");
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
+
+  // Track if initial URL param has been processed to prevent reopening on manual data refresh
+  const hasAutoOpenedRef = useRef(false);
+
+  // Auto-open tracking modal if order_id is in URL query parameters on initial page load / refresh
   useEffect(() => {
+    if (hasAutoOpenedRef.current) return;
     const target_order_id = searchParams?.get("order_id");
-    if (target_order_id && orders.length > 0) {
+    if (!target_order_id) return;
+
+    if (orders.length > 0) {
+      const normalizedTarget = target_order_id.trim().toLowerCase();
       const found = orders.find(
-        (o) => o.order_id === target_order_id || o.order_number === target_order_id
+        (o) =>
+          String(o.order_id || "").toLowerCase() === normalizedTarget ||
+          String(o.order_number || "").toLowerCase() === normalizedTarget
       );
       if (found) {
         setTrackingOrder(found);
+        hasAutoOpenedRef.current = true;
+      } else {
+        // Fallback: If not in preloaded list, fetch the specific order directly
+        void buyerApi
+          .getOrderById(target_order_id)
+          .then((res: any) => {
+            const fetched = res?.data?.order || res?.data;
+            if (fetched && (fetched.order_id || fetched.id)) {
+              setTrackingOrder(fetched);
+              hasAutoOpenedRef.current = true;
+            }
+          })
+          .catch(() => {
+            // Ignore if order does not exist
+          });
       }
     }
   }, [searchParams, orders]);
 
-  // Real-time synchronization polling: Every 15 seconds, silently check for updates if active orders exist
+  // Keep trackingOrder in sync with latest order data when orders list refreshes
   useEffect(() => {
-    const hasActiveOrders = orders.some((o) =>
-      ["pending", "confirmed", "processing", "packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery"].includes(
-        String(o.order_status || "").toLowerCase()
-      )
+    if (!trackingOrder) return;
+    const updated = orders.find(
+      (o) =>
+        String(o.order_id || "").toLowerCase() === String(trackingOrder.order_id || "").toLowerCase()
     );
+    if (updated && updated !== trackingOrder) {
+      setTrackingOrder(updated);
+    }
+  }, [orders, trackingOrder]);
 
-    if (!hasActiveOrders) return;
-
-    const interval = setInterval(() => {
-      void loadData(false);
-    }, 15000);
-
-    return () => clearInterval(interval);
-  }, [orders, loadData]);
 
   useEffect(() => {
     if (orders.length === 0) return;
@@ -1413,7 +1483,8 @@ function OrdersPageContent() {
                     key={order.order_id}
                     order={order}
                     onCancel={handleCancelled}
-                    onTrackOrder={(o) => setTrackingOrder(o)}
+                    onTrackOrder={handleTrackOrder}
+                    onOpenInvoice={(o) => setInvoiceOrder(o)}
                     onReviewShop={handleReviewShop}
                     onReviewProduct={handleReviewProduct}
                     resolveShopMeta={resolveShopMeta}
@@ -1543,7 +1614,19 @@ function OrdersPageContent() {
         {trackingOrder && (
           <TrackOrderModal
             order={trackingOrder}
-            onClose={() => setTrackingOrder(null)}
+            onClose={handleCloseTrackOrder}
+            onOpenInvoice={(o) => setInvoiceOrder(o)}
+          />
+        )}
+        {invoiceOrder && (
+          <OrderInvoiceModal
+            order={invoiceOrder}
+            shop={
+              (invoiceOrder.shop_id ? shopLookup[invoiceOrder.shop_id] : undefined) ||
+              (invoiceOrder.seller_id ? shopLookup[invoiceOrder.seller_id] : undefined) ||
+              null
+            }
+            onClose={() => setInvoiceOrder(null)}
           />
         )}
       </AccountPageShell>

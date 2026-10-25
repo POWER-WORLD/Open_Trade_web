@@ -984,17 +984,10 @@ function MessagesPageContent() {
       }
     };
 
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !isSocketConnected()) {
-        void silentSync();
-      }
-    }, 15000);
-
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
