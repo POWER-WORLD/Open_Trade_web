@@ -152,14 +152,16 @@ export const filterShopsForNavbarCategory = (shops: ShopData[], selectedCategory
   filterByCategoryTerms(
     shops,
     selectedCategory,
-    (shop) => `${shop.name} ${shop.description} ${shop.tagline} ${(shop.seller_space_categories ?? []).join(" ")} ${(shop.seller_space_subcategories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`,
+    (shop) =>
+      `${shop.shop_name || shop.name || ""} ${shop.shop_description || shop.description || ""} ${shop.tagline || ""} ${(shop.seller_space_categories ?? []).join(" ")} ${(shop.seller_space_subcategories ?? []).join(" ")} ${(shop.tags ?? []).map((tag) => tag.name).join(" ")}`,
   );
 
 export const filterProductsForNavbarCategory = (products: ProductData[], selectedCategory: string) =>
   filterByCategoryTerms(
     products,
     selectedCategory,
-    (product) => `${product.name} ${product.brand} ${product.category} ${product.subCategory} ${product.description} ${(product.tags ?? []).join(" ")}`,
+    (product) =>
+      `${product.product_name || product.name || ""} ${product.product_brand_id || product.brand || ""} ${product.product_category_id || product.category || ""} ${product.product_subcategory_id || product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags ?? []).join(" ")}`,
   );
 
 export const filterProvidersForNavbarCategory = (providers: ServiceProviderData[], selectedCategory: string) =>
@@ -168,7 +170,7 @@ export const filterProvidersForNavbarCategory = (providers: ServiceProviderData[
     selectedCategory,
     (provider) => {
       const inferredMode = (provider.serviceAreas ?? []).some((area) => /remote|global/i.test(area)) ? "online remote virtual" : "local onsite";
-      return `${provider.name} ${provider.description} ${provider.tagline ?? ""} ${(provider.seller_space_categories ?? []).join(" ")} ${(provider.seller_space_subcategories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name ?? "").join(" ")} ${(provider.serviceAreas ?? []).join(" ")} ${provider.business?.type ?? ""} ${inferredMode}`;
+      return `${provider.provider_name || provider.name || ""} ${provider.provider_description || provider.description || ""} ${provider.tagline ?? ""} ${(provider.seller_space_categories ?? []).join(" ")} ${(provider.seller_space_subcategories ?? []).join(" ")} ${(provider.tags ?? []).map((tag) => tag.name ?? "").join(" ")} ${(provider.serviceAreas ?? []).join(" ")} ${provider.business?.type ?? ""} ${inferredMode}`;
     },
   );
 
@@ -176,5 +178,6 @@ export const filterServicesForNavbarCategory = (services: ServiceData[], selecte
   filterByCategoryTerms(
     services,
     selectedCategory,
-    (service) => `${service.name} ${service.description} ${service.category} ${service.subCategory} ${(service.tags ?? []).join(" ")} ${(service.serviceAreas ?? []).join(" ")}`,
+    (service) =>
+      `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${service.service_category_id || service.category || ""} ${service.service_subcategory_id || service.subCategory || ""} ${(service.tags ?? []).join(" ")} ${(service.serviceAreas ?? []).join(" ")}`,
   );

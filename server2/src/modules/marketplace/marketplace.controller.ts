@@ -29,7 +29,7 @@ export async function getShopsController(
 ): Promise<void> {
   try {
     const shops = await marketplaceService.getShops();
-    sendSuccess(res, 200, 'Shops fetched successfully.', { items: shops, total_items: shops.length });
+    sendSuccess(res, 200, 'Shops fetched successfully.', { items: shops, shops, total_items: shops.length });
   } catch (error) {
     next(error);
   }
@@ -66,7 +66,7 @@ export async function getProductsController(
 ): Promise<void> {
   try {
     const products = await marketplaceService.getProducts();
-    sendSuccess(res, 200, 'Products fetched successfully.', { items: products, total_items: products.length });
+    sendSuccess(res, 200, 'Products fetched successfully.', { items: products, products, total_items: products.length });
   } catch (error) {
     next(error);
   }
@@ -103,7 +103,7 @@ export async function getServicesController(
 ): Promise<void> {
   try {
     const services = await marketplaceService.getServices();
-    sendSuccess(res, 200, 'Services fetched successfully.', { items: services, total_items: services.length });
+    sendSuccess(res, 200, 'Services fetched successfully.', { items: services, services, total_items: services.length });
   } catch (error) {
     next(error);
   }

@@ -13,13 +13,22 @@ import type {
   BuyerUser,
 } from '@/types/account';
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  '';
+export function getApiBaseUrl(): string {
+  const nextPublicUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+  if (nextPublicUrl) {
+    return nextPublicUrl.replace(/\/+$/, "");
+  }
 
-if (!API_BASE_URL && typeof window === 'undefined') {
-  console.warn('[Buyer API] API base URL is not configured.');
+  const buyerApiUrl = process.env.BUYER_API_URL?.trim() || process.env.BUYER_BACKEND_URL?.trim();
+  if (buyerApiUrl) {
+    const clean = buyerApiUrl.replace(/\/+$/, "");
+    return clean.endsWith("/api") ? clean : `${clean}/api`;
+  }
+
+  return "http://localhost:5002/api";
 }
+
+export const API_BASE_URL = getApiBaseUrl();
 
 export const CART_UPDATED_EVENT_NAME = 'buyer:cart-updated';
 
@@ -175,7 +184,9 @@ async function performRequest(path: string, options: ApiRequestOptions = {}, acc
     }
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const baseUrl = getApiBaseUrl();
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const response = await fetch(`${baseUrl}${normalizedPath}`, {
     method,
     headers: requestHeaders,
     body: body ? JSON.stringify(body) : undefined,

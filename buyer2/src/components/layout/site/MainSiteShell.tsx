@@ -82,7 +82,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   const [servicesActiveCategory, setServicesActiveCategory] = useState("all");
   const [servicesSortBy, setServicesSortBy] = useState("relevance");
   const [servicesMinRating, setServicesMinRating] = useState(0);
-  const [servicesPriceRange, setServicesPriceRange] = useState<[number, number]>([0, 5000]);
+  const [servicesPriceRange, setServicesPriceRange] = useState<[number, number]>([0, 100000]);
   const [servicesAvailableOnly, setServicesAvailableOnly] = useState(false);
   const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
   const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
@@ -363,7 +363,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
       }
 
       const sPrice = service.service_price || service.pricing?.basePrice || 0;
-      if (sPrice < servicesPriceRange[0] || sPrice > servicesPriceRange[1]) {
+      if (servicesPriceRange[1] < 100000 && (sPrice < servicesPriceRange[0] || sPrice > servicesPriceRange[1])) {
         return false;
       }
 
@@ -456,7 +456,8 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
               const serviceCategoryVal = categoryKey(service.category || service.service_category_id);
               const serviceTags = (service.tags ?? []).slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }));
               const isPopular = (service.bookingCount ?? 0) >= 2000;
-              const isAvailable = (service.status === "active" || service.status === "published") && (service.availability?.timeSlots?.length ?? 0) > 0;
+              const isAvailable = (service.status === "active" || service.status === "published");
+              const resolvedProviderName = serviceProvider?.provider_name ?? serviceProvider?.name ?? (service.provider_id ? `Provider ${service.provider_id.replace("provider_", "#")}` : "Service Partner");
 
               return (
                 <ServicesCard
@@ -468,7 +469,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   service_description={service.service_description}
                   service_price={basePrice}
                   service_images={service.service_images}
-                  provider_name={serviceProvider?.provider_name ?? serviceProvider?.name ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
+                  provider_name={resolvedProviderName}
                   provider_logo_url={providerAvatar}
                   href={getServiceDetailHref(service.service_id)}
                   actionLabel="View Service"
@@ -482,7 +483,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
                   rating={service.rating}
                   reviewsCount={service.reviewsCount}
                   image={serviceImg}
-                  providerName={serviceProvider?.provider_name ?? serviceProvider?.name ?? `Provider ${service.provider_id.replace("provider_", "#")}`}
+                  providerName={resolvedProviderName}
                   providerAvatarImage={providerAvatar}
                   tags={serviceTags}
                   isPopular={isPopular}

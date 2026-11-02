@@ -234,20 +234,22 @@ export function ServicesSidebar({
         <div className="px-1">
           <div className="flex justify-between text-xs text-gray-500 mb-2">
             <span>Up to</span>
-            <span className="font-bold text-indigo-600">${priceRange[1].toLocaleString()}</span>
+            <span className="font-bold text-indigo-600">
+              {priceRange[1] >= 100000 ? "All prices ($100k+)" : `₹${priceRange[1].toLocaleString()}`}
+            </span>
           </div>
           <input
             type="range"
             min={0}
-            max={5000}
-            step={50}
+            max={100000}
+            step={500}
             value={priceRange[1]}
             onChange={(e) => setPriceRange([priceRange[0], Number.parseInt(e.target.value, 10)])}
             className="w-full accent-indigo-600"
           />
           <div className="flex justify-between text-xs text-gray-400 mt-1">
-            <span>$0</span>
-            <span>$5,000</span>
+            <span>₹0</span>
+            <span>₹1,00,000+</span>
           </div>
         </div>
       </SidebarSection>

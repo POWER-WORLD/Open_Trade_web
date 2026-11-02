@@ -11,14 +11,19 @@
  *   4. { success: true, data: [...] }               — data-as-array envelope
  */
 
-const MARKETPLACE_API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || ""
-).replace(/\/+$/, "");
+export function getMarketplaceApiBaseUrl(): string {
+  const nextPublicUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+  if (nextPublicUrl) {
+    return nextPublicUrl.replace(/\/+$/, "");
+  }
 
-if (!MARKETPLACE_API_BASE_URL && typeof window === "undefined") {
-  console.error(
-    "[MarketplaceAPI] NEXT_PUBLIC_API_BASE_URL is not configured. All marketplace fetches will fail.",
-  );
+  const buyerApiUrl = process.env.BUYER_API_URL?.trim() || process.env.BUYER_BACKEND_URL?.trim();
+  if (buyerApiUrl) {
+    const clean = buyerApiUrl.replace(/\/+$/, "");
+    return clean.endsWith("/api") ? clean : `${clean}/api`;
+  }
+
+  return "http://localhost:5002/api";
 }
 
 // ---------------------------------------------------------------------------
@@ -181,7 +186,9 @@ export async function fetchMarketplaceCollection<TItem>(
   resourceKey: string = "items",
   options: FetchCollectionOptions = {},
 ): Promise<TItem[]> {
-  const url = `${MARKETPLACE_API_BASE_URL}${path}`;
+  const baseUrl = getMarketplaceApiBaseUrl();
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const url = `${baseUrl}${normalizedPath}`;
 
   try {
     const fetchOptions: RequestInit & { next?: { tags?: string[]; revalidate?: number } } = {};
@@ -235,7 +242,9 @@ export async function fetchMarketplaceSingle<TItem>(
   key: string,
   options: FetchSingleOptions = { revalidate: 60 },
 ): Promise<TItem | undefined> {
-  const url = `${MARKETPLACE_API_BASE_URL}${path}`;
+  const baseUrl = getMarketplaceApiBaseUrl();
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const url = `${baseUrl}${normalizedPath}`;
 
   try {
     const fetchOptions: RequestInit & { next?: { tags?: string[]; revalidate?: number } } = {};

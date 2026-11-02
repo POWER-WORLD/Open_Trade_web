@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
-import { getProviderBySlug } from "@/lib/providerData";
+import { getAllProviders, getProviderBySlug } from "@/lib/providerData";
 import { getAllServices } from "@/lib/serviceData";
 
 type ProviderRoutePageProps = {
@@ -10,11 +10,23 @@ type ProviderRoutePageProps = {
 
 export default async function ProviderRoutePage({ params }: ProviderRoutePageProps) {
   const { slug } = await params;
-  const [provider, services] = await Promise.all([getProviderBySlug(slug), getAllServices()]);
+  const [provider, providers, services] = await Promise.all([
+    getProviderBySlug(slug),
+    getAllProviders(),
+    getAllServices(),
+  ]);
 
   if (!provider) {
     notFound();
   }
 
-  return <MainSiteShell selectedProvider={provider} servicesData={services}>{null}</MainSiteShell>;
+  return (
+    <MainSiteShell
+      selectedProvider={provider}
+      providersData={providers}
+      servicesData={services}
+    >
+      {null}
+    </MainSiteShell>
+  );
 }
