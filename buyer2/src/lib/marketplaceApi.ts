@@ -200,6 +200,9 @@ export async function fetchMarketplaceCollection<TItem>(
     if (isErrorResponse(response, payload)) {
       const msg = getErrorMessage(payload, `Marketplace request failed (${response.status})`);
       console.error(`[MarketplaceAPI] Collection fetch failed: ${msg}`, { url, status: response.status });
+      if (response.status >= 500) {
+        throw new Error(msg);
+      }
       return [];
     }
 
@@ -211,6 +214,10 @@ export async function fetchMarketplaceCollection<TItem>(
       resourceKey,
       error: error instanceof Error ? error.message : error,
     });
+    // In browser or SSR runtime, propagate error so UI shows error boundary rather than fake empty state
+    if (typeof window !== "undefined" || (error instanceof Error && error.message.includes("500"))) {
+      throw error;
+    }
     return [];
   }
 }

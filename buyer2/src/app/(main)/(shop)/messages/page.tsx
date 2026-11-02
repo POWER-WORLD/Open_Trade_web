@@ -571,7 +571,7 @@ function MessagesPageContent() {
         );
 
         if (payload?.conversation) {
-          mergeConversation(payload.conversation);
+          mergeConversation(payload.conversation as LooseObject);
         }
 
         setHasMore(Boolean(payload?.hasMore));
@@ -971,6 +971,7 @@ function MessagesPageContent() {
     token,
     loading,
     resetRemoteTyping,
+    directReceiverId,
   ]);
 
   useEffect(() => {

@@ -14,10 +14,12 @@ import { checkReviewEligibility, createReview, type EntityType } from "@/feature
 import { getAllShops } from "@/lib/shopData";
 import { getProductById } from "@/lib/productData";
 import { buyerApi } from "@/services/api";
+import { getToken } from "@/services/auth";
+import { connectSocket, onSocketEvent } from "@/services/socketClient";
 import { OrderInvoiceModal } from "@/components/orders/OrderInvoiceModal";
 import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
-import type { BuyerOrder, BuyerOrderItem, BuyerBooking } from "@/types/account";
+import type { BuyerOrder, BuyerOrderItem, BuyerBooking, BuyerOrderEvent, BuyerOrderTracking } from "@/types/account";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type ReviewTarget = {
@@ -93,7 +95,7 @@ function formatDateTime(dateStr: string) {
 }
 
 // ─── Order Status Timeline ────────────────────────────────────────────────────
-function OrderTimeline({ status, events }: { status: string; events?: any[] }) {
+function OrderTimeline({ status, events }: { status: string; events?: BuyerOrderEvent[] }) {
   const order_status = String(status || "").toLowerCase();
 
   if (order_status === "cancelled") {
@@ -193,7 +195,7 @@ function TrackOrderModal({
   onClose: () => void;
   onOpenInvoice?: (order: BuyerOrder) => void;
 }) {
-  const [tracking, setTracking] = useState<any>(null);
+  const [tracking, setTracking] = useState<BuyerOrderTracking | null>(null);
   const [copied, setCopied] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -201,8 +203,8 @@ function TrackOrderModal({
     setIsRefreshing(true);
     try {
       const res = await buyerApi.getOrderTracking(order.order_id);
-      if ((res as any)?.data) {
-        setTracking((res as any).data);
+      if (res?.data) {
+        setTracking(res.data);
       }
     } catch {
       // Fall back to local order event timeline
@@ -245,6 +247,7 @@ function TrackOrderModal({
   const events = tracking?.events || order.order_events || [
     {
       event_id: "evt_init",
+      order_id: order.order_id,
       status: currentStatus,
       new_status: currentStatus,
       actor_type: "customer",
@@ -348,7 +351,7 @@ function TrackOrderModal({
               </h5>
               <div className="relative">
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                  {milestones.slice(0, 6).map((ms: any, idx: number) => {
+                  {milestones.slice(0, 6).map((ms: { key?: string; label: string; is_completed?: boolean; is_current?: boolean }, idx: number) => {
                     const isDone = ms.is_completed;
                     const isCur = ms.is_current;
                     return (
@@ -386,8 +389,9 @@ function TrackOrderModal({
               Status &amp; Activity Log
             </h5>
             <div className="space-y-3 relative pl-6 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
-              {events.map((evt: any, idx: number) => {
-                const evtCfg = STATUS_CONFIG[evt.status || evt.new_status] ?? STATUS_CONFIG.pending;
+              {events.map((evt: BuyerOrderEvent, idx: number) => {
+                const statusKey = (evt.status || evt.new_status || "pending") as keyof typeof STATUS_CONFIG;
+                const evtCfg = STATUS_CONFIG[statusKey] ?? STATUS_CONFIG.pending;
                 const isLatest = idx === events.length - 1;
                 const actorLabel =
                   evt.actor_type === "seller"
@@ -416,7 +420,7 @@ function TrackOrderModal({
                           </span>
                         </div>
                         <span className="text-[11px] font-mono text-slate-400">
-                          {formatDateTime(evt.created_at || evt.timestamp)}
+                          {formatDateTime(evt.created_at || evt.timestamp || "")}
                         </span>
                       </div>
                       <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
@@ -1090,6 +1094,42 @@ function OrdersPageContent() {
     void loadData();
   }, [loadData]);
 
+  // Real-time order status updates via WebSocket
+  useEffect(() => {
+    const token = getToken();
+    if (!token) return;
+
+    const socket = connectSocket(token);
+    if (!socket) return;
+
+    const unsubscribe = onSocketEvent<{ order_id: string; status: string; shipping_status?: string }>(
+      "order:status_updated",
+      (data) => {
+        // Refresh orders list silently in background
+        void loadData(false);
+
+        // Update tracking modal immediately if currently opened for this order
+        setTrackingOrder((current) => {
+          if (
+            current &&
+            String(current.order_id || "").toLowerCase() === String(data.order_id || "").toLowerCase()
+          ) {
+            return {
+              ...current,
+              order_status: data.status,
+              order_shipping_status: data.shipping_status || current.order_shipping_status,
+            };
+          }
+          return current;
+        });
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, [loadData]);
+
   // Synchronize trackingOrder with URL query parameter so refreshing keeps track modal open
   const handleTrackOrder = useCallback((order: BuyerOrder) => {
     setTrackingOrder(order);
@@ -1132,9 +1172,9 @@ function OrdersPageContent() {
         // Fallback: If not in preloaded list, fetch the specific order directly
         void buyerApi
           .getOrderById(target_order_id)
-          .then((res: any) => {
-            const fetched = res?.data?.order || res?.data;
-            if (fetched && (fetched.order_id || fetched.id)) {
+          .then((res) => {
+            const fetched = res?.data?.order;
+            if (fetched && fetched.order_id) {
               setTrackingOrder(fetched);
               hasAutoOpenedRef.current = true;
             }
@@ -1231,7 +1271,12 @@ function OrdersPageContent() {
     setReviewState({ open: true, loading: true, target, eligibility: null });
 
     try {
-      const result = await checkReviewEligibility(target.entityType, target.entityId);
+      const result = (await checkReviewEligibility(target.entityType, target.entityId)) as {
+        data?: { can_review?: boolean; existing_review_id?: string | null; eligibility_reason?: string };
+        can_review?: boolean;
+        existing_review_id?: string | null;
+        eligibility_reason?: string;
+      };
       const data = result?.data || result;
       const eligibility: ReviewEligibility = {
         canReview: data?.can_review ?? true,

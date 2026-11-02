@@ -167,6 +167,53 @@ export type BuyerOrder = {
   order_updated_at: string;
   order_items: BuyerOrderItem[];
   order_events?: BuyerOrderEvent[];
+  invoice_id?: string;
+  invoiceId?: string;
+  shipping_fee?: number;
+  shippingFee?: number;
+  tax_amount?: number;
+  taxAmount?: number;
+  shop_name?: string;
+  seller_name?: string;
+  sellerName?: string;
+  buyer_name?: string;
+  buyerName?: string;
+  buyer_phone?: string;
+  buyerPhone?: string;
+};
+
+export type TrackingTimelineStep = {
+  key: string;
+  label: string;
+  description: string;
+  completed: boolean;
+  current: boolean;
+  timestamp?: string | null;
+  message?: string | null;
+};
+
+export type BuyerOrderTracking = {
+  order_id: string;
+  order_number: string;
+  order_status: string;
+  order_shipping_status: string;
+  delivery_id?: string | null;
+  timeline?: TrackingTimelineStep[];
+  milestones?: Array<{
+    key: string;
+    label: string;
+    is_completed?: boolean;
+    is_current?: boolean;
+    completed?: boolean;
+    current?: boolean;
+  }>;
+  events: BuyerOrderEvent[];
+  shipment?: {
+    carrier_name?: string;
+    tracking_number?: string;
+    estimated_delivery?: string;
+    status?: string;
+  } | null;
 };
 
 export type BuyerBooking = {

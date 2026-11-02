@@ -1,6 +1,6 @@
-import { io } from 'socket.io-client';
+import { io, type Socket } from 'socket.io-client';
 
-function resolveSocketOrigin() {
+function resolveSocketOrigin(): string {
   const origin =
     process.env.NEXT_PUBLIC_API_ORIGIN ||
     process.env.NEXT_PUBLIC_SOCKET_URL ||
@@ -14,10 +14,10 @@ function resolveSocketOrigin() {
 
 const SOCKET_PATH = process.env.NEXT_PUBLIC_SOCKET_PATH || '/socket.io';
 
-let socket = null;
-let activeToken = null;
+let socket: Socket | null = null;
+let activeToken: string | null = null;
 
-function createSocket(token) {
+function createSocket(token: string): Socket {
   return io(resolveSocketOrigin(), {
     path: SOCKET_PATH,
     transports: ['websocket', 'polling'],
@@ -28,15 +28,15 @@ function createSocket(token) {
   });
 }
 
-export function getSocket() {
+export function getSocket(): Socket | null {
   return socket;
 }
 
-export function isSocketConnected() {
+export function isSocketConnected(): boolean {
   return Boolean(socket?.connected);
 }
 
-export function connectSocket(token) {
+export function connectSocket(token: string): Socket | null {
   if (typeof window === 'undefined') {
     return null;
   }
@@ -73,7 +73,7 @@ export function connectSocket(token) {
   return socket;
 }
 
-export function disconnectSocket() {
+export function disconnectSocket(): void {
   if (!socket) {
     return;
   }
@@ -84,19 +84,23 @@ export function disconnectSocket() {
   activeToken = null;
 }
 
-export function onSocketEvent(eventName, handler) {
+export function onSocketEvent<T = unknown>(eventName: string, handler: (data: T) => void): () => void {
   if (!socket) {
     return () => {};
   }
 
-  socket.on(eventName, handler);
+  socket.on(eventName, handler as (...args: unknown[]) => void);
 
   return () => {
-    socket?.off(eventName, handler);
+    socket?.off(eventName, handler as (...args: unknown[]) => void);
   };
 }
 
-export function emitWithAck(eventName, payload, timeoutMs = 7000) {
+export function emitWithAck<T = unknown>(
+  eventName: string,
+  payload: unknown,
+  timeoutMs = 7000,
+): Promise<{ ok: boolean; data?: T; error?: { message: string } }> {
   if (!socket || !socket.connected) {
     return Promise.resolve({
       ok: false,
@@ -116,7 +120,7 @@ export function emitWithAck(eventName, payload, timeoutMs = 7000) {
       });
     }, timeoutMs);
 
-    socket.emit(eventName, payload, (response) => {
+    socket?.emit(eventName, payload, (response: { ok: boolean; data?: T; error?: { message: string } }) => {
       window.clearTimeout(timeout);
       resolve(response);
     });

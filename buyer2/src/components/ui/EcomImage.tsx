@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import type { ImageProps } from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type EcomImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
   fallbackSrc?: string;
@@ -27,16 +27,17 @@ export function EcomImage({
   unoptimized,
   ...rest
 }: EcomImageProps) {
-  const [currentSrc, setCurrentSrc] = useState(src || fallbackSrc);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [prevSrc, setPrevSrc] = useState(src);
   const [hasError, setHasError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
 
-  useEffect(() => {
-    setCurrentSrc(src || fallbackSrc);
-    setIsLoaded(false);
+  if (prevSrc !== src) {
+    setPrevSrc(src);
     setHasError(false);
-  }, [src, fallbackSrc]);
+    setIsLoaded(false);
+  }
 
+  const currentSrc = hasError || !src ? fallbackSrc : src;
   const isRemote = typeof currentSrc === "string" && (currentSrc.startsWith("http://") || currentSrc.startsWith("https://"));
   const shouldUnoptimize = unoptimized ?? isRemote;
 
@@ -53,9 +54,8 @@ export function EcomImage({
         unoptimized={shouldUnoptimize}
         onLoad={() => setIsLoaded(true)}
         onError={() => {
-          if (!hasError && currentSrc !== fallbackSrc) {
+          if (!hasError) {
             setHasError(true);
-            setCurrentSrc(fallbackSrc);
           }
           setIsLoaded(true);
         }}

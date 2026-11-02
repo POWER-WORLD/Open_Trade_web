@@ -76,7 +76,7 @@ export function FeaturedSection({ title, subtitle, children, isShopSection = fal
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [isShopSection]);
 
   const cardsPerPage = Math.max(2, visibleColumns * 2);
   const pages = useMemo(() => chunkCards(cardNodes, cardsPerPage), [cardNodes, cardsPerPage]);

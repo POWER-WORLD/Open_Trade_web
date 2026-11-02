@@ -16,11 +16,13 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
   const rawId = String(order.order_id || "");
   const currency = order.order_items[0]?.order_item_currency || "INR";
 
+  const orderYear = order.order_created_at ? new Date(order.order_created_at).getFullYear() : 2026;
+
   // Real or deterministic invoice reference derived from order
   const invoiceNumber =
-    (order as any).invoice_id ||
-    (order as any).invoiceId ||
-    `INV-${new Date(order.order_created_at || Date.now()).getFullYear()}-${rawId.slice(0, 8).toUpperCase()}`;
+    order.invoice_id ||
+    order.invoiceId ||
+    `INV-${orderYear}-${rawId.slice(0, 8).toUpperCase()}`;
 
   // Public order number (canonical or fallback formatted)
   const publicOrderNumber =
@@ -28,7 +30,7 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
     (rawId
       ? rawId.startsWith("OT-")
         ? rawId
-        : `OT-${new Date(order.order_created_at || Date.now()).getFullYear()}-${rawId.slice(0, 8).toUpperCase()}`
+        : `OT-${orderYear}-${rawId.slice(0, 8).toUpperCase()}`
       : "—");
 
   const formatCurrency = (val: number | string | undefined | null) => {
@@ -76,7 +78,7 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
   );
   const totalAmount = Number(order.order_total_amount) || subtotal;
 
-  const explicitShipping = Number((order as any).shipping_fee ?? (order as any).shippingFee);
+  const explicitShipping = Number(order.shipping_fee ?? order.shippingFee);
   const shippingFee =
     !isNaN(explicitShipping) && explicitShipping >= 0
       ? explicitShipping
@@ -84,15 +86,15 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
       ? totalAmount - subtotal
       : 0;
 
-  const explicitTax = Number((order as any).tax_amount ?? (order as any).taxAmount);
+  const explicitTax = Number(order.tax_amount ?? order.taxAmount);
   const taxAmount = !isNaN(explicitTax) && explicitTax > 0 ? explicitTax : null;
 
   // Merchant Information from Real Shop Entity
   const merchantName =
     shop?.shop_name ||
-    (order as any).shop_name ||
-    (order as any).seller_name ||
-    (order as any).sellerName ||
+    order.shop_name ||
+    order.seller_name ||
+    order.sellerName ||
     (order.seller_id ? `Merchant #${order.seller_id.slice(0, 8).toUpperCase()}` : "Marketplace Merchant");
 
   const merchantAddressLines = [
@@ -104,29 +106,20 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
     shop?.shop_country || shop?.contact?.country,
   ].filter(Boolean);
 
-  const anyShop = shop as any;
   const merchantContact =
-    anyShop?.shop_email ||
-    anyShop?.business_email ||
     shop?.contact?.email ||
-    anyShop?.shop_phone_number ||
-    anyShop?.business_phone ||
     shop?.contact?.phone;
 
   const merchantTaxId =
     shop?.business?.taxId ||
-    shop?.business?.registration ||
-    (shop as any)?.gstTaxId ||
-    (shop as any)?.taxId ||
-    (shop as any)?.gstin ||
-    (shop as any)?.tax_id;
+    shop?.business?.registration;
 
   // Customer / Shipping Information from Order
   const shippingAddr = order.order_shipping_address;
   const customerName =
     shippingAddr?.address_recipient_name ||
-    (order as any).buyer_name ||
-    (order as any).buyerName ||
+    order.buyer_name ||
+    order.buyerName ||
     "Valued Customer";
 
   const customerStreet = [
@@ -147,8 +140,8 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
   const customerCountry = shippingAddr?.address_country || "";
   const customerPhone =
     shippingAddr?.address_phone_number ||
-    (order as any).buyer_phone ||
-    (order as any).buyerPhone ||
+    order.buyer_phone ||
+    order.buyerPhone ||
     "";
 
   // Payment Status
@@ -398,8 +391,8 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-800">
                     {order.order_items.map((item, idx) => {
-                      const title = item.order_item_name || (item as any).title || `Item #${idx + 1}`;
-                      const sku = (item as any).sku || (item as any).sku_code;
+                      const title = item.order_item_name || `Item #${idx + 1}`;
+                      const sku = (item as { sku?: string; sku_code?: string }).sku || (item as { sku?: string; sku_code?: string }).sku_code;
                       const refId = item.product_id;
                       const price = Number(item.order_item_price) || 0;
                       const qty = Number(item.order_item_quantity) || 1;

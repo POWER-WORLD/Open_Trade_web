@@ -12,6 +12,7 @@ import { EMPTY_ADDRESS_FORM, validateAddressFormInput } from "@/components/accou
 import { getProductById } from "@/lib/productData";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
+import type { CreateOrderInput } from "@/services/api";
 import type { BuyerAddress, BuyerCartItem } from "@/types/account";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -155,7 +156,7 @@ function CheckoutPageContent() {
         address_is_default: Boolean(newAddressForm.address_is_default),
       });
 
-      const added = response?.data?.item;
+      const added = response?.data?.address ?? response?.data?.item;
       if (added) {
         setAddresses((prev) => [added, ...prev]);
         setSelectedAddressId(added.address_id);
@@ -326,7 +327,7 @@ function CheckoutPageContent() {
 
       const idempotencyKey = `idemp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-      const orderPayload: Record<string, unknown> = {
+      const orderPayload: CreateOrderInput = {
         idempotency_key: idempotencyKey,
         address_id: selectedAddressId,
         seller_id: resolved_seller_id,
@@ -355,7 +356,7 @@ function CheckoutPageContent() {
       }
 
       const orderRes = await buyerApi.createOrder(orderPayload);
-      const created_order_id = (orderRes as any)?.data?.order?.order_id || (orderRes as any)?.data?.order?.order_number;
+      const created_order_id = orderRes?.data?.order?.order_id || orderRes?.data?.order?.order_number;
       router.push(`/orders?placed=1${created_order_id ? `&order_id=${encodeURIComponent(created_order_id)}` : ""}`);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Order placement failed. Please try again.";

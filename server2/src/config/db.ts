@@ -55,8 +55,8 @@ function createPostgresPool(connectionString: string): Pool {
     });
   }
 
-  // Known stable public AWS proxy IP fallback for Neon c-6 cluster
-  let cachedIp = '35.173.20.131';
+  // Dynamically resolve IPv4 to prevent IPv6 routing blackholing
+  let cachedIp = '';
 
   // Perform background DNS resolution to refresh IPv4 dynamically
   if (hostname) {

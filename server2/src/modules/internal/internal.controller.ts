@@ -9,7 +9,7 @@ import {
   CustomerInquiryModel,
   NotificationModel,
 } from '../messages/messages.model';
-import { emitMessagesNew, emitMessagesRead } from '../messages/messages.socket';
+import { emitMessagesNew, emitMessagesRead, emitOrderStatusUpdated } from '../messages/messages.socket';
 import { buildParticipantsKey, getSellerIdentityAliases } from '../messages/messages.service';
 import { validateStatusTransition, normalizeOrderStatus, getDefaultEventMessage, CanonicalOrderStatus } from '../orders/orderStateMachine';
 import { generateEventId, getPublicOrderNumber } from '../orders/orderUtils';
@@ -540,8 +540,24 @@ export async function patchInternalOrderStatusController(
       } as any,
     });
 
+    const mappedOrder = mapOrderToDualDto(finalOrder || updated);
+
+    // Dispatch real-time update to buyer socket room
+    try {
+      emitOrderStatusUpdated({
+        buyer_id: order.buyer_id,
+        order_id: order.order_id,
+        order_number: mappedOrder.order_number,
+        status: mappedOrder.order_status,
+        shipping_status: mappedOrder.order_shipping_status,
+        payment_status: mappedOrder.order_payment_status,
+      });
+    } catch {
+      // Non-blocking real-time event
+    }
+
     sendSuccess(res, 200, 'Order status updated.', {
-      order: mapOrderToDualDto(finalOrder || updated),
+      order: mappedOrder,
     });
   } catch (error) {
     next(error);

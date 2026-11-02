@@ -4,6 +4,7 @@ import { prisma, pgPool, connectMongoWithRetry } from '../../config/db';
 import { logger } from '../../config/logger';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
+import { AppError } from '../../utils/appError';
 
 
 // --- Re-export Types for Backward Compatibility ---
@@ -1356,15 +1357,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       logger.warn('[Marketplace] MongoDB unavailable. Serving stale catalog cache.');
       return catalogCache;
     }
-    logger.error('[Marketplace] MongoDB unavailable and no stale cache available. Returning empty catalog.');
-    // Return empty but with a very short TTL (10s) so we retry soon
-    return {
-      shops: [],
-      products: [],
-      services: [],
-      providers: [],
-      timestamp: now - CACHE_TTL_MS + 10_000,
-    };
+    logger.error('[Marketplace] MongoDB unavailable and no stale cache available.');
+    throw new AppError(503, 'Marketplace catalog database is temporarily unavailable. Please retry shortly.');
   }
 
   try {
@@ -1609,63 +1603,54 @@ export const marketplaceService = {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    let catalog = await getOrFetchCatalog();
-    let found = catalog.shops.find(
-      (s) =>
-        (s.id && s.id.toLowerCase() === target) ||
-        (s.shop_id && s.shop_id.toLowerCase() === target) ||
-        (s.slug && s.slug.toLowerCase() === target)
-    );
-
-    if (!found) {
-      try {
-        const db = mongoose.connection.db;
-        if (db) {
-          const shop = await db.collection('shops').findOne({
-            $or: [{ shop_id: target }, { shop_slug: target }, { slug: target }]
-          });
-          if (shop) {
-            const shopId = asString(shop.shop_id || shop._id);
-            const [sellerMap, productsCount] = await Promise.all([
-              fetchSellerUsersMap(),
-              db.collection('products').countDocuments({
-                $and: [
-                  { shop_id: shopId },
-                  {
-                    $or: [
-                      { status: { $in: ['active', 'published', 'approved'] } },
-                      { product_status: { $in: ['active', 'published', 'approved'] } },
-                    ],
-                  },
-                ],
-              }),
-            ]);
-            const sellerKey = String(shop.seller_id ?? '').toLowerCase();
-            const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
-            const revSummary = await getReviewsSummary('shop', shopId);
-            const { dto, isValid } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
-            if (isValid) {
-              found = dto as any;
-            }
-          }
-        }
-      } catch (err) {
-        logger.warn(`Direct shop lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
-      }
-    }
-
-    if (!found) {
-      catalogCache = null;
-      catalog = await getOrFetchCatalog();
-      found = catalog.shops.find(
+    // 1. Check in-memory catalog cache if already loaded
+    if (catalogCache) {
+      const found = catalogCache.shops.find(
         (s) =>
           (s.id && s.id.toLowerCase() === target) ||
           (s.shop_id && s.shop_id.toLowerCase() === target) ||
           (s.slug && s.slug.toLowerCase() === target)
       );
+      if (found) return found;
     }
 
-    return found || null;
+    // 2. Direct on-demand indexed lookup from Shared MongoDB
+    try {
+      const db = await waitForMongo();
+      if (db) {
+        const shop = await db.collection('shops').findOne({
+          $or: [{ shop_id: target }, { shop_slug: target }, { slug: target }]
+        });
+        if (shop) {
+          const shopId = asString(shop.shop_id || shop._id);
+          const [sellerMap, productsCount] = await Promise.all([
+            fetchSellerUsersMap(),
+            db.collection('products').countDocuments({
+              $and: [
+                { shop_id: shopId },
+                {
+                  $or: [
+                    { status: { $in: ['active', 'published', 'approved'] } },
+                    { product_status: { $in: ['active', 'published', 'approved'] } },
+                  ],
+                },
+              ],
+            }),
+          ]);
+          const sellerKey = String(shop.seller_id ?? '').toLowerCase();
+          const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
+          const revSummary = await getReviewsSummary('shop', shopId);
+          const { dto, isValid } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
+          if (isValid) {
+            return dto as any;
+          }
+        }
+      }
+    } catch (err) {
+      logger.warn(`Direct shop lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
+    }
+
+    return null;
   },
 
   async getProducts(): Promise<ProductData[]> {
@@ -1677,51 +1662,46 @@ export const marketplaceService = {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    let catalog = await getOrFetchCatalog();
-    let found = catalog.products.find(
-      (p) => (p.id && p.id.toLowerCase() === target) || (p.product_id && p.product_id.toLowerCase() === target) || (p.slug && p.slug.toLowerCase() === target)
-    );
+    // 1. Check in-memory catalog cache if already loaded
+    if (catalogCache) {
+      const found = catalogCache.products.find(
+        (p) =>
+          (p.id && p.id.toLowerCase() === target) ||
+          (p.product_id && p.product_id.toLowerCase() === target) ||
+          (p.slug && p.slug.toLowerCase() === target)
+      );
+      if (found) return found;
+    }
 
-    if (!found) {
-      // Live on-demand lookup from Shared MongoDB (Single Source of Truth)
-      try {
-        const db = mongoose.connection.db;
-        if (db) {
-          const product = await db.collection('products').findOne({
-            $or: [{ product_id: target }, { product_slug: target }, { slug: target }]
-          });
-          if (product) {
-            const prodId = asString(product.product_id || product._id);
-            const shopId = asString(product.shop_id);
-            const [inventory, shop, sellerMap] = await Promise.all([
-              db.collection('price_inventory_management').findOne({ product_id: prodId }),
-              db.collection('shops').findOne({ shop_id: shopId }),
-              fetchSellerUsersMap(),
-            ]);
-            const prodSellerKey = String(product.seller_id ?? shop?.seller_id ?? '').toLowerCase();
-            const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
-            const revSummary = await getReviewsSummary('product', prodId);
-            const { dto, isValid } = buildMarketplaceProduct(product, inventory, shop, revSummary, prodSellerUser);
-            if (isValid) {
-              found = dto as any;
-            }
+    // 2. Direct on-demand indexed lookup from Shared MongoDB
+    try {
+      const db = await waitForMongo();
+      if (db) {
+        const product = await db.collection('products').findOne({
+          $or: [{ product_id: target }, { product_slug: target }, { slug: target }]
+        });
+        if (product) {
+          const prodId = asString(product.product_id || product._id);
+          const shopId = asString(product.shop_id);
+          const [inventory, shop, sellerMap] = await Promise.all([
+            db.collection('price_inventory_management').findOne({ product_id: prodId }),
+            db.collection('shops').findOne({ shop_id: shopId }),
+            fetchSellerUsersMap(),
+          ]);
+          const prodSellerKey = String(product.seller_id ?? shop?.seller_id ?? '').toLowerCase();
+          const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
+          const revSummary = await getReviewsSummary('product', prodId);
+          const { dto, isValid } = buildMarketplaceProduct(product, inventory, shop, revSummary, prodSellerUser);
+          if (isValid) {
+            return dto as any;
           }
         }
-      } catch (err) {
-        logger.warn(`Direct product lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
       }
+    } catch (err) {
+      logger.warn(`Direct product lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
     }
 
-    if (!found) {
-      // Full fallback refresh in case cache is completely stale
-      catalogCache = null;
-      catalog = await getOrFetchCatalog();
-      found = catalog.products.find(
-        (p) => (p.id && p.id.toLowerCase() === target) || (p.product_id && p.product_id.toLowerCase() === target) || (p.slug && p.slug.toLowerCase() === target)
-      );
-    }
-
-    return found || null;
+    return null;
   },
 
   async getServices(): Promise<ServiceData[]> {
@@ -1733,49 +1713,46 @@ export const marketplaceService = {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    let catalog = await getOrFetchCatalog();
-    let found = catalog.services.find(
-      (s) => (s.id && s.id.toLowerCase() === target) || (s.service_id && s.service_id.toLowerCase() === target) || (s.slug && s.slug.toLowerCase() === target)
-    );
+    // 1. Check in-memory catalog cache if already loaded
+    if (catalogCache) {
+      const found = catalogCache.services.find(
+        (s) =>
+          (s.id && s.id.toLowerCase() === target) ||
+          (s.service_id && s.service_id.toLowerCase() === target) ||
+          (s.slug && s.slug.toLowerCase() === target)
+      );
+      if (found) return found;
+    }
 
-    if (!found) {
-      try {
-        const db = mongoose.connection.db;
-        if (db) {
-          const service = await db.collection('services').findOne({
-            $or: [{ service_id: target }, { service_slug: target }, { slug: target }]
-          });
-          if (service) {
-            const servId = asString(service.service_id || service._id);
-            const shopId = asString(service.provider_id || service.shop_id);
-            const [policy, shop, sellerMap] = await Promise.all([
-              db.collection('price_policies_management').findOne({ service_id: servId }),
-              db.collection('shops').findOne({ $or: [{ provider_id: shopId }, { shop_id: shopId }] }),
-              fetchSellerUsersMap(),
-            ]);
-            const servSellerKey = String(service.seller_id ?? shop?.seller_id ?? '').toLowerCase();
-            const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
-            const revSummary = await getReviewsSummary('service', servId);
-            const { dto, isValid } = buildMarketplaceService(service, policy, shop, revSummary, servSellerUser);
-            if (isValid) {
-              found = dto as any;
-            }
+    // 2. Direct on-demand indexed lookup from Shared MongoDB
+    try {
+      const db = await waitForMongo();
+      if (db) {
+        const service = await db.collection('services').findOne({
+          $or: [{ service_id: target }, { service_slug: target }, { slug: target }]
+        });
+        if (service) {
+          const servId = asString(service.service_id || service._id);
+          const shopId = asString(service.provider_id || service.shop_id);
+          const [policy, shop, sellerMap] = await Promise.all([
+            db.collection('price_policies_management').findOne({ service_id: servId }),
+            db.collection('shops').findOne({ $or: [{ provider_id: shopId }, { shop_id: shopId }] }),
+            fetchSellerUsersMap(),
+          ]);
+          const servSellerKey = String(service.seller_id ?? shop?.seller_id ?? '').toLowerCase();
+          const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
+          const revSummary = await getReviewsSummary('service', servId);
+          const { dto, isValid } = buildMarketplaceService(service, policy, shop, revSummary, servSellerUser);
+          if (isValid) {
+            return dto as any;
           }
         }
-      } catch (err) {
-        logger.warn(`Direct service lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
       }
+    } catch (err) {
+      logger.warn(`Direct service lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
     }
 
-    if (!found) {
-      catalogCache = null;
-      catalog = await getOrFetchCatalog();
-      found = catalog.services.find(
-        (s) => (s.id && s.id.toLowerCase() === target) || (s.service_id && s.service_id.toLowerCase() === target) || (s.slug && s.slug.toLowerCase() === target)
-      );
-    }
-
-    return found || null;
+    return null;
   },
 
   async getProviders(): Promise<ServiceProviderData[]> {
@@ -1787,63 +1764,54 @@ export const marketplaceService = {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    let catalog = await getOrFetchCatalog();
-    let found = catalog.providers.find(
-      (p) =>
-        (p.id && p.id.toLowerCase() === target) ||
-        (p.provider_id && p.provider_id.toLowerCase() === target) ||
-        (p.slug && p.slug.toLowerCase() === target)
-    );
-
-    if (!found) {
-      try {
-        const db = mongoose.connection.db;
-        if (db) {
-          const shop = await db.collection('shops').findOne({
-            $or: [{ provider_id: target }, { provider_slug: target }, { slug: target }]
-          });
-          if (shop) {
-            const providerId = asString(shop.provider_id || shop.shop_id || shop._id);
-            const [sellerMap, servicesCount] = await Promise.all([
-              fetchSellerUsersMap(),
-              db.collection('services').countDocuments({
-                $and: [
-                  { $or: [{ provider_id: providerId }, { shop_id: providerId }] },
-                  {
-                    $or: [
-                      { status: { $in: ['active', 'published', 'approved'] } },
-                      { service_status: { $in: ['active', 'published', 'approved'] } },
-                    ],
-                  },
-                ],
-              }),
-            ]);
-            const sellerKey = String(shop.seller_id ?? '').toLowerCase();
-            const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
-            const revSummary = await getReviewsSummary('provider', providerId);
-            const { dto, isValid } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
-            if (isValid) {
-              found = dto as any;
-            }
-          }
-        }
-      } catch (err) {
-        logger.warn(`Direct provider lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
-      }
-    }
-
-    if (!found) {
-      catalogCache = null;
-      catalog = await getOrFetchCatalog();
-      found = catalog.providers.find(
+    // 1. Check in-memory catalog cache if already loaded
+    if (catalogCache) {
+      const found = catalogCache.providers.find(
         (p) =>
           (p.id && p.id.toLowerCase() === target) ||
           (p.provider_id && p.provider_id.toLowerCase() === target) ||
           (p.slug && p.slug.toLowerCase() === target)
       );
+      if (found) return found;
     }
 
-    return found || null;
+    // 2. Direct on-demand indexed lookup from Shared MongoDB
+    try {
+      const db = await waitForMongo();
+      if (db) {
+        const shop = await db.collection('shops').findOne({
+          $or: [{ provider_id: target }, { provider_slug: target }, { slug: target }]
+        });
+        if (shop) {
+          const providerId = asString(shop.provider_id || shop.shop_id || shop._id);
+          const [sellerMap, servicesCount] = await Promise.all([
+            fetchSellerUsersMap(),
+            db.collection('services').countDocuments({
+              $and: [
+                { $or: [{ provider_id: providerId }, { shop_id: providerId }] },
+                {
+                  $or: [
+                    { status: { $in: ['active', 'published', 'approved'] } },
+                    { service_status: { $in: ['active', 'published', 'approved'] } },
+                  ],
+                },
+              ],
+            }),
+          ]);
+          const sellerKey = String(shop.seller_id ?? '').toLowerCase();
+          const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
+          const revSummary = await getReviewsSummary('provider', providerId);
+          const { dto, isValid } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
+          if (isValid) {
+            return dto as any;
+          }
+        }
+      }
+    } catch (err) {
+      logger.warn(`Direct provider lookup failed for ${target}: ${err instanceof Error ? err.message : err}`);
+    }
+
+    return null;
   },
 
   // --- Real-time Sync Event Invalidation (Event-Driven CQRS Invalidation & Orphan Cascade) ---

@@ -124,13 +124,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     const checkFollowStatus = async () => {
       try {
         const response = await buyerApi.getWatchlist();
-        const items = Array.isArray(response?.items)
-          ? response.items
-          : Array.isArray(response?.data?.items)
-            ? response.data.items
-            : Array.isArray(response?.data)
-              ? response.data
-              : [];
+        const items = Array.isArray(response?.data?.items) ? response.data.items : [];
 
         const targetEntityId = String(resolvedTargetId || "").toLowerCase();
         const targetSlug = String(isShop ? (shopEntity.slug || shopEntity.shop_slug) : (providerEntity.slug || "")).toLowerCase();

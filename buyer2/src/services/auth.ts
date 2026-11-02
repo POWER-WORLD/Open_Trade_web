@@ -1,3 +1,5 @@
+import type { BuyerUser } from '@/types/account';
+
 const TOKEN_STORAGE_KEY = 'buyer_auth_token';
 const REFRESH_TOKEN_STORAGE_KEY = 'buyer_auth_refresh_token';
 const USER_STORAGE_KEY = 'buyer_auth_user';
@@ -6,7 +8,7 @@ const AUTH_NOTICE_KEY = 'buyer_auth_notice';
 
 export const AUTH_CHANGED_EVENT_NAME = 'buyer:auth-changed';
 
-function notifyAuthChanged() {
+function notifyAuthChanged(): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -14,7 +16,7 @@ function notifyAuthChanged() {
   window.dispatchEvent(new Event(AUTH_CHANGED_EVENT_NAME));
 }
 
-export function getToken() {
+export function getToken(): string | null {
   if (typeof window === 'undefined') {
     return null;
   }
@@ -22,7 +24,7 @@ export function getToken() {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
 }
 
-export function setToken(token) {
+export function setToken(token: string): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -31,7 +33,7 @@ export function setToken(token) {
   notifyAuthChanged();
 }
 
-export function getRefreshToken() {
+export function getRefreshToken(): string | null {
   if (typeof window === 'undefined') {
     return null;
   }
@@ -39,7 +41,7 @@ export function getRefreshToken() {
   return localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
 }
 
-export function setRefreshToken(refreshToken) {
+export function setRefreshToken(refreshToken: string): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -48,7 +50,7 @@ export function setRefreshToken(refreshToken) {
   notifyAuthChanged();
 }
 
-export function getUser() {
+export function getUser(): BuyerUser | null {
   if (typeof window === 'undefined') {
     return null;
   }
@@ -60,22 +62,26 @@ export function getUser() {
   }
 
   try {
-    return JSON.parse(raw);
+    return JSON.parse(raw) as BuyerUser;
   } catch {
     return null;
   }
 }
 
-export function setUser(user) {
+export function setUser(user: BuyerUser | null): void {
   if (typeof window === 'undefined') {
     return;
   }
 
-  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  if (user) {
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  } else {
+    localStorage.removeItem(USER_STORAGE_KEY);
+  }
   notifyAuthChanged();
 }
 
-export function setAuthData(token, user, refreshToken) {
+export function setAuthData(token: string, user?: BuyerUser | null, refreshToken?: string | null): void {
   setToken(token);
 
   if (refreshToken) {
@@ -87,7 +93,7 @@ export function setAuthData(token, user, refreshToken) {
   }
 }
 
-export function setRedirectAfterLogin(path) {
+export function setRedirectAfterLogin(path: string): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -100,7 +106,7 @@ export function setRedirectAfterLogin(path) {
   localStorage.setItem(REDIRECT_AFTER_LOGIN_KEY, path);
 }
 
-export function getRedirectAfterLogin() {
+export function getRedirectAfterLogin(): string | null {
   if (typeof window === 'undefined') {
     return null;
   }
@@ -108,7 +114,7 @@ export function getRedirectAfterLogin() {
   return localStorage.getItem(REDIRECT_AFTER_LOGIN_KEY);
 }
 
-export function clearRedirectAfterLogin() {
+export function clearRedirectAfterLogin(): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -116,7 +122,7 @@ export function clearRedirectAfterLogin() {
   localStorage.removeItem(REDIRECT_AFTER_LOGIN_KEY);
 }
 
-export function redirectToLogin(redirectPath = '', notice = 'Please login to continue') {
+export function redirectToLogin(redirectPath = '', notice = 'Please login to continue'): string {
   if (typeof window === 'undefined') {
     return '/login';
   }
@@ -129,7 +135,7 @@ export function redirectToLogin(redirectPath = '', notice = 'Please login to con
   return `/login?redirectAfterLogin=${encodeURIComponent(target)}`;
 }
 
-export function setAuthNotice(message) {
+export function setAuthNotice(message: string): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -142,7 +148,7 @@ export function setAuthNotice(message) {
   localStorage.setItem(AUTH_NOTICE_KEY, message);
 }
 
-export function consumeAuthNotice() {
+export function consumeAuthNotice(): string | null {
   if (typeof window === 'undefined') {
     return null;
   }
@@ -156,7 +162,7 @@ export function consumeAuthNotice() {
   return message;
 }
 
-export function clearAuthData() {
+export function clearAuthData(): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -168,15 +174,15 @@ export function clearAuthData() {
   notifyAuthChanged();
 }
 
-export function logout() {
+export function logout(): void {
   clearAuthData();
 }
 
-export function isAuthenticated() {
+export function isAuthenticated(): boolean {
   return Boolean(getToken());
 }
 
-export function getBuyerDisplayName(user) {
+export function getBuyerDisplayName(user: Partial<BuyerUser> | null | undefined): string {
   if (!user || typeof user !== 'object') {
     return 'Buyer';
   }
@@ -214,7 +220,7 @@ export function getBuyerDisplayName(user) {
   return 'Buyer';
 }
 
-export function getBuyerGreetingName(nameOrUser) {
+export function getBuyerGreetingName(nameOrUser: string | Partial<BuyerUser> | null | undefined): string {
   const name = typeof nameOrUser === 'string' ? nameOrUser : getBuyerDisplayName(nameOrUser);
   const trimmed = (name || '').trim();
   if (!trimmed || trimmed.toLowerCase() === 'buyer') {

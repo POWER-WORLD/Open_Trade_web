@@ -358,6 +358,21 @@ export function emitMessagesRead(payload: {
   });
 }
 
+export function emitOrderStatusUpdated(payload: {
+  buyer_id: string;
+  order_id: string;
+  order_number?: string;
+  status: string;
+  shipping_status?: string;
+  payment_status?: string;
+  updated_at?: string;
+}): void {
+  emitToParticipants([payload.buyer_id], 'order:status_updated', {
+    ...payload,
+    updated_at: payload.updated_at || new Date().toISOString(),
+  });
+}
+
 export function initializeMessagesSocket(httpServer: HttpServer): Server {
   if (ioInstance) {
     return ioInstance;
