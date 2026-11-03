@@ -349,7 +349,7 @@ function ServiceDetailContent({ service, servicesData, providersData, onBackToLi
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-slate-300"
                 >
                   <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                    <Image src={relatedService.service_images?.[0] || relatedService.media?.thumbnail || "/assets/images/placeholder-product.svg"} alt={relatedService.service_name || "Service"} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
+                    <Image src={relatedService.service_images?.[0] || relatedService.media?.thumbnail || "/images/placeholder-service.svg"} alt={relatedService.service_name || "Service"} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
                   </div>
                   <div className="min-w-0">
                     <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedService.service_name}</p>

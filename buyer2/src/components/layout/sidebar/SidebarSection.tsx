@@ -20,7 +20,7 @@ export function SidebarSection({ title, icon, children, defaultOpen = true }: Si
         onClick={() => setOpen((curr) => !curr)}
         className="w-full flex items-center justify-between mb-2 group select-none"
       >
-        <span className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider group-hover:text-indigo-600 transition-colors duration-150">
+        <span className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider group-hover:text-amber-600 transition-colors duration-150">
           {icon && <i className={`${icon} text-[9px]`} />}
           {title}
         </span>

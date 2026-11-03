@@ -29,7 +29,7 @@ export function ServiceDetailsTabs({ description, includedItems, requirements, p
             key={tab}
             type="button"
             onClick={() => setActiveTab(tab)}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition ${activeTab === tab ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+            className={`rounded-full px-4 py-2 text-sm font-bold transition ${activeTab === tab ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs" : "bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-800"}`}
           >
             {tabLabel[tab]}
           </button>
@@ -64,7 +64,7 @@ export function ServiceDetailsTabs({ description, includedItems, requirements, p
         <ol className="space-y-2">
           {processSteps.map((step, index) => (
             <li key={`${step}-${index}`} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">{index + 1}</span>
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-xs font-bold text-slate-950">{index + 1}</span>
               <span>{step}</span>
             </li>
           ))}

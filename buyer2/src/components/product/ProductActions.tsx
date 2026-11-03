@@ -33,7 +33,7 @@ export function ProductActions({
           onClick={onAddToCart}
           disabled={!inStock || isCartBusy}
           aria-busy={isCartBusy}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-amber-300 hover:bg-amber-50/50 hover:text-amber-950 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isCartBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-800" />
@@ -47,7 +47,7 @@ export function ProductActions({
           onClick={onBuyNow}
           disabled={!inStock || isBuyNowBusy}
           aria-busy={isBuyNowBusy}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-3 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-95 shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isBuyNowBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />
@@ -68,7 +68,7 @@ export function ProductActions({
           onClick={onAddToCart}
           disabled={!inStock || isCartBusy}
           aria-busy={isCartBusy}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 transition hover:border-amber-300 hover:bg-amber-50/50 hover:text-amber-950 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isCartBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-800" />
@@ -82,7 +82,7 @@ export function ProductActions({
           onClick={onBuyNow}
           disabled={!inStock || isBuyNowBusy}
           aria-busy={isBuyNowBusy}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-95 shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isBuyNowBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />
@@ -97,7 +97,7 @@ export function ProductActions({
         <button
           type="button"
           onClick={onContactSeller}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-400"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-amber-300 hover:bg-amber-50/50 hover:text-amber-950"
         >
           <i className="fa-solid fa-message text-xs" />
           Contact Seller
@@ -107,7 +107,7 @@ export function ProductActions({
           onClick={onWishlist}
           disabled={isWishlistBusy}
           aria-busy={isWishlistBusy}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-amber-300 hover:bg-amber-50/50 hover:text-amber-950 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isWishlistBusy ? (
             <CircularSpinner sizeClass="h-3.5 w-3.5" colorClass="border-slate-700" />

@@ -407,7 +407,7 @@ export function ServiceBookingModal({
             <button
               type="button"
               onClick={handleConfirm}
-              className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-white transition hover:bg-primary-dark"
+              className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition shadow-sm hover:brightness-105 active:scale-98"
             >
               <i className="fa-solid fa-calendar-check mr-2" />
               Proceed to Checkout

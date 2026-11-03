@@ -86,7 +86,7 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
                   <Image src={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar || ''} alt={provider.provider_name} fill sizes="28px" className="object-cover" unoptimized />
                 </div>
               ) : (
-                <div className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-indigo-600 text-[10px] font-semibold text-white">
+                <div className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-300 bg-gradient-to-br from-amber-400 to-orange-500 text-[10px] font-bold text-slate-950">
                   {provider.provider_name.slice(0, 2).toUpperCase()}
                 </div>
               )}
@@ -122,7 +122,7 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
               image={service.service_images?.[0] || service.media?.thumbnail}
               providerName={provider.provider_name}
               providerAvatarImage={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar}
-              tags={(service.tags || []).slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }))}
+              tags={(service.tags || []).slice(0, 3).map((tag) => ({ name: tag, color: "amber" }))}
               isPopular={(service.bookingCount ?? 0) >= 2000}
               availableNow={service.status === "active" && (service.availability?.timeSlots?.length ?? 0) > 0}
             />

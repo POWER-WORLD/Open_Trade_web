@@ -1309,7 +1309,7 @@ function MessagesPageContent() {
             href="/inquiries"
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            <i className="fa-solid fa-circle-question text-purple-600 text-sm" />
+            <i className="fa-solid fa-circle-question text-amber-500 text-sm" />
             <span>Customer Queries</span>
           </Link>
         </div>
@@ -1555,8 +1555,8 @@ function MessagesPageContent() {
                                           className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                                             message.context.entityType === 'service'
                                               ? mine
-                                                ? 'bg-purple-500/30 text-purple-200'
-                                                : 'bg-purple-100 text-purple-700'
+                                                ? 'bg-amber-500/30 text-amber-200'
+                                                : 'bg-amber-100 text-amber-800 border border-amber-200'
                                               : message.context.entityType === 'inquiry'
                                               ? mine
                                                 ? 'bg-amber-500/30 text-amber-200'
@@ -1610,7 +1610,7 @@ function MessagesPageContent() {
                                           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                                             mine
                                               ? 'bg-white/20 text-white hover:bg-white/30'
-                                              : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                              : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                                           }`}
                                         >
                                           <i className="fa-solid fa-circle-info text-[10px]" />

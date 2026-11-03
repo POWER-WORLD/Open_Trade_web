@@ -19,7 +19,7 @@ type IndividualShopProviderBannerProps = {
   onBackToBrowse?: () => void;
 };
 
-const fallbackBanner = "https://images.unsplash.com/photo-1517048676732-d65bc937f952?w=1600&q=80";
+const fallbackBanner = "/images/placeholder-store-banner.jpg";
 
 type ProviderExtras = ServiceProviderData & {
   provider?: { avatar?: string; name?: string; role?: string; userId?: string; user_id?: string };

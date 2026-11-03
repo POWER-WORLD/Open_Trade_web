@@ -90,7 +90,7 @@ export default function SignupPage() {
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-      <div className="rounded-2xl bg-dark-secondary p-4 text-white sm:p-5">
+      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 font-bold sm:p-5 shadow-xs">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">New Buyer Account</p>
         <h1 className="mt-2 text-2xl font-bold">Create Your openedtrade Profile</h1>
         <p className="mt-1 text-sm text-slate-200">Set up your buyer account to track orders, save shops, and unlock personalized deals.</p>
@@ -111,7 +111,7 @@ export default function SignupPage() {
               required
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/25"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
               placeholder="Jane Doe"
             />
           </div>
@@ -131,7 +131,7 @@ export default function SignupPage() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/25"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
               placeholder="you@example.com"
             />
           </div>
@@ -151,7 +151,7 @@ export default function SignupPage() {
               required
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/25"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
               placeholder="+15551234567"
             />
           </div>
@@ -172,7 +172,7 @@ export default function SignupPage() {
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/25"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
                 placeholder="Create"
               />
             </div>
@@ -192,7 +192,7 @@ export default function SignupPage() {
                 required
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/25"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
                 placeholder="Repeat"
               />
             </div>
@@ -218,9 +218,9 @@ export default function SignupPage() {
           type="submit"
           disabled={isLoading}
           aria-busy={isLoading}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-95 shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-dark-bg" />}
+          {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />}
           <span>{isLoading ? "Creating account..." : "Create Buyer Account"}</span>
         </button>
       </form>
@@ -228,7 +228,7 @@ export default function SignupPage() {
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-sm">
         <p className="text-slate-600">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-primary hover:text-primary-dark">
+          <Link href="/login" className="font-semibold text-amber-600 hover:text-amber-700">
             Sign in
           </Link>
         </p>

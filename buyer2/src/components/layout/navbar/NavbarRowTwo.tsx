@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
+import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
 import { buyerApi } from "@/services/api";
 import {
   AUTH_CHANGED_EVENT_NAME,
@@ -194,8 +195,8 @@ export function NavbarRowTwo({ onOpenMobileMenu }: NavbarRowTwoProps) {
   };
 
   return (
-    <nav id="navbar-row-2" className="sticky top-0 z-50 bg-dark-secondary py-2 text-white shadow-lg lg:py-1.5">
-      <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2.5 px-3 md:px-4 lg:flex-nowrap lg:gap-3 lg:px-5 xl:px-6">
+    <nav id="navbar-row-2" className="sticky top-0 z-50 bg-white/95 backdrop-blur-md py-2 text-slate-800 shadow-xs border-b border-gray-200/80 lg:py-2">
+      <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-3 px-3 md:px-4 lg:flex-nowrap lg:gap-4 lg:px-5 xl:px-6">
         <NavbarLogo
           onOpenMobileMenu={onOpenMobileMenu}
           deliveryLabel={deliveryLabel}
@@ -238,33 +239,41 @@ function NavbarLogo({
     <div className="flex w-full items-center justify-between lg:w-auto">
       <div className="flex items-center gap-3 sm:gap-4">
         <div id="logo" className="flex items-center cursor-pointer">
-          <Link href="/" className="text-xl font-bold text-primary transition-colors hover:text-primary-dark sm:text-2xl lg:text-[1.6rem]">
-            openedtrade
-          </Link>
+          <OpenedTradeLogo size="md" />
         </div>
-        <Link href={addressHref} className="flex max-w-[170px] items-center gap-2 rounded border border-transparent px-2 py-1 text-left transition-all hover:border-white" aria-label="Delivery address">
-          <span aria-hidden="true" className="text-sm leading-none">🇮🇳</span>
+        <Link
+          href={addressHref}
+          className="flex max-w-[170px] items-center gap-2 rounded-xl border border-transparent px-2.5 py-1 text-left transition-all hover:bg-amber-50/70 hover:border-amber-200"
+          aria-label="Delivery address"
+        >
+          <span aria-hidden="true" className="text-base leading-none">🇮🇳</span>
           <div className="leading-tight">
-            <div className="text-[10px] text-gray-300">Deliver to</div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold sm:text-sm">
+            <div className="text-[10px] font-medium text-slate-500">Deliver to</div>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 sm:text-sm">
               <span className="truncate">{deliveryLabel}</span>
             </div>
           </div>
         </Link>
       </div>
-      <div className="flex lg:hidden items-center space-x-4">
-        <Link href="/messages" className="hover:text-primary transition-colors" aria-label="Notifications">
-          <i className="fa-regular fa-bell text-xl" />
+
+      <div className="flex lg:hidden items-center space-x-3">
+        <Link href="/messages" className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-amber-50 hover:text-amber-600 transition-colors" aria-label="Notifications">
+          <i className="fa-regular fa-bell text-lg" />
         </Link>
-        <Link href={cartHref} className="inline-flex items-center gap-1.5 whitespace-nowrap hover:text-primary transition-colors" aria-label="Cart">
-          <i className="fa-solid fa-shopping-cart text-xl" />
-          <span className="inline-flex flex-col items-center rounded bg-primary px-1.5 py-[1px] text-[9px] font-bold leading-none text-dark-bg">
+        <Link href={cartHref} className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-slate-800 hover:bg-amber-50 hover:text-amber-600 transition-colors" aria-label="Cart">
+          <i className="fa-solid fa-shopping-cart text-lg text-slate-800" />
+          <span className="inline-flex flex-col items-center rounded-md bg-gradient-to-r from-amber-400 to-amber-500 px-1.5 py-[2px] text-[9px] font-extrabold leading-none text-slate-950 shadow-xs">
             <span>{`P:${productCartCount}`}</span>
             <span>{`S:${serviceCartCount}`}</span>
           </span>
         </Link>
-        <button type="button" className="text-xl" onClick={onOpenMobileMenu} aria-label="Open menu">
-          <i className="fa-solid fa-bars" />
+        <button
+          type="button"
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-amber-50 hover:text-amber-600 transition-colors"
+          onClick={onOpenMobileMenu}
+          aria-label="Open menu"
+        >
+          <i className="fa-solid fa-bars text-lg" />
         </button>
       </div>
     </div>
@@ -300,11 +309,11 @@ function NavbarSearch() {
 
   return (
     <form onSubmit={handleSubmit} className="flex-grow w-full lg:w-auto order-last lg:order-none relative group">
-      <div className="flex w-full rounded-md border border-gray-400 overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/50 transition-all bg-white">
+      <div className="flex w-full rounded-2xl border border-slate-300 bg-white overflow-hidden shadow-xs focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-400/25 transition-all">
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="hidden min-w-[120px] cursor-pointer border-r border-gray-300 bg-gray-100 px-2 py-1.5 text-base text-gray-600 hover:bg-gray-200 focus:outline-none sm:block sm:text-sm"
+          className="hidden min-w-[125px] cursor-pointer border-r border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50/50 hover:text-slate-900 focus:outline-none sm:block"
           aria-label="Search category"
         >
           <option value="all">All Categories</option>
@@ -317,17 +326,17 @@ function NavbarSearch() {
           type="search"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="flex-grow px-2.5 py-1.5 text-base text-gray-900 focus:outline-none sm:px-3 sm:text-sm"
-          placeholder="Search products, shops, services..."
+          className="flex-grow px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          placeholder="Search products, shops, services & providers..."
           aria-label="Search"
         />
         <button
           type="submit"
           disabled={isSearching}
-          className="bg-primary px-3 py-1.5 text-dark-bg transition-colors hover:bg-primary-dark sm:px-4 cursor-pointer disabled:opacity-75 flex items-center justify-center min-w-[42px]"
+          className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-slate-950 font-bold transition-all hover:brightness-105 active:scale-95 cursor-pointer disabled:opacity-75 flex items-center justify-center min-w-[46px] shadow-xs"
           aria-label="Submit search"
         >
-          {isSearching ? <CircularSpinner sizeClass="h-4 w-4" /> : <i className="fa-solid fa-magnifying-glass" />}
+          {isSearching ? <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" /> : <i className="fa-solid fa-magnifying-glass text-slate-950 text-sm" />}
         </button>
       </div>
     </form>
@@ -361,89 +370,110 @@ function NavbarActions({
   };
 
   return (
-    <div className="hidden items-center space-x-4 lg:flex xl:space-x-5">
+    <div className="hidden items-center space-x-2.5 lg:flex xl:space-x-4">
+      {/* Account Dropdown */}
       <div id="account-dropdown" className="relative group">
-        <button type="button" className="border border-transparent hover:border-white px-3 py-2 rounded transition-all flex items-center space-x-2" aria-label="Account and lists">
-          <i className="fa-regular fa-user text-xl" />
-          <div className="text-left">
-            <div className="text-xs">{loggedIn ? `Hello, ${greetingName}` : "Login / Signup"}</div>
-            <div className="font-bold flex items-center text-sm">
+        <button
+          type="button"
+          className="border border-transparent hover:border-amber-200 hover:bg-amber-50/60 px-3 py-1.5 rounded-xl transition-all flex items-center space-x-2.5 text-slate-800"
+          aria-label="Account and lists"
+        >
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+            <i className="fa-regular fa-user text-sm" />
+          </div>
+          <div className="text-left leading-tight">
+            <div className="text-[11px] font-medium text-slate-500">{loggedIn ? `Hello, ${greetingName}` : "Sign in / Register"}</div>
+            <div className="font-bold flex items-center text-xs sm:text-sm text-slate-900">
               Account &amp; Lists
-              <i className="fa-solid fa-caret-down ml-1" />
+              <i className="fa-solid fa-chevron-down text-[10px] ml-1.5 text-slate-400 group-hover:text-amber-600 transition-colors" />
             </div>
           </div>
         </button>
-        <div className="absolute right-0 z-50 mt-2 w-80 rounded-lg bg-white text-gray-800 shadow-2xl opacity-0 invisible transition-all duration-200 group-hover:visible group-hover:opacity-100">
-          <div className="p-4 border-b">
+
+        <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-2xl opacity-0 invisible transition-all duration-200 group-hover:visible group-hover:opacity-100">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
             {loggedIn ? (
-              <p className="text-sm text-center text-slate-700">Signed in as <span className="font-semibold">{userDisplayName}</span></p>
+              <p className="text-sm text-center text-slate-700">
+                Signed in as <span className="font-bold text-slate-900">{userDisplayName}</span>
+              </p>
             ) : (
               <>
-                <Link href="/login" className="w-full bg-primary hover:bg-primary-dark text-white py-2 rounded-md font-semibold transition-all inline-block text-center">
+                <Link
+                  href="/login"
+                  className="w-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 py-2.5 rounded-xl font-bold transition-all inline-block text-center shadow-sm"
+                >
                   Sign In
                 </Link>
-                <div className="text-sm mt-2 text-center">
-                  New customer? <Link href="/signup" className="text-blue-600 hover:text-primary">Start here</Link>
+                <div className="text-xs mt-2.5 text-center text-slate-500">
+                  New customer?{" "}
+                  <Link href="/signup" className="text-amber-600 font-semibold hover:underline">
+                    Start here
+                  </Link>
                 </div>
               </>
             )}
           </div>
-          <div className="p-4 grid grid-cols-2 gap-4 border-b">
+
+          <div className="p-3 grid grid-cols-2 gap-3 border-t border-slate-100 mt-2">
             <div>
-              <h4 className="font-bold mb-2 text-sm">Your Account</h4>
-              <ul className="space-y-1 text-sm">
-                <li><Link href="/profile" className="hover:text-primary hover:underline">My Profile</Link></li>
-                <li><Link href="/shops" className="hover:text-primary hover:underline">Buyer Dashboard</Link></li>
-                <li><Link href="/addresses" className="hover:text-primary hover:underline">Address Management</Link></li>
-                <li><Link href="/settings" className="hover:text-primary hover:underline">Account Settings</Link></li>
+              <h4 className="font-bold mb-2 text-xs uppercase tracking-wider text-slate-400">Your Account</h4>
+              <ul className="space-y-1.5 text-sm">
+                <li><Link href="/profile" className="text-slate-700 hover:text-amber-600 font-medium">My Profile</Link></li>
+                <li><Link href="/shops" className="text-slate-700 hover:text-amber-600 font-medium">Buyer Dashboard</Link></li>
+                <li><Link href="/addresses" className="text-slate-700 hover:text-amber-600 font-medium">Addresses</Link></li>
+                <li><Link href="/settings" className="text-slate-700 hover:text-amber-600 font-medium">Settings</Link></li>
                 {loggedIn ? (
                   <li>
-                    <button type="button" onClick={handleLogout} className="hover:text-primary hover:underline">
+                    <button type="button" onClick={handleLogout} className="text-rose-600 hover:underline font-medium">
                       Logout
                     </button>
                   </li>
                 ) : (
-                  <li><Link href="/login" className="hover:text-primary hover:underline">Login</Link></li>
+                  <li><Link href="/login" className="text-amber-600 hover:underline font-medium">Login</Link></li>
                 )}
               </ul>
             </div>
             <div>
-              <h4 className="font-bold mb-2 text-sm">Seller Options</h4>
-              <ul className="space-y-1 text-sm">
-                <li><Link href="#" className="hover:text-primary hover:underline">Seller Dashboard</Link></li>
-                <li><Link href="#" className="hover:text-primary hover:underline">Switch to Seller</Link></li>
-                <li><Link href="#" className="hover:text-primary hover:underline">Start Selling</Link></li>
+              <h4 className="font-bold mb-2 text-xs uppercase tracking-wider text-slate-400">Quick Access</h4>
+              <ul className="space-y-1.5 text-sm">
+                <li><Link href="/wishlist" className="text-slate-700 hover:text-amber-600 font-medium">Watchlist</Link></li>
+                <li><Link href="/orders" className="text-slate-700 hover:text-amber-600 font-medium">Returns &amp; Orders</Link></li>
+                <li><Link href="/messages" className="text-slate-700 hover:text-amber-600 font-medium">Customer Support</Link></li>
+                <li><Link href="/orders" className="text-slate-700 hover:text-amber-600 font-medium">Track Order</Link></li>
               </ul>
             </div>
-          </div>
-          <div className="p-4">
-            <h4 className="mb-2 text-sm font-bold">Quick Access</h4>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <li><Link href="/wishlist" className="hover:text-primary hover:underline">Watchlist</Link></li>
-              <li><Link href="/orders" className="hover:text-primary hover:underline">Returns &amp; Orders</Link></li>
-              <li><Link href="/messages" className="hover:text-primary hover:underline">Customer Service</Link></li>
-              <li><Link href="/orders" className="hover:text-primary hover:underline">Track Order</Link></li>
-            </ul>
           </div>
         </div>
       </div>
 
-      <Link href="/messages" className="border border-transparent hover:border-white px-3 py-2 rounded transition-all" aria-label="Messages">
+      {/* Notifications */}
+      <Link
+        href="/messages"
+        className="flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-slate-700 transition-all hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200"
+        aria-label="Messages & Notifications"
+      >
         <i className="fa-regular fa-bell text-lg" />
       </Link>
 
+      {/* Cart Button */}
       <Link
         href={cartHref}
         id="cart-button"
-        className={`border border-transparent px-3 py-2 rounded transition-all flex items-center gap-2 whitespace-nowrap ${
-          loggedIn ? "hover:border-white" : "opacity-70 hover:border-white hover:opacity-100"
+        className={`border border-transparent px-3 py-1.5 rounded-xl transition-all flex items-center gap-2.5 whitespace-nowrap text-slate-800 hover:bg-amber-50/70 hover:border-amber-200 ${
+          loggedIn ? "" : "opacity-80 hover:opacity-100"
         }`}
       >
-        <i className="fa-solid fa-shopping-cart text-xl" />
-        <span className="inline-flex flex-col rounded bg-primary/90 px-1.5 py-0.5 text-[10px] font-bold leading-none text-dark-bg tracking-wide">
-          <span>{`P: ${productCartCount}`}</span>
-          <span>{`S: ${serviceCartCount}`}</span>
-        </span>
+        <div className="relative">
+          <i className="fa-solid fa-shopping-cart text-xl text-slate-800" />
+        </div>
+        <div className="flex flex-col items-start leading-tight">
+          <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Cart</span>
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-amber-400 to-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-slate-950 shadow-xs">
+            <span>{`P:${productCartCount}`}</span>
+            <span className="text-slate-700">|</span>
+            <span>{`S:${serviceCartCount}`}</span>
+          </span>
+        </div>
       </Link>
     </div>
   );

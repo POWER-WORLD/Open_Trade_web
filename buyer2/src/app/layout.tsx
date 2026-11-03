@@ -22,10 +22,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "openedtrade Buyer",
-  description: "openedtrade buyer storefront frontend",
+  title: "OpenedTrade.com — One Marketplace. Endless Opportunities.",
+  description: "Buy, Sell, Hire, and Grow on OpenedTrade. Discover verified shops, premium products, expert services, and freelance specialists.",
   icons: {
-    icon: IMAGES.FAVICON_ICO,
+    icon: "/images/openedtrade-logo.png",
+    apple: "/images/openedtrade-logo.png",
   },
 };
 

@@ -195,28 +195,28 @@ export default async function InfoPage({ params }: { params: Promise<{ key: stri
   return (
     <div className="min-h-screen bg-slate-50/70 text-slate-900 pb-20">
       {/* Header Hero Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-dark-bg via-[#1b2430] to-dark-bg py-14 sm:py-16 text-white border-b border-slate-800 shadow-lg">
+      <div className="relative overflow-hidden bg-gradient-to-r from-amber-50 via-white to-orange-50 py-12 sm:py-14 text-slate-900 border-b border-amber-200/80 shadow-xs">
         {/* Glow Effects */}
-        <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-primary/15 blur-3xl pointer-events-none" />
-        <div className="absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-amber-400/15 blur-3xl pointer-events-none" />
+        <div className="absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-orange-400/10 blur-3xl pointer-events-none" />
 
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="flex items-center space-x-2 text-xs sm:text-sm text-gray-400 mb-4 bg-white/5 w-fit px-3 py-1 rounded-full border border-white/10 backdrop-blur-md">
-            <Link href="/" className="hover:text-primary transition-colors flex items-center gap-1">
+          <div className="flex items-center space-x-2 text-xs sm:text-sm text-slate-600 mb-4 bg-white/80 w-fit px-3 py-1 rounded-full border border-slate-200 shadow-2xs backdrop-blur-md">
+            <Link href="/" className="hover:text-amber-600 transition-colors flex items-center gap-1 font-medium">
               <i className="fa-solid fa-house text-[10px]" />
               <span>Home</span>
             </Link>
             <i className="fa-solid fa-chevron-right text-[9px] text-gray-500" />
             <span className="text-gray-300">Information</span>
             <i className="fa-solid fa-chevron-right text-[9px] text-gray-500" />
-            <span className="text-primary font-semibold">{page.title}</span>
+            <span className="text-amber-600 font-bold">{page.title}</span>
           </div>
 
-          <h1 className="text-3xl font-extrabold text-white tracking-tight sm:text-4xl lg:text-5xl">
+          <h1 className="text-3xl font-black text-slate-950 tracking-tight sm:text-4xl lg:text-5xl">
             {page.title}
           </h1>
-          <p className="mt-3 text-xs sm:text-sm text-gray-400 flex items-center gap-2">
-            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <p className="mt-3 text-xs sm:text-sm text-slate-500 flex items-center gap-2 font-medium">
+            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>Official Policy & Info • Last updated: {formattedDate}</span>
           </p>
         </div>

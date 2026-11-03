@@ -101,7 +101,7 @@ export const ServicesCard = memo(function ServicesCard({
   const resolvedItemId = item_id || itemId || service_id || parseItemIdFromHref(href);
   const resolvedTitle = service_name || serviceTitle || "";
   const resolvedDescription = service_description || description || "";
-  const resolvedImage = (service_images && service_images[0]) || image || "/assets/images/placeholder-service.svg";
+  const resolvedImage = (service_images && service_images[0]) || image || "/images/placeholder-service.svg";
   const resolvedPrice = service_price != null ? service_price : price;
   const resolvedProviderName = provider_name || providerName || "Service Provider";
 
@@ -225,7 +225,7 @@ export const ServicesCard = memo(function ServicesCard({
         {/* title + description */}
         <div className="min-w-0">
           {href ? (
-            <Link href={href} className="line-clamp-1 text-sm font-bold text-slate-900 transition-colors hover:text-primary">
+            <Link href={href} className="line-clamp-1 text-sm font-bold text-slate-900 transition-colors hover:text-amber-600">
               {resolvedTitle}
             </Link>
           ) : (
@@ -247,7 +247,7 @@ export const ServicesCard = memo(function ServicesCard({
 
         {/* rating */}
         <div className="flex items-center gap-1.5">
-          <RatingStars rating={Number.isNaN(parsedRating) ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-primary" />
+          <RatingStars rating={Number.isNaN(parsedRating) ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
           <span className="text-xs font-semibold text-slate-800">{rating}</span>
           <span className="text-[11px] text-slate-500">({reviewsCount} reviews)</span>
         </div>
@@ -256,25 +256,25 @@ export const ServicesCard = memo(function ServicesCard({
         <div className="mt-auto flex gap-2 pt-1">
           <button
             onClick={handlePrimaryAction}
-            className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-primary-dark disabled:cursor-wait disabled:opacity-80"
+            className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 text-xs sm:text-sm font-bold text-slate-950 shadow-xs transition-all duration-200 hover:brightness-105 active:scale-95 disabled:cursor-wait disabled:opacity-80"
             type="button"
             disabled={isNavigating}
             aria-busy={isNavigating}
           >
-            {isNavigating && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />}
+            {isNavigating && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />}
             <span>{isNavigating ? "Opening..." : actionLabel}</span>
           </button>
 
           <button
             onClick={() => void handleAddToWatchlist()}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition-all duration-200 hover:border-primary hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-all duration-200 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-600 disabled:cursor-not-allowed disabled:opacity-70 active:scale-95"
             type="button"
             disabled={isWatchlistBusy}
             aria-busy={isWatchlistBusy}
             aria-label="Add service to watchlist"
           >
             {isWatchlistBusy ? (
-              <CircularSpinner sizeClass="h-4 w-4" colorClass="border-primary" />
+              <CircularSpinner sizeClass="h-4 w-4" colorClass="border-amber-500" />
             ) : (
               <i className="fa-solid fa-heart text-sm" />
             )}

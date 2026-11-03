@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
 import {
 	AUTH_CHANGED_EVENT_NAME,
 	getBuyerDisplayName,
@@ -33,11 +34,10 @@ const sellerOptionsLinks = [
 ];
 
 const quickAccessLinks = [
-	{ href: "/wishlist", icon: "fa-regular fa-heart", label: "Watchlist" },
-	{ href: "/orders", icon: "fa-solid fa-rotate-left", label: "Returns & Orders" },
-	{ href: "/reviews", icon: "fa-regular fa-star", label: "My Reviews" },
-	{ href: "/messages", icon: "fa-solid fa-headset", label: "Customer Service" },
-	{ href: "/orders", icon: "fa-solid fa-truck-fast", label: "Track Order" },
+	{ href: "/deals", icon: "fa-solid fa-tag", label: "Today's Deals" },
+	{ href: "/orders", icon: "fa-solid fa-clock-rotate-left", label: "Order History" },
+	{ href: "/wishlist", icon: "fa-regular fa-heart", label: "Wishlist" },
+	{ href: "/cart", icon: "fa-solid fa-cart-shopping", label: "Shopping Cart" },
 ];
 
 export function NavbarAsSidebar({ isOpen, onClose }: NavbarAsSidebarProps) {
@@ -101,7 +101,7 @@ export function NavbarAsSidebar({ isOpen, onClose }: NavbarAsSidebarProps) {
 		<div className={`fixed inset-0 z-[60] lg:hidden ${isOpen ? "pointer-events-auto" : "pointer-events-none"}`} aria-hidden={!isOpen}>
 			<button
 				type="button"
-				className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ${isOpen ? "opacity-100" : "opacity-0"}`}
+				className={`absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 ${isOpen ? "opacity-100" : "opacity-0"}`}
 				onClick={onClose}
 				aria-label="Close menu backdrop"
 			/>
@@ -112,77 +112,113 @@ export function NavbarAsSidebar({ isOpen, onClose }: NavbarAsSidebarProps) {
 				aria-modal="true"
 				aria-label="Account and lists"
 			>
-				<div className="sticky top-0 z-10 bg-dark-secondary px-4 py-3 text-white">
-					<div className="flex items-center justify-between">
-						<div className="flex items-center gap-2.5 text-lg font-semibold">
-							<i className="fa-regular fa-user" />
-							<span>{loggedIn ? `Hi, ${greetingName}` : "Account & Lists"}</span>
-						</div>
-						<button type="button" onClick={onClose} className="text-xl text-white transition-colors hover:text-gray-300" aria-label="Close menu">
-							<i className="fa-solid fa-xmark" />
-						</button>
+				{/* Top Branding Bar with Official Logo */}
+				<div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3 shadow-xs">
+					<div onClick={onClose} className="cursor-pointer">
+						<OpenedTradeLogo size="sm" />
+					</div>
+					<button
+						type="button"
+						onClick={onClose}
+						className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200"
+						aria-label="Close menu"
+					>
+						<i className="fa-solid fa-xmark text-sm" />
+					</button>
+				</div>
+
+				{/* User Greeting Bar */}
+				<div className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-3 text-slate-950 shadow-xs">
+					<div className="flex items-center gap-2.5 text-sm font-bold">
+						<i className="fa-regular fa-user" />
+						<span>{loggedIn ? `Hi, ${greetingName}` : "Account & Lists"}</span>
 					</div>
 				</div>
 
 				<div className="px-4 py-4">
-					<div className="border-b border-gray-200 pb-4">
+					<div className="border-b border-gray-100 pb-4">
 						{loggedIn ? (
 							<div className="space-y-2">
-								<p className="text-center text-sm text-gray-700">Signed in as <span className="font-semibold">{userDisplayName}</span></p>
+								<p className="text-center text-sm text-slate-700">Signed in as <span className="font-bold text-slate-900">{userDisplayName}</span></p>
 								<button
 									type="button"
 									onClick={handleLogout}
-									className="inline-flex w-full items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-slate-400"
+									className="inline-flex w-full items-center justify-center rounded-xl border border-rose-200 bg-rose-50/50 px-4 py-2 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100"
 								>
 									Logout
 								</button>
 							</div>
 						) : (
 							<>
-								<Link href="/login" onClick={onClose} className="inline-block w-full rounded-md bg-primary px-4 py-2 text-center text-sm font-semibold text-white transition-colors hover:bg-primary-dark">
-									Sign In
+								<Link
+									href="/login"
+									onClick={onClose}
+									className="inline-block w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-center text-sm font-bold text-slate-950 shadow-xs transition-all hover:brightness-105"
+								>
+									Sign in
 								</Link>
-								<p className="mt-2 text-center text-sm text-gray-700">
-									New customer? <Link href="/signup" onClick={onClose} className="font-medium text-blue-600 hover:text-primary">Start here</Link>
+								<p className="mt-2 text-center text-xs text-slate-500">
+									New customer?{" "}
+									<Link href="/signup" onClick={onClose} className="font-bold text-amber-600 hover:text-amber-700 hover:underline">
+										Start here.
+									</Link>
 								</p>
 							</>
 						)}
 					</div>
 
-					<SidebarSection title="Your Account" links={accountLinks} onNavigate={onClose} />
-					<SidebarSection title="Seller Options" links={sellerOptionsLinks} onNavigate={onClose} sectionClassName="mt-7" />
-					<SidebarSection title="Quick Access" links={quickAccessLinks} onNavigate={onClose} sectionClassName="mt-7" />
+					<div className="border-b border-gray-100 py-3">
+						<p className="px-2 text-xs font-bold uppercase tracking-wider text-slate-400">Your Account</p>
+						<div className="mt-2 space-y-1">
+							{accountLinks.map((item) => (
+								<Link
+									key={item.label}
+									href={item.href}
+									onClick={onClose}
+									className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-900"
+								>
+									<i className={`${item.icon} w-4 text-xs text-amber-500`} />
+									<span>{item.label}</span>
+								</Link>
+							))}
+						</div>
+					</div>
+
+					<div className="border-b border-gray-100 py-3">
+						<p className="px-2 text-xs font-bold uppercase tracking-wider text-slate-400">Seller Options</p>
+						<div className="mt-2 space-y-1">
+							{sellerOptionsLinks.map((item) => (
+								<Link
+									key={item.label}
+									href={item.href}
+									onClick={onClose}
+									className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-900"
+								>
+									<i className={`${item.icon} w-4 text-xs text-amber-500`} />
+									<span>{item.label}</span>
+								</Link>
+							))}
+						</div>
+					</div>
+
+					<div className="py-3">
+						<p className="px-2 text-xs font-bold uppercase tracking-wider text-slate-400">Quick Access</p>
+						<div className="mt-2 space-y-1">
+							{quickAccessLinks.map((item) => (
+								<Link
+									key={item.label}
+									href={item.href}
+									onClick={onClose}
+									className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-900"
+								>
+									<i className={`${item.icon} w-4 text-xs text-amber-500`} />
+									<span>{item.label}</span>
+								</Link>
+							))}
+						</div>
+					</div>
 				</div>
 			</aside>
 		</div>
-	);
-}
-
-type SidebarSectionProps = {
-	title: string;
-	links: { href: string; icon: string; label: string }[];
-	onNavigate: () => void;
-	sectionClassName?: string;
-};
-
-function SidebarSection({ title, links, onNavigate, sectionClassName = "" }: SidebarSectionProps) {
-	return (
-		<section className={sectionClassName}>
-			<h3 className="border-b border-gray-200 pb-2 text-base font-bold text-gray-900">{title}</h3>
-			<ul className="mt-3 space-y-2.5 text-sm font-medium text-gray-800">
-				{links.map((link) => (
-					<li key={`${title}-${link.label}`}>
-						<Link
-							href={link.href}
-							onClick={onNavigate}
-							className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-gray-100 hover:text-primary"
-						>
-							<i className={`${link.icon} w-5 text-center`} />
-							<span>{link.label}</span>
-						</Link>
-					</li>
-				))}
-			</ul>
-		</section>
 	);
 }

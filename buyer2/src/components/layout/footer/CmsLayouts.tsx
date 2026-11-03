@@ -23,16 +23,16 @@ export function AboutUsLayout({ page }: { page: CmsPage }) {
   return (
     <div className="space-y-12">
       {/* Brand Hero */}
-      <div className="rounded-3xl bg-gradient-to-r from-dark-secondary to-[#1e293b] p-8 sm:p-12 border border-gray-800 relative overflow-hidden shadow-lg">
+      <div className="rounded-3xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-8 sm:p-12 border border-amber-300 relative overflow-hidden shadow-md text-slate-950">
         <div className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
         <div className="max-w-2xl relative z-10">
-          <span className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary border border-primary/20 mb-4">
+          <span className="inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-extrabold text-slate-950 border border-white/60 mb-4">
             Our Journey
           </span>
-          <h2 className="text-3xl font-extrabold text-white sm:text-4xl tracking-tight">
+          <h2 className="text-3xl font-extrabold text-slate-950 sm:text-4xl tracking-tight">
             Reimagining Global Digital Commerce
           </h2>
-          <p className="mt-4 text-base text-gray-300 leading-relaxed">
+          <p className="mt-4 text-base text-slate-900 leading-relaxed">
             ShopHub started with a simple belief: that local merchants, delivery drivers, and service operators are the heartbeat of the economy. We build the code that coordinates them.
           </p>
         </div>
@@ -67,7 +67,7 @@ export function AboutUsLayout({ page }: { page: CmsPage }) {
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
           {team.map((member, idx) => (
             <div key={idx} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col items-center text-center hover:shadow-md transition-all">
-              <div className="h-16 w-16 bg-gradient-to-br from-primary to-primary-dark font-bold text-xl text-dark-bg flex items-center justify-center rounded-2xl shadow-md mb-4">
+              <div className="h-16 w-16 bg-gradient-to-br from-primary to-primary-dark font-bold text-xl text-slate-950 flex items-center justify-center rounded-2xl shadow-md mb-4">
                 {member.initials}
               </div>
               <h4 className="text-base font-bold text-slate-800">{member.name}</h4>
@@ -144,7 +144,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
   return (
     <div className="space-y-12">
       {/* Hero Banner */}
-      <div className="rounded-3xl bg-dark-bg p-8 sm:p-12 border border-gray-800 text-white relative overflow-hidden shadow-lg">
+      <div className="rounded-3xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-8 sm:p-12 border border-amber-300 text-slate-950 relative overflow-hidden shadow-lg">
         <div className="absolute -right-20 -bottom-20 h-44 w-44 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
         <div className="max-w-2xl relative z-10">
           <span className="inline-flex rounded-full bg-primary/20 px-3 py-1 text-xs font-semibold text-primary border border-primary/30 mb-4">
@@ -153,7 +153,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
           <h2 className="text-3xl font-extrabold sm:text-4xl tracking-tight">
             Build the Future of Digital Commerce
           </h2>
-          <p className="mt-4 text-sm sm:text-base text-gray-300 leading-relaxed">
+          <p className="mt-4 text-sm sm:text-base text-slate-900 leading-relaxed">
             We are hiring builders who value autonomy, clean code, and creating real-world economic impacts. Work from anywhere on our global mission.
           </p>
         </div>
@@ -186,7 +186,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
               <button
                 type="button"
                 onClick={() => setActiveJob(job)}
-                className="bg-primary hover:bg-primary-dark text-dark-bg px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer active:scale-95 text-center"
+                className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer active:scale-95 text-center"
               >
                 Apply Now
               </button>
@@ -245,7 +245,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your full name"
-                    className="w-full rounded-lg border border-gray-700 bg-dark-tertiary px-3.5 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all text-white"
+                    className="w-full rounded-lg border border-gray-700 bg-white px-3.5 py-2 text-sm border-slate-300 text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-400 transition-all"
                     required
                   />
                 </div>
@@ -257,7 +257,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-lg border border-gray-700 bg-dark-tertiary px-3.5 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all text-white"
+                    className="w-full rounded-lg border border-gray-700 bg-white px-3.5 py-2 text-sm border-slate-300 text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-400 transition-all"
                     required
                   />
                 </div>
@@ -269,7 +269,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
                     value={resume}
                     onChange={(e) => setResume(e.target.value)}
                     placeholder="https://linkedin.com/in/username"
-                    className="w-full rounded-lg border border-gray-700 bg-dark-tertiary px-3.5 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all text-white"
+                    className="w-full rounded-lg border border-gray-700 bg-white px-3.5 py-2 text-sm border-slate-300 text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-400 transition-all"
                     required
                   />
                 </div>
@@ -277,7 +277,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full bg-primary hover:bg-primary-dark text-dark-bg py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                  className="w-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? <i className="fa-solid fa-spinner animate-spin text-sm" /> : "Submit Application"}
                 </button>
@@ -461,7 +461,7 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto bg-primary hover:bg-primary-dark text-dark-bg px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
+            className="w-full sm:w-auto bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
           >
             {loading ? <i className="fa-solid fa-spinner animate-spin text-sm" /> : "Submit Help Request"}
           </button>
@@ -554,7 +554,7 @@ export function ShippingLayout({ page }: { page: CmsPage }) {
                   type="button"
                   onClick={() => setSpeed(s)}
                   className={`flex-1 text-center py-1.5 text-xs rounded-md transition-all cursor-pointer font-medium ${
-                    speed === s ? "bg-primary text-dark-bg font-bold shadow-sm" : "text-slate-500 hover:text-slate-800"
+                    speed === s ? "bg-primary text-slate-950 font-bold shadow-sm" : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   {s}

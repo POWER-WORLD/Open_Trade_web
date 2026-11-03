@@ -727,7 +727,7 @@ export default function SettingsPage() {
                         />
                       </div>
                     ) : (
-                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-bold text-white shadow-sm">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-2xl font-bold text-slate-950 shadow-sm">
                         {formState.buyer_full_name ? formState.buyer_full_name.charAt(0).toUpperCase() : "U"}
                       </div>
                     )}
@@ -880,7 +880,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isLoading || isSaving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70 shadow-sm"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:cursor-not-allowed disabled:opacity-70 shadow-xs"
                 >
                   <i className="fa-solid fa-floppy-disk" aria-hidden="true" />
                   {isSaving ? "Saving changes..." : "Save Changes"}
@@ -1108,7 +1108,7 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isSavingPreferences}
-                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:opacity-50 shadow-xs"
                   >
                     <i className="fa-solid fa-sliders" />
                     {isSavingPreferences ? "Saving Preferences..." : "Save Preferences"}
@@ -1255,7 +1255,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isSendingEmailOtp || !newEmailInput.trim()}
-                  className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSendingEmailOtp ? (
                     <>
@@ -1293,7 +1293,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isUpdatingEmail || emailOtpInput.length !== 6}
-                  className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isUpdatingEmail ? (
                     <>
@@ -1362,7 +1362,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isUpdatingPhone || !newPhoneInput.trim()}
-                  className="w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-xs"
                 >
                   {isUpdatingPhone ? (
                     <>
@@ -1400,7 +1400,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isUpdatingPhone || phoneOtpInput.length !== 6}
-                  className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isUpdatingPhone ? (
                     <>

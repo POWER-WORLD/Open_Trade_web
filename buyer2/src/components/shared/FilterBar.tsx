@@ -160,14 +160,14 @@ export function FilterBar({
             <Breadcrumbs items={breadcrumbs} />
           ) : (
             <>
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
                 <i className="fa-solid fa-sliders text-[11px]" />
               </span>
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800">Filter & Refine</span>
             </>
           )}
           {hasActiveFilters ? (
-            <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+            <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
               Active Filters
             </span>
           ) : null}
@@ -204,13 +204,13 @@ export function FilterBar({
         <label className="block sm:col-span-2 xl:col-span-2">
           <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Search</span>
           <div className="group relative">
-            <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+            <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 transition-colors group-focus-within:text-amber-600" />
             <input
               type="text"
               value={searchQuery}
               onChange={(event) => onSearchQueryChange(event.target.value)}
               placeholder="Search by keyword, tag..."
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-9 text-xs sm:text-sm text-slate-700 outline-none shadow-xs transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-9 text-xs sm:text-sm text-slate-700 outline-none shadow-xs transition placeholder:text-slate-400 hover:border-slate-300 focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
             />
             {searchQuery ? (
               <button
@@ -232,7 +232,7 @@ export function FilterBar({
             <select
               value={activeCategory}
               onChange={(event) => onActiveCategoryChange?.(event.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
             >
               {categoryOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -249,7 +249,7 @@ export function FilterBar({
           <select
             value={sortBy}
             onChange={(event) => onSortByChange(event.target.value)}
-            className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+            className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
           >
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -266,7 +266,7 @@ export function FilterBar({
             <select
               value={minRating}
               onChange={(event) => onMinRatingChange(Number(event.target.value))}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
             >
               <option value={0}>Any Rating</option>
               <option value={3}>3★ & above</option>
@@ -283,7 +283,7 @@ export function FilterBar({
             <select
               value={availableOnly ? "in_stock" : "all"}
               onChange={(event) => onAvailableOnlyChange?.(event.target.value === "in_stock")}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
             >
               <option value="all">All Items</option>
               <option value="in_stock">Available / In Stock</option>
@@ -305,7 +305,7 @@ export function FilterBar({
                 placeholder="Min"
                 value={Number.isFinite(priceMin) && priceMin > 0 ? priceMin : ""}
                 onChange={(event) => onPriceMinChange?.(Number(event.target.value || 0))}
-                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50/50 pl-6 pr-2 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:ring-1 focus:ring-indigo-200"
+                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50/50 pl-6 pr-2 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-500 focus:bg-white focus:ring-1 focus:ring-amber-200"
               />
             </div>
             <span className="text-xs text-slate-400">to</span>
@@ -317,7 +317,7 @@ export function FilterBar({
                 placeholder="Max"
                 value={Number.isFinite(priceMax) && priceMax > 0 ? priceMax : ""}
                 onChange={(event) => onPriceMaxChange?.(Number(event.target.value || 0))}
-                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50/50 pl-6 pr-2 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:ring-1 focus:ring-indigo-200"
+                className="h-8 w-24 rounded-lg border border-slate-200 bg-slate-50/50 pl-6 pr-2 text-xs text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-500 focus:bg-white focus:ring-1 focus:ring-amber-200"
               />
             </div>
           </div>
@@ -333,7 +333,7 @@ export function FilterBar({
               key={pill.id}
               type="button"
               onClick={pill.onRemove}
-              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-0.5 text-[11px] font-medium text-indigo-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50/80 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
               title="Click to remove filter"
             >
               <span>{pill.label}</span>

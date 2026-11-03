@@ -212,7 +212,7 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
       />
 
       {/* Modal Container */}
-      <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-gray-700/50 bg-[#1e293b]/95 text-white shadow-2xl transition-all duration-300 transform scale-100 p-6 sm:p-7 md:p-8">
+      <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl transition-all duration-300 transform scale-100 p-6 sm:p-7 md:p-8">
 
         {/* Glow decoration */}
         <div className="absolute -right-16 -top-16 h-36 w-36 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
@@ -221,7 +221,7 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-800/80 text-gray-400 transition hover:bg-gray-700 hover:text-white"
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
           aria-label="Close modal"
         >
           <i className="fa-solid fa-xmark text-sm" />
@@ -229,25 +229,25 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
 
         {/* Modal Content */}
         <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-dark-tertiary border border-gray-700 text-2xl text-primary">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 border border-amber-200 text-2xl text-amber-600">
             <i className={feature.icon} />
           </div>
 
           <div className="flex items-center gap-2 mb-2 flex-wrap justify-center">
-            <h3 className="text-xl font-bold text-slate-100">{feature.title}</h3>
+            <h3 className="text-xl font-bold text-slate-900">{feature.title}</h3>
             {feature.badge && (
-              <span className="rounded-full bg-primary/20 px-2.5 py-0.5 text-xs font-semibold text-primary border border-primary/30">
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
                 {feature.badge}
               </span>
             )}
           </div>
 
-          <p className="mb-6 text-sm text-gray-300 leading-relaxed max-w-md">
+          <p className="mb-6 text-sm text-slate-600 leading-relaxed max-w-md">
             {feature.description}
           </p>
 
           {/* Form */}
-          <div className="w-full rounded-xl bg-dark-secondary/60 p-4 border border-gray-700/30">
+          <div className="w-full rounded-xl bg-slate-50/80 p-4 border border-slate-200">
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-400">
               Get Notified on Launch
             </h4>
@@ -268,13 +268,13 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={status === "loading"}
                   placeholder="Enter your email address"
-                  className="w-full flex-1 rounded-lg border border-gray-700 bg-dark-tertiary px-3.5 py-2 text-sm text-white placeholder-gray-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-all disabled:opacity-50"
+                  className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-300 transition-all disabled:opacity-50"
                   required
                 />
                 <button
                   type="submit"
                   disabled={status === "loading"}
-                  className="flex h-10 w-full sm:w-auto items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-dark-bg transition hover:bg-primary-dark active:scale-[0.98] disabled:opacity-50 gap-2 shrink-0 cursor-pointer"
+                  className="flex h-10 w-full sm:w-auto items-center justify-center rounded-lg bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-50 gap-2 shrink-0 cursor-pointer"
                 >
                   {status === "loading" ? (
                     <i className="fa-solid fa-spinner animate-spin" />

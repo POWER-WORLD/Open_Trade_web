@@ -7,7 +7,7 @@ type FeaturedShopProps = {
   shopsData: ShopData[];
 };
 
-const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-violet-600"];
+const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 
 export function FeaturedShop({ shopsData }: FeaturedShopProps) {
   const featuredShops = getFeaturedShops(shopsData);

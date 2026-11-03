@@ -47,10 +47,10 @@ type StatusFilter = "all" | "active" | "in_transit" | "delivered" | "cancelled";
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: string; description: string }> = {
   pending:          { label: "Order Placed",      color: "text-amber-700",   bg: "bg-amber-50 border-amber-200",     icon: "fa-solid fa-clock",              description: "Your order has been received and is waiting for seller confirmation." },
   confirmed:        { label: "Confirmed",         color: "text-blue-700",    bg: "bg-blue-50 border-blue-200",       icon: "fa-solid fa-circle-check",       description: "Seller has confirmed your order." },
-  processing:       { label: "Processing",        color: "text-indigo-700",  bg: "bg-indigo-50 border-indigo-200",   icon: "fa-solid fa-gears",              description: "Items are being picked and prepared in the warehouse." },
-  packed:           { label: "Packed",            color: "text-violet-700",  bg: "bg-violet-50 border-violet-200",   icon: "fa-solid fa-box",                description: "Your package is packed and ready for carrier pickup." },
+  processing:       { label: "Processing",        color: "text-amber-800",   bg: "bg-amber-50 border-amber-200",     icon: "fa-solid fa-gears",              description: "Items are being picked and prepared in the warehouse." },
+  packed:           { label: "Packed",            color: "text-amber-700",   bg: "bg-amber-50 border-amber-200",     icon: "fa-solid fa-box",                description: "Your package is packed and ready for carrier pickup." },
   pickup_requested: { label: "Pickup Requested",  color: "text-cyan-700",    bg: "bg-cyan-50 border-cyan-200",       icon: "fa-solid fa-dolly",              description: "Courier partner has been assigned for pickup." },
-  shipped:          { label: "Shipped",           color: "text-purple-700",  bg: "bg-purple-50 border-purple-200",   icon: "fa-solid fa-truck-fast",         description: "Package has been dispatched and is on the way." },
+  shipped:          { label: "Shipped",           color: "text-orange-700",  bg: "bg-orange-50 border-orange-200",   icon: "fa-solid fa-truck-fast",         description: "Package has been dispatched and is on the way." },
   out_for_delivery: { label: "Out for Delivery",  color: "text-sky-700",     bg: "bg-sky-50 border-sky-200",         icon: "fa-solid fa-truck-ramp-box",     description: "Delivery agent is on the way to your address." },
   delivered:        { label: "Delivered",         color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200", icon: "fa-solid fa-box-open",          description: "Package has been safely delivered to your address." },
   cancelled:        { label: "Cancelled",         color: "text-rose-700",    bg: "bg-rose-50 border-rose-200",       icon: "fa-solid fa-xmark-circle",       description: "This order was cancelled." },
@@ -840,7 +840,7 @@ function OrderCard({
 const BOOKING_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: string; step: number }> = {
   pending:     { label: "Pending",     color: "text-amber-700",   bg: "bg-amber-50",   border: "border-amber-200",   icon: "fa-solid fa-clock",          step: 0 },
   confirmed:   { label: "Confirmed",   color: "text-blue-700",    bg: "bg-blue-50",    border: "border-blue-200",    icon: "fa-solid fa-circle-check",   step: 1 },
-  in_progress: { label: "In Progress", color: "text-violet-700",  bg: "bg-violet-50",  border: "border-violet-200",  icon: "fa-solid fa-person-digging", step: 2 },
+  in_progress: { label: "In Progress", color: "text-amber-800",   bg: "bg-amber-50",   border: "border-amber-200",   icon: "fa-solid fa-person-digging", step: 2 },
   completed:   { label: "Completed",   color: "text-emerald-700", bg: "bg-emerald-50", border: "border-emerald-200", icon: "fa-solid fa-circle-check",   step: 3 },
   cancelled:   { label: "Cancelled",   color: "text-rose-700",    bg: "bg-rose-50",    border: "border-rose-200",    icon: "fa-solid fa-ban",            step: -1 },
 };

@@ -180,7 +180,7 @@ function BookingsListPageContent() {
               </p>
               <Link
                 href="/services"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-dark-bg hover:opacity-90 transition"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-xs font-bold text-slate-950 hover:brightness-105 shadow-xs transition"
               >
                 <i className="fa-solid fa-magnifying-glass" />
                 Browse Services

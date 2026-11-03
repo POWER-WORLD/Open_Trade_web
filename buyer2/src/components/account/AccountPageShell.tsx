@@ -64,10 +64,10 @@ export function AccountPageShell({ title, subtitle, children }: AccountPageShell
   return (
     <section className="mx-auto w-full max-w-[1920px] px-3 py-6 sm:px-4 lg:px-5 xl:px-6">
       <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="bg-dark-tertiary px-5 py-5 text-white sm:px-7 sm:py-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-200">Buyer Account Center</p>
+        <div className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-6 text-slate-950 sm:px-7 sm:py-7 shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-900">Buyer Account Center</p>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-200 sm:text-base">{subtitle}</p>
+          <p className="mt-1 max-w-2xl text-sm text-slate-900 sm:text-base">{subtitle}</p>
         </div>
 
         <nav aria-label="Account pages" className="flex flex-wrap gap-2 border-t border-slate-200 bg-slate-50 p-3 sm:p-4">
@@ -80,8 +80,8 @@ export function AccountPageShell({ title, subtitle, children }: AccountPageShell
                 href={item.href}
                 className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
                   isActive
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                    ? "border-transparent bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-bold shadow-xs"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900 font-semibold"
                 }`}
                 aria-current={isActive ? "page" : undefined}
               >

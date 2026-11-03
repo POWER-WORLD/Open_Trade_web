@@ -344,7 +344,7 @@ export function AddressManager({
               type="button"
               disabled={isLoading || isBusy}
               onClick={() => void handleSubmit()}
-              className="flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex-1 rounded-lg bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:cursor-not-allowed disabled:opacity-60 shadow-xs"
             >
               {isBusy ? "Saving..." : editing_address_id ? "Update Address" : "Add Address"}
             </button>

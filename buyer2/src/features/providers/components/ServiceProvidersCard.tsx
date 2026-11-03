@@ -158,7 +158,7 @@ export type ServiceProvidersCardProps = {
   onAddToWishlist?: () => void;
 };
 
-const fallbackBannerImage = "/images/service_provider_banner.jpg";
+const fallbackBannerImage = "/images/placeholder-provider-banner.jpg";
 
 function resolveSellerTypeBadge(params: {
   shop_type?: string;
@@ -611,7 +611,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
       {/* ── Ambient cyan-teal glassmorphic backlight glow matching ShopCard ── */}
       <div className="pointer-events-none absolute -inset-8 -z-10 opacity-60">
         <div className="absolute top-1/4 -left-10 h-52 w-52 rounded-full bg-cyan-200/30 blur-3xl" />
-        <div className="absolute top-1/2 -right-10 h-52 w-52 rounded-full bg-purple-200/30 blur-3xl" />
+        <div className="absolute top-1/2 -right-10 h-52 w-52 rounded-full bg-amber-300/20 blur-3xl" />
         <div className="absolute -bottom-6 left-1/3 h-52 w-52 rounded-full bg-pink-100/35 blur-3xl" />
       </div>
 
@@ -776,7 +776,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
               }`}
             >
               <div className="flex items-start gap-2.5">
-                <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
                   <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <rect x="3" y="3" width="18" height="18" rx="2" />
                     <path d="M7 8h10M7 12h10M7 16h6" />
@@ -787,7 +787,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                       Listed Services ({effectiveServices.length})
                     </p>
-                    <span className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
+                    <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
                       Active
                     </span>
                   </div>
@@ -795,11 +795,11 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
                     {effectiveServices.map((svc) => (
                       <div
                         key={svc.id}
-                        className="flex items-center justify-between gap-1.5 rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-800 hover:bg-blue-50/70 transition-colors"
+                        className="flex items-center justify-between gap-1.5 rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-800 hover:bg-amber-50/70 transition-colors"
                       >
                         <span className="truncate font-medium text-slate-700">{svc.name}</span>
                         {svc.price !== undefined && svc.price > 0 && (
-                          <span className="shrink-0 text-[10px] font-bold text-blue-800">
+                          <span className="shrink-0 text-[10px] font-bold text-amber-800">
                             ₹{svc.price}
                           </span>
                         )}
@@ -860,7 +860,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
           }`}
         >
           <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+            <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -871,14 +871,14 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Provider Location</p>
                 <div className="flex items-center gap-1.5">
                   {resolvedDistanceBadge && (
-                    <span className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
+                    <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
                       {resolvedDistanceBadge}
                     </span>
                   )}
                   <button
                     type="button"
                     onClick={handleCopyAddress}
-                    className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition-colors cursor-pointer"
                     aria-label="Copy provider address"
                   >
                     {hasCopiedAddress ? (
@@ -915,11 +915,11 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
           onBlur={() => setIsLocationHovered(false)}
           tabIndex={0}
           aria-label={`Provider location: ${resolvedFullAddress}`}
-          className="group/loc inline-flex cursor-pointer items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-600 transition-colors hover:text-blue-600 focus:outline-hidden"
+          className="group/loc inline-flex cursor-pointer items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-600 transition-colors hover:text-amber-600 focus:outline-hidden"
         >
-          <span className="flex h-5 w-5 items-center justify-center rounded-full transition-all group-hover/loc:bg-blue-100 group-hover/loc:text-blue-600 group-hover/loc:scale-110">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full transition-all group-hover/loc:bg-amber-100 group-hover/loc:text-amber-600 group-hover/loc:scale-110">
             <svg
-              className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-colors group-hover/loc:text-blue-600"
+              className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-colors group-hover/loc:text-amber-600"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -939,14 +939,14 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
         <button
           type="button"
           onClick={handleMessage}
-          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-white/90 bg-white/70 shadow-2xs backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:shadow-xs active:scale-95"
+          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-white/90 bg-white/70 shadow-2xs backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:border-amber-300 hover:shadow-xs active:scale-95"
           aria-label="Message provider"
           title="Message provider"
         >
-          <svg className="h-3.5 w-3.5 text-slate-700 transition-colors group-hover:text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <svg className="h-3.5 w-3.5 text-slate-700 transition-colors group-hover:text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
           </svg>
-          <span className="text-[6.5px] font-bold tracking-wider uppercase text-slate-600 transition-colors group-hover:text-blue-600">
+          <span className="text-[6.5px] font-bold tracking-wider uppercase text-slate-600 transition-colors group-hover:text-amber-600">
             MESSAGE
           </span>
         </button>
@@ -957,9 +957,9 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
           onClick={handlePrimaryAction}
           disabled={isNavigating}
           aria-busy={isNavigating}
-          className="flex h-9 sm:h-9.5 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0070f3] to-[#0051cc] px-4 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-blue-500/25 transition-all duration-200 hover:from-[#0060df] hover:to-[#0047b3] hover:shadow-md hover:shadow-blue-500/35 active:scale-[0.98] disabled:cursor-wait disabled:opacity-85"
+          className="flex h-9 sm:h-9.5 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 text-xs sm:text-sm font-bold text-slate-950 shadow-sm shadow-amber-500/25 transition-all duration-200 hover:brightness-105 hover:shadow-md hover:shadow-amber-500/35 active:scale-[0.98] disabled:cursor-wait disabled:opacity-85"
         >
-          {isNavigating && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />}
+          {isNavigating && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />}
           <span>{isNavigating ? "Opening..." : actionLabel}</span>
         </button>
 
@@ -969,18 +969,18 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
           onClick={() => void handleWatchlist()}
           disabled={isWatchlistBusy}
           aria-busy={isWatchlistBusy}
-          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-white/90 bg-white/70 shadow-2xs backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:shadow-xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
+          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-white/90 bg-white/70 shadow-2xs backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:border-amber-300 hover:shadow-xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
           aria-label="Add to Watchlist"
           title="Add to Watchlist"
         >
           {isWatchlistBusy ? (
-            <CircularSpinner sizeClass="h-3.5 w-3.5" colorClass="border-blue-600" />
+            <CircularSpinner sizeClass="h-3.5 w-3.5" colorClass="border-amber-500" />
           ) : (
-            <svg className="h-3.5 w-3.5 text-slate-700 transition-colors group-hover:text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <svg className="h-3.5 w-3.5 text-slate-700 transition-colors group-hover:text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
             </svg>
           )}
-          <span className="max-w-[36px] text-center text-[5.5px] sm:text-[6px] font-bold leading-[7px] tracking-tight text-slate-600 transition-colors group-hover:text-blue-600">
+          <span className="max-w-[36px] text-center text-[5.5px] sm:text-[6px] font-bold leading-[7px] tracking-tight text-slate-600 transition-colors group-hover:text-amber-600">
             {isWatchlistBusy ? "..." : "Add to Watchlist"}
           </span>
         </button>

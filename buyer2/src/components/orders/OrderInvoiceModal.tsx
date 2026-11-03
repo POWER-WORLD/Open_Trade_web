@@ -3,6 +3,7 @@
 import React, { useCallback, useRef } from "react";
 import type { BuyerOrder } from "@/types/account";
 import type { ShopData } from "@/types/shop";
+import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
 
 interface OrderInvoiceModalProps {
   order: BuyerOrder;
@@ -242,10 +243,7 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
               <div className="flex flex-col sm:flex-row items-start justify-between gap-4 border-b border-slate-200 pb-6">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-white font-black text-sm">
-                      OT
-                    </span>
-                    <span className="text-xl font-extrabold tracking-tight text-slate-950">OPENED TRADE</span>
+                    <OpenedTradeLogo size="sm" />
                   </div>
                   <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-primary">
                     Tax Invoice &amp; Packaging Slip

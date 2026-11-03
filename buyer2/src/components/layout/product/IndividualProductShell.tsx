@@ -356,7 +356,7 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
                   className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-slate-300"
                 >
                   <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                    <Image src={relatedProduct.product_images?.[0] || relatedProduct.media?.thumbnail || "/assets/images/placeholder-product.svg"} alt={relatedProduct.product_name || "Product"} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
+                    <Image src={relatedProduct.product_images?.[0] || relatedProduct.media?.thumbnail || "/images/placeholder-product.svg"} alt={relatedProduct.product_name || "Product"} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
                   </div>
                   <div className="min-w-0">
                     <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedProduct.product_name}</p>

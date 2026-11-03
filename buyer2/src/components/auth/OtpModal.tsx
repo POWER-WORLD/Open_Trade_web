@@ -116,7 +116,7 @@ export function OtpModal({
           <button
             type="submit"
             disabled={isVerifying || otp.length !== 6}
-            className="w-full rounded-2xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isVerifying ? (
               <>

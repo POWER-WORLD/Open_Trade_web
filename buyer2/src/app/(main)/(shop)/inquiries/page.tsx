@@ -512,7 +512,7 @@ function InquiriesPageContent() {
                               ? 'bg-amber-100 text-amber-800'
                               : inquiry.status === 'closed'
                               ? 'bg-slate-100 text-slate-700'
-                              : 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800 border border-amber-200'
                           }`}
                         >
                           {inquiry.status.replace('_', ' ')}
@@ -542,7 +542,7 @@ function InquiriesPageContent() {
                               ? 'bg-amber-100 text-amber-800'
                               : activeInquiry.status === 'closed'
                               ? 'bg-slate-100 text-slate-700'
-                              : 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800 border border-amber-200'
                           }`}
                         >
                           {activeInquiry.status.replace('_', ' ')}
@@ -567,7 +567,7 @@ function InquiriesPageContent() {
                       <button
                         type="button"
                         onClick={handleChatLiveWithSeller}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-xs hover:brightness-105 active:scale-98 transition"
                       >
                         <i className="fa-solid fa-comments text-xs" />
                         <span>Chat Live with Seller</span>
@@ -647,7 +647,7 @@ function InquiriesPageContent() {
                           className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                             mine
                               ? 'ml-auto rounded-br-md bg-slate-900 text-white'
-                              : 'rounded-bl-md bg-blue-50/80 border border-blue-100 text-slate-900'
+                              : 'rounded-bl-md bg-amber-50/80 border border-amber-200 text-slate-900'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">

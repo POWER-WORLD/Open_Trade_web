@@ -68,7 +68,7 @@ function LoginPageContent() {
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-      <div className="rounded-2xl bg-dark-secondary p-4 text-white sm:p-5">
+      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 font-bold sm:p-5 shadow-xs">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">Buyer Login</p>
         <h1 className="mt-2 text-2xl font-bold">Welcome Back</h1>
         <p className="mt-1 text-sm text-slate-200">Sign in to continue shopping, tracking orders, and saving favorites.</p>
@@ -89,7 +89,7 @@ function LoginPageContent() {
               required
               value={identifier}
               onChange={(event) => setIdentifier(event.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/25"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
               placeholder="you@example.com or +15551234567"
             />
           </div>
@@ -100,7 +100,7 @@ function LoginPageContent() {
             <label htmlFor="password" className="block text-sm font-semibold text-slate-700">
               Password
             </label>
-            <Link href="/forgot-password" className="text-xs font-medium text-primary hover:text-primary-dark">
+            <Link href="/forgot-password" className="text-xs font-medium text-amber-600 hover:text-amber-700">
               Forgot password?
             </Link>
           </div>
@@ -114,7 +114,7 @@ function LoginPageContent() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/25"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-200"
               placeholder="Enter your password"
             />
           </div>
@@ -127,9 +127,9 @@ function LoginPageContent() {
           type="submit"
           disabled={isLoading}
           aria-busy={isLoading}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-dark-bg transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-70"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-95 shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-dark-bg" />}
+          {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />}
           <span>{isLoading ? "Signing in..." : "Sign in to openedtrade"}</span>
         </button>
       </form>
@@ -148,7 +148,7 @@ function LoginPageContent() {
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-sm">
         <p className="text-slate-600">
           New customer?{" "}
-          <Link href="/signup" className="font-semibold text-primary hover:text-primary-dark">
+          <Link href="/signup" className="font-semibold text-amber-600 hover:text-amber-700">
             Create an account
           </Link>
         </p>

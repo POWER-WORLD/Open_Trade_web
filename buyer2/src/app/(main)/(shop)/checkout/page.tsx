@@ -465,7 +465,7 @@ function CheckoutPageContent() {
                         <button
                           type="button"
                           onClick={() => setIsAddAddressModalOpen(true)}
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-dark-bg hover:opacity-90 transition"
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-xs font-bold text-slate-950 hover:brightness-105 shadow-xs transition"
                         >
                           <i className="fa-solid fa-plus" />
                           Add Delivery Address
@@ -744,8 +744,8 @@ function CheckoutPageContent() {
 
                     {/* Booking details card */}
                     {isBookingMode && (bBookingDate || bTimeSlot) && (
-                      <div className="mt-3 space-y-1.5 rounded-xl border border-violet-200 bg-violet-50 p-3">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-violet-600">Booking Details</p>
+                      <div className="mt-3 space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Booking Details</p>
                         {bPlanName && (
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-slate-500">Package</span>
@@ -994,7 +994,7 @@ function CheckoutPageContent() {
                   <button
                     type="submit"
                     disabled={isSavingAddress}
-                    className="rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-dark-bg hover:opacity-90 transition disabled:opacity-50 flex items-center gap-1.5"
+                    className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:brightness-105 shadow-xs transition disabled:opacity-50 flex items-center gap-1.5"
                   >
                     {isSavingAddress ? (
                       <>

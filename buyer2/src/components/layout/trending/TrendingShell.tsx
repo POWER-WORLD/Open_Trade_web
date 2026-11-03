@@ -42,7 +42,7 @@ const MANUAL_PAUSE_MS = 3500;
 const TRANSITION_MS = 500;
 const MAX_TRENDING_ITEMS = 10;
 const DETAIL_TRENDING_ITEMS = 5;
-const logoBgPalette = ["bg-indigo-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-violet-600"];
+const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 type TrendingCategory = "shops" | "products" | "services" | "providers";
 type TrendingItem = ShopData | ProductData | ServiceData | ServiceProviderData;
 type TrendingHandlers = {
@@ -189,7 +189,7 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
     const durationHours = Math.max(1, Math.round(durationMinutes / 60));
     const serviceImg = service.service_images?.[0] || service.media?.thumbnail || "";
     const providerAvatar = handlers.getServiceProviderAvatarImage?.(service);
-    const serviceTags = (service.tags ?? []).slice(0, 3).map((tag) => ({ name: tag, color: "indigo" }));
+    const serviceTags = (service.tags ?? []).slice(0, 3).map((tag) => ({ name: tag, color: "amber" }));
     const isPopular = (service.bookingCount ?? 0) >= 2000;
     const isAvailable = (service.status === "active" || service.status === "published") && (service.availability?.timeSlots?.length ?? 0) > 0;
 

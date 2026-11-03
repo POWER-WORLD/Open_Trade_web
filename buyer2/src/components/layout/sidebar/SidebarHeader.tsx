@@ -10,15 +10,15 @@ type SidebarHeaderProps = {
 
 export function SidebarHeader({ title, icon = "fa-solid fa-sliders", rightSlot, onClose, mobile = false }: SidebarHeaderProps) {
   return (
-    <div className="flex items-center justify-between px-3 py-2.5 bg-indigo-700 text-white shrink-0">
-      <h3 className="font-semibold text-xs sm:text-sm flex items-center gap-1.5 select-none">
+    <div className="flex items-center justify-between px-3.5 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shrink-0 shadow-2xs">
+      <h3 className="font-extrabold text-xs sm:text-sm flex items-center gap-2 select-none tracking-tight">
         <i className={icon} />
-        {title}
+        <span>{title}</span>
       </h3>
-      <div className="flex items-center gap-1.5">
-        {rightSlot && <div className="text-indigo-200 text-xs font-medium">{rightSlot}</div>}
+      <div className="flex items-center gap-2">
+        {rightSlot && <div className="text-slate-900 text-xs font-bold">{rightSlot}</div>}
         {mobile && onClose && (
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-indigo-600 transition-colors" aria-label="Close filters" type="button">
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-black/10 transition-colors text-slate-950" aria-label="Close filters" type="button">
             <i className="fa-solid fa-xmark text-sm" />
           </button>
         )}

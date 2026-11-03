@@ -130,7 +130,7 @@ function ProfilePageContent() {
                         />
                       </div>
                     ) : (
-                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-900 text-2xl font-bold text-white flex-shrink-0 shadow-md">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-2xl font-bold text-slate-950 flex-shrink-0 shadow-md">
                         {getInitials(profile?.buyer_full_name ?? "")}
                       </div>
                     )}
@@ -174,7 +174,7 @@ function ProfilePageContent() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href="/settings"
-                      className={`inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 ${
+                      className={`inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-xs transition hover:brightness-105 active:scale-98 ${
                         isLoading ? "pointer-events-none opacity-50" : ""
                       }`}
                     >

@@ -377,7 +377,7 @@ export default function CartPage() {
                 ) : (
                   <div className="space-y-4">
                     {serviceItems.map((item) => (
-                      <div key={item.ref_id} className="rounded-xl border border-violet-200 bg-violet-50/30">
+                      <div key={item.ref_id} className="rounded-xl border border-amber-200 bg-amber-50/30">
                         <div className="flex items-center gap-3 p-4">
                           <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
                             {item.order_item_thumbnail ? (
@@ -390,7 +390,7 @@ export default function CartPage() {
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-700">Service</span>
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Service</span>
                             <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.order_item_name}</p>
                             <p className="mt-0.5 text-sm font-bold text-primary">
                               {item.order_item_currency ?? "USD"} {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
@@ -400,17 +400,17 @@ export default function CartPage() {
                             Remove
                           </button>
                         </div>
-                        <div className="border-t border-violet-200 bg-violet-50 px-4 py-3">
+                        <div className="border-t border-amber-200 bg-amber-50/60 px-4 py-3">
                           <div className="flex items-center justify-between gap-3">
                             <p className="text-xs text-slate-600">
-                              <i className="fa-solid fa-circle-info mr-1 text-violet-500" />
+                              <i className="fa-solid fa-circle-info mr-1 text-amber-500" />
                               Choose date, time &amp; details to book.
                             </p>
                             {/* Opens booking modal FIRST, then goes to checkout */}
                             <button
                               type="button"
                               onClick={() => setBookingItem(item)}
-                              className="inline-flex flex-shrink-0 items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-violet-700"
+                              className="inline-flex flex-shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition shadow-xs hover:brightness-105 active:scale-98"
                             >
                               <i className="fa-solid fa-calendar-check text-[10px]" />
                               Book &amp; Checkout

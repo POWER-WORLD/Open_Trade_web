@@ -2,20 +2,32 @@
 
 :root {
   --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --background: #f8fafc;
+  --background: #ffffff;
   --foreground: #0f172a;
   --navbar-row2-height: 64px;
   --navbar-row3-height: 44px;
   --navbar-row3-top: var(--navbar-row2-height);
   --navbar-row4-top: calc(var(--navbar-row2-height) + var(--navbar-row3-height));
+
+  /* Brand Palette Tokens extracted from OpenedTrade banner */
+  --brand-yellow: #fbbf24;
+  --brand-gold: #f59e0b;
+  --brand-amber: #f58714;
+  --brand-orange: #ff8a00;
+  --brand-orange-deep: #ea580c;
 }
 
 @theme {
-  --color-primary: #ff9900;
-  --color-primary-dark: #e68a00;
-  --color-dark-bg: #131921;
-  --color-dark-secondary: #232f3e;
-  --color-dark-tertiary: #37475a;
+  --color-primary: #f59e0b;
+  --color-primary-dark: #d97706;
+  --color-primary-light: #fef3c7;
+  --color-brand-yellow: #fbbf24;
+  --color-brand-gold: #f59e0b;
+  --color-brand-orange: #ff8a00;
+  --color-brand-orange-deep: #ea580c;
+  --color-dark-bg: #0f172a;
+  --color-dark-secondary: #1e293b;
+  --color-dark-tertiary: #334155;
 }
 
 body {
@@ -27,27 +39,73 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ─── Brand Gradient & Glow Utilities ────────────────────────────────────────── */
+.bg-brand-gradient {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #ff8a00 100%);
+}
+
+.bg-brand-gradient-hover:hover {
+  background: linear-gradient(135deg, #fcd34d 0%, #fbbf24 50%, #f59e0b 100%);
+}
+
+.bg-brand-pill {
+  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 50%, #ff8a00 100%);
+}
+
+.text-brand-gradient {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #ff8a00 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.btn-brand-gradient {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #ff8a00 100%);
+  color: #0f172a;
+  font-weight: 700;
+  box-shadow: 0 4px 14px -2px rgba(245, 158, 11, 0.35);
+  transition: all 0.25s ease-in-out;
+}
+
+.btn-brand-gradient:hover {
+  filter: brightness(1.05);
+  box-shadow: 0 6px 20px -2px rgba(245, 158, 11, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn-brand-gradient:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px -1px rgba(245, 158, 11, 0.3);
+}
+
+.glow-brand {
+  box-shadow: 0 0 25px -4px rgba(245, 158, 11, 0.35);
+}
+
+.glow-brand-lg {
+  box-shadow: 0 10px 35px -5px rgba(245, 158, 11, 0.45);
+}
+
 /* Glassmorphism primitives */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  border: 1px solid rgba(226, 232, 240, 0.9);
 }
 
 .glass-panel-dark {
-  background: rgba(35, 47, 62, 0.85);
+  background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .glow-primary {
-  box-shadow: 0 0 25px -5px rgba(255, 153, 0, 0.35);
+  box-shadow: 0 0 25px -5px rgba(245, 158, 11, 0.4);
 }
 
 .glow-subtle {
-  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.06);
 }
 
 /* Scrollbar styling */
@@ -66,17 +124,17 @@ body {
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(241, 245, 249, 0.8);
   border-radius: 8px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(203, 213, 225, 0.8);
   border-radius: 8px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 153, 0, 0.5);
+  background: rgba(245, 158, 11, 0.6);
 }
 
 /* Safari zoom & mobile styling */
@@ -95,7 +153,7 @@ html {
 
 /* ─── Keyframe animations ─────────────────────────────────────────────────── */
 
-/* Skeleton shimmer — used by SkeletonLoader.tsx primitives */
+/* Skeleton shimmer */
 @keyframes skeletonShimmer {
   0%   { background-position: 100% 0; }
   100% { background-position: -100% 0; }
@@ -105,7 +163,7 @@ html {
   animation: skeletonShimmer 1.5s ease-in-out infinite;
 }
 
-/* Fade-in-up — for cards appearing after skeleton resolves */
+/* Fade-in-up */
 @keyframes fadeInUp {
   from {
     opacity: 0;
@@ -131,7 +189,7 @@ html {
   animation: fadeIn 0.25s ease-out forwards;
 }
 
-/* Pulse glow — decorative only */
+/* Pulse glow */
 @keyframes pulseGlow {
   0%, 100% { opacity: 0.4; transform: scale(1); }
   50%       { opacity: 0.8; transform: scale(1.05); }
@@ -141,7 +199,7 @@ html {
   animation: pulseGlow 4s ease-in-out infinite;
 }
 
-/* Content entry — applied once data resolves */
+/* Content entry */
 .content-entry {
   animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

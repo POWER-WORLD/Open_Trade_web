@@ -166,7 +166,7 @@ export default function BookServicePage() {
                   type="button"
                   onClick={handleBooking}
                   disabled={isSubmitting || !bookingDate}
-                  className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-dark-bg transition hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>

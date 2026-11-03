@@ -55,7 +55,7 @@ export function DealsShell({ productsData, servicesData }: DealsShellProps) {
                 onClick={() => setActiveTab("products")}
                 className={`rounded-lg px-3 py-2 text-sm font-semibold transition-all sm:px-4 ${
                   activeTab === "products"
-                    ? "bg-primary text-dark-bg shadow-sm"
+                    ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs"
                     : "text-slate-600 hover:bg-white hover:text-slate-900"
                 }`}
               >
@@ -66,7 +66,7 @@ export function DealsShell({ productsData, servicesData }: DealsShellProps) {
                 onClick={() => setActiveTab("services")}
                 className={`rounded-lg px-3 py-2 text-sm font-semibold transition-all sm:px-4 ${
                   activeTab === "services"
-                    ? "bg-primary text-dark-bg shadow-sm"
+                    ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs"
                     : "text-slate-600 hover:bg-white hover:text-slate-900"
                 }`}
               >
