@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
 import healthRoutes from './routes/healthRoutes';
+import { connectMongoDB } from './database/mongodb';
+import mongoose from 'mongoose';
 import { authRouter } from './modules/auth/auth.routes';
 import { applicationRouter } from './modules/applications/application.routes';
 import { deliveryRouter } from './modules/delivery/delivery.routes';
@@ -43,6 +45,15 @@ app.get('/health', (_req: Request, res: Response) => {
     service: 'openedtrade-delivery-backend',
     timestamp: new Date().toISOString(),
   });
+});
+
+app.use(async (_req, _res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    try {
+      await connectMongoDB();
+    } catch {}
+  }
+  next();
 });
 
 app.use('/api', healthRoutes);

@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { pool } from '../db/pool';
 import { envValidation } from '../config/env';
+import { connectMongoDB } from '../database/mongodb';
 
 const router = Router();
 
@@ -11,6 +12,11 @@ const router = Router();
  * Standardized across all OpenedTrade backend services.
  */
 router.get('/health', async (_req: Request, res: Response) => {
+  if (mongoose.connection.readyState !== 1) {
+    try {
+      await connectMongoDB();
+    } catch {}
+  }
   const mongoState = mongoose.connection.readyState;
   // Mongoose readyState: 0=disconnected, 1=connected, 2=connecting, 3=disconnecting
   const mongoStateMap: Record<number, string> = {
