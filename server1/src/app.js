@@ -100,7 +100,7 @@ const initializeDatabases = async () => {
 };
 
 app.use(async (req, res, next) => {
-  if (req.path === '/' || req.path === '/health' || req.path === '/api/health') {
+  if (req.path === '/' || req.path === '/health') {
     return next();
   }
 
