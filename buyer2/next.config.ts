@@ -7,11 +7,11 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_API_ORIGIN:
       process.env.NEXT_PUBLIC_API_ORIGIN || "http://localhost:5002",
     NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME:
-      process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "",
+      process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "wlvji4hx",
     NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET:
       process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET ||
       process.env.NEXT_PUBLIC_CLOUDINARY_UNSIGNED_PRESET ||
-      "",
+      "opentrade_upload",
   },
   images: {
     remotePatterns: [
