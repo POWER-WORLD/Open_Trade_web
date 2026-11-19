@@ -4,11 +4,12 @@ import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/types/service";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
 
-type FeaturedServicesProps = {
+export interface FeaturedServicesProps {
   servicesData: ServiceData[];
-};
+}
 
-const categoryKey = (value?: string) => (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+const categoryKey = (value?: string) =>
+  (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 export function FeaturedServices({ servicesData }: FeaturedServicesProps) {
   const featuredServices = getFeaturedServices(servicesData);
@@ -16,10 +17,14 @@ export function FeaturedServices({ servicesData }: FeaturedServicesProps) {
   return (
     <FeaturedSection
       title="Featured Services"
-      subtitle="Trending service experiences selected from top booking and satisfaction performance."
+      subtitle="Trending service experiences selected from top booking completion and client satisfaction performance."
+      badgeLabel="Top Services"
     >
       {featuredServices.map((service) => (
-        <div key={service.service_id} className="transition-transform duration-200 hover:-translate-y-1">
+        <div
+          key={`featured-srv-${service.service_id}`}
+          className="h-full w-full transition-transform duration-200 hover:-translate-y-1"
+        >
           <ServicesCard
             service_id={service.service_id}
             provider_id={service.provider_id}
@@ -38,7 +43,7 @@ export function FeaturedServices({ servicesData }: FeaturedServicesProps) {
             currency={service.pricing?.currency || "INR"}
             priceUnit={service.pricing?.type === "hourly" ? "/hr" : "start"}
             duration={`${Math.max(1, Math.round((service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60) / 60))}h`}
-            rating={service.rating ?? 4.5}
+            rating={service.rating ?? 4.8}
             reviewsCount={service.reviewsCount ?? 0}
             image={service.service_images?.[0] || service.media?.thumbnail}
             providerName={`Provider ${service.provider_id.replace("provider_", "#")}`}
@@ -52,3 +57,5 @@ export function FeaturedServices({ servicesData }: FeaturedServicesProps) {
     </FeaturedSection>
   );
 }
+
+export default FeaturedServices;

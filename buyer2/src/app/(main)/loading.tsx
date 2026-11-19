@@ -1,10 +1,9 @@
-import { ListingPageSkeleton } from "@/components/ui/SkeletonLoader";
+import { MainMarketplaceRouteSkeleton } from "@/components/layout/main/CatalogSkeletonScreens";
 
 /**
- * MainLoading — shown by Next.js while the main layout route segment suspends.
- * Uses the full ListingPageSkeleton so the user sees the exact shape of the
- * incoming page rather than a generic pulse block.
+ * MainLoading — Next.js root main route loading skeleton.
+ * Renders realistic hero banner, responsive catalog layout, and card skeletons.
  */
 export default function MainLoading() {
-  return <ListingPageSkeleton cardVariant="product" cardCount={10} />;
+  return <MainMarketplaceRouteSkeleton />;
 }

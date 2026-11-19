@@ -1,7 +1,7 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-
 import type { ShopData } from "@/types/shop";
 
 type ProductSellerInfoProps = {
@@ -9,42 +9,105 @@ type ProductSellerInfoProps = {
   brand?: string;
 };
 
-export function ProductSellerInfo({ shop, brand = "Seller" }: ProductSellerInfoProps) {
+export function ProductSellerInfo({ shop, brand = "Authorized Merchant" }: ProductSellerInfoProps) {
   if (!shop) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <h3 className="text-lg font-semibold text-slate-900">Seller Information</h3>
-        <p className="mt-2 text-sm text-slate-600">Sold and fulfilled by {brand}. Seller profile is not currently available.</p>
+      <section
+        aria-label="Merchant details"
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+            <i className="fa-solid fa-store text-base" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Sold & Fulfilled by {brand}</h3>
+            <p className="text-xs text-slate-500">Verified platform supplier partner.</p>
+          </div>
+        </div>
       </section>
     );
   }
 
+  const sellerName = shop.shop_name || shop.name || brand;
+  const sellerRating = Number(shop.rating ?? 4.8);
+  const responseRate = shop.stats?.responseRate ?? 96;
+  const isVerified = Boolean(shop.isVerified ?? true);
+  const shopHref = `/shop/${encodeURIComponent(shop.shop_slug || shop.shop_id || shop.slug || "")}`;
+  const avatarUrl = shop.shop_logo_url || shop.media?.logoImage || shop.seller_profile_image;
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <section
+      aria-label="Merchant and fulfillment details"
+      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+    >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-slate-900">Seller Information</h3>
-          <p className="mt-1 text-sm text-slate-600">{shop.shop_name || shop.name}</p>
+        <div className="flex items-center gap-3.5 min-w-0">
+          {avatarUrl ? (
+            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              <Image
+                src={avatarUrl}
+                alt={sellerName}
+                fill
+                sizes="48px"
+                className="object-cover"
+                unoptimized
+                loading="lazy"
+              />
+            </div>
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-sm font-bold text-white shadow-xs">
+              {sellerName.slice(0, 2).toUpperCase()}
+            </div>
+          )}
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-base font-bold text-slate-900">{sellerName}</h3>
+              {isVerified && (
+                <span
+                  title="Verified Merchant"
+                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200"
+                >
+                  <i className="fa-solid fa-circle-check text-[9px]" />
+                  Verified
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              {shop.tagline || "Official registered merchant partner"}
+            </p>
+          </div>
         </div>
 
-        <Link href={`/shop/${encodeURIComponent(shop.shop_slug || shop.shop_id || shop.slug || "")}`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700">
+        <Link
+          href={shopHref}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
           <i className="fa-solid fa-store text-xs" />
-          Visit Shop
+          <span>Visit Storefront</span>
         </Link>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Seller Rating</p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">{(shop.rating ?? 4.5).toFixed(1)} / 5.0</p>
+      <div className="mt-4 grid grid-cols-3 gap-2.5">
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Merchant Rating</p>
+          <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+            <i className="fa-solid fa-star text-amber-500 text-[11px] mr-1" />
+            {sellerRating.toFixed(1)}
+          </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Response Rate</p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">{shop.stats?.responseRate ?? 95}%</p>
+
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Response Rate</p>
+          <p className="mt-0.5 text-sm font-extrabold text-emerald-700">{responseRate}%</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Badge</p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">{shop.isVerified ? (shop.verificationLevel || "Verified Merchant") : "Standard Seller"}</p>
+
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quality Level</p>
+          <p className="mt-0.5 text-xs font-bold text-slate-800 truncate">
+            {shop.verificationLevel || "Top Merchant"}
+          </p>
         </div>
       </div>
     </section>

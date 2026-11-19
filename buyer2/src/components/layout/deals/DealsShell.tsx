@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useState } from "react";
 
 import { DealsOnProducts } from "@/components/layout/deals/DealsOnProducts";
 import { DealsOnServices } from "@/components/layout/deals/DealsOnServices";
@@ -9,21 +9,22 @@ import type { DealsFilterState, DealsSortBy } from "@/components/layout/deals/de
 import type { ProductData } from "@/types/product";
 import type { ServiceData } from "@/types/service";
 
-type DealsShellProps = {
+export interface DealsShellProps {
   productsData: ProductData[];
   servicesData: ServiceData[];
-};
+  className?: string;
+}
 
-type DealsTab = "products" | "services";
+export type DealsTab = "products" | "services";
 
-export function DealsShell({ productsData, servicesData }: DealsShellProps) {
+export function DealsShell({ productsData, servicesData, className = "" }: DealsShellProps) {
   const [activeTab, setActiveTab] = useState<DealsTab>("products");
   const [filters, setFilters] = useState<DealsFilterState>(DEFAULT_DEALS_FILTERS);
 
-  const sectionTitle = useMemo(
-    () => (activeTab === "products" ? "DealsOnProducts" : "DealsOnServices"),
-    [activeTab],
-  );
+  const searchInputId = useId();
+  const discountSelectId = useId();
+  const ratingSelectId = useId();
+  const sortSelectId = useId();
 
   const availabilityLabel = activeTab === "products" ? "In stock only" : "Available now only";
 
@@ -39,101 +40,175 @@ export function DealsShell({ productsData, servicesData }: DealsShellProps) {
   };
 
   return (
-    <section className="bg-slate-50 py-5 sm:py-6 lg:py-8">
+    <section
+      role="region"
+      aria-label="Marketplace Deals"
+      className={`bg-slate-50/60 py-5 sm:py-6 lg:py-8 ${className}`.trim()}
+    >
       <div className="mx-auto w-full max-w-[1920px] space-y-4 px-3 sm:space-y-5 sm:px-4 lg:px-5 xl:px-6">
-        <section className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Marketplace Savings</p>
-              <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">Deals</h1>
-              <p className="mt-1 text-sm text-slate-600 sm:text-base">Browse high-discount offers across products and services.</p>
+        {/* Header & Control Surface */}
+        <header className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-red-300/80 bg-gradient-to-r from-red-50 to-orange-50 px-3 py-0.5 text-xs font-black uppercase tracking-wider text-red-900 shadow-2xs">
+                <i className="fa-solid fa-bolt text-red-600 text-xs" aria-hidden="true" />
+                <span>Massive Savings</span>
+              </div>
+              <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl lg:text-[2rem]">
+                Today&apos;s Hot Deals
+              </h1>
+              <p className="text-xs sm:text-sm font-medium text-slate-600 max-w-2xl leading-relaxed">
+                Unlock exclusive limited-time discounts starting at 40% off across top-rated products and professional services.
+              </p>
             </div>
 
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            {/* Accessible Tab Switcher */}
+            <div
+              role="tablist"
+              aria-label="Deals Category Tabs"
+              className="inline-flex rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 shadow-2xs"
+            >
               <button
                 type="button"
+                role="tab"
+                id="tab-deal-products"
+                aria-controls="panel-deal-products"
+                aria-selected={activeTab === "products"}
                 onClick={() => setActiveTab("products")}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold transition-all sm:px-4 ${
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-bold transition-all ${
                   activeTab === "products"
-                    ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs"
-                    : "text-slate-600 hover:bg-white hover:text-slate-900"
-                }`}
+                    ? "bg-white text-slate-950 shadow-xs border border-slate-200/60"
+                    : "text-slate-600 hover:text-slate-950 hover:bg-white/50"
+                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500`}
               >
-                DealsOnProducts
+                <i className="fa-solid fa-box text-xs text-amber-500" aria-hidden="true" />
+                <span>Product Deals</span>
               </button>
               <button
                 type="button"
+                role="tab"
+                id="tab-deal-services"
+                aria-controls="panel-deal-services"
+                aria-selected={activeTab === "services"}
                 onClick={() => setActiveTab("services")}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold transition-all sm:px-4 ${
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-bold transition-all ${
                   activeTab === "services"
-                    ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs"
-                    : "text-slate-600 hover:bg-white hover:text-slate-900"
-                }`}
+                    ? "bg-white text-slate-950 shadow-xs border border-slate-200/60"
+                    : "text-slate-600 hover:text-slate-950 hover:bg-white/50"
+                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500`}
               >
-                DealsOnServices
+                <i className="fa-solid fa-screwdriver-wrench text-xs text-amber-500" aria-hidden="true" />
+                <span>Service Deals</span>
               </button>
             </div>
           </div>
 
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-            <label className="relative block lg:col-span-2">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Search</span>
-              <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-[34px] text-xs text-slate-400" />
-              <input
-                type="text"
-                value={filters.searchQuery}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setFilters((current) => ({ ...current, searchQuery: value }));
-                }}
-                placeholder={activeTab === "products" ? "Search product deals" : "Search service deals"}
-                className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:bg-white focus:ring-2 focus:ring-slate-200"
-              />
-            </label>
+          {/* Filter Bar */}
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5 pt-3 border-t border-slate-100">
+            {/* Search Input */}
+            <div className="relative block lg:col-span-2">
+              <label
+                htmlFor={searchInputId}
+                className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500"
+              >
+                Search Offers
+              </label>
+              <div className="relative">
+                <i
+                  className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  id={searchInputId}
+                  type="text"
+                  value={filters.searchQuery}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setFilters((current) => ({ ...current, searchQuery: value }));
+                  }}
+                  placeholder={
+                    activeTab === "products"
+                      ? "Search discounted products by name or brand..."
+                      : "Search discounted services by title or skill..."
+                  }
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-8 text-xs sm:text-sm text-slate-700 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-400/30"
+                />
+                {filters.searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Clear search query"
+                    onClick={() => setFilters((current) => ({ ...current, searchQuery: "" }))}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                  >
+                    <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
 
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Min Discount</span>
+            {/* Min Discount Select */}
+            <div>
+              <label
+                htmlFor={discountSelectId}
+                className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500"
+              >
+                Min Discount
+              </label>
               <select
+                id={discountSelectId}
                 value={filters.minDiscount}
                 onChange={(event) => {
                   const value = Number(event.target.value);
                   setFilters((current) => ({ ...current, minDiscount: value }));
                 }}
-                className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               >
                 {[40, 50, 60, 70, 80].map((option) => (
                   <option key={option} value={option}>
-                    {option}%+
+                    {option}%+ OFF
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
 
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Min Rating</span>
+            {/* Min Rating Select */}
+            <div>
+              <label
+                htmlFor={ratingSelectId}
+                className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500"
+              >
+                Min Rating
+              </label>
               <select
+                id={ratingSelectId}
                 value={filters.minRating}
                 onChange={(event) => {
                   const value = Number(event.target.value);
                   setFilters((current) => ({ ...current, minRating: value }));
                 }}
-                className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
+                className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               >
-                {[0, 3, 4, 4.5].map((option) => (
-                  <option key={option} value={option}>
-                    {option === 0 ? "Any" : `${option}+ stars`}
-                  </option>
-                ))}
+                <option value={0}>Any Rating</option>
+                <option value={3}>3.0+ Stars</option>
+                <option value={4}>4.0+ Stars</option>
+                <option value={4.5}>4.5+ Stars</option>
               </select>
-            </label>
+            </div>
 
+            {/* Sort & Quick Toggles */}
             <div className="flex items-end gap-2">
               <div className="flex-1">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sort</span>
+                <label
+                  htmlFor={sortSelectId}
+                  className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500"
+                >
+                  Sort By
+                </label>
                 <select
+                  id={sortSelectId}
                   value={filters.sortBy}
                   onChange={(event) => updateSortBy(event.target.value)}
-                  className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 outline-none transition focus:border-slate-300 focus:ring-2 focus:ring-slate-200"
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 >
                   <option value="discount_desc">Biggest Discount</option>
                   <option value="rating_desc">Top Rated</option>
@@ -141,36 +216,50 @@ export function DealsShell({ productsData, servicesData }: DealsShellProps) {
                   <option value="price_high_low">Price: High to Low</option>
                 </select>
               </div>
+
               <button
                 type="button"
                 onClick={() => {
                   setFilters((current) => ({ ...current, showAvailableOnly: !current.showAvailableOnly }));
                 }}
-                className={`h-9 rounded-xl border px-3 text-xs font-semibold transition ${filters.showAvailableOnly ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+                aria-pressed={filters.showAvailableOnly}
+                className={`h-9 shrink-0 rounded-xl border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+                  filters.showAvailableOnly
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800 shadow-2xs"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                }`}
               >
                 {availabilityLabel}
               </button>
+
               <button
                 type="button"
                 onClick={resetFilters}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-slate-300"
+                className="h-9 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               >
+                <i className="fa-solid fa-rotate-left mr-1 text-[11px]" aria-hidden="true" />
                 Reset
               </button>
             </div>
           </div>
-        </section>
+        </header>
 
-        <section className="min-h-[16rem] rounded-2xl border border-slate-200 bg-white p-3.5 transition-all duration-300 sm:p-4">
-          <div key={sectionTitle} className="transition-opacity duration-200">
-            {activeTab === "products" ? (
-              <DealsOnProducts productsData={productsData} filters={filters} />
-            ) : (
-              <DealsOnServices servicesData={servicesData} filters={filters} />
-            )}
-          </div>
+        {/* Tab Panels */}
+        <section
+          role="tabpanel"
+          id={`panel-deal-${activeTab}`}
+          aria-labelledby={`tab-deal-${activeTab}`}
+          className="min-h-[16rem] rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-2xs transition-all duration-300"
+        >
+          {activeTab === "products" ? (
+            <DealsOnProducts productsData={productsData} filters={filters} onResetFilters={resetFilters} />
+          ) : (
+            <DealsOnServices servicesData={servicesData} filters={filters} onResetFilters={resetFilters} />
+          )}
         </section>
       </div>
     </section>
   );
 }
+
+export default DealsShell;

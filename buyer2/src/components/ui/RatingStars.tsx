@@ -1,19 +1,45 @@
-type RatingStarsProps = {
+/**
+ * RatingStars — Accessible star rating visual indicator.
+ */
+export type RatingStarsProps = {
   rating: number;
   sizeClass?: string;
   activeColorClass?: string;
+  className?: string;
 };
 
-export function RatingStars({ rating, sizeClass = "text-xs", activeColorClass = "text-primary" }: RatingStarsProps) {
-  const full = Math.floor(rating);
-  const hasHalf = rating - full >= 0.5;
+export function RatingStars({
+  rating,
+  sizeClass = "text-xs",
+  activeColorClass = "text-amber-500",
+  className = "",
+}: RatingStarsProps) {
+  const safeRating = Math.max(0, Math.min(5, Number.isFinite(rating) ? rating : 0));
+  const full = Math.floor(safeRating);
+  const hasHalf = safeRating - full >= 0.5;
 
   return (
-    <div className="flex items-center">
+    <div
+      role="img"
+      aria-label={`${safeRating.toFixed(1)} out of 5 stars`}
+      className={`inline-flex items-center gap-0.5 ${className}`}
+    >
       {Array.from({ length: 5 }).map((_, idx) => {
         const star = idx + 1;
-        const icon = star <= full ? "fa-solid fa-star" : hasHalf && star === full + 1 ? "fa-solid fa-star-half-stroke" : "fa-regular fa-star";
-        return <i key={star} className={`${icon} ${activeColorClass} ${sizeClass}`} />;
+        const icon =
+          star <= full
+            ? "fa-solid fa-star"
+            : hasHalf && star === full + 1
+            ? "fa-solid fa-star-half-stroke"
+            : "fa-regular fa-star text-slate-300";
+
+        return (
+          <i
+            key={star}
+            aria-hidden="true"
+            className={`${icon} ${star <= full || (hasHalf && star === full + 1) ? activeColorClass : ""} ${sizeClass}`}
+          />
+        );
       })}
     </div>
   );

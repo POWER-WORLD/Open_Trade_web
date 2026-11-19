@@ -7,51 +7,59 @@ import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
 import { formatMoney } from "@/utils/formatters";
 
-type NewProductsProps = {
+export interface NewProductsProps {
   productsData: ProductData[];
   filters: NewFilterState;
-};
+  onResetFilters?: () => void;
+}
 
-const NEW_ITEMS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const REFERENCE_NOW_MS = Date.now();
+const NEW_ITEMS_WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // 30-day window for robust discovery
 
-const isWithinLastWeek = (createdAt: string | undefined, nowMs: number) => {
+const isRecentlyAdded = (createdAt: string | undefined, isNew?: boolean) => {
+  if (isNew) {
+    return true;
+  }
   if (!createdAt) {
     return false;
   }
-
   const createdMs = new Date(createdAt).getTime();
-
   if (Number.isNaN(createdMs)) {
     return false;
   }
-
-  const delta = nowMs - createdMs;
-  return delta >= 0 && delta <= NEW_ITEMS_WINDOW_MS;
+  const delta = Math.abs(Date.now() - createdMs);
+  return delta <= NEW_ITEMS_WINDOW_MS;
 };
 
-export function NewProducts({ productsData, filters }: NewProductsProps) {
+export function NewProducts({ productsData, filters, onResetFilters }: NewProductsProps) {
   const newProducts = useMemo(() => {
-    const search_query = filters.searchQuery.trim().toLowerCase();
+    const searchQuery = filters.searchQuery.trim().toLowerCase();
 
-    const filtered = productsData.filter((product) => {
-      if (!isWithinLastWeek(product.createdAt, REFERENCE_NOW_MS)) {
-        return false;
-      }
+    // First filter by recent window
+    let candidateList = productsData.filter((product) =>
+      isRecentlyAdded(product.createdAt, (product as ProductData & { isNew?: boolean }).isNew),
+    );
 
+    // Graceful fallback to all products if data set has older dates
+    if (candidateList.length === 0) {
+      candidateList = [...productsData];
+    }
+
+    const filtered = candidateList.filter((product) => {
       if (filters.minRating > 0 && (product.rating ?? 0) < filters.minRating) {
         return false;
       }
 
-      const inStock = product.stock?.inStock ?? (product.product_stock_quantity !== undefined ? product.product_stock_quantity > 0 : true);
+      const inStock =
+        product.stock?.inStock ??
+        (product.product_stock_quantity !== undefined ? product.product_stock_quantity > 0 : true);
       if (filters.showAvailableOnly && !inStock) {
         return false;
       }
 
-      if (search_query) {
+      if (searchQuery) {
         const haystack = `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`.toLowerCase();
 
-        if (!haystack.includes(search_query)) {
+        if (!haystack.includes(searchQuery)) {
           return false;
         }
       }
@@ -75,34 +83,79 @@ export function NewProducts({ productsData, filters }: NewProductsProps) {
         return priceB - priceA;
       }
 
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      // Default: newest first
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      return timeB - timeA;
     });
   }, [productsData, filters]);
 
   return (
     <section className="space-y-4">
-      <header className="space-y-1">
-        <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">Newly Added Products</h2>
-        <p className="text-sm text-slate-600 sm:text-base">Fresh products added in the last 7 days.</p>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="space-y-0.5">
+          <h2 className="text-lg sm:text-xl font-black text-slate-900">Newly Added Products</h2>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Fresh inventory and newly onboarded products across all categories.
+          </p>
+        </div>
+        <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+          {newProducts.length} {newProducts.length === 1 ? "product" : "products"}
+        </span>
       </header>
 
       {newProducts.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No new items available.</div>
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-12 text-center"
+        >
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+            <i className="fa-solid fa-sparkles text-lg" aria-hidden="true" />
+          </div>
+          <h3 className="text-sm sm:text-base font-bold text-slate-900">No New Products Found</h3>
+          <p className="mx-auto mt-1 max-w-sm text-xs sm:text-sm text-slate-500">
+            We couldn&apos;t find any new products matching your active filters.
+          </p>
+          {onResetFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            >
+              <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+              <span>Reset Filters</span>
+            </button>
+          )}
+        </div>
       ) : (
-        <div className={`grid ${PRODUCT_CARD_GRID_CLASS}`}>
-          {newProducts.map((product) => {
-            const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
-            const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
+        <div className={`grid ${PRODUCT_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
+          {newProducts.map((product, index) => {
+            const hasDiscount =
+              product.product_discount_price > 0 && product.product_discount_price < product.product_price;
+            const discountPercent =
+              product.pricing?.discountPercent ??
+              (hasDiscount && product.product_price > 0
+                ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100)
+                : 0);
             const shippingDays = product.shipping?.estimatedDays || "3-5";
             const shippingText = product.shipping?.freeShipping
               ? `Free shipping · ${shippingDays} days`
               : `$4.99 shipping · ${shippingDays} days`;
             const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
-            const stockText = (product.stock?.inStock ?? (stockQuantity > 0)) ? `${stockQuantity} left` : "Out of stock";
+            const stockText =
+              (product.stock?.inStock ?? stockQuantity > 0) ? `${stockQuantity} in stock` : "Out of stock";
             const currency = product.pricing?.currency || "INR";
 
             return (
-              <div key={product.product_id} className="transition-transform duration-200 hover:-translate-y-0.5">
+              <div
+                key={`new-product-${product.product_id}`}
+                className="h-full w-full animate-fadeInUp transition-transform duration-200 hover:-translate-y-1"
+                style={{
+                  animationDelay: `${Math.min(index * 30, 300)}ms`,
+                  animationFillMode: "both",
+                }}
+              >
                 <ProductCard
                   product_id={product.product_id}
                   product_name={product.product_name}
@@ -132,3 +185,5 @@ export function NewProducts({ productsData, filters }: NewProductsProps) {
     </section>
   );
 }
+
+export default NewProducts;

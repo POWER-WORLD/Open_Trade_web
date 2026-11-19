@@ -3,9 +3,9 @@ import { getFeaturedShops } from "@/components/layout/featured/featuredSelection
 import { ShopCard } from "@/features/shop/components/ShopCard";
 import type { ShopData } from "@/types/shop";
 
-type FeaturedShopProps = {
+export interface FeaturedShopProps {
   shopsData: ShopData[];
-};
+}
 
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 
@@ -15,11 +15,15 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
   return (
     <FeaturedSection
       title="Featured Shops"
-      subtitle="Curated storefronts with top ratings, loyal customers, and strong marketplace momentum."
+      subtitle="Curated storefronts with top ratings, verified merchant status, and strong marketplace momentum."
+      badgeLabel="Verified Stores"
       isShopSection
     >
       {featuredShops.map((shop, idx) => (
-        <div key={shop.shop_id} className="transition-transform duration-200 hover:-translate-y-1">
+        <div
+          key={`featured-shop-${shop.shop_id}`}
+          className="h-full w-full transition-transform duration-200 hover:-translate-y-1"
+        >
           <ShopCard
             shop_id={shop.shop_id}
             seller_id={shop.seller_id}
@@ -62,3 +66,5 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
     </FeaturedSection>
   );
 }
+
+export default FeaturedShop;

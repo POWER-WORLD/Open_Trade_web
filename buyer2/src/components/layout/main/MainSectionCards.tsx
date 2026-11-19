@@ -5,14 +5,25 @@ import { DENSE_CARD_CONTAINER_CLASS, DENSE_CARD_LIST_CLASS } from "@/constants/c
 export interface MainSectionCardsProps {
   children: ReactNode;
   className?: string;
+  ariaLabel?: string;
 }
 
-export function MainSectionCards({ children, className = "" }: MainSectionCardsProps) {
-  const layoutClassName = `${DENSE_CARD_LIST_CLASS} [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full`;
+export function MainSectionCards({
+  children,
+  className = "",
+  ariaLabel = "Marketplace Catalog Grid",
+}: MainSectionCardsProps) {
+  const layoutClassName = `${DENSE_CARD_LIST_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`;
 
   return (
-    <section className={`${DENSE_CARD_CONTAINER_CLASS} ${layoutClassName} ${className}`}>
+    <section
+      role="region"
+      aria-label={ariaLabel}
+      className={`${DENSE_CARD_CONTAINER_CLASS} ${layoutClassName} ${className}`.trim()}
+    >
       {children}
     </section>
   );
 }
+
+export default MainSectionCards;

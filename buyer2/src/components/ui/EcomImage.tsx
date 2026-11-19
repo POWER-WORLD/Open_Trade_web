@@ -1,10 +1,17 @@
+/**
+ * EcomImage — Production-grade ecommerce image primitive.
+ *
+ * Implements smooth progressive shimmer skeleton loading, fluid fade/scale
+ * transitions, zero cumulative layout shift (CLS), and multi-tier fallback
+ * recovery with accessible error states.
+ */
 "use client";
 
 import Image from "next/image";
 import type { ImageProps } from "next/image";
 import { useState } from "react";
 
-type EcomImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
+export type EcomImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
   fallbackSrc?: string;
   wrapperClassName?: string;
   showSkeletonWhileLoading?: boolean;
@@ -12,11 +19,6 @@ type EcomImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
 
 const DEFAULT_FALLBACK = "/images/placeholder-product.svg";
 
-/**
- * EcomImage — Production-grade image component modeled on major ecommerce platforms.
- * Provides progressive shimmer skeleton loading, smooth fade-in, and automatic
- * error recovery with zero cumulative layout shift (CLS).
- */
 export function EcomImage({
   src,
   alt,
@@ -30,37 +32,69 @@ export function EcomImage({
   const [prevSrc, setPrevSrc] = useState(src);
   const [hasError, setHasError] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
 
   if (prevSrc !== src) {
     setPrevSrc(src);
     setHasError(false);
     setIsLoaded(false);
+    setFallbackFailed(false);
   }
 
   const currentSrc = hasError || !src ? fallbackSrc : src;
-  const isRemote = typeof currentSrc === "string" && (currentSrc.startsWith("http://") || currentSrc.startsWith("https://"));
+  const isRemote =
+    typeof currentSrc === "string" &&
+    (currentSrc.startsWith("http://") || currentSrc.startsWith("https://"));
   const shouldUnoptimize = unoptimized ?? isRemote;
 
   return (
     <div
-      className={`relative h-full w-full overflow-hidden ${
-        showSkeletonWhileLoading && !isLoaded ? "bg-slate-100/90 animate-pulse" : "bg-slate-50"
-      } ${wrapperClassName}`}
+      aria-busy={!isLoaded}
+      className={`relative h-full w-full overflow-hidden bg-slate-50 ${wrapperClassName}`}
     >
-      <Image
-        src={currentSrc}
-        alt={alt || "Product image"}
-        className={`${className} transition-opacity duration-300 ${isLoaded ? "opacity-100" : "opacity-0"}`}
-        unoptimized={shouldUnoptimize}
-        onLoad={() => setIsLoaded(true)}
-        onError={() => {
-          if (!hasError) {
-            setHasError(true);
-          }
-          setIsLoaded(true);
-        }}
-        {...rest}
-      />
+      {/* Loading Shimmer Skeleton */}
+      {showSkeletonWhileLoading && !isLoaded && !fallbackFailed ? (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100/90 shimmer-effect"
+        >
+          <i className="fa-regular fa-image text-2xl text-slate-300 opacity-60" />
+        </div>
+      ) : null}
+
+      {/* Primary Image / Fallback image */}
+      {!fallbackFailed ? (
+        <Image
+          src={currentSrc}
+          alt={alt || "Product image"}
+          className={`${className} transition-all duration-300 ease-out ${
+            isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-98"
+          }`}
+          unoptimized={shouldUnoptimize}
+          onLoad={() => setIsLoaded(true)}
+          onError={() => {
+            if (!hasError) {
+              setHasError(true);
+            } else {
+              setFallbackFailed(true);
+            }
+            setIsLoaded(true);
+          }}
+          {...rest}
+        />
+      ) : (
+        /* Graceful Fallback UI when image files fail to load */
+        <div
+          role="img"
+          aria-label={alt || "Image placeholder"}
+          className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100/80 p-4 text-center text-slate-400"
+        >
+          <i className="fa-solid fa-image-slash text-2xl text-slate-300" aria-hidden="true" />
+          <span className="text-[11px] font-medium text-slate-400 line-clamp-1">
+            {alt || "Preview unavailable"}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

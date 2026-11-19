@@ -315,8 +315,24 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
   const [isHovered, setIsHovered] = useState(false);
   const [isUserPaused, setIsUserPaused] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
   const manualPauseTimeoutRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
+  const touchEndXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia) {
+      const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const listener = (event: MediaQueryListEvent) => setPrefersReducedMotion(event.matches);
+      mediaQuery.addEventListener("change", listener);
+      return () => mediaQuery.removeEventListener("change", listener);
+    }
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current || typeof IntersectionObserver === "undefined") {
@@ -370,7 +386,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
   }, [isTransitionEnabled, activeIndex]);
 
   useEffect(() => {
-    if (items.length <= 1 || isHovered || isUserPaused || !isVisible) {
+    if (items.length <= 1 || isHovered || isUserPaused || !isVisible || prefersReducedMotion) {
       return;
     }
 
@@ -381,7 +397,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [items.length, isHovered, isUserPaused, isVisible]);
+  }, [items.length, isHovered, isUserPaused, isVisible, prefersReducedMotion]);
 
   useEffect(() => {
     return () => {
@@ -421,6 +437,33 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
     setActiveIndex((prev) => prev - 1);
   };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0].clientX;
+    pauseOnManualInteraction();
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    touchEndXRef.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStartXRef.current === null || touchEndXRef.current === null) {
+      return;
+    }
+
+    const deltaX = touchStartXRef.current - touchEndXRef.current;
+    const minSwipeDistance = 45;
+
+    if (deltaX > minSwipeDistance) {
+      moveNext();
+    } else if (deltaX < -minSwipeDistance) {
+      movePrev();
+    }
+
+    touchStartXRef.current = null;
+    touchEndXRef.current = null;
+  };
+
   const handleTransitionEnd = () => {
     const baseLength = items.length;
 
@@ -441,31 +484,40 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
   return (
     <div
       ref={containerRef}
-      className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={`Trending ${title}`}
+      className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs sm:p-4 lg:p-5"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
     >
       <div className="mb-3.5 flex items-center justify-between gap-2.5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Trending Now</p>
-          <h3 className="text-base font-semibold text-slate-900 sm:text-lg lg:text-[1.05rem]">{title}</h3>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-gradient-to-r from-amber-50 to-orange-50 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-amber-900 shadow-2xs mb-1">
+            <i className="fa-solid fa-fire text-amber-500 text-[10px]" aria-hidden="true" />
+            <span>Trending Now</span>
+          </div>
+          <h3 className="text-base font-black text-slate-900 sm:text-lg lg:text-[1.1rem]">{title}</h3>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            aria-label="Show previous trending card"
+            aria-label="Show previous trending item"
             onClick={movePrev}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
-            <i className="fa-solid fa-chevron-left text-xs" />
+            <i className="fa-solid fa-chevron-left text-xs" aria-hidden="true" />
           </button>
           <button
             type="button"
-            aria-label="Show next trending card"
+            aria-label="Show next trending item"
             onClick={moveNext}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
-            <i className="fa-solid fa-chevron-right text-xs" />
+            <i className="fa-solid fa-chevron-right text-xs" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -475,7 +527,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
           className="flex"
           style={{
             transform: `translateX(-${activeIndex * cardBasisPercent}%)`,
-            transition: isTransitionEnabled ? `transform ${TRANSITION_MS}ms ease` : "none",
+            transition: isTransitionEnabled && !prefersReducedMotion ? `transform ${TRANSITION_MS}ms ease` : "none",
           }}
           onTransitionEnd={handleTransitionEnd}
         >
@@ -483,7 +535,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
             const key = `trending-${category}-${idx}`;
 
             return (
-              <div key={key} style={{ flex: `0 0 ${cardBasisPercent}%` }} className="min-w-0 px-1.5">
+              <div key={key} style={{ flex: `0 0 ${cardBasisPercent}%` }} className="min-w-0 px-1.5 h-full">
                 {renderTrendingCard(category, item, idx, handlers)}
               </div>
             );
@@ -638,12 +690,20 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
   const shouldRenderChildren = Boolean(children) && !isDetailMode;
 
   return (
-    <section className="border-y border-slate-200 bg-slate-50">
+    <section role="region" aria-label="Trending Marketplace Highlights" className="border-y border-slate-200/90 bg-slate-50/70">
       <div className={`${TRENDING_SHELL_MAX_WIDTH_CLASS} px-3 py-4 sm:px-4 sm:py-4 lg:px-5 lg:py-5 xl:px-6`}>
         {shouldRenderChildren ? (
           children
         ) : items.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">No trending items available</div>
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"
+          >
+            <i className="fa-solid fa-fire-flame-curved mb-2 text-2xl text-amber-400" aria-hidden="true" />
+            <p className="font-bold text-slate-800">No trending items available right now</p>
+            <p className="mt-1 text-xs text-slate-500">Check back soon for freshly trending storefronts, products, and services.</p>
+          </div>
         ) : (
           <TrendingCarousel key={carouselKey} category={category} items={items} title={title} handlers={handlers} />
         )}

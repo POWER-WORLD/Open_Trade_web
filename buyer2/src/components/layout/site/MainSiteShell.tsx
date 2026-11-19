@@ -198,7 +198,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.seller_space_categories ?? []).filter((c): c is string => Boolean(c)))).slice(0, 10);
 
     return (
-      <div className="space-y-4 lg:space-y-5">
+      <div id="main-content" className="space-y-4 lg:space-y-5">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
+        >
+          Skip to main content
+        </a>
         <HeroBannerShell />
 
         <MainAreaShell>
@@ -272,7 +278,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     const productCategories = Array.from(new Set(navbarFilteredProducts.map((product) => product.category).filter((c): c is string => Boolean(c)))).slice(0, 12);
 
     return (
-      <div className="space-y-4 lg:space-y-5">
+      <div id="main-content" className="space-y-4 lg:space-y-5">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
+        >
+          Skip to main content
+        </a>
         <HeroBannerShell />
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Product Filters" icon="fa-solid fa-boxes-stacked">
@@ -402,7 +414,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     });
 
     return (
-      <div className="space-y-4 lg:space-y-5">
+      <div id="main-content" className="space-y-4 lg:space-y-5">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
+        >
+          Skip to main content
+        </a>
         <HeroBannerShell />
 
         <MainAreaShell>
@@ -501,7 +519,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
 
   if (isServiceDetailView) {
     return (
-      <div className="space-y-4 lg:space-y-5">
+      <div id="main-content" className="space-y-4 lg:space-y-5">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
+        >
+          Skip to main content
+        </a>
         <IndividualServiceShell
           selected_service_id={(resolvedService as ServiceData | undefined)?.service_id ?? (resolvedService as ServiceData | undefined)?.id ?? selected_service_id}
           servicesData={servicesData}
@@ -529,7 +553,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
       .slice(0, 16);
 
     return (
-      <div className="space-y-4 lg:space-y-5">
+      <div id="main-content" className="space-y-4 lg:space-y-5">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
+        >
+          Skip to main content
+        </a>
         <HeroBannerShell />
 
         <MainAreaShell>
@@ -609,7 +639,13 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
   }
 
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div id="main-content" className="space-y-4 lg:space-y-5">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
+      >
+        Skip to main content
+      </a>
       {isProductDetailView ? (
         <IndividualProductShell
           selected_product_id={(resolvedProduct as ProductData).product_id}

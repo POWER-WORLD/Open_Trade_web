@@ -7,17 +7,18 @@ import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
 import { formatMoney } from "@/utils/formatters";
 
-type DealsOnProductsProps = {
+export interface DealsOnProductsProps {
   productsData: ProductData[];
   filters: DealsFilterState;
-};
+  onResetFilters?: () => void;
+}
 
 const DEAL_DISCOUNT_THRESHOLD = 40;
 
-export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps) {
+export function DealsOnProducts({ productsData, filters, onResetFilters }: DealsOnProductsProps) {
   const dealProducts = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
-    const search_query = filters.searchQuery.trim().toLowerCase();
+    const searchQuery = filters.searchQuery.trim().toLowerCase();
 
     const filtered = productsData.filter((product) => {
       const discountPercent =
@@ -34,15 +35,17 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
         return false;
       }
 
-      const inStock = product.stock?.inStock ?? (product.product_stock_quantity !== undefined ? product.product_stock_quantity > 0 : true);
+      const inStock =
+        product.stock?.inStock ??
+        (product.product_stock_quantity !== undefined ? product.product_stock_quantity > 0 : true);
       if (filters.showAvailableOnly && !inStock) {
         return false;
       }
 
-      if (search_query) {
+      if (searchQuery) {
         const haystack = `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`.toLowerCase();
 
-        if (!haystack.includes(search_query)) {
+        if (!haystack.includes(searchQuery)) {
           return false;
         }
       }
@@ -82,18 +85,52 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
 
   return (
     <section className="space-y-4">
-      <header className="space-y-1">
-        <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">Hot Deals on Products</h2>
-        <p className="text-sm text-slate-600 sm:text-base">High-discount products at 40% off or more.</p>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="space-y-0.5">
+          <h2 className="text-lg sm:text-xl font-black text-slate-900">Hot Deals on Products</h2>
+          <p className="text-xs sm:text-sm text-slate-600">
+            High-discount products verified at {filters.minDiscount}% off or more.
+          </p>
+        </div>
+        <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+          {dealProducts.length} {dealProducts.length === 1 ? "offer" : "offers"}
+        </span>
       </header>
 
       {dealProducts.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No deals available right now.</div>
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-12 text-center"
+        >
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+            <i className="fa-solid fa-tag text-lg" aria-hidden="true" />
+          </div>
+          <h3 className="text-sm sm:text-base font-bold text-slate-900">No Product Deals Match Your Criteria</h3>
+          <p className="mx-auto mt-1 max-w-sm text-xs sm:text-sm text-slate-500">
+            Try lowering the minimum discount threshold or clearing your active search filter.
+          </p>
+          {onResetFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            >
+              <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+              <span>Reset Filters</span>
+            </button>
+          )}
+        </div>
       ) : (
-        <div className={`grid ${PRODUCT_CARD_GRID_CLASS}`}>
-          {dealProducts.map((product) => {
-            const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
-            const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
+        <div className={`grid ${PRODUCT_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
+          {dealProducts.map((product, index) => {
+            const hasDiscount =
+              product.product_discount_price > 0 && product.product_discount_price < product.product_price;
+            const discountPercent =
+              product.pricing?.discountPercent ??
+              (hasDiscount && product.product_price > 0
+                ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100)
+                : 0);
             const discountedPrice = hasDiscount
               ? product.product_discount_price
               : product.product_price * (1 - discountPercent / 100);
@@ -102,11 +139,19 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
               ? `Free shipping · ${shippingDays} days`
               : `$4.99 shipping · ${shippingDays} days`;
             const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
-            const stockText = (product.stock?.inStock ?? (stockQuantity > 0)) ? `${stockQuantity} left` : "Out of stock";
+            const stockText =
+              (product.stock?.inStock ?? stockQuantity > 0) ? `${stockQuantity} in stock` : "Out of stock";
             const currency = product.pricing?.currency || "INR";
 
             return (
-              <div key={product.product_id} className="transition-transform duration-200 hover:-translate-y-0.5">
+              <div
+                key={`deal-product-${product.product_id}`}
+                className="h-full w-full animate-fadeInUp transition-transform duration-200 hover:-translate-y-1"
+                style={{
+                  animationDelay: `${Math.min(index * 30, 300)}ms`,
+                  animationFillMode: "both",
+                }}
+              >
                 <ProductCard
                   product_id={product.product_id}
                   product_name={product.product_name}
@@ -136,3 +181,5 @@ export function DealsOnProducts({ productsData, filters }: DealsOnProductsProps)
     </section>
   );
 }
+
+export default DealsOnProducts;

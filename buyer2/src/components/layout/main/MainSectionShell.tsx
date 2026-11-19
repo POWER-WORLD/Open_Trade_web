@@ -7,7 +7,7 @@ import { MAIN_SECTION_SHELL_MAX_WIDTH_CLASS } from "@/constants/cardLayout";
 import type { MainSectionCategoryOption, MainSectionSortOption, MainSectionType } from "@/hooks/useMainSection";
 import { useMainSection } from "@/hooks/useMainSection";
 
-type MainSectionShellProps<T = unknown> = {
+export interface MainSectionShellProps<T = unknown> {
   header?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
@@ -40,11 +40,43 @@ type MainSectionShellProps<T = unknown> = {
   showAvailabilityFilter?: boolean;
   headerContext?: ReactNode;
   showFilterBar?: boolean;
-};
+}
 
-const defaultEmptyState = (
-  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 lg:p-7">No results found for the selected filters.</div>
-);
+interface DefaultEmptyStateProps {
+  onReset?: () => void;
+  message?: string;
+}
+
+function DefaultEmptyState({
+  onReset,
+  message = "No matching items found for your selected filters or search terms.",
+}: DefaultEmptyStateProps) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:p-12"
+    >
+      <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-200/80 bg-amber-50 text-amber-600 shadow-2xs">
+        <i className="fa-solid fa-magnifying-glass text-xl" aria-hidden="true" />
+      </div>
+      <h3 className="text-base font-bold text-slate-900 sm:text-lg">No Results Found</h3>
+      <p className="mx-auto mt-1.5 max-w-md text-xs sm:text-sm text-slate-500 leading-relaxed">
+        {message}
+      </p>
+      {onReset && (
+        <button
+          type="button"
+          onClick={onReset}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+        >
+          <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+          <span>Reset All Filters</span>
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function MainSectionShell<T = unknown>({
   header,
@@ -70,7 +102,7 @@ export function MainSectionShell<T = unknown>({
   getAvailability,
   sidebarToggleLabel = "Filters",
   onToggleSidebar,
-  emptyState = defaultEmptyState,
+  emptyState,
   titleOverride,
   breadcrumbsOverride,
   nounLabelOverride,
@@ -80,7 +112,9 @@ export function MainSectionShell<T = unknown>({
   headerContext,
   showFilterBar = false,
 }: MainSectionShellProps<T>) {
-  const resolvedCardsClassName = cardsClassName ? `${MAIN_SECTION_SHELL_MAX_WIDTH_CLASS} ${cardsClassName}` : MAIN_SECTION_SHELL_MAX_WIDTH_CLASS;
+  const resolvedCardsClassName = cardsClassName
+    ? `${MAIN_SECTION_SHELL_MAX_WIDTH_CLASS} ${cardsClassName}`
+    : MAIN_SECTION_SHELL_MAX_WIDTH_CLASS;
 
   const universalSection = useMainSection({
     activeType: activeType ?? "shops",
@@ -102,7 +136,9 @@ export function MainSectionShell<T = unknown>({
     const renderedCards = universalSection.pageItems.map((item, index) => renderCard(item, index));
     const baseBreadcrumbs = breadcrumbsOverride ?? universalSection.breadcrumbs;
     const hasPageBreadcrumb = baseBreadcrumbs.some((item) => /^Page\s+\d+$/i.test(item));
-    const resolvedBreadcrumbs = hasPageBreadcrumb ? baseBreadcrumbs : [...baseBreadcrumbs, `Page ${universalSection.currentPage}`];
+    const resolvedBreadcrumbs = hasPageBreadcrumb
+      ? baseBreadcrumbs
+      : [...baseBreadcrumbs, `Page ${universalSection.currentPage}`];
 
     const handleResetFilters = () => {
       universalSection.setSearchQuery("");
@@ -115,8 +151,19 @@ export function MainSectionShell<T = unknown>({
       universalSection.setCurrentPage(1);
     };
 
+    const resolvedEmptyState =
+      emptyState ?? (
+        <DefaultEmptyState
+          onReset={handleResetFilters}
+          message="No results found matching your query or selected filters. Try adjusting your parameters or clear filters."
+        />
+      );
+
     return (
-      <main className={`w-full min-w-0 py-3 sm:py-4 ${mainColSpanClassName} lg:py-5`}>
+      <main
+        role="main"
+        className={`w-full min-w-0 py-3 sm:py-4 ${mainColSpanClassName} lg:py-5`}
+      >
         <div className="w-full min-w-0 space-y-4 lg:space-y-5">
           <MainSectionHeader
             breadcrumbs={resolvedBreadcrumbs}
@@ -175,10 +222,21 @@ export function MainSectionShell<T = unknown>({
 
           {renderedCards.length > 0 ? (
             <MainSectionCards className={resolvedCardsClassName}>
-              {renderedCards}
+              {renderedCards.map((card, index) => (
+                <div
+                  key={`catalog-card-item-${index}`}
+                  className="h-full w-full animate-fadeInUp"
+                  style={{
+                    animationDelay: `${Math.min(index * 30, 300)}ms`,
+                    animationFillMode: "both",
+                  }}
+                >
+                  {card}
+                </div>
+              ))}
             </MainSectionCards>
           ) : (
-            emptyState
+            resolvedEmptyState
           )}
 
           <MainSectionFooter
@@ -199,7 +257,10 @@ export function MainSectionShell<T = unknown>({
   }
 
   return (
-    <main className={`w-full min-w-0 py-3 sm:py-4 ${mainColSpanClassName} lg:py-5`}>
+    <main
+      role="main"
+      className={`w-full min-w-0 py-3 sm:py-4 ${mainColSpanClassName} lg:py-5`}
+    >
       <div className="w-full min-w-0 space-y-4 lg:space-y-5">
         <MainSectionHeader>{header}</MainSectionHeader>
         <MainSectionCards className={resolvedCardsClassName}>{children}</MainSectionCards>
@@ -208,3 +269,5 @@ export function MainSectionShell<T = unknown>({
     </main>
   );
 }
+
+export default MainSectionShell;

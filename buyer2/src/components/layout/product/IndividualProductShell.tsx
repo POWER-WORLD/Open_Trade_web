@@ -33,17 +33,25 @@ type ProductDetailContentProps = {
   onSelectProduct?: (product: ProductData) => void;
 };
 
-function ProductDetailContent({ product, productsData, shopsData, onBackToListing, onSelectProduct }: ProductDetailContentProps) {
+function ProductDetailContent({
+  product,
+  productsData,
+  shopsData,
+  onBackToListing,
+  onSelectProduct,
+}: ProductDetailContentProps) {
   const router = useRouter();
   const pathname = usePathname();
   const variantGroups = useMemo(() => product.variants ?? [], [product.variants]);
   const defaultVariantSelection = useMemo(() => getDefaultVariantSelection(variantGroups), [variantGroups]);
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(defaultVariantSelection);
+  const [selectedQuantity, setSelectedQuantity] = useState(1);
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
   const [isCartBusy, setIsCartBusy] = useState(false);
   const [isBuyNowBusy, setIsBuyNowBusy] = useState(false);
   const [isWishlistBusy, setIsWishlistBusy] = useState(false);
+  const [isWishlisted, setIsWishlisted] = useState(false);
 
   const selectVariant = useCallback((name: string, option: string) => {
     setSelectedVariants((previous) => ({
@@ -69,7 +77,10 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   } = useProductDetail(product, productsData, selectedVariants);
 
   const shop = (shopsData ?? []).find((item) => item.shop_id === product.shop_id);
-  const effectivePrice = product.product_discount_price > 0 ? product.product_discount_price : product.product_price;
+  const baseEffectivePrice = product.product_discount_price > 0 ? product.product_discount_price : product.product_price;
+  const effectivePrice = baseEffectivePrice + (variantDelta > 0 ? variantDelta : 0);
+  const availableStock = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
+  const inStock = product.stock?.inStock ?? (availableStock > 0);
 
   const ensureAuthenticated = useCallback(() => {
     if (isAuthenticated()) {
@@ -77,8 +88,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     }
 
     const redirectPath = pathname || `/product/${product.product_slug || product.product_id}`;
-    setActionError("Please login to continue");
-    setAuthNotice("Please login to continue");
+    setActionError("Please sign in to proceed with this purchase.");
+    setAuthNotice("Please sign in to continue");
     setRedirectAfterLogin(redirectPath);
     router.push(`/login?redirectAfterLogin=${encodeURIComponent(redirectPath)}`);
     return false;
@@ -98,13 +109,13 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
         item_type: "product",
         item_id: product.product_id,
         title: product.product_name,
-        quantity: 1,
+        quantity: selectedQuantity,
         unit_price: effectivePrice,
         currency: product.pricing?.currency || "INR",
         thumbnail: product.product_images?.[0] || product.media?.thumbnail || "",
       });
 
-      setActionSuccess("Added to cart.");
+      setActionSuccess(`Added ${selectedQuantity} ${selectedQuantity === 1 ? "item" : "items"} to your cart.`);
       return true;
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to add item to cart.";
@@ -113,7 +124,16 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     } finally {
       setIsCartBusy(false);
     }
-  }, [effectivePrice, ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media, product.pricing]);
+  }, [
+    effectivePrice,
+    ensureAuthenticated,
+    product.media,
+    product.pricing,
+    product.product_id,
+    product.product_images,
+    product.product_name,
+    selectedQuantity,
+  ]);
 
   const handleAddToCart = useCallback(() => {
     void addToCart();
@@ -123,7 +143,6 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     if (!ensureAuthenticated()) return;
 
     setIsBuyNowBusy(true);
-    // Derive seller ID from product data
     const seller_id = product.seller_id ?? shop?.seller_id ?? "";
 
     const params = new URLSearchParams({
@@ -136,8 +155,14 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
       thumbnail: product.product_images?.[0] || product.media?.thumbnail || "",
       product_price: String(effectivePrice),
       price: String(effectivePrice),
+      quantity: String(selectedQuantity),
       currency: product.pricing?.currency || "INR",
       seller_id,
+    });
+
+    // Append selected variants if any
+    Object.entries(selectedVariants).forEach(([k, v]) => {
+      params.append(`variant_${k}`, v);
     });
 
     router.push(`/checkout?${params.toString()}`);
@@ -152,6 +177,8 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
     product.seller_id,
     product.shop_id,
     router,
+    selectedQuantity,
+    selectedVariants,
     shop?.seller_id,
   ]);
 
@@ -173,15 +200,16 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
           thumbnail: product.product_images?.[0] || product.media?.thumbnail,
         });
 
-        setActionSuccess("Added to wishlist.");
+        setIsWishlisted((prev) => !prev);
+        setActionSuccess("Added to your wishlist.");
       } catch (requestError) {
-        const message = requestError instanceof Error ? requestError.message : "Unable to add item to wishlist.";
+        const message = requestError instanceof Error ? requestError.message : "Unable to update wishlist.";
         setActionError(message);
       } finally {
         setIsWishlistBusy(false);
       }
     })();
-  }, [ensureAuthenticated, product.product_id, product.product_images, product.product_name, product.media]);
+  }, [ensureAuthenticated, product.media, product.product_id, product.product_images, product.product_name]);
 
   const handleContactSeller = useCallback(() => {
     setActionError("");
@@ -216,37 +244,73 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   }, [
     currentPriceLabel,
     ensureAuthenticated,
-    product.product_id,
-    product.product_slug,
-    product.product_images,
     product.media?.thumbnail,
+    product.product_id,
+    product.product_images,
     product.product_name,
+    product.product_slug,
     product.seller_id,
     router,
     shop?.seller_id,
   ]);
 
   return (
-    <section className="border-y border-slate-200 bg-gradient-to-b from-slate-50 to-white">
-      <div className="mx-auto w-full max-w-[1920px] space-y-4 px-3 py-4 pb-20 sm:px-4 lg:px-5 lg:py-5 lg:pb-7 xl:px-6">
+    <section className="min-h-screen border-y border-slate-200 bg-gradient-to-b from-slate-50 via-white to-slate-50">
+      <div className="mx-auto w-full max-w-[1920px] px-3 py-4 sm:px-4 sm:py-6 lg:px-6 xl:px-8 pb-28 sm:pb-32 lg:pb-12 space-y-6">
+        
+        {/* Top Breadcrumb & Back Navigation */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBackToListing}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <i className="fa-solid fa-arrow-left text-xs" />
-            Back to Products
+            <i className="fa-solid fa-arrow-left text-[11px]" />
+            <span>Back to Products</span>
           </button>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Product ID: {product.id}</p>
+
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+              SKU: {product.id}
+            </span>
+          </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-          <div className="md:col-span-1 lg:col-span-2">
+        {/* Global Notifications */}
+        {actionError && <ResponseAlert message={actionError} variant="error" />}
+        {actionSuccess && <ResponseAlert message={actionSuccess} variant="success" />}
+
+        {/* ── Desktop 2-Column Responsive Layout ── */}
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 lg:items-start">
+          
+          {/* Left Column: Sticky Media Gallery on Desktop */}
+          <div className="lg:col-span-7 xl:col-span-7 lg:sticky lg:top-24 space-y-5">
             <ProductGallery images={galleryImages} productName={product.product_name} />
+
+            {/* Trust and Authenticity Guarantee Box */}
+            <div className="hidden lg:grid grid-cols-3 gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-center shadow-xs">
+              <div className="flex flex-col items-center gap-1">
+                <i className="fa-solid fa-shield-halved text-primary text-base" />
+                <span className="text-[11px] font-bold text-slate-900">100% Genuine</span>
+                <span className="text-[10px] text-slate-500">Direct from merchant</span>
+              </div>
+              <div className="flex flex-col items-center gap-1 border-x border-slate-100">
+                <i className="fa-solid fa-lock text-emerald-600 text-base" />
+                <span className="text-[11px] font-bold text-slate-900">Secure Checkout</span>
+                <span className="text-[10px] text-slate-500">256-bit encrypted</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <i className="fa-solid fa-arrows-rotate text-blue-600 text-base" />
+                <span className="text-[11px] font-bold text-slate-900">Easy Returns</span>
+                <span className="text-[10px] text-slate-500">Hassle-free process</span>
+              </div>
+            </div>
           </div>
 
-          <div className="md:col-span-1 lg:col-span-1">
+          {/* Right Column: Scrollable Content & Purchase Summary */}
+          <div className="lg:col-span-5 xl:col-span-5 space-y-5">
+            
+            {/* Primary Product Info Card */}
             <ProductInfo
               productName={product.product_name}
               shortDescription={shortDescription}
@@ -255,127 +319,188 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
               currentPriceLabel={currentPriceLabel}
               originalPriceLabel={originalPriceLabel}
               discountPercent={effectiveDiscountPercent}
-              inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
-              stockQuantity={product.stock?.quantity ?? product.product_stock_quantity ?? 0}
+              inStock={inStock}
+              stockQuantity={availableStock}
               shippingSummary={shippingSummary}
               deliveryEstimate={deliveryEstimate}
               returnPolicySummary={returnPolicySummary}
+              brand={product.brand}
+              category={product.product_category_id}
             >
+              {/* Product Variants Selector (integrated directly before CTAs) */}
+              {variantGroups.length > 0 && (
+                <div className="space-y-3 rounded-xl border border-slate-200/90 bg-slate-50/60 p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                      Options & Variants
+                    </span>
+                    {variantDelta > 0 && (
+                      <span className="text-xs font-semibold text-emerald-700">
+                        Adjusted price (+{variantDelta.toFixed(2)})
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    {variantGroups.map((group) => (
+                      <div key={group.name} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-slate-700">{group.name}</span>
+                          <span className="text-slate-500 font-medium">
+                            {selectedVariants[group.name] ?? "None"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {group.options.map((option) => {
+                            const isSelected = selectedVariants[group.name] === option;
+                            return (
+                              <button
+                                key={`${group.name}-${option}`}
+                                type="button"
+                                onClick={() => selectVariant(group.name, option)}
+                                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                                  isSelected
+                                    ? "border-primary bg-primary text-white shadow-xs"
+                                    : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+                                }`}
+                              >
+                                {option}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Purchase Actions (Quantity Stepper, Add to Cart, Buy Now, Wishlist) */}
               <ProductActions
-                inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
+                inStock={inStock}
+                quantity={selectedQuantity}
+                maxQuantity={availableStock > 0 ? availableStock : 99}
+                onQuantityChange={setSelectedQuantity}
                 isCartBusy={isCartBusy}
                 isBuyNowBusy={isBuyNowBusy}
                 isWishlistBusy={isWishlistBusy}
+                isWishlisted={isWishlisted}
                 onAddToCart={handleAddToCart}
                 onBuyNow={handleBuyNow}
                 onContactSeller={handleContactSeller}
                 onWishlist={handleWishlist}
               />
             </ProductInfo>
+
+            {/* Merchant Details Card */}
+            <ProductSellerInfo shop={shop} brand={product.brand} />
           </div>
         </div>
 
-        <ProductSellerInfo shop={shop} brand={product.brand} />
+        {/* ── Lower Full-Width Detailed Sections ── */}
+        <div className="space-y-6 pt-4">
+          
+          {/* Accessible WAI-ARIA Tabs: Description, Specifications, Features */}
+          <ProductTabs
+            description={product.product_description}
+            specifications={specifications}
+            features={features}
+          />
 
-        <ResponseAlert message={actionError} variant="error" />
-        <ResponseAlert message={actionSuccess} variant="success" />
-
-        {variantGroups.length > 0 ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Product Variants</h3>
-              {variantDelta > 0 ? <p className="text-xs text-slate-500">Variant adjusted price applied: +{variantDelta.toFixed(2)}</p> : null}
-            </div>
-
-            <div className="mt-4 space-y-4">
-              {variantGroups.map((group) => (
-                <div key={group.name} className="space-y-2">
-                  <p className="text-sm font-medium text-slate-800">{group.name}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {group.options.map((option) => {
-                      const isSelected = selectedVariants[group.name] === option;
-
-                      return (
-                        <button
-                          key={`${group.name}-${option}`}
-                          type="button"
-                          onClick={() => selectVariant(group.name, option)}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${isSelected ? "border-primary bg-primary text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
-                        >
-                          {option}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        <ProductTabs description={product.product_description} specifications={specifications} features={features} />
-
-        <EntityReviewsSection
-          entityType="product"
-          entityId={product.product_id}
-          shop_id={product.shop_id}
-          seller_id={product.seller_id ?? shop?.seller_id ?? ""}
-        />
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4">
-          <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Shipping and Policies</h3>
-          <div className="mt-3.5 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-            <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">Delivery</p>
-              <p className="mt-1 text-sm text-slate-800">{deliveryEstimate}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">Shipping Cost</p>
-              <p className="mt-1 text-sm text-slate-800">{product.shipping?.freeShipping ? "Free" : "Calculated at checkout"}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">Return Policy</p>
-              <p className="mt-1 text-sm text-slate-800">{returnPolicySummary}</p>
-            </article>
-            <article className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">Warranty</p>
-              <p className="mt-1 text-sm text-slate-800">{warrantyInfo}</p>
-            </article>
+          {/* Customer Reviews & Feedback */}
+          <div id="product-reviews" className="scroll-mt-24">
+            <EntityReviewsSection
+              entityType="product"
+              entityId={product.product_id}
+              shop_id={product.shop_id}
+              seller_id={product.seller_id ?? shop?.seller_id ?? ""}
+            />
           </div>
-        </section>
 
-        {relatedProducts.length > 0 ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4 lg:p-4">
-            <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Related Products</h3>
-            <div className="mt-3.5 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-              {relatedProducts.map((relatedProduct) => (
-                <button
-                  key={relatedProduct.product_id}
-                  type="button"
-                  onClick={() => onSelectProduct?.(relatedProduct)}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-slate-300"
-                >
-                  <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                    <Image src={relatedProduct.product_images?.[0] || relatedProduct.media?.thumbnail || "/images/placeholder-product.svg"} alt={relatedProduct.product_name || "Product"} fill sizes="56px" className="object-cover" unoptimized loading="lazy" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="line-clamp-1 text-sm font-medium text-slate-900">{relatedProduct.product_name}</p>
-                    <p className="text-xs text-slate-500">{relatedProduct.brand}</p>
-                  </div>
-                </button>
-              ))}
+          {/* Detailed Shipping, Delivery, and Policies */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+            <h3 className="text-base font-bold text-slate-900 sm:text-lg">
+              Shipping & Store Policies
+            </h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Estimated Delivery</p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">{deliveryEstimate}</p>
+              </article>
+              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Shipping Rates</p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">
+                  {product.shipping?.freeShipping ? "Free Standard Shipping" : "Calculated at checkout"}
+                </p>
+              </article>
+              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Return Window</p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">{returnPolicySummary}</p>
+              </article>
+              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Warranty Coverage</p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">{warrantyInfo}</p>
+              </article>
             </div>
           </section>
-        ) : null}
+
+          {/* Related / Recommended Products */}
+          {relatedProducts.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 sm:text-lg">Similar Products</h3>
+                  <p className="text-xs text-slate-500">Customers who viewed this item also considered</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+                {relatedProducts.map((relatedProduct) => (
+                  <button
+                    key={relatedProduct.product_id}
+                    type="button"
+                    onClick={() => onSelectProduct?.(relatedProduct)}
+                    className="group flex flex-col rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-primary hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-slate-100">
+                      <Image
+                        src={relatedProduct.product_images?.[0] || relatedProduct.media?.thumbnail || "/images/placeholder-product.svg"}
+                        alt={relatedProduct.product_name || "Related product"}
+                        fill
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+                        className="object-cover transition-transform duration-200 group-hover:scale-105"
+                        unoptimized
+                        loading="lazy"
+                      />
+                    </div>
+                    <div className="mt-2 min-w-0">
+                      <p className="line-clamp-2 text-xs font-bold text-slate-900 group-hover:text-primary">
+                        {relatedProduct.product_name}
+                      </p>
+                      <p className="mt-1 text-xs font-extrabold text-slate-800">
+                        {relatedProduct.product_discount_price > 0
+                          ? `₹${relatedProduct.product_discount_price}`
+                          : `₹${relatedProduct.product_price}`}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-2.5 backdrop-blur md:hidden">
+      {/* ── Mobile Sticky Bottom Action Bar ── */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-3 py-2.5 backdrop-blur-md shadow-xl md:hidden pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ProductActions
-          inStock={product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
+          inStock={inStock}
           variant="sticky"
+          priceSnippet={currentPriceLabel}
           isCartBusy={isCartBusy}
           isBuyNowBusy={isBuyNowBusy}
           isWishlistBusy={isWishlistBusy}
+          isWishlisted={isWishlisted}
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}
           onContactSeller={handleContactSeller}
@@ -386,21 +511,34 @@ function ProductDetailContent({ product, productsData, shopsData, onBackToListin
   );
 }
 
-export function IndividualProductShell({ selected_product_id, productsData, shopsData, onBackToListing, onSelectProduct }: IndividualProductShellProps) {
-  const selectedProduct = (productsData ?? []).find((product) => product.product_id === selected_product_id || product.id === selected_product_id) ?? null;
+export function IndividualProductShell({
+  selected_product_id,
+  productsData,
+  shopsData,
+  onBackToListing,
+  onSelectProduct,
+}: IndividualProductShellProps) {
+  const selectedProduct =
+    (productsData ?? []).find(
+      (product) => product.product_id === selected_product_id || product.id === selected_product_id
+    ) ?? null;
 
   if (!selectedProduct) {
     return (
-      <section className="mx-auto w-full max-w-[1920px] px-3 py-4 sm:px-4 lg:px-5 xl:px-6">
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center lg:p-7">
-          <p className="text-sm text-slate-600">Product details are unavailable right now.</p>
+      <section className="mx-auto w-full max-w-[1920px] px-3 py-8 sm:px-4 lg:px-6">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:p-12">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <i className="fa-solid fa-box-open text-2xl" />
+          </div>
+          <h2 className="mt-4 text-base font-bold text-slate-900">Product Unavailable</h2>
+          <p className="mt-1 text-sm text-slate-600">The product you are looking for is currently unavailable or has been removed.</p>
           <button
             type="button"
             onClick={onBackToListing}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400"
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
           >
-            <i className="fa-solid fa-arrow-left text-xs" />
-            Back to listing
+            <i className="fa-solid fa-arrow-left text-[11px]" />
+            Return to Products
           </button>
         </div>
       </section>
@@ -418,4 +556,3 @@ export function IndividualProductShell({ selected_product_id, productsData, shop
     />
   );
 }
-

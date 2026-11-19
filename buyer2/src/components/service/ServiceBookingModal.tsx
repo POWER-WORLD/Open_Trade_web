@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 
 // ─── Exported Types ───────────────────────────────────────────────────────────
 export type BookingPlan = {
@@ -30,19 +31,22 @@ export type ServiceBookingModalProps = {
   servicePrice: number;
   serviceCurrency: string;
   serviceThumbnail?: string;
-  /** Plans shown in the package picker. Required — pass real plans or defaults built from price. */
   plans: BookingPlan[];
-  /** Pre-selected plan id (e.g. whatever was active on the service detail page). */
   initialPlanId?: string;
   availableTimeSlots?: string[];
   onClose: () => void;
   onConfirm: (data: BookingFormData) => void;
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── Constants & Helpers ──────────────────────────────────────────────────────
 const DEFAULT_TIME_SLOTS = [
-  "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
-  "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM",
+  "09:00 AM - 10:00 AM",
+  "10:00 AM - 11:00 AM",
+  "11:00 AM - 12:00 PM",
+  "02:00 PM - 03:00 PM",
+  "03:00 PM - 04:00 PM",
+  "04:00 PM - 05:00 PM",
+  "05:00 PM - 06:00 PM",
 ];
 
 const SERVICE_TYPE_OPTIONS: {
@@ -51,27 +55,24 @@ const SERVICE_TYPE_OPTIONS: {
   icon: string;
   sublabel: string;
 }[] = [
-  { id: "on_site", label: "On-Site", icon: "fa-solid fa-house", sublabel: "At your location" },
-  { id: "in_shop", label: "In-Shop", icon: "fa-solid fa-store", sublabel: "Provider's shop" },
-  { id: "online",  label: "Online",  icon: "fa-solid fa-video", sublabel: "Remote / Virtual" },
+  { id: "on_site", label: "On-Site", icon: "fa-solid fa-house-chimney", sublabel: "At your address" },
+  { id: "in_shop", label: "In-Shop", icon: "fa-solid fa-store", sublabel: "Provider location" },
+  { id: "online",  label: "Online",  icon: "fa-solid fa-video", sublabel: "Virtual session" },
 ];
 
-function getNextDates(count = 30): { value: string; label: string }[] {
+function getNextDates(count = 21): { value: string; label: string; weekday: string }[] {
   const today = new Date();
   return Array.from({ length: count }, (_, i) => {
     const d = new Date(today);
     d.setDate(today.getDate() + i + 1);
     return {
       value: d.toISOString().split("T")[0],
-      label: d.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" }),
+      weekday: d.toLocaleDateString("en-IN", { weekday: "short" }),
+      label: d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", weekday: "short" }),
     };
   });
 }
 
-/**
- * Build 3 default plans from a base price + currency.
- * Used when full service plan data is unavailable (e.g. from cart items).
- */
 export function buildDefaultBookingPlans(basePrice: number, currency: string): BookingPlan[] {
   const fmt = (v: number) =>
     new Intl.NumberFormat("en-IN", {
@@ -81,13 +82,13 @@ export function buildDefaultBookingPlans(basePrice: number, currency: string): B
     }).format(v);
 
   const standard = Math.round(basePrice * 1.25);
-  const premium  = Math.round(basePrice * 1.55);
+  const premium = Math.round(basePrice * 1.55);
 
   return [
     {
       id: "basic",
-      name: "Basic",
-      subtitle: "Essential service, standard turnaround",
+      name: "Basic Plan",
+      subtitle: "Standard scope, essential coverage",
       price: basePrice,
       priceLabel: fmt(basePrice),
       durationLabel: "Standard turnaround",
@@ -95,24 +96,33 @@ export function buildDefaultBookingPlans(basePrice: number, currency: string): B
     },
     {
       id: "standard",
-      name: "Standard",
-      subtitle: "Most booked — priority + quality check",
+      name: "Standard Plan",
+      subtitle: "Most popular — priority + quality guarantee",
       price: standard,
       priceLabel: fmt(standard),
-      durationLabel: "Priority + quality check",
+      durationLabel: "Priority turnaround",
       recommended: true,
     },
     {
       id: "premium",
-      name: "Premium",
-      subtitle: "End-to-end with guarantee",
+      name: "Premium Comprehensive",
+      subtitle: "End-to-end service with extended warranty",
       price: premium,
       priceLabel: fmt(premium),
-      durationLabel: "Full-care + guarantee",
+      durationLabel: "Full-care + warranty",
       recommended: false,
     },
   ];
 }
+
+type BookingStep = 1 | 2 | 3 | 4;
+
+const STEPS_CONFIG = [
+  { step: 1, title: "Package", icon: "fa-solid fa-box" },
+  { step: 2, title: "Schedule", icon: "fa-regular fa-calendar-check" },
+  { step: 3, title: "Location", icon: "fa-solid fa-location-dot" },
+  { step: 4, title: "Review", icon: "fa-solid fa-circle-check" },
+];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export function ServiceBookingModal({
@@ -126,294 +136,608 @@ export function ServiceBookingModal({
   onClose,
   onConfirm,
 }: ServiceBookingModalProps) {
+  const modalId = useId();
+  const modalContainerRef = useRef<HTMLDivElement | null>(null);
+  const previousActiveElementRef = useRef<HTMLElement | null>(null);
+
   const timeOptions =
     availableTimeSlots && availableTimeSlots.length > 0
       ? availableTimeSlots
       : DEFAULT_TIME_SLOTS;
 
-  const [planId,              setPlanId]              = useState(initialPlanId ?? plans[0]?.id ?? "");
-  const [bookingDate,         setBookingDate]         = useState("");
-  const [timeSlot,            setTimeSlot]            = useState(timeOptions[0] ?? "");
-  const [serviceType,         setServiceType]         = useState<"on_site" | "in_shop" | "online">("on_site");
-  const [serviceLocation,     setServiceLocation]     = useState("");
-  const [contactPhone,        setContactPhone]        = useState("");
-  const [specialInstructions, setSpecialInstructions] = useState("");
-  const [errors,              setErrors]              = useState<Record<string, string>>({});
-
-  const activePlan = plans.find((p) => p.id === planId) ?? plans[0] ?? null;
-  const displayPriceLabel = activePlan?.priceLabel ?? `${serviceCurrency} ${servicePrice.toFixed(2)}`;
   const dateOptions = getNextDates();
 
-  const validate = useCallback((): boolean => {
-    const errs: Record<string, string> = {};
-    if (plans.length > 0 && !planId)
-      errs.planId = "Please select a package.";
-    if (!bookingDate)
-      errs.bookingDate = "Please select a date.";
-    if (!timeSlot)
-      errs.timeSlot = "Please select a time slot.";
-    if (serviceType !== "online" && !serviceLocation.trim())
-      errs.serviceLocation = "Please enter the service location.";
-    if (!contactPhone.trim())
-      errs.contactPhone = "Contact number is required.";
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  }, [plans.length, planId, bookingDate, timeSlot, serviceType, serviceLocation, contactPhone]);
+  // Wizard State
+  const [currentStep, setCurrentStep] = useState<BookingStep>(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleConfirm = () => {
-    if (!validate()) return;
-    onConfirm({
-      planId:              activePlan?.id    ?? "",
-      planName:            activePlan?.name  ?? "",
-      planPrice:           activePlan?.price ?? servicePrice,
-      bookingDate,
-      timeSlot,
-      serviceType,
-      serviceLocation:     serviceType === "online" ? "Online" : serviceLocation,
-      contactPhone,
-      specialInstructions,
-    });
+  // Form State
+  const [planId, setPlanId] = useState(initialPlanId ?? plans[0]?.id ?? "");
+  const [bookingDate, setBookingDate] = useState(dateOptions[0]?.value ?? "");
+  const [timeSlot, setTimeSlot] = useState(timeOptions[0] ?? "");
+  const [serviceType, setServiceType] = useState<"on_site" | "in_shop" | "online">("on_site");
+  const [serviceLocation, setServiceLocation] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [specialInstructions, setSpecialInstructions] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const activePlan = plans.find((p) => p.id === planId) ?? plans[0] ?? null;
+  const effectivePrice = activePlan?.price ?? servicePrice;
+  const displayPriceLabel = activePlan?.priceLabel ?? `${serviceCurrency} ${effectivePrice.toLocaleString()}`;
+
+  // Store previously active element and trap focus
+  useEffect(() => {
+    previousActiveElementRef.current = document.activeElement as HTMLElement | null;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    // Focus first focusable element inside modal
+    if (modalContainerRef.current) {
+      const focusables = modalContainerRef.current.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      }
+    }
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      previousActiveElementRef.current?.focus();
+    };
+  }, []);
+
+  // Keyboard navigation: Escape key closes modal; Tab traps focus
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (event.key === "Tab" && modalContainerRef.current) {
+        const focusableElements = Array.from(
+          modalContainerRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+
+        if (focusableElements.length === 0) return;
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (event.shiftKey) {
+          if (document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+          }
+        } else {
+          if (document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  // Per-Step Validation
+  const validateStep = useCallback(
+    (step: BookingStep): boolean => {
+      const newErrors: Record<string, string> = {};
+
+      if (step === 1) {
+        if (plans.length > 0 && !planId) {
+          newErrors.planId = "Please choose a service package.";
+        }
+      } else if (step === 2) {
+        if (!bookingDate) {
+          newErrors.bookingDate = "Please choose a service appointment date.";
+        }
+        if (!timeSlot) {
+          newErrors.timeSlot = "Please select a preferred time slot.";
+        }
+      } else if (step === 3) {
+        if (serviceType !== "online" && !serviceLocation.trim()) {
+          newErrors.serviceLocation = "Please specify the full street or shop address.";
+        }
+        if (!contactPhone.trim() || contactPhone.trim().length < 8) {
+          newErrors.contactPhone = "Please provide a valid contact phone number.";
+        }
+      }
+
+      setErrors(newErrors);
+      return Object.keys(newErrors).length === 0;
+    },
+    [bookingDate, contactPhone, planId, plans.length, serviceLocation, serviceType, timeSlot]
+  );
+
+  const handleNext = () => {
+    if (validateStep(currentStep)) {
+      if (currentStep < 4) {
+        setCurrentStep((prev) => (prev + 1) as BookingStep);
+      }
+    }
+  };
+
+  const handleBack = () => {
+    setErrors({});
+    if (currentStep > 1) {
+      setCurrentStep((prev) => (prev - 1) as BookingStep);
+    } else {
+      onClose();
+    }
+  };
+
+  const handleConfirmBooking = () => {
+    if (!validateStep(1) || !validateStep(2) || !validateStep(3)) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      onConfirm({
+        planId: activePlan?.id ?? "basic",
+        planName: activePlan?.name ?? "Standard",
+        planPrice: effectivePrice,
+        bookingDate,
+        timeSlot,
+        serviceType,
+        serviceLocation: serviceType === "online" ? "Remote / Online" : serviceLocation,
+        contactPhone,
+        specialInstructions,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="bm-title"
+      aria-labelledby={`bm-title-${modalId}`}
+      aria-describedby={`bm-desc-${modalId}`}
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4"
     >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
+      {/* Dimmed Backdrop with Blur */}
+      <div
+        className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity"
+        onClick={onClose}
+        aria-hidden="true"
+      />
 
-      {/* Panel */}
-      <div className="relative z-10 w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl">
-
-        {/* ── Header ── */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4">
+      {/* Main Modal Card */}
+      <div
+        ref={modalContainerRef}
+        className="relative z-10 flex flex-col w-full max-w-xl max-h-[92vh] sm:max-h-[88vh] rounded-t-3xl sm:rounded-3xl border border-slate-200/90 bg-white shadow-2xl overflow-hidden"
+      >
+        {/* Header Bar */}
+        <div className="flex items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
             {serviceThumbnail && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={serviceThumbnail} alt="" className="h-10 w-10 flex-shrink-0 rounded-lg border border-slate-200 object-cover" />
+              <img
+                src={serviceThumbnail}
+                alt=""
+                className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover"
+              />
             )}
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Book Service</p>
-              <h2 id="bm-title" className="text-base font-bold text-slate-900 leading-tight line-clamp-1">{serviceName}</h2>
-              <p className="mt-0.5 text-xs font-semibold text-slate-500">{displayPriceLabel}</p>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                Service Booking Wizard
+              </span>
+              <h2
+                id={`bm-title-${modalId}`}
+                className="truncate text-base font-bold text-slate-900 leading-tight"
+              >
+                {serviceName}
+              </h2>
+              <p id={`bm-desc-${modalId}`} className="text-xs font-semibold text-slate-500">
+                {displayPriceLabel} • {activePlan?.name ?? "Selected Plan"}
+              </p>
             </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="ml-3 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100"
+            aria-label="Close booking modal"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <i className="fa-solid fa-xmark text-sm" />
           </button>
         </div>
 
-        <div className="space-y-5 p-5">
+        {/* ── Multi-Step Progress Indicator ── */}
+        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3">
+          <div className="flex items-center justify-between">
+            {STEPS_CONFIG.map((stepItem, index) => {
+              const isPassed = currentStep > stepItem.step;
+              const isCurrent = currentStep === stepItem.step;
 
-          {/* ── Package Picker ── */}
-          <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
-              <i className="fa-solid fa-box mr-1.5 text-primary" />
-              Select Package *
-            </p>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {plans.map((plan) => (
-                <button
-                  key={plan.id}
-                  type="button"
-                  onClick={() => setPlanId(plan.id)}
-                  className={`rounded-xl border p-3 text-left transition ${
-                    planId === plan.id
-                      ? "border-primary bg-orange-50 ring-2 ring-primary/20"
-                      : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-xs font-bold text-slate-900">{plan.name}</p>
-                    {plan.recommended && (
-                      <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
-                        Best
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-sm font-bold text-primary">{plan.priceLabel}</p>
-                  {plan.durationLabel && (
-                    <p className="text-[10px] text-slate-500">{plan.durationLabel}</p>
+              return (
+                <div key={stepItem.step} className="flex items-center flex-1 last:flex-none">
+                  <button
+                    type="button"
+                    disabled={stepItem.step > currentStep}
+                    onClick={() => {
+                      if (stepItem.step < currentStep) {
+                        setCurrentStep(stepItem.step as BookingStep);
+                      }
+                    }}
+                    className={`flex items-center gap-1.5 text-xs font-bold transition-colors ${
+                      isCurrent
+                        ? "text-primary"
+                        : isPassed
+                        ? "text-emerald-700 cursor-pointer"
+                        : "text-slate-400 cursor-not-allowed"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                        isCurrent
+                          ? "bg-primary text-white shadow-xs ring-2 ring-primary/20"
+                          : isPassed
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-slate-200 text-slate-500"
+                      }`}
+                    >
+                      {isPassed ? <i className="fa-solid fa-check text-[10px]" /> : stepItem.step}
+                    </span>
+                    <span className="hidden sm:inline">{stepItem.title}</span>
+                  </button>
+
+                  {index < STEPS_CONFIG.length - 1 && (
+                    <div
+                      className={`mx-2 h-0.5 flex-1 transition-colors ${
+                        isPassed ? "bg-emerald-400" : "bg-slate-200"
+                      }`}
+                    />
                   )}
-                  {plan.subtitle && (
-                    <p className="mt-0.5 text-[10px] text-slate-400 leading-tight">{plan.subtitle}</p>
-                  )}
-                </button>
-              ))}
-            </div>
-            {errors.planId && <p className="mt-1 text-xs text-rose-600">{errors.planId}</p>}
-          </div>
-
-          {/* ── Date & Time ── */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="bm-date" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                <i className="fa-regular fa-calendar mr-1.5 text-primary" />Booking Date *
-              </label>
-              <select
-                id="bm-date"
-                value={bookingDate}
-                onChange={(e) => setBookingDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="">Select date…</option>
-                {dateOptions.map((d) => (
-                  <option key={d.value} value={d.value}>{d.label}</option>
-                ))}
-              </select>
-              {errors.bookingDate && <p className="mt-1 text-xs text-rose-600">{errors.bookingDate}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="bm-time" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                <i className="fa-regular fa-clock mr-1.5 text-primary" />Time Slot *
-              </label>
-              <select
-                id="bm-time"
-                value={timeSlot}
-                onChange={(e) => setTimeSlot(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                {timeOptions.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-              {errors.timeSlot && <p className="mt-1 text-xs text-rose-600">{errors.timeSlot}</p>}
-            </div>
-          </div>
-
-          {/* ── Service Type ── */}
-          <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
-              <i className="fa-solid fa-location-dot mr-1.5 text-primary" />Service Type *
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {SERVICE_TYPE_OPTIONS.map((opt) => (
-                <label
-                  key={opt.id}
-                  htmlFor={`bm-stype-${opt.id}`}
-                  className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-3 text-center transition ${
-                    serviceType === opt.id
-                      ? "border-primary bg-orange-50"
-                      : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <input
-                    id={`bm-stype-${opt.id}`}
-                    type="radio"
-                    name="bm-serviceType"
-                    className="sr-only"
-                    checked={serviceType === opt.id}
-                    onChange={() => setServiceType(opt.id)}
-                  />
-                  <i className={`${opt.icon} text-sm ${serviceType === opt.id ? "text-primary" : "text-slate-400"}`} />
-                  <span className="text-[11px] font-bold text-slate-800">{opt.label}</span>
-                  <span className="text-[9px] text-slate-400">{opt.sublabel}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* ── Location (hidden for online) ── */}
-          {serviceType !== "online" && (
-            <div>
-              <label htmlFor="bm-location" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
-                <i className="fa-solid fa-map-pin mr-1.5 text-primary" />
-                {serviceType === "on_site" ? "Your Address" : "Shop / Location"} *
-              </label>
-              <input
-                id="bm-location"
-                type="text"
-                value={serviceLocation}
-                onChange={(e) => setServiceLocation(e.target.value)}
-                placeholder={
-                  serviceType === "on_site"
-                    ? "Full address where service is needed…"
-                    : "Provider's shop or area…"
-                }
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-              {errors.serviceLocation && <p className="mt-1 text-xs text-rose-600">{errors.serviceLocation}</p>}
-            </div>
-          )}
-
-          {/* ── Contact Number ── */}
-          <div>
-            <label htmlFor="bm-phone" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
-              <i className="fa-solid fa-phone mr-1.5 text-primary" />Contact Number *
-            </label>
-            <input
-              id="bm-phone"
-              type="tel"
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              placeholder="+91 98765 43210"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-            {errors.contactPhone && <p className="mt-1 text-xs text-rose-600">{errors.contactPhone}</p>}
-          </div>
-
-          {/* ── Special Instructions ── */}
-          <div>
-            <label htmlFor="bm-notes" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
-              Special Instructions{" "}
-              <span className="normal-case font-normal text-slate-400">(optional)</span>
-            </label>
-            <textarea
-              id="bm-notes"
-              value={specialInstructions}
-              onChange={(e) => setSpecialInstructions(e.target.value)}
-              placeholder="Any specific requirements, access instructions, or notes for the provider…"
-              rows={3}
-              className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          {/* ── Price Summary ── */}
-          {activePlan && (
-            <div className="rounded-xl border border-primary/20 bg-orange-50 px-4 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs text-slate-500">
-                    {activePlan.name} Package
-                    {activePlan.durationLabel && (
-                      <span className="ml-1 text-slate-400">· {activePlan.durationLabel}</span>
-                    )}
-                  </p>
-                  <p className="truncate text-sm font-bold text-slate-900">{serviceName}</p>
                 </div>
-                <p className="flex-shrink-0 text-lg font-bold text-primary">{activePlan.priceLabel}</p>
+              );
+            })}
+          </div>
+
+          <p className="mt-1 text-[11px] font-semibold text-slate-500 sm:hidden">
+            Step {currentStep} of 4: {STEPS_CONFIG[currentStep - 1]?.title}
+          </p>
+        </div>
+
+        {/* ── Step Content Body (Scrollable) ── */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          
+          {/* STEP 1: Package & Service Type */}
+          {currentStep === 1 && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Select Service Package</h3>
+                <p className="text-xs text-slate-500">Pick the tier that fits your scope.</p>
+
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                  {plans.map((p) => {
+                    const isSelected = p.id === planId;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setPlanId(p.id);
+                          setErrors({});
+                        }}
+                        className={`rounded-2xl border-2 p-3.5 text-left transition-all ${
+                          isSelected
+                            ? "border-primary bg-orange-50/60 shadow-xs ring-2 ring-primary/20"
+                            : "border-slate-200 bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-900">{p.name}</span>
+                          {p.recommended && (
+                            <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800">
+                              Best
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2 text-base font-extrabold text-primary">{p.priceLabel}</p>
+                        {p.durationLabel && (
+                          <p className="text-[10px] text-slate-500">{p.durationLabel}</p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.planId && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
+                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    {errors.planId}
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-2">
+                <h3 className="text-sm font-bold text-slate-900">Service Delivery Mode</h3>
+                <p className="text-xs text-slate-500">Where should this service take place?</p>
+
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {SERVICE_TYPE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setServiceType(opt.id)}
+                      className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 p-3 text-center transition-all ${
+                        serviceType === opt.id
+                          ? "border-primary bg-orange-50/60 ring-2 ring-primary/20 shadow-xs"
+                          : "border-slate-200 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <i className={`${opt.icon} text-base ${serviceType === opt.id ? "text-primary" : "text-slate-400"}`} />
+                      <span className="text-xs font-bold text-slate-900">{opt.label}</span>
+                      <span className="text-[10px] text-slate-500 leading-tight">{opt.sublabel}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
 
-          {/* ── Actions ── */}
-          <div className="flex gap-3 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-xl border border-slate-300 bg-white py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-400"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition shadow-sm hover:brightness-105 active:scale-98"
-            >
-              <i className="fa-solid fa-calendar-check mr-2" />
-              Proceed to Checkout
-            </button>
-          </div>
+          {/* STEP 2: Date & Time Schedule */}
+          {currentStep === 2 && (
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="booking-date-select" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <i className="fa-regular fa-calendar mr-1.5 text-primary" />
+                  Appointment Date *
+                </label>
+                <p className="text-xs text-slate-500 mb-2">Select an upcoming working day.</p>
 
+                <select
+                  id="booking-date-select"
+                  value={bookingDate}
+                  onChange={(e) => {
+                    setBookingDate(e.target.value);
+                    setErrors((prev) => ({ ...prev, bookingDate: "" }));
+                  }}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                  {dateOptions.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.bookingDate && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
+                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    {errors.bookingDate}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                  <i className="fa-regular fa-clock mr-1.5 text-primary" />
+                  Preferred Time Slot *
+                </label>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {timeOptions.map((slot) => {
+                    const isSelected = slot === timeSlot;
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => {
+                          setTimeSlot(slot);
+                          setErrors((prev) => ({ ...prev, timeSlot: "" }));
+                        }}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold text-left transition-all ${
+                          isSelected
+                            ? "border-primary bg-primary text-white shadow-xs"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                        }`}
+                      >
+                        <i className={`fa-regular fa-clock mr-1.5 ${isSelected ? "text-white" : "text-slate-400"}`} />
+                        {slot}
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.timeSlot && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
+                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    {errors.timeSlot}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Location & Contact */}
+          {currentStep === 3 && (
+            <div className="space-y-4">
+              {serviceType !== "online" && (
+                <div>
+                  <label htmlFor="service-location-input" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <i className="fa-solid fa-map-location-dot mr-1.5 text-primary" />
+                    {serviceType === "on_site" ? "Your Service Address *" : "Preferred Shop Location *"}
+                  </label>
+                  <p className="text-xs text-slate-500 mb-1.5">Full address with landmark or building details.</p>
+                  <input
+                    id="service-location-input"
+                    type="text"
+                    value={serviceLocation}
+                    onChange={(e) => {
+                      setServiceLocation(e.target.value);
+                      setErrors((prev) => ({ ...prev, serviceLocation: "" }));
+                    }}
+                    placeholder={
+                      serviceType === "on_site"
+                        ? "Street, apartment, floor, landmark, city..."
+                        : "Preferred provider branch / service location..."
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                  {errors.serviceLocation && (
+                    <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
+                      <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                      {errors.serviceLocation}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="contact-phone-input" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <i className="fa-solid fa-phone mr-1.5 text-primary" />
+                  Contact Phone Number *
+                </label>
+                <p className="text-xs text-slate-500 mb-1.5">For technician dispatch and booking updates.</p>
+                <input
+                  id="contact-phone-input"
+                  type="tel"
+                  value={contactPhone}
+                  onChange={(e) => {
+                    setContactPhone(e.target.value);
+                    setErrors((prev) => ({ ...prev, contactPhone: "" }));
+                  }}
+                  placeholder="+91 98765 43210"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                {errors.contactPhone && (
+                  <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
+                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    {errors.contactPhone}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="special-instructions-input" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Special Instructions / Project Notes{" "}
+                  <span className="font-normal text-slate-400">(Optional)</span>
+                </label>
+                <textarea
+                  id="special-instructions-input"
+                  value={specialInstructions}
+                  onChange={(e) => setSpecialInstructions(e.target.value)}
+                  placeholder="Gate code, parking notes, specific problems to diagnose, or preferences..."
+                  rows={3}
+                  className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Review & Summary */}
+          {currentStep === 4 && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-2">
+                  Booking Summary
+                </h3>
+
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-500">Service:</span>
+                    <p className="font-bold text-slate-900 truncate">{serviceName}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Package:</span>
+                    <p className="font-bold text-slate-900">{activePlan?.name ?? "Standard"}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Date:</span>
+                    <p className="font-bold text-slate-900">{bookingDate}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Time Slot:</span>
+                    <p className="font-bold text-slate-900">{timeSlot}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Mode:</span>
+                    <p className="font-bold text-slate-900 uppercase">{serviceType.replace("_", " ")}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Phone:</span>
+                    <p className="font-bold text-slate-900">{contactPhone}</p>
+                  </div>
+                </div>
+
+                {serviceType !== "online" && serviceLocation && (
+                  <div className="border-t border-slate-200/80 pt-2 text-xs">
+                    <span className="text-slate-500">Service Location:</span>
+                    <p className="font-semibold text-slate-900">{serviceLocation}</p>
+                  </div>
+                )}
+
+                {specialInstructions && (
+                  <div className="border-t border-slate-200/80 pt-2 text-xs">
+                    <span className="text-slate-500">Notes:</span>
+                    <p className="text-slate-700 italic">{specialInstructions}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Price Breakdown Banner */}
+              <div className="rounded-2xl border border-primary/20 bg-orange-50/60 p-4 flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Total Due at Checkout</span>
+                  <p className="text-xs text-slate-500">Includes all taxes and initial service assessment</p>
+                </div>
+                <span className="text-2xl font-black text-primary">{displayPriceLabel}</span>
+              </div>
+
+              {/* Trust badge */}
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                <i className="fa-solid fa-shield-check text-emerald-600 text-sm" />
+                <span>Backed by OpenedTrade 100% Quality & Dispute Resolution Guarantee</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── Footer Navigation Actions ── */}
+        <div className="flex items-center justify-between gap-3 border-t border-slate-200/80 bg-white px-5 py-3.5">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            {currentStep === 1 ? "Cancel" : "Back"}
+          </button>
+
+          {currentStep < 4 ? (
+            <button
+              type="button"
+              onClick={handleNext}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span>Next Step</span>
+              <i className="fa-solid fa-arrow-right text-[11px]" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleConfirmBooking}
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-6 py-2.5 text-xs font-extrabold text-slate-950 shadow-md transition hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {isSubmitting ? (
+                <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />
+              ) : (
+                <i className="fa-solid fa-calendar-check text-xs" />
+              )}
+              <span>{isSubmitting ? "Proceeding..." : "Confirm & Proceed to Checkout"}</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

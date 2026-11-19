@@ -6,14 +6,16 @@ import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/types/service";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
 
-type DealsOnServicesProps = {
+export interface DealsOnServicesProps {
   servicesData: ServiceData[];
   filters: DealsFilterState;
-};
+  onResetFilters?: () => void;
+}
 
 const DEAL_DISCOUNT_THRESHOLD = 40;
 
-const categoryKey = (value?: string) => (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+const categoryKey = (value?: string) =>
+  (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 const getServiceDiscountPercent = (service: ServiceData) => {
   const rootDiscount = (service as ServiceData & { discountPercent?: number }).discountPercent;
@@ -30,10 +32,10 @@ const getServiceDiscountPercent = (service: ServiceData) => {
   return 0;
 };
 
-export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps) {
+export function DealsOnServices({ servicesData, filters, onResetFilters }: DealsOnServicesProps) {
   const dealServices = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
-    const search_query = filters.searchQuery.trim().toLowerCase();
+    const searchQuery = filters.searchQuery.trim().toLowerCase();
 
     const filtered = servicesData.filter((service) => {
       const discountPercent = getServiceDiscountPercent(service);
@@ -46,14 +48,17 @@ export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps)
         return false;
       }
 
-      if (filters.showAvailableOnly && !(service.status === "active" && (service.availability?.timeSlots?.length ?? 0) > 0)) {
+      if (
+        filters.showAvailableOnly &&
+        !(service.status === "active" && (service.availability?.timeSlots?.length ?? 0) > 0)
+      ) {
         return false;
       }
 
-      if (search_query) {
+      if (searchQuery) {
         const haystack = `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${service.category || ""} ${service.subCategory || ""} ${(service.tags || []).join(" ")} ${(service.serviceAreas || []).join(" ")}`.toLowerCase();
 
-        if (!haystack.includes(search_query)) {
+        if (!haystack.includes(searchQuery)) {
           return false;
         }
       }
@@ -87,23 +92,59 @@ export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps)
 
   return (
     <section className="space-y-4">
-      <header className="space-y-1">
-        <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">Best Deals on Services</h2>
-        <p className="text-sm text-slate-600 sm:text-base">Top discounted services at 40% off or higher.</p>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="space-y-0.5">
+          <h2 className="text-lg sm:text-xl font-black text-slate-900">Best Deals on Services</h2>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Top discounted professional services verified at {filters.minDiscount}% off or higher.
+          </p>
+        </div>
+        <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+          {dealServices.length} {dealServices.length === 1 ? "offer" : "offers"}
+        </span>
       </header>
 
       {dealServices.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">No deals available right now.</div>
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-12 text-center"
+        >
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+            <i className="fa-solid fa-screwdriver-wrench text-lg" aria-hidden="true" />
+          </div>
+          <h3 className="text-sm sm:text-base font-bold text-slate-900">No Service Deals Match Your Criteria</h3>
+          <p className="mx-auto mt-1 max-w-sm text-xs sm:text-sm text-slate-500">
+            Try adjusting your search query or lowering the minimum discount percentage.
+          </p>
+          {onResetFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            >
+              <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+              <span>Reset Filters</span>
+            </button>
+          )}
+        </div>
       ) : (
-        <div className={`grid ${SERVICE_CARD_GRID_CLASS}`}>
-          {dealServices.map((service) => {
+        <div className={`grid ${SERVICE_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
+          {dealServices.map((service, index) => {
             const discountPercent = getServiceDiscountPercent(service);
             const basePrice = service.service_price || service.pricing?.basePrice || 0;
             const discountedPrice = Number((basePrice * (1 - discountPercent / 100)).toFixed(2));
             const durationMin = service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60;
 
             return (
-              <div key={service.service_id} className="transition-transform duration-200 hover:-translate-y-0.5">
+              <div
+                key={`deal-service-${service.service_id}`}
+                className="h-full w-full animate-fadeInUp transition-transform duration-200 hover:-translate-y-1"
+                style={{
+                  animationDelay: `${Math.min(index * 30, 300)}ms`,
+                  animationFillMode: "both",
+                }}
+              >
                 <ServicesCard
                   service_id={service.service_id}
                   provider_id={service.provider_id}
@@ -122,7 +163,7 @@ export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps)
                   currency={service.pricing?.currency || "INR"}
                   priceUnit={service.pricing?.type === "hourly" ? "/hr" : "start"}
                   duration={`${Math.max(1, Math.round(durationMin / 60))}h`}
-                  rating={service.rating ?? 4.5}
+                  rating={service.rating ?? 4.8}
                   reviewsCount={service.reviewsCount ?? 0}
                   image={service.service_images?.[0] || service.media?.thumbnail}
                   providerName={`Provider ${service.provider_id.replace("provider_", "#")}`}
@@ -140,3 +181,5 @@ export function DealsOnServices({ servicesData, filters }: DealsOnServicesProps)
     </section>
   );
 }
+
+export default DealsOnServices;

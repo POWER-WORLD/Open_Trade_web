@@ -33,7 +33,7 @@ export function AboutUsLayout({ page }: { page: CmsPage }) {
             Reimagining Global Digital Commerce
           </h2>
           <p className="mt-4 text-base text-slate-900 leading-relaxed">
-            ShopHub started with a simple belief: that local merchants, delivery drivers, and service operators are the heartbeat of the economy. We build the code that coordinates them.
+            OpenedTrade started with a simple belief: that local merchants, delivery drivers, and service operators are the heartbeat of the economy. We build the code that coordinates them.
           </p>
         </div>
       </div>
@@ -62,7 +62,7 @@ export function AboutUsLayout({ page }: { page: CmsPage }) {
       <div className="space-y-6">
         <div>
           <h3 className="text-xl font-bold text-slate-800">Our Leadership Team</h3>
-          <p className="text-sm text-slate-500 mt-1">Meet the innovators guiding the ShopHub platform.</p>
+          <p className="text-sm text-slate-500 mt-1">Meet the innovators guiding the OpenedTrade platform.</p>
         </div>
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
           {team.map((member, idx) => (
@@ -116,7 +116,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
     setToast(null);
 
     setTimeout(() => {
-      const storageKey = "shophub_job_applications";
+      const storageKey = "openedtrade_job_applications";
       let existing: unknown[] = [];
       try {
         existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
@@ -318,7 +318,7 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
     setToast(null);
 
     setTimeout(() => {
-      const storageKey = "shophub_support_tickets";
+      const storageKey = "openedtrade_support_tickets";
       let existing: unknown[] = [];
       try {
         existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
@@ -362,7 +362,7 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
               </span>
               <div>
                 <p className="font-bold text-slate-700">Official Help Email</p>
-                <a href="mailto:support@shophub.com" className="text-primary hover:underline text-xs mt-0.5">support@shophub.com</a>
+                <a href="mailto:support@openedtrade.com" className="text-amber-600 hover:underline text-xs mt-0.5">support@openedtrade.com</a>
               </div>
             </div>
 

@@ -1,33 +1,57 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
-type SidebarSectionProps = {
+export interface SidebarSectionProps {
   title: string;
   icon?: string;
   children: ReactNode;
   defaultOpen?: boolean;
-};
+}
 
-export function SidebarSection({ title, icon, children, defaultOpen = true }: SidebarSectionProps) {
+export function SidebarSection({
+  title,
+  icon,
+  children,
+  defaultOpen = true,
+}: SidebarSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const rawId = useId();
+  const headerId = `sidebar-header-${rawId.replace(/[^a-zA-Z0-9-_]/g, "")}`;
+  const panelId = `sidebar-panel-${rawId.replace(/[^a-zA-Z0-9-_]/g, "")}`;
 
   return (
     <div className="border-t border-gray-100 first:border-t-0 pt-2.5 first:pt-0">
       <button
         type="button"
+        id={headerId}
+        aria-expanded={open}
+        aria-controls={panelId}
         onClick={() => setOpen((curr) => !curr)}
-        className="w-full flex items-center justify-between mb-2 group select-none"
+        className="w-full flex items-center justify-between mb-2 group select-none rounded-lg p-1 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
       >
         <span className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider group-hover:text-amber-600 transition-colors duration-150">
-          {icon && <i className={`${icon} text-[9px]`} />}
-          {title}
+          {icon && <i className={`${icon} text-[9px]`} aria-hidden="true" />}
+          <span>{title}</span>
         </span>
-        <i className={`fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200 ${open ? "rotate-0" : "-rotate-90"}`} />
+        <i
+          className={`fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200 ${
+            open ? "rotate-0 text-amber-500" : "-rotate-90"
+          }`}
+          aria-hidden="true"
+        />
       </button>
 
-      <div className="overflow-hidden transition-all duration-300 ease-in-out" style={{ maxHeight: open ? "9999px" : "0px", opacity: open ? 1 : 0 }}>
+      <div
+        id={panelId}
+        role="region"
+        aria-labelledby={headerId}
+        hidden={!open}
+        className={`overflow-hidden transition-all duration-300 ease-in-out ${
+          open ? "max-h-[9999px] opacity-100" : "max-h-0 opacity-0"
+        }`}
+      >
         {children}
       </div>
     </div>

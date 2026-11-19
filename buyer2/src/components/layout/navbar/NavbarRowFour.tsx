@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   NavbarCategory,
   seller_space_categories,
@@ -11,11 +11,11 @@ import {
 
 import type { ViewType } from "@/types/navigation";
 
-type NavbarRowFourProps = {
+export interface NavbarRowFourProps {
   viewType: ViewType;
   activeCategory: string;
   onCategoryChange: (category: string) => void;
-};
+}
 
 export function NavbarRowFour({ viewType, activeCategory, onCategoryChange }: NavbarRowFourProps) {
   return (
@@ -56,12 +56,12 @@ export function NavbarRowFour({ viewType, activeCategory, onCategoryChange }: Na
   );
 }
 
-type NavbarCategoryNavProps = {
+interface NavbarCategoryNavProps {
   categories: NavbarCategory[];
   labelSuffix: string;
   activeCategory: string;
   onCategoryChange: (category: string) => void;
-};
+}
 
 function NavbarCategoryNav({
   categories,
@@ -70,32 +70,63 @@ function NavbarCategoryNav({
   onCategoryChange,
 }: NavbarCategoryNavProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
+  const checkScrollability = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 10);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 10);
+  };
+
+  useEffect(() => {
+    checkScrollability();
+    const el = scrollRef.current;
+    if (!el) return;
+
+    el.addEventListener("scroll", checkScrollability, { passive: true });
+    window.addEventListener("resize", checkScrollability);
+
+    return () => {
+      el.removeEventListener("scroll", checkScrollability);
+      window.removeEventListener("resize", checkScrollability);
+    };
+  }, [categories]);
 
   const scroll = (direction: "left" | "right") => {
-    if (!scrollRef.current) {
-      return;
-    }
-    scrollRef.current.scrollBy({ left: direction === "left" ? -300 : 300, behavior: "smooth" });
+    if (!scrollRef.current) return;
+    scrollRef.current.scrollBy({
+      left: direction === "left" ? -300 : 300,
+      behavior: "smooth",
+    });
   };
 
   return (
     <nav
       id={`navbar-row-4-${labelSuffix.toLowerCase()}`}
-      className="group sticky top-[var(--navbar-row4-top)] z-30 overflow-hidden border-b border-gray-200/80 bg-white py-1.5 shadow-2xs"
+      role="region"
+      aria-label={`${labelSuffix} categories`}
+      className="group sticky top-[var(--navbar-row4-top)] z-30 overflow-hidden border-b border-gray-200/80 bg-white/95 backdrop-blur-md py-1.5 shadow-2xs"
     >
       <div className="relative mx-auto max-w-[1920px] px-3 md:px-4 lg:px-5 xl:px-6">
+        {/* Left Arrow Button */}
         <button
           type="button"
           onClick={() => scroll("left")}
-          className="hidden lg:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-colors opacity-0 group-hover:opacity-100 translate-x-2 hover:border-amber-400 hover:text-amber-600"
+          disabled={!canScrollLeft}
+          className={`hidden lg:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-all duration-200 translate-x-2 hover:border-amber-400 hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-0 disabled:pointer-events-none ${
+            canScrollLeft ? "group-hover:opacity-100" : "opacity-0"
+          }`}
           aria-label={`Scroll ${labelSuffix} categories left`}
         >
           <i className="fa-solid fa-chevron-left text-xs" />
         </button>
 
+        {/* Scrollable Container */}
         <div
           ref={scrollRef}
-          className="hide-scrollbar flex items-center space-x-2 overflow-x-auto px-0.5 pb-0.5 scroll-smooth"
+          className="hide-scrollbar flex items-center space-x-2 overflow-x-auto px-0.5 pb-0.5 scroll-smooth overscroll-x-contain"
         >
           {categories.map((cat) => {
             const bgGradient = cat.bgFrom ? `bg-gradient-to-br ${cat.bgFrom} ${cat.bgTo}` : "bg-amber-50";
@@ -107,7 +138,9 @@ function NavbarCategoryNav({
                 key={cat.name}
                 type="button"
                 onClick={() => onCategoryChange(cat.name)}
-                className={`flex items-center space-x-2 sm:space-x-2.5 pr-3.5 pl-1.5 sm:pr-4 sm:pl-2 py-1 sm:py-1.5 rounded-full transition-all whitespace-nowrap border ${
+                aria-pressed={isActive}
+                aria-label={`${cat.name} category`}
+                className={`flex items-center space-x-2 sm:space-x-2.5 pr-3.5 pl-1.5 sm:pr-4 sm:pl-2 py-1 sm:py-1.5 rounded-full transition-all whitespace-nowrap border cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-95 ${
                   isActive
                     ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs border-transparent"
                     : "bg-white hover:bg-amber-50/50 text-slate-800 border-slate-200/80 hover:border-amber-300 hover:shadow-2xs"
@@ -135,10 +168,14 @@ function NavbarCategoryNav({
           })}
         </div>
 
+        {/* Right Arrow Button */}
         <button
           type="button"
           onClick={() => scroll("right")}
-          className="hidden lg:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-colors opacity-0 group-hover:opacity-100 -translate-x-2 hover:border-amber-400 hover:text-amber-600"
+          disabled={!canScrollRight}
+          className={`hidden lg:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-all duration-200 -translate-x-2 hover:border-amber-400 hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-0 disabled:pointer-events-none ${
+            canScrollRight ? "group-hover:opacity-100" : "opacity-0"
+          }`}
           aria-label={`Scroll ${labelSuffix} categories right`}
         >
           <i className="fa-solid fa-chevron-right text-xs" />

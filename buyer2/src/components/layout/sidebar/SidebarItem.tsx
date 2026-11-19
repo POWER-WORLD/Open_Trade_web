@@ -1,18 +1,37 @@
+"use client";
+
 import type { ReactNode } from "react";
 
-type SidebarItemProps = {
+export interface SidebarItemProps {
   children: ReactNode;
   active?: boolean;
   interactive?: boolean;
   className?: string;
-};
+  onClick?: () => void;
+  role?: string;
+}
 
-export function SidebarItem({ children, active = false, interactive = true, className = "" }: SidebarItemProps) {
+export function SidebarItem({
+  children,
+  active = false,
+  interactive = true,
+  className = "",
+  onClick,
+  role,
+}: SidebarItemProps) {
   return (
     <div
-      className={`px-2 py-1 rounded-xl transition-all duration-200 ${
-        interactive ? "hover:bg-amber-50/60" : ""
-      } ${active ? "bg-amber-50 text-amber-900 font-semibold border-l-2 border-amber-500" : ""} ${className}`}
+      role={role}
+      onClick={onClick}
+      className={`px-2 py-1.5 rounded-xl transition-all duration-200 ${
+        interactive
+          ? "hover:bg-amber-50/70 hover:text-amber-950 cursor-pointer"
+          : ""
+      } ${
+        active
+          ? "bg-amber-50 text-amber-950 font-semibold border-l-2 border-amber-500 shadow-2xs"
+          : "text-slate-700"
+      } ${className}`}
     >
       {children}
     </div>

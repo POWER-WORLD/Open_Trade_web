@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { NavbarRowFour } from "@/components/layout/navbar/NavbarRowFour";
@@ -11,14 +11,15 @@ import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
 
 import type { ActiveTab, ViewType } from "@/types/navigation";
 
-type NavbarShellProps = {
+export interface NavbarShellProps {
   viewType?: ViewType;
   setViewType?: (value: ViewType) => void;
-};
+}
 
 export function NavbarShell({ viewType: propsViewType, setViewType: propsSetViewType }: NavbarShellProps) {
   const [localViewType, setLocalViewType] = useState<ViewType>("shops");
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const { setSelectedCategory, selectedNavbarCategories, setSelectedNavbarCategory, activeView } = useMarketplaceCategory();
   const router = useRouter();
   const pathname = usePathname();
@@ -45,7 +46,14 @@ export function NavbarShell({ viewType: propsViewType, setViewType: propsSetView
 
   const viewType = propsViewType ?? routeViewType ?? localViewType;
   const setViewType = propsSetViewType ?? setLocalViewType;
-  const activeTab: ActiveTab = normalizedPath === "/featured" ? "featured" : normalizedPath === "/deals" ? "deals" : normalizedPath === "/new" ? "new" : viewType;
+  const activeTab: ActiveTab =
+    normalizedPath === "/featured"
+      ? "featured"
+      : normalizedPath === "/deals"
+      ? "deals"
+      : normalizedPath === "/new"
+      ? "new"
+      : viewType;
   const isMobileMenuOpen = mobileMenuPath === normalizedPath;
 
   useEffect(() => {
@@ -147,10 +155,14 @@ export function NavbarShell({ viewType: propsViewType, setViewType: propsSetView
   };
 
   return (
-    <>
-      <NavbarRowTwo onOpenMobileMenu={() => {
-        setMobileMenuPath(normalizedPath);
-      }} />
+    <header role="banner" className="relative z-50">
+      <NavbarRowTwo
+        onOpenMobileMenu={() => {
+          setMobileMenuPath(normalizedPath);
+        }}
+        mobileMenuTriggerRef={mobileMenuTriggerRef}
+        isMobileMenuOpen={isMobileMenuOpen}
+      />
       <NavbarRowThree
         activeTab={activeTab}
         onViewChange={handleViewChange}
@@ -171,7 +183,11 @@ export function NavbarShell({ viewType: propsViewType, setViewType: propsSetView
           onCategoryChange={(category) => setSelectedNavbarCategory(viewType, category)}
         />
       ) : null}
-      <NavbarAsSidebar isOpen={isMobileMenuOpen} onClose={() => setMobileMenuPath(null)} />
-    </>
+      <NavbarAsSidebar
+        isOpen={isMobileMenuOpen}
+        onClose={() => setMobileMenuPath(null)}
+        triggerRef={mobileMenuTriggerRef}
+      />
+    </header>
   );
 }

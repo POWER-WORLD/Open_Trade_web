@@ -11,33 +11,44 @@ import {
   resolveProviderHybridStatus,
 } from "@/utils/providerCatalogIndexing";
 
-type FeaturedProvidersProps = {
+export interface FeaturedProvidersProps {
   providersData: ServiceProviderData[];
   servicesData?: ServiceData[];
   shopsData?: ShopData[];
   productsData?: ProductData[];
-};
+}
 
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 
-export function FeaturedProviders({ providersData, servicesData, shopsData, productsData }: FeaturedProvidersProps) {
+export function FeaturedProviders({
+  providersData,
+  servicesData,
+  shopsData,
+  productsData,
+}: FeaturedProvidersProps) {
   const featuredProviders = getFeaturedProviders(providersData);
   const catalogIndex = buildProviderCatalogIndex({ productsData, shopsData, servicesData });
 
   return (
     <FeaturedSection
       title="Featured Providers"
-      subtitle="Verified professionals and teams with proven delivery, response quality, and client trust."
+      subtitle="Verified professional specialists and agencies with proven delivery metrics and stellar ratings."
+      badgeLabel="Verified Freelancers"
       isShopSection
     >
       {featuredProviders.map((provider, idx) => {
         const service_areas = (provider.serviceAreas ?? []).map((area) => area.toLowerCase());
-        const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global")) ? "online_service" : "local_service";
+        const providerType = service_areas.some((area) => area.includes("remote") || area.includes("global"))
+          ? "online_service"
+          : "local_service";
         const providerServices = getServicesForProvider(provider, catalogIndex);
         const { isHybrid, resolvedSellerType } = resolveProviderHybridStatus(provider, catalogIndex);
 
         return (
-          <div key={provider.provider_id} className="transition-transform duration-200 hover:-translate-y-1">
+          <div
+            key={`featured-prov-${provider.provider_id}`}
+            className="h-full w-full transition-transform duration-200 hover:-translate-y-1"
+          >
             <ServiceProvidersCard
               provider_id={provider.provider_id}
               seller_id={provider.seller_id}
@@ -61,7 +72,13 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
               specialty={provider.tagline || provider.provider_description || provider.description}
               rating={provider.provider_rating ?? provider.rating}
               reviewsCount={provider.reviewsCount}
-              experience={provider.provider_experience ? `${provider.provider_experience} yrs` : (provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined)}
+              experience={
+                provider.provider_experience
+                  ? `${provider.provider_experience} yrs`
+                  : provider.stats?.yearsOfExperience
+                    ? `${provider.stats.yearsOfExperience} yrs`
+                    : undefined
+              }
               years_on_platform={provider.provider_experience || provider.stats?.yearsOfExperience}
               servicesList={providerServices}
               servicesCount={providerServices.length}
@@ -70,7 +87,11 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
               jobsCompleted={provider.stats?.jobsCompleted}
               followers_count={provider.followersCount}
               distance={provider.distance}
-              responseTime={provider.responseTime || provider.response_time || (provider.stats?.avgResponseTimeHours ? `< ${provider.stats.avgResponseTimeHours} hrs` : undefined)}
+              responseTime={
+                provider.responseTime ||
+                provider.response_time ||
+                (provider.stats?.avgResponseTimeHours ? `< ${provider.stats.avgResponseTimeHours} hrs` : undefined)
+              }
               rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
               address={provider.contact?.address}
               city={provider.contact?.city}
@@ -86,3 +107,5 @@ export function FeaturedProviders({ providersData, servicesData, shopsData, prod
     </FeaturedSection>
   );
 }
+
+export default FeaturedProviders;

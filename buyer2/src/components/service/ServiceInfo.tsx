@@ -17,6 +17,7 @@ type ServiceInfoProps = {
   availabilityStatus: string;
   cancellationSummary: string;
   realtimeAvailability: string;
+  category?: string;
   children?: ReactNode;
 };
 
@@ -35,49 +36,132 @@ export function ServiceInfo({
   availabilityStatus,
   cancellationSummary,
   realtimeAvailability,
+  category,
   children,
 }: ServiceInfoProps) {
+  const isActive = statusLabel.toLowerCase() === "active";
+
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{statusLabel}</span>
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">Live Availability</span>
-        </div>
-
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{serviceName}</h1>
-        <p className="text-sm leading-6 text-slate-600">{shortDescription}</p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">
-          <i className="fa-solid fa-star text-xs" />
-          {rating.toFixed(1)}
+    <section
+      aria-label="Service details and booking"
+      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+    >
+      {/* Category / Status Eyebrow */}
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
+            isActive
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
+              : "bg-slate-100 text-slate-600"
+          }`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+          {statusLabel}
         </span>
-        <span>{reviewsCount.toLocaleString()} reviews</span>
+        {category && (
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
+            {category}
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-blue-700 border border-blue-200/60">
+          <i className="fa-solid fa-bolt text-[10px]" />
+          Instant Booking
+        </span>
       </div>
 
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-end gap-2">
-          <p className="text-3xl font-bold text-slate-900">{priceLabel}</p>
-          <p className="pb-1 text-sm text-slate-500">{activePackageName ? `${activePackageName} package` : "Base package"}</p>
+      {/* Title & Short Description */}
+      <div className="space-y-2">
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          {serviceName}
+        </h1>
+        {shortDescription && (
+          <p className="text-sm leading-relaxed text-slate-600 line-clamp-3">
+            {shortDescription}
+          </p>
+        )}
+      </div>
+
+      {/* Ratings & Reviews Bar */}
+      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200/60">
+          <i className="fa-solid fa-star text-amber-500 text-[11px]" />
+          <span>{(rating || 0).toFixed(1)}</span>
         </div>
-        <p className="text-xs text-slate-500">Pricing range: {priceRangeLabel}</p>
+        <a
+          href="#service-reviews"
+          className="text-xs font-medium text-slate-500 transition hover:text-slate-900 hover:underline"
+        >
+          {(reviewsCount || 0).toLocaleString()} client reviews
+        </a>
+        <span className="text-slate-300">|</span>
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+          <i className="fa-solid fa-shield-check text-emerald-600" />
+          Verified Professional
+        </span>
       </div>
 
-      <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 sm:grid-cols-2">
-        <p className="inline-flex items-center gap-2"><i className="fa-regular fa-clock text-slate-400" />{durationLabel}</p>
-        <p className="inline-flex items-center gap-2"><i className="fa-solid fa-signal text-slate-400" />{serviceTypeLabel}</p>
-        <p className="inline-flex items-center gap-2"><i className="fa-solid fa-calendar-day text-slate-400" />Next slot: {nextAvailableSlot}</p>
-        <p className="inline-flex items-center gap-2"><i className="fa-solid fa-shield-heart text-slate-400" />{availabilityStatus}</p>
+      {/* Price & Package Range Banner */}
+      <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 space-y-1">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <span className="text-3xl font-extrabold text-slate-900">
+            {priceLabel}
+          </span>
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+            {activePackageName ? `${activePackageName} Package` : "Base Package"}
+          </span>
+        </div>
+        {priceRangeLabel && (
+          <p className="text-[11px] text-slate-500">
+            Package range: {priceRangeLabel}
+          </p>
+        )}
       </div>
 
+      {/* Service Schedule Highlights */}
+      <div className="grid gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs text-slate-700 sm:grid-cols-2">
+        <div className="flex items-center gap-2">
+          <i className="fa-regular fa-clock text-slate-400 text-sm" />
+          <span>Duration: <strong className="text-slate-900">{durationLabel}</strong></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <i className="fa-solid fa-location-dot text-slate-400 text-sm" />
+          <span>Mode: <strong className="text-slate-900">{serviceTypeLabel}</strong></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <i className="fa-regular fa-calendar-check text-slate-400 text-sm" />
+          <span>Next slot: <strong className="text-emerald-700">{nextAvailableSlot}</strong></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <i className="fa-solid fa-shield-heart text-slate-400 text-sm" />
+          <span>{availabilityStatus}</span>
+        </div>
+      </div>
+
+      {/* Interactive Actions (Book Now, Add to Work Cart, Save, Contact) */}
       {children}
 
-      <ul className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
-        <li className="flex items-start gap-2"><i className="fa-solid fa-bolt mt-0.5 text-amber-500" />{realtimeAvailability}</li>
-        <li className="flex items-start gap-2"><i className="fa-solid fa-ban mt-0.5 text-slate-400" />{cancellationSummary}</li>
-      </ul>
+      {/* Guarantees & Realtime Status */}
+      <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3.5 text-xs text-slate-600">
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+            <i className="fa-solid fa-bolt text-[10px]" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-800">Real-Time Dispatch</p>
+            <p className="text-slate-500 leading-snug">{realtimeAvailability}</p>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+            <i className="fa-solid fa-ban text-[10px]" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-800">Cancellation Policy</p>
+            <p className="text-slate-500 leading-snug">{cancellationSummary}</p>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
