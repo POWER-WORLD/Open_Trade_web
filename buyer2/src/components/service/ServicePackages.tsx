@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { memo, useCallback, useRef } from "react";
 import type { ServicePlan } from "@/hooks/useServiceDetail";
 
 type ServicePackagesProps = {
@@ -9,33 +9,36 @@ type ServicePackagesProps = {
   onSelectPlan: (id: string) => void;
 };
 
-export function ServicePackages({ plans, selectedPlanId, onSelectPlan }: ServicePackagesProps) {
+export const ServicePackages = memo(function ServicePackages({ plans, selectedPlanId, onSelectPlan }: ServicePackagesProps) {
   const radioGroupRef = useRef<HTMLDivElement | null>(null);
+
+  // Keyboard navigation for radio group
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent, index: number) => {
+      let nextIndex: number | null = null;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        event.preventDefault();
+        nextIndex = (index + 1) % plans.length;
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        event.preventDefault();
+        nextIndex = (index - 1 + plans.length) % plans.length;
+      }
+
+      if (nextIndex !== null) {
+        const targetPlan = plans[nextIndex];
+        if (targetPlan) {
+          onSelectPlan(targetPlan.id);
+          const button = radioGroupRef.current?.querySelector<HTMLButtonElement>(`[data-plan-id="${targetPlan.id}"]`);
+          button?.focus();
+        }
+      }
+    },
+    [onSelectPlan, plans],
+  );
 
   if (plans.length === 0) {
     return null;
   }
-
-  // Keyboard navigation for radio group
-  const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
-    let nextIndex: number | null = null;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      event.preventDefault();
-      nextIndex = (index + 1) % plans.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      event.preventDefault();
-      nextIndex = (index - 1 + plans.length) % plans.length;
-    }
-
-    if (nextIndex !== null) {
-      const targetPlan = plans[nextIndex];
-      if (targetPlan) {
-        onSelectPlan(targetPlan.id);
-        const button = radioGroupRef.current?.querySelector<HTMLButtonElement>(`[data-plan-id="${targetPlan.id}"]`);
-        button?.focus();
-      }
-    }
-  };
 
   return (
     <section
@@ -133,4 +136,6 @@ export function ServicePackages({ plans, selectedPlanId, onSelectPlan }: Service
       </div>
     </section>
   );
-}
+});
+
+ServicePackages.displayName = "ServicePackages";

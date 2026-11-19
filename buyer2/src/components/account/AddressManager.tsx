@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 
 import type { BuyerAddress } from "@/types/account";
 
@@ -89,7 +89,7 @@ export function validateAddressFormInput(form: AddressFormInput): {
 
 const EMPTY_FORM = EMPTY_ADDRESS_FORM;
 
-export function AddressManager({
+export const AddressManager = memo(function AddressManager({
   addresses,
   isBusy = false,
   isLoading = false,
@@ -107,27 +107,26 @@ export function AddressManager({
     [addresses],
   );
 
-  const handleChange = (field: keyof AddressFormInput, value: string | boolean) => {
+  const handleChange = useCallback((field: keyof AddressFormInput, value: string | boolean) => {
     setForm((prev) => ({
       ...prev,
       [field]: value,
     }));
-    if (fieldErrors[field]) {
-      setFieldErrors((prev) => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    }
-  };
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }, []);
 
-  const validateForm = (): boolean => {
+  const validateForm = useCallback((): boolean => {
     const { isValid, errors } = validateAddressFormInput(form);
     setFieldErrors(errors);
     return isValid;
-  };
+  }, [form]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (!validateForm()) {
       return;
     }
@@ -164,9 +163,9 @@ export function AddressManager({
     } catch {
       // Keep form inputs intact on failure so user does not lose progress
     }
-  };
+  }, [editing_address_id, form, onAddAddress, onUpdateAddress, validateForm]);
 
-  const startEdit = (address: BuyerAddress) => {
+  const startEdit = useCallback((address: BuyerAddress) => {
     set_editing_address_id(address.address_id);
     setFieldErrors({});
     setForm({
@@ -180,13 +179,13 @@ export function AddressManager({
       address_pin_code: address.address_pin_code,
       address_is_default: address.address_is_default,
     });
-  };
+  }, []);
 
-  const cancelEdit = () => {
+  const cancelEdit = useCallback(() => {
     set_editing_address_id(null);
     setForm(EMPTY_FORM);
     setFieldErrors({});
-  };
+  }, []);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -363,7 +362,9 @@ export function AddressManager({
       </article>
     </div>
   );
-}
+});
+
+AddressManager.displayName = "AddressManager";
 
 type AddressInputFieldProps = {
   label: string;
@@ -374,7 +375,7 @@ type AddressInputFieldProps = {
   disabled?: boolean;
 };
 
-function InputField({ label, value, placeholder, onChange, error, disabled = false }: AddressInputFieldProps) {
+const InputField = memo(function InputField({ label, value, placeholder, onChange, error, disabled = false }: AddressInputFieldProps) {
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-medium text-slate-700">{label}</span>
@@ -393,4 +394,6 @@ function InputField({ label, value, placeholder, onChange, error, disabled = fal
       {error && <span className="mt-1 block text-xs text-rose-600 font-medium">{error}</span>}
     </label>
   );
-}
+});
+
+InputField.displayName = "InputField";

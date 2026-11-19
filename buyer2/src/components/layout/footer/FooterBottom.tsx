@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback, memo } from "react";
 import Link from "next/link";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
@@ -52,7 +52,7 @@ const CURRENCIES: CurrencyOption[] = [
   { name: "JPY ¥", symbol: "¥", code: "JPY" },
 ];
 
-export function FooterBottom() {
+export const FooterBottom = memo(function FooterBottom() {
   const toastCountRef = useRef(0);
   const countryBtnRef = useRef<HTMLButtonElement | null>(null);
   const languageBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -94,7 +94,7 @@ export function FooterBottom() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [openDropdown]);
 
-  const handleCountrySelect = (country: CountryOption) => {
+  const handleCountrySelect = useCallback((country: CountryOption) => {
     setSelectedCountry(country);
     if (typeof window !== "undefined") {
       localStorage.setItem("openedtrade_region", country.code);
@@ -107,9 +107,9 @@ export function FooterBottom() {
       variant: "success",
       key: toastCountRef.current,
     });
-  };
+  }, []);
 
-  const handleLanguageSelect = (lang: LanguageOption) => {
+  const handleLanguageSelect = useCallback((lang: LanguageOption) => {
     setSelectedLanguage(lang);
     if (typeof window !== "undefined") {
       localStorage.setItem("openedtrade_language", lang.code);
@@ -122,9 +122,9 @@ export function FooterBottom() {
       variant: "success",
       key: toastCountRef.current,
     });
-  };
+  }, []);
 
-  const handleCurrencySelect = (curr: CurrencyOption) => {
+  const handleCurrencySelect = useCallback((curr: CurrencyOption) => {
     setSelectedCurrency(curr);
     if (typeof window !== "undefined") {
       localStorage.setItem("openedtrade_currency", curr.code);
@@ -137,7 +137,7 @@ export function FooterBottom() {
       variant: "success",
       key: toastCountRef.current,
     });
-  };
+  }, []);
 
   return (
     <>
@@ -423,4 +423,4 @@ export function FooterBottom() {
       )}
     </>
   );
-}
+});

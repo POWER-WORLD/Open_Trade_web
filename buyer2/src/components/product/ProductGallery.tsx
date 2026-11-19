@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import { EcomImage } from "@/components/ui/EcomImage";
 
 type ProductGalleryProps = {
@@ -8,7 +8,7 @@ type ProductGalleryProps = {
   productName: string;
 };
 
-export function ProductGallery({ images, productName }: ProductGalleryProps) {
+export const ProductGallery = memo(function ProductGallery({ images, productName }: ProductGalleryProps) {
   // Normalize image list (fallback to placeholder if empty)
   const safeImages = images.length > 0 ? images : ["/images/placeholder-product.svg"];
 
@@ -47,12 +47,12 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   }, [safeImages.length]);
 
   // Touch swipe handlers
-  const handleTouchStart = (event: React.TouchEvent) => {
+  const handleTouchStart = useCallback((event: React.TouchEvent) => {
     touchStartXRef.current = event.touches[0].clientX;
     touchStartYRef.current = event.touches[0].clientY;
-  };
+  }, []);
 
-  const handleTouchEnd = (event: React.TouchEvent) => {
+  const handleTouchEnd = useCallback((event: React.TouchEvent) => {
     if (touchStartXRef.current === null || touchStartYRef.current === null) return;
     const deltaX = event.changedTouches[0].clientX - touchStartXRef.current;
     const deltaY = event.changedTouches[0].clientY - touchStartYRef.current;
@@ -67,10 +67,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
     }
     touchStartXRef.current = null;
     touchStartYRef.current = null;
-  };
+  }, [goToNext, goToPrevious]);
 
   // Keyboard navigation for main gallery container
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       goToPrevious();
@@ -78,7 +78,17 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       event.preventDefault();
       goToNext();
     }
-  };
+  }, [goToNext, goToPrevious]);
+
+  const handleMouseMove = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    setZoomPosition(`${x}% ${y}%`);
+  }, []);
+
+  const handleMouseEnter = useCallback(() => setIsZooming(true), []);
+  const handleMouseLeave = useCallback(() => setIsZooming(false), []);
 
   // Lightbox keyboard controls and scroll locking
   useEffect(() => {
@@ -192,14 +202,9 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-xs"
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            onMouseMove={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              const x = ((event.clientX - rect.left) / rect.width) * 100;
-              const y = ((event.clientY - rect.top) / rect.height) * 100;
-              setZoomPosition(`${x}% ${y}%`);
-            }}
-            onMouseEnter={() => setIsZooming(true)}
-            onMouseLeave={() => setIsZooming(false)}
+            onMouseMove={handleMouseMove}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
           >
             {/* Primary Image Viewport */}
             <div className="relative aspect-[4/3] w-full sm:aspect-[16/11] lg:aspect-[4/3] xl:aspect-[1/1] max-h-[540px]">
@@ -411,4 +416,6 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       )}
     </section>
   );
-}
+});
+
+ProductGallery.displayName = "ProductGallery";

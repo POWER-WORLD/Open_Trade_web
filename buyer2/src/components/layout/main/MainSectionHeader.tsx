@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { FilterBar } from "@/components/shared/FilterBar";
@@ -40,7 +40,7 @@ export interface MainSectionHeaderProps {
   onResetFilters?: () => void;
 }
 
-export function MainSectionHeader({
+export const MainSectionHeader = memo(function MainSectionHeader({
   children,
   className = "",
   breadcrumbs,
@@ -156,6 +156,8 @@ export function MainSectionHeader({
       ) : null}
     </header>
   );
-}
+});
+
+MainSectionHeader.displayName = "MainSectionHeader";
 
 export default MainSectionHeader;

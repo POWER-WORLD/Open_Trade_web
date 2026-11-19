@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { memo, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 
 export type AlertVariant = "error" | "success" | "warning" | "info";
@@ -105,7 +105,7 @@ export const removeAlertToast = (id: string) => {
 /**
  * InlineAlert — Render an accessible inline banner inside page forms or dialogs.
  */
-export function InlineAlert({
+export const InlineAlert = memo(function InlineAlert({
   message,
   variant = "info",
   className = "",
@@ -163,14 +163,16 @@ export function InlineAlert({
       ) : null}
     </div>
   );
-}
+});
+
+InlineAlert.displayName = "InlineAlert";
 
 /**
  * ResponseAlert — Primary feedback component.
  * Renders inline when `className` or `inline={true}` is specified,
  * otherwise emits a floating toast to the global `ResponseAlertViewport`.
  */
-export function ResponseAlert(props: ResponseAlertProps) {
+export const ResponseAlert = memo(function ResponseAlert(props: ResponseAlertProps) {
   const { message, variant = "info", inline, className, title } = props;
   const isInline = inline === true || (inline === undefined && Boolean(className));
   const toastId = useId();
@@ -203,7 +205,9 @@ export function ResponseAlert(props: ResponseAlertProps) {
   }
 
   return null;
-}
+});
+
+ResponseAlert.displayName = "ResponseAlert";
 
 /**
  * ResponseAlertViewport — Mounts in root layout to render queued toast notifications.

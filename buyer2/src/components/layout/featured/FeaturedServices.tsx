@@ -1,3 +1,5 @@
+import { memo, useMemo } from "react";
+
 import { FeaturedSection } from "@/components/layout/featured/FeaturedSection";
 import { getFeaturedServices } from "@/components/layout/featured/featuredSelection";
 import { ServicesCard } from "@/features/services/components/ServicesCard";
@@ -11,8 +13,8 @@ export interface FeaturedServicesProps {
 const categoryKey = (value?: string) =>
   (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
-export function FeaturedServices({ servicesData }: FeaturedServicesProps) {
-  const featuredServices = getFeaturedServices(servicesData);
+export const FeaturedServices = memo(function FeaturedServices({ servicesData }: FeaturedServicesProps) {
+  const featuredServices = useMemo(() => getFeaturedServices(servicesData), [servicesData]);
 
   return (
     <FeaturedSection
@@ -56,6 +58,6 @@ export function FeaturedServices({ servicesData }: FeaturedServicesProps) {
       ))}
     </FeaturedSection>
   );
-}
+});
 
 export default FeaturedServices;

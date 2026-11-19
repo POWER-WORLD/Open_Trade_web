@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from 'react';
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
 import { useAuthContext } from '@/contexts/AuthContext';
@@ -12,7 +12,7 @@ type RequireAuthProps = {
   children: ReactNode;
 };
 
-export function RequireAuth({ children }: RequireAuthProps) {
+export const RequireAuth = memo(function RequireAuth({ children }: RequireAuthProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { token, loading } = useAuthContext();
@@ -35,4 +35,6 @@ export function RequireAuth({ children }: RequireAuthProps) {
   }
 
   return <>{children}</>;
-}
+});
+
+RequireAuth.displayName = "RequireAuth";

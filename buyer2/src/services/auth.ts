@@ -16,6 +16,23 @@ function notifyAuthChanged(): void {
   window.dispatchEvent(new Event(AUTH_CHANGED_EVENT_NAME));
 }
 
+/**
+ * Subscribes to authentication state changes with automatic event cleanup.
+ *
+ * @param listener Callback invoked when authentication data changes or is cleared.
+ * @returns Clean unsubscription function.
+ */
+export function onAuthChanged(listener: () => void): () => void {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+
+  window.addEventListener(AUTH_CHANGED_EVENT_NAME, listener);
+  return () => {
+    window.removeEventListener(AUTH_CHANGED_EVENT_NAME, listener);
+  };
+}
+
 export function getToken(): string | null {
   if (typeof window === 'undefined') {
     return null;

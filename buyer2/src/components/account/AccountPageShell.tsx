@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 type AccountPageShellProps = {
   title: string;
@@ -58,7 +58,7 @@ const ACCOUNT_NAV_ITEMS = [
   },
 ];
 
-export function AccountPageShell({ title, subtitle, children }: AccountPageShellProps) {
+export const AccountPageShell = memo(function AccountPageShell({ title, subtitle, children }: AccountPageShellProps) {
   const pathname = usePathname();
 
   return (
@@ -67,7 +67,7 @@ export function AccountPageShell({ title, subtitle, children }: AccountPageShell
         <div className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-6 text-slate-950 sm:px-7 sm:py-7 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-900">Buyer Account Center</p>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-900 sm:text-base">{subtitle}</p>
+          <p className="mt-1 max-w-2xl text-slate-900 text-sm sm:text-base">{subtitle}</p>
         </div>
 
         <nav aria-label="Account pages" className="flex flex-wrap gap-2 border-t border-slate-200 bg-slate-50 p-3 sm:p-4">
@@ -96,4 +96,6 @@ export function AccountPageShell({ title, subtitle, children }: AccountPageShell
       <div className="mt-5">{children}</div>
     </section>
   );
-}
+});
+
+AccountPageShell.displayName = "AccountPageShell";

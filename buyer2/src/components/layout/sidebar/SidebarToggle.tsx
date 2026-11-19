@@ -1,5 +1,7 @@
 "use client";
 
+import { memo } from "react";
+
 export interface SidebarToggleProps {
   label?: string;
   onClick: () => void;
@@ -9,7 +11,7 @@ export interface SidebarToggleProps {
   buttonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
-export function SidebarToggle({
+export const SidebarToggle = memo(function SidebarToggle({
   label = "Filters",
   onClick,
   isOpen = false,
@@ -37,4 +39,4 @@ export function SidebarToggle({
       )}
     </button>
   );
-}
+});

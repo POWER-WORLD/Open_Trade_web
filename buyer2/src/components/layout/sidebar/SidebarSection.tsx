@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useId, useState } from "react";
 
 export interface SidebarSectionProps {
@@ -10,7 +10,7 @@ export interface SidebarSectionProps {
   defaultOpen?: boolean;
 }
 
-export function SidebarSection({
+export const SidebarSection = memo(function SidebarSection({
   title,
   icon,
   children,
@@ -56,4 +56,4 @@ export function SidebarSection({
       </div>
     </div>
   );
-}
+});

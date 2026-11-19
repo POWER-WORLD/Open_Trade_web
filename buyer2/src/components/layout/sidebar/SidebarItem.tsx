@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 export interface SidebarItemProps {
   children: ReactNode;
@@ -11,7 +11,7 @@ export interface SidebarItemProps {
   role?: string;
 }
 
-export function SidebarItem({
+export const SidebarItem = memo(function SidebarItem({
   children,
   active = false,
   interactive = true,
@@ -36,4 +36,4 @@ export function SidebarItem({
       {children}
     </div>
   );
-}
+});

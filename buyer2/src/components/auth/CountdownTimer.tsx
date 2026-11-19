@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 type CountdownTimerProps = {
   initialSeconds: number;
   onExpiry?: () => void;
 };
 
-export function CountdownTimer({ initialSeconds, onExpiry }: CountdownTimerProps) {
+export const CountdownTimer = memo(function CountdownTimer({ initialSeconds, onExpiry }: CountdownTimerProps) {
   const [seconds, setSeconds] = useState(initialSeconds);
+  const onExpiryRef = useRef(onExpiry);
+
+  useEffect(() => {
+    onExpiryRef.current = onExpiry;
+  }, [onExpiry]);
 
   useEffect(() => {
     setSeconds(initialSeconds);
@@ -16,16 +21,23 @@ export function CountdownTimer({ initialSeconds, onExpiry }: CountdownTimerProps
 
   useEffect(() => {
     if (seconds <= 0) {
-      if (onExpiry) onExpiry();
+      onExpiryRef.current?.();
       return;
     }
 
     const timer = setInterval(() => {
-      setSeconds((prev) => prev - 1);
+      setSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          onExpiryRef.current?.();
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [seconds, onExpiry]);
+  }, [seconds]);
 
   if (seconds <= 0) return null;
 
@@ -34,4 +46,6 @@ export function CountdownTimer({ initialSeconds, onExpiry }: CountdownTimerProps
       Resend in {seconds}s
     </span>
   );
-}
+});
+
+CountdownTimer.displayName = "CountdownTimer";

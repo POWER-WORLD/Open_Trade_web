@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 
 export type PaginationProps = {
   currentPage: number;
@@ -17,7 +17,7 @@ export type PaginationProps = {
   showFirstLast?: boolean;
 };
 
-export function Pagination({
+export const Pagination = memo(function Pagination({
   currentPage,
   totalPages,
   onPageChange,
@@ -57,17 +57,17 @@ export function Pagination({
     return pages;
   }, [safeCurrentPage, totalPages]);
 
-  const handlePrev = () => {
+  const handlePrev = useCallback(() => {
     if (safeCurrentPage > 1) {
       onPageChange(safeCurrentPage - 1);
     }
-  };
+  }, [onPageChange, safeCurrentPage]);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     if (safeCurrentPage < totalPages) {
       onPageChange(safeCurrentPage + 1);
     }
-  };
+  }, [onPageChange, safeCurrentPage, totalPages]);
 
   const isFirst = safeCurrentPage <= 1;
   const isLast = safeCurrentPage >= totalPages;
@@ -177,4 +177,6 @@ export function Pagination({
       ) : null}
     </nav>
   );
-}
+});
+
+Pagination.displayName = "Pagination";

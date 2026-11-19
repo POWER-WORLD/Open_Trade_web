@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { shouldRenderInSidebar } from "@/features/home/constants/detailFieldMap";
 import type { ServiceProviderData } from "@/types/provider";
@@ -14,18 +14,22 @@ type IndividualServiceProviderSidebarProps = {
 const fallbackLogo = "https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=240&q=80";
 const fallbackAvatar = "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=240&q=80";
 
-export function IndividualServiceProviderSidebar({ provider }: IndividualServiceProviderSidebarProps) {
+export const IndividualServiceProviderSidebar = memo(function IndividualServiceProviderSidebar({ provider }: IndividualServiceProviderSidebarProps) {
   const [showPolicies, setShowPolicies] = useState(false);
   const logoImage = provider.provider_logo_url || fallbackLogo;
   const personalPhoto = provider.provider?.profilePhotoUrl || provider.provider?.avatar || fallbackAvatar;
 
-  const socialLinks = [
-    { key: "website", icon: "fa-chrome", href: provider.social?.website, label: "Website" },
-    { key: "instagram", icon: "fa-instagram", href: provider.social?.instagram, label: "Instagram" },
-    { key: "facebook", icon: "fa-facebook", href: provider.social?.facebook, label: "Facebook" },
-  ].filter((item) => Boolean(item.href));
+  const socialLinks = useMemo(
+    () =>
+      [
+        { key: "website", icon: "fa-chrome", href: provider.social?.website, label: "Website" },
+        { key: "instagram", icon: "fa-instagram", href: provider.social?.instagram, label: "Instagram" },
+        { key: "facebook", icon: "fa-facebook", href: provider.social?.facebook, label: "Facebook" },
+      ].filter((item) => Boolean(item.href)),
+    [provider.social?.facebook, provider.social?.instagram, provider.social?.website],
+  );
 
-  const additionalServiceAreas = (provider.serviceAreas ?? []).slice(2);
+  const additionalServiceAreas = useMemo(() => (provider.serviceAreas ?? []).slice(2), [provider.serviceAreas]);
 
   return (
     <aside className="w-full min-w-0 space-y-3">
@@ -129,4 +133,4 @@ export function IndividualServiceProviderSidebar({ provider }: IndividualService
       </section>
     </aside>
   );
-}
+});

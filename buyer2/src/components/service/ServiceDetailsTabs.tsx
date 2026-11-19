@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
 
 type ServiceDetailsTabsProps = {
   description: string;
@@ -18,7 +18,7 @@ interface TabDefinition {
   badge?: number;
 }
 
-export function ServiceDetailsTabs({
+export const ServiceDetailsTabs = memo(function ServiceDetailsTabs({
   description,
   includedItems,
   requirements,
@@ -28,59 +28,65 @@ export function ServiceDetailsTabs({
   const tabListRef = useRef<HTMLDivElement | null>(null);
   const uniqueId = useId();
 
-  const tabs: TabDefinition[] = [
-    {
-      key: "description",
-      label: "Overview",
-      icon: "fa-solid fa-align-left",
-    },
-    {
-      key: "included",
-      label: "What's Included",
-      icon: "fa-solid fa-circle-check",
-      badge: includedItems.length > 0 ? includedItems.length : undefined,
-    },
-    {
-      key: "requirements",
-      label: "Requirements",
-      icon: "fa-solid fa-clipboard-list",
-      badge: requirements.length > 0 ? requirements.length : undefined,
-    },
-    {
-      key: "process",
-      label: "Service Workflow",
-      icon: "fa-solid fa-timeline",
-      badge: processSteps.length > 0 ? processSteps.length : undefined,
-    },
-  ];
+  const tabs: TabDefinition[] = useMemo(
+    () => [
+      {
+        key: "description",
+        label: "Overview",
+        icon: "fa-solid fa-align-left",
+      },
+      {
+        key: "included",
+        label: "What's Included",
+        icon: "fa-solid fa-circle-check",
+        badge: includedItems.length > 0 ? includedItems.length : undefined,
+      },
+      {
+        key: "requirements",
+        label: "Requirements",
+        icon: "fa-solid fa-clipboard-list",
+        badge: requirements.length > 0 ? requirements.length : undefined,
+      },
+      {
+        key: "process",
+        label: "Service Workflow",
+        icon: "fa-solid fa-timeline",
+        badge: processSteps.length > 0 ? processSteps.length : undefined,
+      },
+    ],
+    [includedItems.length, processSteps.length, requirements.length],
+  );
 
   // WAI-ARIA Keyboard Navigation across tabs
-  const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
-    let targetIndex: number | null = null;
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent, index: number) => {
+      let targetIndex: number | null = null;
 
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      targetIndex = (index + 1) % tabs.length;
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      targetIndex = (index - 1 + tabs.length) % tabs.length;
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      targetIndex = 0;
-    } else if (event.key === "End") {
-      event.preventDefault();
-      targetIndex = tabs.length - 1;
-    }
-
-    if (targetIndex !== null) {
-      const targetTab = tabs[targetIndex];
-      if (targetTab) {
-        setActiveTab(targetTab.key);
-        const button = tabListRef.current?.querySelector<HTMLButtonElement>(`#tab-${uniqueId}-${targetTab.key}`);
-        button?.focus();
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        targetIndex = (index + 1) % tabs.length;
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        targetIndex = (index - 1 + tabs.length) % tabs.length;
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        targetIndex = 0;
+      } else if (event.key === "End") {
+        event.preventDefault();
+        targetIndex = tabs.length - 1;
       }
-    }
-  };
+
+      if (targetIndex !== null) {
+        const targetTab = tabs[targetIndex];
+        if (targetTab) {
+          setActiveTab(targetTab.key);
+          const button = tabListRef.current?.querySelector<HTMLButtonElement>(`#tab-${uniqueId}-${targetTab.key}`);
+          button?.focus();
+        }
+      }
+    },
+    [tabs, uniqueId],
+  );
 
   return (
     <section
@@ -275,4 +281,6 @@ export function ServiceDetailsTabs({
       </div>
     </section>
   );
-}
+});
+
+ServiceDetailsTabs.displayName = "ServiceDetailsTabs";

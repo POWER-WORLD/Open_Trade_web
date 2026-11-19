@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
@@ -76,7 +76,7 @@ const getProviderSearchText = (provider: ServiceProviderData) =>
 const getProviderRating = (provider: ServiceProviderData) =>
   provider.provider_rating ?? provider.rating ?? 0;
 
-export function MainSiteShell({ sidebar, trending, children, shopsData, providersData, productsData, servicesData, selectedShop, selectedProvider, selectedProduct, selectedService, cardsClassName }: MainSiteShellProps) {
+export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, children, shopsData, providersData, productsData, servicesData, selectedShop, selectedProvider, selectedProduct, selectedService, cardsClassName }: MainSiteShellProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [servicesSearchQuery, setServicesSearchQuery] = useState("");
   const [servicesActiveCategory, setServicesActiveCategory] = useState("all");
@@ -169,7 +169,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     [productsData, shopsData, servicesData],
   );
 
-  const handleBackToListing = () => {
+  const handleBackToListing = useCallback(() => {
     resetViewMode();
     if (typeof window !== "undefined" && window.history.length > 1) {
       router.back();
@@ -192,7 +192,7 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
     }
 
     router.push("/");
-  };
+  }, [is_shop_product_route, is_standalone_product_route, is_standalone_service_route, resetViewMode, routeShopSlug, router]);
 
   if (shouldRenderShopListLayout) {
     const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.seller_space_categories ?? []).filter((c): c is string => Boolean(c)))).slice(0, 10);
@@ -715,4 +715,4 @@ export function MainSiteShell({ sidebar, trending, children, shopsData, provider
       <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData}>{trending}</TrendingShell>
     </div>
   );
-}
+});

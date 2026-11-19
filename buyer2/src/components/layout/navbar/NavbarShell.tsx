@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { NavbarRowFour } from "@/components/layout/navbar/NavbarRowFour";
@@ -16,7 +16,7 @@ export interface NavbarShellProps {
   setViewType?: (value: ViewType) => void;
 }
 
-export function NavbarShell({ viewType: propsViewType, setViewType: propsSetViewType }: NavbarShellProps) {
+export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, setViewType: propsSetViewType }: NavbarShellProps) {
   const [localViewType, setLocalViewType] = useState<ViewType>("shops");
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -129,7 +129,15 @@ export function NavbarShell({ viewType: propsViewType, setViewType: propsSetView
     };
   }, [pathname]);
 
-  const handleViewChange = (nextView: ViewType) => {
+  const handleOpenMobileMenu = useCallback(() => {
+    setMobileMenuPath(normalizedPath);
+  }, [normalizedPath]);
+
+  const handleCloseMobileMenu = useCallback(() => {
+    setMobileMenuPath(null);
+  }, []);
+
+  const handleViewChange = useCallback((nextView: ViewType) => {
     setViewType(nextView);
 
     if (nextView === "shops") {
@@ -152,42 +160,50 @@ export function NavbarShell({ viewType: propsViewType, setViewType: propsSetView
 
     setSelectedCategory("services");
     router.push("/services");
-  };
+  }, [router, setSelectedCategory, setViewType]);
+
+  const handleFeaturedClick = useCallback(() => {
+    router.push("/featured");
+  }, [router]);
+
+  const handleDealsClick = useCallback(() => {
+    router.push("/deals");
+  }, [router]);
+
+  const handleNewClick = useCallback(() => {
+    router.push("/new");
+  }, [router]);
+
+  const handleCategoryChange = useCallback((category: string) => {
+    setSelectedNavbarCategory(viewType, category);
+  }, [viewType, setSelectedNavbarCategory]);
 
   return (
     <header role="banner" className="relative z-50">
       <NavbarRowTwo
-        onOpenMobileMenu={() => {
-          setMobileMenuPath(normalizedPath);
-        }}
+        onOpenMobileMenu={handleOpenMobileMenu}
         mobileMenuTriggerRef={mobileMenuTriggerRef}
         isMobileMenuOpen={isMobileMenuOpen}
       />
       <NavbarRowThree
         activeTab={activeTab}
         onViewChange={handleViewChange}
-        onFeaturedClick={() => {
-          router.push("/featured");
-        }}
-        onDealsClick={() => {
-          router.push("/deals");
-        }}
-        onNewClick={() => {
-          router.push("/new");
-        }}
+        onFeaturedClick={handleFeaturedClick}
+        onDealsClick={handleDealsClick}
+        onNewClick={handleNewClick}
       />
       {showNavbarRowFour ? (
         <NavbarRowFour
           viewType={viewType}
           activeCategory={selectedNavbarCategories[viewType]}
-          onCategoryChange={(category) => setSelectedNavbarCategory(viewType, category)}
+          onCategoryChange={handleCategoryChange}
         />
       ) : null}
       <NavbarAsSidebar
         isOpen={isMobileMenuOpen}
-        onClose={() => setMobileMenuPath(null)}
+        onClose={handleCloseMobileMenu}
         triggerRef={mobileMenuTriggerRef}
       />
     </header>
   );
-}
+});

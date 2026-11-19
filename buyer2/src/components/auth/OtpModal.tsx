@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState, type FormEvent } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { OtpInput } from "./OtpInput";
 import { CountdownTimer } from "./CountdownTimer";
@@ -15,7 +15,7 @@ type OtpModalProps = {
   mode: "signup" | "email-update";
 };
 
-export function OtpModal({
+export const OtpModal = memo(function OtpModal({
   isOpen,
   onClose,
   email,
@@ -36,11 +36,24 @@ export function OtpModal({
     setError("");
     setSuccess("");
     setTimer(60);
-  }, [isOpen]);
 
-  if (!isOpen) return null;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isVerifying) {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, isVerifying, onClose]);
+
+  const handleSubmit = useCallback(async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
     setSuccess("");
@@ -57,9 +70,9 @@ export function OtpModal({
       const message = err instanceof Error ? err.message : "Verification failed. Please try again.";
       setError(message);
     }
-  };
+  }, [onVerify, otp]);
 
-  const handleResend = async () => {
+  const handleResend = useCallback(async () => {
     if (timer > 0 || isResending) return;
     setError("");
     setSuccess("");
@@ -74,7 +87,9 @@ export function OtpModal({
     } finally {
       setIsResending(false);
     }
-  };
+  }, [isResending, onResend, timer]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300">
@@ -151,4 +166,6 @@ export function OtpModal({
       </div>
     </div>
   );
-}
+});
+
+OtpModal.displayName = "OtpModal";

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { shouldRenderInSidebar } from "@/features/home/constants/detailFieldMap";
 import type { ShopData } from "@/types/shop";
@@ -13,14 +13,20 @@ type IndividualShopSidebarProps = {
 
 const logoFallback = "https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=240&q=80";
 
-export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
+export const IndividualShopSidebar = memo(function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
   const [showPolicies, setShowPolicies] = useState(false);
 
-  const socialLinks = [
-    { key: "website", icon: "fa-globe", href: (shop as ShopData & { social?: { website?: string } }).social?.website, label: "Website" },
-    { key: "instagram", icon: "fa-instagram", href: (shop as ShopData & { social?: { instagram?: string } }).social?.instagram, label: "Instagram" },
-    { key: "facebook", icon: "fa-facebook", href: (shop as ShopData & { social?: { facebook?: string } }).social?.facebook, label: "Facebook" },
-  ].filter((item) => Boolean(item.href));
+  const shopSocial = (shop as ShopData & { social?: { website?: string; instagram?: string; facebook?: string } }).social;
+
+  const socialLinks = useMemo(
+    () =>
+      [
+        { key: "website", icon: "fa-globe", href: shopSocial?.website, label: "Website" },
+        { key: "instagram", icon: "fa-instagram", href: shopSocial?.instagram, label: "Instagram" },
+        { key: "facebook", icon: "fa-facebook", href: shopSocial?.facebook, label: "Facebook" },
+      ].filter((item) => Boolean(item.href)),
+    [shopSocial?.facebook, shopSocial?.instagram, shopSocial?.website],
+  );
 
   return (
     <aside className="w-full min-w-0 space-y-3">
@@ -140,4 +146,4 @@ export function IndividualShopSidebar({ shop }: IndividualShopSidebarProps) {
       })()}
     </aside>
   );
-}
+});

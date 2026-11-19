@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
 
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -59,7 +59,7 @@ const marketplaceExploreLinks: NavLinkItem[] = [
   { href: "/new", icon: "fa-solid fa-sparkles", label: "New Arrivals" },
 ];
 
-export function NavbarAsSidebar({ isOpen, onClose, triggerRef }: NavbarAsSidebarProps) {
+export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, triggerRef }: NavbarAsSidebarProps) {
   const router = useRouter();
   const [loggedIn, setLoggedIn] = useState(false);
   const [userDisplayName, setUserDisplayName] = useState("Buyer");
@@ -108,13 +108,13 @@ export function NavbarAsSidebar({ isOpen, onClose, triggerRef }: NavbarAsSidebar
 
   const greetingName = useMemo(() => getBuyerGreetingName(userDisplayName), [userDisplayName]);
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     logout();
     setLoggedIn(false);
     setUserDisplayName("Buyer");
     onClose();
     router.push("/login");
-  };
+  }, [onClose, router]);
 
   return (
     <div
@@ -334,4 +334,4 @@ export function NavbarAsSidebar({ isOpen, onClose, triggerRef }: NavbarAsSidebar
       </aside>
     </div>
   );
-}
+});

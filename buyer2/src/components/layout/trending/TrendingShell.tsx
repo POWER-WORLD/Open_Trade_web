@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ProductCard } from "@/features/products/components/ProductCard";
@@ -308,7 +308,7 @@ type TrendingCarouselProps = {
   handlers: TrendingHandlers;
 };
 
-function TrendingCarousel({ category, items, title, handlers }: TrendingCarouselProps) {
+const TrendingCarousel = memo(function TrendingCarousel({ category, items, title, handlers }: TrendingCarouselProps) {
   const [visibleCards, setVisibleCards] = useState(3);
   const [activeIndex, setActiveIndex] = useState(items.length);
   const [isTransitionEnabled, setIsTransitionEnabled] = useState(true);
@@ -407,7 +407,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
     };
   }, []);
 
-  const pauseOnManualInteraction = () => {
+  const pauseOnManualInteraction = useCallback(() => {
     setIsUserPaused(true);
 
     if (manualPauseTimeoutRef.current) {
@@ -417,36 +417,36 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
     manualPauseTimeoutRef.current = window.setTimeout(() => {
       setIsUserPaused(false);
     }, MANUAL_PAUSE_MS);
-  };
+  }, []);
 
-  const moveNext = () => {
+  const moveNext = useCallback(() => {
     if (items.length <= 1) {
       return;
     }
 
     pauseOnManualInteraction();
     setActiveIndex((prev) => prev + 1);
-  };
+  }, [items.length, pauseOnManualInteraction]);
 
-  const movePrev = () => {
+  const movePrev = useCallback(() => {
     if (items.length <= 1) {
       return;
     }
 
     pauseOnManualInteraction();
     setActiveIndex((prev) => prev - 1);
-  };
+  }, [items.length, pauseOnManualInteraction]);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX;
     pauseOnManualInteraction();
-  };
+  }, [pauseOnManualInteraction]);
 
-  const handleTouchMove = (e: React.TouchEvent) => {
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
     touchEndXRef.current = e.touches[0].clientX;
-  };
+  }, []);
 
-  const handleTouchEnd = () => {
+  const handleTouchEnd = useCallback(() => {
     if (touchStartXRef.current === null || touchEndXRef.current === null) {
       return;
     }
@@ -462,9 +462,9 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
 
     touchStartXRef.current = null;
     touchEndXRef.current = null;
-  };
+  }, [moveNext, movePrev]);
 
-  const handleTransitionEnd = () => {
+  const handleTransitionEnd = useCallback(() => {
     const baseLength = items.length;
 
     if (activeIndex >= baseLength * 2) {
@@ -477,7 +477,7 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
       setIsTransitionEnabled(false);
       setActiveIndex((prev) => prev + baseLength);
     }
-  };
+  }, [activeIndex, items.length]);
 
   const cardBasisPercent = 100 / Math.max(1, visibleCards);
 
@@ -544,9 +544,9 @@ function TrendingCarousel({ category, items, title, handlers }: TrendingCarousel
       </div>
     </div>
   );
-}
+});
 
-export function TrendingShell({ children, shopsData, productsData, servicesData, providersData }: TrendingShellProps) {
+export const TrendingShell = memo(function TrendingShell({ children, shopsData, productsData, servicesData, providersData }: TrendingShellProps) {
   const router = useRouter();
   const { activeView, selected_shop_id, selected_provider_id, selectedProductData, selectedServiceData, selectedEntity, selectedCategory, setProviderDetailView, setShopDetailView, setProductDetailView, setServiceDetailView } = useMarketplaceCategory();
   const shopSlug = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_slug || selectedEntity.data.slug) : null;
@@ -710,5 +710,5 @@ export function TrendingShell({ children, shopsData, productsData, servicesData,
       </div>
     </section>
   );
-}
+});
 

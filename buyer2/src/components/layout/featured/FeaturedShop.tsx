@@ -1,3 +1,5 @@
+import { memo, useMemo } from "react";
+
 import { FeaturedSection } from "@/components/layout/featured/FeaturedSection";
 import { getFeaturedShops } from "@/components/layout/featured/featuredSelection";
 import { ShopCard } from "@/features/shop/components/ShopCard";
@@ -9,8 +11,8 @@ export interface FeaturedShopProps {
 
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 
-export function FeaturedShop({ shopsData }: FeaturedShopProps) {
-  const featuredShops = getFeaturedShops(shopsData);
+export const FeaturedShop = memo(function FeaturedShop({ shopsData }: FeaturedShopProps) {
+  const featuredShops = useMemo(() => getFeaturedShops(shopsData), [shopsData]);
 
   return (
     <FeaturedSection
@@ -65,6 +67,6 @@ export function FeaturedShop({ shopsData }: FeaturedShopProps) {
       ))}
     </FeaturedSection>
   );
-}
+});
 
 export default FeaturedShop;

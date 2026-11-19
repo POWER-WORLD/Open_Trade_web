@@ -42,9 +42,16 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
   const internalContainerRef = useRef<T | null>(null);
   const targetRef = externalContainerRef ?? internalContainerRef;
   const triggerRef = useRef<HTMLElement | null>(null);
+  const restoreFocusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Keep a stable ref for onClose to avoid re-binding focus trap on inline callback changes
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
-    if (!isOpen) {
+    if (typeof window === "undefined" || !isOpen) {
       return;
     }
 
@@ -86,7 +93,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
       if (closeOnEscape && event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
 
@@ -129,15 +136,22 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
         document.body.style.touchAction = previousTouchAction;
       }
 
+      // Cancel any pending focus restoration timeout before scheduling a new one
+      if (restoreFocusTimeoutRef.current !== null) {
+        clearTimeout(restoreFocusTimeoutRef.current);
+        restoreFocusTimeoutRef.current = null;
+      }
+
       // Restore focus to trigger element
       const elementToFocus = currentReturnEl ?? triggerRef.current;
       if (elementToFocus && typeof elementToFocus.focus === "function") {
-        setTimeout(() => {
+        restoreFocusTimeoutRef.current = setTimeout(() => {
           elementToFocus.focus();
+          restoreFocusTimeoutRef.current = null;
         }, 10);
       }
     };
-  }, [isOpen, onClose, targetRef, initialFocusRef, returnFocusRef, lockScroll, closeOnEscape]);
+  }, [isOpen, targetRef, initialFocusRef, returnFocusRef, lockScroll, closeOnEscape]);
 
   return targetRef;
 }

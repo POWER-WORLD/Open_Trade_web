@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { DefaultHeroBanner, type DefaultHeroBannerProps } from "@/features/home/components/DefaultHeroBanner";
 
@@ -8,7 +8,7 @@ export interface HeroBannerShellProps extends DefaultHeroBannerProps {
   ariaLabel?: string;
 }
 
-export function HeroBannerShell({
+export const HeroBannerShell = memo(function HeroBannerShell({
   children,
   className = "",
   ariaLabel = "Marketplace Featured Hero Banner",
@@ -31,6 +31,6 @@ export function HeroBannerShell({
       <DefaultHeroBanner {...bannerProps} />
     </div>
   );
-}
+});
 
 export default HeroBannerShell;

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 
 import type { NewFilterState } from "@/components/layout/new/newFilterTypes";
 import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
@@ -30,7 +30,7 @@ const isRecentlyAdded = (createdAt: string | undefined, isNew?: boolean) => {
   return delta <= NEW_ITEMS_WINDOW_MS;
 };
 
-export function NewProducts({ productsData, filters, onResetFilters }: NewProductsProps) {
+export const NewProducts = memo(function NewProducts({ productsData, filters, onResetFilters }: NewProductsProps) {
   const newProducts = useMemo(() => {
     const searchQuery = filters.searchQuery.trim().toLowerCase();
 
@@ -184,6 +184,6 @@ export function NewProducts({ productsData, filters, onResetFilters }: NewProduc
       )}
     </section>
   );
-}
+});
 
 export default NewProducts;

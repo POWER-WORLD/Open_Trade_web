@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 
 type StarRatingInputProps = {
   value: number;
@@ -16,7 +16,7 @@ const SIZE_MAP = {
   lg: "rv-star--lg",
 };
 
-export function StarRatingInput({
+export const StarRatingInput = memo(function StarRatingInput({
   value,
   onChange,
   size = "md",
@@ -54,4 +54,6 @@ export function StarRatingInput({
       ))}
     </div>
   );
-}
+});
+
+StarRatingInput.displayName = "StarRatingInput";

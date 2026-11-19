@@ -1,4 +1,4 @@
-/**
+ /**
  * Breadcrumbs — Production accessible breadcrumbs navigation.
  *
  * Implements W3C WAI-ARIA breadcrumb pattern (<nav aria-label="Breadcrumb">,
@@ -8,6 +8,7 @@
 "use client";
 
 import Link from "next/link";
+import { memo, useMemo } from "react";
 
 export type BreadcrumbItem = string | { label: string; href?: string };
 
@@ -17,19 +18,22 @@ export type BreadcrumbsProps = {
   showHomeIcon?: boolean;
 };
 
-export function Breadcrumbs({
+export const Breadcrumbs = memo(function Breadcrumbs({
   items,
   className = "",
   showHomeIcon = true,
 }: BreadcrumbsProps) {
+  const normalizedItems = useMemo(
+    () =>
+      (items ?? []).map((item) =>
+        typeof item === "string" ? { label: item, href: undefined } : item,
+      ),
+    [items],
+  );
+
   if (!items || items.length === 0) {
     return null;
   }
-
-  // Normalize items
-  const normalizedItems = items.map((item) =>
-    typeof item === "string" ? { label: item, href: undefined } : item,
-  );
 
   const total = normalizedItems.length;
 
@@ -100,4 +104,6 @@ export function Breadcrumbs({
       </ol>
     </nav>
   );
-}
+});
+
+Breadcrumbs.displayName = "Breadcrumbs";

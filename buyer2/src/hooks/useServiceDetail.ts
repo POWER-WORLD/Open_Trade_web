@@ -150,13 +150,17 @@ function buildPlans(service: ServiceData): ServicePlan[] {
   return plans;
 }
 
-export function useServiceDetail(service: ServiceData, servicesData: ServiceData[] | undefined, providersData: ServiceProviderData[] | undefined) {
+export function useServiceDetail(
+  service: ServiceData,
+  servicesData: ServiceData[] | undefined,
+  providersData: ServiceProviderData[] | undefined,
+) {
   const provider = useMemo(() => {
     return (providersData ?? []).find((item) => item.provider_id === service.provider_id) ?? null;
   }, [providersData, service.provider_id]);
 
   const galleryImages = useMemo(() => {
-    const images = (service.service_images && service.service_images.length > 0)
+    const images = service.service_images && service.service_images.length > 0
       ? service.service_images
       : (service.media?.images ?? []);
     const thumb = service.media?.thumbnail || images[0] || "";
@@ -207,7 +211,10 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
     ];
   }, [service.process]);
 
-  const ratingBreakdown = useMemo(() => calculateRatingBreakdown(service.rating ?? 0, service.reviewsCount ?? 0), [service.rating, service.reviewsCount]);
+  const ratingBreakdown = useMemo(
+    () => calculateRatingBreakdown(service.rating ?? 0, service.reviewsCount ?? 0),
+    [service.rating, service.reviewsCount],
+  );
 
   const reviews = useMemo<ServiceDetailReview[]>(() => {
     const tags = service.tags ?? [];
@@ -234,7 +241,7 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
   const pricingBase = Number(service.pricing?.basePrice || 0);
   const hourly = Number(service.pricing?.hourlyRate || 0);
   const baseAmount = canonicalPrice > 0 ? canonicalPrice : (pricingBase > 0 ? pricingBase : Math.max(20, hourly));
-  const peakAmount = Math.max(...plans.map((plan) => plan.price));
+  const peakAmount = useMemo(() => Math.max(...plans.map((plan) => plan.price)), [plans]);
   const currency = service.pricing?.currency || "INR";
 
   const relatedServices = useMemo(() => {
@@ -245,44 +252,114 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
       .slice(0, 6);
   }, [service.category, service.service_id, service.provider_id, servicesData]);
 
-  const timeSlots = service.availability?.timeSlots ?? [];
-  const workingHours = provider?.availability?.workingHours ?? (timeSlots.length > 0 ? `${timeSlots[0]} onwards` : "By appointment");
+  const workingHours = useMemo(() => {
+    const slots = service.availability?.timeSlots ?? [];
+    return provider?.availability?.workingHours ?? (slots.length > 0 ? `${slots[0]} onwards` : "By appointment");
+  }, [provider?.availability?.workingHours, service.availability?.timeSlots]);
   const holidayMode = service.status !== "active" || provider?.status === "on_leave";
-  const responseRate = provider?.stats?.responseRate ?? Math.min(99, 65 + Math.round((service.rating ?? 4.5) * 6));
+  const responseRate = useMemo(
+    () => provider?.stats?.responseRate ?? Math.min(99, 65 + Math.round((service.rating ?? 4.5) * 6)),
+    [provider?.stats?.responseRate, service.rating],
+  );
   const bookingCount = service.bookingCount ?? 0;
-  const realtimeAvailability = service.status === "active" ? `${Math.max(3, Math.round(bookingCount / 220))} new booking requests in the last hour` : "Provider is currently not taking live bookings";
+  const realtimeAvailability = useMemo(
+    () => (service.status === "active" ? `${Math.max(3, Math.round(bookingCount / 220))} new booking requests in the last hour` : "Provider is currently not taking live bookings"),
+    [bookingCount, service.status],
+  );
   const durationMinutes = service.service_duration_minutes ?? service.duration?.estimatedMinutes ?? 60;
   const durationMaxMinutes = service.duration?.maxMinutes ?? durationMinutes * 2;
 
-  return {
-    provider,
-    galleryImages,
-    plans,
-    shortDescription,
-    includedItems,
-    requirements,
-    processSteps,
-    ratingBreakdown,
-    reviews,
-    basePriceLabel: toMoney(baseAmount, currency),
-    priceRangeLabel: `${toMoney(baseAmount, currency)} - ${toMoney(peakAmount, currency)}`,
-    durationLabel: `~${Math.max(1, Math.round(durationMinutes / 60))}h (${durationMaxMinutes} min max)`,
-    serviceTypeLabel: inferServiceType(service),
-    availabilityLabel: service.status === "active" ? "Available for booking" : "Temporarily unavailable",
-    nextAvailableSlot: estimateNextSlot(service),
-    workingHours,
-    holidayMode,
-    responseRate,
-    calendarDays: buildCalendar(service.availability?.days ?? [], service.availability?.timeSlots ?? []),
-    cancellationPolicy: provider?.policies?.cancellationPolicy ?? "Free cancellation up to 24 hours before start time.",
-    refundPolicy: "Eligible for full refund if provider does not show up or fails quality checks.",
-    serviceGuarantee: provider?.policies?.serviceGuarantee ?? "Satisfaction guarantee with one free revisit.",
-    reschedulePolicy: provider?.policies?.reschedulePolicy ?? "One free reschedule allowed up to 12 hours before service.",
-    coverageAreas: service.serviceAreas ?? [],
-    coverageRadiusKm: Math.max(8, (service.serviceAreas?.length ?? 0) * 6),
-    isOnlineAvailable: inferServiceType(service) === "Online",
-    realtimeAvailability,
-    relatedServices,
-    emergencyAvailable: Boolean(service.availability?.emergencyAvailable),
-  };
+  const basePriceLabel = useMemo(() => toMoney(baseAmount, currency), [baseAmount, currency]);
+  const priceRangeLabel = useMemo(
+    () => `${toMoney(baseAmount, currency)} - ${toMoney(peakAmount, currency)}`,
+    [baseAmount, peakAmount, currency],
+  );
+  const durationLabel = useMemo(
+    () => `~${Math.max(1, Math.round(durationMinutes / 60))}h (${durationMaxMinutes} min max)`,
+    [durationMinutes, durationMaxMinutes],
+  );
+  const serviceTypeLabel = useMemo(() => inferServiceType(service), [service]);
+  const availabilityLabel = useMemo(
+    () => (service.status === "active" ? "Available for booking" : "Temporarily unavailable"),
+    [service.status],
+  );
+  const nextAvailableSlot = useMemo(() => estimateNextSlot(service), [service]);
+  const calendarDays = useMemo(
+    () => buildCalendar(service.availability?.days ?? [], service.availability?.timeSlots ?? []),
+    [service.availability?.days, service.availability?.timeSlots],
+  );
+
+  const cancellationPolicy = provider?.policies?.cancellationPolicy ?? "Free cancellation up to 24 hours before start time.";
+  const refundPolicy = "Eligible for full refund if provider does not show up or fails quality checks.";
+  const serviceGuarantee = provider?.policies?.serviceGuarantee ?? "Satisfaction guarantee with one free revisit.";
+  const reschedulePolicy = provider?.policies?.reschedulePolicy ?? "One free reschedule allowed up to 12 hours before service.";
+  const coverageAreas = useMemo(() => service.serviceAreas ?? [], [service.serviceAreas]);
+  const coverageRadiusKm = useMemo(() => Math.max(8, (service.serviceAreas?.length ?? 0) * 6), [service.serviceAreas?.length]);
+  const isOnlineAvailable = serviceTypeLabel === "Online";
+  const emergencyAvailable = Boolean(service.availability?.emergencyAvailable);
+
+  return useMemo(
+    () => ({
+      provider,
+      galleryImages,
+      plans,
+      shortDescription,
+      includedItems,
+      requirements,
+      processSteps,
+      ratingBreakdown,
+      reviews,
+      basePriceLabel,
+      priceRangeLabel,
+      durationLabel,
+      serviceTypeLabel,
+      availabilityLabel,
+      nextAvailableSlot,
+      workingHours,
+      holidayMode,
+      responseRate,
+      calendarDays,
+      cancellationPolicy,
+      refundPolicy,
+      serviceGuarantee,
+      reschedulePolicy,
+      coverageAreas,
+      coverageRadiusKm,
+      isOnlineAvailable,
+      realtimeAvailability,
+      relatedServices,
+      emergencyAvailable,
+    }),
+    [
+      provider,
+      galleryImages,
+      plans,
+      shortDescription,
+      includedItems,
+      requirements,
+      processSteps,
+      ratingBreakdown,
+      reviews,
+      basePriceLabel,
+      priceRangeLabel,
+      durationLabel,
+      serviceTypeLabel,
+      availabilityLabel,
+      nextAvailableSlot,
+      workingHours,
+      holidayMode,
+      responseRate,
+      calendarDays,
+      cancellationPolicy,
+      refundPolicy,
+      serviceGuarantee,
+      reschedulePolicy,
+      coverageAreas,
+      coverageRadiusKm,
+      isOnlineAvailable,
+      realtimeAvailability,
+      relatedServices,
+      emergencyAvailable,
+    ],
+  );
 }

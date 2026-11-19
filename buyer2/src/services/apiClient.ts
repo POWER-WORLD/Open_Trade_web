@@ -1,9 +1,15 @@
 import { apiRequest } from '@/services/api';
 import type { ApiRequestOptions } from '@/services/api';
 
+export type { ApiRequestOptions } from '@/services/api';
+
 /**
  * Standardized API client for communication and auxiliary services.
- * Reuses the resilient request pipeline and in-flight deduplication from api.ts.
+ * Reuses the resilient request pipeline, timeout handling, abort signals,
+ * and in-flight deduplication from api.ts.
+ *
+ * @param path Endpoint route relative to API base URL
+ * @param options Request options including method, body, headers, signal, and timeoutMs
  */
 export async function apiClient<T = Record<string, unknown>>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   return apiRequest<T>(path, {

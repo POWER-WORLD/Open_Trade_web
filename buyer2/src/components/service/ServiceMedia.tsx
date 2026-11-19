@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 
 type ServiceMediaProps = {
   images: string[];
@@ -9,7 +9,7 @@ type ServiceMediaProps = {
   previewVideoUrl?: string;
 };
 
-export function ServiceMedia({ images, serviceName, previewVideoUrl }: ServiceMediaProps) {
+export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, previewVideoUrl }: ServiceMediaProps) {
   const safeImages = images.length > 0 ? images : ["/images/placeholder-service.svg"];
 
   const [activeIndex, setActiveIndex] = useState(0);
@@ -49,13 +49,13 @@ export function ServiceMedia({ images, serviceName, previewVideoUrl }: ServiceMe
   }, [safeImages.length]);
 
   // Touch swipe handlers
-  const handleTouchStart = (event: React.TouchEvent) => {
+  const handleTouchStart = useCallback((event: React.TouchEvent) => {
     if (isVideoActive) return;
     touchStartXRef.current = event.touches[0].clientX;
     touchStartYRef.current = event.touches[0].clientY;
-  };
+  }, [isVideoActive]);
 
-  const handleTouchEnd = (event: React.TouchEvent) => {
+  const handleTouchEnd = useCallback((event: React.TouchEvent) => {
     if (isVideoActive || touchStartXRef.current === null || touchStartYRef.current === null) return;
     const deltaX = event.changedTouches[0].clientX - touchStartXRef.current;
     const deltaY = event.changedTouches[0].clientY - touchStartYRef.current;
@@ -69,10 +69,10 @@ export function ServiceMedia({ images, serviceName, previewVideoUrl }: ServiceMe
     }
     touchStartXRef.current = null;
     touchStartYRef.current = null;
-  };
+  }, [goToNext, goToPrevious, isVideoActive]);
 
   // Keyboard navigation for main gallery container
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       goToPrevious();
@@ -80,7 +80,21 @@ export function ServiceMedia({ images, serviceName, previewVideoUrl }: ServiceMe
       event.preventDefault();
       goToNext();
     }
-  };
+  }, [goToNext, goToPrevious]);
+
+  const handleMouseMove = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    if (isVideoActive) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    setZoomPosition(`${x}% ${y}%`);
+  }, [isVideoActive]);
+
+  const handleMouseEnter = useCallback(() => {
+    if (!isVideoActive) setIsZooming(true);
+  }, [isVideoActive]);
+
+  const handleMouseLeave = useCallback(() => setIsZooming(false), []);
 
   // Lightbox keyboard controls and scroll locking
   useEffect(() => {
@@ -213,15 +227,9 @@ export function ServiceMedia({ images, serviceName, previewVideoUrl }: ServiceMe
             className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-xs"
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            onMouseMove={(event) => {
-              if (isVideoActive) return;
-              const rect = event.currentTarget.getBoundingClientRect();
-              const x = ((event.clientX - rect.left) / rect.width) * 100;
-              const y = ((event.clientY - rect.top) / rect.height) * 100;
-              setZoomPosition(`${x}% ${y}%`);
-            }}
-            onMouseEnter={() => !isVideoActive && setIsZooming(true)}
-            onMouseLeave={() => setIsZooming(false)}
+            onMouseMove={handleMouseMove}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
           >
             {/* Viewport: Video or Photo */}
             <div className="relative aspect-[4/3] w-full sm:aspect-[16/11] lg:aspect-[4/3] xl:aspect-[16/11] max-h-[520px]">
@@ -451,4 +459,6 @@ export function ServiceMedia({ images, serviceName, previewVideoUrl }: ServiceMe
       )}
     </section>
   );
-}
+});
+
+ServiceMedia.displayName = "ServiceMedia";

@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 /**
  * RatingStars — Accessible star rating visual indicator.
  */
@@ -8,7 +10,7 @@ export type RatingStarsProps = {
   className?: string;
 };
 
-export function RatingStars({
+export const RatingStars = memo(function RatingStars({
   rating,
   sizeClass = "text-xs",
   activeColorClass = "text-amber-500",
@@ -43,4 +45,6 @@ export function RatingStars({
       })}
     </div>
   );
-}
+});
+
+RatingStars.displayName = "RatingStars";

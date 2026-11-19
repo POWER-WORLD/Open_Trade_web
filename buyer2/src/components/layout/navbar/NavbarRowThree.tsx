@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { memo, useCallback, useMemo, useRef } from "react";
 import type { ActiveTab, ViewType } from "@/types/navigation";
 
 export interface NavbarRowThreeProps {
@@ -20,7 +20,14 @@ interface NavTabItem {
   onClick: () => void;
 }
 
-export function NavbarRowThree({
+const getButtonClass = (isActive: boolean) =>
+  `flex flex-shrink-0 items-center space-x-2 rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold transition-all select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-95 ${
+    isActive
+      ? "border-transparent bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
+      : "border-slate-200/90 bg-slate-50/80 text-slate-700 hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-950"
+  }`;
+
+export const NavbarRowThree = memo(function NavbarRowThree({
   activeTab,
   onViewChange,
   onFeaturedClick,
@@ -29,66 +36,72 @@ export function NavbarRowThree({
 }: NavbarRowThreeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const navItems: NavTabItem[] = [
-    {
-      id: "view-shops",
-      tabKey: "shops",
-      label: "All Shops",
-      icon: "fa-solid fa-store",
-      onClick: () => onViewChange("shops"),
-    },
-    {
-      id: "view-products",
-      tabKey: "products",
-      label: "All Products",
-      icon: "fa-solid fa-boxes-stacked",
-      onClick: () => onViewChange("products"),
-    },
-    {
-      id: "view-service-providers",
-      tabKey: "serviceProviders",
-      label: "All Service Providers",
-      icon: "fa-solid fa-briefcase",
-      onClick: () => onViewChange("serviceProviders"),
-    },
-    {
-      id: "view-all-services",
-      tabKey: "allServices",
-      label: "All Services",
-      icon: "fa-solid fa-list-check",
-      onClick: () => onViewChange("allServices"),
-    },
-  ];
+  const navItems: NavTabItem[] = useMemo(
+    () => [
+      {
+        id: "view-shops",
+        tabKey: "shops",
+        label: "All Shops",
+        icon: "fa-solid fa-store",
+        onClick: () => onViewChange("shops"),
+      },
+      {
+        id: "view-products",
+        tabKey: "products",
+        label: "All Products",
+        icon: "fa-solid fa-boxes-stacked",
+        onClick: () => onViewChange("products"),
+      },
+      {
+        id: "view-service-providers",
+        tabKey: "serviceProviders",
+        label: "All Service Providers",
+        icon: "fa-solid fa-briefcase",
+        onClick: () => onViewChange("serviceProviders"),
+      },
+      {
+        id: "view-all-services",
+        tabKey: "allServices",
+        label: "All Services",
+        icon: "fa-solid fa-list-check",
+        onClick: () => onViewChange("allServices"),
+      },
+    ],
+    [onViewChange],
+  );
 
-  const highlightItems: NavTabItem[] = [
-    {
-      id: "view-featured",
-      tabKey: "featured",
-      label: "Featured",
-      icon: "fa-solid fa-star",
-      iconColor: "text-amber-500",
-      onClick: () => onFeaturedClick?.(),
-    },
-    {
-      id: "view-deals",
-      tabKey: "deals",
-      label: "Deals",
-      icon: "fa-solid fa-tags",
-      iconColor: "text-rose-500",
-      onClick: () => onDealsClick?.(),
-    },
-    {
-      id: "view-new",
-      tabKey: "new",
-      label: "New",
-      icon: "fa-solid fa-sparkles",
-      iconColor: "text-amber-500",
-      onClick: () => onNewClick?.(),
-    },
-  ];
+  const highlightItems: NavTabItem[] = useMemo(
+    () => [
+      {
+        id: "view-featured",
+        tabKey: "featured",
+        label: "Featured",
+        icon: "fa-solid fa-star",
+        iconColor: "text-amber-500",
+        onClick: () => onFeaturedClick?.(),
+      },
+      {
+        id: "view-deals",
+        tabKey: "deals",
+        label: "Deals",
+        icon: "fa-solid fa-tags",
+        iconColor: "text-rose-500",
+        onClick: () => onDealsClick?.(),
+      },
+      {
+        id: "view-new",
+        tabKey: "new",
+        label: "New",
+        icon: "fa-solid fa-sparkles",
+        iconColor: "text-amber-500",
+        onClick: () => onNewClick?.(),
+      },
+    ],
+    [onDealsClick, onFeaturedClick, onNewClick],
+  );
 
   // Arrow key navigation between navigation buttons
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
 
     const buttons = Array.from(
@@ -105,14 +118,7 @@ export function NavbarRowThree({
       const prevIndex = (currentIndex - 1 + buttons.length) % buttons.length;
       buttons[prevIndex]?.focus();
     }
-  };
-
-  const getButtonClass = (isActive: boolean) =>
-    `flex flex-shrink-0 items-center space-x-2 rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold transition-all select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-95 ${
-      isActive
-        ? "border-transparent bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shadow-xs"
-        : "border-slate-200/90 bg-slate-50/80 text-slate-700 hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-950"
-    }`;
+  }, []);
 
   return (
     <nav
@@ -169,4 +175,4 @@ export function NavbarRowThree({
       </div>
     </nav>
   );
-}
+});

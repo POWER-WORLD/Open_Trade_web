@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 
 type ProductActionsProps = {
@@ -20,7 +20,7 @@ type ProductActionsProps = {
   onQuantityChange?: (qty: number) => void;
 };
 
-export function ProductActions({
+export const ProductActions = memo(function ProductActions({
   inStock,
   variant = "default",
   isCartBusy = false,
@@ -39,21 +39,21 @@ export function ProductActions({
   const [internalQuantity, setInternalQuantity] = useState(1);
   const currentQuantity = externalQuantity ?? internalQuantity;
 
-  const handleDecreaseQuantity = () => {
+  const handleDecreaseQuantity = useCallback(() => {
     if (currentQuantity > 1) {
       const next = currentQuantity - 1;
       setInternalQuantity(next);
       onQuantityChange?.(next);
     }
-  };
+  }, [currentQuantity, onQuantityChange]);
 
-  const handleIncreaseQuantity = () => {
+  const handleIncreaseQuantity = useCallback(() => {
     if (currentQuantity < maxQuantity) {
       const next = currentQuantity + 1;
       setInternalQuantity(next);
       onQuantityChange?.(next);
     }
-  };
+  }, [currentQuantity, maxQuantity, onQuantityChange]);
 
   // ─── Mobile Sticky Bottom Action Bar ───────────────────────────────────────
   if (variant === "sticky") {
@@ -219,4 +219,6 @@ export function ProductActions({
       </div>
     </div>
   );
-}
+});
+
+ProductActions.displayName = "ProductActions";

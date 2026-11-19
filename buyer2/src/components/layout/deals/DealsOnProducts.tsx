@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 
 import type { DealsFilterState } from "@/components/layout/deals/dealsFilterTypes";
 import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
@@ -15,7 +15,7 @@ export interface DealsOnProductsProps {
 
 const DEAL_DISCOUNT_THRESHOLD = 40;
 
-export function DealsOnProducts({ productsData, filters, onResetFilters }: DealsOnProductsProps) {
+export const DealsOnProducts = memo(function DealsOnProducts({ productsData, filters, onResetFilters }: DealsOnProductsProps) {
   const dealProducts = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
     const searchQuery = filters.searchQuery.trim().toLowerCase();
@@ -180,6 +180,6 @@ export function DealsOnProducts({ productsData, filters, onResetFilters }: Deals
       )}
     </section>
   );
-}
+});
 
 export default DealsOnProducts;

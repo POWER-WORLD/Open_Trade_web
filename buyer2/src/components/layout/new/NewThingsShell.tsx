@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { memo, useCallback, useId, useState } from "react";
 
 import { NewProducts } from "@/components/layout/new/NewProducts";
 import { NewServices } from "@/components/layout/new/NewServices";
@@ -17,7 +17,7 @@ export interface NewThingsShellProps {
 
 export type NewTab = "products" | "services";
 
-export function NewThingsShell({ productsData, servicesData, className = "" }: NewThingsShellProps) {
+export const NewThingsShell = memo(function NewThingsShell({ productsData, servicesData, className = "" }: NewThingsShellProps) {
   const [activeTab, setActiveTab] = useState<NewTab>("products");
   const [filters, setFilters] = useState<NewFilterState>(DEFAULT_NEW_FILTERS);
 
@@ -27,16 +27,37 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
 
   const availabilityLabel = activeTab === "products" ? "In stock only" : "Available now only";
 
-  const updateSortBy = (value: string) => {
+  const updateSortBy = useCallback((value: string) => {
     setFilters((current) => ({
       ...current,
       sortBy: value as NewSortBy,
     }));
-  };
+  }, []);
 
-  const resetFilters = () => {
+  const resetFilters = useCallback(() => {
     setFilters({ ...DEFAULT_NEW_FILTERS });
-  };
+  }, []);
+
+  const handleSearchChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    setFilters((current) => ({ ...current, searchQuery: value }));
+  }, []);
+
+  const handleClearSearch = useCallback(() => {
+    setFilters((current) => ({ ...current, searchQuery: "" }));
+  }, []);
+
+  const handleRatingChange = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = Number(event.target.value);
+    setFilters((current) => ({ ...current, minRating: value }));
+  }, []);
+
+  const handleToggleAvailability = useCallback(() => {
+    setFilters((current) => ({ ...current, showAvailableOnly: !current.showAvailableOnly }));
+  }, []);
+
+  const handleSelectTabProducts = useCallback(() => setActiveTab("products"), []);
+  const handleSelectTabServices = useCallback(() => setActiveTab("services"), []);
 
   return (
     <section
@@ -73,7 +94,7 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
                 id="tab-new-products"
                 aria-controls="panel-new-products"
                 aria-selected={activeTab === "products"}
-                onClick={() => setActiveTab("products")}
+                onClick={handleSelectTabProducts}
                 className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-bold transition-all ${
                   activeTab === "products"
                     ? "bg-white text-slate-950 shadow-xs border border-slate-200/60"
@@ -89,7 +110,7 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
                 id="tab-new-services"
                 aria-controls="panel-new-services"
                 aria-selected={activeTab === "services"}
-                onClick={() => setActiveTab("services")}
+                onClick={handleSelectTabServices}
                 className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-bold transition-all ${
                   activeTab === "services"
                     ? "bg-white text-slate-950 shadow-xs border border-slate-200/60"
@@ -121,10 +142,7 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
                   id={searchInputId}
                   type="text"
                   value={filters.searchQuery}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setFilters((current) => ({ ...current, searchQuery: value }));
-                  }}
+                  onChange={handleSearchChange}
                   placeholder={
                     activeTab === "products"
                       ? "Search new products by title or category..."
@@ -136,7 +154,7 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
                   <button
                     type="button"
                     aria-label="Clear search input"
-                    onClick={() => setFilters((current) => ({ ...current, searchQuery: "" }))}
+                    onClick={handleClearSearch}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
                   >
                     <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
@@ -156,10 +174,7 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
               <select
                 id={ratingSelectId}
                 value={filters.minRating}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  setFilters((current) => ({ ...current, minRating: value }));
-                }}
+                onChange={handleRatingChange}
                 className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-semibold text-slate-700 outline-none transition hover:border-slate-300 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               >
                 <option value={0}>Any Rating</option>
@@ -193,9 +208,7 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
 
               <button
                 type="button"
-                onClick={() => {
-                  setFilters((current) => ({ ...current, showAvailableOnly: !current.showAvailableOnly }));
-                }}
+                onClick={handleToggleAvailability}
                 aria-pressed={filters.showAvailableOnly}
                 className={`h-9 shrink-0 rounded-xl border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
                   filters.showAvailableOnly
@@ -234,6 +247,6 @@ export function NewThingsShell({ productsData, servicesData, className = "" }: N
       </div>
     </section>
   );
-}
+});
 
 export default NewThingsShell;

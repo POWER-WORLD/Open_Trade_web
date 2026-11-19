@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { WatchlistManager } from "@/components/account/WatchlistManager";
@@ -20,82 +20,115 @@ export default function WishlistPage() {
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  const loadWishlist = useCallback(async (showLoading = true) => {
-    if (showLoading) setIsLoading(true);
-    setError("");
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-    try {
-      const response = await buyerApi.getWatchlist();
-      setWishlist(response?.data ?? null);
-    } catch (requestError) {
-      const message = requestError instanceof Error ? requestError.message : "Unable to load wishlist.";
-      setError(message);
-    } finally {
-      if (showLoading) setIsLoading(false);
-    }
-  }, []);
-
+  // Network Request Cancellation & Clean Unmount Abort
   useEffect(() => {
-    void loadWishlist();
-  }, [loadWishlist]);
-
-  const removeItem = async (itemId: string) => {
-    setSuccess("");
-    setError("");
-    setIsSaving(true);
-
-    try {
-      setWishlist((prev) => {
-        if (!prev) return prev;
-        const newItems = prev.items.filter((item) => item.ref_id !== itemId && item.item_id !== itemId);
-        return {
-          ...prev,
-          items: newItems,
-          total_items: newItems.length,
-        };
-      });
-
-      await buyerApi.removeWatchlistItem(itemId);
-      setSuccess("Item removed from watchlist.");
-      await loadWishlist(false);
-    } catch (requestError) {
-      const message = requestError instanceof Error ? requestError.message : "Unable to remove item.";
-      setError(message);
-      await loadWishlist(false);
-    } finally {
-      setIsSaving(false);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
-  };
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-  const moveToCart = async (itemId: string) => {
-    setSuccess("");
+    let isMounted = true;
+    setIsLoading(true);
     setError("");
-    setIsSaving(true);
 
-    try {
-      setWishlist((prev) => {
-        if (!prev) return prev;
-        const newItems = prev.items.filter((item) => item.ref_id !== itemId && item.item_id !== itemId);
-        return {
-          ...prev,
-          items: newItems,
-          total_items: newItems.length,
-        };
-      });
-
-      await buyerApi.moveWatchlistItemToCart(itemId);
-      setSuccess("Item moved to cart.");
-      window.dispatchEvent(new CustomEvent("buyer:cart-updated"));
-      await loadWishlist(false);
-    } catch (requestError) {
-      const message = requestError instanceof Error ? requestError.message : "Unable to move item to cart.";
-      setError(message);
-      await loadWishlist(false);
-    } finally {
-      setIsSaving(false);
+    async function fetchWishlist() {
+      try {
+        const response = await buyerApi.getWatchlist();
+        if (!controller.signal.aborted && isMounted) {
+          setWishlist(response?.data ?? null);
+        }
+      } catch (requestError: unknown) {
+        if (!controller.signal.aborted && isMounted) {
+          const message =
+            requestError instanceof Error ? requestError.message : "Unable to load wishlist.";
+          setError(message);
+        }
+      } finally {
+        if (!controller.signal.aborted && isMounted) {
+          setIsLoading(false);
+        }
+      }
     }
-  };
+
+    void fetchWishlist();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [refreshTrigger]);
+
+  const removeItem = useCallback(
+    async (itemId: string) => {
+      setSuccess("");
+      setError("");
+      setIsSaving(true);
+
+      try {
+        setWishlist((prev) => {
+          if (!prev) return prev;
+          const newItems = prev.items.filter((item) => item.ref_id !== itemId && item.item_id !== itemId);
+          return {
+            ...prev,
+            items: newItems,
+            total_items: newItems.length,
+          };
+        });
+
+        await buyerApi.removeWatchlistItem(itemId);
+        setSuccess("Item removed from watchlist.");
+        setRefreshTrigger((prev) => prev + 1);
+      } catch (requestError) {
+        const message =
+          requestError instanceof Error ? requestError.message : "Unable to remove item.";
+        setError(message);
+        setRefreshTrigger((prev) => prev + 1);
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [],
+  );
+
+  const moveToCart = useCallback(
+    async (itemId: string) => {
+      setSuccess("");
+      setError("");
+      setIsSaving(true);
+
+      try {
+        setWishlist((prev) => {
+          if (!prev) return prev;
+          const newItems = prev.items.filter((item) => item.ref_id !== itemId && item.item_id !== itemId);
+          return {
+            ...prev,
+            items: newItems,
+            total_items: newItems.length,
+          };
+        });
+
+        await buyerApi.moveWatchlistItemToCart(itemId);
+        setSuccess("Item moved to cart.");
+        window.dispatchEvent(new CustomEvent("buyer:cart-updated"));
+        setRefreshTrigger((prev) => prev + 1);
+      } catch (requestError) {
+        const message =
+          requestError instanceof Error ? requestError.message : "Unable to move item to cart.";
+        setError(message);
+        setRefreshTrigger((prev) => prev + 1);
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [],
+  );
+
+  const wishlistItems = useMemo(() => wishlist?.items ?? [], [wishlist?.items]);
 
   return (
     <RequireAuth>
@@ -108,7 +141,7 @@ export default function WishlistPage() {
 
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <WatchlistManager
-            items={wishlist?.items ?? []}
+            items={wishlistItems}
             isBusy={isSaving}
             isLoading={isLoading}
             onMoveToCart={moveToCart}

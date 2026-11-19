@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, FormEvent, useMemo } from "react";
+import { memo, useCallback, useEffect, useRef, useState, FormEvent, useMemo } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 
 import type { CmsPage } from "@/types/cms";
 
 // ─── 1. ABOUT US LAYOUT ───
-export function AboutUsLayout({ page }: { page: CmsPage }) {
+export const AboutUsLayout = memo(function AboutUsLayout({ page }: { page: CmsPage }) {
   const stats = [
     { value: "5M+", label: "Active Buyers" },
     { value: "50K+", label: "Verified Merchants" },
@@ -79,7 +79,7 @@ export function AboutUsLayout({ page }: { page: CmsPage }) {
       </div>
     </div>
   );
-}
+});
 
 // ─── 2. CAREERS LAYOUT ───
 interface Job {
@@ -90,7 +90,7 @@ interface Job {
   type: string;
 }
 
-export function CareersLayout({ page }: { page: CmsPage }) {
+export const CareersLayout = memo(function CareersLayout({ page }: { page: CmsPage }) {
   const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -98,6 +98,15 @@ export function CareersLayout({ page }: { page: CmsPage }) {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [toast, setToast] = useState<{ message: string; variant: "success" | "error" | "info" } | null>(null);
+  const submitTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (submitTimeoutRef.current) {
+        clearTimeout(submitTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const jobs: Job[] = [
     { id: "eng-1", title: "Senior Frontend Engineer", dept: "Engineering", loc: "Remote (Global)", type: "Full-Time" },
@@ -106,7 +115,7 @@ export function CareersLayout({ page }: { page: CmsPage }) {
     { id: "des-1", title: "Lead Product UI Designer", dept: "Design", loc: "Remote (Europe/US)", type: "Full-Time" },
   ];
 
-  const handleApply = (e: FormEvent) => {
+  const handleApply = useCallback((e: FormEvent) => {
     e.preventDefault();
     if (!name || !email || !resume) {
       setToast({ message: "Please fill out all required fields.", variant: "error" });
@@ -115,7 +124,10 @@ export function CareersLayout({ page }: { page: CmsPage }) {
     setSubmitting(true);
     setToast(null);
 
-    setTimeout(() => {
+    if (submitTimeoutRef.current) {
+      clearTimeout(submitTimeoutRef.current);
+    }
+    submitTimeoutRef.current = setTimeout(() => {
       const storageKey = "openedtrade_job_applications";
       let existing: unknown[] = [];
       try {
@@ -133,13 +145,13 @@ export function CareersLayout({ page }: { page: CmsPage }) {
       setEmail("");
       setResume("");
     }, 1200);
-  };
+  }, [activeJob?.id, activeJob?.title, email, name, resume]);
 
-  const closeApplyModal = () => {
+  const closeApplyModal = useCallback(() => {
     setActiveJob(null);
     setSuccess(false);
     setToast(null);
-  };
+  }, []);
 
   return (
     <div className="space-y-12">
@@ -296,10 +308,10 @@ export function CareersLayout({ page }: { page: CmsPage }) {
       )}
     </div>
   );
-}
+});
 
 // ─── 3. CONTACT SUPPORT LAYOUT ───
-export function ContactSupportLayout({ page }: { page: CmsPage }) {
+export const ContactSupportLayout = memo(function ContactSupportLayout({ page }: { page: CmsPage }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [category, setCategory] = useState("General Inquiry");
@@ -307,8 +319,17 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<{ message: string; variant: "success" | "error" | "info"; key: number } | null>(null);
+  const supportTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const handleSubmit = (e: FormEvent) => {
+  useEffect(() => {
+    return () => {
+      if (supportTimeoutRef.current) {
+        clearTimeout(supportTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleSubmit = useCallback((e: FormEvent) => {
     e.preventDefault();
     if (!name || !email || !subject || !message) {
       setToast({ message: "All fields are required.", variant: "error", key: 1 });
@@ -317,7 +338,10 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
     setLoading(true);
     setToast(null);
 
-    setTimeout(() => {
+    if (supportTimeoutRef.current) {
+      clearTimeout(supportTimeoutRef.current);
+    }
+    supportTimeoutRef.current = setTimeout(() => {
       const storageKey = "openedtrade_support_tickets";
       let existing: unknown[] = [];
       try {
@@ -335,7 +359,7 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
       setSubject("");
       setMessage("");
     }, 1000);
-  };
+  }, [category, email, message, name, subject]);
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
@@ -477,7 +501,7 @@ export function ContactSupportLayout({ page }: { page: CmsPage }) {
       )}
     </div>
   );
-}
+});
 
 const COUNTRY_RATES: Record<string, number> = {
   "United States": 5.0,
@@ -495,7 +519,7 @@ const SPEED_MULTIPLIER: Record<string, { multiplier: number; days: string }> = {
 };
 
 // ─── 4. SHIPPING ESTIMATOR LAYOUT ───
-export function ShippingLayout({ page }: { page: CmsPage }) {
+export const ShippingLayout = memo(function ShippingLayout({ page }: { page: CmsPage }) {
   const [country, setCountry] = useState("United States");
   const [weight, setWeight] = useState("1.0");
   const [speed, setSpeed] = useState("Standard");
@@ -586,17 +610,17 @@ export function ShippingLayout({ page }: { page: CmsPage }) {
 
     </div>
   );
-}
+});
 
 // ─── 5. STANDARD POLICY LAYOUT ───
-export function StandardPolicyLayout({ page }: { page: CmsPage }) {
+export const StandardPolicyLayout = memo(function StandardPolicyLayout({ page }: { page: CmsPage }) {
   const [searchVal, setSearchVal] = useState("");
 
-  const handlePrint = () => {
+  const handlePrint = useCallback(() => {
     if (typeof window !== "undefined") {
       window.print();
     }
-  };
+  }, []);
 
   const highlightContent = (text: string, search: string) => {
     if (!search.trim()) return text;
@@ -690,4 +714,4 @@ export function StandardPolicyLayout({ page }: { page: CmsPage }) {
       </div>
     </div>
   );
-}
+});

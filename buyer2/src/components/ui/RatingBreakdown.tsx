@@ -3,13 +3,15 @@
  */
 "use client";
 
+import { memo } from "react";
+
 export type RatingBreakdownProps = {
   breakdown: Record<number, number>;
   totalReviews: number;
   className?: string;
 };
 
-export function RatingBreakdown({ breakdown, totalReviews, className = "" }: RatingBreakdownProps) {
+export const RatingBreakdown = memo(function RatingBreakdown({ breakdown, totalReviews, className = "" }: RatingBreakdownProps) {
   return (
     <div className={`rv-breakdown ${className}`}>
       {[5, 4, 3, 2, 1].map((star) => {
@@ -35,4 +37,6 @@ export function RatingBreakdown({ breakdown, totalReviews, className = "" }: Rat
       })}
     </div>
   );
-}
+});
+
+RatingBreakdown.displayName = "RatingBreakdown";

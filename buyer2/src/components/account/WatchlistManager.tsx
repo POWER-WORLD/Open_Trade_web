@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import type { BuyerWatchlistItem } from "@/types/account";
 
 type WatchlistManagerProps = {
@@ -10,7 +11,7 @@ type WatchlistManagerProps = {
   onRemove: (itemId: string) => Promise<void>;
 };
 
-export function WatchlistManager({
+export const WatchlistManager = memo(function WatchlistManager({
   items,
   isBusy = false,
   isLoading = false,
@@ -60,4 +61,6 @@ export function WatchlistManager({
       ))}
     </div>
   );
-}
+});
+
+WatchlistManager.displayName = "WatchlistManager";

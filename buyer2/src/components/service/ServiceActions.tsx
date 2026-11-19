@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 
 type ServiceActionsProps = {
@@ -17,7 +18,7 @@ type ServiceActionsProps = {
   onCompare?: () => void;
 };
 
-export function ServiceActions({
+export const ServiceActions = memo(function ServiceActions({
   isBookable,
   variant = "default",
   isCartBusy = false,
@@ -171,4 +172,6 @@ export function ServiceActions({
       )}
     </div>
   );
-}
+});
+
+ServiceActions.displayName = "ServiceActions";

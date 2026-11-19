@@ -1,12 +1,14 @@
 "use client";
 
+import { memo, useCallback } from "react";
+
 import { FooterBottom } from "@/components/layout/footer/FooterBottom";
 import { FooterLinks } from "@/components/layout/footer/FooterLinks";
 
-export function Footer() {
-  const scrollToTop = () => {
+export const Footer = memo(function Footer() {
+  const scrollToTop = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }, []);
 
   return (
     <footer
@@ -46,4 +48,4 @@ export function Footer() {
       <FooterBottom />
     </footer>
   );
-}
+});

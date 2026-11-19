@@ -1,5 +1,6 @@
 "use client";
 
+import { memo, useMemo } from "react";
 import type { ServiceCalendarDay } from "@/hooks/useServiceDetail";
 
 type ServiceAvailabilityProps = {
@@ -9,13 +10,13 @@ type ServiceAvailabilityProps = {
   holidayMode: boolean;
 };
 
-export function ServiceAvailability({
+export const ServiceAvailability = memo(function ServiceAvailability({
   calendarDays,
   workingHours,
   emergencyAvailable,
   holidayMode,
 }: ServiceAvailabilityProps) {
-  const previewDays = calendarDays.slice(0, 10);
+  const previewDays = useMemo(() => calendarDays.slice(0, 10), [calendarDays]);
 
   return (
     <section
@@ -105,4 +106,6 @@ export function ServiceAvailability({
       </div>
     </section>
   );
-}
+});
+
+ServiceAvailability.displayName = "ServiceAvailability";

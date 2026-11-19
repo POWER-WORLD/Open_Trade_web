@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState, Suspense } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react';
 
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
@@ -84,6 +84,62 @@ function toInquiry(raw: Record<string, unknown>): InquiryItem {
   };
 }
 
+interface InquiryListItemProps {
+  inquiry: InquiryItem;
+  isActive: boolean;
+  isUnread: boolean;
+  onSelect: (inquiryId: string) => void;
+}
+
+const InquiryListItem = React.memo(function InquiryListItem({
+  inquiry,
+  isActive,
+  isUnread,
+  onSelect,
+}: InquiryListItemProps) {
+  const handleClick = useCallback(() => {
+    onSelect(inquiry.inquiry_id);
+  }, [inquiry.inquiry_id, onSelect]);
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className={`w-full rounded-2xl border p-3 text-left transition ${
+        isActive
+          ? 'border-primary bg-amber-50/50 shadow-xs'
+          : 'border-slate-200 bg-white hover:border-slate-300'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="line-clamp-1 text-xs font-bold text-slate-900">{inquiry.subject}</p>
+        {isUnread ? (
+          <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+            NEW
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 line-clamp-1 text-[11px] text-slate-600">{inquiry.message_content}</p>
+      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+        <span
+          className={`rounded-md px-1.5 py-0.5 font-bold uppercase ${
+            inquiry.status === 'resolved'
+              ? 'bg-emerald-100 text-emerald-800'
+              : inquiry.status === 'in_progress'
+              ? 'bg-amber-100 text-amber-800'
+              : inquiry.status === 'closed'
+              ? 'bg-slate-100 text-slate-700'
+              : 'bg-amber-100 text-amber-800 border border-amber-200'
+          }`}
+        >
+          {inquiry.status.replace('_', ' ')}
+        </span>
+        <span>{inquiry.replies.length} replies</span>
+      </div>
+    </button>
+  );
+});
+
 function InquiriesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -100,6 +156,9 @@ function InquiriesPageContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const target_inquiry_id = useMemo(
     () => String(params.get('inquiry_id') || '').trim(),
@@ -131,43 +190,66 @@ function InquiriesPageContent() {
     [inquiries, active_inquiry_id],
   );
 
-  const loadInquiries = useCallback(async () => {
+  // Network Request Cancellation & Clean Unmount Abort
+  useEffect(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    let isMounted = true;
     setIsLoading(true);
     setError('');
 
-    try {
-      const response = await communicationService.getInquiries({
-        scope: 'all',
-        page: 1,
-        limit: 100,
-        status: statusFilter === 'all' ? undefined : statusFilter,
-        search: debouncedSearch || undefined,
-      });
+    async function fetchInquiries() {
+      try {
+        const response = await communicationService.getInquiries({
+          scope: 'all',
+          page: 1,
+          limit: 100,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          search: debouncedSearch || undefined,
+        });
 
-      const payload = response?.data;
-      const rows = Array.isArray(payload?.items)
-        ? payload.items.map((item: unknown) => toInquiry(item as Record<string, unknown>))
-        : [];
+        if (!controller.signal.aborted && isMounted) {
+          const payload = response?.data;
+          const rows = Array.isArray(payload?.items)
+            ? payload.items.map((item: unknown) => toInquiry(item as Record<string, unknown>))
+            : [];
 
-      setInquiries(rows);
+          setInquiries(rows);
 
-      if (rows.length > 0) {
-        if (target_inquiry_id && rows.some((r: InquiryItem) => r.inquiry_id === target_inquiry_id)) {
-          set_active_inquiry_id(target_inquiry_id);
-        } else {
-          set_active_inquiry_id((previous) => previous || rows[0].inquiry_id);
+          if (rows.length > 0) {
+            if (target_inquiry_id && rows.some((r: InquiryItem) => r.inquiry_id === target_inquiry_id)) {
+              set_active_inquiry_id(target_inquiry_id);
+            } else {
+              set_active_inquiry_id((previous) => previous || rows[0].inquiry_id);
+            }
+          }
+        }
+      } catch (requestError: unknown) {
+        if (!controller.signal.aborted && isMounted) {
+          setError(requestError instanceof Error ? requestError.message : 'Unable to load inquiries.');
+        }
+      } finally {
+        if (!controller.signal.aborted && isMounted) {
+          setIsLoading(false);
         }
       }
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to load inquiries.');
-    } finally {
-      setIsLoading(false);
     }
-  }, [statusFilter, debouncedSearch, target_inquiry_id]);
 
-  useEffect(() => {
-    void loadInquiries();
-  }, [loadInquiries]);
+    void fetchInquiries();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [statusFilter, debouncedSearch, target_inquiry_id, refreshTrigger]);
+
+  const triggerRefresh = useCallback(() => {
+    setRefreshTrigger((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     if (!activeInquiry) {
@@ -177,7 +259,7 @@ function InquiriesPageContent() {
     void communicationService.markInquiryRead(activeInquiry.inquiry_id);
   }, [activeInquiry]);
 
-  const createInquiry = async () => {
+  const createInquiry = useCallback(async () => {
     if (!primaryActorId) {
       return;
     }
@@ -213,15 +295,15 @@ function InquiriesPageContent() {
       setSubject('');
       set_message_content('');
       set_target_id('');
-      await loadInquiries();
+      triggerRefresh();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to create inquiry.');
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [currentUser, message_content, primaryActorId, priority, seller_id, subject, target_id, target_type, triggerRefresh]);
 
-  const sendReply = async () => {
+  const sendReply = useCallback(async () => {
     if (!activeInquiry || !replyMessage.trim()) {
       return;
     }
@@ -237,16 +319,16 @@ function InquiriesPageContent() {
 
       setReplyMessage('');
       setSuccess('Reply sent successfully.');
-      await loadInquiries();
+      triggerRefresh();
       set_active_inquiry_id(activeInquiry.inquiry_id);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to send reply.');
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [activeInquiry, primaryActorId, replyMessage, triggerRefresh]);
 
-  const updateStatus = async (nextStatus: InquiryItem['status']) => {
+  const updateStatus = useCallback(async (nextStatus: InquiryItem['status']) => {
     if (!activeInquiry) {
       return;
     }
@@ -260,14 +342,14 @@ function InquiriesPageContent() {
       });
 
       setSuccess(`Inquiry status updated to ${nextStatus}.`);
-      await loadInquiries();
+      triggerRefresh();
       set_active_inquiry_id(activeInquiry.inquiry_id);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to update status.');
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [activeInquiry, triggerRefresh]);
 
   const handleChatLiveWithSeller = () => {
     if (!activeInquiry) return;
@@ -484,42 +566,13 @@ function InquiriesPageContent() {
                     : !inquiry.is_read_by_buyer;
 
                   return (
-                    <button
+                    <InquiryListItem
                       key={inquiry.inquiry_id}
-                      type="button"
-                      onClick={() => set_active_inquiry_id(inquiry.inquiry_id)}
-                      className={`w-full rounded-2xl border p-3 text-left transition ${
-                        active
-                          ? 'border-primary bg-amber-50/50 shadow-xs'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="line-clamp-1 text-xs font-bold text-slate-900">{inquiry.subject}</p>
-                        {unread ? (
-                          <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-extrabold text-white">
-                            NEW
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="mt-1 line-clamp-1 text-[11px] text-slate-600">{inquiry.message_content}</p>
-                      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                        <span
-                          className={`rounded-md px-1.5 py-0.5 font-bold uppercase ${
-                            inquiry.status === 'resolved'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : inquiry.status === 'in_progress'
-                              ? 'bg-amber-100 text-amber-800'
-                              : inquiry.status === 'closed'
-                              ? 'bg-slate-100 text-slate-700'
-                              : 'bg-amber-100 text-amber-800 border border-amber-200'
-                          }`}
-                        >
-                          {inquiry.status.replace('_', ' ')}
-                        </span>
-                        <span>{inquiry.replies.length} replies</span>
-                      </div>
-                    </button>
+                      inquiry={inquiry}
+                      isActive={active}
+                      isUnread={unread}
+                      onSelect={set_active_inquiry_id}
+                    />
                   );
                 })}
               </div>

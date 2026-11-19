@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
@@ -26,7 +26,7 @@ export interface NavbarRowTwoProps {
 const GUEST_COUNTRY_LABEL = "INDIA";
 const CART_UPDATED_EVENT_NAME = "buyer:cart-updated";
 
-export function NavbarRowTwo({
+export const NavbarRowTwo = memo(function NavbarRowTwo({
   onOpenMobileMenu,
   mobileMenuTriggerRef,
   isMobileMenuOpen = false,
@@ -203,13 +203,13 @@ export function NavbarRowTwo({
     };
   }, []);
 
-  const handleLoggedOut = () => {
+  const handleLoggedOut = useCallback(() => {
     setLoggedIn(false);
     setUserDisplayName("Buyer");
     setDeliveryLabel(GUEST_COUNTRY_LABEL);
     setProductCartCount(0);
     setServiceCartCount(0);
-  };
+  }, []);
 
   return (
     <nav
@@ -240,7 +240,7 @@ export function NavbarRowTwo({
       </div>
     </nav>
   );
-}
+});
 
 interface NavbarLogoProps {
   onOpenMobileMenu: () => void;
@@ -252,7 +252,7 @@ interface NavbarLogoProps {
   loggedIn: boolean;
 }
 
-function NavbarLogo({
+const NavbarLogo = memo(function NavbarLogo({
   onOpenMobileMenu,
   mobileMenuTriggerRef,
   isMobileMenuOpen = false,
@@ -324,15 +324,24 @@ function NavbarLogo({
       </div>
     </div>
   );
-}
+});
 
-function NavbarSearch() {
+const NavbarSearch = memo(function NavbarSearch() {
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [category, setCategory] = useState("all");
   const [isSearching, setIsSearching] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Keyboard shortcut listener: "/" or "Ctrl+K" / "Cmd+K" to focus search
   useEffect(() => {
@@ -357,12 +366,12 @@ function NavbarSearch() {
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, []);
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
     setSearchTerm("");
     searchInputRef.current?.focus();
-  };
+  }, []);
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
       if (searchTerm) {
         setSearchTerm("");
@@ -370,9 +379,9 @@ function NavbarSearch() {
         searchInputRef.current?.blur();
       }
     }
-  };
+  }, [searchTerm]);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = useCallback((event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = searchTerm.trim();
     if (!query) return;
@@ -388,10 +397,13 @@ function NavbarSearch() {
     }
 
     router.push(target);
-    setTimeout(() => {
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    searchTimeoutRef.current = setTimeout(() => {
       setIsSearching(false);
     }, 1200);
-  };
+  }, [category, router, searchTerm]);
 
   return (
     <form
@@ -474,7 +486,7 @@ function NavbarSearch() {
       </div>
     </form>
   );
-}
+});
 
 interface NavbarActionsProps {
   loggedIn: boolean;
@@ -484,7 +496,7 @@ interface NavbarActionsProps {
   onLoggedOut: () => void;
 }
 
-function NavbarActions({
+const NavbarActions = memo(function NavbarActions({
   loggedIn,
   userDisplayName,
   productCartCount,
@@ -523,12 +535,12 @@ function NavbarActions({
     };
   }, [accountMenuOpen]);
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     logout();
     onLoggedOut();
     setAccountMenuOpen(false);
     router.push("/login");
-  };
+  }, [onLoggedOut, router]);
 
   return (
     <div className="hidden items-center space-x-2.5 lg:flex xl:space-x-4">
@@ -763,4 +775,4 @@ function NavbarActions({
       </Link>
     </div>
   );
-}
+});

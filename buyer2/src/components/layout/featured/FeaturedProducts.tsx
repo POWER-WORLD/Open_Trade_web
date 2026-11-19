@@ -1,3 +1,5 @@
+import { memo, useMemo } from "react";
+
 import { FeaturedSection } from "@/components/layout/featured/FeaturedSection";
 import { getFeaturedProducts } from "@/components/layout/featured/featuredSelection";
 import { ProductCard } from "@/features/products/components/ProductCard";
@@ -9,8 +11,8 @@ export interface FeaturedProductsProps {
   productsData: ProductData[];
 }
 
-export function FeaturedProducts({ productsData }: FeaturedProductsProps) {
-  const featuredProducts = getFeaturedProducts(productsData);
+export const FeaturedProducts = memo(function FeaturedProducts({ productsData }: FeaturedProductsProps) {
+  const featuredProducts = useMemo(() => getFeaturedProducts(productsData), [productsData]);
 
   return (
     <FeaturedSection
@@ -68,6 +70,6 @@ export function FeaturedProducts({ productsData }: FeaturedProductsProps) {
       })}
     </FeaturedSection>
   );
-}
+});
 
 export default FeaturedProducts;

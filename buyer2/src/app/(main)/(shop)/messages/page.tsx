@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
+import React, {
   useCallback,
   useEffect,
   useMemo,
@@ -302,6 +302,68 @@ function toConversationSummary(raw: LooseObject): ConversationSummary {
   };
 }
 
+interface ConversationListItemProps {
+  conversation: ConversationSummary;
+  isActive: boolean;
+  isOnline: boolean;
+  onSelect: (id: string) => void;
+}
+
+const ConversationListItem = React.memo(function ConversationListItem({
+  conversation,
+  isActive,
+  isOnline,
+  onSelect,
+}: ConversationListItemProps) {
+  const handleClick = useCallback(() => {
+    onSelect(conversation.id);
+  }, [conversation.id, onSelect]);
+
+  const conversationName = useMemo(() => buildConversationName(conversation), [conversation]);
+
+  const formattedTime = useMemo(() => {
+    return new Date(conversation.lastMessageAt).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }, [conversation.lastMessageAt]);
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className={`w-full border-b border-slate-100 px-4 py-3 text-left transition ${
+        isActive ? 'bg-amber-50' : 'bg-white hover:bg-slate-50'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="line-clamp-1 text-sm font-semibold text-slate-900">
+            {conversationName}
+          </p>
+          <p className="line-clamp-1 text-xs text-slate-500">{conversation.lastMessage || 'No messages yet'}</p>
+          <p className="mt-1 text-[11px] text-slate-400">
+            {isOnline ? 'Online' : 'Offline'}
+            {conversation.preferences?.muted ? ' • Muted' : ''}
+            {conversation.preferences?.pinned ? ' • Pinned' : ''}
+          </p>
+        </div>
+
+        <div className="flex flex-col items-end gap-1">
+          {conversation.unreadCount > 0 ? (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {conversation.unreadCount}
+            </span>
+          ) : null}
+          <span className="text-[10px] text-slate-400">
+            {formattedTime}
+          </span>
+        </div>
+      </div>
+    </button>
+  );
+});
+
 function MessagesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -341,6 +403,8 @@ function MessagesPageContent() {
   const mergeConversationRef = useRef<((incomingRaw: LooseObject, incomingMessage?: MessageItem) => void) | null>(null);
   const markActiveConversationReadRef = useRef<((conversation_id: string) => Promise<void>) | null>(null);
   const silentSyncRef = useRef<(() => Promise<void>) | null>(null);
+  const messagesAbortControllerRef = useRef<AbortController | null>(null);
+  const conversationsAbortControllerRef = useRef<AbortController | null>(null);
 
   const directReceiverId = formatIdentity(params.get('receiver_id') || params.get('seller_id') || params.get('shop_id'));
   const requestedConversationId = String(params.get('conversation_id') || '');
@@ -551,6 +615,12 @@ function MessagesPageContent() {
         return;
       }
 
+      if (messagesAbortControllerRef.current) {
+        messagesAbortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      messagesAbortControllerRef.current = controller;
+
       if (!silent) {
         setIsLoadingMessages(true);
       }
@@ -561,6 +631,10 @@ function MessagesPageContent() {
           limit: 30,
           q: messageSearch || undefined,
         });
+
+        if (controller.signal.aborted) {
+          return;
+        }
 
         const payload = response?.data;
         const incoming = Array.isArray(payload?.messages)
@@ -578,11 +652,11 @@ function MessagesPageContent() {
         setHasMore(Boolean(payload?.hasMore));
         setPage(pageNumber);
       } catch (requestError) {
-        if (!silent) {
+        if (!silent && !controller.signal.aborted) {
           setError(requestError instanceof Error ? requestError.message : 'Unable to load messages.');
         }
       } finally {
-        if (!silent) {
+        if (!silent && !controller.signal.aborted) {
           setIsLoadingMessages(false);
         }
       }
@@ -596,6 +670,12 @@ function MessagesPageContent() {
         return;
       }
 
+      if (conversationsAbortControllerRef.current) {
+        conversationsAbortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      conversationsAbortControllerRef.current = controller;
+
       if (!silent) {
         setIsLoadingConversations(true);
       }
@@ -606,6 +686,10 @@ function MessagesPageContent() {
           unreadOnly: filterMode === 'unread' ? true : undefined,
           archived: filterMode === 'archived' ? true : undefined,
         });
+
+        if (controller.signal.aborted) {
+          return;
+        }
 
         const payload = response?.data;
         const incoming = Array.isArray(payload?.items)
@@ -691,11 +775,11 @@ function MessagesPageContent() {
           }
         }
       } catch (requestError) {
-        if (!silent) {
+        if (!silent && !controller.signal.aborted) {
           setError(requestError instanceof Error ? requestError.message : 'Unable to load conversations.');
         }
       } finally {
-        if (!silent) {
+        if (!silent && !controller.signal.aborted) {
           setIsLoadingConversations(false);
         }
       }
@@ -759,6 +843,10 @@ function MessagesPageContent() {
     }
 
     void loadConversations(false);
+
+    return () => {
+      conversationsAbortControllerRef.current?.abort();
+    };
   }, [loading, token, primaryActorId, loadConversations]);
 
   useEffect(() => {
@@ -768,7 +856,19 @@ function MessagesPageContent() {
 
     void loadMessages(activeConversationId, 1);
     void markActiveConversationRead(activeConversationId);
+
+    return () => {
+      messagesAbortControllerRef.current?.abort();
+    };
   }, [activeConversationId, token, loadMessages, markActiveConversationRead]);
+
+  // Clean unmount of all in-flight controllers
+  useEffect(() => {
+    return () => {
+      conversationsAbortControllerRef.current?.abort();
+      messagesAbortControllerRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!token || loading) {
@@ -1277,6 +1377,11 @@ function MessagesPageContent() {
     await loadMessages(activeConversationId, page + 1, true);
   };
 
+  const handleSelectConversation = useCallback((id: string) => {
+    setActiveConversationId(id);
+    setMobilePane('chat');
+  }, []);
+
   const typingIndicator = typingByConversation[activeConversationId];
 
   return (
@@ -1364,45 +1469,13 @@ function MessagesPageContent() {
                     const online = Boolean(onlineMap[conversation.counterpartId]);
 
                     return (
-                      <button
+                      <ConversationListItem
                         key={conversation.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveConversationId(conversation.id);
-                          setMobilePane('chat');
-                        }}
-                        className={`w-full border-b border-slate-100 px-4 py-3 text-left transition ${
-                          isActive ? 'bg-amber-50' : 'bg-white hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="line-clamp-1 text-sm font-semibold text-slate-900">
-                              {buildConversationName(conversation)}
-                            </p>
-                            <p className="line-clamp-1 text-xs text-slate-500">{conversation.lastMessage || 'No messages yet'}</p>
-                            <p className="mt-1 text-[11px] text-slate-400">
-                              {online ? 'Online' : 'Offline'}
-                              {conversation.preferences?.muted ? ' • Muted' : ''}
-                              {conversation.preferences?.pinned ? ' • Pinned' : ''}
-                            </p>
-                          </div>
-
-                          <div className="flex flex-col items-end gap-1">
-                            {conversation.unreadCount > 0 ? (
-                              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                {conversation.unreadCount}
-                              </span>
-                            ) : null}
-                            <span className="text-[10px] text-slate-400">
-                              {new Date(conversation.lastMessageAt).toLocaleTimeString([], {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </span>
-                          </div>
-                        </div>
-                      </button>
+                        conversation={conversation}
+                        isActive={isActive}
+                        isOnline={online}
+                        onSelect={handleSelectConversation}
+                      />
                     );
                   })
                 )}

@@ -1,3 +1,5 @@
+import { memo, useMemo } from "react";
+
 import { FeaturedSection } from "@/components/layout/featured/FeaturedSection";
 import { getFeaturedProviders } from "@/components/layout/featured/featuredSelection";
 import { ServiceProvidersCard } from "@/features/providers/components/ServiceProvidersCard";
@@ -20,14 +22,17 @@ export interface FeaturedProvidersProps {
 
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 
-export function FeaturedProviders({
+export const FeaturedProviders = memo(function FeaturedProviders({
   providersData,
   servicesData,
   shopsData,
   productsData,
 }: FeaturedProvidersProps) {
-  const featuredProviders = getFeaturedProviders(providersData);
-  const catalogIndex = buildProviderCatalogIndex({ productsData, shopsData, servicesData });
+  const featuredProviders = useMemo(() => getFeaturedProviders(providersData), [providersData]);
+  const catalogIndex = useMemo(
+    () => buildProviderCatalogIndex({ productsData, shopsData, servicesData }),
+    [productsData, shopsData, servicesData],
+  );
 
   return (
     <FeaturedSection
@@ -106,6 +111,6 @@ export function FeaturedProviders({
       })}
     </FeaturedSection>
   );
-}
+});
 
 export default FeaturedProviders;

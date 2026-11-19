@@ -7,7 +7,7 @@
  */
 "use client";
 
-import type { HTMLAttributes } from "react";
+import { memo, type HTMLAttributes } from "react";
 
 // ─── Atomic Skeleton Block Primitive ─────────────────────────────────────────
 
@@ -28,7 +28,7 @@ const RADIUS_MAP: Record<NonNullable<SkeletonBlockProps["rounded"]>, string> = {
   full: "rounded-full",
 };
 
-export function SkeletonBlock({
+export const SkeletonBlock = memo(function SkeletonBlock({
   className = "",
   rounded = "lg",
   shimmer = true,
@@ -45,7 +45,7 @@ export function SkeletonBlock({
       {...rest}
     />
   );
-}
+});
 
 // ─── Circular Spinner (Inline Actions & Spinners) ────────────────────────────
 
@@ -56,7 +56,7 @@ export type CircularSpinnerProps = {
   label?: string;
 };
 
-export function CircularSpinner({
+export const CircularSpinner = memo(function CircularSpinner({
   sizeClass = "h-5 w-5",
   colorClass = "border-amber-500",
   className = "",
@@ -76,7 +76,7 @@ export function CircularSpinner({
       <span className="sr-only">{label}</span>
     </span>
   );
-}
+});
 
 // ─── Text Skeleton Variant ───────────────────────────────────────────────────
 
@@ -103,7 +103,7 @@ const LAST_LINE_WIDTH_MAP: Record<NonNullable<TextSkeletonProps["lastLineWidth"]
   half: "w-1/2",
 };
 
-export function TextSkeleton({
+export const TextSkeleton = memo(function TextSkeleton({
   lines = 3,
   size = "md",
   lastLineWidth = "three-quarters",
@@ -136,7 +136,7 @@ export function TextSkeleton({
       })}
     </div>
   );
-}
+});
 
 // ─── Avatar Skeleton Variant ─────────────────────────────────────────────────
 
@@ -157,7 +157,7 @@ const AVATAR_SIZE_MAP: Record<NonNullable<AvatarSkeletonProps["size"]>, { box: s
   "2xl": { box: "h-20 w-20", roundedSquircle: "rounded-3xl" },
 };
 
-export function AvatarSkeleton({
+export const AvatarSkeleton = memo(function AvatarSkeleton({
   size = "md",
   shape = "circle",
   withText = false,
@@ -188,7 +188,7 @@ export function AvatarSkeleton({
       ) : null}
     </div>
   );
-}
+});
 
 // ─── Card Skeleton Variant ───────────────────────────────────────────────────
 
@@ -198,7 +198,7 @@ export type CardSkeletonProps = {
   shimmer?: boolean;
 };
 
-export function CardSkeleton({
+export const CardSkeleton = memo(function CardSkeleton({
   variant = "product",
   className = "",
   shimmer = true,
@@ -253,17 +253,17 @@ export function CardSkeleton({
       </div>
     </div>
   );
-}
+});
 
 // ─── Specialized Card Skeleton Primitives ───────────────────────────────────
 
 /** ProductCardSkeleton — structured skeleton representing a loading product card. */
-export function ProductCardSkeleton({ className = "" }: { className?: string }) {
+export const ProductCardSkeleton = memo(function ProductCardSkeleton({ className = "" }: { className?: string }) {
   return <CardSkeleton variant="product" className={className} />;
-}
+});
 
 /** ShopCardSkeleton — structured skeleton representing a loading shop card. */
-export function ShopCardSkeleton({ className = "" }: { className?: string }) {
+export const ShopCardSkeleton = memo(function ShopCardSkeleton({ className = "" }: { className?: string }) {
   return (
     <div
       role="status"
@@ -292,10 +292,10 @@ export function ShopCardSkeleton({ className = "" }: { className?: string }) {
       <SkeletonBlock shimmer className="h-9 w-full mt-auto" rounded="xl" />
     </div>
   );
-}
+});
 
 /** ProviderCardSkeleton — structured skeleton representing a loading service provider card. */
-export function ProviderCardSkeleton({ className = "" }: { className?: string }) {
+export const ProviderCardSkeleton = memo(function ProviderCardSkeleton({ className = "" }: { className?: string }) {
   return (
     <div
       role="status"
@@ -319,12 +319,12 @@ export function ProviderCardSkeleton({ className = "" }: { className?: string })
       </div>
     </div>
   );
-}
+});
 
 /** ServiceCardSkeleton — structured skeleton representing a loading service card. */
-export function ServiceCardSkeleton({ className = "" }: { className?: string }) {
+export const ServiceCardSkeleton = memo(function ServiceCardSkeleton({ className = "" }: { className?: string }) {
   return <CardSkeleton variant="service" className={className} />;
-}
+});
 
 // ─── Card Grid Loader ────────────────────────────────────────────────────────
 
@@ -334,7 +334,7 @@ export type CardGridSkeletonProps = {
   gridClassName?: string;
 };
 
-export function CardGridSkeleton({
+export const CardGridSkeleton = memo(function CardGridSkeleton({
   count = 8,
   variant = "product",
   gridClassName = "",
@@ -355,7 +355,7 @@ export function CardGridSkeleton({
       })}
     </div>
   );
-}
+});
 
 // ─── Table Skeleton Variant ──────────────────────────────────────────────────
 
@@ -367,7 +367,7 @@ export type TableSkeletonProps = {
   shimmer?: boolean;
 };
 
-export function TableSkeleton({
+export const TableSkeleton = memo(function TableSkeleton({
   rows = 5,
   cols = 4,
   showHeader = true,
@@ -409,7 +409,7 @@ export function TableSkeleton({
       </div>
     </div>
   );
-}
+});
 
 // ─── Detail Page Skeleton Variant ────────────────────────────────────────────
 
@@ -418,7 +418,7 @@ export type DetailSkeletonProps = {
   className?: string;
 };
 
-export function DetailSkeleton({
+export const DetailSkeleton = memo(function DetailSkeleton({
   variant = "product",
   className = "",
 }: DetailSkeletonProps) {
@@ -503,12 +503,12 @@ export function DetailSkeleton({
       </div>
     </div>
   );
-}
+});
 
 // ─── Preserved & Enhanced Backwards-Compatible Aliases ───────────────────────
 
 /** SectionHeaderSkeleton — single block representing a loading section header. */
-export function SectionHeaderSkeleton() {
+export const SectionHeaderSkeleton = memo(function SectionHeaderSkeleton() {
   return (
     <div
       role="status"
@@ -519,10 +519,10 @@ export function SectionHeaderSkeleton() {
       <span className="sr-only">Loading section header...</span>
     </div>
   );
-}
+});
 
 /** SidebarSkeleton — single block representing a loading sidebar. */
-export function SidebarSkeleton() {
+export const SidebarSkeleton = memo(function SidebarSkeleton() {
   return (
     <aside
       role="status"
@@ -534,10 +534,10 @@ export function SidebarSkeleton() {
       <div className="h-[560px] w-full rounded-2xl border border-slate-200/60 bg-slate-100/80 shimmer-effect" />
     </aside>
   );
-}
+});
 
 /** HeroBannerSkeleton — loading hero banner. */
-export function HeroBannerSkeleton() {
+export const HeroBannerSkeleton = memo(function HeroBannerSkeleton() {
   return (
     <section
       role="status"
@@ -548,10 +548,10 @@ export function HeroBannerSkeleton() {
       <span className="sr-only">Loading banner promotion...</span>
     </section>
   );
-}
+});
 
 /** TrendingCarouselSkeleton — loading trending block. */
-export function TrendingCarouselSkeleton() {
+export const TrendingCarouselSkeleton = memo(function TrendingCarouselSkeleton() {
   return (
     <div
       role="status"
@@ -562,7 +562,7 @@ export function TrendingCarouselSkeleton() {
       <span className="sr-only">Loading trending collection...</span>
     </div>
   );
-}
+});
 
 /** ListingPageSkeleton — composite full listing page skeleton. */
 export type ListingPageSkeletonProps = {
@@ -572,7 +572,7 @@ export type ListingPageSkeletonProps = {
   cardCount?: number;
 };
 
-export function ListingPageSkeleton({
+export const ListingPageSkeleton = memo(function ListingPageSkeleton({
   hasSidebar = true,
   cardVariant = "product",
   showHero = true,
@@ -599,10 +599,10 @@ export function ListingPageSkeleton({
       </div>
     </div>
   );
-}
+});
 
 /** CartItemRowSkeleton — loading cart item row. */
-export function CartItemRowSkeleton() {
+export const CartItemRowSkeleton = memo(function CartItemRowSkeleton() {
   return (
     <div
       role="status"
@@ -613,10 +613,10 @@ export function CartItemRowSkeleton() {
       <span className="sr-only">Loading cart item...</span>
     </div>
   );
-}
+});
 
 /** OrderRowSkeleton — loading order row. */
-export function OrderRowSkeleton() {
+export const OrderRowSkeleton = memo(function OrderRowSkeleton() {
   return (
     <div
       role="status"
@@ -627,15 +627,15 @@ export function OrderRowSkeleton() {
       <span className="sr-only">Loading order details...</span>
     </div>
   );
-}
+});
 
 /** OrderCardSkeleton — alias for OrderRowSkeleton. */
-export function OrderCardSkeleton() {
+export const OrderCardSkeleton = memo(function OrderCardSkeleton() {
   return <OrderRowSkeleton />;
-}
+});
 
 /** AccountPageHeaderSkeleton — loading account header. */
-export function AccountPageHeaderSkeleton() {
+export const AccountPageHeaderSkeleton = memo(function AccountPageHeaderSkeleton() {
   return (
     <section
       role="status"
@@ -647,10 +647,10 @@ export function AccountPageHeaderSkeleton() {
       <div className="h-36 sm:h-44 w-full rounded-3xl border border-slate-200/60 bg-slate-100/80 shimmer-effect" />
     </section>
   );
-}
+});
 
 /** NotificationRowSkeleton — loading notification item. */
-export function NotificationRowSkeleton() {
+export const NotificationRowSkeleton = memo(function NotificationRowSkeleton() {
   return (
     <div
       role="status"
@@ -661,10 +661,10 @@ export function NotificationRowSkeleton() {
       <span className="sr-only">Loading alert...</span>
     </div>
   );
-}
+});
 
 /** ProductGallerySkeleton — loading product gallery. */
-export function ProductGallerySkeleton() {
+export const ProductGallerySkeleton = memo(function ProductGallerySkeleton() {
   return (
     <div
       role="status"
@@ -675,20 +675,20 @@ export function ProductGallerySkeleton() {
       <span className="sr-only">Loading gallery view...</span>
     </div>
   );
-}
+});
 
 /** ProductDetailsSkeleton — loading product details layout. */
-export function ProductDetailsSkeleton() {
+export const ProductDetailsSkeleton = memo(function ProductDetailsSkeleton() {
   return <DetailSkeleton variant="product" />;
-}
+});
 
 /** DetailPageSkeleton — backwards-compatible alias for ProductDetailsSkeleton. */
-export function DetailPageSkeleton() {
+export const DetailPageSkeleton = memo(function DetailPageSkeleton() {
   return <DetailSkeleton variant="product" />;
-}
+});
 
 /** ShopHeaderSkeleton — loading shop banner header. */
-export function ShopHeaderSkeleton() {
+export const ShopHeaderSkeleton = memo(function ShopHeaderSkeleton() {
   return (
     <section
       role="status"
@@ -699,10 +699,10 @@ export function ShopHeaderSkeleton() {
       <span className="sr-only">Loading shop header...</span>
     </section>
   );
-}
+});
 
 /** ShopDetailsSkeleton — layout for loading shop storefront. */
-export function ShopDetailsSkeleton() {
+export const ShopDetailsSkeleton = memo(function ShopDetailsSkeleton() {
   return (
     <div
       role="status"
@@ -715,15 +715,15 @@ export function ShopDetailsSkeleton() {
       <CardGridSkeleton count={8} variant="product" />
     </div>
   );
-}
+});
 
 /** ServiceDetailsSkeleton — layout for loading service details. */
-export function ServiceDetailsSkeleton() {
+export const ServiceDetailsSkeleton = memo(function ServiceDetailsSkeleton() {
   return <DetailSkeleton variant="service" />;
-}
+});
 
 /** ProviderDetailsSkeleton — layout for loading provider profile. */
-export function ProviderDetailsSkeleton() {
+export const ProviderDetailsSkeleton = memo(function ProviderDetailsSkeleton() {
   return (
     <div
       role="status"
@@ -736,10 +736,10 @@ export function ProviderDetailsSkeleton() {
       <CardGridSkeleton count={6} variant="service" />
     </div>
   );
-}
+});
 
 /** ReviewSkeleton — loading reviews. */
-export function ReviewSkeleton() {
+export const ReviewSkeleton = memo(function ReviewSkeleton() {
   return (
     <div
       role="status"
@@ -750,10 +750,10 @@ export function ReviewSkeleton() {
       <span className="sr-only">Loading customer feedback...</span>
     </div>
   );
-}
+});
 
 /** UserProfileSkeleton — loading user profile. */
-export function UserProfileSkeleton() {
+export const UserProfileSkeleton = memo(function UserProfileSkeleton() {
   return (
     <div
       role="status"
@@ -764,10 +764,10 @@ export function UserProfileSkeleton() {
       <span className="sr-only">Loading user account...</span>
     </div>
   );
-}
+});
 
 /** CategorySkeleton — loading category bar. */
-export function CategorySkeleton() {
+export const CategorySkeleton = memo(function CategorySkeleton() {
   return (
     <div
       role="status"
@@ -778,10 +778,10 @@ export function CategorySkeleton() {
       <span className="sr-only">Loading categories...</span>
     </div>
   );
-}
+});
 
 /** SearchResultSkeleton — search results loading. */
-export function SearchResultSkeleton({ count = 10 }: { count?: number }) {
+export const SearchResultSkeleton = memo(function SearchResultSkeleton({ count = 10 }: { count?: number }) {
   return (
     <div
       role="status"
@@ -794,10 +794,10 @@ export function SearchResultSkeleton({ count = 10 }: { count?: number }) {
       <CardGridSkeleton count={count} />
     </div>
   );
-}
+});
 
 /** NavbarSkeleton — single block for navbar placeholder. */
-export function NavbarSkeleton() {
+export const NavbarSkeleton = memo(function NavbarSkeleton() {
   return (
     <div
       role="status"
@@ -808,10 +808,10 @@ export function NavbarSkeleton() {
       <span className="sr-only">Loading navigation menu...</span>
     </div>
   );
-}
+});
 
 /** CheckoutSkeleton — loading checkout layout. */
-export function CheckoutSkeleton() {
+export const CheckoutSkeleton = memo(function CheckoutSkeleton() {
   return (
     <div
       role="status"
@@ -824,10 +824,10 @@ export function CheckoutSkeleton() {
       <div className="h-[380px] rounded-2xl border border-slate-200/60 bg-slate-100/80 shimmer-effect lg:col-span-2" />
     </div>
   );
-}
+});
 
 /** MessagesSkeleton — loading messages container. */
-export function MessagesSkeleton() {
+export const MessagesSkeleton = memo(function MessagesSkeleton() {
   return (
     <div
       role="status"
@@ -838,10 +838,10 @@ export function MessagesSkeleton() {
       <span className="sr-only">Loading conversation history...</span>
     </div>
   );
-}
+});
 
 /** SettingsSkeleton — loading settings layout. */
-export function SettingsSkeleton() {
+export const SettingsSkeleton = memo(function SettingsSkeleton() {
   return (
     <div
       role="status"
@@ -854,4 +854,4 @@ export function SettingsSkeleton() {
       <div className="h-[320px] rounded-2xl border border-slate-200/60 bg-slate-100/80 shimmer-effect" />
     </div>
   );
-}
+});

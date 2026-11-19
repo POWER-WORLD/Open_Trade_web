@@ -1,17 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ReviewCard } from "@/features/reviews/components/ReviewCard";
-import { ReviewForm } from "@/features/reviews/components/ReviewForm";
 import {
   getBuyerReviews,
   updateReview,
   deleteReview,
 } from "@/features/reviews/api/reviewApi";
 import type { EntityType, ReviewData } from "@/types/review";
+
+// Dynamically import on-demand ReviewForm to reduce initial bundle
+const ReviewForm = dynamic(
+  () => import("@/features/reviews/components/ReviewForm").then((mod) => mod.ReviewForm),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-36 w-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
 
 const ENTITY_TABS: { value: string; label: string }[] = [
   { value: "", label: "All" },
@@ -29,65 +42,106 @@ export default function MyReviewsPage() {
   const [total, setTotal] = useState(0);
   const [entityFilter, setEntityFilter] = useState("");
   const [editingReview, setEditingReview] = useState<ReviewData | null>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  const loadReviews = useCallback(
-    async (pg = 1, entityType = entityFilter) => {
-      setLoading(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Network Request Cancellation & Clean Unmount Abort
+  useEffect(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    let isMounted = true;
+    setLoading(true);
+
+    async function fetchReviews() {
       try {
         const result = await getBuyerReviews({
-          page: pg,
+          page,
           limit: 10,
-          review_entity_type: entityType as EntityType | undefined || undefined,
+          review_entity_type: (entityFilter as EntityType | undefined) || undefined,
         });
-        const data = result?.data || result;
-        setReviews(data?.reviews || []);
-        setTotalPages(data?.pagination?.totalPages || 1);
-        setTotal(data?.pagination?.total || 0);
+
+        if (!controller.signal.aborted && isMounted) {
+          const data = result?.data || result;
+          setReviews(data?.reviews || []);
+          setTotalPages(data?.pagination?.totalPages || 1);
+          setTotal(data?.pagination?.total || 0);
+        }
       } catch {
-        setReviews([]);
+        if (!controller.signal.aborted && isMounted) {
+          setReviews([]);
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted && isMounted) {
+          setLoading(false);
+        }
       }
-    },
-    [entityFilter],
-  );
+    }
 
-  useEffect(() => {
-    loadReviews(1, entityFilter);
-  }, [entityFilter, loadReviews]);
+    void fetchReviews();
 
-  const handleEdit = (review: ReviewData) => {
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [page, entityFilter, refreshTrigger]);
+
+  const handleEdit = useCallback((review: ReviewData) => {
     setEditingReview(review);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }, []);
 
-  const handleDelete = async (review_id: string) => {
-    if (!confirm("Are you sure you want to delete this review?")) return;
-    try {
-      await deleteReview(review_id);
-      loadReviews(page, entityFilter);
-    } catch {
-      // ignore
-    }
-  };
+  const handleDelete = useCallback(
+    async (review_id: string) => {
+      if (!confirm("Are you sure you want to delete this review?")) return;
+      try {
+        await deleteReview(review_id);
+        setRefreshTrigger((prev) => prev + 1);
+      } catch {
+        // ignore
+      }
+    },
+    [],
+  );
 
-  const handleUpdateReview = async (data: {
-    review_rating: number;
-    review_title: string;
-    review_description: string;
-    review_images: string[];
-  }) => {
-    if (!editingReview) return;
-    const review_id = editingReview.review_id;
-    await updateReview(review_id, {
-      review_rating: data.review_rating,
-      review_title: data.review_title,
-      review_description: data.review_description,
-      review_images: data.review_images,
-    });
+  const handleUpdateReview = useCallback(
+    async (data: {
+      review_rating: number;
+      review_title: string;
+      review_description: string;
+      review_images: string[];
+    }) => {
+      if (!editingReview) return;
+      const review_id = editingReview.review_id;
+      await updateReview(review_id, {
+        review_rating: data.review_rating,
+        review_title: data.review_title,
+        review_description: data.review_description,
+        review_images: data.review_images,
+      });
+      setEditingReview(null);
+      setRefreshTrigger((prev) => prev + 1);
+    },
+    [editingReview],
+  );
+
+  const handleCloseEdit = useCallback(() => {
     setEditingReview(null);
-    loadReviews(page, entityFilter);
-  };
+  }, []);
+
+  const editInitialData = useMemo(() => {
+    if (!editingReview) return undefined;
+    return {
+      review_rating: editingReview.review_rating,
+      review_title: editingReview.review_title,
+      review_description: editingReview.review_description,
+      review_images: editingReview.review_images,
+    };
+  }, [editingReview]);
 
   return (
     <RequireAuth>
@@ -100,14 +154,9 @@ export default function MyReviewsPage() {
             <h3 className="text-lg font-semibold text-slate-900 mb-4">Edit Review</h3>
             <ReviewForm
               onSubmit={handleUpdateReview}
-              initialData={{
-                review_rating: editingReview.review_rating,
-                review_title: editingReview.review_title,
-                review_description: editingReview.review_description,
-                review_images: editingReview.review_images,
-              }}
+              initialData={editInitialData}
               submitLabel="Update Review"
-              onCancel={() => setEditingReview(null)}
+              onCancel={handleCloseEdit}
             />
           </article>
         )}
@@ -141,18 +190,15 @@ export default function MyReviewsPage() {
             <>
               <p className="text-xs text-slate-500 mb-4">{total} review{total !== 1 ? "s" : ""}</p>
               <div className="rv-list-items">
-                {reviews.map((review) => {
-                  const review_id = review.review_id;
-                  return (
-                    <ReviewCard
-                      key={review_id}
-                      review={review}
-                      isOwn
-                      onEdit={handleEdit}
-                      onDelete={handleDelete}
-                    />
-                  );
-                })}
+                {reviews.map((review) => (
+                  <ReviewCard
+                    key={review.review_id}
+                    review={review}
+                    isOwn
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                ))}
               </div>
 
               {totalPages > 1 && (
@@ -161,10 +207,7 @@ export default function MyReviewsPage() {
                     type="button"
                     className="rv-pagination-btn"
                     disabled={page <= 1}
-                    onClick={() => {
-                      setPage(page - 1);
-                      loadReviews(page - 1, entityFilter);
-                    }}
+                    onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                   >
                     ← Previous
                   </button>
@@ -175,10 +218,7 @@ export default function MyReviewsPage() {
                     type="button"
                     className="rv-pagination-btn"
                     disabled={page >= totalPages}
-                    onClick={() => {
-                      setPage(page + 1);
-                      loadReviews(page + 1, entityFilter);
-                    }}
+                    onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
                   >
                     Next →
                   </button>

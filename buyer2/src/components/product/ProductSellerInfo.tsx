@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { memo } from "react";
 import type { ShopData } from "@/types/shop";
 
 type ProductSellerInfoProps = {
@@ -9,7 +10,7 @@ type ProductSellerInfoProps = {
   brand?: string;
 };
 
-export function ProductSellerInfo({ shop, brand = "Authorized Merchant" }: ProductSellerInfoProps) {
+export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand = "Authorized Merchant" }: ProductSellerInfoProps) {
   if (!shop) {
     return (
       <section
@@ -112,4 +113,6 @@ export function ProductSellerInfo({ shop, brand = "Authorized Merchant" }: Produ
       </div>
     </section>
   );
-}
+});
+
+ProductSellerInfo.displayName = "ProductSellerInfo";

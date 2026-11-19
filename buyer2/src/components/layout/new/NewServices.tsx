@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 
 import type { NewFilterState } from "@/components/layout/new/newFilterTypes";
 import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
@@ -32,7 +32,7 @@ const isRecentlyAdded = (createdAt: string | undefined, isNew?: boolean) => {
   return delta <= NEW_ITEMS_WINDOW_MS;
 };
 
-export function NewServices({ servicesData, filters, onResetFilters }: NewServicesProps) {
+export const NewServices = memo(function NewServices({ servicesData, filters, onResetFilters }: NewServicesProps) {
   const newServices = useMemo(() => {
     const searchQuery = filters.searchQuery.trim().toLowerCase();
 
@@ -180,6 +180,6 @@ export function NewServices({ servicesData, filters, onResetFilters }: NewServic
       )}
     </section>
   );
-}
+});
 
 export default NewServices;

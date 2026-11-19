@@ -3,7 +3,7 @@
  */
 "use client";
 
-import { useId } from "react";
+import { memo, useId } from "react";
 
 export type StarRatingDisplayProps = {
   rating: number;
@@ -19,7 +19,7 @@ const SIZE_MAP = {
   md: "rv-stars-display--md",
 };
 
-export function StarRatingDisplay({
+export const StarRatingDisplay = memo(function StarRatingDisplay({
   rating,
   count,
   size = "sm",
@@ -68,4 +68,6 @@ export function StarRatingDisplay({
       {count !== undefined && <span className="rv-stars-count">({count})</span>}
     </div>
   );
-}
+});
+
+StarRatingDisplay.displayName = "StarRatingDisplay";

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
 
@@ -8,10 +8,10 @@ type DashboardLayoutProps = {
   trending?: ReactNode;
 };
 
-export function DashboardLayout({ children, sidebar, trending }: DashboardLayoutProps) {
+export const DashboardLayout = memo(function DashboardLayout({ children, sidebar, trending }: DashboardLayoutProps) {
   return (
     <MainSiteShell sidebar={sidebar} trending={trending}>
       {children}
     </MainSiteShell>
   );
-}
+});

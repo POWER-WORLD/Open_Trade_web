@@ -21,11 +21,9 @@ export type MarketplaceSelectedEntity =
   | { type: "service"; data: ServiceData }
   | null;
 
-type MarketplaceCategoryContextValue = {
+export type MarketplaceCategoryState = {
   selectedCategory: MarketplaceCategory;
-  setSelectedCategory: (category: MarketplaceCategory) => void;
   selectedNavbarCategories: MarketplaceNavbarCategorySelection;
-  setSelectedNavbarCategory: (view: MarketplaceNavbarView, category: string) => void;
   viewMode: MarketplaceViewMode;
   activeView: MarketplaceActiveView;
   selectedEntity: MarketplaceSelectedEntity;
@@ -35,6 +33,11 @@ type MarketplaceCategoryContextValue = {
   selected_service_id: string | null;
   selectedProductData: ProductData | null;
   selectedServiceData: ServiceData | null;
+};
+
+export type MarketplaceCategoryDispatch = {
+  setSelectedCategory: (category: MarketplaceCategory) => void;
+  setSelectedNavbarCategory: (view: MarketplaceNavbarView, category: string) => void;
   setShopDetailView: (shop: ShopData) => void;
   setProviderDetailView: (provider: ServiceProviderData) => void;
   setProductDetailView: (product: ProductData) => void;
@@ -42,10 +45,14 @@ type MarketplaceCategoryContextValue = {
   resetViewMode: () => void;
 };
 
+export type MarketplaceCategoryContextValue = MarketplaceCategoryState & MarketplaceCategoryDispatch;
+
+const MarketplaceStateContext = createContext<MarketplaceCategoryState | undefined>(undefined);
+const MarketplaceDispatchContext = createContext<MarketplaceCategoryDispatch | undefined>(undefined);
 const MarketplaceCategoryContext = createContext<MarketplaceCategoryContextValue | undefined>(undefined);
 
 export function MarketplaceCategoryProvider({ children }: { children: ReactNode }) {
-  const [selectedCategory, setSelectedCategory] = useState<MarketplaceCategory>("shops");
+  const [selectedCategory, setSelectedCategoryState] = useState<MarketplaceCategory>("shops");
   const [selectedNavbarCategories, setSelectedNavbarCategories] = useState<MarketplaceNavbarCategorySelection>({
     shops: "All",
     products: "All",
@@ -55,11 +62,20 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
   const [viewMode, setViewMode] = useState<MarketplaceViewMode>("default");
   const [selectedEntity, setSelectedEntity] = useState<MarketplaceSelectedEntity>(null);
 
+  const setSelectedCategory = useCallback((category: MarketplaceCategory) => {
+    setSelectedCategoryState((previous) => (previous === category ? previous : category));
+  }, []);
+
   const setSelectedNavbarCategory = useCallback((view: MarketplaceNavbarView, category: string) => {
-    setSelectedNavbarCategories((previous) => ({
-      ...previous,
-      [view]: category,
-    }));
+    setSelectedNavbarCategories((previous) => {
+      if (previous[view] === category) {
+        return previous;
+      }
+      return {
+        ...previous,
+        [view]: category,
+      };
+    });
   }, []);
 
   const setShopDetailView = useCallback((shop: ShopData) => {
@@ -83,42 +99,82 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
   }, []);
 
   const resetViewMode = useCallback(() => {
-    setViewMode("default");
-    setSelectedEntity(null);
+    setViewMode((previous) => (previous === "default" ? previous : "default"));
+    setSelectedEntity((previous) => (previous === null ? previous : null));
   }, []);
 
-  const activeView: MarketplaceActiveView =
-    viewMode === "shopDetail"
-      ? "shop_detail"
-      : viewMode === "providerDetail"
-        ? "provider_detail"
-        : viewMode === "productDetail"
-          ? "product_detail"
-          : viewMode === "serviceDetail"
-            ? "service_detail"
-            : "default";
-  const selected_shop_id = selectedEntity?.type === "shop" ? (selectedEntity.data.shop_id || selectedEntity.data.id || null) : selectedEntity?.type === "product" ? (selectedEntity.data.shop_id || null) : null;
-  const selected_provider_id = selectedEntity?.type === "provider" ? (selectedEntity.data.provider_id || selectedEntity.data.id || null) : selectedEntity?.type === "service" ? (selectedEntity.data.provider_id || null) : null;
-  const selected_product_id = selectedEntity?.type === "product" ? (selectedEntity.data.id || selectedEntity.data.product_id || null) : null;
-  const selected_service_id = selectedEntity?.type === "service" ? (selectedEntity.data.id || selectedEntity.data.service_id || null) : null;
-  const selectedProductData = selectedEntity?.type === "product" ? selectedEntity.data : null;
-  const selectedServiceData = selectedEntity?.type === "service" ? selectedEntity.data : null;
+  const activeView: MarketplaceActiveView = useMemo(() => {
+    switch (viewMode) {
+      case "shopDetail":
+        return "shop_detail";
+      case "providerDetail":
+        return "provider_detail";
+      case "productDetail":
+        return "product_detail";
+      case "serviceDetail":
+        return "service_detail";
+      default:
+        return "default";
+    }
+  }, [viewMode]);
 
-  const value = useMemo(
+  const {
+    selected_shop_id,
+    selected_provider_id,
+    selected_product_id,
+    selected_service_id,
+    selectedProductData,
+    selectedServiceData,
+  } = useMemo(() => {
+    if (!selectedEntity) {
+      return {
+        selected_shop_id: null,
+        selected_provider_id: null,
+        selected_product_id: null,
+        selected_service_id: null,
+        selectedProductData: null,
+        selectedServiceData: null,
+      };
+    }
+
+    const shopId =
+      selectedEntity.type === "shop"
+        ? (selectedEntity.data.shop_id || selectedEntity.data.id || null)
+        : selectedEntity.type === "product"
+          ? (selectedEntity.data.shop_id || null)
+          : null;
+
+    const providerId =
+      selectedEntity.type === "provider"
+        ? (selectedEntity.data.provider_id || selectedEntity.data.id || null)
+        : selectedEntity.type === "service"
+          ? (selectedEntity.data.provider_id || null)
+          : null;
+
+    const productId =
+      selectedEntity.type === "product"
+        ? (selectedEntity.data.id || selectedEntity.data.product_id || null)
+        : null;
+
+    const serviceId =
+      selectedEntity.type === "service"
+        ? (selectedEntity.data.id || selectedEntity.data.service_id || null)
+        : null;
+
+    return {
+      selected_shop_id: shopId,
+      selected_provider_id: providerId,
+      selected_product_id: productId,
+      selected_service_id: serviceId,
+      selectedProductData: selectedEntity.type === "product" ? selectedEntity.data : null,
+      selectedServiceData: selectedEntity.type === "service" ? selectedEntity.data : null,
+    };
+  }, [selectedEntity]);
+
+  const dispatchValue: MarketplaceCategoryDispatch = useMemo(
     () => ({
-      selectedCategory,
       setSelectedCategory,
-      selectedNavbarCategories,
       setSelectedNavbarCategory,
-      viewMode,
-      activeView,
-      selectedEntity,
-      selected_shop_id,
-      selected_provider_id,
-      selected_product_id,
-      selected_service_id,
-      selectedProductData,
-      selectedServiceData,
       setShopDetailView,
       setProviderDetailView,
       setProductDetailView,
@@ -126,18 +182,8 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
       resetViewMode,
     }),
     [
-      selectedCategory,
-      selectedNavbarCategories,
+      setSelectedCategory,
       setSelectedNavbarCategory,
-      viewMode,
-      activeView,
-      selectedEntity,
-      selected_shop_id,
-      selected_provider_id,
-      selected_product_id,
-      selected_service_id,
-      selectedProductData,
-      selectedServiceData,
       setShopDetailView,
       setProviderDetailView,
       setProductDetailView,
@@ -146,10 +192,75 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
     ],
   );
 
-  return <MarketplaceCategoryContext.Provider value={value}>{children}</MarketplaceCategoryContext.Provider>;
+  const stateValue: MarketplaceCategoryState = useMemo(
+    () => ({
+      selectedCategory,
+      selectedNavbarCategories,
+      viewMode,
+      activeView,
+      selectedEntity,
+      selected_shop_id,
+      selected_provider_id,
+      selected_product_id,
+      selected_service_id,
+      selectedProductData,
+      selectedServiceData,
+    }),
+    [
+      selectedCategory,
+      selectedNavbarCategories,
+      viewMode,
+      activeView,
+      selectedEntity,
+      selected_shop_id,
+      selected_provider_id,
+      selected_product_id,
+      selected_service_id,
+      selectedProductData,
+      selectedServiceData,
+    ],
+  );
+
+  const combinedValue: MarketplaceCategoryContextValue = useMemo(
+    () => ({
+      ...stateValue,
+      ...dispatchValue,
+    }),
+    [stateValue, dispatchValue],
+  );
+
+  return (
+    <MarketplaceDispatchContext.Provider value={dispatchValue}>
+      <MarketplaceStateContext.Provider value={stateValue}>
+        <MarketplaceCategoryContext.Provider value={combinedValue}>
+          {children}
+        </MarketplaceCategoryContext.Provider>
+      </MarketplaceStateContext.Provider>
+    </MarketplaceDispatchContext.Provider>
+  );
 }
 
-export function useMarketplaceCategory() {
+export function useMarketplaceState(): MarketplaceCategoryState {
+  const context = useContext(MarketplaceStateContext);
+
+  if (!context) {
+    throw new Error("useMarketplaceState must be used within MarketplaceCategoryProvider");
+  }
+
+  return context;
+}
+
+export function useMarketplaceDispatch(): MarketplaceCategoryDispatch {
+  const context = useContext(MarketplaceDispatchContext);
+
+  if (!context) {
+    throw new Error("useMarketplaceDispatch must be used within MarketplaceCategoryProvider");
+  }
+
+  return context;
+}
+
+export function useMarketplaceCategory(): MarketplaceCategoryContextValue {
   const context = useContext(MarketplaceCategoryContext);
 
   if (!context) {

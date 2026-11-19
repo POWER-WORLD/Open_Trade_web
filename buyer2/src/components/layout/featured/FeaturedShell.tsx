@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 import { FeaturedProducts } from "@/components/layout/featured/FeaturedProducts";
 import { FeaturedProviders } from "@/components/layout/featured/FeaturedProviders";
 import { FeaturedServices } from "@/components/layout/featured/FeaturedServices";
@@ -17,7 +19,7 @@ export interface FeaturedShellProps {
   className?: string;
 }
 
-export function FeaturedShell({
+export const FeaturedShell = memo(function FeaturedShell({
   shopsData,
   productsData,
   providersData,
@@ -60,6 +62,6 @@ export function FeaturedShell({
       </div>
     </section>
   );
-}
+});
 
 export default FeaturedShell;

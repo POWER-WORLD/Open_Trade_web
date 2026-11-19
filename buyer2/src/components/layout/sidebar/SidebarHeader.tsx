@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 export interface SidebarHeaderProps {
   title: string;
@@ -11,7 +11,7 @@ export interface SidebarHeaderProps {
   mobile?: boolean;
 }
 
-export function SidebarHeader({
+export const SidebarHeader = memo(function SidebarHeader({
   title,
   icon = "fa-solid fa-sliders",
   rightSlot,
@@ -41,4 +41,4 @@ export function SidebarHeader({
       </div>
     </div>
   );
-}
+});

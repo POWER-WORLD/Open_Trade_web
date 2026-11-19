@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 export interface MainAreaShellProps {
   children: ReactNode;
@@ -6,7 +6,7 @@ export interface MainAreaShellProps {
   ariaLabel?: string;
 }
 
-export function MainAreaShell({
+export const MainAreaShell = memo(function MainAreaShell({
   children,
   className = "",
   ariaLabel = "Marketplace Main Content",
@@ -18,6 +18,8 @@ export function MainAreaShell({
       </div>
     </section>
   );
-}
+});
+
+MainAreaShell.displayName = "MainAreaShell";
 
 export default MainAreaShell;

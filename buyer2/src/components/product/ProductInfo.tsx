@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 type ProductInfoProps = {
   productName: string;
@@ -20,7 +20,7 @@ type ProductInfoProps = {
   children?: ReactNode;
 };
 
-export function ProductInfo({
+export const ProductInfo = memo(function ProductInfo({
   productName,
   shortDescription,
   rating,
@@ -177,4 +177,6 @@ export function ProductInfo({
       </div>
     </section>
   );
-}
+});
+
+ProductInfo.displayName = "ProductInfo";

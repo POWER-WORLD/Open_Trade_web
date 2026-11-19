@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   type NavbarCategory,
   seller_space_categories,
@@ -17,7 +17,7 @@ export interface NavbarRowFourProps {
   onCategoryChange: (category: string) => void;
 }
 
-export function NavbarRowFour({ viewType, activeCategory, onCategoryChange }: NavbarRowFourProps) {
+export const NavbarRowFour = memo(function NavbarRowFour({ viewType, activeCategory, onCategoryChange }: NavbarRowFourProps) {
   return (
     <>
       {viewType === "shops" && (
@@ -54,7 +54,7 @@ export function NavbarRowFour({ viewType, activeCategory, onCategoryChange }: Na
       )}
     </>
   );
-}
+});
 
 interface NavbarCategoryNavProps {
   categories: NavbarCategory[];
@@ -63,7 +63,7 @@ interface NavbarCategoryNavProps {
   onCategoryChange: (category: string) => void;
 }
 
-function NavbarCategoryNav({
+const NavbarCategoryNav = memo(function NavbarCategoryNav({
   categories,
   labelSuffix,
   activeCategory,
@@ -73,12 +73,12 @@ function NavbarCategoryNav({
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
-  const checkScrollability = () => {
+  const checkScrollability = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
     setCanScrollLeft(el.scrollLeft > 10);
     setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 10);
-  };
+  }, []);
 
   useEffect(() => {
     checkScrollability();
@@ -92,15 +92,15 @@ function NavbarCategoryNav({
       el.removeEventListener("scroll", checkScrollability);
       window.removeEventListener("resize", checkScrollability);
     };
-  }, [categories]);
+  }, [categories, checkScrollability]);
 
-  const scroll = (direction: "left" | "right") => {
+  const scroll = useCallback((direction: "left" | "right") => {
     if (!scrollRef.current) return;
     scrollRef.current.scrollBy({
       left: direction === "left" ? -300 : 300,
       behavior: "smooth",
     });
-  };
+  }, []);
 
   return (
     <nav
@@ -183,4 +183,4 @@ function NavbarCategoryNav({
       </div>
     </nav>
   );
-}
+});

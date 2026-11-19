@@ -2,24 +2,48 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useCallback, useRef, Suspense } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { OrderRowSkeleton } from "@/components/ui/SkeletonLoader";
-import { ReviewForm } from "@/features/reviews/components/ReviewForm";
 import { checkReviewEligibility, createReview, type EntityType } from "@/features/reviews/api/reviewApi";
 import { getAllShops } from "@/lib/shopData";
 import { getProductById } from "@/lib/productData";
 import { buyerApi } from "@/services/api";
 import { getToken } from "@/services/auth";
 import { connectSocket, onSocketEvent } from "@/services/socketClient";
-import { OrderInvoiceModal } from "@/components/orders/OrderInvoiceModal";
 import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
 import type { BuyerOrder, BuyerOrderItem, BuyerBooking, BuyerOrderEvent, BuyerOrderTracking } from "@/types/account";
+
+// Dynamically import heavy on-demand modals to minimize initial bundle size
+const OrderInvoiceModal = dynamic(
+  () => import("@/components/orders/OrderInvoiceModal").then((mod) => mod.OrderInvoiceModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
+
+const ReviewForm = dynamic(
+  () => import("@/features/reviews/components/ReviewForm").then((mod) => mod.ReviewForm),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-36 w-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type ReviewTarget = {
@@ -497,17 +521,7 @@ function TrackOrderModal({
 }
 
 // ─── Order Card ───────────────────────────────────────────────────────────────
-function OrderCard({
-  order,
-  onCancel,
-  onTrackOrder,
-  onOpenInvoice,
-  onReviewShop,
-  onReviewProduct,
-  resolveShopMeta,
-  reviewedTargets,
-  reviewBusyKey,
-}: {
+interface OrderCardProps {
   order: BuyerOrder;
   onCancel: (id: string) => void;
   onTrackOrder: (order: BuyerOrder) => void;
@@ -517,7 +531,19 @@ function OrderCard({
   resolveShopMeta: (order: BuyerOrder) => { shop_id: string; name: string; logo?: string; seller_id?: string } | null;
   reviewedTargets: Record<string, boolean>;
   reviewBusyKey: string | null;
-}) {
+}
+
+const OrderCard = React.memo(function OrderCard({
+  order,
+  onCancel,
+  onTrackOrder,
+  onOpenInvoice,
+  onReviewShop,
+  onReviewProduct,
+  resolveShopMeta,
+  reviewedTargets,
+  reviewBusyKey,
+}: OrderCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const statusCfg = STATUS_CONFIG[order.order_status] ?? STATUS_CONFIG.pending;
@@ -834,7 +860,7 @@ function OrderCard({
       </div>
     </article>
   );
-}
+});
 
 // ─── Booking Status Config ────────────────────────────────────────────────────
 const BOOKING_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: string; step: number }> = {
@@ -863,7 +889,11 @@ function parseBookingNotes(notes?: string | null): Record<string, string> {
 }
 
 // ─── Booking Card ─────────────────────────────────────────────────────────────
-function BookingCard({ booking }: { booking: BuyerBooking }) {
+interface BookingCardProps {
+  booking: BuyerBooking;
+}
+
+const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProps) {
   const [expanded, setExpanded] = useState(false);
   const cfg = BOOKING_STATUS_CONFIG[booking.status] ?? BOOKING_STATUS_CONFIG.pending;
   const parsedNotes = parseBookingNotes(booking.notes);
@@ -1021,7 +1051,7 @@ function BookingCard({ booking }: { booking: BuyerBooking }) {
       </div>
     </article>
   );
-}
+});
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 function OrdersPageContent() {
@@ -1065,34 +1095,66 @@ function OrdersPageContent() {
   });
   const [reviewedTargets, setReviewedTargets] = useState<Record<string, boolean>>({});
   const productCacheRef = useRef<Record<string, ProductData>>({});
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const loadData = useCallback(async (showSpinner = true) => {
-    if (showSpinner) {
-      setIsLoading(true);
-    } else {
-      setIsRefreshing(true);
+  // Network Request Cancellation & Clean Unmount Abort
+  useEffect(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
-    setError("");
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    let isMounted = true;
+
+    async function fetchData() {
+      setIsLoading(true);
+      setError("");
+      try {
+        const [ordersRes, bookingsRes] = await Promise.all([buyerApi.getOrders(), buyerApi.getBookings()]);
+        if (!controller.signal.aborted && isMounted) {
+          setOrders(ordersRes?.data?.items ?? []);
+          setBookings(bookingsRes?.data?.items ?? []);
+        }
+      } catch (err: unknown) {
+        if (!controller.signal.aborted && isMounted) {
+          const message = err instanceof Error ? err.message : "Failed to load your orders.";
+          setError(message);
+        }
+      } finally {
+        if (!controller.signal.aborted && isMounted) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
+      }
+    }
+
+    void fetchData();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [refreshTrigger]);
+
+  const loadDataSilent = useCallback(async () => {
     try {
       const [ordersRes, bookingsRes] = await Promise.all([buyerApi.getOrders(), buyerApi.getBookings()]);
       setOrders(ordersRes?.data?.items ?? []);
       setBookings(bookingsRes?.data?.items ?? []);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to load your orders.";
-      setError(message);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+    } catch {
+      // Ignore background errors
     }
   }, []);
 
   const handleRefresh = useCallback(() => {
-    void loadData(false);
-  }, [loadData]);
+    setIsRefreshing(true);
+    setRefreshTrigger((prev) => prev + 1);
+  }, []);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const handleOpenInvoice = useCallback((order: BuyerOrder) => {
+    setInvoiceOrder(order);
+  }, []);
 
   // Real-time order status updates via WebSocket
   useEffect(() => {
@@ -1106,7 +1168,7 @@ function OrdersPageContent() {
       "order:status_updated",
       (data) => {
         // Refresh orders list silently in background
-        void loadData(false);
+        void loadDataSilent();
 
         // Update tracking modal immediately if currently opened for this order
         setTrackingOrder((current) => {
@@ -1128,7 +1190,7 @@ function OrdersPageContent() {
     return () => {
       unsubscribe();
     };
-  }, [loadData]);
+  }, [loadDataSilent]);
 
   // Synchronize trackingOrder with URL query parameter so refreshing keeps track modal open
   const handleTrackOrder = useCallback((order: BuyerOrder) => {
@@ -1383,35 +1445,52 @@ function OrdersPageContent() {
 
   const reviewBusyKey = reviewState.loading ? reviewState.target?.key ?? null : null;
 
-  const filteredOrders = orders.filter((o) => {
-    const s = String(o.order_status || "").toLowerCase();
-    const matchesStatus =
-      statusFilter === "all" ||
-      (statusFilter === "active" && ["pending", "confirmed", "processing", "packed"].includes(s)) ||
-      (statusFilter === "in_transit" && ["pickup_requested", "shipped", "out_for_delivery"].includes(s)) ||
-      (statusFilter === "delivered" && s === "delivered") ||
-      (statusFilter === "cancelled" && ["cancelled", "returned", "refunded"].includes(s));
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const s = String(o.order_status || "").toLowerCase();
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "active" && ["pending", "confirmed", "processing", "packed"].includes(s)) ||
+        (statusFilter === "in_transit" && ["pickup_requested", "shipped", "out_for_delivery"].includes(s)) ||
+        (statusFilter === "delivered" && s === "delivered") ||
+        (statusFilter === "cancelled" && ["cancelled", "returned", "refunded"].includes(s));
 
-    const matchesSearch =
-      !searchQuery ||
-      o.order_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.order_items.some((i) => (i.order_item_name ?? i.product_id).toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesSearch =
+        !searchQuery ||
+        o.order_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        o.order_items.some((i) => (i.order_item_name ?? i.product_id).toLowerCase().includes(searchQuery.toLowerCase()));
 
-    return matchesStatus && matchesSearch;
-  });
+      return matchesStatus && matchesSearch;
+    });
+  }, [orders, statusFilter, searchQuery]);
 
-  const activeCount = orders.filter((o) => ["pending", "confirmed", "processing", "packed"].includes(String(o.order_status || "").toLowerCase())).length;
-  const inTransitCount = orders.filter((o) => ["pickup_requested", "shipped", "out_for_delivery"].includes(String(o.order_status || "").toLowerCase())).length;
-  const deliveredCount = orders.filter((o) => String(o.order_status || "").toLowerCase() === "delivered").length;
-  const cancelledCount = orders.filter((o) => ["cancelled", "returned", "refunded"].includes(String(o.order_status || "").toLowerCase())).length;
+  const activeCount = useMemo(
+    () => orders.filter((o) => ["pending", "confirmed", "processing", "packed"].includes(String(o.order_status || "").toLowerCase())).length,
+    [orders],
+  );
+  const inTransitCount = useMemo(
+    () => orders.filter((o) => ["pickup_requested", "shipped", "out_for_delivery"].includes(String(o.order_status || "").toLowerCase())).length,
+    [orders],
+  );
+  const deliveredCount = useMemo(
+    () => orders.filter((o) => String(o.order_status || "").toLowerCase() === "delivered").length,
+    [orders],
+  );
+  const cancelledCount = useMemo(
+    () => orders.filter((o) => ["cancelled", "returned", "refunded"].includes(String(o.order_status || "").toLowerCase())).length,
+    [orders],
+  );
 
-  const STATUS_FILTER_OPTS: { value: StatusFilter; label: string; count: number }[] = [
-    { value: "all", label: "All Orders", count: orders.length },
-    { value: "active", label: "In Progress", count: activeCount },
-    { value: "in_transit", label: "In Transit", count: inTransitCount },
-    { value: "delivered", label: "Delivered", count: deliveredCount },
-    { value: "cancelled", label: "Cancelled / Returns", count: cancelledCount },
-  ];
+  const STATUS_FILTER_OPTS: { value: StatusFilter; label: string; count: number }[] = useMemo(
+    () => [
+      { value: "all", label: "All Orders", count: orders.length },
+      { value: "active", label: "In Progress", count: activeCount },
+      { value: "in_transit", label: "In Transit", count: inTransitCount },
+      { value: "delivered", label: "Delivered", count: deliveredCount },
+      { value: "cancelled", label: "Cancelled / Returns", count: cancelledCount },
+    ],
+    [orders.length, activeCount, inTransitCount, deliveredCount, cancelledCount],
+  );
 
   return (
     <RequireAuth>
@@ -1529,7 +1608,7 @@ function OrdersPageContent() {
                     order={order}
                     onCancel={handleCancelled}
                     onTrackOrder={handleTrackOrder}
-                    onOpenInvoice={(o) => setInvoiceOrder(o)}
+                    onOpenInvoice={handleOpenInvoice}
                     onReviewShop={handleReviewShop}
                     onReviewProduct={handleReviewProduct}
                     resolveShopMeta={resolveShopMeta}

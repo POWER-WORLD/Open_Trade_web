@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
 
 type ProductTabsProps = {
   description: string;
@@ -17,66 +17,76 @@ interface TabDefinition {
   badge?: number;
 }
 
-export function ProductTabs({ description, specifications, features }: ProductTabsProps) {
+export const ProductTabs = memo(function ProductTabs({ description, specifications, features }: ProductTabsProps) {
   const [activeTab, setActiveTab] = useState<ProductTabKey>("description");
   const [specQuery, setSpecQuery] = useState("");
   const tabListRef = useRef<HTMLDivElement | null>(null);
   const uniqueId = useId();
 
-  const tabs: TabDefinition[] = [
-    {
-      key: "description",
-      label: "Description",
-      icon: "fa-solid fa-align-left",
-    },
-    {
-      key: "specifications",
-      label: "Specifications",
-      icon: "fa-solid fa-list-check",
-      badge: specifications.length > 0 ? specifications.length : undefined,
-    },
-    {
-      key: "features",
-      label: "Key Features",
-      icon: "fa-solid fa-star",
-      badge: features.length > 0 ? features.length : undefined,
-    },
-  ];
+  const tabs: TabDefinition[] = useMemo(
+    () => [
+      {
+        key: "description",
+        label: "Description",
+        icon: "fa-solid fa-align-left",
+      },
+      {
+        key: "specifications",
+        label: "Specifications",
+        icon: "fa-solid fa-list-check",
+        badge: specifications.length > 0 ? specifications.length : undefined,
+      },
+      {
+        key: "features",
+        label: "Key Features",
+        icon: "fa-solid fa-star",
+        badge: features.length > 0 ? features.length : undefined,
+      },
+    ],
+    [features.length, specifications.length],
+  );
 
   // Filtered specifications for quick in-tab search
-  const filteredSpecs = specifications.filter(
-    (spec) =>
-      spec.label.toLowerCase().includes(specQuery.toLowerCase()) ||
-      spec.value.toLowerCase().includes(specQuery.toLowerCase())
+  const filteredSpecs = useMemo(
+    () =>
+      specifications.filter(
+        (spec) =>
+          spec.label.toLowerCase().includes(specQuery.toLowerCase()) ||
+          spec.value.toLowerCase().includes(specQuery.toLowerCase()),
+      ),
+    [specQuery, specifications],
   );
 
   // WAI-ARIA Keyboard Navigation across tabs
-  const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
-    let targetIndex: number | null = null;
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent, index: number) => {
+      let targetIndex: number | null = null;
 
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      targetIndex = (index + 1) % tabs.length;
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      targetIndex = (index - 1 + tabs.length) % tabs.length;
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      targetIndex = 0;
-    } else if (event.key === "End") {
-      event.preventDefault();
-      targetIndex = tabs.length - 1;
-    }
-
-    if (targetIndex !== null) {
-      const targetTab = tabs[targetIndex];
-      if (targetTab) {
-        setActiveTab(targetTab.key);
-        const button = tabListRef.current?.querySelector<HTMLButtonElement>(`#tab-${uniqueId}-${targetTab.key}`);
-        button?.focus();
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        targetIndex = (index + 1) % tabs.length;
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        targetIndex = (index - 1 + tabs.length) % tabs.length;
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        targetIndex = 0;
+      } else if (event.key === "End") {
+        event.preventDefault();
+        targetIndex = tabs.length - 1;
       }
-    }
-  };
+
+      if (targetIndex !== null) {
+        const targetTab = tabs[targetIndex];
+        if (targetTab) {
+          setActiveTab(targetTab.key);
+          const button = tabListRef.current?.querySelector<HTMLButtonElement>(`#tab-${uniqueId}-${targetTab.key}`);
+          button?.focus();
+        }
+      }
+    },
+    [tabs, uniqueId],
+  );
 
   return (
     <section
@@ -249,4 +259,6 @@ export function ProductTabs({ description, specifications, features }: ProductTa
       </div>
     </section>
   );
-}
+});
+
+ProductTabs.displayName = "ProductTabs";

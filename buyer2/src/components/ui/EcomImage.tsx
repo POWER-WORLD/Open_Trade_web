@@ -9,7 +9,7 @@
 
 import Image from "next/image";
 import type { ImageProps } from "next/image";
-import { useState } from "react";
+import { memo, useState } from "react";
 
 export type EcomImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
   fallbackSrc?: string;
@@ -19,7 +19,7 @@ export type EcomImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
 
 const DEFAULT_FALLBACK = "/images/placeholder-product.svg";
 
-export function EcomImage({
+export const EcomImage = memo(function EcomImage({
   src,
   alt,
   className = "",
@@ -97,4 +97,6 @@ export function EcomImage({
       )}
     </div>
   );
-}
+});
+
+EcomImage.displayName = "EcomImage";

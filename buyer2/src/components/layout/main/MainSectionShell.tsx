@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+   import { memo, useCallback, useMemo, type ReactNode } from "react";
 
 import { MainSectionCards } from "@/components/layout/main/MainSectionCards";
 import { MainSectionFooter } from "@/components/layout/main/MainSectionFooter";
@@ -47,7 +47,7 @@ interface DefaultEmptyStateProps {
   message?: string;
 }
 
-function DefaultEmptyState({
+const DefaultEmptyState = memo(function DefaultEmptyState({
   onReset,
   message = "No matching items found for your selected filters or search terms.",
 }: DefaultEmptyStateProps) {
@@ -76,9 +76,11 @@ function DefaultEmptyState({
       )}
     </div>
   );
-}
+});
 
-export function MainSectionShell<T = unknown>({
+DefaultEmptyState.displayName = "DefaultEmptyState";
+
+function MainSectionShellBase<T = unknown>({
   header,
   children,
   footer,
@@ -112,9 +114,11 @@ export function MainSectionShell<T = unknown>({
   headerContext,
   showFilterBar = false,
 }: MainSectionShellProps<T>) {
-  const resolvedCardsClassName = cardsClassName
-    ? `${MAIN_SECTION_SHELL_MAX_WIDTH_CLASS} ${cardsClassName}`
-    : MAIN_SECTION_SHELL_MAX_WIDTH_CLASS;
+  const resolvedCardsClassName = useMemo(() => {
+    return cardsClassName
+      ? `${MAIN_SECTION_SHELL_MAX_WIDTH_CLASS} ${cardsClassName}`
+      : MAIN_SECTION_SHELL_MAX_WIDTH_CLASS;
+  }, [cardsClassName]);
 
   const universalSection = useMainSection({
     activeType: activeType ?? "shops",
@@ -132,25 +136,94 @@ export function MainSectionShell<T = unknown>({
     getAvailability,
   });
 
-  if (enableUniversal && activeType && dataList && renderCard) {
-    const renderedCards = universalSection.pageItems.map((item, index) => renderCard(item, index));
+  const {
+    setSearchQuery,
+    setCurrentPage,
+    setSortBy,
+    setActiveCategory,
+    setMinRating,
+    setAvailableOnly,
+    setPriceMin,
+    setPriceMax,
+    setItemsPerPage,
+    sortOptions: currentSortOptions,
+  } = universalSection;
+
+  const handleSearchQueryChange = useCallback((value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
+  }, [setSearchQuery, setCurrentPage]);
+
+  const handleSortByChange = useCallback((value: string) => {
+    setSortBy(value);
+    setCurrentPage(1);
+  }, [setSortBy, setCurrentPage]);
+
+  const handleActiveCategoryChange = useCallback((value: string) => {
+    setActiveCategory(value);
+    setCurrentPage(1);
+  }, [setActiveCategory, setCurrentPage]);
+
+  const handleMinRatingChange = useCallback((value: number) => {
+    setMinRating(value);
+    setCurrentPage(1);
+  }, [setMinRating, setCurrentPage]);
+
+  const handleAvailableOnlyChange = useCallback((value: boolean) => {
+    setAvailableOnly(value);
+    setCurrentPage(1);
+  }, [setAvailableOnly, setCurrentPage]);
+
+  const handlePriceMinChange = useCallback((value: number) => {
+    setPriceMin(value);
+    setCurrentPage(1);
+  }, [setPriceMin, setCurrentPage]);
+
+  const handlePriceMaxChange = useCallback((value: number) => {
+    setPriceMax(value);
+    setCurrentPage(1);
+  }, [setPriceMax, setCurrentPage]);
+
+  const handleItemsPerPageChange = useCallback((value: number) => {
+    setItemsPerPage(value);
+    setCurrentPage(1);
+  }, [setItemsPerPage, setCurrentPage]);
+
+  const handleResetFilters = useCallback(() => {
+    setSearchQuery("");
+    setSortBy(currentSortOptions[0]?.value ?? "relevance");
+    setActiveCategory("all");
+    setMinRating(0);
+    setPriceMin(0);
+    setPriceMax(0);
+    setAvailableOnly(false);
+    setCurrentPage(1);
+  }, [
+    setSearchQuery,
+    setSortBy,
+    currentSortOptions,
+    setActiveCategory,
+    setMinRating,
+    setPriceMin,
+    setPriceMax,
+    setAvailableOnly,
+    setCurrentPage,
+  ]);
+
+  const resolvedBreadcrumbs = useMemo(() => {
     const baseBreadcrumbs = breadcrumbsOverride ?? universalSection.breadcrumbs;
     const hasPageBreadcrumb = baseBreadcrumbs.some((item) => /^Page\s+\d+$/i.test(item));
-    const resolvedBreadcrumbs = hasPageBreadcrumb
+    return hasPageBreadcrumb
       ? baseBreadcrumbs
       : [...baseBreadcrumbs, `Page ${universalSection.currentPage}`];
+  }, [breadcrumbsOverride, universalSection.breadcrumbs, universalSection.currentPage]);
 
-    const handleResetFilters = () => {
-      universalSection.setSearchQuery("");
-      universalSection.setSortBy(universalSection.sortOptions[0]?.value ?? "relevance");
-      universalSection.setActiveCategory("all");
-      universalSection.setMinRating(0);
-      universalSection.setPriceMin(0);
-      universalSection.setPriceMax(0);
-      universalSection.setAvailableOnly(false);
-      universalSection.setCurrentPage(1);
-    };
+  const renderedCards = useMemo(() => {
+    if (!enableUniversal || !activeType || !dataList || !renderCard) return [];
+    return universalSection.pageItems.map((item, index) => renderCard(item, index));
+  }, [enableUniversal, activeType, dataList, renderCard, universalSection.pageItems]);
 
+  if (enableUniversal && activeType && dataList && renderCard) {
     const resolvedEmptyState =
       emptyState ?? (
         <DefaultEmptyState
@@ -173,46 +246,25 @@ export function MainSectionShell<T = unknown>({
             visibleCount={universalSection.showingEnd}
             nounLabel={nounLabelOverride ?? universalSection.noun}
             searchQuery={universalSection.searchQuery}
-            onSearchQueryChange={(value) => {
-              universalSection.setSearchQuery(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onSearchQueryChange={handleSearchQueryChange}
             sortBy={universalSection.sortBy}
-            onSortByChange={(value) => {
-              universalSection.setSortBy(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onSortByChange={handleSortByChange}
             sortOptions={universalSection.sortOptions}
             showCategoryFilter={showCategoryFilter}
             activeCategory={universalSection.activeCategory}
             categoryOptions={universalSection.categoryOptions}
-            onActiveCategoryChange={(value) => {
-              universalSection.setActiveCategory(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onActiveCategoryChange={handleActiveCategoryChange}
             minRating={universalSection.minRating}
-            onMinRatingChange={(value) => {
-              universalSection.setMinRating(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onMinRatingChange={handleMinRatingChange}
             showRatingFilter={showRatingFilter}
             showAvailabilityFilter={showAvailabilityFilter}
             availableOnly={universalSection.availableOnly}
-            onAvailableOnlyChange={(value) => {
-              universalSection.setAvailableOnly(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onAvailableOnlyChange={handleAvailableOnlyChange}
             showPriceFilter={supportsPriceFilter}
             priceMin={universalSection.priceMin}
-            onPriceMinChange={(value) => {
-              universalSection.setPriceMin(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onPriceMinChange={handlePriceMinChange}
             priceMax={universalSection.priceMax}
-            onPriceMaxChange={(value) => {
-              universalSection.setPriceMax(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onPriceMaxChange={handlePriceMaxChange}
             onToggleSidebar={onToggleSidebar}
             sidebarToggleLabel={sidebarToggleLabel}
             contextSlot={headerContext}
@@ -244,10 +296,7 @@ export function MainSectionShell<T = unknown>({
             totalPages={universalSection.totalPages}
             onPageChange={universalSection.setCurrentPage}
             itemsPerPage={universalSection.maxItemsPerPage}
-            onItemsPerPageChange={(value) => {
-              universalSection.setItemsPerPage(value);
-              universalSection.setCurrentPage(1);
-            }}
+            onItemsPerPageChange={handleItemsPerPageChange}
             showItemsPerPageSelector
             itemsPerPageOptions={itemsPerPageOptions}
           />
@@ -269,5 +318,9 @@ export function MainSectionShell<T = unknown>({
     </main>
   );
 }
+
+export const MainSectionShell = memo(MainSectionShellBase) as <T = unknown>(
+  props: MainSectionShellProps<T>,
+) => ReactNode;
 
 export default MainSectionShell;

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 
 // ─── Exported Types ───────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ const STEPS_CONFIG = [
 ];
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export function ServiceBookingModal({
+export const ServiceBookingModal = memo(function ServiceBookingModal({
   serviceName,
   servicePrice,
   serviceCurrency,
@@ -141,12 +141,15 @@ export function ServiceBookingModal({
   const modalContainerRef = useRef<HTMLDivElement | null>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
 
-  const timeOptions =
-    availableTimeSlots && availableTimeSlots.length > 0
-      ? availableTimeSlots
-      : DEFAULT_TIME_SLOTS;
+  const timeOptions = useMemo(
+    () =>
+      availableTimeSlots && availableTimeSlots.length > 0
+        ? availableTimeSlots
+        : DEFAULT_TIME_SLOTS,
+    [availableTimeSlots],
+  );
 
-  const dateOptions = getNextDates();
+  const dateOptions = useMemo(() => getNextDates(), []);
 
   // Wizard State
   const [currentStep, setCurrentStep] = useState<BookingStep>(1);
@@ -162,7 +165,10 @@ export function ServiceBookingModal({
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const activePlan = plans.find((p) => p.id === planId) ?? plans[0] ?? null;
+  const activePlan = useMemo(
+    () => plans.find((p) => p.id === planId) ?? plans[0] ?? null,
+    [planId, plans],
+  );
   const effectivePrice = activePlan?.price ?? servicePrice;
   const displayPriceLabel = activePlan?.priceLabel ?? `${serviceCurrency} ${effectivePrice.toLocaleString()}`;
 
@@ -258,24 +264,24 @@ export function ServiceBookingModal({
     [bookingDate, contactPhone, planId, plans.length, serviceLocation, serviceType, timeSlot]
   );
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     if (validateStep(currentStep)) {
       if (currentStep < 4) {
         setCurrentStep((prev) => (prev + 1) as BookingStep);
       }
     }
-  };
+  }, [currentStep, validateStep]);
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     setErrors({});
     if (currentStep > 1) {
       setCurrentStep((prev) => (prev - 1) as BookingStep);
     } else {
       onClose();
     }
-  };
+  }, [currentStep, onClose]);
 
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = useCallback(() => {
     if (!validateStep(1) || !validateStep(2) || !validateStep(3)) {
       return;
     }
@@ -296,7 +302,19 @@ export function ServiceBookingModal({
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [
+    activePlan?.id,
+    activePlan?.name,
+    bookingDate,
+    contactPhone,
+    effectivePrice,
+    onConfirm,
+    serviceLocation,
+    serviceType,
+    specialInstructions,
+    timeSlot,
+    validateStep,
+  ]);
 
   return (
     <div
@@ -747,4 +765,6 @@ export function ServiceBookingModal({
       </div>
     </div>
   );
-}
+});
+
+ServiceBookingModal.displayName = "ServiceBookingModal";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, memo, FormEvent } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 
 interface FeatureDetail {
@@ -125,11 +125,20 @@ interface FeaturePreviewModalProps {
   onClose: () => void;
 }
 
-export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModalProps) {
+export const FeaturePreviewModal = memo(function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModalProps) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [toast, setToast] = useState<{ message: string; variant: "success" | "error" | "info" } | null>(null);
   const [prevFeatureKey, setPrevFeatureKey] = useState(featureKey);
+  const subscribeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (subscribeTimeoutRef.current) {
+        clearTimeout(subscribeTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Reset states when modal is opened for a new feature
   if (featureKey !== prevFeatureKey) {
@@ -149,59 +158,72 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [featureKey, onClose]);
 
-  if (!featureKey) return null;
-
-  const feature = FEATURE_DETAILS[featureKey] || {
-    title: "Coming Soon",
-    description: "This page or service is currently under active development. Stay tuned for updates!",
-    icon: "fa-solid fa-rocket"
-  };
-
-  const handleSubscribe = (e: FormEvent) => {
-    e.preventDefault();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setToast({
-        message: "Please enter a valid email address.",
-        variant: "error"
-      });
-      return;
-    }
-
-    setStatus("loading");
-    setToast(null);
-
-    // Simulate network request
-    setTimeout(() => {
-      // Load existing notifications
-      const storageKey = "shophub_feature_notifications";
-      let existingSubs: Record<string, string[]> = {};
-      try {
-        existingSubs = JSON.parse(localStorage.getItem(storageKey) || "{}");
-      } catch {
-        existingSubs = {};
+  const feature = useMemo(() => {
+    if (!featureKey) return null;
+    return (
+      FEATURE_DETAILS[featureKey] || {
+        title: "Coming Soon",
+        description: "This page or service is currently under active development. Stay tuned for updates!",
+        icon: "fa-solid fa-rocket",
       }
+    );
+  }, [featureKey]);
 
-      if (!existingSubs[featureKey]) {
-        existingSubs[featureKey] = [];
-      }
-
-      if (existingSubs[featureKey].includes(email)) {
-        setStatus("idle");
+  const handleSubscribe = useCallback(
+    (e: FormEvent) => {
+      e.preventDefault();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         setToast({
-          message: `This email is already registered to receive updates for ${feature.title}.`,
-          variant: "info"
+          message: "Please enter a valid email address.",
+          variant: "error",
         });
-      } else {
-        existingSubs[featureKey].push(email);
-        localStorage.setItem(storageKey, JSON.stringify(existingSubs));
-        setStatus("success");
-        setToast({
-          message: `Awesome! You will be notified when ${feature.title} is released.`,
-          variant: "success"
-        });
+        return;
       }
-    }, 1000);
-  };
+
+      if (!featureKey || !feature) return;
+
+      setStatus("loading");
+      setToast(null);
+
+      // Simulate network request
+      if (subscribeTimeoutRef.current) {
+        clearTimeout(subscribeTimeoutRef.current);
+      }
+      subscribeTimeoutRef.current = setTimeout(() => {
+        // Load existing notifications
+        const storageKey = "shophub_feature_notifications";
+        let existingSubs: Record<string, string[]> = {};
+        try {
+          existingSubs = JSON.parse(localStorage.getItem(storageKey) || "{}");
+        } catch {
+          existingSubs = {};
+        }
+
+        if (!existingSubs[featureKey]) {
+          existingSubs[featureKey] = [];
+        }
+
+        if (existingSubs[featureKey].includes(email)) {
+          setStatus("idle");
+          setToast({
+            message: `This email is already registered to receive updates for ${feature.title}.`,
+            variant: "info",
+          });
+        } else {
+          existingSubs[featureKey].push(email);
+          localStorage.setItem(storageKey, JSON.stringify(existingSubs));
+          setStatus("success");
+          setToast({
+            message: `Awesome! You will be notified when ${feature.title} is released.`,
+            variant: "success",
+          });
+        }
+      }, 1000);
+    },
+    [email, feature, featureKey],
+  );
+
+  if (!featureKey || !feature) return null;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -301,4 +323,4 @@ export function FeaturePreviewModal({ featureKey, onClose }: FeaturePreviewModal
       )}
     </div>
   );
-}
+});

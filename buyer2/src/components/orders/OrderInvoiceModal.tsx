@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useRef } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import type { BuyerOrder } from "@/types/account";
 import type { ShopData } from "@/types/shop";
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
@@ -11,8 +11,26 @@ interface OrderInvoiceModalProps {
   onClose: () => void;
 }
 
-export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalProps) {
+export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalProps) {
   const invoiceRef = useRef<HTMLDivElement>(null);
+
+  // Keyboard navigation & body scroll lock
+  useEffect(() => {
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
 
   const rawId = String(order.order_id || "");
   const currency = order.order_items[0]?.order_item_currency || "INR";
@@ -70,12 +88,16 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
   };
 
   // Accurate Financial Calculations from Real Order Data
-  const subtotal = order.order_items.reduce(
-    (sum, item) =>
-      sum +
-      (Number(item.order_item_total_amount) ||
-        Number(item.order_item_price) * Number(item.order_item_quantity)),
-    0
+  const subtotal = useMemo(
+    () =>
+      order.order_items.reduce(
+        (sum, item) =>
+          sum +
+          (Number(item.order_item_total_amount) ||
+            Number(item.order_item_price) * Number(item.order_item_quantity)),
+        0,
+      ),
+    [order.order_items],
   );
   const totalAmount = Number(order.order_total_amount) || subtotal;
 
@@ -98,14 +120,18 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
     order.sellerName ||
     (order.seller_id ? `Merchant #${order.seller_id.slice(0, 8).toUpperCase()}` : "Marketplace Merchant");
 
-  const merchantAddressLines = [
-    shop?.shop_address || shop?.contact?.address,
-    [shop?.shop_city || shop?.contact?.city, shop?.shop_state || shop?.contact?.state]
-      .filter(Boolean)
-      .join(", "),
-    shop?.shop_pin_code ? `PIN: ${shop.shop_pin_code}` : null,
-    shop?.shop_country || shop?.contact?.country,
-  ].filter(Boolean);
+  const merchantAddressLines = useMemo(
+    () =>
+      [
+        shop?.shop_address || shop?.contact?.address,
+        [shop?.shop_city || shop?.contact?.city, shop?.shop_state || shop?.contact?.state]
+          .filter(Boolean)
+          .join(", "),
+        shop?.shop_pin_code ? `PIN: ${shop.shop_pin_code}` : null,
+        shop?.shop_country || shop?.contact?.country,
+      ].filter(Boolean),
+    [shop?.contact, shop?.shop_address, shop?.shop_city, shop?.shop_country, shop?.shop_pin_code, shop?.shop_state],
+  );
 
   const merchantContact =
     shop?.contact?.email ||
@@ -155,11 +181,14 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
     window.print();
   }, []);
 
-  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
-      onClose();
-    }
-  };
+  const handleBackdropClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.target === e.currentTarget) {
+        onClose();
+      }
+    },
+    [onClose],
+  );
 
   return (
     <>
@@ -491,6 +520,8 @@ export function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalPro
       </div>
     </>
   );
-}
+});
+
+OrderInvoiceModal.displayName = "OrderInvoiceModal";
 
 export default OrderInvoiceModal;

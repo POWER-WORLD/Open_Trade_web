@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 type ServiceInfoProps = {
   serviceName: string;
@@ -21,7 +21,7 @@ type ServiceInfoProps = {
   children?: ReactNode;
 };
 
-export function ServiceInfo({
+export const ServiceInfo = memo(function ServiceInfo({
   serviceName,
   shortDescription,
   rating,
@@ -164,4 +164,6 @@ export function ServiceInfo({
       </div>
     </section>
   );
-}
+});
+
+ServiceInfo.displayName = "ServiceInfo";

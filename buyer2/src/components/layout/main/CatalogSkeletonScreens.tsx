@@ -1,9 +1,11 @@
+import { memo } from "react";
+
 import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
 
 /**
  * Realistic single Deal Card Skeleton with badge, pricing, and button placeholders.
  */
-export function DealCardSkeleton() {
+export const DealCardSkeleton = memo(function DealCardSkeleton() {
   return (
     <div
       aria-hidden="true"
@@ -39,12 +41,14 @@ export function DealCardSkeleton() {
       </div>
     </div>
   );
-}
+});
+
+DealCardSkeleton.displayName = "DealCardSkeleton";
 
 /**
  * Realistic single New Item Card Skeleton with "NEW" badge.
  */
-export function NewItemCardSkeleton() {
+export const NewItemCardSkeleton = memo(function NewItemCardSkeleton() {
   return (
     <div
       aria-hidden="true"
@@ -77,12 +81,14 @@ export function NewItemCardSkeleton() {
       </div>
     </div>
   );
-}
+});
+
+NewItemCardSkeleton.displayName = "NewItemCardSkeleton";
 
 /**
  * Realistic Shop Card Skeleton for Featured Sections.
  */
-export function FeaturedShopCardSkeleton() {
+export const FeaturedShopCardSkeleton = memo(function FeaturedShopCardSkeleton() {
   return (
     <div
       aria-hidden="true"
@@ -117,12 +123,14 @@ export function FeaturedShopCardSkeleton() {
       </div>
     </div>
   );
-}
+});
+
+FeaturedShopCardSkeleton.displayName = "FeaturedShopCardSkeleton";
 
 /**
  * Full page skeleton for /deals route.
  */
-export function DealsRouteSkeleton() {
+export const DealsRouteSkeleton = memo(function DealsRouteSkeleton() {
   return (
     <div role="status" aria-label="Loading hot deals..." className="space-y-4 py-5 sm:py-6 lg:py-8 bg-slate-50/60">
       <div className="mx-auto w-full max-w-[1920px] space-y-4 px-3 sm:space-y-5 sm:px-4 lg:px-5 xl:px-6">
@@ -166,12 +174,14 @@ export function DealsRouteSkeleton() {
       </div>
     </div>
   );
-}
+});
+
+DealsRouteSkeleton.displayName = "DealsRouteSkeleton";
 
 /**
  * Full page skeleton for /featured route.
  */
-export function FeaturedRouteSkeleton() {
+export const FeaturedRouteSkeleton = memo(function FeaturedRouteSkeleton() {
   return (
     <div
       role="status"
@@ -230,12 +240,14 @@ export function FeaturedRouteSkeleton() {
       </div>
     </div>
   );
-}
+});
+
+FeaturedRouteSkeleton.displayName = "FeaturedRouteSkeleton";
 
 /**
  * Full page skeleton for /new route.
  */
-export function NewArrivalsRouteSkeleton() {
+export const NewArrivalsRouteSkeleton = memo(function NewArrivalsRouteSkeleton() {
   return (
     <div
       role="status"
@@ -282,12 +294,14 @@ export function NewArrivalsRouteSkeleton() {
       </div>
     </div>
   );
-}
+});
+
+NewArrivalsRouteSkeleton.displayName = "NewArrivalsRouteSkeleton";
 
 /**
  * Full page skeleton for main marketplace / route segment.
  */
-export function MainMarketplaceRouteSkeleton() {
+export const MainMarketplaceRouteSkeleton = memo(function MainMarketplaceRouteSkeleton() {
   return (
     <div
       role="status"
@@ -337,4 +351,6 @@ export function MainMarketplaceRouteSkeleton() {
       </div>
     </div>
   );
-}
+});
+
+MainMarketplaceRouteSkeleton.displayName = "MainMarketplaceRouteSkeleton";

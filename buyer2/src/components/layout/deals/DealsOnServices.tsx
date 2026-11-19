@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 
 import type { DealsFilterState } from "@/components/layout/deals/dealsFilterTypes";
 import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
@@ -32,7 +32,7 @@ const getServiceDiscountPercent = (service: ServiceData) => {
   return 0;
 };
 
-export function DealsOnServices({ servicesData, filters, onResetFilters }: DealsOnServicesProps) {
+export const DealsOnServices = memo(function DealsOnServices({ servicesData, filters, onResetFilters }: DealsOnServicesProps) {
   const dealServices = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
     const searchQuery = filters.searchQuery.trim().toLowerCase();
@@ -180,6 +180,6 @@ export function DealsOnServices({ servicesData, filters, onResetFilters }: Deals
       )}
     </section>
   );
-}
+});
 
 export default DealsOnServices;

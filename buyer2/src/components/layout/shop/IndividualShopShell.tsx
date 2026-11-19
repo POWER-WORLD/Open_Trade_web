@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 
 import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
@@ -23,8 +23,34 @@ type IndividualShopShellProps = {
   onBackToBrowse: () => void;
 };
 
-export function IndividualShopShell({ shop, productsData, onBackToBrowse }: IndividualShopShellProps) {
+const getSearchText = (product: ProductData) =>
+  `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`;
+
+const getCategory = (product: ProductData) =>
+  (product.category || product.product_category_id || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+const getRating = (product: ProductData) => product.rating ?? 0;
+
+const getPrice = (product: ProductData) =>
+  ((product.product_discount_price ?? 0) > 0 ? (product.product_discount_price ?? 0) : (product.product_price ?? product.pricing?.price ?? 0));
+
+const getAvailability = (product: ProductData) =>
+  product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0);
+
+export const IndividualShopShell = memo(function IndividualShopShell({
+  shop,
+  productsData,
+  onBackToBrowse,
+}: IndividualShopShellProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const handleOpenMobileSidebar = useCallback(() => {
+    setMobileSidebarOpen(true);
+  }, []);
+
+  const handleCloseMobileSidebar = useCallback(() => {
+    setMobileSidebarOpen(false);
+  }, []);
 
   const shopScopedProducts = useMemo(() => {
     if (!productsData?.length) {
@@ -48,6 +74,51 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
     }));
   }, [shopScopedProducts]);
 
+  const renderCard = useCallback(
+    (product: ProductData, idx: number) => {
+      const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
+      const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
+      const shippingDays = product.shipping?.estimatedDays || "3-5";
+      const shippingText = product.shipping?.freeShipping
+        ? `Free shipping · ${shippingDays} days`
+        : `$4.99 shipping · ${shippingDays} days`;
+      const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
+      const stockText = (product.stock?.inStock ?? (stockQuantity > 0)) ? `${stockQuantity} left` : "Out of stock";
+      const currency = product.pricing?.currency || "INR";
+
+      return (
+        <ProductCard
+          key={`${product.product_id}-${idx}`}
+          product_id={product.product_id}
+          product_name={product.product_name}
+          product_price={product.product_price}
+          product_discount_price={product.product_discount_price}
+          product_images={product.product_images}
+          shop_name={shop.shop_name}
+          shop_id={shop.shop_id}
+          seller_id={shop.seller_id}
+          href={getShopProductDetailHref(shop.shop_slug || shop.shop_id, product.product_id)}
+          image={product.product_images?.[0] || product.media?.thumbnail}
+          logoImage={shop.shop_logo_url || shop.media?.logoImage}
+          discountBadge={hasDiscount && discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
+          storeName={shop.shop_name}
+          title={product.product_name}
+          rating={product.rating}
+          reviewsCount={product.reviewsCount}
+          soldCount={product.soldCount}
+          price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, currency)}
+          oldPrice={hasDiscount ? formatMoney(product.product_price, currency) : undefined}
+          shippingText={shippingText}
+          stockText={stockText}
+          isVerified={shop.isVerified}
+          verificationLevel={shop.verificationLevel}
+          actionLabel="View Product"
+        />
+      );
+    },
+    [shop],
+  );
+
   return (
     <>
       <HeroBannerShell>
@@ -55,7 +126,7 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
       </HeroBannerShell>
 
       <MainAreaShell>
-        <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Shop Overview" icon="fa-solid fa-store">
+        <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={handleCloseMobileSidebar} title="Shop Overview" icon="fa-solid fa-store">
           <IndividualShopSidebar shop={shop} />
         </SidebarShell>
 
@@ -77,12 +148,12 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
           nounLabelOverride="products"
           defaultItemsPerPage={20}
           sidebarToggleLabel="Shop Overview"
-          onToggleSidebar={() => setMobileSidebarOpen(true)}
-          getSearchText={(product) => `${product.product_name || product.name || ""} ${product.brand || ""} ${product.category || ""} ${product.subCategory || ""} ${product.product_description || product.description || ""} ${(product.tags || []).join(" ")}`}
-          getCategory={(product) => (product.category || product.product_category_id || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")}
-          getRating={(product) => product.rating ?? 0}
-          getPrice={(product) => ((product.product_discount_price ?? 0) > 0 ? (product.product_discount_price ?? 0) : (product.product_price ?? product.pricing?.price ?? 0))}
-          getAvailability={(product) => product.stock?.inStock ?? ((product.product_stock_quantity ?? 0) > 0)}
+          onToggleSidebar={handleOpenMobileSidebar}
+          getSearchText={getSearchText}
+          getCategory={getCategory}
+          getRating={getRating}
+          getPrice={getPrice}
+          getAvailability={getAvailability}
           emptyState={<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 lg:p-7">No products available for this shop.</div>}
           headerContext={
             <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
@@ -94,47 +165,7 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
               </p>
             </div>
           }
-          renderCard={(product, idx) => {
-            const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
-            const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
-            const shippingDays = product.shipping?.estimatedDays || "3-5";
-            const shippingText = product.shipping?.freeShipping
-              ? `Free shipping · ${shippingDays} days`
-              : `$4.99 shipping · ${shippingDays} days`;
-            const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
-            const stockText = (product.stock?.inStock ?? (stockQuantity > 0)) ? `${stockQuantity} left` : "Out of stock";
-            const currency = product.pricing?.currency || "INR";
-
-            return (
-              <ProductCard
-                key={`${product.product_id}-${idx}`}
-                product_id={product.product_id}
-                product_name={product.product_name}
-                product_price={product.product_price}
-                product_discount_price={product.product_discount_price}
-                product_images={product.product_images}
-                shop_name={shop.shop_name}
-                shop_id={shop.shop_id}
-                seller_id={shop.seller_id}
-                href={getShopProductDetailHref(shop.shop_slug || shop.shop_id, product.product_id)}
-                image={product.product_images?.[0] || product.media?.thumbnail}
-                logoImage={shop.shop_logo_url || shop.media?.logoImage}
-                discountBadge={hasDiscount && discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
-                storeName={shop.shop_name}
-                title={product.product_name}
-                rating={product.rating}
-                reviewsCount={product.reviewsCount}
-                soldCount={product.soldCount}
-                price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, currency)}
-                oldPrice={hasDiscount ? formatMoney(product.product_price, currency) : undefined}
-                shippingText={shippingText}
-                stockText={stockText}
-                isVerified={shop.isVerified}
-                verificationLevel={shop.verificationLevel}
-                actionLabel="View Product"
-              />
-            );
-          }}
+          renderCard={renderCard}
         />
       </MainAreaShell>
       {/* shop reviews */}
@@ -148,4 +179,4 @@ export function IndividualShopShell({ shop, productsData, onBackToBrowse }: Indi
       </div>
     </>
   );
-}
+});

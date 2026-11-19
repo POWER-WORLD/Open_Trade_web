@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { DENSE_CARD_CONTAINER_CLASS, DENSE_CARD_LIST_CLASS } from "@/constants/cardLayout";
 
@@ -8,7 +8,7 @@ export interface MainSectionCardsProps {
   ariaLabel?: string;
 }
 
-export function MainSectionCards({
+export const MainSectionCards = memo(function MainSectionCards({
   children,
   className = "",
   ariaLabel = "Marketplace Catalog Grid",
@@ -24,6 +24,8 @@ export function MainSectionCards({
       {children}
     </section>
   );
-}
+});
+
+MainSectionCards.displayName = "MainSectionCards";
 
 export default MainSectionCards;

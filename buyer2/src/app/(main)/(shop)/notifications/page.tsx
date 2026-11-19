@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AccountPageShell } from '@/components/account/AccountPageShell';
 import { RequireAuth } from '@/components/auth/RequireAuth';
@@ -12,7 +12,7 @@ import { communicationService } from '@/services/communicationService';
 
 type NotificationCategory = 'all' | 'order' | 'message' | 'inquiry' | 'system';
 
-type NotificationItem = {
+interface NotificationItem {
   id: string;
   type: string;
   title: string;
@@ -23,7 +23,16 @@ type NotificationItem = {
   entityType?: string;
   entityId?: string;
   metadata?: Record<string, unknown>;
-};
+}
+
+interface CategoryTheme {
+  badge: string;
+  badgeClass: string;
+  icon: string;
+  iconBg: string;
+  actionLabel: string;
+  actionIcon: string;
+}
 
 const CATEGORIES: Array<{ id: NotificationCategory; label: string; icon: string }> = [
   { id: 'all', label: 'All Alerts', icon: 'fa-solid fa-list-ul' },
@@ -32,6 +41,153 @@ const CATEGORIES: Array<{ id: NotificationCategory; label: string; icon: string 
   { id: 'inquiry', label: 'Queries', icon: 'fa-solid fa-circle-question' },
   { id: 'system', label: 'System', icon: 'fa-solid fa-bell' },
 ];
+
+function getCategoryTheme(type: string, entityType = ''): CategoryTheme {
+  const normalizedType = type.toLowerCase();
+  const normalizedEntity = entityType.toLowerCase();
+
+  if (normalizedType.includes('order') || normalizedEntity === 'order') {
+    return {
+      badge: 'Order Update',
+      badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      icon: 'fa-solid fa-box-open',
+      iconBg: 'bg-emerald-500 text-white',
+      actionLabel: 'View Order',
+      actionIcon: 'fa-solid fa-arrow-right',
+    };
+  }
+  if (normalizedType.includes('message') || normalizedEntity === 'conversation') {
+    return {
+      badge: 'New Message',
+      badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
+      icon: 'fa-solid fa-comment-dots',
+      iconBg: 'bg-blue-600 text-white',
+      actionLabel: 'Open Chat',
+      actionIcon: 'fa-solid fa-comments',
+    };
+  }
+  if (normalizedType.includes('inquiry') || normalizedEntity === 'inquiry') {
+    return {
+      badge: 'Query Update',
+      badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+      icon: 'fa-solid fa-circle-question',
+      iconBg: 'bg-amber-500 text-slate-950',
+      actionLabel: 'View Query',
+      actionIcon: 'fa-solid fa-circle-info',
+    };
+  }
+  return {
+    badge: 'System Alert',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    icon: 'fa-solid fa-bell',
+    iconBg: 'bg-slate-700 text-white',
+    actionLabel: 'Details',
+    actionIcon: 'fa-solid fa-eye',
+  };
+}
+
+interface NotificationItemRowProps {
+  item: NotificationItem;
+  onActionClick: (item: NotificationItem) => void;
+  onMarkRead: (id: string) => void;
+}
+
+const NotificationItemRow = React.memo(function NotificationItemRow({
+  item,
+  onActionClick,
+  onMarkRead,
+}: NotificationItemRowProps) {
+  const theme = useMemo(() => getCategoryTheme(item.type, item.entityType), [item.type, item.entityType]);
+
+  const formattedDate = useMemo(() => {
+    return new Date(item.createdAt).toLocaleString([], {
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }, [item.createdAt]);
+
+  const handleAction = useCallback(() => {
+    onActionClick(item);
+  }, [item, onActionClick]);
+
+  const handleMarkOne = useCallback(() => {
+    onMarkRead(item.id);
+  }, [item.id, onMarkRead]);
+
+  return (
+    <article
+      className={`group relative overflow-hidden rounded-2xl border p-4 transition-all duration-200 ${
+        item.isRead
+          ? 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
+          : 'border-blue-200 bg-gradient-to-r from-blue-50/50 via-white to-amber-50/30 shadow-xs'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0 flex-1">
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-xs ${theme.iconBg}`}
+          >
+            <i className={`${theme.icon} text-sm`} />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${theme.badgeClass}`}
+              >
+                {theme.badge}
+              </span>
+              {!item.isRead ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                  Unread
+                </span>
+              ) : null}
+            </div>
+
+            <h3 className="mt-1.5 text-sm font-bold text-slate-900 leading-snug">
+              {item.title}
+            </h3>
+
+            {item.body ? (
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed break-words">
+                {item.body}
+              </p>
+            ) : null}
+
+            <p className="mt-2 text-[11px] font-medium text-slate-400">
+              {formattedDate}
+            </p>
+          </div>
+        </div>
+
+        {/* Smart Action Button & Mark Read */}
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={handleAction}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-primary transition"
+          >
+            <span>{theme.actionLabel}</span>
+            <i className={`${theme.actionIcon} text-[10px]`} />
+          </button>
+
+          {!item.isRead ? (
+            <button
+              type="button"
+              onClick={handleMarkOne}
+              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition"
+            >
+              Mark as read
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  );
+});
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -44,6 +200,9 @@ export default function NotificationsPage() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -52,53 +211,76 @@ export default function NotificationsPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const loadNotifications = useCallback(async () => {
+  // Network Request Cancellation & Race Condition Prevention
+  useEffect(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    let isMounted = true;
     setIsLoading(true);
     setError('');
 
-    try {
-      const response = await communicationService.getNotifications({
-        page: 1,
-        limit: 100,
-        isRead: readFilter === 'all' ? undefined : readFilter === 'read',
-        search: debouncedSearch || undefined,
-        type: category === 'all' ? undefined : category,
-      });
+    async function fetchNotifications() {
+      try {
+        const response = await communicationService.getNotifications({
+          page: 1,
+          limit: 100,
+          isRead: readFilter === 'all' ? undefined : readFilter === 'read',
+          search: debouncedSearch || undefined,
+          type: category === 'all' ? undefined : category,
+        });
 
-      const payload = response?.data;
-      const rows = Array.isArray(payload?.items) ? payload.items : [];
+        if (!controller.signal.aborted && isMounted) {
+          const payload = response?.data;
+          const rows = Array.isArray(payload?.items) ? payload.items : [];
 
-      setItems(
-        rows.map((row: unknown) => {
-          const item = row as Record<string, unknown>;
+          setItems(
+            rows.map((row: unknown) => {
+              const item = row as Record<string, unknown>;
 
-          return {
-            id: String(item.id || ''),
-            type: String(item.type || 'system').toLowerCase(),
-            title: String(item.title || ''),
-            body: String(item.body || ''),
-            isRead: Boolean(item.isRead),
-            createdAt: String(item.createdAt || new Date().toISOString()),
-            actorId: String(item.actorId || ''),
-            entityType: item.entityType ? String(item.entityType) : undefined,
-            entityId: item.entityId ? String(item.entityId) : undefined,
-            metadata: (item.metadata as Record<string, unknown>) || {},
-          };
-        }),
-      );
-      setUnreadCount(Number(payload?.unreadCount || 0));
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to load notifications.');
-    } finally {
-      setIsLoading(false);
+              return {
+                id: String(item.id || ''),
+                type: String(item.type || 'system').toLowerCase(),
+                title: String(item.title || ''),
+                body: String(item.body || ''),
+                isRead: Boolean(item.isRead),
+                createdAt: String(item.createdAt || new Date().toISOString()),
+                actorId: String(item.actorId || ''),
+                entityType: item.entityType ? String(item.entityType) : undefined,
+                entityId: item.entityId ? String(item.entityId) : undefined,
+                metadata: (item.metadata as Record<string, unknown>) || {},
+              };
+            }),
+          );
+          setUnreadCount(Number(payload?.unreadCount || 0));
+        }
+      } catch (requestError: unknown) {
+        if (!controller.signal.aborted && isMounted) {
+          setError(requestError instanceof Error ? requestError.message : 'Unable to load notifications.');
+        }
+      } finally {
+        if (!controller.signal.aborted && isMounted) {
+          setIsLoading(false);
+        }
+      }
     }
-  }, [category, readFilter, debouncedSearch]);
 
-  useEffect(() => {
-    void loadNotifications();
-  }, [loadNotifications]);
+    void fetchNotifications();
 
-  const markOneRead = async (id: string) => {
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [category, readFilter, debouncedSearch, refreshTrigger]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshTrigger((prev) => prev + 1);
+  }, []);
+
+  const markOneRead = useCallback(async (id: string) => {
     try {
       await communicationService.markNotificationRead(id);
       setItems((previous) =>
@@ -115,9 +297,9 @@ export default function NotificationsPage() {
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to mark notification as read.');
     }
-  };
+  }, []);
 
-  const markAllRead = async () => {
+  const markAllRead = useCallback(async () => {
     try {
       await communicationService.markAllNotificationsRead();
       setItems((previous) => previous.map((item) => ({ ...item, isRead: true })));
@@ -126,9 +308,9 @@ export default function NotificationsPage() {
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to mark all notifications as read.');
     }
-  };
+  }, []);
 
-  const handleActionClick = async (item: NotificationItem) => {
+  const handleActionClick = useCallback(async (item: NotificationItem) => {
     if (!item.isRead) {
       void markOneRead(item.id);
     }
@@ -159,7 +341,7 @@ export default function NotificationsPage() {
     if (item.metadata?.url && typeof item.metadata.url === 'string') {
       router.push(item.metadata.url);
     }
-  };
+  }, [markOneRead, router]);
 
   const filteredItems = useMemo(() => {
     if (category === 'all') return items;
@@ -172,50 +354,6 @@ export default function NotificationsPage() {
       return !t.includes('order') && !t.includes('message') && !t.includes('inquiry');
     });
   }, [items, category]);
-
-  const getCategoryTheme = (type: string, entityType = '') => {
-    const t = type.toLowerCase();
-    const e = entityType.toLowerCase();
-
-    if (t.includes('order') || e === 'order') {
-      return {
-        badge: 'Order Update',
-        badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-        icon: 'fa-solid fa-box-open',
-        iconBg: 'bg-emerald-500 text-white',
-        actionLabel: 'View Order',
-        actionIcon: 'fa-solid fa-arrow-right',
-      };
-    }
-    if (t.includes('message') || e === 'conversation') {
-      return {
-        badge: 'New Message',
-        badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
-        icon: 'fa-solid fa-comment-dots',
-        iconBg: 'bg-blue-600 text-white',
-        actionLabel: 'Open Chat',
-        actionIcon: 'fa-solid fa-comments',
-      };
-    }
-    if (t.includes('inquiry') || e === 'inquiry') {
-      return {
-        badge: 'Query Update',
-        badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
-        icon: 'fa-solid fa-circle-question',
-        iconBg: 'bg-amber-500 text-slate-950',
-        actionLabel: 'View Query',
-        actionIcon: 'fa-solid fa-circle-info',
-      };
-    }
-    return {
-      badge: 'System Alert',
-      badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-      icon: 'fa-solid fa-bell',
-      iconBg: 'bg-slate-700 text-white',
-      actionLabel: 'Details',
-      actionIcon: 'fa-solid fa-eye',
-    };
-  };
 
   return (
     <RequireAuth>
@@ -280,7 +418,7 @@ export default function NotificationsPage() {
 
               <button
                 type="button"
-                onClick={() => void loadNotifications()}
+                onClick={handleRefresh}
                 className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 title="Refresh notifications"
               >
@@ -348,87 +486,14 @@ export default function NotificationsPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredItems.map((item) => {
-                const theme = getCategoryTheme(item.type, item.entityType);
-
-                return (
-                  <article
-                    key={item.id}
-                    className={`group relative overflow-hidden rounded-2xl border p-4 transition-all duration-200 ${
-                      item.isRead
-                        ? 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
-                        : 'border-blue-200 bg-gradient-to-r from-blue-50/50 via-white to-amber-50/30 shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                        <div
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-xs ${theme.iconBg}`}
-                        >
-                          <i className={`${theme.icon} text-sm`} />
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${theme.badgeClass}`}
-                            >
-                              {theme.badge}
-                            </span>
-                            {!item.isRead ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                                Unread
-                              </span>
-                            ) : null}
-                          </div>
-
-                          <h3 className="mt-1.5 text-sm font-bold text-slate-900 leading-snug">
-                            {item.title}
-                          </h3>
-
-                          {item.body ? (
-                            <p className="mt-1 text-xs text-slate-600 leading-relaxed break-words">
-                              {item.body}
-                            </p>
-                          ) : null}
-
-                          <p className="mt-2 text-[11px] font-medium text-slate-400">
-                            {new Date(item.createdAt).toLocaleString([], {
-                              month: 'short',
-                              day: '2-digit',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Smart Action Button & Mark Read */}
-                      <div className="flex shrink-0 flex-col items-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleActionClick(item)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-primary transition"
-                        >
-                          <span>{theme.actionLabel}</span>
-                          <i className={`${theme.actionIcon} text-[10px]`} />
-                        </button>
-
-                        {!item.isRead ? (
-                          <button
-                            type="button"
-                            onClick={() => void markOneRead(item.id)}
-                            className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition"
-                          >
-                            Mark as read
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+              {filteredItems.map((item) => (
+                <NotificationItemRow
+                  key={item.id}
+                  item={item}
+                  onActionClick={handleActionClick}
+                  onMarkRead={markOneRead}
+                />
+              ))}
             </div>
           )}
         </div>

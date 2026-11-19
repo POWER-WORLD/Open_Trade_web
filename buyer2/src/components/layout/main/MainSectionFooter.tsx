@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { Pagination } from "@/components/shared/Pagination";
 
@@ -14,7 +14,7 @@ export interface MainSectionFooterProps {
   showItemsPerPageSelector?: boolean;
 }
 
-export function MainSectionFooter({
+export const MainSectionFooter = memo(function MainSectionFooter({
   children,
   className = "",
   currentPage,
@@ -81,6 +81,8 @@ export function MainSectionFooter({
       {children}
     </footer>
   );
-}
+});
+
+MainSectionFooter.displayName = "MainSectionFooter";
 
 export default MainSectionFooter;

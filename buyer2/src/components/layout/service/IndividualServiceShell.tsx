@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 
 import { ServiceActions } from "@/components/service/ServiceActions";
 import { ServiceAvailability } from "@/components/service/ServiceAvailability";
@@ -39,7 +39,7 @@ type ServiceDetailContentProps = {
   onViewProvider?: (provider: ServiceProviderData) => void;
 };
 
-function ServiceDetailContent({
+const ServiceDetailContent = memo(function ServiceDetailContent({
   service,
   servicesData,
   providersData,
@@ -66,7 +66,7 @@ function ServiceDetailContent({
   const isBookable = service.status === "active";
   const selectedPlanPrice = selectedPlan?.price ?? service.service_price ?? service.pricing?.basePrice ?? 0;
 
-  const ensureAuthenticated = () => {
+  const ensureAuthenticated = useCallback(() => {
     if (isAuthenticated()) {
       return true;
     }
@@ -77,9 +77,9 @@ function ServiceDetailContent({
     setRedirectAfterLogin(redirectPath);
     router.push(`/login?redirectAfterLogin=${encodeURIComponent(redirectPath)}`);
     return false;
-  };
+  }, [pathname, router, service.service_id]);
 
-  const addServiceToCart = async () => {
+  const addServiceToCart = useCallback(async () => {
     setActionError("");
     setActionSuccess("");
 
@@ -108,20 +108,20 @@ function ServiceDetailContent({
     } finally {
       setIsCartBusy(false);
     }
-  };
+  }, [ensureAuthenticated, selectedPlan?.name, selectedPlanPrice, service.media?.thumbnail, service.pricing?.currency, service.service_id, service.service_images, service.service_name]);
 
-  const handleAddToWorkCart = () => {
+  const handleAddToWorkCart = useCallback(() => {
     void addServiceToCart();
-  };
+  }, [addServiceToCart]);
 
   // Opens interactive multi-step booking modal
-  const handleBookNow = () => {
+  const handleBookNow = useCallback(() => {
     if (!ensureAuthenticated()) return;
     setShowBookingModal(true);
-  };
+  }, [ensureAuthenticated]);
 
   // Called when booking is confirmed inside modal
-  const handleBookingConfirm = (data: BookingFormData) => {
+  const handleBookingConfirm = useCallback((data: BookingFormData) => {
     setShowBookingModal(false);
     const seller_id = service.seller_id ?? detail.provider?.seller_id ?? "";
 
@@ -150,9 +150,9 @@ function ServiceDetailContent({
     });
 
     router.push(`/checkout?${params.toString()}`);
-  };
+  }, [detail.provider?.seller_id, router, service.media?.thumbnail, service.pricing?.currency, service.provider_id, service.seller_id, service.service_id, service.service_images, service.service_name]);
 
-  const handleSave = () => {
+  const handleSave = useCallback(() => {
     void (async () => {
       setActionError("");
       setActionSuccess("");
@@ -179,7 +179,7 @@ function ServiceDetailContent({
         setIsSaveBusy(false);
       }
     })();
-  };
+  }, [ensureAuthenticated, service.media?.thumbnail, service.service_id, service.service_images, service.service_name]);
 
   const handleContactProvider = () => {
     setActionError("");
@@ -467,9 +467,9 @@ function ServiceDetailContent({
       )}
     </section>
   );
-}
+});
 
-export function IndividualServiceShell({
+export const IndividualServiceShell = memo(function IndividualServiceShell({
   selected_service_id,
   servicesData,
   providersData,
@@ -515,4 +515,4 @@ export function IndividualServiceShell({
       onViewProvider={onViewProvider}
     />
   );
-}
+});

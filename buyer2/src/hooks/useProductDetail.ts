@@ -48,9 +48,18 @@ export function getDefaultVariantSelection(variants: ProductVariant[]): Record<s
   }, {});
 }
 
-export function useProductDetail(product: ProductData, productsData: ProductData[] | undefined, selectedVariants: Record<string, string>) {
+function stripHtmlText(html: string): string {
+  if (!html) return "";
+  return html.replace(/<[^>]*>?/gm, "").trim();
+}
+
+export function useProductDetail(
+  product: ProductData,
+  productsData: ProductData[] | undefined,
+  selectedVariants: Record<string, string>,
+) {
   const galleryImages = useMemo(() => {
-    const images = (product.product_images && product.product_images.length > 0)
+    const images = product.product_images && product.product_images.length > 0
       ? product.product_images
       : (product.media?.images ?? []);
     const thumb = product.media?.thumbnail || images[0] || "";
@@ -69,10 +78,32 @@ export function useProductDetail(product: ProductData, productsData: ProductData
   const hasDiscount = discountPrice > 0 && discountPrice < basePrice;
   const baseCurrentPrice = hasDiscount ? discountPrice : basePrice;
 
-  const variantDelta = useMemo(() => computeVariantDelta(selectedVariants, variantGroups), [selectedVariants, variantGroups]);
-  const currentPrice = useMemo(() => Number((baseCurrentPrice + variantDelta).toFixed(2)), [baseCurrentPrice, variantDelta]);
-  const originalPrice = useMemo(() => (hasDiscount ? Number((basePrice + variantDelta).toFixed(2)) : null), [hasDiscount, basePrice, variantDelta]);
+  // Stable key for variant selection to prevent recalculation on reference-only mutations
+  const variantSelectionKey = useMemo(() => JSON.stringify(selectedVariants), [selectedVariants]);
+
+  const variantDelta = useMemo(
+    () => computeVariantDelta(selectedVariants, variantGroups),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [variantSelectionKey, variantGroups],
+  );
+
+  const currentPrice = useMemo(
+    () => Number((baseCurrentPrice + variantDelta).toFixed(2)),
+    [baseCurrentPrice, variantDelta],
+  );
+
+  const originalPrice = useMemo(
+    () => (hasDiscount ? Number((basePrice + variantDelta).toFixed(2)) : null),
+    [hasDiscount, basePrice, variantDelta],
+  );
+
   const currency = product.pricing?.currency || "INR";
+
+  const currentPriceLabel = useMemo(() => formatMoney(currentPrice, currency), [currentPrice, currency]);
+  const originalPriceLabel = useMemo(
+    () => (originalPrice ? formatMoney(originalPrice, currency) : null),
+    [originalPrice, currency],
+  );
 
   const effectiveDiscountPercent = useMemo(() => {
     if (!originalPrice || originalPrice <= 0) {
@@ -84,16 +115,7 @@ export function useProductDetail(product: ProductData, productsData: ProductData
 
   const rawDescription = product.product_description || product.description || "";
   const shortDescription = useMemo(() => {
-    const stripHtml = (html: string) => {
-      if (typeof document !== "undefined") {
-        const tmp = document.createElement("DIV");
-        tmp.innerHTML = html;
-        return tmp.textContent || tmp.innerText || "";
-      }
-      return html.replace(/<[^>]*>?/gm, "");
-    };
-
-    const plainDesc = stripHtml(rawDescription);
+    const plainDesc = stripHtmlText(rawDescription);
     if (plainDesc.length <= 180) {
       return plainDesc;
     }
@@ -107,7 +129,10 @@ export function useProductDetail(product: ProductData, productsData: ProductData
   const subCategory = product.subCategory || "General";
 
   const specifications = useMemo(() => {
-    const specEntries = Object.entries(product.specifications ?? {}).map(([label, value]) => ({ label: toSentenceCase(label), value }));
+    const specEntries = Object.entries(product.specifications ?? {}).map(([label, value]) => ({
+      label: toSentenceCase(label),
+      value,
+    }));
     const baseEntries = [
       { label: "Brand", value: brand },
       { label: "Category", value: category },
@@ -115,20 +140,27 @@ export function useProductDetail(product: ProductData, productsData: ProductData
       { label: "SKU", value: sku },
     ];
 
-    return [...specEntries, ...baseEntries].filter((entry, index, all) => all.findIndex((candidate) => candidate.label === entry.label) === index);
+    return [...specEntries, ...baseEntries].filter(
+      (entry, index, all) => all.findIndex((candidate) => candidate.label === entry.label) === index,
+    );
   }, [brand, category, product.specifications, sku, subCategory]);
 
   const isInStock = product.stock?.inStock ?? (product.product_stock_quantity > 0);
   const features = useMemo(() => {
     const fromTags = (product.tags ?? []).slice(0, 5).map((tag) => `${toSentenceCase(tag)} optimized design and usage.`);
-    const stockFeature = isInStock ? "Ready stock and dispatch support available." : "Back-order support available with updates.";
+    const stockFeature = isInStock
+      ? "Ready stock and dispatch support available."
+      : "Back-order support available with updates.";
 
     return [`${toSentenceCase(subCategory)} crafted for everyday reliability.`, ...fromTags, stockFeature];
   }, [isInStock, product.tags, subCategory]);
 
   const resolvedRating = Number(product.rating ?? 4.5);
   const resolvedReviewsCount = Number(product.reviewsCount ?? 0);
-  const ratingBreakdown = useMemo(() => calculateRatingBreakdown(resolvedRating, resolvedReviewsCount), [resolvedRating, resolvedReviewsCount]);
+  const ratingBreakdown = useMemo(
+    () => calculateRatingBreakdown(resolvedRating, resolvedReviewsCount),
+    [resolvedRating, resolvedReviewsCount],
+  );
 
   const reviews = useMemo<ProductDetailReview[]>(() => {
     const tags = product.tags ?? [];
@@ -153,10 +185,22 @@ export function useProductDetail(product: ProductData, productsData: ProductData
 
   const isFreeShipping = product.shipping?.freeShipping ?? true;
   const estimatedDays = product.shipping?.estimatedDays || "3-5";
-  const shippingSummary = isFreeShipping ? "Free shipping available" : "Standard shipping charges apply";
-  const deliveryEstimate = `Estimated delivery: ${estimatedDays} business days`;
-  const returnPolicySummary = product.warranty?.toLowerCase().includes("return") ? product.warranty : "30-day return and replacement policy";
-  const warrantyInfo = product.warranty ?? "Standard manufacturer warranty included";
+  const shippingSummary = useMemo(
+    () => (isFreeShipping ? "Free shipping available" : "Standard shipping charges apply"),
+    [isFreeShipping],
+  );
+  const deliveryEstimate = useMemo(
+    () => `Estimated delivery: ${estimatedDays} business days`,
+    [estimatedDays],
+  );
+  const returnPolicySummary = useMemo(
+    () => (product.warranty?.toLowerCase().includes("return") ? product.warranty : "30-day return and replacement policy"),
+    [product.warranty],
+  );
+  const warrantyInfo = useMemo(
+    () => product.warranty ?? "Standard manufacturer warranty included",
+    [product.warranty],
+  );
 
   const relatedProducts = useMemo(() => {
     const pool = (productsData ?? []).filter((candidate) => candidate.product_id !== product.product_id);
@@ -167,24 +211,46 @@ export function useProductDetail(product: ProductData, productsData: ProductData
       .slice(0, 6);
   }, [product.category, product.product_id, product.shop_id, productsData]);
 
-  return {
-    galleryImages,
-    variantGroups,
-    variantDelta,
-    currentPrice,
-    originalPrice,
-    effectiveDiscountPercent,
-    currentPriceLabel: formatMoney(currentPrice, currency),
-    originalPriceLabel: originalPrice ? formatMoney(originalPrice, currency) : null,
-    shortDescription,
-    specifications,
-    features,
-    ratingBreakdown,
-    reviews,
-    shippingSummary,
-    deliveryEstimate,
-    returnPolicySummary,
-    warrantyInfo,
-    relatedProducts,
-  };
+  return useMemo(
+    () => ({
+      galleryImages,
+      variantGroups,
+      variantDelta,
+      currentPrice,
+      originalPrice,
+      effectiveDiscountPercent,
+      currentPriceLabel,
+      originalPriceLabel,
+      shortDescription,
+      specifications,
+      features,
+      ratingBreakdown,
+      reviews,
+      shippingSummary,
+      deliveryEstimate,
+      returnPolicySummary,
+      warrantyInfo,
+      relatedProducts,
+    }),
+    [
+      galleryImages,
+      variantGroups,
+      variantDelta,
+      currentPrice,
+      originalPrice,
+      effectiveDiscountPercent,
+      currentPriceLabel,
+      originalPriceLabel,
+      shortDescription,
+      specifications,
+      features,
+      ratingBreakdown,
+      reviews,
+      shippingSummary,
+      deliveryEstimate,
+      returnPolicySummary,
+      warrantyInfo,
+      relatedProducts,
+    ],
+  );
 }

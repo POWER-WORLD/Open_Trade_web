@@ -40,12 +40,16 @@ function notifyCartUpdated(): void {
   window.dispatchEvent(new CustomEvent(CART_UPDATED_EVENT_NAME));
 }
 
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+
 export interface ApiRequestOptions {
   method?: string;
   body?: unknown;
   requiresAuth?: boolean;
   headers?: Record<string, string>;
   skipAuthRefresh?: boolean;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export interface ApiResponse<T = unknown> {
@@ -83,46 +87,126 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
   const cacheKey = isGet ? `${path}:${options.requiresAuth !== false}` : null;
 
   if (isGet && cacheKey && inFlightRequests.has(cacheKey)) {
-    return inFlightRequests.get(cacheKey) as Promise<T>;
+    const inFlightPromise = inFlightRequests.get(cacheKey) as Promise<T>;
+    if (!options.signal) {
+      return inFlightPromise;
+    }
+    if (options.signal.aborted) {
+      return Promise.reject(options.signal.reason ?? new DOMException('The user aborted a request.', 'AbortError'));
+    }
+    return new Promise<T>((resolve, reject) => {
+      const onCallerAbort = () => {
+        reject(options.signal?.reason ?? new DOMException('The user aborted a request.', 'AbortError'));
+      };
+      options.signal?.addEventListener('abort', onCallerAbort, { once: true });
+      inFlightPromise.then(
+        (val) => {
+          options.signal?.removeEventListener('abort', onCallerAbort);
+          resolve(val);
+        },
+        (err) => {
+          options.signal?.removeEventListener('abort', onCallerAbort);
+          reject(err);
+        },
+      );
+    });
   }
 
   const execution = (async () => {
-    const { response, payload } = await performRequest(path, options);
+    const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    const controller = new AbortController();
+    let isTimedOut = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-    if (response.ok) {
-      return payload as T;
+    if (timeoutMs > 0 && timeoutMs < Number.POSITIVE_INFINITY) {
+      timeoutId = setTimeout(() => {
+        isTimedOut = true;
+        controller.abort(new Error(`Request timed out after ${timeoutMs}ms for [${method}] ${path}`));
+      }, timeoutMs);
     }
 
-    if (response.status === 401 && options.requiresAuth && !options.skipAuthRefresh) {
-      const refreshedToken = await refreshAccessToken();
+    const onUserAbort = () => {
+      controller.abort(options.signal?.reason);
+    };
 
-      if (refreshedToken) {
-        const retry = await performRequest(path, { ...options, skipAuthRefresh: true }, refreshedToken);
+    if (options.signal) {
+      if (options.signal.aborted) {
+        controller.abort(options.signal.reason);
+      } else {
+        options.signal.addEventListener('abort', onUserAbort, { once: true });
+      }
+    }
 
-        if (retry.response.ok) {
-          return retry.payload as T;
-        }
+    try {
+      const { response, payload } = await performRequest(path, options, null, controller.signal);
 
-        if (retry.response.status === 401) {
-          clearAuthData();
-        }
-
-        throw buildApiError(retry.response, retry.payload);
+      if (response.ok) {
+        return payload as T;
       }
 
-      clearAuthData();
-    }
+      if (response.status === 401 && options.requiresAuth && !options.skipAuthRefresh) {
+        const refreshedToken = await refreshAccessToken(controller.signal);
 
-    throw buildApiError(response, payload);
+        if (refreshedToken) {
+          const retry = await performRequest(path, { ...options, skipAuthRefresh: true }, refreshedToken, controller.signal);
+
+          if (retry.response.ok) {
+            return retry.payload as T;
+          }
+
+          if (retry.response.status === 401) {
+            clearAuthData();
+          }
+
+          throw buildApiError(retry.response, retry.payload);
+        }
+
+        clearAuthData();
+      }
+
+      throw buildApiError(response, payload);
+    } catch (error: unknown) {
+      if (isTimedOut) {
+        const timeoutError: ApiError = new Error(`Request timed out after ${timeoutMs}ms for [${method}] ${path}`);
+        timeoutError.status = 408;
+        timeoutError.payload = { code: 'REQUEST_TIMEOUT', timeoutMs, path };
+        throw timeoutError;
+      }
+      throw error;
+    } finally {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
+      if (options.signal) {
+        options.signal.removeEventListener('abort', onUserAbort);
+      }
+    }
   })();
 
   if (isGet && cacheKey) {
     inFlightRequests.set(cacheKey, execution);
-    setTimeout(() => {
+
+    const cleanupCache = () => {
       if (inFlightRequests.get(cacheKey) === execution) {
         inFlightRequests.delete(cacheKey);
       }
-    }, 600);
+    };
+
+    if (options.signal) {
+      if (options.signal.aborted) {
+        cleanupCache();
+      } else {
+        options.signal.addEventListener('abort', cleanupCache, { once: true });
+      }
+    }
+
+    execution
+      .then(() => {
+        setTimeout(cleanupCache, 600);
+      })
+      .catch(() => {
+        cleanupCache();
+      });
   } else {
     if (path.includes('/cart')) invalidateApiCache('/cart');
     if (path.includes('/addresses')) invalidateApiCache('/addresses');
@@ -135,40 +219,51 @@ export async function apiRequest<T = unknown>(path: string, options: ApiRequestO
   return execution;
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshAccessToken(signal?: AbortSignal): Promise<string | null> {
   const refreshToken = getRefreshToken();
 
   if (!refreshToken) {
     return null;
   }
 
-  const { response, payload } = await performRequest(
-    '/auth/refresh-token',
-    {
-      method: 'POST',
-      body: {
-        refresh_token: refreshToken,
+  try {
+    const { response, payload } = await performRequest(
+      '/auth/refresh-token',
+      {
+        method: 'POST',
+        body: {
+          refresh_token: refreshToken,
+        },
+        skipAuthRefresh: true,
       },
-      skipAuthRefresh: true,
-    },
-  );
+      null,
+      signal,
+    );
 
-  if (!response.ok) {
+    if (!response.ok) {
+      return null;
+    }
+
+    const payloadObj = payload as { data?: { token?: string; user?: unknown; refresh_token?: string } };
+    const token = payloadObj?.data?.token;
+
+    if (!token) {
+      return null;
+    }
+
+    setAuthData(token, payloadObj?.data?.user as BuyerUser, payloadObj?.data?.refresh_token ?? refreshToken);
+    return token;
+  } catch {
     return null;
   }
-
-  const payloadObj = payload as { data?: { token?: string; user?: unknown; refresh_token?: string } };
-  const token = payloadObj?.data?.token;
-
-  if (!token) {
-    return null;
-  }
-
-  setAuthData(token, payloadObj?.data?.user as BuyerUser, payloadObj?.data?.refresh_token ?? refreshToken);
-  return token;
 }
 
-async function performRequest(path: string, options: ApiRequestOptions = {}, accessTokenOverride: string | null = null) {
+async function performRequest(
+  path: string,
+  options: ApiRequestOptions = {},
+  accessTokenOverride: string | null = null,
+  signal?: AbortSignal,
+) {
   const { method = 'GET', body, requiresAuth = false, headers = {} } = options;
 
   const requestHeaders: Record<string, string> = {
@@ -190,6 +285,7 @@ async function performRequest(path: string, options: ApiRequestOptions = {}, acc
     method,
     headers: requestHeaders,
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
 
   let payload: unknown = null;

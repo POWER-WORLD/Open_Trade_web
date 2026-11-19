@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Children, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 export interface FeaturedSectionProps {
@@ -12,7 +12,7 @@ export interface FeaturedSectionProps {
   className?: string;
 }
 
-export function FeaturedSection({
+export const FeaturedSection = memo(function FeaturedSection({
   title,
   subtitle,
   badgeLabel = "Curated Highlight",
@@ -62,7 +62,7 @@ export function FeaturedSection({
     };
   }, [updateScrollBounds, cardNodes.length]);
 
-  const handleScrollPrev = () => {
+  const handleScrollPrev = useCallback(() => {
     const element = scrollContainerRef.current;
     if (!element) {
       return;
@@ -70,9 +70,9 @@ export function FeaturedSection({
 
     const scrollAmount = element.clientWidth * 0.85;
     element.scrollBy({ left: -scrollAmount, behavior: "smooth" });
-  };
+  }, []);
 
-  const handleScrollNext = () => {
+  const handleScrollNext = useCallback(() => {
     const element = scrollContainerRef.current;
     if (!element) {
       return;
@@ -80,7 +80,7 @@ export function FeaturedSection({
 
     const scrollAmount = element.clientWidth * 0.85;
     element.scrollBy({ left: scrollAmount, behavior: "smooth" });
-  };
+  }, []);
 
   return (
     <section
@@ -169,6 +169,6 @@ export function FeaturedSection({
       )}
     </section>
   );
-}
+});
 
 export default FeaturedSection;

@@ -6,7 +6,7 @@
  */
 "use client";
 
-import { useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import type { MainSectionCategoryOption, MainSectionSortOption } from "@/hooks/useMainSection";
 
@@ -38,7 +38,7 @@ export type FilterBarProps = {
   onResetFilters?: () => void;
 };
 
-export function FilterBar({
+export const FilterBar = memo(function FilterBar({
   breadcrumbs,
   className = "",
   searchQuery,
@@ -143,7 +143,7 @@ export function FilterBar({
     onPriceMaxChange,
   ]);
 
-  const handleResetAll = () => {
+  const handleResetAll = useCallback(() => {
     if (onResetFilters) {
       onResetFilters();
       return;
@@ -155,7 +155,17 @@ export function FilterBar({
     onAvailableOnlyChange?.(false);
     onPriceMinChange?.(0);
     onPriceMaxChange?.(0);
-  };
+  }, [
+    onActiveCategoryChange,
+    onAvailableOnlyChange,
+    onMinRatingChange,
+    onPriceMaxChange,
+    onPriceMinChange,
+    onResetFilters,
+    onSearchQueryChange,
+    onSortByChange,
+    sortOptions,
+  ]);
 
   return (
     <div
@@ -363,4 +373,6 @@ export function FilterBar({
       ) : null}
     </div>
   );
-}
+});
+
+FilterBar.displayName = "FilterBar";

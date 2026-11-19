@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, Suspense } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 
@@ -179,58 +179,97 @@ function CheckoutPageContent() {
     }
   };
 
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Network Request Cancellation & Clean Unmount Abort
   useEffect(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    let isMounted = true;
+
     const fetchData = async () => {
       try {
+        setIsLoading(true);
+        setError("");
         const addrRes = await buyerApi.getAddresses();
-        const fetchedAddresses: BuyerAddress[] = addrRes?.data?.items ?? [];
-        setAddresses(fetchedAddresses);
-        const def = fetchedAddresses.find((a) => a.address_is_default) ?? fetchedAddresses[0];
-        if (def) setSelectedAddressId(def.address_id);
+        if (!controller.signal.aborted && isMounted) {
+          const fetchedAddresses: BuyerAddress[] = addrRes?.data?.items ?? [];
+          setAddresses(fetchedAddresses);
+          const def = fetchedAddresses.find((a) => a.address_is_default) ?? fetchedAddresses[0];
+          if (def) setSelectedAddressId(def.address_id);
+        }
 
         // Only load cart items for cart-based product checkout
         if (!isBuyNow && !isBookingMode) {
           const cartRes = await buyerApi.getCart();
-          const cartData = cartRes?.data;
-          // Filter to products only when coming from cart products section
-          const allItems: BuyerCartItem[] = cartData?.items ?? [];
-          const filtered = productsOnly
-            ? allItems.filter((i) => (i.item_type === "product" || i.product_or_service === "product"))
-            : allItems;
-          const filteredTotal = filtered.reduce((sum, i) => sum + (i.order_item_price ?? 0) * i.order_item_quantity, 0);
-          setCartItems(filtered);
-          setCartTotal(filteredTotal);
-          setCartCurrency(cartData?.currency ?? "USD");
+          if (!controller.signal.aborted && isMounted) {
+            const cartData = cartRes?.data;
+            // Filter to products only when coming from cart products section
+            const allItems: BuyerCartItem[] = cartData?.items ?? [];
+            const filtered = productsOnly
+              ? allItems.filter((i) => (i.item_type === "product" || i.product_or_service === "product"))
+              : allItems;
+            const filteredTotal = filtered.reduce((sum, i) => sum + (i.order_item_price ?? 0) * i.order_item_quantity, 0);
+            setCartItems(filtered);
+            setCartTotal(filteredTotal);
+            setCartCurrency(cartData?.currency ?? "USD");
+          }
         }
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Failed to load checkout details";
-        setError(message);
+        if (!controller.signal.aborted && isMounted) {
+          const message = err instanceof Error ? err.message : "Failed to load checkout details";
+          setError(message);
+        }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted && isMounted) {
+          setIsLoading(false);
+        }
       }
     };
 
     void fetchData();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
   }, [isBuyNow, isBookingMode, productsOnly]);
 
-  // Items shown in the summary panel
-  const displayItems: { title: string; thumbnail?: string; quantity: number; unit_price: number; currency: string; item_id: string }[] =
-    isBookingMode
-      ? [{ title: bTitle, thumbnail: bThumbnail, quantity: 1, unit_price: bPrice, currency: bCurrency, item_id: b_service_id }]
-      : isBuyNow
-      ? [{ title: buyNowTitle, thumbnail: buyNowThumbnail, quantity: 1, unit_price: buyNowPrice, currency: buyNowCurrency, item_id: buy_now_product_id }]
-      : cartItems.map((i) => ({
-          title: i.order_item_name,
-          thumbnail: i.order_item_thumbnail ?? undefined,
-          quantity: i.order_item_quantity,
-          unit_price: i.order_item_price ?? 0,
-          currency: i.order_item_currency ?? "USD",
-          item_id: i.item_id,
-        }));
+  // Memoized items shown in the summary panel
+  const displayItems = useMemo((): { title: string; thumbnail?: string; quantity: number; unit_price: number; currency: string; item_id: string }[] => {
+    if (isBookingMode) {
+      return [{ title: bTitle, thumbnail: bThumbnail, quantity: 1, unit_price: bPrice, currency: bCurrency, item_id: b_service_id }];
+    }
+    if (isBuyNow) {
+      return [{ title: buyNowTitle, thumbnail: buyNowThumbnail, quantity: 1, unit_price: buyNowPrice, currency: buyNowCurrency, item_id: buy_now_product_id }];
+    }
+    return cartItems.map((i) => ({
+      title: i.order_item_name,
+      thumbnail: i.order_item_thumbnail ?? undefined,
+      quantity: i.order_item_quantity,
+      unit_price: i.order_item_price ?? 0,
+      currency: i.order_item_currency ?? "USD",
+      item_id: i.item_id,
+    }));
+  }, [isBookingMode, bTitle, bThumbnail, bPrice, bCurrency, b_service_id, isBuyNow, buyNowTitle, buyNowThumbnail, buyNowPrice, buyNowCurrency, buy_now_product_id, cartItems]);
 
-  const orderTotal = isBookingMode ? bPrice : isBuyNow ? buyNowPrice : cartTotal;
-  const orderCurrency = isBookingMode ? bCurrency : isBuyNow ? buyNowCurrency : cartCurrency;
-  const cart_seller_id = isBookingMode ? b_seller_id : buy_now_seller_id;
+  const orderTotal = useMemo(
+    () => (isBookingMode ? bPrice : isBuyNow ? buyNowPrice : cartTotal),
+    [isBookingMode, bPrice, isBuyNow, buyNowPrice, cartTotal],
+  );
+
+  const orderCurrency = useMemo(
+    () => (isBookingMode ? bCurrency : isBuyNow ? buyNowCurrency : cartCurrency),
+    [isBookingMode, bCurrency, isBuyNow, buyNowCurrency, cartCurrency],
+  );
+
+  const cart_seller_id = useMemo(
+    () => (isBookingMode ? b_seller_id : buy_now_seller_id),
+    [isBookingMode, b_seller_id, buy_now_seller_id],
+  );
 
   const validatePayment = useCallback((): boolean => {
     if (paymentMethod === "card") {

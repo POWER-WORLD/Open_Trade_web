@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { memo } from "react";
 
 interface OpenedTradeLogoProps {
   variant?: "light" | "dark";
@@ -10,7 +11,7 @@ interface OpenedTradeLogoProps {
   className?: string;
 }
 
-export function OpenedTradeLogo({
+export const OpenedTradeLogo = memo(function OpenedTradeLogo({
   variant = "light",
   size = "md",
   showTagline = false,
@@ -89,4 +90,6 @@ export function OpenedTradeLogo({
   }
 
   return content;
-}
+});
+
+OpenedTradeLogo.displayName = "OpenedTradeLogo";

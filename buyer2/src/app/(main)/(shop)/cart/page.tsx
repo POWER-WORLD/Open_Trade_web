@@ -1,19 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { CartItemRowSkeleton, CircularSpinner } from "@/components/ui/SkeletonLoader";
-import { ServiceBookingModal, buildDefaultBookingPlans } from "@/components/service/ServiceBookingModal";
+import { buildDefaultBookingPlans } from "@/components/service/ServiceBookingModal";
 import type { BookingFormData } from "@/components/service/ServiceBookingModal";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 import type { BuyerCartItem } from "@/types/account";
+
+// Dynamically import the heavy ServiceBookingModal to minimize initial bundle size
+const ServiceBookingModal = dynamic(
+  () => import("@/components/service/ServiceBookingModal").then((mod) => mod.ServiceBookingModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
 
 type CartPayload = {
   items: BuyerCartItem[];
@@ -24,27 +38,43 @@ type CartPayload = {
   unavailable_count?: number;
 };
 
-// ─── Cart Item Row ─────────────────────────────────────────────────────────────
-function CartItemRow({
+// ─── Memoized Product Cart Item Row ──────────────────────────────────────────
+interface CartItemRowProps {
+  item: BuyerCartItem;
+  isBusy: boolean;
+  onUpdateQuantity: (itemId: string, qty: number) => void;
+  onRemove: (itemId: string) => void;
+}
+
+const CartItemRow = React.memo(function CartItemRow({
   item,
   isBusy,
   onUpdateQuantity,
   onRemove,
-}: {
-  item: BuyerCartItem;
-  isBusy: boolean;
-  onUpdateQuantity: (qty: number) => void;
-  onRemove: () => void;
-}) {
+}: CartItemRowProps) {
   const isService = (item.product_or_service ?? item.item_type) === "service";
   const isUnavailable = item.is_available === false;
 
+  const handleMinus = useCallback(() => {
+    onUpdateQuantity(item.ref_id, Math.max(1, item.order_item_quantity - 1));
+  }, [item.ref_id, item.order_item_quantity, onUpdateQuantity]);
+
+  const handlePlus = useCallback(() => {
+    onUpdateQuantity(item.ref_id, Math.min(99, item.order_item_quantity + 1));
+  }, [item.ref_id, item.order_item_quantity, onUpdateQuantity]);
+
+  const handleRemove = useCallback(() => {
+    onRemove(item.ref_id);
+  }, [item.ref_id, onRemove]);
+
   return (
-    <div className={`flex items-center gap-3 rounded-xl border p-3 transition ${
-      isUnavailable
-        ? "border-rose-200 bg-rose-50/40 opacity-80"
-        : "border-slate-200 bg-white hover:border-slate-300"
-    }`}>
+    <div
+      className={`flex items-center gap-3 rounded-xl border p-3 transition ${
+        isUnavailable
+          ? "border-rose-200 bg-rose-50/40 opacity-80"
+          : "border-slate-200 bg-white hover:border-slate-300"
+      }`}
+    >
       <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
         {item.order_item_thumbnail ? (
           <Image
@@ -63,12 +93,20 @@ function CartItemRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <p className={`line-clamp-2 text-sm font-semibold ${isUnavailable ? "text-slate-600 line-through" : "text-slate-900"}`}>
+          <p
+            className={`line-clamp-2 text-sm font-semibold ${
+              isUnavailable ? "text-slate-600 line-through" : "text-slate-900"
+            }`}
+          >
             {item.order_item_name}
           </p>
           {isUnavailable && (
             <span className="inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800 uppercase tracking-wide">
-              {item.availability_status === 'discontinued' ? 'Discontinued' : item.availability_status === 'out_of_stock' ? 'Out of Stock' : 'Unavailable'}
+              {item.availability_status === "discontinued"
+                ? "Discontinued"
+                : item.availability_status === "out_of_stock"
+                ? "Out of Stock"
+                : "Unavailable"}
             </span>
           )}
         </div>
@@ -80,7 +118,8 @@ function CartItemRow({
         ) : (
           <div className="mt-0.5 flex items-center gap-2 flex-wrap">
             <p className="text-xs font-bold text-primary">
-              {item.order_item_currency ?? "INR"} {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
+              {item.order_item_currency ?? "INR"}{" "}
+              {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
             </p>
             {item.price_changed && item.original_price !== undefined && item.original_price !== null && (
               <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">
@@ -94,25 +133,120 @@ function CartItemRow({
       <div className="flex flex-shrink-0 flex-col items-end gap-2">
         {!isService && !isUnavailable && (
           <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1">
-            <button type="button" disabled={isBusy || item.order_item_quantity <= 1} onClick={() => onUpdateQuantity(Math.max(1, item.order_item_quantity - 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
+            <button
+              type="button"
+              disabled={isBusy || item.order_item_quantity <= 1}
+              onClick={handleMinus}
+              className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40"
+            >
               <i className="fa-solid fa-minus text-[9px]" />
             </button>
             <span className="min-w-[20px] text-center text-xs font-bold text-slate-900 flex items-center justify-center">
               {isBusy ? <CircularSpinner sizeClass="h-3 w-3" colorClass="border-slate-800" /> : item.order_item_quantity}
             </span>
-            <button type="button" disabled={isBusy} onClick={() => onUpdateQuantity(Math.min(99, item.order_item_quantity + 1))} className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handlePlus}
+              className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40"
+            >
               <i className="fa-solid fa-plus text-[9px]" />
             </button>
           </div>
         )}
-        <button type="button" disabled={isBusy} onClick={onRemove} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50">
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={handleRemove}
+          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+        >
           {isBusy && <CircularSpinner sizeClass="h-2.5 w-2.5" colorClass="border-rose-600" />}
           <span>Remove</span>
         </button>
       </div>
     </div>
   );
+});
+
+// ─── Memoized Service Cart Item Row ──────────────────────────────────────────
+interface ServiceCartItemRowProps {
+  item: BuyerCartItem;
+  isBusy: boolean;
+  onBook: (item: BuyerCartItem) => void;
+  onRemove: (itemId: string) => void;
 }
+
+const ServiceCartItemRow = React.memo(function ServiceCartItemRow({
+  item,
+  isBusy,
+  onBook,
+  onRemove,
+}: ServiceCartItemRowProps) {
+  const handleRemove = useCallback(() => {
+    onRemove(item.ref_id);
+  }, [item.ref_id, onRemove]);
+
+  const handleBook = useCallback(() => {
+    onBook(item);
+  }, [item, onBook]);
+
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50/30">
+      <div className="flex items-center gap-3 p-4">
+        <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+          {item.order_item_thumbnail ? (
+            <Image
+              src={item.order_item_thumbnail}
+              alt={item.order_item_name}
+              fill
+              sizes="64px"
+              className="object-cover"
+              unoptimized
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              <i className="fa-solid fa-calendar-check text-slate-400" />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+            Service
+          </span>
+          <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.order_item_name}</p>
+          <p className="mt-0.5 text-sm font-bold text-primary">
+            {item.order_item_currency ?? "USD"}{" "}
+            {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={handleRemove}
+          className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+        >
+          Remove
+        </button>
+      </div>
+      <div className="border-t border-amber-200 bg-amber-50/60 px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-slate-600">
+            <i className="fa-solid fa-circle-info mr-1 text-amber-500" />
+            Choose date, time &amp; details to book.
+          </p>
+          <button
+            type="button"
+            onClick={handleBook}
+            className="inline-flex flex-shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition shadow-xs hover:brightness-105 active:scale-98"
+          >
+            <i className="fa-solid fa-calendar-check text-[10px]" />
+            Book &amp; Checkout
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 // ─── Main Cart Page ────────────────────────────────────────────────────────────
 export default function CartPage() {
@@ -123,26 +257,71 @@ export default function CartPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
-  // Which service item is currently being booked (modal)
   const [bookingItem, setBookingItem] = useState<BuyerCartItem | null>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  const loadCart = useCallback(async (showLoading = true) => {
-    if (showLoading) setIsLoading(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Network Request Cancellation & Clean Unmount Abort
+  useEffect(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    let isMounted = true;
+    setIsLoading(true);
     setError("");
+
+    async function fetchCart() {
+      try {
+        const response = await buyerApi.getCart();
+        if (!controller.signal.aborted && isMounted) {
+          setCart(response?.data ?? null);
+        }
+      } catch (requestError: unknown) {
+        if (!controller.signal.aborted && isMounted) {
+          const message = requestError instanceof Error ? requestError.message : "Unable to load cart.";
+          setError(message);
+        }
+      } finally {
+        if (!controller.signal.aborted && isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void fetchCart();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [refreshTrigger]);
+
+  // Synchronize cart on global cart-updated events
+  useEffect(() => {
+    const handleCartUpdated = () => {
+      setRefreshTrigger((prev) => prev + 1);
+    };
+    window.addEventListener("buyer:cart-updated", handleCartUpdated);
+    return () => {
+      window.removeEventListener("buyer:cart-updated", handleCartUpdated);
+    };
+  }, []);
+
+  const loadCartSilent = useCallback(async () => {
     try {
       const response = await buyerApi.getCart();
       setCart(response?.data ?? null);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Unable to load cart.";
       setError(message);
-    } finally {
-      if (showLoading) setIsLoading(false);
     }
   }, []);
 
-  useEffect(() => { void loadCart(); }, [loadCart]);
-
-  const removeItem = async (itemId: string) => {
+  const removeItem = useCallback(async (itemId: string) => {
     setSuccess("");
     setError("");
     setBusyItemId(itemId);
@@ -159,16 +338,16 @@ export default function CartPage() {
       await buyerApi.removeCartItem(itemId);
       setSuccess("Item removed from cart.");
       window.dispatchEvent(new CustomEvent("buyer:cart-updated"));
-      await loadCart(false);
+      await loadCartSilent();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to remove item.");
-      await loadCart(false);
+      await loadCartSilent();
     } finally {
       setBusyItemId(null);
     }
-  };
+  }, [loadCartSilent]);
 
-  const updateQuantity = async (itemId: string, quantity: number) => {
+  const updateQuantity = useCallback(async (itemId: string, quantity: number) => {
     setSuccess("");
     setError("");
     setBusyItemId(itemId);
@@ -186,72 +365,116 @@ export default function CartPage() {
       });
       await buyerApi.updateCartItemQuantity(itemId, quantity);
       window.dispatchEvent(new CustomEvent("buyer:cart-updated"));
-      await loadCart(false);
+      await loadCartSilent();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to update quantity.");
-      await loadCart(false);
+      await loadCartSilent();
     } finally {
       setBusyItemId(null);
     }
-  };
+  }, [loadCartSilent]);
 
-  const cartItems = cart?.items ?? [];
-  const productItems = cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "product");
-  const availableProductItems = productItems.filter((item) => item.is_available !== false);
-  const serviceItems = cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "service");
-  const productTotal = availableProductItems.reduce((sum, item) => sum + (item.order_item_price ?? 0) * item.order_item_quantity, 0);
+  const cartItems = useMemo(() => cart?.items ?? [], [cart?.items]);
+
+  const productItems = useMemo(
+    () => cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "product"),
+    [cartItems],
+  );
+
+  const availableProductItems = useMemo(
+    () => productItems.filter((item) => item.is_available !== false),
+    [productItems],
+  );
+
+  const serviceItems = useMemo(
+    () => cartItems.filter((item) => (item.product_or_service ?? item.item_type) === "service"),
+    [cartItems],
+  );
+
+  const productTotal = useMemo(
+    () =>
+      availableProductItems.reduce(
+        (sum, item) => sum + (item.order_item_price ?? 0) * item.order_item_quantity,
+        0,
+      ),
+    [availableProductItems],
+  );
+
   const currency = cart?.currency ?? "INR";
 
-  // Products-only checkout — passes productsOnly flag so checkout filters out services
-  const handleProductsCheckout = () => {
+  const handleProductsCheckout = useCallback(() => {
     if (availableProductItems.length === 0) {
       setError("No available products to checkout. Please remove discontinued items.");
       return;
     }
     router.push("/checkout?productsOnly=true");
-  };
+  }, [availableProductItems.length, router]);
 
-  // Service booking modal confirmed → navigate to checkout in booking mode
-  const handleBookingConfirmed = (item: BuyerCartItem, data: BookingFormData) => {
+  const handleBookingConfirmed = useCallback(
+    (item: BuyerCartItem, data: BookingFormData) => {
+      setBookingItem(null);
+
+      void (async () => {
+        let provider_id = "";
+        let seller_id = "";
+
+        try {
+          const service = await getServiceById(item.item_id);
+          provider_id = service?.provider_id ?? "";
+          seller_id = service?.seller_id ?? "";
+        } catch {
+          // Best-effort enrichment only; checkout has its own fallback resolution.
+        }
+
+        const params = new URLSearchParams({
+          bookingMode: "true",
+          fromCart: "true",
+          cart_item_id: item.ref_id,
+          service_id: item.item_id,
+          provider_id,
+          seller_id,
+          service_name: item.order_item_name,
+          thumbnail: item.order_item_thumbnail ?? "",
+          service_price: String(data.planPrice || item.order_item_price || 0),
+          currency: item.order_item_currency ?? "USD",
+          planId: data.planId,
+          planName: data.planName,
+          bookingDate: data.bookingDate,
+          booking_date: data.bookingDate,
+          timeSlot: data.timeSlot,
+          time_slot: data.timeSlot,
+          serviceType: data.serviceType,
+          serviceLocation: data.serviceLocation,
+          contactPhone: data.contactPhone,
+          specialInstructions: data.specialInstructions,
+        });
+        router.push(`/checkout?${params.toString()}`);
+      })();
+    },
+    [router],
+  );
+
+  const handleClearUnavailable = useCallback(async () => {
+    setIsSaving(true);
+    try {
+      await buyerApi.clearUnavailableCartItems();
+      setSuccess("Unavailable items removed from cart.");
+      await loadCartSilent();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to remove unavailable items.");
+    } finally {
+      setIsSaving(false);
+    }
+  }, [loadCartSilent]);
+
+  const handleCloseBookingModal = useCallback(() => {
     setBookingItem(null);
+  }, []);
 
-    void (async () => {
-      let provider_id = "";
-      let seller_id = "";
-
-      try {
-        const service = await getServiceById(item.item_id);
-        provider_id = service?.provider_id ?? "";
-        seller_id = service?.seller_id ?? "";
-      } catch {
-        // Best-effort enrichment only; checkout has its own fallback resolution.
-      }
-
-      const params = new URLSearchParams({
-        bookingMode: "true",
-        fromCart: "true",
-        cart_item_id: item.ref_id,
-        service_id: item.item_id,
-        provider_id,
-        seller_id,
-        service_name: item.order_item_name,
-        thumbnail: item.order_item_thumbnail ?? "",
-        service_price: String(data.planPrice || item.order_item_price || 0),
-        currency: item.order_item_currency ?? "USD",
-        planId: data.planId,
-        planName: data.planName,
-        bookingDate: data.bookingDate,
-        booking_date: data.bookingDate,
-        timeSlot: data.timeSlot,
-        time_slot: data.timeSlot,
-        serviceType: data.serviceType,
-        serviceLocation: data.serviceLocation,
-        contactPhone: data.contactPhone,
-        specialInstructions: data.specialInstructions,
-      });
-      router.push(`/checkout?${params.toString()}`);
-    })();
-  };
+  const bookingPlans = useMemo(() => {
+    if (!bookingItem) return [];
+    return buildDefaultBookingPlans(bookingItem.order_item_price ?? 0, bookingItem.order_item_currency ?? "USD");
+  }, [bookingItem]);
 
   return (
     <RequireAuth>
@@ -259,30 +482,36 @@ export default function CartPage() {
         <ResponseAlert message={error} variant="error" className="mb-4" />
         <ResponseAlert message={success} variant="success" className="mb-4" />
 
-        {(!isLoading && cartItems.length === 0) ? (
+        {!isLoading && cartItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
               <i className="fa-solid fa-cart-shopping text-2xl text-slate-400" />
             </div>
             <p className="text-base font-semibold text-slate-700">Your cart is empty</p>
             <p className="mt-1 text-sm text-slate-500">Browse products and services to add items.</p>
-            <Link href="/" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark">
+            <Link
+              href="/"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark"
+            >
               <i className="fa-solid fa-bag-shopping" /> Start Shopping
             </Link>
           </div>
         ) : (
           <div className="space-y-6">
-
             {/* ── Products Section ── */}
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3.5">
                 <div className="flex items-center gap-2">
                   <i className="fa-solid fa-box text-primary" />
                   <h2 className="text-sm font-bold text-slate-900">Products</h2>
-                  <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{isLoading ? "-" : productItems.length}</span>
+                  <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">
+                    {isLoading ? "-" : productItems.length}
+                  </span>
                 </div>
                 {availableProductItems.length > 0 && !isLoading && (
-                  <span className="text-xs font-semibold text-slate-600">Total: {currency} {productTotal.toFixed(2)}</span>
+                  <span className="text-xs font-semibold text-slate-600">
+                    Total: {currency} {productTotal.toFixed(2)}
+                  </span>
                 )}
               </div>
               <div className="p-5">
@@ -290,30 +519,25 @@ export default function CartPage() {
                 {cart?.has_price_changes && (
                   <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
                     <i className="fa-solid fa-circle-info text-amber-600 text-sm" />
-                    <span>One or more items in your cart had a price update in the catalog. Current live prices are reflected.</span>
+                    <span>
+                      One or more items in your cart had a price update in the catalog. Current live prices are
+                      reflected.
+                    </span>
                   </div>
                 )}
                 {cart?.unavailable_count !== undefined && cart.unavailable_count > 0 && (
                   <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
                     <div className="flex items-center gap-2">
                       <i className="fa-solid fa-triangle-exclamation text-rose-600 text-sm" />
-                      <span>{cart.unavailable_count} item{cart.unavailable_count > 1 ? 's' : ''} in your cart {cart.unavailable_count > 1 ? 'are' : 'is'} currently unavailable or discontinued.</span>
+                      <span>
+                        {cart.unavailable_count} item{cart.unavailable_count > 1 ? "s" : ""} in your cart{" "}
+                        {cart.unavailable_count > 1 ? "are" : "is"} currently unavailable or discontinued.
+                      </span>
                     </div>
                     <button
                       type="button"
                       disabled={isSaving}
-                      onClick={async () => {
-                        setIsSaving(true);
-                        try {
-                          await buyerApi.clearUnavailableCartItems();
-                          setSuccess("Unavailable items removed from cart.");
-                          await loadCart(false);
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : "Unable to remove unavailable items.");
-                        } finally {
-                          setIsSaving(false);
-                        }
-                      }}
+                      onClick={handleClearUnavailable}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition"
                     >
                       {isSaving && <CircularSpinner sizeClass="h-3 w-3" colorClass="border-white" />}
@@ -336,16 +560,20 @@ export default function CartPage() {
                           key={item.ref_id}
                           item={item}
                           isBusy={busyItemId === item.ref_id || isSaving}
-                          onUpdateQuantity={(qty) => void updateQuantity(item.ref_id, qty)}
-                          onRemove={() => void removeItem(item.ref_id)}
+                          onUpdateQuantity={updateQuantity}
+                          onRemove={removeItem}
                         />
                       ))}
                     </div>
                     {/* Products Checkout Bar */}
                     <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
                       <div>
-                        <p className="text-xs text-slate-500">{availableProductItems.reduce((s, i) => s + i.order_item_quantity, 0)} available item(s)</p>
-                        <p className="text-base font-bold text-slate-900">{currency} {productTotal.toFixed(2)}</p>
+                        <p className="text-xs text-slate-500">
+                          {availableProductItems.reduce((s, i) => s + i.order_item_quantity, 0)} available item(s)
+                        </p>
+                        <p className="text-base font-bold text-slate-900">
+                          {currency} {productTotal.toFixed(2)}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -371,7 +599,9 @@ export default function CartPage() {
               <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3.5">
                 <i className="fa-solid fa-calendar-check text-primary" />
                 <h2 className="text-sm font-bold text-slate-900">Saved Services</h2>
-                <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{isLoading ? "-" : serviceItems.length}</span>
+                <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">
+                  {isLoading ? "-" : serviceItems.length}
+                </span>
                 <span className="ml-auto text-xs text-slate-500">Each service has its own checkout</span>
               </div>
               <div className="p-5">
@@ -384,73 +614,32 @@ export default function CartPage() {
                 ) : (
                   <div className="space-y-4">
                     {serviceItems.map((item) => (
-                      <div key={item.ref_id} className="rounded-xl border border-amber-200 bg-amber-50/30">
-                        <div className="flex items-center gap-3 p-4">
-                          <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                            {item.order_item_thumbnail ? (
-                              <Image
-                                src={item.order_item_thumbnail}
-                                alt={item.order_item_name}
-                                fill
-                                sizes="64px"
-                                className="object-cover"
-                                unoptimized
-                              />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center">
-                                <i className="fa-solid fa-calendar-check text-slate-400" />
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Service</span>
-                            <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.order_item_name}</p>
-                            <p className="mt-0.5 text-sm font-bold text-primary">
-                              {item.order_item_currency ?? "USD"} {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
-                            </p>
-                          </div>
-                          <button type="button" disabled={busyItemId === item.ref_id || isSaving} onClick={() => void removeItem(item.ref_id)} className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50">
-                            Remove
-                          </button>
-                        </div>
-                        <div className="border-t border-amber-200 bg-amber-50/60 px-4 py-3">
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-xs text-slate-600">
-                              <i className="fa-solid fa-circle-info mr-1 text-amber-500" />
-                              Choose date, time &amp; details to book.
-                            </p>
-                            {/* Opens booking modal FIRST, then goes to checkout */}
-                            <button
-                              type="button"
-                              onClick={() => setBookingItem(item)}
-                              className="inline-flex flex-shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition shadow-xs hover:brightness-105 active:scale-98"
-                            >
-                              <i className="fa-solid fa-calendar-check text-[10px]" />
-                              Book &amp; Checkout
-                            </button>
-                          </div>
-                        </div>
-                      </div>
+                      <ServiceCartItemRow
+                        key={item.ref_id}
+                        item={item}
+                        isBusy={busyItemId === item.ref_id || isSaving}
+                        onBook={setBookingItem}
+                        onRemove={removeItem}
+                      />
                     ))}
                   </div>
                 )}
               </div>
             </section>
-
           </div>
         )}
       </AccountPageShell>
 
-      {/* ServiceBookingModal */}
+      {/* Heavy On-Demand ServiceBookingModal loaded dynamically */}
       {bookingItem && (
         <ServiceBookingModal
           serviceName={bookingItem.order_item_name}
           servicePrice={bookingItem.order_item_price ?? 0}
           serviceCurrency={bookingItem.order_item_currency ?? "USD"}
           serviceThumbnail={bookingItem.order_item_thumbnail ?? undefined}
-          plans={buildDefaultBookingPlans(bookingItem.order_item_price ?? 0, bookingItem.order_item_currency ?? "USD")}
+          plans={bookingPlans}
           availableTimeSlots={[]}
-          onClose={() => setBookingItem(null)}
+          onClose={handleCloseBookingModal}
           onConfirm={(data: BookingFormData) => handleBookingConfirmed(bookingItem, data)}
         />
       )}

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 
 import { ProductActions } from "@/components/product/ProductActions";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -33,7 +33,7 @@ type ProductDetailContentProps = {
   onSelectProduct?: (product: ProductData) => void;
 };
 
-function ProductDetailContent({
+const ProductDetailContent = memo(function ProductDetailContent({
   product,
   productsData,
   shopsData,
@@ -509,9 +509,9 @@ function ProductDetailContent({
       </div>
     </section>
   );
-}
+});
 
-export function IndividualProductShell({
+export const IndividualProductShell = memo(function IndividualProductShell({
   selected_product_id,
   productsData,
   shopsData,
@@ -555,4 +555,4 @@ export function IndividualProductShell({
       onSelectProduct={onSelectProduct}
     />
   );
-}
+});

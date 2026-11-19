@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { memo } from "react";
 import type { ServiceProviderData } from "@/types/provider";
 
 type ServiceProviderInfoProps = {
@@ -9,7 +10,7 @@ type ServiceProviderInfoProps = {
   onViewProvider?: (provider: ServiceProviderData) => void;
 };
 
-export function ServiceProviderInfo({ provider, fallback_provider_id, onViewProvider }: ServiceProviderInfoProps) {
+export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider, fallback_provider_id, onViewProvider }: ServiceProviderInfoProps) {
   const providerName = provider?.provider_name ?? provider?.name ?? `Provider ${fallback_provider_id.replace("provider_", "#")}`;
   const providerRating = Number(provider?.provider_rating ?? provider?.rating ?? 4.8);
   const experienceYears = provider?.provider_experience ?? provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 0;
@@ -90,4 +91,6 @@ export function ServiceProviderInfo({ provider, fallback_provider_id, onViewProv
       </div>
     </section>
   );
-}
+});
+
+ServiceProviderInfo.displayName = "ServiceProviderInfo";

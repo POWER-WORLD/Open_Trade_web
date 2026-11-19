@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 
 import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
@@ -25,8 +25,33 @@ type IndividualProviderShellProps = {
 
 const categoryKey = (value?: string) => (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
-export function IndividualProviderShell({ provider, servicesData, onBackToBrowse, onSelectService }: IndividualProviderShellProps) {
+const getSearchText = (service: ServiceData) =>
+  `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags || []).join(" ")} ${service.category || ""} ${service.subCategory || ""}`;
+
+const getCategory = (service: ServiceData) => categoryKey(service.category);
+
+const getRating = (service: ServiceData) => service.rating ?? 0;
+
+const getPrice = (service: ServiceData) => service.service_price || service.pricing?.basePrice || 0;
+
+const getAvailability = (service: ServiceData) =>
+  service.status === "active" && (service.availability?.timeSlots?.length ?? 0) > 0;
+
+export const IndividualProviderShell = memo(function IndividualProviderShell({
+  provider,
+  servicesData,
+  onBackToBrowse,
+  onSelectService,
+}: IndividualProviderShellProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const handleOpenMobileSidebar = useCallback(() => {
+    setMobileSidebarOpen(true);
+  }, []);
+
+  const handleCloseMobileSidebar = useCallback(() => {
+    setMobileSidebarOpen(false);
+  }, []);
 
   const providerScopedServices = useMemo(() => {
     if (!servicesData?.length) {
@@ -43,6 +68,42 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
     [providerScopedServices],
   );
 
+  const renderCard = useCallback(
+    (service: ServiceData) => (
+      <ServicesCard
+        key={service.service_id}
+        service_id={service.service_id}
+        provider_id={provider.provider_id}
+        seller_id={provider.seller_id}
+        service_name={service.service_name}
+        service_description={service.service_description}
+        service_price={service.service_price}
+        service_images={service.service_images}
+        provider_name={provider.provider_name}
+        provider_logo_url={provider.provider_logo_url}
+        href={getServiceDetailHref(service.service_id)}
+        onBook={() => onSelectService(service)}
+        actionLabel="View Service"
+        serviceTitle={service.service_name || service.name}
+        serviceCategory={categoryKey(service.category)}
+        description={service.service_description || service.description}
+        price={service.service_price || service.pricing?.basePrice || 0}
+        currency={service.pricing?.currency || "INR"}
+        priceUnit={service.pricing?.type === "hourly" ? "/hr" : "start"}
+        duration={`${Math.max(1, Math.round((service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60) / 60))}h`}
+        rating={service.rating ?? 4.5}
+        reviewsCount={service.reviewsCount ?? 0}
+        image={service.service_images?.[0] || service.media?.thumbnail}
+        providerName={provider.provider_name}
+        providerAvatarImage={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar}
+        tags={(service.tags || []).slice(0, 3).map((tag) => ({ name: tag, color: "amber" }))}
+        isPopular={(service.bookingCount ?? 0) >= 2000}
+        availableNow={service.status === "active" && (service.availability?.timeSlots?.length ?? 0) > 0}
+      />
+    ),
+    [provider, onSelectService],
+  );
+
   return (
     <>
       <HeroBannerShell>
@@ -50,7 +111,7 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
       </HeroBannerShell>
 
       <MainAreaShell>
-        <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Provider Overview" icon="fa-solid fa-user-tie">
+        <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={handleCloseMobileSidebar} title="Provider Overview" icon="fa-solid fa-user-tie">
           <IndividualServiceProviderSidebar provider={provider} />
         </SidebarShell>
 
@@ -72,12 +133,12 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
           nounLabelOverride="services"
           defaultItemsPerPage={20}
           sidebarToggleLabel="Provider Overview"
-          onToggleSidebar={() => setMobileSidebarOpen(true)}
-          getSearchText={(service) => `${service.service_name || service.name || ""} ${service.service_description || service.description || ""} ${(service.tags || []).join(" ")} ${service.category || ""} ${service.subCategory || ""}`}
-          getCategory={(service) => categoryKey(service.category)}
-          getRating={(service) => service.rating ?? 0}
-          getPrice={(service) => service.service_price || service.pricing?.basePrice || 0}
-          getAvailability={(service) => service.status === "active" && (service.availability?.timeSlots?.length ?? 0) > 0}
+          onToggleSidebar={handleOpenMobileSidebar}
+          getSearchText={getSearchText}
+          getCategory={getCategory}
+          getRating={getRating}
+          getPrice={getPrice}
+          getAvailability={getAvailability}
           emptyState={<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 lg:p-7">No services available for this provider.</div>}
           headerContext={
             <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
@@ -95,38 +156,7 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
               </p>
             </div>
           }
-          renderCard={(service) => (
-            <ServicesCard
-              key={service.service_id}
-              service_id={service.service_id}
-              provider_id={provider.provider_id}
-              seller_id={provider.seller_id}
-              service_name={service.service_name}
-              service_description={service.service_description}
-              service_price={service.service_price}
-              service_images={service.service_images}
-              provider_name={provider.provider_name}
-              provider_logo_url={provider.provider_logo_url}
-              href={getServiceDetailHref(service.service_id)}
-              onBook={() => onSelectService(service)}
-              actionLabel="View Service"
-              serviceTitle={service.service_name || service.name}
-              serviceCategory={categoryKey(service.category)}
-              description={service.service_description || service.description}
-              price={service.service_price || service.pricing?.basePrice || 0}
-              currency={service.pricing?.currency || "INR"}
-              priceUnit={service.pricing?.type === "hourly" ? "/hr" : "start"}
-              duration={`${Math.max(1, Math.round((service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60) / 60))}h`}
-              rating={service.rating ?? 4.5}
-              reviewsCount={service.reviewsCount ?? 0}
-              image={service.service_images?.[0] || service.media?.thumbnail}
-              providerName={provider.provider_name}
-              providerAvatarImage={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar}
-              tags={(service.tags || []).slice(0, 3).map((tag) => ({ name: tag, color: "amber" }))}
-              isPopular={(service.bookingCount ?? 0) >= 2000}
-              availableNow={service.status === "active" && (service.availability?.timeSlots?.length ?? 0) > 0}
-            />
-          )}
+          renderCard={renderCard}
         />
       </MainAreaShell>
        {/* service provider review */}
@@ -140,4 +170,4 @@ export function IndividualProviderShell({ provider, servicesData, onBackToBrowse
       </div>
     </>
   );
-}
+});

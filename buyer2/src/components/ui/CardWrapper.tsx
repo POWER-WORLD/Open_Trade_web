@@ -2,7 +2,7 @@
  * CardWrapper — Universal card surface primitive with responsive elevation,
  * accessible interactive focus outlines, and semantic HTML tag rendering.
  */
-import { forwardRef, type ElementType, type HTMLAttributes, type ReactNode } from "react";
+import { forwardRef, memo, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 
 export type CardHoverEffect = "lift" | "glow" | "subtle" | "none";
 
@@ -21,36 +21,38 @@ const HOVER_EFFECT_MAP: Record<CardHoverEffect, string> = {
   none: "",
 };
 
-export const CardWrapper = forwardRef<HTMLDivElement, CardWrapperProps>(
-  (
-    {
-      children,
-      className = "",
-      as: Component = "article",
-      interactive = false,
-      hoverEffect = "none",
-      tabIndex,
-      ...rest
-    },
-    ref,
-  ) => {
-    const isInteractive = interactive || typeof rest.onClick === "function" || tabIndex !== undefined;
-    const hoverClass = HOVER_EFFECT_MAP[hoverEffect];
-    const interactiveClasses = isInteractive
-      ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
-      : "";
+export const CardWrapper = memo(
+  forwardRef<HTMLDivElement, CardWrapperProps>(
+    (
+      {
+        children,
+        className = "",
+        as: Component = "article",
+        interactive = false,
+        hoverEffect = "none",
+        tabIndex,
+        ...rest
+      },
+      ref,
+    ) => {
+      const isInteractive = interactive || typeof rest.onClick === "function" || tabIndex !== undefined;
+      const hoverClass = HOVER_EFFECT_MAP[hoverEffect];
+      const interactiveClasses = isInteractive
+        ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+        : "";
 
-    return (
-      <Component
-        ref={ref}
-        tabIndex={tabIndex ?? (interactive ? 0 : undefined)}
-        className={`${interactiveClasses} ${hoverClass} ${className}`}
-        {...rest}
-      >
-        {children}
-      </Component>
-    );
-  },
+      return (
+        <Component
+          ref={ref}
+          tabIndex={tabIndex ?? (interactive ? 0 : undefined)}
+          className={`${interactiveClasses} ${hoverClass} ${className}`}
+          {...rest}
+        >
+          {children}
+        </Component>
+      );
+    },
+  ),
 );
 
 CardWrapper.displayName = "CardWrapper";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
@@ -67,20 +67,29 @@ const FOOTER_SECTIONS: FooterSection[] = [
   },
 ];
 
-export function FooterLinks() {
+export const FooterLinks = memo(function FooterLinks() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [toast, setToast] = useState<{ message: string; variant: "success" | "error" | "info"; key: number } | null>(null);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const subscribeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const toggleSection = (id: string) => {
+  useEffect(() => {
+    return () => {
+      if (subscribeTimeoutRef.current) {
+        clearTimeout(subscribeTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const toggleSection = useCallback((id: string) => {
     setOpenSections((prev) => ({
       ...prev,
       [id]: !prev[id],
     }));
-  };
+  }, []);
 
-  const handleSubscribe = (e: FormEvent) => {
+  const handleSubscribe = useCallback((e: FormEvent) => {
     e.preventDefault();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setToast({
@@ -95,7 +104,10 @@ export function FooterLinks() {
     setToast(null);
 
     // Simulate newsletter subscription
-    setTimeout(() => {
+    if (subscribeTimeoutRef.current) {
+      clearTimeout(subscribeTimeoutRef.current);
+    }
+    subscribeTimeoutRef.current = setTimeout(() => {
       const storageKey = "openedtrade_newsletter_subscribers";
       let existing: string[] = [];
       try {
@@ -123,7 +135,7 @@ export function FooterLinks() {
         setEmail("");
       }
     }, 900);
-  };
+  }, [email]);
 
   return (
     <div
@@ -341,4 +353,4 @@ export function FooterLinks() {
       )}
     </div>
   );
-}
+});

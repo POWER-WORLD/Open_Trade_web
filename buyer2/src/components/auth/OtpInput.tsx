@@ -1,6 +1,6 @@
 "use client";
 
-import { type ClipboardEvent, type KeyboardEvent, useRef } from "react";
+import { memo, useCallback, useMemo, type ClipboardEvent, type KeyboardEvent, useRef } from "react";
 
 type OtpInputProps = {
   length?: number;
@@ -9,13 +9,15 @@ type OtpInputProps = {
   disabled?: boolean;
 };
 
-export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpInputProps) {
+export const OtpInput = memo(function OtpInput({ length = 6, value, onChange, disabled = false }: OtpInputProps) {
   const inputRefs = useRef<HTMLInputElement[]>([]);
 
-  const valDigits = value.split("").slice(0, length);
-  const digits = Array.from({ length }, (_, i) => valDigits[i] || "");
+  const digits = useMemo(() => {
+    const valDigits = value.split("").slice(0, length);
+    return Array.from({ length }, (_, i) => valDigits[i] || "");
+  }, [length, value]);
 
-  const handleChange = (val: string, index: number) => {
+  const handleChange = useCallback((val: string, index: number) => {
     // Only accept numeric digits
     if (val && !/^\d$/.test(val)) return;
 
@@ -29,9 +31,9 @@ export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpI
     if (val && index < length - 1) {
       inputRefs.current[index + 1]?.focus();
     }
-  };
+  }, [digits, length, onChange]);
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>, index: number) => {
+  const handleKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>, index: number) => {
     if (e.key === "Backspace") {
       if (!digits[index] && index > 0) {
         // Move focus back and clear previous box
@@ -51,9 +53,9 @@ export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpI
     } else if (e.key === "ArrowRight" && index < length - 1) {
       inputRefs.current[index + 1]?.focus();
     }
-  };
+  }, [digits, length, onChange]);
 
-  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = useCallback((e: ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     if (disabled) return;
 
@@ -75,7 +77,7 @@ export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpI
     // Focus appropriate input box after paste
     const focusIndex = Math.min(pasteDigits.length, length - 1);
     inputRefs.current[focusIndex]?.focus();
-  };
+  }, [digits, disabled, length, onChange]);
 
   return (
     <div className="flex justify-center gap-2 sm:gap-3">
@@ -101,4 +103,6 @@ export function OtpInput({ length = 6, value, onChange, disabled = false }: OtpI
         ))}
     </div>
   );
-}
+});
+
+OtpInput.displayName = "OtpInput";

@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useRef } from "react";
+import { memo, type ReactNode, useRef } from "react";
 
 import { SidebarHeader } from "@/components/layout/sidebar/SidebarHeader";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -19,7 +18,7 @@ export interface SidebarShellProps {
   triggerRef?: React.RefObject<HTMLElement | null>;
 }
 
-export function SidebarShell({
+export const SidebarShell = memo(function SidebarShell({
   children,
   title = "Filters",
   icon = "fa-solid fa-sliders",
@@ -129,4 +128,4 @@ export function SidebarShell({
       </aside>
     </>
   );
-}
+});
