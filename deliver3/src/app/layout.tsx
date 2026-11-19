@@ -6,13 +6,13 @@ import "@/styles/globals.css";
 const sora = Sora({
   subsets: ["latin"],
   variable: "--font-display",
-  weight: ["400", "500", "600", "700"]
+  display: "swap",
 });
 
 const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-body",
-  weight: ["400", "500", "600", "700"]
+  display: "swap",
 });
 
 export const metadata: Metadata = {

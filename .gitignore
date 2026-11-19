@@ -41,6 +41,7 @@ next-env.d.ts
 api-tests/
 graphify-out/
 docs/
+agents/
 
 # other files
 other_information.txt
