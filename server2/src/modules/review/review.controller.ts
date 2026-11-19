@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import { sendSuccess } from '../../utils/response';
-import { AppError } from '../../utils/appError';
+import { requireBuyerId } from '../../middlewares/auth.middleware';
 import { reviewService } from './review.service';
 import {
   createReviewSchema,
@@ -14,14 +14,6 @@ import {
   reportSchema,
   eligibilityQuerySchema,
 } from './review.schema';
-
-function requireBuyerId(req: Request): string {
-  const buyer_id = req.auth?.buyer_id;
-  if (!buyer_id) {
-    throw new AppError(401, 'Authorization required.');
-  }
-  return buyer_id;
-}
 
 /* ---- Create Review ---- */
 export async function createReviewController(

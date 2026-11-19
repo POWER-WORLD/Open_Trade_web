@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 
@@ -321,12 +322,16 @@ export function ServiceBookingModal({
         <div className="flex items-center justify-between border-b border-slate-200/80 bg-white px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
             {serviceThumbnail && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={serviceThumbnail}
-                alt=""
-                className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover"
-              />
+              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-slate-200">
+                <Image
+                  src={serviceThumbnail}
+                  alt={serviceName || "Service"}
+                  fill
+                  sizes="44px"
+                  className="object-cover"
+                  unoptimized
+                />
+              </div>
             )}
             <div className="min-w-0">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">

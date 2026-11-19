@@ -1,5 +1,5 @@
-import type { ProductData } from "@/lib/productData";
-import type { ServiceData } from "@/lib/serviceData";
+import type { ProductData } from "@/types/product";
+import type { ServiceData } from "@/types/service";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
 

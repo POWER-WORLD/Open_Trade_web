@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from "react";
 
@@ -720,10 +721,13 @@ export default function SettingsPage() {
                   <div className="relative flex-shrink-0">
                     {avatarUrl ? (
                       <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-primary shadow-sm bg-white">
-                        <img
+                        <Image
                           src={avatarUrl}
                           alt={formState.buyer_full_name || "Profile Photo"}
-                          className="h-full w-full object-cover"
+                          fill
+                          sizes="80px"
+                          className="object-cover"
+                          unoptimized
                         />
                       </div>
                     ) : (

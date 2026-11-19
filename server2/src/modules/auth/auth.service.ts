@@ -24,7 +24,7 @@ type PublicBuyerUser = {
   buyer_updated_at: Date;
 };
 
-function toPublicUser(user: BuyerUser): PublicBuyerUser {
+export function toPublicUser(user: BuyerUser): PublicBuyerUser {
   return {
     buyer_id: user.buyer_id,
     user_id: user.user_id,

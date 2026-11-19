@@ -16,7 +16,7 @@ export function isOriginAllowed(origin: string | undefined, allowedOrigins: stri
       const regexString =
         '^' +
         pattern
-          .replace(/[-\/\\^$+?.()|[\]{}]/g, '\\$&') // escape regex special chars
+          .replace(/[-/\\^$+?.()|[\]{}]/g, '\\$&') // escape regex special chars
           .replace(/\\\*/g, '[a-zA-Z0-9-]+') +
         '$'; // replace * with alphanumeric subdomain regex
       const regex = new RegExp(regexString, 'i');

@@ -4,7 +4,9 @@ import { z } from 'zod';
 
 try {
   dns.setDefaultResultOrder('verbatim');
-} catch (e) {}
+} catch {
+  // Ignored: Node runtime fallback when setDefaultResultOrder is not supported
+}
 
 const envSchema = z.object({
   // Application

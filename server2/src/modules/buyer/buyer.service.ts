@@ -1,4 +1,4 @@
-import type { BuyerUser, BuyerAddress as PrismaBuyerAddress, BuyerCart as PrismaBuyerCart, Order, OrderItem, Booking } from '@prisma/client';
+import type { BuyerUser, BuyerAddress as PrismaBuyerAddress, BuyerCart as PrismaBuyerCart } from '@prisma/client';
 import mongoose from 'mongoose';
 
 import { prisma } from '../../config/db';
@@ -6,6 +6,7 @@ import { marketplaceService } from '../marketplace/marketplace.service';
 import { AppError } from '../../utils/appError';
 import { comparePassword, hashPassword } from '../../utils/hash';
 import { authRepository } from '../auth/auth.repository';
+import { toPublicUser } from '../auth/auth.service';
 import { otpService } from '../../services/email/otp.service';
 import { urlsConfig } from '../../config/urls.config';
 import { authConfig } from '../../config/auth.config';
@@ -26,7 +27,7 @@ import {
   NotificationModel,
 } from '../messages/messages.model';
 import { generateOrderNumber, getPublicOrderNumber, generateEventId } from '../orders/orderUtils';
-import { validateStatusTransition, getDefaultEventMessage } from '../orders/orderStateMachine';
+import { validateStatusTransition } from '../orders/orderStateMachine';
 import type {
   AddAddressInput,
   AddCartItemInput,
@@ -285,7 +286,9 @@ async function notifySellerOrderCreated(orderData: {
       }),
       signal: AbortSignal.timeout(2000),
     });
-  } catch {}
+  } catch {
+    // Non-blocking: order creation succeeds even if seller notification fails
+  }
 }
 
 async function notifySellerOrderCancelled(orderData: {
@@ -353,7 +356,9 @@ async function notifySellerOrderCancelled(orderData: {
       }),
       signal: AbortSignal.timeout(2000),
     });
-  } catch {}
+  } catch {
+    // Non-blocking: order creation succeeds even if seller notification fails
+  }
 }
 
 async function notifySellerBookingCreated(bookingData: {
@@ -406,7 +411,9 @@ async function notifySellerBookingCreated(bookingData: {
       }),
       signal: AbortSignal.timeout(2000),
     });
-  } catch {}
+  } catch {
+    // Non-blocking: order creation succeeds even if seller notification fails
+  }
 }
 
 async function notifySellerBookingCancelled(bookingData: {
@@ -451,7 +458,9 @@ async function notifySellerBookingCancelled(bookingData: {
       }),
       signal: AbortSignal.timeout(2000),
     });
-  } catch {}
+  } catch {
+    // Non-blocking: order creation succeeds even if seller notification fails
+  }
 }
 
 export type PublicBuyerUser = {
@@ -557,22 +566,6 @@ function toAddress(address: PrismaBuyerAddress): BuyerAddress {
   };
 }
 
-function toPublicUser(user: BuyerUser): PublicBuyerUser {
-  return {
-    buyer_id: user.buyer_id,
-    user_id: user.user_id,
-    buyer_full_name: user.buyer_full_name,
-    buyer_email: user.buyer_email,
-    buyer_phone_number: user.buyer_phone_number,
-    buyer_profile_image: user.buyer_profile_image,
-    buyer_email_verified: user.buyer_email_verified,
-    buyer_phone_verified: user.buyer_phone_verified,
-    buyer_account_status: user.buyer_account_status,
-    buyer_created_at: user.buyer_created_at,
-    buyer_updated_at: user.buyer_updated_at,
-  };
-}
-
 function toNumber(val: any): number | null {
   if (val === null || val === undefined) return null;
   return Number(val);
@@ -638,7 +631,7 @@ export const buyerService = {
 
     let mongoProfile: any = null;
     try {
-      if (mongoose.connection.readyState === 1) {
+      if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
         mongoProfile = await BuyerProfileModel.findOne({ buyer_id }).lean();
         if (!mongoProfile) {
           mongoProfile = await BuyerProfileModel.create({
@@ -773,7 +766,7 @@ export const buyerService = {
 
     let mongoProfile: any = null;
     try {
-      if (mongoose.connection.readyState === 1) {
+      if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
         const mongoUpdate: any = {};
         if (payload.buyer_profile_image !== undefined) {
           mongoUpdate.buyer_profile_image = payload.buyer_profile_image || null;
@@ -840,7 +833,7 @@ export const buyerService = {
     }
 
     let mongoProfile: any = null;
-    if (mongoose.connection.readyState === 1) {
+    if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
       const mongoUpdate: any = {};
       if (payload.theme) mongoUpdate['preferences.theme'] = payload.theme;
       if (payload.language) mongoUpdate['preferences.language'] = payload.language;
@@ -944,7 +937,7 @@ export const buyerService = {
 
     // 3. Perform MongoDB Cascade Deletion across all document collections
     try {
-      if (mongoose.connection.readyState === 1) {
+      if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
         const db = mongoose.connection.db;
 
         const mongoDeletionTasks: Promise<any>[] = [
@@ -1060,7 +1053,9 @@ export const buyerService = {
           } else {
             liveProduct = await marketplaceService.getProductById(item.item_id);
           }
-        } catch (_) {}
+        } catch {
+          // Entity lookup fallback when item no longer exists in marketplace
+        }
 
         const isService = Boolean(liveService || item.item_type === 'service' || item.product_or_service === 'service');
         const entity = isService ? liveService : liveProduct;
@@ -1295,7 +1290,9 @@ export const buyerService = {
       entity = isService
         ? await marketplaceService.getServiceById(existing.item_id)
         : await marketplaceService.getProductById(existing.item_id);
-    } catch (_) {}
+    } catch {
+      // Entity lookup fallback when item no longer exists in marketplace
+    }
 
     const livePrice = isService
       ? entity?.pricing?.salePrice || entity?.pricing?.basePrice || entity?.pricing?.listPrice || toNumber(updated.order_item_price)
@@ -1377,7 +1374,9 @@ export const buyerService = {
           } else {
             entity = await marketplaceService.getProductById(item.item_id);
           }
-        } catch (_) {}
+        } catch {
+          // Entity lookup fallback when item no longer exists in marketplace
+        }
 
         const isDiscontinued = !entity;
         const isInactive = Boolean(
@@ -2319,7 +2318,7 @@ export const buyerService = {
   },
 
   async createBooking(buyer_id: string, payload: CreateBookingInput) {
-    const buyer = await ensureActiveBuyer(buyer_id);
+    await ensureActiveBuyer(buyer_id);
 
     const liveService = await marketplaceService.getServiceById(payload.service_id);
     if (!liveService) {

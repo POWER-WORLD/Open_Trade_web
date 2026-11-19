@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { verifyAccessToken } from '../../utils/token';
-import { readConversationParamsSchema, sendMessageBodySchema } from './messages.schema';
+import { sendMessageBodySchema } from './messages.schema';
 import { messagesService, formatIdentity, uniqueIdentifiers } from './messages.service';
 
 type SocketAck<T> = (response: { ok: true; data: T } | { ok: false; error: { message: string } }) => void;
@@ -160,7 +160,7 @@ function handleConnection(socket: AuthenticatedSocket): void {
   socketIdentitiesMap.set(socket.id, identities);
 
   for (const participantId of identities) {
-    socket.join(roomForParticipant(participantId));
+    void socket.join(roomForParticipant(participantId));
     addSocketPresence(participantId, socket.id);
   }
 

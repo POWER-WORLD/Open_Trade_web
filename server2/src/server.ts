@@ -1,7 +1,9 @@
 import dns from 'node:dns';
 try {
   dns.setDefaultResultOrder('ipv4first');
-} catch {}
+} catch {
+  // Fallback if platform does not support setDefaultResultOrder
+}
 
 import type { Server } from 'node:http';
 import { createServer } from 'node:http';
@@ -18,7 +20,7 @@ let server: Server | null = null;
 
 async function bootstrap(): Promise<void> {
   let dbStatus: DatabaseConnectionStatus = { mongoConnected: false, postgresConnected: false };
-  let lastError: any = null;
+  let lastError: unknown = null;
 
   try {
     dbStatus = await connectDatabase();
@@ -41,7 +43,8 @@ async function bootstrap(): Promise<void> {
     console.info(`[Server2] MongoDB connected: ${dbStatus.mongoConnected ? 'Yes' : 'No'}`);
     console.info(`[Server2] PostgreSQL connected: ${dbStatus.postgresConnected ? 'Yes' : 'No'}`);
     if (lastError) {
-      console.error(`[Server2] Startup error: ${lastError.message || lastError}`);
+      const errorMessage = lastError instanceof Error ? lastError.message : String(lastError);
+      console.error(`[Server2] Startup error: ${errorMessage}`);
       console.error('[Server2] Full error details:', lastError);
     }
     // Start OTP expiry cleanup job after DB connections are confirmed
@@ -50,6 +53,7 @@ async function bootstrap(): Promise<void> {
 }
 
 async function shutdown(signal: string): Promise<void> {
+  console.info(`[Server2] Shutting down service due to ${signal}...`);
   if (server) {
     await new Promise<void>((resolve, reject) => {
       server?.close((error) => {
@@ -79,8 +83,9 @@ process.on('SIGTERM', () => {
   });
 });
 
-void bootstrap().catch((err) => {
-  console.error(`[Server2] Bootstrap failed: ${err?.message || err}`);
+void bootstrap().catch((err: unknown) => {
+  const errorMessage = err instanceof Error ? err.message : String(err);
+  console.error(`[Server2] Bootstrap failed: ${errorMessage}`);
   console.error('[Server2] Full error details:', err);
   process.exit(1);
 });

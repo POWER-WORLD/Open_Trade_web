@@ -3,7 +3,12 @@
 import { useMemo } from "react";
 
 import type { ProductData, ProductVariant } from "@/types/product";
-import { formatMoney } from "@/utils/formatters";
+import {
+  calculateRatingBreakdown,
+  formatMoney,
+  toSentenceCase,
+  type RatingBreakdownItem,
+} from "@/utils/formatters";
 import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
 
 export type ProductDetailReview = {
@@ -16,23 +21,9 @@ export type ProductDetailReview = {
   verifiedPurchase: boolean;
 };
 
-export type ProductRatingBreakdown = {
-  stars: number;
-  count: number;
-  percentage: number;
-};
+export type ProductRatingBreakdown = RatingBreakdownItem;
 
 const reviewerPool = ["Alex M.", "Jordan K.", "Taylor P.", "Sam R.", "Morgan L.", "Riley N."];
-
-const toMoney = formatMoney;
-
-const toSentenceCase = (value: string) =>
-  value
-    .replace(/([A-Z])/g, " $1")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
 
 function computeVariantDelta(selectedVariants: Record<string, string>, variants: ProductVariant[]): number {
   return variants.reduce((total, variantGroup, groupIndex) => {
@@ -45,39 +36,6 @@ function computeVariantDelta(selectedVariants: Record<string, string>, variants:
 
     return total + groupIndex * 1.25 + selectedIndex * 2.5;
   }, 0);
-}
-
-function buildRatingBreakdown(rating: number, reviewsCount: number): ProductRatingBreakdown[] {
-  const baseWeights = [0.5, 0.26, 0.13, 0.07, 0.04];
-  const ratingShift = Math.max(-0.1, Math.min(0.1, (rating - 4.2) * 0.04));
-  const adjusted = [
-    baseWeights[0] + ratingShift,
-    baseWeights[1] + ratingShift * 0.15,
-    baseWeights[2],
-    baseWeights[3] - ratingShift * 0.6,
-    baseWeights[4] - ratingShift * 0.55,
-  ];
-
-  const sanitized = adjusted.map((weight) => Math.max(0.01, weight));
-  const weightSum = sanitized.reduce((sum, weight) => sum + weight, 0);
-  const normalized = sanitized.map((weight) => weight / weightSum);
-
-  let remaining = reviewsCount;
-
-  return [5, 4, 3, 2, 1].map((stars, index) => {
-    const isLast = index === 4;
-    const count = isLast ? remaining : Math.round(reviewsCount * normalized[index]);
-
-    if (!isLast) {
-      remaining -= count;
-    }
-
-    return {
-      stars,
-      count,
-      percentage: reviewsCount > 0 ? Math.round((count / reviewsCount) * 100) : 0,
-    };
-  });
 }
 
 export function getDefaultVariantSelection(variants: ProductVariant[]): Record<string, string> {
@@ -170,7 +128,7 @@ export function useProductDetail(product: ProductData, productsData: ProductData
 
   const resolvedRating = Number(product.rating ?? 4.5);
   const resolvedReviewsCount = Number(product.reviewsCount ?? 0);
-  const ratingBreakdown = useMemo(() => buildRatingBreakdown(resolvedRating, resolvedReviewsCount), [resolvedRating, resolvedReviewsCount]);
+  const ratingBreakdown = useMemo(() => calculateRatingBreakdown(resolvedRating, resolvedReviewsCount), [resolvedRating, resolvedReviewsCount]);
 
   const reviews = useMemo<ProductDetailReview[]>(() => {
     const tags = product.tags ?? [];
@@ -216,8 +174,8 @@ export function useProductDetail(product: ProductData, productsData: ProductData
     currentPrice,
     originalPrice,
     effectiveDiscountPercent,
-    currentPriceLabel: toMoney(currentPrice, currency),
-    originalPriceLabel: originalPrice ? toMoney(originalPrice, currency) : null,
+    currentPriceLabel: formatMoney(currentPrice, currency),
+    originalPriceLabel: originalPrice ? formatMoney(originalPrice, currency) : null,
     shortDescription,
     specifications,
     features,

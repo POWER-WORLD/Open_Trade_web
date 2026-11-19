@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -46,8 +47,14 @@ function CartItemRow({
     }`}>
       <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
         {item.order_item_thumbnail ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.order_item_thumbnail} alt={item.order_item_name} className={`h-full w-full object-cover ${isUnavailable ? "grayscale" : ""}`} loading="lazy" />
+          <Image
+            src={item.order_item_thumbnail}
+            alt={item.order_item_name}
+            fill
+            sizes="64px"
+            className={`object-cover ${isUnavailable ? "grayscale" : ""}`}
+            unoptimized
+          />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <i className={`${isService ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
@@ -381,8 +388,14 @@ export default function CartPage() {
                         <div className="flex items-center gap-3 p-4">
                           <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
                             {item.order_item_thumbnail ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={item.order_item_thumbnail} alt={item.order_item_name} className="h-full w-full object-cover" loading="lazy" />
+                              <Image
+                                src={item.order_item_thumbnail}
+                                alt={item.order_item_name}
+                                fill
+                                sizes="64px"
+                                className="object-cover"
+                                unoptimized
+                              />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center">
                                 <i className="fa-solid fa-calendar-check text-slate-400" />

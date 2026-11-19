@@ -32,19 +32,8 @@ export const getShopCardColumnCount = (width: number): number => {
   return 5;
 };
 
-export const getProviderCardColumnCount = (width: number): number => {
-  return getShopCardColumnCount(width);
-};
-
-export const getProductCardColumnCount = (width: number): number => {
-  return getShopCardColumnCount(width);
-};
-
-export const getServiceCardColumnCount = (width: number): number => {
-  return getShopCardColumnCount(width);
-};
-
-export const getDenseCardColumnCount = (width: number): number => {
-  return getShopCardColumnCount(width);
-};
+export const getProviderCardColumnCount = getShopCardColumnCount;
+export const getProductCardColumnCount = getShopCardColumnCount;
+export const getServiceCardColumnCount = getShopCardColumnCount;
+export const getDenseCardColumnCount = getShopCardColumnCount;
 

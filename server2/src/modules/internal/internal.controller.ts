@@ -11,7 +11,7 @@ import {
 } from '../messages/messages.model';
 import { emitMessagesNew, emitMessagesRead, emitOrderStatusUpdated } from '../messages/messages.socket';
 import { buildParticipantsKey, getSellerIdentityAliases } from '../messages/messages.service';
-import { validateStatusTransition, normalizeOrderStatus, getDefaultEventMessage, CanonicalOrderStatus } from '../orders/orderStateMachine';
+import { validateStatusTransition, getDefaultEventMessage, CanonicalOrderStatus } from '../orders/orderStateMachine';
 import { generateEventId, getPublicOrderNumber } from '../orders/orderUtils';
 
 const formatStatus = (value: unknown) => String(value || '').trim().toLowerCase();

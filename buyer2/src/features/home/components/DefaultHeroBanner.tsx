@@ -1,79 +1,18 @@
-"use client";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
 
 export type DefaultHeroBannerProps = {
   compact?: boolean;
   title?: string;
   subtitle?: string;
-  image?: string;
-  primaryCtaLabel?: string;
-  primaryCtaHref?: string;
-  secondaryCtaLabel?: string;
-  secondaryCtaHref?: string;
   overlayClassName?: string;
 };
-
-const SEARCH_TABS = [
-  { id: "all", label: "All Marketplace", icon: "fa-solid fa-globe" },
-  { id: "products", label: "Products", icon: "fa-solid fa-box" },
-  { id: "services", label: "Services", icon: "fa-solid fa-screwdriver-wrench" },
-  { id: "shops", label: "Stores", icon: "fa-solid fa-store" },
-  { id: "providers", label: "Freelancers", icon: "fa-solid fa-user-tie" },
-] as const;
-
-type SearchTabId = (typeof SEARCH_TABS)[number]["id"];
-
-const TRENDING_TAGS = [
-  { label: "Electronics", href: "/products" },
-  { label: "Web Development", href: "/services" },
-  { label: "Graphic Design", href: "/providers" },
-  { label: "Fashion & Apparel", href: "/products" },
-  { label: "Local Home Services", href: "/services" },
-];
 
 export function DefaultHeroBanner({
   compact = false,
   title = "One Marketplace. Endless Opportunities.",
   subtitle = "Buy • Sell • Hire • Grow — Discover verified shops, premium products, top services, and professional providers in one place.",
-  image = "/images/openedtrade-hero-banner.jpg",
-  primaryCtaLabel = "Explore Marketplace",
-  primaryCtaHref = "/shops",
-  secondaryCtaLabel = "Today's Deals",
-  secondaryCtaHref = "/deals",
   overlayClassName = "",
 }: DefaultHeroBannerProps) {
-  const router = useRouter();
-  const [activeTab, setActiveTab] = useState<SearchTabId>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const handleHeroSearch = (e: FormEvent) => {
-    e.preventDefault();
-    const query = searchQuery.trim();
-    const encoded = encodeURIComponent(query);
-
-    switch (activeTab) {
-      case "products":
-        router.push(query ? `/products?q=${encoded}` : "/products");
-        break;
-      case "services":
-        router.push(query ? `/services?q=${encoded}` : "/services");
-        break;
-      case "shops":
-        router.push(query ? `/shops?q=${encoded}` : "/shops");
-        break;
-      case "providers":
-        router.push(query ? `/providers?q=${encoded}` : "/providers");
-        break;
-      case "all":
-      default:
-        router.push(query ? `/products?q=${encoded}` : "/products");
-        break;
-    }
-  };
-
   // Compact Variant (used on subpages like /deals, /new, /featured)
   if (compact) {
     return (
@@ -117,12 +56,10 @@ export function DefaultHeroBanner({
       <div className="pointer-events-none absolute -bottom-10 left-10 h-72 w-72 rounded-full bg-yellow-300/20 blur-3xl" />
 
       <div className="relative z-10 mx-auto max-w-[1920px] px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16 lg:px-8 xl:px-12">
-
         {/* 2-Column Hero Showcase */}
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8 xl:gap-14">
-          {/* Left Column: Core Value Proposition & Search Engine */}
+          {/* Left Column: Core Value Proposition */}
           <div className="lg:col-span-7 xl:col-span-7">
-
             {/* Main Headline */}
             <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl lg:text-5xl xl:text-6xl leading-[1.12]">
               One Marketplace.{" "}
@@ -136,8 +73,6 @@ export function DefaultHeroBanner({
               Connecting buyers with verified digital stores, global products, freelance specialists,
               and professional local service providers worldwide.
             </p>
-
-            
 
             {/* Trust Metrics Strip */}
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -162,9 +97,7 @@ export function DefaultHeroBanner({
               </div>
             </div>
           </div>
-
         </div>
-
 
         {/* Bottom Future of Commerce Ribbon */}
         <div className="mt-8 flex justify-center">

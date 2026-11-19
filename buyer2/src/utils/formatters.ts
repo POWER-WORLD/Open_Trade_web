@@ -1,6 +1,8 @@
+import type { RatingBreakdownItem } from "@/types/review";
+
 /**
  * Global standardized formatters with caching.
- * Caches Intl.NumberFormat instances to avoid expensive constructor overhead in render loops.
+ * Caches Intl.NumberFormat and Intl.DateTimeFormat instances to avoid expensive constructor overhead in render loops.
  */
 
 const numberFormatters = new Map<string, Intl.NumberFormat>();
@@ -46,6 +48,150 @@ export function formatMoney(
     return `${currency} 0.00`;
   }
   return getCurrencyFormatter(currency, fractionDigits).format(num);
+}
+
+/**
+ * Standard alias for formatMoney.
+ */
+export const formatCurrency = formatMoney;
+
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getDateTimeFormatter(
+  locale: string = "en-US",
+  options?: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const optionsKey = options ? JSON.stringify(options) : "default";
+  const cacheKey = `${locale}:${optionsKey}`;
+
+  let formatter = dateTimeFormatters.get(cacheKey);
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat(locale, options);
+    } catch {
+      formatter = new Intl.DateTimeFormat("en-US", options);
+    }
+    dateTimeFormatters.set(cacheKey, formatter);
+  }
+  return formatter;
+}
+
+/**
+ * Standardized date formatter with cached Intl.DateTimeFormat instances.
+ * Safely handles null, undefined, invalid date strings, and numbers.
+ */
+export function formatDate(
+  dateInput: string | number | Date | null | undefined,
+  locale: string = "en-US",
+  options: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", year: "numeric" },
+): string {
+  if (dateInput === null || dateInput === undefined || dateInput === "") {
+    return "—";
+  }
+
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) {
+    return typeof dateInput === "string" ? dateInput : "—";
+  }
+
+  return getDateTimeFormatter(locale, options).format(d);
+}
+
+/**
+ * Standardized date-time formatter with cached Intl.DateTimeFormat instances.
+ */
+export function formatDateTime(
+  dateInput: string | number | Date | null | undefined,
+  locale: string = "en-US",
+  options: Intl.DateTimeFormatOptions = {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  },
+): string {
+  return formatDate(dateInput, locale, options);
+}
+
+/**
+ * Standardized identity string normalizer.
+ * Trims and standardizes IDs/emails/names for comparison and storage.
+ */
+export function formatIdentity(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .toUpperCase();
+}
+
+/**
+ * Converts camelCase, snake_case, and kebab-case strings to Title Case.
+ */
+export function toTitleCase(value: string | null | undefined): string {
+  if (!value) return "";
+  return value
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+/**
+ * Converts camelCase, snake_case, and kebab-case strings to Sentence Case.
+ */
+export function toSentenceCase(value: string | null | undefined): string {
+  if (!value) return "";
+  return value
+    .replace(/([A-Z])/g, " $1")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+export type { RatingBreakdownItem } from "@/types/review";
+
+/**
+ * Deterministically calculates a 5-star to 1-star rating breakdown.
+ * Unifies duplicate rating breakdown math across products and services.
+ */
+export function calculateRatingBreakdown(
+  rating: number,
+  reviewsCount: number,
+): RatingBreakdownItem[] {
+  const safeRating = Number.isFinite(rating) && rating > 0 ? rating : 4.5;
+  const safeReviewsCount = Number.isFinite(reviewsCount) && reviewsCount > 0 ? reviewsCount : 0;
+
+  const baseWeights = [0.52, 0.25, 0.12, 0.07, 0.04];
+  const ratingShift = Math.max(-0.12, Math.min(0.12, (safeRating - 4.2) * 0.05));
+  const adjusted = [
+    baseWeights[0] + ratingShift,
+    baseWeights[1] + ratingShift * 0.12,
+    baseWeights[2],
+    baseWeights[3] - ratingShift * 0.55,
+    baseWeights[4] - ratingShift * 0.58,
+  ];
+
+  const sanitized = adjusted.map((weight) => Math.max(0.01, weight));
+  const weightSum = sanitized.reduce((sum, weight) => sum + weight, 0);
+  const normalized = sanitized.map((weight) => weight / weightSum);
+
+  let remaining = safeReviewsCount;
+
+  return [5, 4, 3, 2, 1].map((stars, index) => {
+    const isLast = index === 4;
+    const count = isLast ? remaining : Math.round(safeReviewsCount * normalized[index]);
+
+    if (!isLast) {
+      remaining -= count;
+    }
+
+    return {
+      stars,
+      count,
+      percentage: safeReviewsCount > 0 ? Math.round((count / safeReviewsCount) * 100) : 0,
+    };
+  });
 }
 
 /**

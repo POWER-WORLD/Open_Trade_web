@@ -4,7 +4,12 @@ import { useMemo } from "react";
 
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
-import { formatMoney } from "@/utils/formatters";
+import {
+  calculateRatingBreakdown,
+  formatMoney,
+  toTitleCase,
+  type RatingBreakdownItem,
+} from "@/utils/formatters";
 import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
 
 export type ServicePlan = {
@@ -28,11 +33,7 @@ export type ServiceDetailReview = {
   verifiedBooking: boolean;
 };
 
-export type ServiceRatingBreakdown = {
-  stars: number;
-  count: number;
-  percentage: number;
-};
+export type ServiceRatingBreakdown = RatingBreakdownItem;
 
 export type ServiceCalendarDay = {
   isoDate: string;
@@ -46,45 +47,6 @@ const reviewerPool = ["Alex M.", "Jordan K.", "Taylor P.", "Sam R.", "Morgan L."
 const dayOrder = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const toMoney = (value: number, currency: string) => formatMoney(value, currency, 0);
-
-const toTitleCase = (value: string) =>
-  value
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-
-function buildRatingBreakdown(rating: number, reviewsCount: number): ServiceRatingBreakdown[] {
-  const baseWeights = [0.52, 0.24, 0.12, 0.08, 0.04];
-  const ratingShift = Math.max(-0.12, Math.min(0.12, (rating - 4.2) * 0.05));
-  const adjusted = [
-    baseWeights[0] + ratingShift,
-    baseWeights[1] + ratingShift * 0.1,
-    baseWeights[2],
-    baseWeights[3] - ratingShift * 0.5,
-    baseWeights[4] - ratingShift * 0.6,
-  ];
-
-  const sanitized = adjusted.map((weight) => Math.max(0.01, weight));
-  const sum = sanitized.reduce((total, value) => total + value, 0);
-  const normalized = sanitized.map((weight) => weight / sum);
-  let remaining = Math.max(0, reviewsCount);
-
-  return [5, 4, 3, 2, 1].map((stars, index) => {
-    const isLast = index === 4;
-    const count = isLast ? remaining : Math.round(reviewsCount * normalized[index]);
-
-    if (!isLast) {
-      remaining -= count;
-    }
-
-    return {
-      stars,
-      count,
-      percentage: reviewsCount > 0 ? Math.round((count / reviewsCount) * 100) : 0,
-    };
-  });
-}
 
 function buildCalendar(days: string[], timeSlots: string[]): ServiceCalendarDay[] {
   const normalized = new Set(days);
@@ -245,7 +207,7 @@ export function useServiceDetail(service: ServiceData, servicesData: ServiceData
     ];
   }, [service.process]);
 
-  const ratingBreakdown = useMemo(() => buildRatingBreakdown(service.rating ?? 0, service.reviewsCount ?? 0), [service.rating, service.reviewsCount]);
+  const ratingBreakdown = useMemo(() => calculateRatingBreakdown(service.rating ?? 0, service.reviewsCount ?? 0), [service.rating, service.reviewsCount]);
 
   const reviews = useMemo<ServiceDetailReview[]>(() => {
     const tags = service.tags ?? [];

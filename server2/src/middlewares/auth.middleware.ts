@@ -32,3 +32,17 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     next(new AppError(401, 'Invalid or expired authorization token.'));
   }
 }
+
+/**
+ * Extracts and asserts the authenticated buyer_id from the Express request.
+ * Centralized utility shared across controllers (buyer, marketplace, review).
+ */
+export function requireBuyerId(req: Request): string {
+  const buyer_id = req.auth?.buyer_id;
+
+  if (!buyer_id) {
+    throw new AppError(401, 'Authorization required.');
+  }
+
+  return buyer_id;
+}

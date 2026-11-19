@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
@@ -123,10 +124,13 @@ function ProfilePageContent() {
                   <div className="flex items-center gap-4">
                     {profile?.buyer_profile_image ? (
                       <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-primary shadow-sm bg-slate-100 flex-shrink-0">
-                        <img
+                        <Image
                           src={profile.buyer_profile_image}
-                          alt={profile.buyer_full_name}
-                          className="h-full w-full object-cover"
+                          alt={profile.buyer_full_name || "Buyer profile"}
+                          fill
+                          sizes="80px"
+                          className="object-cover"
+                          unoptimized
                         />
                       </div>
                     ) : (

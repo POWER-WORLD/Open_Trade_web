@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  NavbarCategory,
+  type NavbarCategory,
   seller_space_categories,
   productCategories,
   serviceCategories,

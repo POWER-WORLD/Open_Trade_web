@@ -1,5 +1,6 @@
+import { buildCloudinaryUrl, formatCloudinaryUrl } from "@/services/cloudinary";
+
 const DATA_URI_PREFIX = "data:image/jpeg;base64,";
-const CLOUDINARY_HOST = "res.cloudinary.com";
 
 const BASE64_PAYLOAD_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 const DATA_PREFIX_PATTERN = /^data:image\/[A-Za-z0-9.+-]+;base64,?$/i;
@@ -47,26 +48,6 @@ function extractImageSource(value: unknown): string {
   }
 
   return "";
-}
-
-function formatCloudinaryUrl(source: string): string {
-  if (!source) {
-    return source;
-  }
-
-  if (source.startsWith(`http://${CLOUDINARY_HOST}/`)) {
-    return source.replace(/^http:\/\//i, "https://");
-  }
-
-  if (source.startsWith(`//${CLOUDINARY_HOST}/`)) {
-    return `https:${source}`;
-  }
-
-  if (source.startsWith(`${CLOUDINARY_HOST}/`)) {
-    return `https://${source}`;
-  }
-
-  return source;
 }
 
 export function resolveImageSource(value: unknown): string {
@@ -125,3 +106,5 @@ export function resolveImageList(values: unknown[] | undefined | null): string[]
 
 export const normalizeImageSource = resolveImageSource;
 export const normalizeImageList = resolveImageList;
+
+export { formatCloudinaryUrl, buildCloudinaryUrl };

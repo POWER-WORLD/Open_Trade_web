@@ -4,7 +4,7 @@ import helmet from 'helmet';
 
 import { env } from './config/env';
 
-import { connectDatabase, isMongoConnected, isPostgresConnected, connectMongoWithRetry, connectPostgresWithRetry } from './config/db';
+import { isMongoConnected, isPostgresConnected, connectMongoWithRetry, connectPostgresWithRetry } from './config/db';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 import healthRoutes from './routes/healthRoutes';
 import { authRouter } from './modules/auth/auth.routes';

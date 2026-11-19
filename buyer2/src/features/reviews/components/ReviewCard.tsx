@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 import { StarRatingDisplay } from "@/components/ui/StarRatingDisplay";
@@ -89,12 +90,14 @@ export function ReviewCard({
       {review.review_images && review.review_images.length > 0 && (
         <div className="rv-card-images">
           {review.review_images.map((url, i) => (
-            <img
+            <Image
               key={i}
               src={url}
               alt={`Review image ${i + 1}`}
+              width={72}
+              height={72}
               className="rv-card-image"
-              loading="lazy"
+              unoptimized
             />
           ))}
         </div>

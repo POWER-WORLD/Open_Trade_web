@@ -12,14 +12,15 @@ const router = Router();
  */
 router.get('/health', (_req: Request, res: Response) => {
   const mongoState = mongoose.connection.readyState;
-  // Mongoose readyState: 0=disconnected, 1=connected, 2=connecting, 3=disconnecting
+  // Mongoose ConnectionStates enum mapping
   const mongoStateMap: Record<number, string> = {
-    0: 'disconnected',
-    1: 'connected',
-    2: 'connecting',
-    3: 'disconnecting',
+    [mongoose.ConnectionStates.disconnected]: 'disconnected',
+    [mongoose.ConnectionStates.connected]: 'connected',
+    [mongoose.ConnectionStates.connecting]: 'connecting',
+    [mongoose.ConnectionStates.disconnecting]: 'disconnecting',
+    [mongoose.ConnectionStates.uninitialized]: 'uninitialized',
   };
-  const mongoOk = mongoState === 1;
+  const mongoOk = mongoState === mongoose.ConnectionStates.connected;
   const postgresOk = isPostgresConnected();
 
   const health = {

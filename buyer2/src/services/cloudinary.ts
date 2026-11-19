@@ -452,7 +452,7 @@ export function buildCloudinaryUrl(
   return `https://${CLOUDINARY_HOST}/${cloud_name}/image/upload/${transformString}/${cleanPublicId}`;
 }
 
-export default {
+export const cloudinaryService = {
   uploadFileToCloudinary,
   uploadFilesToCloudinary,
   uploadImageToCloudinary,
@@ -466,3 +466,5 @@ export default {
   DEFAULT_CLOUDINARY_CLOUD_NAME,
   DEFAULT_CLOUDINARY_UPLOAD_PRESET,
 };
+
+export default cloudinaryService;

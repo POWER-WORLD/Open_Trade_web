@@ -1,11 +1,7 @@
 import { apiClient, toQueryString } from '@/services/apiClient';
+import type { ApiResponse } from '@/services/api';
 
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  message?: string;
-  data: T;
-  error?: unknown;
-}
+export type { ApiResponse } from '@/services/api';
 
 export interface ConversationListPayload {
   items?: unknown[];

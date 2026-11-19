@@ -1,5 +1,6 @@
 "use client";
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -1529,11 +1530,16 @@ function MessagesPageContent() {
                                 >
                                   <div className="flex items-start gap-2.5">
                                     {message.context.imageUrl ? (
-                                      <img
-                                        src={message.context.imageUrl}
-                                        alt={message.context.title}
-                                        className="h-14 w-14 shrink-0 rounded-lg object-cover border border-black/10"
-                                      />
+                                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-black/10">
+                                        <Image
+                                          src={message.context.imageUrl}
+                                          alt={message.context.title}
+                                          fill
+                                          sizes="56px"
+                                          className="object-cover"
+                                          unoptimized
+                                        />
+                                      </div>
                                     ) : (
                                       <div
                                         className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ${
@@ -1669,11 +1675,13 @@ function MessagesPageContent() {
 
                               {imageUrl ? (
                                 <a href={imageUrl} target="_blank" rel="noreferrer" className="mt-1 block overflow-hidden rounded-xl">
-                                  <img
+                                  <Image
                                     src={imageUrl}
                                     alt={message.media?.originalName || 'Shared image'}
+                                    width={480}
+                                    height={320}
                                     className="max-h-64 w-auto max-w-full rounded-xl object-cover"
-                                    loading="lazy"
+                                    unoptimized
                                   />
                                 </a>
                               ) : null}
@@ -1726,11 +1734,16 @@ function MessagesPageContent() {
                       <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-amber-50/80 p-2.5 shadow-sm">
                         <div className="flex items-center gap-2.5 min-w-0">
                           {activeInquiryContext.imageUrl ? (
-                            <img
-                              src={activeInquiryContext.imageUrl}
-                              alt={activeInquiryContext.title}
-                              className="h-10 w-10 shrink-0 rounded-lg object-cover border border-amber-200"
-                            />
+                            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-amber-200">
+                              <Image
+                                src={activeInquiryContext.imageUrl}
+                                alt={activeInquiryContext.title}
+                                fill
+                                sizes="40px"
+                                className="object-cover"
+                                unoptimized
+                              />
+                            </div>
                           ) : (
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-200 text-amber-900 text-xs">
                               <i

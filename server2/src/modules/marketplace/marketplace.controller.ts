@@ -9,18 +9,9 @@ import {
   addWishlistItemSchema,
   createOrderSchema,
 } from '../buyer/buyer.schema';
+import { requireBuyerId } from '../../middlewares/auth.middleware';
 import { marketplaceService } from './marketplace.service';
 import { logger } from '../../config/logger';
-
-function requireBuyerId(req: Request): string {
-  const buyer_id = req.auth?.buyer_id;
-
-  if (!buyer_id) {
-    throw new AppError(401, 'Authorization required.');
-  }
-
-  return buyer_id;
-}
 
 export async function getShopsController(
   _req: Request,

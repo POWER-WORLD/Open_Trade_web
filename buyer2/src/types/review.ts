@@ -38,6 +38,12 @@ export type RatingStats = {
   rating_breakdown: Record<number, number>;
 };
 
+export type RatingBreakdownItem = {
+  stars: number;
+  count: number;
+  percentage: number;
+};
+
 export type ReviewsPaginated = {
   reviews: ReviewData[];
   pagination: {

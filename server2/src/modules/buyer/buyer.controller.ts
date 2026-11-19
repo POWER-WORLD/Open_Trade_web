@@ -8,6 +8,7 @@ import { otpService } from '../../services/email/otp.service';
 import { emailService } from '../../services/email/email.service';
 import { authRepository } from '../auth/auth.repository';
 import { logger } from '../../config/logger';
+import { requireBuyerId } from '../../middlewares/auth.middleware';
 import {
   addAddressSchema,
   addCartItemSchema,
@@ -23,16 +24,6 @@ import {
   updateBuyerProfileSchema,
   updateCartQuantitySchema,
 } from './buyer.schema';
-
-function requireBuyerId(req: Request): string {
-  const buyer_id = req.auth?.buyer_id;
-
-  if (!buyer_id) {
-    throw new AppError(401, 'Authorization required.');
-  }
-
-  return buyer_id;
-}
 
 const sendUpdateProfileOtpSchema = z
   .object({

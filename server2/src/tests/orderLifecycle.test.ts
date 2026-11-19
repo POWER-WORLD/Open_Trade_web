@@ -2,15 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  ORDER_LIFECYCLE_FLOW,
-  VALID_STATUS_TRANSITIONS,
-  normalizeOrderStatus,
   isValidStatusTransition,
   validateStatusTransition,
   getAvailableSellerActions,
   getDefaultEventMessage,
   getTrackingTimeline,
-  CanonicalOrderStatus,
 } from '../modules/orders/orderStateMachine';
 
 import {
@@ -19,7 +15,7 @@ import {
   generateEventId,
 } from '../modules/orders/orderUtils';
 
-test('Order State Machine - Valid forward progression', () => {
+void test('Order State Machine - Valid forward progression', () => {
   assert.equal(isValidStatusTransition('pending', 'confirmed'), true);
   assert.equal(isValidStatusTransition('confirmed', 'processing'), true);
   assert.equal(isValidStatusTransition('processing', 'packed'), true);
@@ -34,12 +30,12 @@ test('Order State Machine - Valid forward progression', () => {
   assert.equal(isValidStatusTransition('out_for_delivery', 'delivered'), true);
 });
 
-test('Order State Machine - Valid returns and refunds', () => {
+void test('Order State Machine - Valid returns and refunds', () => {
   assert.equal(isValidStatusTransition('delivered', 'returned'), true);
   assert.equal(isValidStatusTransition('returned', 'refunded'), true);
 });
 
-test('Order State Machine - Valid cancellations before shipment', () => {
+void test('Order State Machine - Valid cancellations before shipment', () => {
   assert.equal(isValidStatusTransition('pending', 'cancelled'), true);
   assert.equal(isValidStatusTransition('confirmed', 'cancelled'), true);
   assert.equal(isValidStatusTransition('processing', 'cancelled'), true);
@@ -47,7 +43,7 @@ test('Order State Machine - Valid cancellations before shipment', () => {
   assert.equal(isValidStatusTransition('pickup_requested', 'cancelled'), true);
 });
 
-test('Order State Machine - Invalid backwards and illegal transitions', () => {
+void test('Order State Machine - Invalid backwards and illegal transitions', () => {
   assert.equal(isValidStatusTransition('delivered', 'processing'), false);
   assert.equal(isValidStatusTransition('delivered', 'pending'), false);
   assert.equal(isValidStatusTransition('cancelled', 'shipped'), false);
@@ -58,7 +54,7 @@ test('Order State Machine - Invalid backwards and illegal transitions', () => {
   assert.equal(isValidStatusTransition('out_for_delivery', 'packed'), false);
 });
 
-test('Order State Machine - validateStatusTransition returns error message on illegal transitions', () => {
+void test('Order State Machine - validateStatusTransition returns error message on illegal transitions', () => {
   const result1 = validateStatusTransition('delivered', 'processing');
   assert.equal(result1.valid, false);
   assert.match(result1.errorMessage || '', /Invalid order status transition from "DELIVERED" to "PROCESSING"/);
@@ -73,7 +69,7 @@ test('Order State Machine - validateStatusTransition returns error message on il
   assert.match(result3.errorMessage || '', /Order cannot be cancelled in "PROCESSING" status/);
 });
 
-test('Order State Machine - getAvailableSellerActions returns valid next actions only', () => {
+void test('Order State Machine - getAvailableSellerActions returns valid next actions only', () => {
   const pendingActions = getAvailableSellerActions('pending').map((a) => a.status);
   assert.deepEqual(pendingActions, ['confirmed', 'cancelled']);
 
@@ -87,7 +83,7 @@ test('Order State Machine - getAvailableSellerActions returns valid next actions
   assert.deepEqual(terminalActions, []);
 });
 
-test('Order Number Generation - format and uniqueness', () => {
+void test('Order Number Generation - format and uniqueness', () => {
   const orderNum1 = generateOrderNumber();
   const orderNum2 = generateOrderNumber();
 
@@ -96,7 +92,7 @@ test('Order Number Generation - format and uniqueness', () => {
   assert.notEqual(orderNum1, orderNum2);
 });
 
-test('Public Order Number resolution - fallback and preservation', () => {
+void test('Public Order Number resolution - fallback and preservation', () => {
   assert.equal(
     getPublicOrderNumber({ order_number: 'OT-2026-ABCDEF12', order_id: '123' }),
     'OT-2026-ABCDEF12'
@@ -115,12 +111,12 @@ test('Public Order Number resolution - fallback and preservation', () => {
   );
 });
 
-test('Event ID generation - format', () => {
+void test('Event ID generation - format', () => {
   const eventId = generateEventId();
   assert.match(eventId, /^evt_[a-z0-9]+_[a-z0-9]+$/);
 });
 
-test('Tracking steps progression', () => {
+void test('Tracking steps progression', () => {
   const stepsPending = getTrackingTimeline('pending');
   assert.equal(stepsPending.length, 9);
   assert.equal(stepsPending[0]?.status, 'pending');
@@ -146,7 +142,7 @@ test('Tracking steps progression', () => {
   assert.equal(stepsDelivered.every((s) => s.completed), true);
 });
 
-test('Order event message generator', () => {
+void test('Order event message generator', () => {
   assert.equal(
     getDefaultEventMessage('confirmed', 'seller'),
     'Order confirmed by seller.'

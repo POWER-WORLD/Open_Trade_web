@@ -2,8 +2,6 @@ import mongoose from 'mongoose';
 
 import { prisma, pgPool, connectMongoWithRetry } from '../../config/db';
 import { logger } from '../../config/logger';
-import { urlsConfig } from '../../config/urls.config';
-import { authConfig } from '../../config/auth.config';
 import { AppError } from '../../utils/appError';
 
 
@@ -405,7 +403,7 @@ interface CatalogCache {
 let catalogCache: CatalogCache | null = null;
 const CACHE_TTL_MS = 0; // 0ms TTL: always query fresh authoritative data from shared database
 
-async function waitForMongo(maxWaitMs = 5000): Promise<typeof mongoose.connection.db | null> {
+async function waitForMongo(): Promise<typeof mongoose.connection.db | null> {
   const start = Date.now();
 
   // Already connected
@@ -585,15 +583,6 @@ function slugify(raw: string, fallbackPrefix: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return value.length > 0 ? value : `${fallbackPrefix}-${Date.now()}`;
-}
-
-function formatCategoryId(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/\s+/g, '_')
-    .replace(/[^a-z0-9_]+/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '');
 }
 
 function titleCase(value: string): string {
@@ -1834,7 +1823,8 @@ export const marketplaceService = {
     }
   },
 
-  async syncService(service_id: string, _payload?: any, eventType?: string): Promise<void> {
+  async syncService(service_id: string, payload?: unknown, eventType?: string): Promise<void> {
+    void payload;
     logger.info(`[Marketplace Sync] Invalidating catalog cache due to service event (${eventType || 'ServiceUpdated'}) for: ${service_id}`);
     catalogCache = null;
 
@@ -1853,12 +1843,14 @@ export const marketplaceService = {
     }
   },
 
-  async syncShopOrProvider(shop_id: string, _payload?: any): Promise<void> {
+  async syncShopOrProvider(shop_id: string, payload?: unknown): Promise<void> {
+    void payload;
     logger.info(`[Marketplace Sync] Invaliding catalog cache due to shop/provider event for: ${shop_id}`);
     catalogCache = null;
   },
 
-  async syncReview(review_id: string, _payload?: any): Promise<void> {
+  async syncReview(review_id: string, payload?: unknown): Promise<void> {
+    void payload;
     logger.info(`[Marketplace Sync] Invaliding catalog cache due to review event for: ${review_id}`);
     catalogCache = null;
   },
