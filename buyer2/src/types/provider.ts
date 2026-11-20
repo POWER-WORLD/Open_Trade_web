@@ -76,6 +76,8 @@ export type ServiceProviderData = {
   provider_id: string;
   seller_id: string;
   provider_name: string;
+  provider_slug?: string;
+  shop_slug?: string;
   provider_email?: string;
   provider_phone_number?: string;
   provider_logo_url?: string;

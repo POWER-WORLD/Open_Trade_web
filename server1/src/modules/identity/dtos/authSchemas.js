@@ -144,8 +144,20 @@ const phonePreprocessor = z.preprocess(
   z.string().min(8).optional()
 );
 
-export const registerSchema = z
-  .object({
+export const registerSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object') return raw;
+    const seller_space_categories =
+      raw.seller_space_categories ?? raw.categories ?? raw.category ?? [];
+    const seller_space_subcategories =
+      raw.seller_space_subcategories ?? raw.subcategories ?? raw.subcategory ?? [];
+    return {
+      ...raw,
+      seller_space_categories,
+      seller_space_subcategories
+    };
+  },
+  z.object({
     seller_full_name: z.string().min(2, 'Full name must be at least 2 characters'),
     seller_email: emailValidation,
     seller_phone_number: phonePreprocessor,
@@ -166,7 +178,8 @@ export const registerSchema = z
         (val) => val.every((item) => typeof item === 'string' && item.trim().length >= 2 && item.trim().length <= 100),
         'Each subcategory must be between 2 and 100 characters'
       )
-  });
+  })
+);
 
 export const loginSchema = z.object({
   emailOrPhone: z.string().min(1).optional(),

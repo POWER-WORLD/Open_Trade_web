@@ -19,8 +19,11 @@ export const getAllServices = cache(async function getAllServices(): Promise<Ser
 });
 
 export const getServiceById = cache(async function getServiceById(service_id: string): Promise<ServiceData | undefined> {
+  const normalizedId = service_id.trim();
+  if (!normalizedId) return undefined;
+
   const direct = await fetchMarketplaceSingle<ServiceData>(
-    `/services/${encodeURIComponent(service_id)}`,
+    `/services/${encodeURIComponent(normalizedId)}`,
     "service",
   );
 
@@ -28,8 +31,13 @@ export const getServiceById = cache(async function getServiceById(service_id: st
     return direct;
   }
 
+  const target = normalizedId.toLowerCase();
   const services = await getAllServices();
   return services.find(
-    (service) => service.service_id === service_id || service.service_slug === service_id,
+    (service) =>
+      (service.service_id && service.service_id.toLowerCase() === target) ||
+      (service.service_slug && service.service_slug.toLowerCase() === target) ||
+      (service.id && service.id.toLowerCase() === target) ||
+      (service.slug && service.slug.toLowerCase() === target),
   );
 });

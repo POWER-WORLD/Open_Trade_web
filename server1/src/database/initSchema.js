@@ -107,6 +107,10 @@ BEGIN
     ALTER TABLE seller_users ADD COLUMN seller_account_status VARCHAR(50) DEFAULT 'active';
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='status') THEN
+    ALTER TABLE seller_users ADD COLUMN status VARCHAR(50) DEFAULT 'active';
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='seller_users' AND column_name='seller_verification_status') THEN
     ALTER TABLE seller_users ADD COLUMN seller_verification_status VARCHAR(50) DEFAULT 'unverified';
   END IF;

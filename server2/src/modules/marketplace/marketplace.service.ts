@@ -1725,6 +1725,23 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
   }
 }
 
+function buildCaseInsensitiveLookup(fields: string[], value: string): any[] {
+  const trimmed = value.trim();
+  const lower = trimmed.toLowerCase();
+  const upper = trimmed.toUpperCase();
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`^${escaped}$`, 'i');
+
+  const orConds: any[] = [];
+  for (const field of fields) {
+    orConds.push({ [field]: trimmed });
+    if (lower !== trimmed) orConds.push({ [field]: lower });
+    if (upper !== trimmed && upper !== lower) orConds.push({ [field]: upper });
+    orConds.push({ [field]: regex });
+  }
+  return orConds;
+}
+
 // --- Marketplace Service Interface (Zero Duplicate Storage in Buyer DB) ---
 export const marketplaceService = {
   // --- Buyer Queries (Served dynamically from Seller1 with in-memory caching) ---
@@ -1752,9 +1769,8 @@ export const marketplaceService = {
     try {
       const db = await waitForMongo();
       if (db) {
-        const shop = await db.collection('shops').findOne({
-          $or: [{ shop_id: target }, { shop_slug: target }, { slug: target }]
-        });
+        const orConditions = buildCaseInsensitiveLookup(['shop_id', 'shop_slug', 'slug'], idOrSlug);
+        const shop = await db.collection('shops').findOne({ $or: orConditions });
         if (shop) {
           const shopId = asString(shop.shop_id || shop._id);
           const [sellerMap, productsCount, ordersCompletedCount] = await Promise.all([
@@ -1818,9 +1834,8 @@ export const marketplaceService = {
     try {
       const db = await waitForMongo();
       if (db) {
-        const product = await db.collection('products').findOne({
-          $or: [{ product_id: target }, { product_slug: target }, { slug: target }]
-        });
+        const orConditions = buildCaseInsensitiveLookup(['product_id', 'product_slug', 'slug'], idOrSlug);
+        const product = await db.collection('products').findOne({ $or: orConditions });
         if (product) {
           const prodId = asString(product.product_id || product._id);
           const shopId = asString(product.shop_id);
@@ -1869,9 +1884,8 @@ export const marketplaceService = {
     try {
       const db = await waitForMongo();
       if (db) {
-        const service = await db.collection('services').findOne({
-          $or: [{ service_id: target }, { service_slug: target }, { slug: target }]
-        });
+        const orConditions = buildCaseInsensitiveLookup(['service_id', 'service_slug', 'slug'], idOrSlug);
+        const service = await db.collection('services').findOne({ $or: orConditions });
         if (service) {
           const servId = asString(service.service_id || service._id);
           const shopId = asString(service.provider_id || service.shop_id);
@@ -1920,9 +1934,8 @@ export const marketplaceService = {
     try {
       const db = await waitForMongo();
       if (db) {
-        const shop = await db.collection('shops').findOne({
-          $or: [{ provider_id: target }, { provider_slug: target }, { slug: target }]
-        });
+        const orConditions = buildCaseInsensitiveLookup(['provider_id', 'shop_id', 'provider_slug', 'shop_slug', 'slug'], idOrSlug);
+        const shop = await db.collection('shops').findOne({ $or: orConditions });
         if (shop) {
           const providerId = asString(shop.provider_id || shop.shop_id || shop._id);
           const [sellerMap, servicesCount, jobsCompletedCount] = await Promise.all([

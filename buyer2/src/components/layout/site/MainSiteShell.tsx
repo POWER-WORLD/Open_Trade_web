@@ -216,11 +216,24 @@ export const MainSiteShell = memo(function MainSiteShell({
   const detailMode: MarketplaceViewMode = is_shop_product_route || is_standalone_product_route ? "productDetail" : is_standalone_service_route ? "serviceDetail" : isShopDetailRoute ? "shopDetail" : isProviderDetailRoute ? "providerDetail" : viewMode;
   const resolvedShop = selectedShop ?? (selectedEntity?.type === "shop" ? selectedEntity.data : undefined);
   const resolvedProvider = selectedProvider ?? (selectedEntity?.type === "provider" ? selectedEntity.data : undefined);
-  const resolvedService = selectedService ?? (selectedEntity?.type === "service" ? selectedEntity.data : undefined) ?? (servicesData ?? []).find((service) => service.id === selected_service_id || service.slug === route_standalone_service_id);
+  const resolvedService = selectedService ?? (selectedEntity?.type === "service" ? selectedEntity.data : undefined) ?? (servicesData ?? []).find((service) => {
+    const sId = selected_service_id?.toLowerCase();
+    const rId = route_standalone_service_id?.toLowerCase();
+    return (
+      (sId && (service.service_id?.toLowerCase() === sId || service.id?.toLowerCase() === sId || service.service_slug?.toLowerCase() === sId || service.slug?.toLowerCase() === sId)) ||
+      (rId && (service.service_id?.toLowerCase() === rId || service.id?.toLowerCase() === rId || service.service_slug?.toLowerCase() === rId || service.slug?.toLowerCase() === rId))
+    );
+  });
   const target_resolved_shop_id = selectedShop ? (selectedShop.shop_id || selectedShop.id) : null;
   const routeScopedProduct = is_shop_product_route && selectedShop && route_product_id
     ? (productsData ?? []).find((product) => {
-        const matchesId = (product.product_id === route_product_id || product.id === route_product_id || product.product_slug === route_product_id || product.slug === route_product_id);
+        const pId = route_product_id.toLowerCase();
+        const matchesId = (
+          product.product_id?.toLowerCase() === pId ||
+          product.id?.toLowerCase() === pId ||
+          product.product_slug?.toLowerCase() === pId ||
+          product.slug?.toLowerCase() === pId
+        );
         const p_shop_id = product.shop_id;
         const matchesShop = Boolean(target_resolved_shop_id && p_shop_id && String(p_shop_id).toLowerCase() === String(target_resolved_shop_id).toLowerCase());
         const matchesSeller = Boolean(selectedShop.seller_id && product.seller_id && String(product.seller_id).toLowerCase() === String(selectedShop.seller_id).toLowerCase());
@@ -230,7 +243,14 @@ export const MainSiteShell = memo(function MainSiteShell({
   const resolvedProduct = routeScopedProduct
     ?? selectedProduct
     ?? (selectedEntity?.type === "product" ? selectedEntity.data : undefined)
-    ?? (productsData ?? []).find((product) => product.product_id === selected_product_id || product.id === selected_product_id || product.product_slug === route_standalone_product_id || product.slug === route_standalone_product_id);
+    ?? (productsData ?? []).find((product) => {
+        const sId = selected_product_id?.toLowerCase();
+        const rId = route_standalone_product_id?.toLowerCase();
+        return (
+          (sId && (product.product_id?.toLowerCase() === sId || product.id?.toLowerCase() === sId || product.product_slug?.toLowerCase() === sId || product.slug?.toLowerCase() === sId)) ||
+          (rId && (product.product_id?.toLowerCase() === rId || product.id?.toLowerCase() === rId || product.product_slug?.toLowerCase() === rId || product.slug?.toLowerCase() === rId))
+        );
+      });
   const isShopDetailView = detailMode === "shopDetail" && Boolean(resolvedShop);
   const isProviderDetailView = detailMode === "providerDetail" && Boolean(resolvedProvider);
   const isProductDetailView = detailMode === "productDetail" && Boolean(resolvedProduct);
@@ -260,15 +280,43 @@ export const MainSiteShell = memo(function MainSiteShell({
     [selectedNavbarCategories.allServices, servicesData],
   );
 
-  const shopById = useMemo(
-    () => new Map((shopsData ?? []).map((shop) => [shop.shop_id, shop])),
-    [shopsData],
-  );
+  const shopById = useMemo(() => {
+    const map = new Map<string, ShopData>();
+    for (const shop of shopsData ?? []) {
+      if (shop.shop_id) {
+        map.set(shop.shop_id, shop);
+        map.set(shop.shop_id.toLowerCase(), shop);
+      }
+      if (shop.id) {
+        map.set(shop.id, shop);
+        map.set(shop.id.toLowerCase(), shop);
+      }
+      if (shop.seller_id) {
+        map.set(`seller:${shop.seller_id.toLowerCase()}`, shop);
+      }
+    }
+    return map;
+  }, [shopsData]);
 
-  const providerById = useMemo(
-    () => new Map((providersData ?? []).map((provider) => [provider.provider_id, provider])),
-    [providersData],
-  );
+  const providerById = useMemo(() => {
+    const map = new Map<string, ServiceProviderData>();
+    for (const provider of providersData ?? []) {
+      if (provider.provider_id) {
+        map.set(provider.provider_id, provider);
+        map.set(provider.provider_id.toLowerCase(), provider);
+      }
+      if (provider.id) {
+        map.set(provider.id, provider);
+        map.set(provider.id.toLowerCase(), provider);
+      }
+      if (provider.seller_id) {
+        map.set(`seller:${provider.seller_id.toLowerCase()}`, provider);
+        map.set(provider.seller_id, provider);
+        map.set(provider.seller_id.toLowerCase(), provider);
+      }
+    }
+    return map;
+  }, [providersData]);
 
   const catalogIndex = useMemo(
     () => buildProviderCatalogIndex({ productsData, shopsData, servicesData }),
@@ -429,7 +477,9 @@ export const MainSiteShell = memo(function MainSiteShell({
               const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
               const isInStock = product.stock?.inStock ?? (stockQuantity > 0);
               const stockText = isInStock ? `${stockQuantity} left` : "Out of stock";
-              const productShop = shopById.get(product.shop_id);
+              const productShop =
+                (product.shop_id ? (shopById.get(product.shop_id) ?? shopById.get(product.shop_id.toLowerCase())) : undefined) ??
+                (product.seller_id ? shopById.get(`seller:${product.seller_id.toLowerCase()}`) : undefined);
               const currency = product.pricing?.currency || "INR";
 
               return (
@@ -584,7 +634,10 @@ export const MainSiteShell = memo(function MainSiteShell({
             getRating={getServiceRating}
             getPrice={getServicePrice}
             renderCard={(service) => {
-              const serviceProvider = providerById.get(service.provider_id);
+              const serviceProvider =
+                (service.provider_id ? (providerById.get(service.provider_id) ?? providerById.get(service.provider_id.toLowerCase())) : undefined) ??
+                (service.seller_id ? (providerById.get(`seller:${service.seller_id.toLowerCase()}`) ?? providerById.get(service.seller_id) ?? providerById.get(service.seller_id.toLowerCase())) : undefined);
+              const fallbackShop = service.seller_id ? (shopById.get(service.seller_id) ?? shopById.get(service.seller_id.toLowerCase()) ?? shopById.get(`seller:${service.seller_id.toLowerCase()}`)) : undefined;
               const basePrice = service.service_price || service.pricing?.basePrice || 0;
               const currency = service.pricing?.currency || "INR";
               const priceUnit = service.pricing?.type === "hourly" ? "/hr" : "start";
@@ -596,7 +649,7 @@ export const MainSiteShell = memo(function MainSiteShell({
               const serviceTags = (service.tags ?? []).slice(0, 3).map((tag) => ({ name: tag, color: "amber" }));
               const isPopular = (service.bookingCount ?? 0) >= 2000;
               const isAvailable = (service.status === "active" || service.status === "published");
-              const resolvedProviderName = serviceProvider?.provider_name ?? serviceProvider?.name ?? (service.provider_id ? `Provider ${service.provider_id.replace("provider_", "#")}` : "Service Partner");
+              const resolvedProviderName = serviceProvider?.provider_name ?? serviceProvider?.name ?? fallbackShop?.shop_name ?? (service.provider_id ? `Provider ${service.provider_id.replace("provider_", "#")}` : "Service Partner");
 
               return (
                 <ServicesCard
@@ -774,7 +827,7 @@ export const MainSiteShell = memo(function MainSiteShell({
       </a>
       {isProductDetailView ? (
         <IndividualProductShell
-          selected_product_id={(resolvedProduct as ProductData).product_id}
+          selected_product_id={(resolvedProduct as ProductData).product_id || (resolvedProduct as ProductData).id || null}
           productsData={productsData}
           shopsData={shopsData}
           onBackToListing={handleBackToListing}

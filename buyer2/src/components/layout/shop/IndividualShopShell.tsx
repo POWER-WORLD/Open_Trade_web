@@ -168,7 +168,14 @@ export const IndividualShopShell = memo(function IndividualShopShell({
           headerContext={
             <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
               <div className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                <Image src={shop.shop_logo_url || shop.media?.logoImage || ''} alt={shop.shop_name} fill sizes="28px" className="object-cover" unoptimized />
+                <Image
+                  src={shop.shop_logo_url || shop.media?.logoImage || "/images/placeholder-store-banner.jpg"}
+                  alt={shop.shop_name}
+                  fill
+                  sizes="28px"
+                  className="object-cover"
+                  unoptimized
+                />
               </div>
               <p className="text-xs text-slate-600">
                 <span className="font-semibold text-slate-800">{resolvedRating.toFixed(1)}</span> rating ({resolvedReviewsCount} {resolvedReviewsCount === 1 ? "review" : "reviews"}) · {totalListedProducts} {totalListedProducts === 1 ? "listed product" : "listed products"}

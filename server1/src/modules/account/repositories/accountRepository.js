@@ -474,12 +474,50 @@ export class AccountRepository {
       setPayload.location_type = location_type;
     }
 
+    const slugify = (text) =>
+      String(text || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'shop';
+
+    if (payload.shop_slug !== undefined) {
+      setPayload.shop_slug = slugify(payload.shop_slug);
+    } else if (shop_name !== undefined && (!existingShop.shop_slug || existingShop.shop_slug.trim() === '')) {
+      const targetShopId = existingShop.shop_id || resolvedSellerId;
+      setPayload.shop_slug = `${slugify(shop_name)}-${String(targetShopId).slice(-6)}`;
+    }
+
     if (store_address !== undefined) {
-      setPayload.store_address = normalizeObject(store_address);
+      const normalizedAddress = normalizeObject(store_address);
+      const fullAddress = normalizedAddress.full_address || normalizedAddress.fullAddress || '';
+      const pinCode = normalizedAddress.shop_pin_code || normalizedAddress.shopPinCode || normalizedAddress.pinCode || '';
+      setPayload.store_address = {
+        ...normalizedAddress,
+        fullAddress,
+        full_address: fullAddress,
+        shop_pin_code: pinCode,
+        shopPinCode: pinCode
+      };
     }
 
     if (operating_hours !== undefined) {
-      setPayload.operating_hours = normalizeObject(operating_hours);
+      const normalizedHours = normalizeObject(operating_hours);
+      const openingTime = normalizedHours.opening_time || normalizedHours.openingTime || '';
+      const closingTime = normalizedHours.closing_time || normalizedHours.closingTime || '';
+      const workingDays = normalizedHours.working_days || normalizedHours.workingDays || 'mon_sat';
+      const holidayMode = Boolean(normalizedHours.holiday_mode ?? normalizedHours.holidayMode ?? false);
+      setPayload.operating_hours = {
+        ...normalizedHours,
+        openingTime,
+        closingTime,
+        workingDays,
+        opening_time: openingTime,
+        closing_time: closingTime,
+        working_days: workingDays,
+        holiday_mode: holidayMode,
+        holidayMode
+      };
     }
 
     if (seller_space_categories !== undefined || seller_space_subcategories !== undefined) {

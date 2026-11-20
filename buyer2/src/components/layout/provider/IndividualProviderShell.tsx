@@ -58,8 +58,17 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
       return [];
     }
 
-    return servicesData.filter((service) => service.provider_id === provider.provider_id);
-  }, [provider.provider_id, servicesData]);
+    const targetProviderId = String(provider.provider_id || provider.id || "").toLowerCase();
+    const targetSellerId = String(provider.seller_id || "").toLowerCase();
+
+    return servicesData.filter((service) => {
+      const sProviderId = String(service.provider_id || "").toLowerCase();
+      const sSellerId = String(service.seller_id || "").toLowerCase();
+      const matchesProvider = Boolean(targetProviderId && sProviderId && sProviderId === targetProviderId);
+      const matchesSeller = Boolean(targetSellerId && sSellerId && sSellerId === targetSellerId);
+      return matchesProvider || matchesSeller;
+    });
+  }, [provider.provider_id, provider.id, provider.seller_id, servicesData]);
 
   const providerServiceCategories = useMemo(
     () => Array.from(new Set(providerScopedServices.map((service) => categoryKey(service.category))))

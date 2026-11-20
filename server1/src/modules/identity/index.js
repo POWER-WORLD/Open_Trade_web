@@ -27,4 +27,4 @@ const authService = new AuthService({
 const authController = new AuthController({ authService });
 const requireAuth = createRequireAuth({ tokenService });
 
-export { authController, requireAuth };
+export { authService, authController, requireAuth };

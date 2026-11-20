@@ -46,7 +46,7 @@ export function dispatchSyncEvent(event_type, entity_id) {
         const shopDoc = await SellerShop.findOne({ shop_id: entity_id }).lean().exec();
         if (shopDoc) {
           const userResult = await pgPool.query(
-            'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
+            'SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, COALESCE(seller_account_status, \'active\') AS status, seller_account_status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users WHERE seller_id = $1 LIMIT 1',
             [shopDoc.seller_id]
           );
           const sellerUser = userResult.rows[0] || null;

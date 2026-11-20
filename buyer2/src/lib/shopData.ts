@@ -16,9 +16,12 @@ export const getAllShops = cache(async function getAllShops(): Promise<ShopData[
 });
 
 export const getShopBySlug = cache(async function getShopBySlug(slug: string): Promise<ShopData | undefined> {
+  const normalizedSlug = slug.trim();
+  if (!normalizedSlug) return undefined;
+
   // Try direct single-item fetch first
   const direct = await fetchMarketplaceSingle<ShopData>(
-    `/shops/${encodeURIComponent(slug)}`,
+    `/shops/${encodeURIComponent(normalizedSlug)}`,
     "shop",
   );
 
@@ -26,9 +29,16 @@ export const getShopBySlug = cache(async function getShopBySlug(slug: string): P
     return direct;
   }
 
-  // Fallback: search in full collection
+  // Fallback: search in full collection case-insensitively
+  const target = normalizedSlug.toLowerCase();
   const shops = await getAllShops();
-  return shops.find((shop) => shop.shop_slug === slug || shop.shop_id === slug);
+  return shops.find(
+    (shop) =>
+      (shop.shop_slug && shop.shop_slug.toLowerCase() === target) ||
+      (shop.shop_id && shop.shop_id.toLowerCase() === target) ||
+      (shop.id && shop.id.toLowerCase() === target) ||
+      (shop.slug && shop.slug.toLowerCase() === target),
+  );
 });
 
 // ---------------------------------------------------------------------------

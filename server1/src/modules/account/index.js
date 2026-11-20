@@ -8,15 +8,15 @@ import { BusinessDetailsController } from './controllers/businessDetailsControll
 
 const accountRepository = new AccountRepository();
 
-const profileService = new ProfileService({
+export const profileService = new ProfileService({
   accountRepository
 });
 
-const shopService = new ShopService({
+export const shopService = new ShopService({
   accountRepository
 });
 
-const businessDetailsService = new BusinessDetailsService({
+export const businessDetailsService = new BusinessDetailsService({
   accountRepository
 });
 

@@ -26,6 +26,12 @@ const servicesSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+    service_slug: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
     service_description: {
       type: String,
       default: ''

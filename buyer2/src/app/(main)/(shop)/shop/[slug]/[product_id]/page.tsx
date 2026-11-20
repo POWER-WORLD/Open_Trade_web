@@ -20,26 +20,27 @@ export default async function ShopProductRoutePage({ params }: ShopProductRouteP
     notFound();
   }
 
-  const shopProducts = products.filter(
-    (product) =>
-      product.shop_id === shop.shop_id ||
-      (shop.seller_id && product.seller_id && product.seller_id === shop.seller_id),
-  );
+  const targetProductId = (product_id || "").trim().toLowerCase();
+  const targetShopId = String(shop.shop_id || shop.id || "").toLowerCase();
+  const targetSellerId = String(shop.seller_id || "").toLowerCase();
+
+  const shopProducts = products.filter((product) => {
+    const pShopId = String(product.shop_id || "").toLowerCase();
+    const pSellerId = String(product.seller_id || "").toLowerCase();
+    const matchesShop = Boolean(targetShopId && pShopId && pShopId === targetShopId);
+    const matchesSeller = Boolean(targetSellerId && pSellerId && pSellerId === targetSellerId);
+    return matchesShop || matchesSeller;
+  });
+
+  const matchesTargetProduct = (product: (typeof products)[number]) => {
+    const pid = String(product.product_id || product.id || "").toLowerCase();
+    const pslug = String(product.product_slug || product.slug || "").toLowerCase();
+    return pid === targetProductId || pslug === targetProductId;
+  };
+
   const routeProduct =
-    shopProducts.find(
-      (product) =>
-        product.product_id === product_id ||
-        product.product_slug === product_id ||
-        product.id === product_id ||
-        product.slug === product_id,
-    ) ||
-    products.find(
-      (product) =>
-        product.product_id === product_id ||
-        product.product_slug === product_id ||
-        product.id === product_id ||
-        product.slug === product_id,
-    );
+    shopProducts.find(matchesTargetProduct) ||
+    products.find(matchesTargetProduct);
 
   if (!routeProduct) {
     notFound();

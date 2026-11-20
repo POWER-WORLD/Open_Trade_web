@@ -76,7 +76,13 @@ const ProductDetailContent = memo(function ProductDetailContent({
     relatedProducts,
   } = useProductDetail(product, productsData, selectedVariants);
 
-  const shop = (shopsData ?? []).find((item) => item.shop_id === product.shop_id);
+  const shop = (shopsData ?? []).find((item) => {
+    const sId = String(item.shop_id || item.id || "").toLowerCase();
+    const pId = String(product.shop_id || "").toLowerCase();
+    const matchesShop = Boolean(sId && pId && sId === pId);
+    const matchesSeller = Boolean(item.seller_id && product.seller_id && String(item.seller_id).toLowerCase() === String(product.seller_id).toLowerCase());
+    return matchesShop || matchesSeller;
+  });
   const baseEffectivePrice = product.product_discount_price > 0 ? product.product_discount_price : product.product_price;
   const effectivePrice = baseEffectivePrice + (variantDelta > 0 ? variantDelta : 0);
   const availableStock = product.stock?.quantity ?? product.product_stock_quantity ?? 0;

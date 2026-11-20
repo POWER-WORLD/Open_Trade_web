@@ -30,20 +30,22 @@ export async function generateMetadata({ params }: ServiceRoutePageProps): Promi
       ? service.service_images[0]
       : SITE_CONFIG.images.heroBanner;
 
+  const serviceSlug = service.service_slug || service.slug || service.service_id;
+
   return {
     title,
     description,
     alternates: {
-      canonical: `${SITE_CONFIG.canonicalUrl}/service/${service.service_id}`,
+      canonical: `${SITE_CONFIG.canonicalUrl}/service/${serviceSlug}`,
       languages: {
-        "en-US": `${SITE_CONFIG.canonicalUrl}/service/${service.service_id}`,
-        "en-IN": `${SITE_CONFIG.alternateUrl}/service/${service.service_id}`,
+        "en-US": `${SITE_CONFIG.canonicalUrl}/service/${serviceSlug}`,
+        "en-IN": `${SITE_CONFIG.alternateUrl}/service/${serviceSlug}`,
       },
     },
     openGraph: {
       title,
       description,
-      url: `${SITE_CONFIG.canonicalUrl}/service/${service.service_id}`,
+      url: `${SITE_CONFIG.canonicalUrl}/service/${serviceSlug}`,
       siteName: SITE_CONFIG.name,
       images: [
         {
@@ -86,10 +88,12 @@ export default async function ServiceRoutePage({ params }: ServiceRoutePageProps
     reviewsCount: service.reviewsCount,
   });
 
+  const serviceSlug = service.service_slug || service.slug || service.service_id;
+
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Services", url: "/services" },
-    { name: service.service_name, url: `/service/${service.service_id}` },
+    { name: service.service_name, url: `/service/${serviceSlug}` },
   ]);
 
   return (

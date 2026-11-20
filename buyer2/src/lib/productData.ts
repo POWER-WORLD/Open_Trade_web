@@ -19,8 +19,11 @@ export const getAllProducts = cache(async function getAllProducts(): Promise<Pro
 });
 
 export const getProductById = cache(async function getProductById(product_id: string): Promise<ProductData | undefined> {
+  const normalizedId = product_id.trim();
+  if (!normalizedId) return undefined;
+
   const direct = await fetchMarketplaceSingle<ProductData>(
-    `/products/${encodeURIComponent(product_id)}`,
+    `/products/${encodeURIComponent(normalizedId)}`,
     "product",
   );
 
@@ -28,9 +31,14 @@ export const getProductById = cache(async function getProductById(product_id: st
     return direct;
   }
 
+  const target = normalizedId.toLowerCase();
   const products = await getAllProducts();
   return products.find(
-    (product) => product.product_id === product_id || product.product_slug === product_id,
+    (product) =>
+      (product.product_id && product.product_id.toLowerCase() === target) ||
+      (product.product_slug && product.product_slug.toLowerCase() === target) ||
+      (product.id && product.id.toLowerCase() === target) ||
+      (product.slug && product.slug.toLowerCase() === target),
   );
 });
 

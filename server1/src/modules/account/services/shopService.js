@@ -21,12 +21,20 @@ const normalizeShopDoc = (shop) => {
   const shop_description = raw.shop_description || '';
   const seller_space_categories = raw.seller_space_categories || [];
   const seller_space_subcategories = raw.seller_space_subcategories || [];
+  const slugify = (text) =>
+    String(text || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'shop';
+  const shop_slug = raw.shop_slug || (shop_name && shop_id ? `${slugify(shop_name)}-${String(shop_id).slice(-6)}` : '');
 
   return {
     ...raw,
     shop_id,
     seller_id,
     shop_name,
+    shop_slug,
     shop_type,
     shop_description,
     shop_status,

@@ -8,10 +8,20 @@ const priceInventoryManagementSchema = new mongoose.Schema(
       index: true,
       trim: true
     },
+    shopId: {
+      type: String,
+      default: null,
+      trim: true
+    },
     product_id: {
       type: String,
       required: true,
       index: true,
+      trim: true
+    },
+    productId: {
+      type: String,
+      default: null,
       trim: true
     },
     pricing: {
@@ -110,6 +120,14 @@ const priceInventoryManagementSchema = new mongoose.Schema(
     toObject: { virtuals: true }
   }
 );
+
+priceInventoryManagementSchema.pre('validate', function (next) {
+  if (!this.shopId && this.shop_id) this.shopId = this.shop_id;
+  if (!this.productId && this.product_id) this.productId = this.product_id;
+  if (!this.shop_id && this.shopId) this.shop_id = this.shopId;
+  if (!this.product_id && this.productId) this.product_id = this.productId;
+  next();
+});
 
 priceInventoryManagementSchema.index({ shop_id: 1, product_id: 1 }, { unique: true });
 

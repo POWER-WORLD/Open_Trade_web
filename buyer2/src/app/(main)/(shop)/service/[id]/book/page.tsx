@@ -73,8 +73,8 @@ export default function BookServicePage() {
     setError("");
 
     try {
-      const provider_id = String(service?.provider_id || "").trim();
-      const seller_id = String(service?.seller_id || "").trim();
+      const provider_id = String(service?.provider_id || service?.seller_id || "").trim();
+      const seller_id = String(service?.seller_id || service?.provider_id || "").trim();
 
       if (!provider_id) {
         throw new Error("Unable to determine service provider for this appointment. Please retry.");

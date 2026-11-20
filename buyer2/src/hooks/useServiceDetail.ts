@@ -160,8 +160,17 @@ export function useServiceDetail(
   providersData: ServiceProviderData[] | undefined,
 ) {
   const provider = useMemo(() => {
-    return (providersData ?? []).find((item) => item.provider_id === service.provider_id) ?? null;
-  }, [providersData, service.provider_id]);
+    const targetProviderId = String(service.provider_id || "").toLowerCase();
+    const targetSellerId = String(service.seller_id || "").toLowerCase();
+    return (
+      (providersData ?? []).find((item) => {
+        const itemProviderId = String(item.provider_id || item.id || "").toLowerCase();
+        const matchesProvider = Boolean(targetProviderId && itemProviderId && itemProviderId === targetProviderId);
+        const matchesSeller = Boolean(targetSellerId && item.seller_id && String(item.seller_id).toLowerCase() === targetSellerId);
+        return matchesProvider || matchesSeller;
+      }) ?? null
+    );
+  }, [providersData, service.provider_id, service.seller_id]);
 
   const galleryImages = useMemo(() => {
     const images = service.service_images && service.service_images.length > 0

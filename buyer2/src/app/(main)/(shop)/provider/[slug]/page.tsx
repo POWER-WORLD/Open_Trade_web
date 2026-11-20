@@ -27,20 +27,22 @@ export async function generateMetadata({ params }: ProviderRoutePageProps): Prom
     `Connect with ${provider.provider_name} on OpenedTrade. Check verified services, experience, client ratings, and request quotes.`;
   const logo = provider.provider_logo_url || SITE_CONFIG.images.logo;
 
+  const providerSlug = provider.slug || provider.provider_slug || provider.provider_id;
+
   return {
     title,
     description,
     alternates: {
-      canonical: `${SITE_CONFIG.canonicalUrl}/provider/${provider.provider_id}`,
+      canonical: `${SITE_CONFIG.canonicalUrl}/provider/${providerSlug}`,
       languages: {
-        "en-US": `${SITE_CONFIG.canonicalUrl}/provider/${provider.provider_id}`,
-        "en-IN": `${SITE_CONFIG.alternateUrl}/provider/${provider.provider_id}`,
+        "en-US": `${SITE_CONFIG.canonicalUrl}/provider/${providerSlug}`,
+        "en-IN": `${SITE_CONFIG.alternateUrl}/provider/${providerSlug}`,
       },
     },
     openGraph: {
       title,
       description,
-      url: `${SITE_CONFIG.canonicalUrl}/provider/${provider.provider_id}`,
+      url: `${SITE_CONFIG.canonicalUrl}/provider/${providerSlug}`,
       siteName: SITE_CONFIG.name,
       images: [
         {
@@ -72,13 +74,15 @@ export default async function ProviderRoutePage({ params }: ProviderRoutePagePro
     notFound();
   }
 
+  const providerSlug = provider.slug || provider.provider_slug || provider.provider_id;
+
   const providerSchema = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
-    "@id": `${SITE_CONFIG.canonicalUrl}/provider/${provider.provider_id}#provider`,
+    "@id": `${SITE_CONFIG.canonicalUrl}/provider/${providerSlug}#provider`,
     name: provider.provider_name,
     description: provider.provider_description || provider.provider_name,
-    url: `${SITE_CONFIG.canonicalUrl}/provider/${provider.provider_id}`,
+    url: `${SITE_CONFIG.canonicalUrl}/provider/${providerSlug}`,
     image: provider.provider_logo_url || SITE_CONFIG.images.logo,
     telephone: provider.provider_phone_number,
     email: provider.provider_email,
@@ -87,7 +91,7 @@ export default async function ProviderRoutePage({ params }: ProviderRoutePagePro
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Providers", url: "/providers" },
-    { name: provider.provider_name, url: `/provider/${provider.provider_id}` },
+    { name: provider.provider_name, url: `/provider/${providerSlug}` },
   ]);
 
   return (

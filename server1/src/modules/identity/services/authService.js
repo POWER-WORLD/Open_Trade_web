@@ -38,10 +38,19 @@ const formatSellerResponse = (user, shop) => {
   const verificationStatus = user.seller_verification_status || (isEmailVerified ? 'verified' : 'unverified');
   const accountStatus = user.seller_account_status || shop_status || 'active';
 
+  const slugify = (text) =>
+    String(text || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'shop';
+  const resolvedShopSlug = shop?.shop_slug || (shop?.shop_name && shop?.shop_id ? `${slugify(shop.shop_name)}-${String(shop.shop_id).slice(-6)}` : null);
+
   return {
     user_id: user.user_id,
     seller_id,
     shop_id: shop?.shop_id || null,
+    shop_slug: resolvedShopSlug,
     seller_full_name,
     seller_email,
     seller_phone_number,

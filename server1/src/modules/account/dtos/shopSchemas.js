@@ -75,6 +75,7 @@ const normalizeTaxonomyInput = (value) => {
 
 export const updateShopSchema = z.object({
   shop_name: z.string().min(2).optional(),
+  shop_slug: z.string().optional(),
   shop_logo_url: logoSchema.nullable().optional(),
   shop_banner_url: bannerSchema.nullable().optional(),
   shop_description: z.string().optional(),
@@ -102,11 +103,14 @@ export const updateShopSchema = z.object({
       state: z.string().optional(),
       city: z.string().optional(),
       shop_pin_code: z.string().optional(),
+      shopPinCode: z.string().optional(),
       fullAddress: z.string().optional(),
+      full_address: z.string().optional(),
       latitude: z.number().optional(),
       longitude: z.number().optional(),
       altitude: z.number().optional(),
-      serviceAreas: z.array(z.string()).optional()
+      serviceAreas: z.array(z.string()).optional(),
+      service_areas: z.array(z.string()).optional()
     })
     .optional(),
   storeAddress: z
@@ -115,11 +119,14 @@ export const updateShopSchema = z.object({
       state: z.string().optional(),
       city: z.string().optional(),
       shop_pin_code: z.string().optional(),
+      shopPinCode: z.string().optional(),
       fullAddress: z.string().optional(),
+      full_address: z.string().optional(),
       latitude: z.number().optional(),
       longitude: z.number().optional(),
       altitude: z.number().optional(),
-      serviceAreas: z.array(z.string()).optional()
+      serviceAreas: z.array(z.string()).optional(),
+      service_areas: z.array(z.string()).optional()
     })
     .optional(),
   operating_hours: z
@@ -127,7 +134,11 @@ export const updateShopSchema = z.object({
       openingTime: z.string().optional(),
       closingTime: z.string().optional(),
       workingDays: workingDaysSchema.optional(),
-      holidayMode: z.boolean().optional()
+      holidayMode: z.boolean().optional(),
+      opening_time: z.string().optional(),
+      closing_time: z.string().optional(),
+      working_days: workingDaysSchema.optional(),
+      holiday_mode: z.boolean().optional()
     })
     .optional(),
   operatingHours: z
@@ -135,7 +146,11 @@ export const updateShopSchema = z.object({
       openingTime: z.string().optional(),
       closingTime: z.string().optional(),
       workingDays: workingDaysSchema.optional(),
-      holidayMode: z.boolean().optional()
+      holidayMode: z.boolean().optional(),
+      opening_time: z.string().optional(),
+      closing_time: z.string().optional(),
+      working_days: workingDaysSchema.optional(),
+      holiday_mode: z.boolean().optional()
     })
     .optional()
 }).transform((data) => ({

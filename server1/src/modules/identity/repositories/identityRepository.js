@@ -144,6 +144,13 @@ export class IdentityRepository {
       seller_space_categories,
       seller_space_subcategories
     });
+    const slugify = (text) =>
+      String(text || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'shop';
+    const resolvedShopSlug = `${slugify(resolvedShopName)}-${resolvedShopId.slice(-6)}`;
 
     const createdShop = await SellerShop.findOneAndUpdate(
       { $or: [{ seller_id: resolvedSellerId }, { user_id: resolvedUserId }] },
@@ -153,6 +160,7 @@ export class IdentityRepository {
           seller_id: resolvedSellerId,
           user_id: resolvedUserId,
           shop_name: resolvedShopName,
+          shop_slug: resolvedShopSlug,
           shop_type: resolvedShopType,
           shop_status: 'active',
           shop_visibility: 'public',

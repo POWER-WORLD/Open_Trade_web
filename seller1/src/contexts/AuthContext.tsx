@@ -527,7 +527,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         shop_name: resolvedShopName,
         shop_type: resolvedType,
         categories: normalizedCategory,
-        subcategories: normalizedSubcategory
+        subcategories: normalizedSubcategory,
+        seller_space_categories: normalizedCategory,
+        seller_space_subcategories: normalizedSubcategory
       }
     }) as Promise<Record<string, unknown>>;
   };

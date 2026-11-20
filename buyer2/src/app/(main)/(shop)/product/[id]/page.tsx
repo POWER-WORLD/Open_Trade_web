@@ -30,20 +30,22 @@ export async function generateMetadata({ params }: ProductRoutePageProps): Promi
       ? product.product_images[0]
       : SITE_CONFIG.images.heroBanner;
 
+  const productSlug = product.product_slug || product.slug || product.product_id;
+
   return {
     title,
     description,
     alternates: {
-      canonical: `${SITE_CONFIG.canonicalUrl}/product/${product.product_id}`,
+      canonical: `${SITE_CONFIG.canonicalUrl}/product/${productSlug}`,
       languages: {
-        "en-US": `${SITE_CONFIG.canonicalUrl}/product/${product.product_id}`,
-        "en-IN": `${SITE_CONFIG.alternateUrl}/product/${product.product_id}`,
+        "en-US": `${SITE_CONFIG.canonicalUrl}/product/${productSlug}`,
+        "en-IN": `${SITE_CONFIG.alternateUrl}/product/${productSlug}`,
       },
     },
     openGraph: {
       title,
       description,
-      url: `${SITE_CONFIG.canonicalUrl}/product/${product.product_id}`,
+      url: `${SITE_CONFIG.canonicalUrl}/product/${productSlug}`,
       siteName: SITE_CONFIG.name,
       images: [
         {
@@ -90,10 +92,12 @@ export default async function ProductRoutePage({ params }: ProductRoutePageProps
     reviewsCount: product.reviewsCount,
   });
 
+  const productSlug = product.product_slug || product.slug || product.product_id;
+
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Products", url: "/products" },
-    { name: product.product_name, url: `/product/${product.product_id}` },
+    { name: product.product_name, url: `/product/${productSlug}` },
   ]);
 
   return (

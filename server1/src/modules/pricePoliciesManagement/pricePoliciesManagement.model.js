@@ -45,10 +45,20 @@ const pricePoliciesManagementSchema = new mongoose.Schema(
       index: true,
       trim: true
     },
+    shopId: {
+      type: String,
+      default: null,
+      trim: true
+    },
     service_id: {
       type: String,
       required: true,
       index: true,
+      trim: true
+    },
+    serviceId: {
+      type: String,
+      default: null,
       trim: true
     },
     pricing: {
@@ -139,6 +149,14 @@ const pricePoliciesManagementSchema = new mongoose.Schema(
     toObject: { virtuals: true }
   }
 );
+
+pricePoliciesManagementSchema.pre('validate', function (next) {
+  if (!this.shopId && this.shop_id) this.shopId = this.shop_id;
+  if (!this.serviceId && this.service_id) this.serviceId = this.service_id;
+  if (!this.shop_id && this.shopId) this.shop_id = this.shopId;
+  if (!this.service_id && this.serviceId) this.service_id = this.serviceId;
+  next();
+});
 
 pricePoliciesManagementSchema.index({ shop_id: 1, service_id: 1 }, { unique: true });
 

@@ -56,8 +56,18 @@ export class ServicesService {
           attributes = {}
         } = payload;
 
+        const slugify = (text) =>
+          String(text || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'service';
+        const serviceIdVal = createServiceId();
+        const serviceSlugVal = `${slugify(service_name)}-${serviceIdVal.slice(-6)}`;
+
         service = await Service.create({
-          service_id: createServiceId(),
+          service_id: serviceIdVal,
+          service_slug: serviceSlugVal,
           provider_id,
           seller_id: payload.seller_id || null,
           service_name,
@@ -84,7 +94,9 @@ export class ServicesService {
     // Automatically create a default price policy so that the service is valid in the marketplace
     await PricePoliciesManagement.create({
       shop_id: provider_id,
+      shopId: provider_id,
       service_id: service.service_id,
+      serviceId: service.service_id,
       pricing: {
         currency: 'INR',
         listPrice: 99,

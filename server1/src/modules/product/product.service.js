@@ -146,14 +146,24 @@ export class ProductService {
         const stockVal = payload.product_stock_quantity !== undefined ? Number(payload.product_stock_quantity) : 0;
         const categoryVal = payload.product_category_id || 'general';
         const subcategoryVal = payload.product_subcategory_id || 'general';
+        const slugify = (text) =>
+          String(text || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'product';
+        const productIdVal = createProductId();
+        const productSlugVal = `${slugify(productNameVal)}-${productIdVal.slice(-6)}`;
 
         product = await Product.create({
-          product_id: createProductId(),
+          product_id: productIdVal,
+          product_slug: productSlugVal,
           shop_id,
           seller_id: seller_id || null,
           product_name: productNameVal,
           product_description: descriptionVal,
           product_price: priceVal,
+          product_discount_price: payload.product_discount_price !== undefined ? Number(payload.product_discount_price) : 0,
           product_stock_quantity: stockVal,
           product_category_id: categoryVal,
           product_subcategory_id: subcategoryVal,
@@ -178,7 +188,9 @@ export class ProductService {
 
     await PriceInventoryManagement.create({
       shop_id,
+      shopId: shop_id,
       product_id: product.product_id,
+      productId: product.product_id,
       pricing: {
         currency: payload.currency || 'INR',
         listPrice: initialPrice,

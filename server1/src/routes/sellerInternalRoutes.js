@@ -85,7 +85,7 @@ router.get('/marketplace/export', async (req, res, next) => {
 
     // 6. Fetch seller users from Postgres with fast timeout
     const users = await queryPgWithTimeout(
-      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users`
+      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email, seller_phone_number, phone, COALESCE(seller_account_status, 'active') AS status, seller_account_status, email_verified, phone_verified, seller_profile_image, profile_photo_url, short_bio, created_at, seller_created_at FROM seller_users`
     );
 
     res.json({
