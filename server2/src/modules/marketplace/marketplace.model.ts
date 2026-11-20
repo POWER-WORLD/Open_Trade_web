@@ -38,6 +38,8 @@ export interface IMarketplaceShop {
   };
   rating: number;
   reviewsCount: number;
+  reviews_count?: number;
+  products_count?: number;
   followersCount: number;
   wishlistCount: number;
   seller_space_categories: string[];
@@ -123,6 +125,8 @@ export interface IMarketplaceProvider {
   };
   rating: number;
   reviewsCount: number;
+  reviews_count?: number;
+  products_count?: number;
   followersCount: number;
   bookingCount: number;
   seller_space_categories: string[];
@@ -213,6 +217,7 @@ export interface IMarketplaceProduct {
   specifications?: Record<string, string>;
   rating: number;
   reviewsCount: number;
+  reviews_count?: number;
   soldCount: number;
   shipping: {
     freeShipping: boolean;
@@ -276,6 +281,8 @@ export interface IMarketplaceService {
   process?: string[];
   rating: number;
   reviewsCount: number;
+  reviews_count?: number;
+  services_count?: number;
   bookingCount: number;
   tags: string[];
   status: string;

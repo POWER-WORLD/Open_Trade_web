@@ -49,7 +49,7 @@ export const FeaturedShell = memo(function FeaturedShell({
         </header>
 
         <div className="mt-6 space-y-8 sm:space-y-10 lg:mt-8 lg:space-y-12">
-          <FeaturedShop shopsData={shopsData} />
+          <FeaturedShop shopsData={shopsData} productsData={productsData} />
           <FeaturedProducts productsData={productsData} />
           <FeaturedProviders
             providersData={providersData}

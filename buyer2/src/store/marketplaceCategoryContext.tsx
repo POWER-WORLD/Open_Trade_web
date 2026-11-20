@@ -7,6 +7,12 @@ import type { ProductData } from "@/types/product";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
 import type { ShopData } from "@/types/shop";
+import {
+  resolveShopCategoryCounts,
+  resolveProductCategoryCounts,
+  resolveServiceCategoryCounts,
+  resolveServiceProviderCategoryCounts,
+} from "@/components/layout/navbar/navbarCategoryData";
 
 export type MarketplaceCategory = "shops" | "services" | "products" | "providers";
 export type MarketplaceViewMode = "default" | "shopDetail" | "providerDetail" | "productDetail" | "serviceDetail";
@@ -21,6 +27,20 @@ export type MarketplaceSelectedEntity =
   | { type: "service"; data: ServiceData }
   | null;
 
+export type MarketplaceCatalogData = {
+  shops?: ShopData[];
+  products?: ProductData[];
+  services?: ServiceData[];
+  providers?: ServiceProviderData[];
+};
+
+export type MarketplaceCatalogCounts = {
+  shops: Record<string, number>;
+  products: Record<string, number>;
+  allServices: Record<string, number>;
+  serviceProviders: Record<string, number>;
+};
+
 export type MarketplaceCategoryState = {
   selectedCategory: MarketplaceCategory;
   selectedNavbarCategories: MarketplaceNavbarCategorySelection;
@@ -33,6 +53,8 @@ export type MarketplaceCategoryState = {
   selected_service_id: string | null;
   selectedProductData: ProductData | null;
   selectedServiceData: ServiceData | null;
+  catalogData?: MarketplaceCatalogData;
+  catalogCounts?: MarketplaceCatalogCounts;
 };
 
 export type MarketplaceCategoryDispatch = {
@@ -43,6 +65,8 @@ export type MarketplaceCategoryDispatch = {
   setProductDetailView: (product: ProductData) => void;
   setServiceDetailView: (service: ServiceData) => void;
   resetViewMode: () => void;
+  setCatalogData: (data: MarketplaceCatalogData | ((prev: MarketplaceCatalogData) => MarketplaceCatalogData)) => void;
+  setCatalogCounts: (counts: Partial<MarketplaceCatalogCounts>) => void;
 };
 
 export type MarketplaceCategoryContextValue = MarketplaceCategoryState & MarketplaceCategoryDispatch;
@@ -61,6 +85,36 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
   });
   const [viewMode, setViewMode] = useState<MarketplaceViewMode>("default");
   const [selectedEntity, setSelectedEntity] = useState<MarketplaceSelectedEntity>(null);
+  const [catalogData, setCatalogDataState] = useState<MarketplaceCatalogData>({});
+  const [overrideCatalogCounts, setOverrideCatalogCounts] = useState<Partial<MarketplaceCatalogCounts>>({});
+
+  const setCatalogData = useCallback(
+    (data: MarketplaceCatalogData | ((prev: MarketplaceCatalogData) => MarketplaceCatalogData)) => {
+      setCatalogDataState((prev) => (typeof data === "function" ? data(prev) : data));
+    },
+    [],
+  );
+
+  const setCatalogCounts = useCallback((counts: Partial<MarketplaceCatalogCounts>) => {
+    setOverrideCatalogCounts((prev) => ({ ...prev, ...counts }));
+  }, []);
+
+  const computedCatalogCounts = useMemo<MarketplaceCatalogCounts>(() => {
+    return {
+      shops:
+        overrideCatalogCounts.shops ??
+        resolveShopCategoryCounts(catalogData.shops ?? []),
+      products:
+        overrideCatalogCounts.products ??
+        resolveProductCategoryCounts(catalogData.products ?? []),
+      allServices:
+        overrideCatalogCounts.allServices ??
+        resolveServiceCategoryCounts(catalogData.services ?? []),
+      serviceProviders:
+        overrideCatalogCounts.serviceProviders ??
+        resolveServiceProviderCategoryCounts(catalogData.providers ?? []),
+    };
+  }, [catalogData, overrideCatalogCounts]);
 
   const setSelectedCategory = useCallback((category: MarketplaceCategory) => {
     setSelectedCategoryState((previous) => (previous === category ? previous : category));
@@ -180,6 +234,8 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
       setProductDetailView,
       setServiceDetailView,
       resetViewMode,
+      setCatalogData,
+      setCatalogCounts,
     }),
     [
       setSelectedCategory,
@@ -189,6 +245,8 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
       setProductDetailView,
       setServiceDetailView,
       resetViewMode,
+      setCatalogData,
+      setCatalogCounts,
     ],
   );
 
@@ -205,6 +263,8 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
       selected_service_id,
       selectedProductData,
       selectedServiceData,
+      catalogData,
+      catalogCounts: computedCatalogCounts,
     }),
     [
       selectedCategory,
@@ -218,6 +278,8 @@ export function MarketplaceCategoryProvider({ children }: { children: ReactNode 
       selected_service_id,
       selectedProductData,
       selectedServiceData,
+      catalogData,
+      computedCatalogCounts,
     ],
   );
 
@@ -268,4 +330,9 @@ export function useMarketplaceCategory(): MarketplaceCategoryContextValue {
   }
 
   return context;
+}
+
+export function useMarketplaceCategorySafe(): MarketplaceCategoryContextValue | null {
+  const context = useContext(MarketplaceCategoryContext);
+  return context ?? null;
 }

@@ -2,9 +2,10 @@ import { memo } from "react";
 
 /**
  * RatingStars — Accessible star rating visual indicator.
+ * Supports complete zero-review fallback (renders 5 empty stars).
  */
 export type RatingStarsProps = {
-  rating: number;
+  rating: number | string;
   sizeClass?: string;
   activeColorClass?: string;
   className?: string;
@@ -16,9 +17,11 @@ export const RatingStars = memo(function RatingStars({
   activeColorClass = "text-amber-500",
   className = "",
 }: RatingStarsProps) {
-  const safeRating = Math.max(0, Math.min(5, Number.isFinite(rating) ? rating : 0));
-  const full = Math.floor(safeRating);
-  const hasHalf = safeRating - full >= 0.5;
+  const numericRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));
+  const safeRating = Number.isFinite(numericRating) ? Math.max(0, Math.min(5, numericRating)) : 0;
+  const roundedRating = Math.round(safeRating * 2) / 2;
+  const full = Math.floor(roundedRating);
+  const hasHalf = roundedRating % 1 !== 0;
 
   return (
     <div

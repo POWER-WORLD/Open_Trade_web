@@ -1,13 +1,14 @@
 /**
  * StarRatingDisplay — Accessible SVG star rating display.
+ * Fully supports 0 reviews and safe numeric calculation without NaN.
  */
 "use client";
 
 import { memo, useId } from "react";
 
 export type StarRatingDisplayProps = {
-  rating: number;
-  count?: number;
+  rating: number | string;
+  count?: number | null;
   size?: "xs" | "sm" | "md";
   showValue?: boolean;
   className?: string;
@@ -27,15 +28,23 @@ export const StarRatingDisplay = memo(function StarRatingDisplay({
   className = "",
 }: StarRatingDisplayProps) {
   const gradientId = useId();
-  const clampedRating = Math.max(0, Math.min(5, Number.isFinite(rating) ? rating : 0));
-  const fullStars = Math.floor(clampedRating);
-  const hasHalf = clampedRating - fullStars >= 0.25 && clampedRating - fullStars < 0.75;
+  const numericRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));
+  const clampedRating = Number.isFinite(numericRating) ? Math.max(0, Math.min(5, numericRating)) : 0;
+  const roundedRating = Math.round(clampedRating * 2) / 2;
+  const fullStars = Math.floor(roundedRating);
+  const hasHalf = roundedRating % 1 !== 0;
   const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
+
+  const safeCount = typeof count === "number" && Number.isFinite(count) ? Math.max(0, count) : undefined;
+  const ariaLabelText =
+    safeCount !== undefined
+      ? `${clampedRating.toFixed(1)} out of 5 stars across ${safeCount} ${safeCount === 1 ? "review" : "reviews"}`
+      : `${clampedRating.toFixed(1)} out of 5 stars`;
 
   return (
     <div
       role="img"
-      aria-label={`${clampedRating.toFixed(1)} out of 5 stars${count !== undefined ? ` across ${count} reviews` : ""}`}
+      aria-label={ariaLabelText}
       className={`rv-stars-display ${SIZE_MAP[size]} ${className}`}
     >
       <div className="rv-stars-row" aria-hidden="true">
@@ -65,7 +74,7 @@ export const StarRatingDisplay = memo(function StarRatingDisplay({
         ))}
       </div>
       {showValue && <span className="rv-stars-value">{clampedRating.toFixed(1)}</span>}
-      {count !== undefined && <span className="rv-stars-count">({count})</span>}
+      {safeCount !== undefined && <span className="rv-stars-count">({safeCount})</span>}
     </div>
   );
 });

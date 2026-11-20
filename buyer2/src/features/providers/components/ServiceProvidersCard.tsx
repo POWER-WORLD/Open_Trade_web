@@ -467,8 +467,12 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   }
 
   // 6. Honest Stats formatters matching ShopCard sizing
-  const resolvedRating = formatRating(provider_rating ?? rating);
-  const resolvedReviewsCount = formatReviewsCount(reviewsCount);
+  const rawRating = provider_rating ?? rating;
+  const numericRating = typeof rawRating === "number" ? rawRating : Number.parseFloat(String(rawRating || 0));
+  const resolvedRating = Number.isFinite(numericRating) && numericRating > 0 ? numericRating.toFixed(1) : "0.0";
+  const rawReviews = reviewsCount;
+  const numericReviews = typeof rawReviews === "number" ? rawReviews : Number.parseInt(String(rawReviews || 0), 10);
+  const resolvedReviewsCount = Number.isFinite(numericReviews) && numericReviews > 0 ? formatReviewsCount(numericReviews) : "0 Reviews";
   const resolvedYears = formatYears(years_on_platform ?? yearsOnPlatform ?? provider_experience ?? experience);
   const resolvedResponseTime = formatResponseTime({
     responseTime,

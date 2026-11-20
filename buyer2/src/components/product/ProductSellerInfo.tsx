@@ -31,9 +31,13 @@ export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand =
   }
 
   const sellerName = shop.shop_name || shop.name || brand;
-  const sellerRating = Number(shop.rating ?? 4.8);
-  const responseRate = shop.stats?.responseRate ?? 96;
-  const isVerified = Boolean(shop.isVerified ?? true);
+  const sellerRating = typeof shop.rating === "number" && !Number.isNaN(shop.rating) && shop.rating >= 0
+    ? shop.rating
+    : (shop.rating !== undefined && shop.rating !== null && !Number.isNaN(Number(shop.rating)) ? Number(shop.rating) : 0);
+  const responseRate = typeof shop.stats?.responseRate === "number" && !Number.isNaN(shop.stats.responseRate) && shop.stats.responseRate >= 0
+    ? shop.stats.responseRate
+    : 0;
+  const isVerified = Boolean(shop.isVerified);
   const shopHref = `/shop/${encodeURIComponent(shop.shop_slug || shop.shop_id || shop.slug || "")}`;
   const avatarUrl = shop.shop_logo_url || shop.media?.logoImage || shop.seller_profile_image;
 
@@ -95,19 +99,21 @@ export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand =
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Merchant Rating</p>
           <p className="mt-0.5 text-sm font-extrabold text-slate-900">
             <i className="fa-solid fa-star text-amber-500 text-[11px] mr-1" />
-            {sellerRating.toFixed(1)}
+            {sellerRating > 0 ? sellerRating.toFixed(1) : "0.0"}
           </p>
         </div>
 
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Response Rate</p>
-          <p className="mt-0.5 text-sm font-extrabold text-emerald-700">{responseRate}%</p>
+          <p className="mt-0.5 text-sm font-extrabold text-emerald-700">
+            {responseRate !== null ? `${responseRate}%` : "—"}
+          </p>
         </div>
 
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quality Level</p>
           <p className="mt-0.5 text-xs font-bold text-slate-800 truncate">
-            {shop.verificationLevel || "Top Merchant"}
+            {shop.verificationLevel || (isVerified ? "Verified Merchant" : "Standard Partner")}
           </p>
         </div>
       </div>

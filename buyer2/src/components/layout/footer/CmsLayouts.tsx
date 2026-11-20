@@ -2,21 +2,70 @@
 
 import { memo, useCallback, useEffect, useRef, useState, FormEvent, useMemo } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import type { PlatformCmsMetrics } from "@/utils/cmsMetrics";
+import {
+  deriveAboutUsStatItems,
+  fetchPlatformCmsMetrics,
+} from "@/utils/cmsMetrics";
 
 import type { CmsPage } from "@/types/cms";
 
+export interface AboutUsLayoutProps {
+  page: CmsPage;
+  metrics?: PlatformCmsMetrics | null;
+}
+
 // ─── 1. ABOUT US LAYOUT ───
-export const AboutUsLayout = memo(function AboutUsLayout({ page }: { page: CmsPage }) {
-  const stats = [
-    { value: "5M+", label: "Active Buyers" },
-    { value: "50K+", label: "Verified Merchants" },
-    { value: "120+", label: "Logistic Hubs" },
-    { value: "4.8", label: "App Rating Store" },
-  ];
+export const AboutUsLayout = memo(function AboutUsLayout({
+  page,
+  metrics: initialMetrics,
+}: AboutUsLayoutProps) {
+  const [platformMetrics, setPlatformMetrics] = useState<PlatformCmsMetrics | null>(
+    initialMetrics ?? null,
+  );
+  const [isLoadingMetrics, setIsLoadingMetrics] = useState<boolean>(!initialMetrics);
+
+  useEffect(() => {
+    if (initialMetrics) {
+      setPlatformMetrics(initialMetrics);
+      setIsLoadingMetrics(false);
+      return;
+    }
+
+    let isMounted = true;
+    async function loadMetrics() {
+      try {
+        const fetched = await fetchPlatformCmsMetrics();
+        if (isMounted) {
+          setPlatformMetrics(fetched);
+          setIsLoadingMetrics(false);
+        }
+      } catch {
+        if (isMounted) {
+          setPlatformMetrics({
+            activeBuyers: 0,
+            verifiedMerchants: 0,
+            logisticHubs: 0,
+            platformRating: 0.0,
+          });
+          setIsLoadingMetrics(false);
+        }
+      }
+    }
+
+    loadMetrics();
+    return () => {
+      isMounted = false;
+    };
+  }, [initialMetrics]);
+
+  const stats = useMemo(() => {
+    return deriveAboutUsStatItems(platformMetrics);
+  }, [platformMetrics]);
 
   const team = [
     { name: "Sarah Jenkins", role: "CEO & Co-Founder", initials: "SJ", bio: "Former VP of Commerce at global retail tech leaders." },
-    { name: "Marcus Chen", role: "CTO & Co-Founder", initials: "MC", bio: "Decentralized systems architect with 15+ years experience." },
+    { name: "Marcus Chen", role: "CTO & Co-Founder", initials: "MC", bio: "Decentralized systems architect with extensive distributed infrastructure experience." },
     { name: "David Kovač", role: "VP of Logistics", initials: "DK", bio: "Pioneered same-day urban courier routing algorithms." },
   ];
 
@@ -39,10 +88,20 @@ export const AboutUsLayout = memo(function AboutUsLayout({ page }: { page: CmsPa
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4" role="region" aria-label="Platform dynamic statistics">
         {stats.map((stat, idx) => (
-          <div key={idx} className="bg-white border border-slate-200 rounded-2xl p-5 text-center shadow-sm hover:border-slate-300 transition-colors">
-            <p className="text-3xl font-extrabold text-slate-800">{stat.value}</p>
+          <div
+            key={idx}
+            className="bg-white border border-slate-200 rounded-2xl p-5 text-center shadow-sm hover:border-slate-300 transition-colors"
+            title={stat.helperText}
+          >
+            <p className="text-3xl font-extrabold text-slate-800" aria-label={`${stat.value} ${stat.label}`}>
+              {isLoadingMetrics && !platformMetrics ? (
+                <span className="inline-block h-8 w-16 animate-pulse rounded bg-slate-200" />
+              ) : (
+                stat.value
+              )}
+            </p>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mt-1">{stat.label}</p>
           </div>
         ))}

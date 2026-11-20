@@ -45,7 +45,7 @@ export const FeaturedServices = memo(function FeaturedServices({ servicesData }:
             currency={service.pricing?.currency || "INR"}
             priceUnit={service.pricing?.type === "hourly" ? "/hr" : "start"}
             duration={`${Math.max(1, Math.round((service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60) / 60))}h`}
-            rating={service.rating ?? 4.8}
+            rating={service.rating ?? 0}
             reviewsCount={service.reviewsCount ?? 0}
             image={service.service_images?.[0] || service.media?.thumbnail}
             providerName={`Provider ${service.provider_id.replace("provider_", "#")}`}

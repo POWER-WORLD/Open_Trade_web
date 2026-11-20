@@ -172,7 +172,10 @@ export async function getEntityRatingStatsController(
       params.review_entity_id,
     );
 
-    sendSuccess(res, 200, 'Rating stats fetched successfully.', stats);
+    sendSuccess(res, 200, 'Rating stats fetched successfully.', {
+      ...stats,
+      stats,
+    });
   } catch (error) {
     next(error);
   }

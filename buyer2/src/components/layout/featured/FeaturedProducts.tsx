@@ -54,7 +54,9 @@ export const FeaturedProducts = memo(function FeaturedProducts({ productsData }:
               discountBadge={hasDiscount && discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
               storeName={product.brand || product.shop_name}
               title={product.product_name || product.name}
-              rating={product.rating ?? 4.5}
+              rating={product.rating ?? 0}
+              reviewsCount={product.reviewsCount ?? 0}
+              soldCount={product.soldCount ?? 0}
               price={formatMoney(
                 hasDiscount ? product.product_discount_price : product.product_price,
                 product.pricing?.currency || "INR",

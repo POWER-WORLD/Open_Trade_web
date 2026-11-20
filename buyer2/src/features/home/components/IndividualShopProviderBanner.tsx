@@ -72,8 +72,14 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const bannerImage = resolveImageSource(isShop ? shopEntity.shop_banner_url : providerEntity.provider_banner_url) || fallbackBanner;
   const logoImage = resolveImageSource(isShop ? shopEntity.shop_logo_url : providerEntity.provider_logo_url);
   const galleryImages = resolveImageList(isShop ? shopEntity.media?.gallery : providerEntity.media?.gallery).slice(0, 8);
-  const rating = Number(isShop ? shopEntity.rating : (providerEntity.provider_rating ?? 0));
-  const reviewsCount = Number(isShop ? shopEntity.reviewsCount : (providerEntity.reviewsCount ?? 0));
+  const rawRating = isShop ? shopEntity.rating : providerEntity.provider_rating;
+  const rating = typeof rawRating === "number" && !Number.isNaN(rawRating) && rawRating >= 0
+    ? rawRating
+    : (rawRating !== undefined && rawRating !== null && !Number.isNaN(Number(rawRating)) ? Number(rawRating) : 0);
+  const rawReviewsCount = isShop ? shopEntity.reviewsCount : providerEntity.reviewsCount;
+  const reviewsCount = typeof rawReviewsCount === "number" && !Number.isNaN(rawReviewsCount) && rawReviewsCount >= 0
+    ? rawReviewsCount
+    : (rawReviewsCount !== undefined && rawReviewsCount !== null && !Number.isNaN(Number(rawReviewsCount)) ? Number(rawReviewsCount) : 0);
   const categories = (isShop ? shopEntity.seller_space_categories : providerEntity.seller_space_categories) ?? [];
   const tags = (isShop ? shopEntity.tags?.map((tag) => tag.name) : (providerEntity.tags ?? []).map((tag) => tag.name)) ?? [];
   const rawSellerName = isShop ? shopEntity.seller_full_name : providerEntity.provider_name;
@@ -344,7 +350,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
 
                     <span className="inline-flex items-center gap-1 rounded-full border border-white/35 bg-transparent px-2.5 py-1 text-[11px] font-medium text-white drop-shadow-sm">
                       <i className="fa-solid fa-star text-yellow-300" />
-                      {rating.toFixed(1)} ({reviewsCount})
+                      {rating.toFixed(1)} ({reviewsCount} {reviewsCount === 1 ? "review" : "reviews"})
                     </span>
                   </div>
 

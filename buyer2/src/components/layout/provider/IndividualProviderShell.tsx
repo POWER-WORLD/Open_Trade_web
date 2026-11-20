@@ -91,7 +91,7 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
         currency={service.pricing?.currency || "INR"}
         priceUnit={service.pricing?.type === "hourly" ? "/hr" : "start"}
         duration={`${Math.max(1, Math.round((service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60) / 60))}h`}
-        rating={service.rating ?? 4.5}
+        rating={service.rating ?? 0}
         reviewsCount={service.reviewsCount ?? 0}
         image={service.service_images?.[0] || service.media?.thumbnail}
         providerName={provider.provider_name}

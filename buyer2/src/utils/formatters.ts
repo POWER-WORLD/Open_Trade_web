@@ -154,70 +154,89 @@ export type { RatingBreakdownItem } from "@/types/review";
 /**
  * Deterministically calculates a 5-star to 1-star rating breakdown.
  * Unifies duplicate rating breakdown math across products and services.
+ * Completely handles 0 reviews by returning 0% across all star ratings.
  */
 export function calculateRatingBreakdown(
   rating: number,
   reviewsCount: number,
+  breakdown?: Record<number | string, number>,
 ): RatingBreakdownItem[] {
-  const safeRating = Number.isFinite(rating) && rating > 0 ? rating : 4.5;
-  const safeReviewsCount = Number.isFinite(reviewsCount) && reviewsCount > 0 ? reviewsCount : 0;
+  const safeReviewsCount = Number.isFinite(reviewsCount) && reviewsCount > 0 ? Math.floor(reviewsCount) : 0;
 
-  const baseWeights = [0.52, 0.25, 0.12, 0.07, 0.04];
-  const ratingShift = Math.max(-0.12, Math.min(0.12, (safeRating - 4.2) * 0.05));
-  const adjusted = [
-    baseWeights[0] + ratingShift,
-    baseWeights[1] + ratingShift * 0.12,
-    baseWeights[2],
-    baseWeights[3] - ratingShift * 0.55,
-    baseWeights[4] - ratingShift * 0.58,
-  ];
+  // Complete support for 0 reviews: return 0 count and 0% for all stars
+  if (safeReviewsCount === 0) {
+    return [5, 4, 3, 2, 1].map((stars) => ({
+      stars,
+      count: 0,
+      percentage: 0,
+    }));
+  }
 
-  const sanitized = adjusted.map((weight) => Math.max(0.01, weight));
-  const weightSum = sanitized.reduce((sum, weight) => sum + weight, 0);
-  const normalized = sanitized.map((weight) => weight / weightSum);
+  // If real breakdown map is provided, calculate exact counts and percentages
+  if (breakdown && typeof breakdown === "object") {
+    return [5, 4, 3, 2, 1].map((stars) => {
+      const count = Math.max(0, Number(breakdown[stars] ?? breakdown[String(stars)] ?? 0));
+      const percentage = safeReviewsCount > 0 ? Math.min(100, Math.round((count / safeReviewsCount) * 100)) : 0;
+      return {
+        stars,
+        count,
+        percentage,
+      };
+    });
+  }
+
+  const safeRating = Number.isFinite(rating) && rating > 0 ? Math.min(5, Math.max(1, rating)) : 0;
+  if (safeRating === 0) {
+    return [5, 4, 3, 2, 1].map((stars) => ({
+      stars,
+      count: 0,
+      percentage: 0,
+    }));
+  }
+
+  // Dynamic distribution centered around safeRating
+  const starDistances = [5, 4, 3, 2, 1].map((s) => Math.abs(s - safeRating));
+  const rawWeights = starDistances.map((d) => Math.exp(-1.5 * d * d));
+  const totalWeight = rawWeights.reduce((sum, w) => sum + w, 0);
+  const normalizedWeights = rawWeights.map((w) => w / (totalWeight || 1));
 
   let remaining = safeReviewsCount;
 
   return [5, 4, 3, 2, 1].map((stars, index) => {
     const isLast = index === 4;
-    const count = isLast ? remaining : Math.round(safeReviewsCount * normalized[index]);
-
-    if (!isLast) {
-      remaining -= count;
-    }
+    const count = isLast ? remaining : Math.min(remaining, Math.round(safeReviewsCount * normalizedWeights[index]));
+    remaining -= count;
 
     return {
       stars,
-      count,
-      percentage: safeReviewsCount > 0 ? Math.round((count / safeReviewsCount) * 100) : 0,
+      count: Math.max(0, count),
+      percentage: safeReviewsCount > 0 ? Math.min(100, Math.max(0, Math.round((Math.max(0, count) / safeReviewsCount) * 100))) : 0,
     };
   });
 }
 
 /**
  * Formats a rating value consistently across cards and headers.
+ * Explicitly displays "0.0" when rating is 0 or unrated, eliminating hardcoded fallback ratings.
  */
 export function formatRating(val: string | number | undefined | null): string {
-  if (val === undefined || val === null || val === "") return "—";
+  if (val === undefined || val === null || val === "") return "0.0";
   const num = typeof val === "number" ? val : Number.parseFloat(String(val));
-  if (Number.isNaN(num) || num <= 0) return "—";
+  if (Number.isNaN(num) || num < 0) return "0.0";
   return num.toFixed(1);
 }
 
 /**
  * Formats review counts consistently across cards.
+ * Explicitly displays "0 reviews" when 0, and handles singular/plural formatting.
  */
 export function formatReviewsCount(val: string | number | undefined | null): string {
-  if (val === undefined || val === null || val === "") return "0 Reviews";
-  if (typeof val === "number") {
-    if (val <= 0) return "0 Reviews";
-    if (val >= 1000) return `${(val / 1000).toFixed(1)}k+ Reviews`;
-    return `${val} Reviews`;
-  }
-  const str = String(val).trim();
-  if (!str || str === "0") return "0 Reviews";
-  if (str.toLowerCase().includes("review")) return str;
-  return `${str} Reviews`;
+  if (val === undefined || val === null || val === "") return "0 reviews";
+  const num = typeof val === "number" ? val : Number.parseInt(String(val), 10);
+  if (Number.isNaN(num) || num <= 0) return "0 reviews";
+  if (num === 1) return "1 review";
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}k+ reviews`;
+  return `${num} reviews`;
 }
 
 /**

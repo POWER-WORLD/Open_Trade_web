@@ -148,12 +148,11 @@ async function delay(ms: number): Promise<void> {
 
 export async function ensureOrderSchemaInitialized(): Promise<void> {
   try {
-    await prisma.$executeRawUnsafe(`
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_number VARCHAR(32);
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(100);
-      CREATE INDEX IF NOT EXISTS idx_orders_order_number ON orders (order_number);
-
-      CREATE TABLE IF NOT EXISTS order_events (
+    const ddlStatements = [
+      `ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_number VARCHAR(32)`,
+      `ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(100)`,
+      `CREATE INDEX IF NOT EXISTS idx_orders_order_number ON orders (order_number)`,
+      `CREATE TABLE IF NOT EXISTS order_events (
         event_id VARCHAR(36) PRIMARY KEY,
         order_id VARCHAR(36) NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
         previous_status VARCHAR(50),
@@ -163,13 +162,16 @@ export async function ensureOrderSchemaInitialized(): Promise<void> {
         message VARCHAR(500),
         metadata JSONB,
         created_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
-      );
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_order_events_order_id ON order_events (order_id)`,
+      `CREATE INDEX IF NOT EXISTS idx_order_events_created_at ON order_events (created_at)`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_order_number ON orders (order_number) WHERE order_number IS NOT NULL`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_idempotency_key ON orders (idempotency_key) WHERE idempotency_key IS NOT NULL`
+    ];
 
-      CREATE INDEX IF NOT EXISTS idx_order_events_order_id ON order_events (order_id);
-      CREATE INDEX IF NOT EXISTS idx_order_events_created_at ON order_events (created_at);
-      CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_order_number ON orders (order_number) WHERE order_number IS NOT NULL;
-      CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_idempotency_key ON orders (idempotency_key) WHERE idempotency_key IS NOT NULL;
-    `);
+    for (const stmt of ddlStatements) {
+      await prisma.$executeRawUnsafe(stmt);
+    }
 
     const unnumbered: Array<{ order_id: string; order_status: string; order_created_at: Date }> =
       await prisma.$queryRawUnsafe(`

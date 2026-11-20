@@ -30,3 +30,90 @@ export const getShopBySlug = cache(async function getShopBySlug(slug: string): P
   const shops = await getAllShops();
   return shops.find((shop) => shop.shop_slug === slug || shop.shop_id === slug);
 });
+
+// ---------------------------------------------------------------------------
+// Dynamic shop metric calculations
+// ---------------------------------------------------------------------------
+
+/**
+ * Dynamically computes total products count for a shop using real products catalog.
+ * Prioritizes actual products matching shop_id or seller_id.
+ * Explicitly handles 0 when no products are found.
+ */
+export function calculateShopProductCount(
+  shop: ShopData,
+  products?: { shop_id?: string; seller_id?: string }[],
+): number {
+  if (products && Array.isArray(products) && products.length > 0) {
+    const targetShopId = String(shop.shop_id || shop.id || "").toLowerCase();
+    const targetSellerId = String(shop.seller_id || "").toLowerCase();
+
+    const count = products.filter((product) => {
+      const productShopId = String(product.shop_id || "").toLowerCase();
+      const productSellerId = String(product.seller_id || "").toLowerCase();
+      const matchesShop = Boolean(targetShopId && productShopId && productShopId === targetShopId);
+      const matchesSeller = Boolean(targetSellerId && productSellerId && productSellerId === targetSellerId);
+      return matchesShop || matchesSeller;
+    }).length;
+
+    return count;
+  }
+
+  if (typeof shop.stats?.productsCount === "number" && !Number.isNaN(shop.stats.productsCount)) {
+    return Math.max(0, shop.stats.productsCount);
+  }
+
+  return 0;
+}
+
+/**
+ * Dynamically resolves shop rating from real data with zero hardcoded defaults.
+ * Explicitly returns 0 if unrated.
+ */
+export function calculateShopRating(shop: ShopData): number {
+  const raw = shop.rating;
+  if (typeof raw === "number" && !Number.isNaN(raw) && raw >= 0) {
+    return raw;
+  }
+  return 0;
+}
+
+/**
+ * Dynamically resolves shop review count from real data with zero hardcoded defaults.
+ * Explicitly returns 0 if no reviews exist.
+ */
+export function calculateShopReviewsCount(shop: ShopData): number {
+  const raw = shop.reviewsCount;
+  if (typeof raw === "number" && !Number.isNaN(raw) && raw >= 0) {
+    return raw;
+  }
+  return 0;
+}
+
+/**
+ * Dynamically resolves shop follower count from real data with zero hardcoded defaults.
+ * Explicitly returns 0 if no followers exist.
+ */
+export function calculateShopFollowersCount(shop: ShopData): number {
+  const raw = shop.followersCount;
+  if (typeof raw === "number" && !Number.isNaN(raw) && raw >= 0) {
+    return raw;
+  }
+  return 0;
+}
+
+/**
+ * Formats shop product count with explicit zero handling (e.g., '0 products', '1 product', '12 products').
+ */
+export function formatShopProductCount(count: number): string {
+  const safeCount = Math.max(0, count);
+  return `${safeCount} ${safeCount === 1 ? "product" : "products"}`;
+}
+
+/**
+ * Formats shop review count with explicit zero handling (e.g., '0 reviews', '1 review', '12 reviews').
+ */
+export function formatShopReviewsCount(count: number): string {
+  const safeCount = Math.max(0, count);
+  return `${safeCount} ${safeCount === 1 ? "review" : "reviews"}`;
+}

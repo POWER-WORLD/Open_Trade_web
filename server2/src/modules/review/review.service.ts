@@ -269,9 +269,11 @@ export const reviewService = {
       throw new AppError(409, 'You have already reviewed this item.');
     }
 
+    const resolvedShopId = input.shop_id || (input.review_entity_type === 'shop' ? input.review_entity_id : '');
+
     const reviewDoc = await Review.create({
       review_id: generateReviewId(),
-      shop_id: input.shop_id,
+      shop_id: resolvedShopId,
       seller_id: input.seller_id || '',
       product_id: input.review_entity_type === 'product' ? input.review_entity_id : '',
       service_id: input.review_entity_type === 'service' ? input.review_entity_id : '',
@@ -296,6 +298,7 @@ export const reviewService = {
     });
 
     const result = reviewDoc.toObject();
+    await marketplaceService.syncReview(result.review_id);
     dispatchReviewSyncEvent('ReviewCreated', result.review_id, { reviewDoc: result });
     return result;
   },
@@ -334,6 +337,7 @@ export const reviewService = {
 
     await review.save();
     const result = review.toObject();
+    await marketplaceService.syncReview(result.review_id);
     dispatchReviewSyncEvent('ReviewUpdated', result.review_id, { reviewDoc: result });
     return result;
   },
@@ -357,6 +361,7 @@ export const reviewService = {
 
     review.review_status = 'deleted';
     await review.save();
+    await marketplaceService.syncReview(review_id);
     dispatchReviewSyncEvent('ReviewDeleted', review_id, null);
   },
 
@@ -401,17 +406,41 @@ export const reviewService = {
     options: { page: number; limit: number; sort: string; review_rating?: number },
   ) {
     const Review = await getReviewModel();
+    const type = String(review_entity_type || '').toLowerCase();
+    const id = String(review_entity_id || '').trim();
 
-    const filter: Record<string, any> = {
-      review_entity_type,
-      review_entity_id,
-      review_status: 'published',
-    };
+    const matchConds: any[] = [
+      {
+        $or: [
+          { review_status: 'published' },
+          { status: 'published' },
+          { $and: [{ review_status: { $exists: false } }, { status: { $exists: false } }] },
+        ],
+      },
+      {
+        $or: [
+          { review_entity_type: type, review_entity_id: id },
+          { review_entity_type: type, review_entity_id: id.toLowerCase() },
+          { targetType: type, targetId: id },
+          { targetType: type, targetId: id.toLowerCase() },
+          ...(type === 'shop' ? [{ shop_id: id }, { shop_id: id.toLowerCase() }] : []),
+          ...(type === 'product' ? [{ product_id: id }, { product_id: id.toLowerCase() }] : []),
+          ...(type === 'service' ? [{ service_id: id }, { service_id: id.toLowerCase() }] : []),
+          ...(type === 'provider' ? [{ provider_id: id }, { shop_id: id }] : []),
+        ],
+      },
+    ];
 
     if (options.review_rating) {
-      filter.review_rating = options.review_rating;
+      matchConds.push({
+        $or: [
+          { review_rating: options.review_rating },
+          { rating: options.review_rating },
+        ],
+      });
     }
 
+    const filter = { $and: matchConds };
     const skip = (options.page - 1) * options.limit;
     const sortSpec = SORT_MAP[options.sort] || SORT_MAP.latest;
 
@@ -434,24 +463,50 @@ export const reviewService = {
   /* ---- Get Entity Rating Stats ---- */
   async getEntityRatingStats(review_entity_type: EntityType, review_entity_id: string) {
     const Review = await getReviewModel();
+    const type = String(review_entity_type || '').toLowerCase();
+    const id = String(review_entity_id || '').trim();
 
-    const filter = {
-      review_entity_type,
-      review_entity_id,
-      review_status: 'published',
+    const filter: Record<string, any> = {
+      $and: [
+        {
+          $or: [
+            { review_status: 'published' },
+            { status: 'published' },
+            { $and: [{ review_status: { $exists: false } }, { status: { $exists: false } }] },
+          ],
+        },
+        {
+          $or: [
+            { review_entity_type: type, review_entity_id: id },
+            { review_entity_type: type, review_entity_id: id.toLowerCase() },
+            { targetType: type, targetId: id },
+            { targetType: type, targetId: id.toLowerCase() },
+            ...(type === 'shop' ? [{ shop_id: id }, { shop_id: id.toLowerCase() }] : []),
+            ...(type === 'product' ? [{ product_id: id }, { product_id: id.toLowerCase() }] : []),
+            ...(type === 'service' ? [{ service_id: id }, { service_id: id.toLowerCase() }] : []),
+            ...(type === 'provider' ? [{ provider_id: id }, { shop_id: id }] : []),
+          ],
+        },
+      ],
     };
 
-    const reviews = await Review.find(filter).select('review_rating').lean();
+    const reviews = await Review.find(filter).select('review_rating rating').lean();
 
     const breakdown: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     let sum = 0;
 
     for (const review of reviews) {
-      const r = Math.round(Number(review.review_rating));
+      const rawRating = review.review_rating !== undefined && review.review_rating !== null
+        ? review.review_rating
+        : (review as any).rating;
+      const numRating = Number(rawRating);
+      const r = Math.round(numRating);
       if (r >= 1 && r <= 5) {
         breakdown[r] = (breakdown[r] ?? 0) + 1;
       }
-      sum += Number(review.review_rating) || 0;
+      if (!Number.isNaN(numRating) && numRating > 0) {
+        sum += numRating;
+      }
     }
 
     const totalReviews = reviews.length;
@@ -459,8 +514,11 @@ export const reviewService = {
 
     return {
       average_rating: averageRating,
+      averageRating,
       total_reviews: totalReviews,
+      totalReviews,
       rating_breakdown: breakdown,
+      ratingBreakdown: breakdown,
     };
   },
 

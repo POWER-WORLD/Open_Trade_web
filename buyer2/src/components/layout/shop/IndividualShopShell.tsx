@@ -81,7 +81,7 @@ export const IndividualShopShell = memo(function IndividualShopShell({
       const shippingDays = product.shipping?.estimatedDays || "3-5";
       const shippingText = product.shipping?.freeShipping
         ? `Free shipping · ${shippingDays} days`
-        : `$4.99 shipping · ${shippingDays} days`;
+        : `Standard delivery · ${shippingDays} days`;
       const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
       const stockText = (product.stock?.inStock ?? (stockQuantity > 0)) ? `${stockQuantity} left` : "Out of stock";
       const currency = product.pricing?.currency || "INR";
@@ -103,9 +103,9 @@ export const IndividualShopShell = memo(function IndividualShopShell({
           discountBadge={hasDiscount && discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
           storeName={shop.shop_name}
           title={product.product_name}
-          rating={product.rating}
-          reviewsCount={product.reviewsCount}
-          soldCount={product.soldCount}
+          rating={product.rating ?? 0}
+          reviewsCount={product.reviewsCount ?? 0}
+          soldCount={product.soldCount ?? 0}
           price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, currency)}
           oldPrice={hasDiscount ? formatMoney(product.product_price, currency) : undefined}
           shippingText={shippingText}
@@ -118,6 +118,16 @@ export const IndividualShopShell = memo(function IndividualShopShell({
     },
     [shop],
   );
+
+  const resolvedRating = typeof shop.rating === "number" && !Number.isNaN(shop.rating) && shop.rating >= 0
+    ? shop.rating
+    : (shop.rating && !Number.isNaN(Number(shop.rating)) ? Number(shop.rating) : 0);
+  const resolvedReviewsCount = typeof shop.reviewsCount === "number" && !Number.isNaN(shop.reviewsCount) && shop.reviewsCount >= 0
+    ? shop.reviewsCount
+    : (shop.reviewsCount && !Number.isNaN(Number(shop.reviewsCount)) ? Number(shop.reviewsCount) : 0);
+  const totalListedProducts = shopScopedProducts.length > 0
+    ? shopScopedProducts.length
+    : (typeof shop.stats?.productsCount === "number" && !Number.isNaN(shop.stats.productsCount) ? Math.max(0, shop.stats.productsCount) : 0);
 
   return (
     <>
@@ -161,7 +171,7 @@ export const IndividualShopShell = memo(function IndividualShopShell({
                 <Image src={shop.shop_logo_url || shop.media?.logoImage || ''} alt={shop.shop_name} fill sizes="28px" className="object-cover" unoptimized />
               </div>
               <p className="text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">{(shop.rating ?? 4.5).toFixed(1)}</span> rating · {shop.stats?.productsCount ?? shopScopedProducts.length} listed products
+                <span className="font-semibold text-slate-800">{resolvedRating.toFixed(1)}</span> rating ({resolvedReviewsCount} {resolvedReviewsCount === 1 ? "review" : "reviews"}) · {totalListedProducts} {totalListedProducts === 1 ? "listed product" : "listed products"}
               </p>
             </div>
           }

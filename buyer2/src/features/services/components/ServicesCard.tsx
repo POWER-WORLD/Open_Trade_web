@@ -72,7 +72,7 @@ export const ServicesCard = memo(function ServicesCard({
   price = 0,
   priceUnit = "fixed",
   duration = "60 min",
-  rating = 4.5,
+  rating = 0,
   reviewsCount = 0,
   image = "",
   providerName = "Service Provider",
@@ -105,7 +105,10 @@ export const ServicesCard = memo(function ServicesCard({
   const resolvedPrice = service_price != null ? service_price : price;
   const resolvedProviderName = provider_name || providerName || "Service Provider";
 
-  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));
+  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating || 0));
+  const safeRating = Number.isFinite(parsedRating) && parsedRating > 0 ? parsedRating.toFixed(1) : "0.0";
+  const parsedReviewsCount = typeof reviewsCount === "number" ? reviewsCount : Number.parseInt(String(reviewsCount || 0), 10);
+  const safeReviewsCount = Number.isFinite(parsedReviewsCount) && parsedReviewsCount > 0 ? parsedReviewsCount : 0;
   const resolvedProviderImage = provider_logo_url?.trim() || providerAvatarImage?.trim() || resolvedImage;
   const router = useRouter();
   const pathname = usePathname();
@@ -247,9 +250,9 @@ export const ServicesCard = memo(function ServicesCard({
 
         {/* rating */}
         <div className="flex items-center gap-1.5">
-          <RatingStars rating={Number.isNaN(parsedRating) ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
-          <span className="text-xs font-semibold text-slate-800">{rating}</span>
-          <span className="text-[11px] text-slate-500">({reviewsCount} reviews)</span>
+          <RatingStars rating={Number.isNaN(parsedRating) || parsedRating <= 0 ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
+          <span className="text-xs font-semibold text-slate-800">{safeRating}</span>
+          <span className="text-[11px] text-slate-500">({safeReviewsCount} reviews)</span>
         </div>
 
         {/* actions */}

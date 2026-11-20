@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StarRatingInput } from "@/components/ui/StarRatingInput";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 
-type ReviewFormProps = {
+export type ReviewFormProps = {
   onSubmit: (data: {
     review_rating: number;
     review_title: string;
@@ -39,8 +39,8 @@ export function ReviewForm({
     e.preventDefault();
     setError("");
 
-    if (rating < 1) {
-      setError("Please select a star rating.");
+    if (rating < 1 || rating > 5) {
+      setError("Please select a star rating between 1 and 5.");
       return;
     }
 
@@ -48,8 +48,8 @@ export function ReviewForm({
     try {
       await onSubmit({
         review_rating: rating,
-        review_title: title,
-        review_description: reviewDescription,
+        review_title: title.trim(),
+        review_description: reviewDescription.trim(),
         review_images: reviewImages,
       });
     } catch (err: unknown) {
@@ -119,7 +119,7 @@ export function ReviewForm({
         <button
           type="submit"
           className="rv-btn rv-btn--primary inline-flex items-center justify-center gap-2"
-          disabled={submitting || rating < 1}
+          disabled={submitting || rating < 1 || rating > 5}
           aria-busy={submitting}
           id="submit-review-btn"
         >

@@ -106,15 +106,15 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         description={shop.shop_description || shop.description}
         tagline={shop.tagline}
         status={shop.status}
-        rating={shop.rating}
-        reviewsCount={shop.reviewsCount}
+        rating={shop.rating ?? 0}
+        reviewsCount={shop.reviewsCount ?? 0}
         productsCount={
-          shop.stats?.productsCount ??
           handlers.catalogIndex?.productCountByShopOrSeller.get(shop.shop_id) ??
           (shop.seller_id ? handlers.catalogIndex?.productCountByShopOrSeller.get(`seller:${shop.seller_id}`) : undefined) ??
+          shop.stats?.productsCount ??
           0
         }
-        followersCount={shop.followersCount}
+        followersCount={shop.followersCount ?? 0}
         seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
         seller_category={shop.seller?.role || "Individual Seller"}
         shop_address={shop.shop_address || shop.contact?.address}
@@ -163,9 +163,9 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
         discountBadge={hasDiscount && discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
         storeName={productShop?.shop_name ?? productShop?.name ?? product.brand}
         title={product.product_name}
-        rating={product.rating}
-        reviewsCount={product.reviewsCount}
-        soldCount={product.soldCount}
+        rating={product.rating ?? 0}
+        reviewsCount={product.reviewsCount ?? 0}
+        soldCount={product.soldCount ?? 0}
         price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, currency)}
         oldPrice={hasDiscount ? formatMoney(product.product_price, currency) : undefined}
         shippingText={shippingText}

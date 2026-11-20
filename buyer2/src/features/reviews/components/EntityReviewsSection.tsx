@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { StarRatingDisplay } from "@/components/ui/StarRatingDisplay";
 import { RatingBreakdown } from "@/components/ui/RatingBreakdown";
@@ -16,10 +16,15 @@ import {
   reportReview,
   checkReviewEligibility,
 } from "@/features/reviews/api/reviewApi";
+import {
+  calculateAverageRating,
+  calculateRatingBreakdownMap,
+  formatReviewCount,
+} from "@/features/reviews/utils/reviewCalculations";
 import type { EntityType, ReviewData, RatingStats } from "@/types/review";
 import { useAuthContext } from "@/contexts/AuthContext";
 
-type EntityReviewsSectionProps = {
+export type EntityReviewsSectionProps = {
   entityType: EntityType;
   entityId: string;
   shop_id?: string;
@@ -80,13 +85,20 @@ export function EntityReviewsSection({
     try {
       const result = await getEntityRatingStats(entityType, entityId);
       const data = result?.data?.stats || result?.data || result;
+      const rawAvg = Number(data?.average_rating);
+      const rawTotal = Number(data?.total_reviews);
+
       setStats({
-        average_rating: data?.average_rating || 0,
-        total_reviews: data?.total_reviews || 0,
+        average_rating: Number.isFinite(rawAvg) && rawAvg >= 0 ? rawAvg : 0,
+        total_reviews: Number.isFinite(rawTotal) && rawTotal >= 0 ? rawTotal : 0,
         rating_breakdown: data?.rating_breakdown || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
       });
     } catch {
-      // keep defaults
+      setStats({
+        average_rating: 0,
+        total_reviews: 0,
+        rating_breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+      });
     }
   }, [entityType, entityId]);
 
@@ -118,6 +130,28 @@ export function EntityReviewsSection({
   useEffect(() => {
     void loadEligibility();
   }, [loadEligibility]);
+
+  // Dynamic calculations fallback when stats are not precomputed but reviews are loaded
+  const effectiveTotalReviews = useMemo(() => {
+    if (stats.total_reviews > 0) return stats.total_reviews;
+    return reviews.length;
+  }, [stats.total_reviews, reviews.length]);
+
+  const effectiveAverageRating = useMemo(() => {
+    if (stats.total_reviews > 0) return stats.average_rating;
+    if (reviews.length > 0) {
+      return calculateAverageRating(reviews, 1);
+    }
+    return 0;
+  }, [stats.total_reviews, stats.average_rating, reviews]);
+
+  const effectiveBreakdown = useMemo(() => {
+    if (stats.total_reviews > 0) return stats.rating_breakdown;
+    if (reviews.length > 0) {
+      return calculateRatingBreakdownMap(reviews);
+    }
+    return stats.rating_breakdown || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  }, [stats.total_reviews, stats.rating_breakdown, reviews]);
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
@@ -210,13 +244,19 @@ export function EntityReviewsSection({
 
       <div className="rv-section-summary">
         <div className="rv-section-rating-big">
-          <span className="rv-section-avg">{stats.average_rating.toFixed(1)}</span>
-          <StarRatingDisplay rating={stats.average_rating} size="md" showValue={false} />
-          <span className="rv-section-total">{stats.total_reviews} reviews</span>
+          <span className="rv-section-avg">{effectiveAverageRating.toFixed(1)}</span>
+          <StarRatingDisplay rating={effectiveAverageRating} size="md" showValue={false} />
+          <span className="rv-section-total">
+            {formatReviewCount(effectiveTotalReviews)}
+          </span>
+          {effectiveTotalReviews === 0 && (
+            <span className="text-xs font-medium text-slate-400 mt-1">No reviews yet</span>
+          )}
         </div>
         <RatingBreakdown
-          breakdown={stats.rating_breakdown}
-          totalReviews={stats.total_reviews}
+          breakdown={effectiveBreakdown}
+          totalReviews={effectiveTotalReviews}
+          showZeroState
         />
         {token && canReview && (
           <div className="rv-section-cta">
@@ -273,7 +313,7 @@ export function EntityReviewsSection({
 
       <ReviewsList
         reviews={reviews}
-        totalReviews={stats.total_reviews}
+        totalReviews={effectiveTotalReviews}
         page={page}
         totalPages={totalPages}
         sort={sort}

@@ -10,6 +10,8 @@ import {
 } from "@/components/layout/footer/CmsLayouts";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG, buildBreadcrumbSchema } from "@/config/site";
+import type { PlatformCmsMetrics } from "@/utils/cmsMetrics";
+import { fetchPlatformCmsMetrics } from "@/utils/cmsMetrics";
 
 import type { CmsPage } from "@/types/cms";
 
@@ -245,11 +247,17 @@ export default async function InfoPage({ params }: InfoPageProps) {
       })
     : "Recently";
 
+  // Pre-fetch dynamic platform metrics on server for About Us layout
+  let platformMetrics: PlatformCmsMetrics | null = null;
+  if (key === "about-us") {
+    platformMetrics = await fetchPlatformCmsMetrics();
+  }
+
   // Match the custom template layouts based on key
   const renderLayout = () => {
     switch (key) {
       case "about-us":
-        return <AboutUsLayout page={page} />;
+        return <AboutUsLayout page={page} metrics={platformMetrics} />;
       case "careers":
         return <CareersLayout page={page} />;
       case "seller-support":

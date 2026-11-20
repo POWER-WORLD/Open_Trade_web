@@ -320,21 +320,51 @@ async function getReviewsSummary(entityType: string, entityId: string): Promise<
     if (!db) {
       return { averageRating: 0, totalReviews: 0 };
     }
+    const targetType = String(entityType || '').trim().toLowerCase();
+    const id = String(entityId || '').trim();
+    if (!id) {
+      return { averageRating: 0, totalReviews: 0 };
+    }
+
     const aggregationResult = await db.collection('reviews').aggregate([
       {
         $match: {
-          targetType: entityType,
-          targetId: entityId,
-          status: 'published'
-        }
+          $and: [
+            {
+              $or: [
+                { review_status: 'published' },
+                { status: 'published' },
+                { $and: [{ review_status: { $exists: false } }, { status: { $exists: false } }] },
+              ],
+            },
+            {
+              $or: [
+                { review_entity_type: targetType, review_entity_id: id },
+                { review_entity_type: targetType, review_entity_id: id.toLowerCase() },
+                { targetType: targetType, targetId: id },
+                { targetType: targetType, targetId: id.toLowerCase() },
+                ...(targetType === 'shop' ? [{ shop_id: id }, { shop_id: id.toLowerCase() }] : []),
+                ...(targetType === 'product' ? [{ product_id: id }, { product_id: id.toLowerCase() }] : []),
+                ...(targetType === 'service' ? [{ service_id: id }, { service_id: id.toLowerCase() }] : []),
+                ...(targetType === 'provider' ? [{ provider_id: id }, { shop_id: id }] : []),
+              ],
+            },
+          ],
+        },
       },
       {
         $group: {
           _id: null,
-          averageRating: { $avg: { $toDouble: '$rating' } },
-          totalReviews: { $sum: 1 }
-        }
-      }
+          averageRating: {
+            $avg: {
+              $toDouble: {
+                $ifNull: ['$review_rating', '$rating'],
+              },
+            },
+          },
+          totalReviews: { $sum: 1 },
+        },
+      },
     ]).toArray();
 
     if (!aggregationResult || aggregationResult.length === 0) {
@@ -343,8 +373,8 @@ async function getReviewsSummary(entityType: string, entityId: string): Promise<
 
     const { averageRating, totalReviews } = aggregationResult[0] as any;
     return {
-      averageRating: Number((averageRating || 0).toFixed(2)),
-      totalReviews: totalReviews || 0
+      averageRating: totalReviews > 0 ? Number((averageRating || 0).toFixed(2)) : 0,
+      totalReviews: totalReviews || 0,
     };
   } catch (error: any) {
     logger.error(error, `Failed to aggregate reviews for ${entityType} ${entityId}`);
@@ -360,28 +390,95 @@ async function fetchBatchReviewsSummaryMap(db: any): Promise<Map<string, { avera
     const results = await db.collection('reviews').aggregate([
       {
         $match: {
-          status: 'published'
-        }
+          $or: [
+            { review_status: 'published' },
+            { status: 'published' },
+            { $and: [{ review_status: { $exists: false } }, { status: { $exists: false } }] },
+          ],
+        },
+      },
+      {
+        $project: {
+          targetType: {
+            $toLower: {
+              $ifNull: [
+                '$review_entity_type',
+                {
+                  $ifNull: [
+                    '$targetType',
+                    {
+                      $cond: [
+                        { $and: [{ $ne: ['$product_id', null] }, { $ne: ['$product_id', ''] }] },
+                        'product',
+                        {
+                          $cond: [
+                            { $and: [{ $ne: ['$shop_id', null] }, { $ne: ['$shop_id', ''] }] },
+                            'shop',
+                            {
+                              $cond: [
+                                { $and: [{ $ne: ['$service_id', null] }, { $ne: ['$service_id', ''] }] },
+                                'service',
+                                'unknown',
+                              ],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+          targetId: {
+            $ifNull: [
+              '$review_entity_id',
+              {
+                $ifNull: [
+                  '$targetId',
+                  {
+                    $ifNull: ['$product_id', { $ifNull: ['$shop_id', '$service_id'] }],
+                  },
+                ],
+              },
+            ],
+          },
+          productId: '$product_id',
+          shopId: '$shop_id',
+          serviceId: '$service_id',
+          numericRating: {
+            $toDouble: { $ifNull: ['$review_rating', '$rating'] },
+          },
+        },
+      },
+      {
+        $match: {
+          targetType: { $ne: 'unknown' },
+          targetId: { $ne: null },
+        },
       },
       {
         $group: {
           _id: {
             targetType: '$targetType',
-            targetId: '$targetId'
+            targetId: '$targetId',
           },
-          averageRating: { $avg: { $toDouble: '$rating' } },
-          totalReviews: { $sum: 1 }
-        }
-      }
+          averageRating: { $avg: '$numericRating' },
+          totalReviews: { $sum: 1 },
+        },
+      },
     ]).toArray();
 
     for (const item of results) {
       if (item._id?.targetType && item._id?.targetId) {
-        const key = `${item._id.targetType}:${item._id.targetId}`;
-        map.set(key, {
+        const type = String(item._id.targetType).toLowerCase().trim();
+        const id = String(item._id.targetId).trim();
+        const summary = {
           averageRating: Number((item.averageRating || 0).toFixed(2)),
-          totalReviews: item.totalReviews || 0
-        });
+          totalReviews: item.totalReviews || 0,
+        };
+        map.set(`${type}:${id}`, summary);
+        map.set(`${type}:${id.toLowerCase()}`, summary);
       }
     }
   } catch (error: any) {
@@ -755,10 +852,10 @@ function buildMarketplaceProduct(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : asNumber(productDoc.rating || productDoc.average_rating, 0);
+    : 0;
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : asNumber(productDoc.reviewsCount || productDoc.reviews_count, 0);
+    : 0;
 
   const resolvedSlug = asString(productDoc.product_slug || productDoc.slug) || slugify(`${productName || 'product'}-${id.slice(-6)}`, 'product');
   const resolvedBrand = asString(productDoc.product_brand_id || productDoc.brand || shopDoc?.shop_name || 'Marketplace Seller');
@@ -815,6 +912,7 @@ function buildMarketplaceProduct(
     specifications: Object.keys(specifications).length > 0 ? specifications : undefined,
     rating,
     reviewsCount,
+    reviews_count: reviewsCount,
     soldCount: asNumber(productDoc.soldCount || productDoc.sold_count, 0),
     shipping: {
       freeShipping: asBoolean(attributes.freeShipping, true),
@@ -903,10 +1001,10 @@ function buildMarketplaceService(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : asNumber(serviceDoc.rating || serviceDoc.average_rating, 0);
+    : 0;
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : asNumber(serviceDoc.reviewsCount || serviceDoc.reviews_count, 0);
+    : 0;
 
   const pricing: any = {
     type: service_pricing_type,
@@ -971,6 +1069,7 @@ function buildMarketplaceService(
     process: asStringArray(attributes.process),
     rating,
     reviewsCount,
+    reviews_count: reviewsCount,
     bookingCount: asNumber(serviceDoc.bookingCount || serviceDoc.booking_count, 0),
     tags: Array.from(new Set([category, subCategory, ...asStringArray(attributes.tags)]))
       .filter((tag) => tag.length > 0)
@@ -987,7 +1086,8 @@ function buildMarketplaceShop(
   shopDoc: any,
   sellerUser: any,
   productsCount: number,
-  reviewsSummary: { averageRating: number; totalReviews: number }
+  reviewsSummary: { averageRating: number; totalReviews: number },
+  ordersCompleted = 0
 ): { dto: any; isValid: boolean; errors: string[] } {
   const errors: string[] = [];
   const now = new Date();
@@ -1047,10 +1147,10 @@ function buildMarketplaceShop(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : asNumber(shopDoc.rating || shopDoc.average_rating, 0);
+    : 0;
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : asNumber(shopDoc.reviewsCount || shopDoc.reviews_count, 0);
+    : 0;
 
   const resolvedSlug = asString(shopDoc.shop_slug || shopDoc.slug) || slugify(`${shopName}-${shopId.slice(-6)}`, 'shop');
   const resolvedStatus = mapStatus(shopDoc.shop_status || shopDoc.status, 'active');
@@ -1096,6 +1196,8 @@ function buildMarketplaceShop(
     },
     rating,
     reviewsCount,
+    reviews_count: reviewsCount,
+    products_count: productsCount,
     followersCount: 0,
     wishlistCount: 0,
     seller_space_categories,
@@ -1116,7 +1218,7 @@ function buildMarketplaceShop(
       productsCount,
       yearsInBusiness,
       totalSales: '0',
-      ordersCompleted: 0,
+      ordersCompleted,
       responseRate: 98,
       avgResponseTimeHours: 3,
       repeatCustomerRate: 0,
@@ -1162,7 +1264,8 @@ function buildMarketplaceProvider(
   shopDoc: any,
   sellerUser: any,
   servicesCount: number,
-  reviewsSummary: { averageRating: number; totalReviews: number }
+  reviewsSummary: { averageRating: number; totalReviews: number },
+  jobsCompleted = 0
 ): { dto: any; isValid: boolean; errors: string[] } {
   const errors: string[] = [];
   const now = new Date();
@@ -1223,10 +1326,10 @@ function buildMarketplaceProvider(
 
   const rating = reviewsSummary.totalReviews > 0
     ? reviewsSummary.averageRating
-    : asNumber(shopDoc.provider_rating || shopDoc.rating, 0);
+    : 0;
   const reviewsCount = reviewsSummary.totalReviews > 0
     ? reviewsSummary.totalReviews
-    : asNumber(shopDoc.provider_reviews_count || shopDoc.reviewsCount, 0);
+    : 0;
 
   const resolvedSlug = asString(shopDoc.provider_slug || shopDoc.slug) || slugify(`${providerName}-${shopId.slice(-6)}`, 'provider');
   const resolvedStatus = mapStatus(shopDoc.provider_status || shopDoc.status, 'active');
@@ -1269,6 +1372,8 @@ function buildMarketplaceProvider(
     },
     rating,
     reviewsCount,
+    reviews_count: reviewsCount,
+    services_count: servicesCount,
     followersCount: 0,
     bookingCount: 0,
     seller_space_categories: providerCategories,
@@ -1288,7 +1393,7 @@ function buildMarketplaceProvider(
     stats: {
       servicesCount,
       yearsOfExperience: yearsInBusiness,
-      jobsCompleted: 0,
+      jobsCompleted,
       responseRate: 98,
       avgResponseTimeHours: 2,
     },
@@ -1387,6 +1492,44 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
 
     logger.info(`[Marketplace] Raw catalog fetched — shops: ${shops.length}, products: ${products.length}, services: ${services.length}, seller users mapped: ${sellerMap.size}, review summaries mapped: ${reviewsMap.size}`);
 
+    let shopCompletedOrdersMap = new Map<string, number>();
+    let providerCompletedJobsMap = new Map<string, number>();
+    try {
+      const [completedOrders, completedBookings] = await Promise.all([
+        prisma.order.groupBy({
+          by: ['shop_id'],
+          where: {
+            OR: [{ order_status: 'delivered' }, { order_status: 'completed' }, { order_shipping_status: 'delivered' }],
+            shop_id: { not: null },
+          },
+          _count: { order_id: true },
+        }).catch(() => []),
+        prisma.booking.groupBy({
+          by: ['provider_id'],
+          where: {
+            OR: [{ status: 'completed' }, { completion_status: 'completed' }],
+          },
+          _count: { booking_id: true },
+        }).catch(() => []),
+      ]);
+
+      for (const row of completedOrders) {
+        if (row.shop_id) {
+          shopCompletedOrdersMap.set(row.shop_id, row._count.order_id);
+          shopCompletedOrdersMap.set(row.shop_id.toLowerCase(), row._count.order_id);
+        }
+      }
+
+      for (const row of completedBookings) {
+        if (row.provider_id) {
+          providerCompletedJobsMap.set(row.provider_id, row._count.booking_id);
+          providerCompletedJobsMap.set(row.provider_id.toLowerCase(), row._count.booking_id);
+        }
+      }
+    } catch (err: any) {
+      logger.warn({ err: err?.message || err }, '[Marketplace] Completed orders/bookings aggregation failed');
+    }
+
     const mappedShops: ShopData[] = [];
     const mappedProviders: ServiceProviderData[] = [];
 
@@ -1408,13 +1551,13 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       const productsCount = products.filter(
         (p: any) =>
           p.shop_id === shopId &&
-          (p.product_status === 'active' || p.product_status === 'published' || p.status === 'active' || p.status === 'published' || p.status === 'approved')
+          (p.product_status === 'active' || p.product_status === 'published' || p.status === 'active' || p.status === 'published' || p.status === 'approved' || (!p.product_status && !p.status))
       ).length;
 
       const servicesCount = services.filter(
         (s: any) =>
           (s.provider_id || s.shop_id) === shopId &&
-          (s.service_status === 'active' || s.service_status === 'published' || s.status === 'active' || s.status === 'published' || s.status === 'approved')
+          (s.service_status === 'active' || s.service_status === 'published' || s.status === 'active' || s.status === 'published' || s.status === 'approved' || (!s.service_status && !s.status))
       ).length;
 
       const rawType = shop.shop_type || shop.type || '';
@@ -1433,7 +1576,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
 
       if (isGoods) {
         const revSummary = getSummary('shop', shopId);
-        const { dto, isValid, errors } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
+        const ordersCompleted = shopCompletedOrdersMap.get(shopId) || shopCompletedOrdersMap.get(shopId.toLowerCase()) || 0;
+        const { dto, isValid, errors } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary, ordersCompleted);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedShops.push(dto as any);
         } else if (!isValid) {
@@ -1453,7 +1597,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       if (isServices) {
         const providerId = asString(shop.provider_id || shopId);
         const revSummary = getSummary('provider', providerId);
-        const { dto, isValid, errors } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
+        const jobsCompleted = providerCompletedJobsMap.get(providerId) || providerCompletedJobsMap.get(providerId.toLowerCase()) || providerCompletedJobsMap.get(shopId) || providerCompletedJobsMap.get(shopId.toLowerCase()) || 0;
+        const { dto, isValid, errors } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary, jobsCompleted);
         if (isValid && (dto.status === 'published' || dto.status === 'approved' || dto.status === 'active')) {
           mappedProviders.push(dto as any);
         } else if (!isValid) {
@@ -1612,7 +1757,7 @@ export const marketplaceService = {
         });
         if (shop) {
           const shopId = asString(shop.shop_id || shop._id);
-          const [sellerMap, productsCount] = await Promise.all([
+          const [sellerMap, productsCount, ordersCompletedCount] = await Promise.all([
             fetchSellerUsersMap(),
             db.collection('products').countDocuments({
               $and: [
@@ -1621,15 +1766,22 @@ export const marketplaceService = {
                   $or: [
                     { status: { $in: ['active', 'published', 'approved'] } },
                     { product_status: { $in: ['active', 'published', 'approved'] } },
+                    { $and: [{ status: { $exists: false } }, { product_status: { $exists: false } }] },
                   ],
                 },
               ],
             }),
+            prisma.order.count({
+              where: {
+                shop_id: shopId,
+                OR: [{ order_status: 'delivered' }, { order_status: 'completed' }, { order_shipping_status: 'delivered' }],
+              },
+            }).catch(() => 0),
           ]);
           const sellerKey = String(shop.seller_id ?? '').toLowerCase();
           const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
           const revSummary = await getReviewsSummary('shop', shopId);
-          const { dto, isValid } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary);
+          const { dto, isValid } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary, ordersCompletedCount);
           if (isValid) {
             return dto as any;
           }
@@ -1773,7 +1925,7 @@ export const marketplaceService = {
         });
         if (shop) {
           const providerId = asString(shop.provider_id || shop.shop_id || shop._id);
-          const [sellerMap, servicesCount] = await Promise.all([
+          const [sellerMap, servicesCount, jobsCompletedCount] = await Promise.all([
             fetchSellerUsersMap(),
             db.collection('services').countDocuments({
               $and: [
@@ -1782,15 +1934,22 @@ export const marketplaceService = {
                   $or: [
                     { status: { $in: ['active', 'published', 'approved'] } },
                     { service_status: { $in: ['active', 'published', 'approved'] } },
+                    { $and: [{ status: { $exists: false } }, { service_status: { $exists: false } }] },
                   ],
                 },
               ],
             }),
+            prisma.booking.count({
+              where: {
+                provider_id: providerId,
+                OR: [{ status: 'completed' }, { completion_status: 'completed' }],
+              },
+            }).catch(() => 0),
           ]);
           const sellerKey = String(shop.seller_id ?? '').toLowerCase();
           const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
           const revSummary = await getReviewsSummary('provider', providerId);
-          const { dto, isValid } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary);
+          const { dto, isValid } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary, jobsCompletedCount);
           if (isValid) {
             return dto as any;
           }
@@ -1853,6 +2012,152 @@ export const marketplaceService = {
     void payload;
     logger.info(`[Marketplace Sync] Invaliding catalog cache due to review event for: ${review_id}`);
     catalogCache = null;
+  },
+
+  // --- Categories Dynamic Aggregations ---
+  async getCategories(): Promise<{
+    product_categories: Array<{ category: string; count: number }>;
+    service_categories: Array<{ category: string; count: number }>;
+    shop_categories: Array<{ category: string; count: number }>;
+    all_categories: Array<{ category: string; type: 'product' | 'service' | 'shop'; count: number }>;
+    total_categories: number;
+    total_products: number;
+    total_services: number;
+    total_shops: number;
+  }> {
+    const catalog = await getOrFetchCatalog();
+
+    const productCategoryMap = new Map<string, number>();
+    for (const p of catalog.products) {
+      const cat = p.category || 'general';
+      productCategoryMap.set(cat, (productCategoryMap.get(cat) || 0) + 1);
+    }
+
+    const serviceCategoryMap = new Map<string, number>();
+    for (const s of catalog.services) {
+      const cat = s.category || 'general';
+      serviceCategoryMap.set(cat, (serviceCategoryMap.get(cat) || 0) + 1);
+    }
+
+    const shopCategoryMap = new Map<string, number>();
+    for (const sh of catalog.shops) {
+      const cats = sh.seller_space_categories || [];
+      for (const c of cats) {
+        if (c) {
+          shopCategoryMap.set(c, (shopCategoryMap.get(c) || 0) + 1);
+        }
+      }
+    }
+
+    const product_categories = Array.from(productCategoryMap.entries()).map(([category, count]) => ({
+      category,
+      count,
+    }));
+
+    const service_categories = Array.from(serviceCategoryMap.entries()).map(([category, count]) => ({
+      category,
+      count,
+    }));
+
+    const shop_categories = Array.from(shopCategoryMap.entries()).map(([category, count]) => ({
+      category,
+      count,
+    }));
+
+    const all_categories = [
+      ...product_categories.map((c) => ({ ...c, type: 'product' as const })),
+      ...service_categories.map((c) => ({ ...c, type: 'service' as const })),
+      ...shop_categories.map((c) => ({ ...c, type: 'shop' as const })),
+    ];
+
+    return {
+      product_categories,
+      service_categories,
+      shop_categories,
+      all_categories,
+      total_categories: all_categories.length,
+      total_products: catalog.products.length,
+      total_services: catalog.services.length,
+      total_shops: catalog.shops.length,
+    };
+  },
+
+  // --- Dynamic Platform Metrics Resolution (CMS & About Us) ---
+  async getPlatformMetrics(): Promise<{
+    total_buyers: number;
+    total_merchants: number;
+    total_shops: number;
+    total_products: number;
+    total_services: number;
+    total_hubs: number;
+    average_rating: number;
+    total_reviews: number;
+  }> {
+    const catalog = await getOrFetchCatalog();
+    const total_buyers = await prisma.buyerUser.count().catch(() => 0);
+    const total_merchants = catalog.shops.length;
+    const total_shops = catalog.shops.length;
+    const total_products = catalog.products.length;
+    const total_services = catalog.services.length;
+
+    // Dynamically calculate distinct fulfillment / delivery hubs from verified shops & services
+    const hubSet = new Set<string>();
+    for (const sh of catalog.shops) {
+      const city = (sh as any).shop_city || (sh as any).city;
+      if (typeof city === 'string' && city.trim()) {
+        hubSet.add(city.toLowerCase().trim());
+      }
+      const areas = (sh as any).serviceAreas;
+      if (Array.isArray(areas)) {
+        for (const area of areas) {
+          if (area && typeof area === 'string' && area.trim()) {
+            hubSet.add(area.toLowerCase().trim());
+          }
+        }
+      }
+    }
+    for (const s of catalog.services) {
+      if (Array.isArray(s.serviceAreas)) {
+        for (const area of s.serviceAreas) {
+          if (area && typeof area === 'string' && area.trim()) {
+            hubSet.add(area.toLowerCase().trim());
+          }
+        }
+      }
+    }
+    const total_hubs = hubSet.size;
+
+    // Dynamically calculate average rating across all catalog items
+    let ratingSum = 0;
+    let ratingCount = 0;
+    const allCatalogEntities = [
+      ...catalog.shops,
+      ...catalog.products,
+      ...catalog.services,
+      ...catalog.providers,
+    ];
+
+    for (const item of allCatalogEntities) {
+      const r = Number(item.rating || 0);
+      const c = Number((item as any).reviewsCount ?? (item as any).reviews_count ?? 0);
+      if (r > 0 && c > 0) {
+        ratingSum += r * c;
+        ratingCount += c;
+      }
+    }
+
+    const average_rating = ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : 0.0;
+
+    return {
+      total_buyers,
+      total_merchants,
+      total_shops,
+      total_products,
+      total_services,
+      total_hubs,
+      average_rating,
+      total_reviews: ratingCount,
+    };
   },
 
   // --- Full Rebuild (Invalidates cache & returns fresh live counts from Seller backend) ---

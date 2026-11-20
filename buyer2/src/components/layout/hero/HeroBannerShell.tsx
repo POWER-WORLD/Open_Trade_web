@@ -6,12 +6,20 @@ export interface HeroBannerShellProps extends DefaultHeroBannerProps {
   children?: ReactNode;
   className?: string;
   ariaLabel?: string;
+  storesCount?: number;
+  productsCount?: number;
+  servicesCount?: number;
+  averageRating?: number;
 }
 
 export const HeroBannerShell = memo(function HeroBannerShell({
   children,
   className = "",
   ariaLabel = "Marketplace Featured Hero Banner",
+  storesCount,
+  productsCount,
+  servicesCount,
+  averageRating,
   ...bannerProps
 }: HeroBannerShellProps) {
   if (children) {
@@ -28,7 +36,13 @@ export const HeroBannerShell = memo(function HeroBannerShell({
 
   return (
     <div className={`w-full animate-fadeIn ${className}`.trim()}>
-      <DefaultHeroBanner {...bannerProps} />
+      <DefaultHeroBanner
+        storesCount={storesCount}
+        productsCount={productsCount}
+        servicesCount={servicesCount}
+        averageRating={averageRating}
+        {...bannerProps}
+      />
     </div>
   );
 });

@@ -81,7 +81,7 @@ export const ProductInfo = memo(function ProductInfo({
           href="#product-reviews"
           className="text-xs font-medium text-slate-500 transition hover:text-slate-900 hover:underline"
         >
-          {(reviewsCount || 0).toLocaleString()} customer ratings
+          {(reviewsCount || 0).toLocaleString()} {(reviewsCount === 1 ? "customer rating" : "customer ratings")}
         </a>
         <span className="text-slate-300">|</span>
         <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">

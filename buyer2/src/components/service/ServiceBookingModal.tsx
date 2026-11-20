@@ -82,16 +82,17 @@ export function buildDefaultBookingPlans(basePrice: number, currency: string): B
       maximumFractionDigits: 0,
     }).format(v);
 
-  const standard = Math.round(basePrice * 1.25);
-  const premium = Math.round(basePrice * 1.55);
+  const safeBase = Number.isFinite(basePrice) && basePrice > 0 ? basePrice : 0;
+  const standard = safeBase > 0 ? Math.round(safeBase * 1.25) : 0;
+  const premium = safeBase > 0 ? Math.round(safeBase * 1.5) : 0;
 
   return [
     {
       id: "basic",
       name: "Basic Plan",
       subtitle: "Standard scope, essential coverage",
-      price: basePrice,
-      priceLabel: fmt(basePrice),
+      price: safeBase,
+      priceLabel: fmt(safeBase),
       durationLabel: "Standard turnaround",
       recommended: false,
     },

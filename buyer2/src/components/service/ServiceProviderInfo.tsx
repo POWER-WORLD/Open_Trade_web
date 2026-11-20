@@ -12,9 +12,9 @@ type ServiceProviderInfoProps = {
 
 export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider, fallback_provider_id, onViewProvider }: ServiceProviderInfoProps) {
   const providerName = provider?.provider_name ?? provider?.name ?? `Provider ${fallback_provider_id.replace("provider_", "#")}`;
-  const providerRating = Number(provider?.provider_rating ?? provider?.rating ?? 4.8);
-  const experienceYears = provider?.provider_experience ?? provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 0;
-  const responseRate = provider?.stats?.responseRate ?? 92;
+  const providerRating = Number(provider?.provider_rating ?? provider?.rating ?? 0);
+  const experienceYears = Number(provider?.provider_experience ?? provider?.stats?.yearsOfExperience ?? provider?.provider?.experienceYears ?? 0);
+  const responseRate = Number(provider?.stats?.responseRate ?? 0);
   const avatarUrl = provider?.provider_logo_url || provider?.provider?.avatar || provider?.media?.logoImage;
 
   return (
@@ -60,17 +60,19 @@ export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider,
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-200">
                 <i className="fa-solid fa-star text-[10px] text-amber-500" />
-                {providerRating.toFixed(1)}
+                {providerRating > 0 ? providerRating.toFixed(1) : "0.0"}
               </span>
-              {Number(experienceYears) > 0 && (
+              {experienceYears > 0 && (
                 <span className="text-slate-500 font-medium">
                   • {experienceYears}+ yrs experience
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                <i className="fa-solid fa-bolt text-[9px]" />
-                {responseRate}% response rate
-              </span>
+              {responseRate > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  <i className="fa-solid fa-bolt text-[9px]" />
+                  {responseRate}% response rate
+                </span>
+              )}
             </div>
           </div>
         </div>

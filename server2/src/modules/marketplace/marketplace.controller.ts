@@ -20,7 +20,14 @@ export async function getShopsController(
 ): Promise<void> {
   try {
     const shops = await marketplaceService.getShops();
-    sendSuccess(res, 200, 'Shops fetched successfully.', { items: shops, shops, total_items: shops.length });
+    sendSuccess(res, 200, 'Shops fetched successfully.', {
+      items: shops,
+      shops,
+      total_items: shops.length,
+      total_shops: shops.length,
+      total: shops.length,
+      count: shops.length,
+    });
   } catch (error) {
     next(error);
   }
@@ -57,7 +64,14 @@ export async function getProductsController(
 ): Promise<void> {
   try {
     const products = await marketplaceService.getProducts();
-    sendSuccess(res, 200, 'Products fetched successfully.', { items: products, products, total_items: products.length });
+    sendSuccess(res, 200, 'Products fetched successfully.', {
+      items: products,
+      products,
+      total_items: products.length,
+      total_products: products.length,
+      total: products.length,
+      count: products.length,
+    });
   } catch (error) {
     next(error);
   }
@@ -94,7 +108,14 @@ export async function getServicesController(
 ): Promise<void> {
   try {
     const services = await marketplaceService.getServices();
-    sendSuccess(res, 200, 'Services fetched successfully.', { items: services, services, total_items: services.length });
+    sendSuccess(res, 200, 'Services fetched successfully.', {
+      items: services,
+      services,
+      total_items: services.length,
+      total_services: services.length,
+      total: services.length,
+      count: services.length,
+    });
   } catch (error) {
     next(error);
   }
@@ -131,7 +152,40 @@ export async function getProvidersController(
 ): Promise<void> {
   try {
     const providers = await marketplaceService.getProviders();
-    sendSuccess(res, 200, 'Providers fetched successfully.', { items: providers, providers, total_items: providers.length });
+    sendSuccess(res, 200, 'Providers fetched successfully.', {
+      items: providers,
+      providers,
+      total_items: providers.length,
+      total_providers: providers.length,
+      total: providers.length,
+      count: providers.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getCategoriesController(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const categoriesData = await marketplaceService.getCategories();
+    sendSuccess(res, 200, 'Categories fetched successfully.', categoriesData);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getPlatformMetricsController(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const platformMetrics = await marketplaceService.getPlatformMetrics();
+    sendSuccess(res, 200, 'Platform metrics fetched successfully.', platformMetrics);
   } catch (error) {
     next(error);
   }

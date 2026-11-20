@@ -32,10 +32,12 @@ export type ReviewData = {
   updatedAt: string;
 };
 
+export type RatingBreakdownMap = Record<number, number>;
+
 export type RatingStats = {
   average_rating: number;
   total_reviews: number;
-  rating_breakdown: Record<number, number>;
+  rating_breakdown: RatingBreakdownMap;
 };
 
 export type RatingBreakdownItem = {

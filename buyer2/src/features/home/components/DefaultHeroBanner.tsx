@@ -1,10 +1,18 @@
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
+import {
+  formatHeroMetricCount,
+  formatHeroRating,
+} from "@/features/home/utils/heroMetrics";
 
 export type DefaultHeroBannerProps = {
   compact?: boolean;
   title?: string;
   subtitle?: string;
   overlayClassName?: string;
+  storesCount?: number;
+  productsCount?: number;
+  servicesCount?: number;
+  averageRating?: number;
 };
 
 export function DefaultHeroBanner({
@@ -12,6 +20,10 @@ export function DefaultHeroBanner({
   title = "One Marketplace. Endless Opportunities.",
   subtitle = "Buy • Sell • Hire • Grow — Discover verified shops, premium products, top services, and professional providers in one place.",
   overlayClassName = "",
+  storesCount,
+  productsCount,
+  servicesCount,
+  averageRating,
 }: DefaultHeroBannerProps) {
   // Compact Variant (used on subpages like /deals, /new, /featured)
   if (compact) {
@@ -36,6 +48,11 @@ export function DefaultHeroBanner({
       </div>
     );
   }
+
+  const formattedStoresCount = formatHeroMetricCount(storesCount);
+  const formattedProductsCount = formatHeroMetricCount(productsCount);
+  const formattedServicesCount = formatHeroMetricCount(servicesCount);
+  const formattedRatingDisplay = formatHeroRating(averageRating);
 
   // Full High-Impact Hero Banner for Home / Main Showcase
   return (
@@ -76,24 +93,61 @@ export function DefaultHeroBanner({
 
             {/* Trust Metrics Strip */}
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs">
-                <div className="text-lg sm:text-xl font-black text-slate-950">10,000+</div>
-                <div className="text-[11px] font-semibold text-slate-500">Verified Stores</div>
-              </div>
-              <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs">
-                <div className="text-lg sm:text-xl font-black text-slate-950">500,000+</div>
-                <div className="text-[11px] font-semibold text-slate-500">Live Products</div>
-              </div>
-              <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs">
-                <div className="text-lg sm:text-xl font-black text-slate-950">25,000+</div>
-                <div className="text-[11px] font-semibold text-slate-500">Top Services</div>
-              </div>
-              <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs">
-                <div className="text-lg sm:text-xl font-black text-amber-600 flex items-center justify-center gap-1">
-                  <i className="fa-solid fa-star text-xs text-amber-500" />
-                  <span>4.9 / 5</span>
+              <div
+                className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs"
+                aria-label={`${formattedStoresCount} Verified Stores`}
+                data-testid="hero-metric-stores"
+              >
+                <span className="sr-only">{formattedStoresCount} Verified Stores</span>
+                <div className="text-lg sm:text-xl font-black text-slate-950">
+                  {formattedStoresCount}
                 </div>
-                <div className="text-[11px] font-semibold text-slate-500">Buyer Rating</div>
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Verified Stores
+                </div>
+              </div>
+
+              <div
+                className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs"
+                aria-label={`${formattedProductsCount} Live Products`}
+                data-testid="hero-metric-products"
+              >
+                <span className="sr-only">{formattedProductsCount} Live Products</span>
+                <div className="text-lg sm:text-xl font-black text-slate-950">
+                  {formattedProductsCount}
+                </div>
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Live Products
+                </div>
+              </div>
+
+              <div
+                className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs"
+                aria-label={`${formattedServicesCount} Top Services`}
+                data-testid="hero-metric-services"
+              >
+                <span className="sr-only">{formattedServicesCount} Top Services</span>
+                <div className="text-lg sm:text-xl font-black text-slate-950">
+                  {formattedServicesCount}
+                </div>
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Top Services
+                </div>
+              </div>
+
+              <div
+                className="rounded-2xl border border-slate-200/80 bg-white/80 p-3 text-center shadow-2xs backdrop-blur-xs"
+                aria-label={`${formattedRatingDisplay} Buyer Rating`}
+                data-testid="hero-metric-rating"
+              >
+                <span className="sr-only">{formattedRatingDisplay} Buyer Rating</span>
+                <div className="text-lg sm:text-xl font-black text-amber-600 flex items-center justify-center gap-1">
+                  <i className="fa-solid fa-star text-xs text-amber-500" aria-hidden="true" />
+                  <span>{formattedRatingDisplay}</span>
+                </div>
+                <div className="text-[11px] font-semibold text-slate-500">
+                  Buyer Rating
+                </div>
               </div>
             </div>
           </div>

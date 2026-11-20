@@ -85,13 +85,13 @@ export const ServiceInfo = memo(function ServiceInfo({
       <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200/60">
           <i className="fa-solid fa-star text-amber-500 text-[11px]" />
-          <span>{(rating || 0).toFixed(1)}</span>
+          <span>{Number(rating || 0) > 0 ? Number(rating).toFixed(1) : "0.0"}</span>
         </div>
         <a
           href="#service-reviews"
           className="text-xs font-medium text-slate-500 transition hover:text-slate-900 hover:underline"
         >
-          {(reviewsCount || 0).toLocaleString()} client reviews
+          {Number(reviewsCount || 0) === 0 ? "0 reviews" : `${Number(reviewsCount).toLocaleString()} client reviews`}
         </a>
         <span className="text-slate-300">|</span>
         <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">

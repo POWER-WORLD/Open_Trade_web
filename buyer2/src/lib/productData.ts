@@ -33,3 +33,40 @@ export const getProductById = cache(async function getProductById(product_id: st
     (product) => product.product_id === product_id || product.product_slug === product_id,
   );
 });
+
+// ---------------------------------------------------------------------------
+// Standard Dynamic Calculation Helpers (Zero Mock, Zero Static Constants)
+// ---------------------------------------------------------------------------
+
+/**
+ * Calculates dynamic discount percentage strictly from actual canonical product prices.
+ * Returns 0 if there is no valid discount.
+ */
+export function getProductDiscountPercent(product: Pick<ProductData, "product_price" | "product_discount_price" | "pricing">): number {
+  if (product.pricing?.discountPercent && product.pricing.discountPercent > 0) {
+    return Math.round(product.pricing.discountPercent);
+  }
+  const regularPrice = product.product_price ?? product.pricing?.price ?? 0;
+  const discountPrice = product.product_discount_price ?? product.pricing?.discountPrice ?? 0;
+  if (regularPrice > 0 && discountPrice > 0 && discountPrice < regularPrice) {
+    return Math.round(((regularPrice - discountPrice) / regularPrice) * 100);
+  }
+  return 0;
+}
+
+/**
+ * Resolves dynamic stock quantity from canonical product record.
+ */
+export function getProductStockQuantity(product: Pick<ProductData, "product_stock_quantity" | "stock">): number {
+  return product.stock?.quantity ?? product.product_stock_quantity ?? 0;
+}
+
+/**
+ * Resolves stock status based on actual quantity and stock flags.
+ */
+export function isProductInStock(product: Pick<ProductData, "product_stock_quantity" | "stock">): boolean {
+  if (product.stock?.inStock !== undefined) {
+    return product.stock.inStock;
+  }
+  return getProductStockQuantity(product) > 0;
+}

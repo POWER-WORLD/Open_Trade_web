@@ -6,7 +6,7 @@ import { useState } from "react";
 import { StarRatingDisplay } from "@/components/ui/StarRatingDisplay";
 import type { ReviewData } from "@/types/review";
 
-type ReviewCardProps = {
+export type ReviewCardProps = {
   review: ReviewData;
   isOwn?: boolean;
   onEdit?: (review: ReviewData) => void;
@@ -15,9 +15,12 @@ type ReviewCardProps = {
   onReport?: (review_id: string) => void;
 };
 
-function timeAgo(dateStr: string): string {
-  const now = Date.now();
+function timeAgo(dateStr: string | null | undefined): string {
+  if (!dateStr) return "Recently";
   const then = new Date(dateStr).getTime();
+  if (Number.isNaN(then)) return "Recently";
+
+  const now = Date.now();
   const diff = Math.max(0, now - then);
   const minutes = Math.floor(diff / 60000);
   if (minutes < 1) return "Just now";
@@ -46,16 +49,17 @@ export function ReviewCard({
   const description = review.review_description || "";
   const isLong = description.length > 300;
   const displayDescription = isLong && !expanded ? description.slice(0, 300) + "..." : description;
+  const reviewerInitial = (review.reviewer_name?.trim() || "A").charAt(0).toUpperCase();
 
   return (
     <article className="rv-card" id={`review-${review_id}`}>
       <div className="rv-card-header">
         <div className="rv-card-avatar">
-          {(review.reviewer_name || "A").charAt(0).toUpperCase()}
+          {reviewerInitial}
         </div>
         <div className="rv-card-meta">
           <div className="rv-card-name-row">
-            <span className="rv-card-name">{review.reviewer_name || "Anonymous"}</span>
+            <span className="rv-card-name">{review.reviewer_name?.trim() || "Anonymous"}</span>
             {review.is_verified_purchase && (
               <span className="rv-badge rv-badge--verified">✓ Verified</span>
             )}
@@ -125,7 +129,7 @@ export function ReviewCard({
                 onClick={() => onVote(review_id, "helpful")}
                 title="Helpful"
               >
-                👍 {review.helpful_count || 0}
+                👍 {Math.max(0, review.helpful_count || 0)}
               </button>
               <button
                 type="button"
@@ -133,7 +137,7 @@ export function ReviewCard({
                 onClick={() => onVote(review_id, "unhelpful")}
                 title="Not helpful"
               >
-                👎 {review.unhelpful_count || 0}
+                👎 {Math.max(0, review.unhelpful_count || 0)}
               </button>
             </>
           )}

@@ -71,12 +71,12 @@ export function ServiceProvidersSidebar({
   setMinRating,
 }: ServiceProvidersSidebarProps) {
   const [minRate, setMinRate] = useState("");
-  const [maxRate, setMaxRate] = useState("300");
+  const [maxRate, setMaxRate] = useState("5000");
   const [distance, setDistance] = useState(25);
   const [availability, setAvailability] = useState<string[]>([]);
   const [experienceLevel, setExperienceLevel] = useState("");
 
-  const safeMaxRate = Number.isNaN(Number(maxRate)) || Number(maxRate) <= 0 ? 300 : Number(maxRate);
+  const safeMaxRate = Number.isNaN(Number(maxRate)) || Number(maxRate) <= 0 ? 5000 : Number(maxRate);
 
   const hasActiveFilters = useMemo(
     () =>
@@ -85,7 +85,7 @@ export function ServiceProvidersSidebar({
       Boolean(spSearchQuery) ||
       (minRating !== undefined && minRating > 0) ||
       Boolean(minRate) ||
-      maxRate !== "300" ||
+      maxRate !== "5000" ||
       distance !== 25 ||
       availability.length > 0 ||
       Boolean(experienceLevel),
@@ -102,7 +102,7 @@ export function ServiceProvidersSidebar({
     setSpSearchQuery?.("");
     setMinRating?.(0);
     setMinRate("");
-    setMaxRate("300");
+    setMaxRate("5000");
     setDistance(25);
     setAvailability([]);
     setExperienceLevel("");

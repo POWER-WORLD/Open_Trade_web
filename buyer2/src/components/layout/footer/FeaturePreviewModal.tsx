@@ -191,7 +191,7 @@ export const FeaturePreviewModal = memo(function FeaturePreviewModal({ featureKe
       }
       subscribeTimeoutRef.current = setTimeout(() => {
         // Load existing notifications
-        const storageKey = "shophub_feature_notifications";
+        const storageKey = "openedtrade_feature_notifications";
         let existingSubs: Record<string, string[]> = {};
         try {
           existingSubs = JSON.parse(localStorage.getItem(storageKey) || "{}");

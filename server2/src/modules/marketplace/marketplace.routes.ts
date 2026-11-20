@@ -18,7 +18,9 @@ import {
   triggerRebuildController,
   getAdminMarketplaceItemsController,
   getCmsPagesController,
-  getCmsPageController
+  getCmsPageController,
+  getCategoriesController,
+  getPlatformMetricsController
 } from './marketplace.controller';
 
 export const marketplaceRouter = Router();
@@ -26,6 +28,8 @@ export const marketplaceRouter = Router();
 // --- Buyer Catalog Endpoints ---
 marketplaceRouter.get('/cms/pages', getCmsPagesController);
 marketplaceRouter.get('/cms/pages/:key', getCmsPageController);
+marketplaceRouter.get('/platform-metrics', getPlatformMetricsController);
+marketplaceRouter.get('/marketplace/platform-metrics', getPlatformMetricsController);
 marketplaceRouter.get('/shops', getShopsController);
 marketplaceRouter.get('/shops/:id', getShopByIdController);
 marketplaceRouter.get('/products', getProductsController);
@@ -34,6 +38,8 @@ marketplaceRouter.get('/services', getServicesController);
 marketplaceRouter.get('/services/:id', getServiceByIdController);
 marketplaceRouter.get('/providers', getProvidersController);
 marketplaceRouter.get('/providers/:id', getProviderByIdController);
+marketplaceRouter.get('/categories', getCategoriesController);
+marketplaceRouter.get('/marketplace/categories', getCategoriesController);
 
 // --- Real-time Sync & Rebuild (Internal/Admin) ---
 marketplaceRouter.post('/marketplace/sync/event', syncEventController);

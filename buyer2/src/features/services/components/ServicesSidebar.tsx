@@ -81,7 +81,7 @@ export function ServicesSidebar({
     activeCategory !== "all" ||
     minRating > 0 ||
     priceRange[0] > 0 ||
-    priceRange[1] < 5000 ||
+    priceRange[1] < 100000 ||
     availableOnly ||
     popularOnly ||
     selectedLocations.length > 0 ||
@@ -92,7 +92,7 @@ export function ServicesSidebar({
     setActiveCategory("all");
     setSortBy("relevance");
     setMinRating(0);
-    setPriceRange([0, 5000]);
+    setPriceRange([0, 100000]);
     setAvailableOnly(false);
     setPopularOnly(false);
     setSelectedLocations?.([]);

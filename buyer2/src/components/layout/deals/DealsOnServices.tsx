@@ -163,7 +163,7 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
                   currency={service.pricing?.currency || "INR"}
                   priceUnit={service.pricing?.type === "hourly" ? "/hr" : "start"}
                   duration={`${Math.max(1, Math.round(durationMin / 60))}h`}
-                  rating={service.rating ?? 4.8}
+                  rating={service.rating ?? 0}
                   reviewsCount={service.reviewsCount ?? 0}
                   image={service.service_images?.[0] || service.media?.thumbnail}
                   providerName={`Provider ${service.provider_id.replace("provider_", "#")}`}

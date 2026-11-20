@@ -23,18 +23,25 @@ export type ProductDetailReview = {
 
 export type ProductRatingBreakdown = RatingBreakdownItem;
 
-const reviewerPool = ["Alex M.", "Jordan K.", "Taylor P.", "Sam R.", "Morgan L.", "Riley N."];
+function parseOptionPriceAdjustment(option: string): number {
+  const match = option.match(/\(\s*([+-]?[\d,]+(?:\.\d+)?)\s*\)/) || option.match(/[+-]\s*₹?\$?\s*([\d,]+(?:\.\d+)?)/);
+  if (match) {
+    const cleanNum = Number(match[1].replace(/,/g, ""));
+    if (Number.isFinite(cleanNum)) {
+      return match[0].includes("-") ? -cleanNum : cleanNum;
+    }
+  }
+  return 0;
+}
 
 function computeVariantDelta(selectedVariants: Record<string, string>, variants: ProductVariant[]): number {
-  return variants.reduce((total, variantGroup, groupIndex) => {
+  return variants.reduce((total, variantGroup) => {
     const selected = selectedVariants[variantGroup.name];
-    const selectedIndex = variantGroup.options.findIndex((option) => option === selected);
-
-    if (selectedIndex < 0) {
+    if (!selected) {
       return total;
     }
 
-    return total + groupIndex * 1.25 + selectedIndex * 2.5;
+    return total + parseOptionPriceAdjustment(selected);
   }, 0);
 }
 
@@ -155,33 +162,39 @@ export function useProductDetail(
     return [`${toSentenceCase(subCategory)} crafted for everyday reliability.`, ...fromTags, stockFeature];
   }, [isInStock, product.tags, subCategory]);
 
-  const resolvedRating = Number(product.rating ?? 4.5);
-  const resolvedReviewsCount = Number(product.reviewsCount ?? 0);
+  const resolvedRating = typeof product.rating === "number" && Number.isFinite(product.rating)
+    ? Math.max(0, product.rating)
+    : 0;
+  const resolvedReviewsCount = typeof product.reviewsCount === "number" && Number.isFinite(product.reviewsCount)
+    ? Math.max(0, product.reviewsCount)
+    : 0;
   const ratingBreakdown = useMemo(
     () => calculateRatingBreakdown(resolvedRating, resolvedReviewsCount),
     [resolvedRating, resolvedReviewsCount],
   );
 
   const reviews = useMemo<ProductDetailReview[]>(() => {
-    const tags = product.tags ?? [];
-    const topicTags = tags.length > 0 ? tags : [category, subCategory];
+    // If the product has zero reviews or no reviewsCount, return an empty array rather than fake mock reviews
+    if (resolvedReviewsCount === 0) {
+      return [];
+    }
 
-    return reviewerPool.slice(0, 4).map((author, idx) => {
-      const tag = topicTags[idx % topicTags.length];
-      const reviewRating = Math.max(3.6, Math.min(5, resolvedRating + (idx % 2 === 0 ? 0.2 : -0.2)));
-      const month = (idx + 2).toString().padStart(2, "0");
+    // If actual reviews are present on the product record, normalize them
+    const productAny = product as Record<string, unknown>;
+    if (Array.isArray(productAny.reviews) && productAny.reviews.length > 0) {
+      return (productAny.reviews as Array<Record<string, unknown>>).map((rev, idx) => ({
+        id: String(rev.review_id || rev.id || `${product.product_id}-review-${idx + 1}`),
+        author: String(rev.reviewer_name || rev.author || `Reviewer ${idx + 1}`),
+        rating: Number(rev.review_rating ?? rev.rating ?? resolvedRating),
+        title: String(rev.review_title || rev.title || "Product Review"),
+        body: String(rev.review_description || rev.body || rev.comment || ""),
+        date: String(rev.createdAt || rev.date || new Date().toISOString().split("T")[0]),
+        verifiedPurchase: Boolean(rev.is_verified_purchase ?? rev.verifiedPurchase ?? true),
+      }));
+    }
 
-      return {
-        id: `${product.product_id}-review-${idx + 1}`,
-        author,
-        rating: Number(reviewRating.toFixed(1)),
-        title: `${toSentenceCase(tag)} quality exceeded expectations`,
-        body: `Great value for ${toSentenceCase(tag)} buyers. Product quality, packaging, and delivery timeline were all handled professionally.`,
-        date: `2026-${month}-12`,
-        verifiedPurchase: idx !== 3,
-      };
-    });
-  }, [category, product.product_id, resolvedRating, subCategory, product.tags]);
+    return [];
+  }, [product, resolvedRating, resolvedReviewsCount]);
 
   const isFreeShipping = product.shipping?.freeShipping ?? true;
   const estimatedDays = product.shipping?.estimatedDays || "3-5";

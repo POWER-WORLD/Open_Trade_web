@@ -67,8 +67,8 @@ export const ProductCard = memo(function ProductCard({
   discountBadge,
   storeName,
   title,
-  rating = 4.2,
-  reviewsCount,
+  rating = 0,
+  reviewsCount = 0,
   soldCount,
   price,
   oldPrice,
@@ -99,11 +99,31 @@ export const ProductCard = memo(function ProductCard({
   const resolvedImage = (product_images && product_images[0]) || image || "/images/placeholder-product.svg";
   const resolvedStoreName = shop_name || storeName || "";
   const effectiveBasePrice = product_price ?? unitPrice;
-  const resolvedOldPrice = oldPrice ?? (product_discount_price && effectiveBasePrice && product_discount_price < effectiveBasePrice ? `${currency}${effectiveBasePrice.toFixed(2)}` : undefined);
+  const hasValidDiscount = Boolean(
+    product_discount_price != null &&
+    effectiveBasePrice != null &&
+    product_discount_price > 0 &&
+    product_discount_price < effectiveBasePrice
+  );
+  const calculatedDiscountPercent = hasValidDiscount && effectiveBasePrice
+    ? Math.round(((effectiveBasePrice - (product_discount_price ?? 0)) / effectiveBasePrice) * 100)
+    : 0;
+  const resolvedDiscountBadge =
+    discountBadge ??
+    (calculatedDiscountPercent > 0 ? `${calculatedDiscountPercent}% OFF` : undefined);
+  const resolvedOldPrice = oldPrice ?? (hasValidDiscount && effectiveBasePrice ? `${currency}${effectiveBasePrice.toFixed(2)}` : undefined);
   const resolvedPrice = price ?? (product_discount_price ? `${currency}${product_discount_price.toFixed(2)}` : effectiveBasePrice ? `${currency}${effectiveBasePrice.toFixed(2)}` : `${currency}0.00`);
   const resolvedLogoImage = (shop_logo_url || logoImage)?.trim() || resolvedImage;
 
-  const parsedRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating));
+  const numericRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating ?? 0));
+  const safeRating = Number.isFinite(numericRating) ? Math.max(0, numericRating) : 0;
+  const numericReviewsCount =
+    typeof reviewsCount === "number"
+      ? reviewsCount
+      : reviewsCount != null
+      ? Number.parseInt(String(reviewsCount), 10) || 0
+      : 0;
+  const safeReviewsCount = Math.max(0, numericReviewsCount);
   const router = useRouter();
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
@@ -193,9 +213,9 @@ export const ProductCard = memo(function ProductCard({
               {verificationLevel || "Verified"}
             </span>
           )}
-          {discountBadge && (
-            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold text-white shadow-md backdrop-blur-sm ${discountBadge === "NEW" ? "bg-emerald-500/90" : "bg-rose-500/90"}`}>
-              {discountBadge}
+          {resolvedDiscountBadge && (
+            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold text-white shadow-md backdrop-blur-sm ${resolvedDiscountBadge === "NEW" ? "bg-emerald-500/90" : "bg-rose-500/90"}`}>
+              {resolvedDiscountBadge}
             </span>
           )}
         </div>
@@ -231,19 +251,25 @@ export const ProductCard = memo(function ProductCard({
 
         {/* rating */}
         <div className="flex items-center gap-1.5">
-          <RatingStars rating={Number.isNaN(parsedRating) ? 0 : parsedRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
-          <span className="text-xs font-semibold text-slate-800">{typeof rating === "number" ? rating.toFixed(1) : rating}</span>
-          {reviewsCount != null && <span className="text-[11px] text-slate-500">({typeof reviewsCount === "number" ? reviewsCount.toLocaleString() : reviewsCount} reviews)</span>}
-          {soldCount != null && <span className="text-[11px] text-slate-400">· {typeof soldCount === "number" ? soldCount.toLocaleString() : soldCount} sold</span>}
+          <RatingStars rating={safeRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
+          <span className="text-xs font-semibold text-slate-800">{safeRating.toFixed(1)}</span>
+          <span className="text-[11px] text-slate-500">
+            ({safeReviewsCount.toLocaleString()} {safeReviewsCount === 1 ? "review" : "reviews"})
+          </span>
+          {soldCount != null && (
+            <span className="text-[11px] text-slate-400">
+              · {typeof soldCount === "number" ? soldCount.toLocaleString() : soldCount} sold
+            </span>
+          )}
         </div>
 
         {/* price row */}
         <div className="flex items-baseline gap-2">
           <span className="text-base font-bold text-slate-900">{resolvedPrice}</span>
           {resolvedOldPrice && <span className="text-xs text-slate-400 line-through">{resolvedOldPrice}</span>}
-          {discountBadge && discountBadge !== "NEW" && (
+          {resolvedDiscountBadge && resolvedDiscountBadge !== "NEW" && (
             <span className="ml-auto rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
-              {discountBadge}
+              {resolvedDiscountBadge}
             </span>
           )}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
@@ -36,6 +36,7 @@ import {
   getServicesForProvider,
   resolveProviderHybridStatus,
 } from "@/utils/providerCatalogIndexing";
+import { calculateHeroMetrics, type HeroBannerMetrics } from "@/features/home/utils/heroMetrics";
 
 export interface MainSiteShellProps {
   sidebar?: ReactNode;
@@ -50,6 +51,10 @@ export interface MainSiteShellProps {
   selectedProduct?: ProductData;
   selectedService?: ServiceData;
   cardsClassName?: string;
+  storesCount?: number;
+  productsCount?: number;
+  servicesCount?: number;
+  averageRating?: number;
 }
 
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
@@ -76,7 +81,88 @@ const getProviderSearchText = (provider: ServiceProviderData) =>
 const getProviderRating = (provider: ServiceProviderData) =>
   provider.provider_rating ?? provider.rating ?? 0;
 
-export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, children, shopsData, providersData, productsData, servicesData, selectedShop, selectedProvider, selectedProduct, selectedService, cardsClassName }: MainSiteShellProps) {
+export const MainSiteShell = memo(function MainSiteShell({
+  sidebar,
+  trending,
+  children,
+  shopsData,
+  providersData,
+  productsData,
+  servicesData,
+  selectedShop,
+  selectedProvider,
+  selectedProduct,
+  selectedService,
+  cardsClassName,
+  storesCount,
+  productsCount,
+  servicesCount,
+  averageRating,
+}: MainSiteShellProps) {
+  const [fetchedMetrics, setFetchedMetrics] = useState<Partial<HeroBannerMetrics> | null>(null);
+
+  // If catalog props are missing or empty, fetch from /api/categories to dynamically populate banner counts
+  useEffect(() => {
+    const hasCatalogEntities =
+      (shopsData && shopsData.length > 0) ||
+      (productsData && productsData.length > 0) ||
+      (servicesData && servicesData.length > 0);
+
+    if (hasCatalogEntities) {
+      return;
+    }
+
+    let isSubscribed = true;
+    const fetchCategoryMetrics = async () => {
+      try {
+        const response = await fetch("/api/categories");
+        if (!response.ok) return;
+        const result = await response.json();
+        const payload = result?.data || result;
+        if (isSubscribed && payload) {
+          setFetchedMetrics({
+            storesCount: typeof payload.total_shops === "number" ? payload.total_shops : undefined,
+            productsCount: typeof payload.total_products === "number" ? payload.total_products : undefined,
+            servicesCount: typeof payload.total_services === "number" ? payload.total_services : undefined,
+            averageRating: typeof payload.average_rating === "number" ? payload.average_rating : undefined,
+          });
+        }
+      } catch {
+        // Silently catch in offline or non-browser environments
+      }
+    };
+
+    void fetchCategoryMetrics();
+    return () => {
+      isSubscribed = false;
+    };
+  }, [shopsData, productsData, servicesData]);
+
+  const bannerMetrics = useMemo(() => {
+    return calculateHeroMetrics({
+      shopsData,
+      productsData,
+      servicesData,
+      providersData,
+      explicitMetrics: {
+        storesCount: storesCount ?? fetchedMetrics?.storesCount,
+        productsCount: productsCount ?? fetchedMetrics?.productsCount,
+        servicesCount: servicesCount ?? fetchedMetrics?.servicesCount,
+        averageRating: averageRating ?? fetchedMetrics?.averageRating,
+      },
+    });
+  }, [
+    shopsData,
+    productsData,
+    servicesData,
+    providersData,
+    storesCount,
+    productsCount,
+    servicesCount,
+    averageRating,
+    fetchedMetrics,
+  ]);
+
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [servicesSearchQuery, setServicesSearchQuery] = useState("");
   const [servicesActiveCategory, setServicesActiveCategory] = useState("all");
@@ -86,7 +172,27 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
   const [servicesAvailableOnly, setServicesAvailableOnly] = useState(false);
   const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
   const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
-  const { selectedCategory, selectedNavbarCategories, viewMode, selectedEntity, selected_product_id, selected_service_id, resetViewMode } = useMarketplaceCategory();
+  const {
+    selectedCategory,
+    selectedNavbarCategories,
+    viewMode,
+    selectedEntity,
+    selected_product_id,
+    selected_service_id,
+    resetViewMode,
+    setCatalogData,
+  } = useMarketplaceCategory();
+
+  useEffect(() => {
+    if (setCatalogData && (shopsData || productsData || servicesData || providersData)) {
+      setCatalogData({
+        shops: shopsData,
+        products: productsData,
+        services: servicesData,
+        providers: providersData,
+      });
+    }
+  }, [shopsData, productsData, servicesData, providersData, setCatalogData]);
   const router = useRouter();
   const pathname = usePathname() ?? "";
 
@@ -205,7 +311,12 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
         >
           Skip to main content
         </a>
-        <HeroBannerShell />
+        <HeroBannerShell
+          storesCount={bannerMetrics.storesCount}
+          productsCount={bannerMetrics.productsCount}
+          servicesCount={bannerMetrics.servicesCount}
+          averageRating={bannerMetrics.averageRating}
+        />
 
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Shop Filters" icon="fa-solid fa-store">
@@ -241,15 +352,15 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
                 description={shop.shop_description || shop.description}
                 tagline={shop.tagline}
                 status={shop.status}
-                rating={shop.rating}
-                reviewsCount={shop.reviewsCount}
+                rating={shop.rating ?? 0}
+                reviewsCount={shop.reviewsCount ?? 0}
                 productsCount={
-                  shop.stats?.productsCount ??
                   catalogIndex.productCountByShopOrSeller.get(shop.shop_id) ??
                   (shop.seller_id ? catalogIndex.productCountByShopOrSeller.get(`seller:${shop.seller_id}`) : undefined) ??
+                  shop.stats?.productsCount ??
                   0
                 }
-                followersCount={shop.followersCount}
+                followersCount={shop.followersCount ?? 0}
                 seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
                 seller_category={shop.seller?.role || "Individual Seller"}
                 shop_address={shop.shop_address || shop.contact?.address}
@@ -285,7 +396,12 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
         >
           Skip to main content
         </a>
-        <HeroBannerShell />
+        <HeroBannerShell
+          storesCount={bannerMetrics.storesCount}
+          productsCount={bannerMetrics.productsCount}
+          servicesCount={bannerMetrics.servicesCount}
+          averageRating={bannerMetrics.averageRating}
+        />
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Product Filters" icon="fa-solid fa-boxes-stacked">
             <ProductSidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} categories={productCategories} embedded />
@@ -332,9 +448,9 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
                   discountBadge={hasDiscount && discountPercent > 0 ? `${discountPercent}% OFF` : undefined}
                   storeName={productShop?.shop_name ?? productShop?.name ?? product.brand}
                   title={product.product_name}
-                  rating={product.rating}
-                  reviewsCount={product.reviewsCount}
-                  soldCount={product.soldCount}
+                  rating={product.rating ?? 0}
+                  reviewsCount={product.reviewsCount ?? 0}
+                  soldCount={product.soldCount ?? 0}
                   price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, currency)}
                   oldPrice={hasDiscount ? formatMoney(product.product_price, currency) : undefined}
                   shippingText={shippingText}
@@ -421,7 +537,12 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
         >
           Skip to main content
         </a>
-        <HeroBannerShell />
+        <HeroBannerShell
+          storesCount={bannerMetrics.storesCount}
+          productsCount={bannerMetrics.productsCount}
+          servicesCount={bannerMetrics.servicesCount}
+          averageRating={bannerMetrics.averageRating}
+        />
 
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Service Filters" icon="fa-solid fa-list-check">
@@ -560,7 +681,12 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
         >
           Skip to main content
         </a>
-        <HeroBannerShell />
+        <HeroBannerShell
+          storesCount={bannerMetrics.storesCount}
+          productsCount={bannerMetrics.productsCount}
+          servicesCount={bannerMetrics.servicesCount}
+          averageRating={bannerMetrics.averageRating}
+        />
 
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Provider Filters" icon="fa-solid fa-briefcase">
@@ -692,7 +818,12 @@ export const MainSiteShell = memo(function MainSiteShell({ sidebar, trending, ch
           />
         ) : (
           <>
-            <HeroBannerShell />
+            <HeroBannerShell
+              storesCount={bannerMetrics.storesCount}
+              productsCount={bannerMetrics.productsCount}
+              servicesCount={bannerMetrics.servicesCount}
+              averageRating={bannerMetrics.averageRating}
+            />
 
             <MainAreaShell>
               {sidebar ? (

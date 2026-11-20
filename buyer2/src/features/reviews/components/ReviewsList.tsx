@@ -4,7 +4,7 @@ import { ReviewCard } from "./ReviewCard";
 import { ReviewSkeleton } from "@/components/ui/SkeletonLoader";
 import type { ReviewData } from "@/types/review";
 
-type ReviewsListProps = {
+export type ReviewsListProps = {
   reviews: ReviewData[];
   totalReviews: number;
   page: number;
@@ -46,6 +46,9 @@ export function ReviewsList({
   onDelete,
   loading = false,
 }: ReviewsListProps) {
+  const safeTotal =
+    typeof totalReviews === "number" && Number.isFinite(totalReviews) ? Math.max(0, totalReviews) : reviews.length;
+
   return (
     <div className="rv-list" id="reviews-list">
       <div className="rv-list-controls">
@@ -125,7 +128,7 @@ export function ReviewsList({
                 ← Previous
               </button>
               <span className="rv-pagination-info">
-                Page {page} of {totalPages} ({totalReviews} reviews)
+                Page {page} of {totalPages} ({safeTotal} {safeTotal === 1 ? "review" : "reviews"})
               </span>
               <button
                 type="button"
