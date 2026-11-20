@@ -57,6 +57,8 @@ const envSchema = z.object({
   CLOUDINARY_UPLOAD_PRESET: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_API_BASE_URL: z.string().optional(),
+  CLOUDINARY_DELIVERY_BASE_URL: z.string().optional(),
 
   // Payments
   STRIPE_SECRET_KEY: z.string().optional(),

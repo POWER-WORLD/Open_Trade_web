@@ -51,7 +51,7 @@ function createDeliveryPool(connectionString: string): Pool {
     });
   }
 
-  let cachedIp = '54.209.204.248';
+  let cachedIp: string | null = null;
 
   if (hostname) {
     dns.promises
@@ -63,7 +63,7 @@ function createDeliveryPool(connectionString: string): Pool {
         }
       })
       .catch((err) => {
-        console.warn('[Delivery Pool] Initial DNS resolution warning, fallback retained:', err.message);
+        console.warn('[Delivery Pool] Initial DNS resolution warning:', err.message);
       });
   }
 

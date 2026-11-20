@@ -61,11 +61,13 @@ const envSchema = z.object({
   // Redis
   REDIS_URL: z.string().optional(),
 
-  // Storage
-  CLOUDINARY_CLOUD_NAME: z.string().optional(),
-  CLOUDINARY_UPLOAD_PRESET: z.string().optional(),
+  // Storage (Cloudinary)
+  CLOUDINARY_CLOUD_NAME: z.string().default('wlvji4hx'),
+  CLOUDINARY_UPLOAD_PRESET: z.string().default('opentrade_upload'),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_API_BASE_URL: z.string().default('https://api.cloudinary.com/v1_1/wlvji4hx'),
+  CLOUDINARY_DELIVERY_BASE_URL: z.string().default('https://res.cloudinary.com/wlvji4hx'),
 
   // Payments
   STRIPE_SECRET_KEY: z.string().optional(),
@@ -94,7 +96,7 @@ const envSchema = z.object({
   ALLOWED_ORIGINS: z
     .string()
     .default(
-      'http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://localhost:3002,https://*.vercel.app,https://open-trade-web1.vercel.app'
+      'http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://localhost:3002,http://localhost:5001,https://openedtradeseller.vercel.app,https://seller.openedtrade.com,https://seller.openedtrade.in,https://open-trade-web1.vercel.app,https://openedtrade.com,https://openedtrade.in,https://*.vercel.app,https://*.openedtrade.com,https://*.openedtrade.in'
     ),
   MESSAGES_MONGODB_DB_NAME: z.string().default('messages'),
   COMMUNICATION_MONGO_DATABASE_URL: z.string().optional(),

@@ -3,8 +3,15 @@ import './globals.css';
 import AppShell from '@/components/AppShell';
 
 export const metadata: Metadata = {
-  title: 'openedtrade Admin',
-  description: 'Super Control Center for openedtrade',
+  title: 'OpenedTrade Administration Portal - Restricted',
+  description: 'OpenedTrade internal and private administration control center. Restricted access only.',
+  robots: {
+    index: false,
+    follow: false,
+    noarchive: true,
+    nocache: true,
+    nosnippet: true,
+  },
   icons: {
     icon: '/favicon.ico',
   },

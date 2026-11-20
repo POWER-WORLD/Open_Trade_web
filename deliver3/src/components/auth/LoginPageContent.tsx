@@ -19,7 +19,11 @@ import {
   CheckCircle2,
   Sparkles,
   KeyRound,
-  ShieldAlert
+  ShieldAlert,
+  ArrowUpRight,
+  Clock,
+  Layers,
+  MapPin
 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
@@ -28,13 +32,25 @@ import { loginEmployee, updateInitialPassword } from "@/services/applications";
 import { setSessionCookies } from "@/lib/session";
 import type { ApplicationRole, ApplicationLoginResult } from "@/types/application";
 import { cn } from "@/lib/utils";
+import { detectPortalRole, getPortalConfig } from "@/lib/domain";
 
-export default function LoginPageContent() {
+export interface LoginPageContentProps {
+  initialRole?: ApplicationRole;
+  forcedRole?: ApplicationRole | null;
+  lockRole?: boolean;
+}
+
+export default function LoginPageContent({
+  initialRole,
+  forcedRole,
+  lockRole: lockRoleProp,
+}: LoginPageContentProps) {
   const router = useRouter();
   const [employeeId, setEmployeeId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<ApplicationRole>("delivery-agent");
+  const [role, setRole] = useState<ApplicationRole>(initialRole || forcedRole || "delivery-agent");
+  const [isLockedToDomain, setIsLockedToDomain] = useState<boolean>(Boolean(lockRoleProp || forcedRole));
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "success">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -46,23 +62,41 @@ export default function LoginPageContent() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [pendingSession, setPendingSession] = useState<ApplicationLoginResult | null>(null);
 
-  // Read URL query parameters safely on mount to pre-fill Employee ID & Role
+  // Client-side hostname and URL parameter detection
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const urlEmpId = params.get("employeeId");
-      const urlRole = params.get("role");
-      if (urlEmpId) setEmployeeId(urlEmpId);
-      if (urlRole === "delivery-agent" || urlRole === "service-executor") {
-        setRole(urlRole);
+      const searchParams = new URLSearchParams(window.location.search);
+      const urlEmpId = searchParams.get("employeeId");
+      if (urlEmpId) {
+        setEmployeeId(urlEmpId);
+      }
+
+      // If forcedRole was passed as a prop from server component, respect it
+      if (forcedRole) {
+        setRole(forcedRole);
+        setIsLockedToDomain(true);
+        return;
+      }
+
+      // Detect portal role from hostname or search params
+      const detected = detectPortalRole(window.location.hostname, searchParams);
+      if (detected) {
+        setRole(detected);
+        const host = window.location.hostname.toLowerCase();
+        // If visiting on a dedicated subdomain (deliveryagent.* or serviceexecuter.*), lock role
+        if (host.includes("deliveryagent") || host.includes("serviceexecuter")) {
+          setIsLockedToDomain(true);
+        }
       }
     }
-  }, []);
+  }, [forcedRole]);
+
+  const portalConfig = getPortalConfig(role);
 
   async function handleLoginSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!employeeId.trim() || !password.trim()) {
-      setErrorMessage("Please enter both your Employee ID / Email and password.");
+      setErrorMessage("Please enter both your Employee/Operator ID and password.");
       return;
     }
 
@@ -140,56 +174,81 @@ export default function LoginPageContent() {
     }
   }
 
+  const isDelivery = role === "delivery-agent";
+
   return (
     <div className="mx-auto w-full max-w-6xl py-4 sm:py-8">
       <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
-        {/* Left Visual Column: Modern Brand Brief (Desktop) */}
+        {/* Left Visual Column: Dynamic Branding based on Portal Role */}
         <div className="space-y-6 lg:col-span-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-800 shadow-xs">
-            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Dedicated Workforce Access</span>
+            <Sparkles className={cn("h-3.5 w-3.5", isDelivery ? "text-emerald-600" : "text-blue-600")} />
+            <span>{portalConfig.badgeLabel}</span>
           </div>
 
           <div className="space-y-3">
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl leading-[1.15]">
-              Operations <span className="underline decoration-slate-300 underline-offset-8">Console</span>
+              {isDelivery ? (
+                <>
+                  Delivery Fleet <span className="underline decoration-emerald-400 underline-offset-8">Console</span>
+                </>
+              ) : (
+                <>
+                  Service Specialist <span className="underline decoration-blue-500 underline-offset-8">Console</span>
+                </>
+              )}
             </h1>
             <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-              Secure gateway for field executors and logistics agents. Access your real-time routes, customer orders, and work logs.
+              {portalConfig.tagline} Access real-time operational assignments, tasks, and verified earnings.
             </p>
           </div>
 
           {/* Value Highlights */}
           <div className="space-y-3 pt-2">
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/90 p-3.5 shadow-xs">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                <Truck className="h-5 w-5 text-emerald-400" />
+            {portalConfig.highlights.map((item, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/90 p-3.5 shadow-xs transition-transform hover:-translate-y-0.5"
+              >
+                <div
+                  className={cn(
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs",
+                    isDelivery ? "bg-slate-900" : "bg-slate-900"
+                  )}
+                >
+                  {isDelivery ? (
+                    index === 0 ? (
+                      <Truck className="h-5 w-5 text-emerald-400" />
+                    ) : index === 1 ? (
+                      <MapPin className="h-5 w-5 text-emerald-400" />
+                    ) : (
+                      <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                    )
+                  ) : index === 0 ? (
+                    <Wrench className="h-5 w-5 text-blue-400" />
+                  ) : index === 1 ? (
+                    <Clock className="h-5 w-5 text-blue-400" />
+                  ) : (
+                    <ShieldCheck className="h-5 w-5 text-blue-400" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-900">{item.title}</p>
+                  <p className="text-[11px] text-slate-500">{item.description}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Delivery Fleet Routing</p>
-                <p className="text-[11px] text-slate-500">Live order assignments & COD collection</p>
-              </div>
-            </div>
+            ))}
+          </div>
 
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/90 p-3.5 shadow-xs">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                <Wrench className="h-5 w-5 text-emerald-400" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-900">On-Demand Service Execution</p>
-                <p className="text-[11px] text-slate-500">Service appointments, work proofs & payouts</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white/90 p-3.5 shadow-xs">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                <ShieldCheck className="h-5 w-5 text-emerald-400" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Enterprise Access Security</p>
-                <p className="text-[11px] text-slate-500">Single-use temp password verification with forced password upgrade</p>
-              </div>
-            </div>
+          {/* Cross-Portal Switcher Link (for users who landed on the other portal) */}
+          <div className="pt-2">
+            <a
+              href={portalConfig.alternatePortal.url}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+            >
+              <span>{portalConfig.alternatePortal.description}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+            </a>
           </div>
         </div>
 
@@ -205,18 +264,26 @@ export default function LoginPageContent() {
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="h-3.5 w-3.5 text-slate-900" />
-                    Authorized Access
+                    {isDelivery ? (
+                      <Truck className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Wrench className="h-3.5 w-3.5 text-blue-600" />
+                    )}
+                    <span>{portalConfig.portalName}</span>
                   </>
                 )}
               </div>
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                {isChangingPassword ? "Create Permanent Password" : "Sign In"}
+                {isChangingPassword
+                  ? "Create Permanent Password"
+                  : isDelivery
+                  ? "Sign In to Delivery Fleet"
+                  : "Sign In as Service Specialist"}
               </h2>
               <p className="text-xs text-slate-500 sm:text-sm">
                 {isChangingPassword
                   ? "Your temporary password was verified. Please set a secure permanent password to continue."
-                  : "Enter your assigned employee ID and password to access your field dashboard."}
+                  : `Enter your assigned ${portalConfig.identifierLabel.toLowerCase()} and password to access your dashboard.`}
               </p>
             </div>
 
@@ -239,52 +306,94 @@ export default function LoginPageContent() {
             {/* VIEW 1: REGULAR LOGIN FORM */}
             {!isChangingPassword ? (
               <form onSubmit={handleLoginSubmit} className="space-y-5">
-                {/* Role Toggle Switcher */}
-                <div className="space-y-2">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Select Operating Role
-                  </label>
-                  <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-slate-100/80 p-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRole("delivery-agent");
-                        setErrorMessage(null);
-                      }}
-                      className={cn(
-                        "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200",
-                        role === "delivery-agent"
-                          ? "bg-slate-900 text-white shadow-sm"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
-                      )}
-                    >
-                      <Truck className={cn("h-4 w-4", role === "delivery-agent" ? "text-emerald-400" : "text-slate-500")} />
-                      <span>Delivery Agent</span>
-                    </button>
+                {/* Role Indicator / Switcher */}
+                {isLockedToDomain ? (
+                  <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className={cn(
+                          "flex h-8 w-8 items-center justify-center rounded-xl text-white",
+                          isDelivery ? "bg-emerald-600" : "bg-blue-600"
+                        )}
+                      >
+                        {isDelivery ? <Truck className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Active Console
+                        </p>
+                        <p className="text-xs font-bold text-slate-900">
+                          {isDelivery ? "Delivery Fleet Agent" : "Service Executer Specialist"}
+                        </p>
+                      </div>
+                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRole("service-executor");
-                        setErrorMessage(null);
-                      }}
-                      className={cn(
-                        "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200",
-                        role === "service-executor"
-                          ? "bg-slate-900 text-white shadow-sm"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
-                      )}
+                    <a
+                      href={portalConfig.alternatePortal.url}
+                      className="text-[11px] font-bold text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1"
+                      title={portalConfig.alternatePortal.description}
                     >
-                      <Wrench className={cn("h-4 w-4", role === "service-executor" ? "text-emerald-400" : "text-slate-500")} />
-                      <span>Service Executor</span>
-                    </button>
+                      <span>Switch Portal</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </a>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Select Operating Role
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-slate-100/80 p-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRole("delivery-agent");
+                          setErrorMessage(null);
+                        }}
+                        className={cn(
+                          "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200",
+                          role === "delivery-agent"
+                            ? "bg-slate-900 text-white shadow-sm"
+                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                        )}
+                      >
+                        <Truck
+                          className={cn(
+                            "h-4 w-4",
+                            role === "delivery-agent" ? "text-emerald-400" : "text-slate-500"
+                          )}
+                        />
+                        <span>Delivery Agent</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRole("service-executor");
+                          setErrorMessage(null);
+                        }}
+                        className={cn(
+                          "flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-bold transition-all duration-200",
+                          role === "service-executor"
+                            ? "bg-slate-900 text-white shadow-sm"
+                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                        )}
+                      >
+                        <Wrench
+                          className={cn(
+                            "h-4 w-4",
+                            role === "service-executor" ? "text-blue-400" : "text-slate-500"
+                          )}
+                        />
+                        <span>Service Executor</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Employee ID / Email */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Employee ID or Email Address
+                    {portalConfig.identifierLabel}
                   </label>
                   <div className="relative">
                     <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
@@ -294,10 +403,10 @@ export default function LoginPageContent() {
                       type="text"
                       value={employeeId}
                       onChange={(e) => setEmployeeId(e.target.value)}
-                      placeholder="e.g. DLV-001 or name@example.com"
+                      placeholder={portalConfig.identifierPlaceholder}
                       autoComplete="username"
                       required
-                      className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-3.5 pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-3.5 pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 font-medium"
                     />
                   </div>
                 </div>
@@ -347,7 +456,9 @@ export default function LoginPageContent() {
                     </span>
                   ) : (
                     <span className="flex items-center justify-center gap-2">
-                      <span>Sign In to Console</span>
+                      <span>
+                        {isDelivery ? "Sign In to Delivery Fleet" : "Sign In as Service Specialist"}
+                      </span>
                       <ArrowRight className="h-4 w-4" />
                     </span>
                   )}
@@ -369,7 +480,7 @@ export default function LoginPageContent() {
                 <div className="space-y-4">
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      Employee ID
+                      {portalConfig.identifierLabel}
                     </label>
                     <div className="relative">
                       <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
@@ -443,7 +554,12 @@ export default function LoginPageContent() {
                   <Button
                     type="submit"
                     disabled={status === "loading"}
-                    className="w-full py-4 text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/10 rounded-2xl transition-all duration-200"
+                    className={cn(
+                      "w-full py-4 text-sm font-bold text-white shadow-lg rounded-2xl transition-all duration-200",
+                      isDelivery
+                        ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-900/10"
+                        : "bg-blue-600 hover:bg-blue-700 shadow-blue-900/10"
+                    )}
                   >
                     {status === "loading" ? (
                       <span className="flex items-center justify-center gap-2">
@@ -481,18 +597,18 @@ export default function LoginPageContent() {
                 <div>
                   <span>Need an account? </span>
                   <Link
-                    href="/register"
+                    href={portalConfig.applyLink}
                     className="font-bold text-slate-900 underline underline-offset-4 hover:text-black"
                   >
-                    Apply to join workforce &rarr;
+                    {portalConfig.applyLabel}
                   </Link>
                 </div>
                 <div>
                   <Link
-                    href="/track"
+                    href={portalConfig.trackLink}
                     className="font-semibold text-slate-600 hover:text-slate-900"
                   >
-                    Track submitted application
+                    {portalConfig.trackLabel}
                   </Link>
                 </div>
               </div>

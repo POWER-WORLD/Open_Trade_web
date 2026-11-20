@@ -23,7 +23,22 @@ import { isOriginAllowed } from './utils/corsHelper';
 const app = express();
 app.set('trust proxy', 1);
 
-const allowedOrigins = [...env.corsOrigins];
+const defaultAllowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://localhost:3002',
+  'http://localhost:3003',
+  'http://localhost:3004',
+  'https://openedtrade.com',
+  'https://www.openedtrade.com',
+  'https://openedtrade.in',
+  'https://www.openedtrade.in',
+  'https://openedtrade.vercel.app',
+  'https://open-trade-web2.vercel.app',
+  'https://*.vercel.app',
+];
+
+const allowedOrigins = [...new Set([...defaultAllowedOrigins, ...env.corsOrigins])];
 
 const corsConfig: CorsOptions = {
   origin: (origin, callback) => {

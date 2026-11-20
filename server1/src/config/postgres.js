@@ -16,7 +16,7 @@ const connectionString = databaseConfig.postgres.url || '';
  * Handles:
  *  1. TLS/SSL SNI negotiation with cloud proxies (servername set to hostname).
  *  2. Deterministic IPv4 socket routing to avoid IPv6 route blackholing on client networks.
- *  3. Dynamic background DNS refresh with a stable verified fallback.
+ *  3. Dynamic DNS lookup and resilient connection pool handling without hardcoded proxy fallbacks.
  */
 function createPostgresPool(rawConnectionString) {
   if (!rawConnectionString) {
@@ -60,20 +60,20 @@ function createPostgresPool(rawConnectionString) {
     });
   }
 
-  // Stable public AWS proxy IP fallback for Neon c-4 cluster
-  let cachedIp = '54.86.249.90';
+  // Dynamic DNS resolution cache for resilient IPv4 routing
+  let dynamicResolvedIp = null;
 
   if (hostname) {
     dns.promises
       .lookup(hostname, { family: 4, all: true })
       .then((records) => {
-        const publicRecord = records.find((r) => !r.address.startsWith('100.'));
-        if (publicRecord?.address) {
-          cachedIp = publicRecord.address;
+        const ipv4Record = records.find((r) => r.family === 4 && !r.address.startsWith('100.'));
+        if (ipv4Record?.address) {
+          dynamicResolvedIp = ipv4Record.address;
         }
       })
       .catch((err) => {
-        console.warn('[PostgreSQL] Initial DNS resolution warning, using fallback IP:', err.message);
+        console.warn('[PostgreSQL] Dynamic DNS resolution notice:', err.message);
       });
   }
 
@@ -99,8 +99,8 @@ function createPostgresPool(rawConnectionString) {
         const targetHost = args[1];
         const callback = typeof args[args.length - 1] === 'function' ? args[args.length - 1] : undefined;
 
-        const resolvedHost = targetHost === hostname && cachedIp ? cachedIp : targetHost;
-        return originalConnect.call(this, { port: targetPort, host: resolvedHost }, callback);
+        const resolvedHost = targetHost === hostname && dynamicResolvedIp ? dynamicResolvedIp : targetHost;
+        return originalConnect.call(this, { port: targetPort, host: resolvedHost, family: 4 }, callback);
       };
 
       return socket;

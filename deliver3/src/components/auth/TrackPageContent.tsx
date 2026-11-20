@@ -141,7 +141,11 @@ export default function TrackPageContent() {
           {statusResult.status === "approved" && statusResult.employeeId && (
             <div className="flex justify-center pt-2">
               <Link
-                href="/login"
+                href={
+                  statusResult.role === "service-executor"
+                    ? "/login?portal=service-executor"
+                    : "/login?portal=delivery-agent"
+                }
                 className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-8 py-4 text-sm font-bold text-white shadow-lg hover:bg-emerald-700 transition-colors"
               >
                 <span>Proceed to Employee Sign In</span>

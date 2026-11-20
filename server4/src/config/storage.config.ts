@@ -7,6 +7,8 @@ export const storageConfig = {
     upload_preset: rawEnv.CLOUDINARY_UPLOAD_PRESET || 'opentrade_upload',
     api_key: rawEnv.CLOUDINARY_API_KEY || null,
     api_secret: rawEnv.CLOUDINARY_API_SECRET || null,
+    api_base_url: 'https://api.cloudinary.com/v1_1/wlvji4hx',
+    delivery_base_url: 'https://res.cloudinary.com/wlvji4hx',
 
     // CamelCase backward-compatibility aliases
     cloudName: rawEnv.CLOUDINARY_CLOUD_NAME || 'wlvji4hx',

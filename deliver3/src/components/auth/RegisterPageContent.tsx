@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Truck, Wrench, CheckCircle2, ArrowRight, UserPlus } from "lucide-react";
+import { detectPortalRole } from "@/lib/domain";
 
 import DeliveryAgentApplicationForm from "@/components/application/DeliveryAgentApplicationForm";
 import ServiceExecutorApplicationForm from "@/components/application/ServiceExecutorApplicationForm";
@@ -69,6 +70,16 @@ export default function RegisterPageContent() {
   const [draft, setDraft] = useState<Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft>>(defaultDraft);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const searchParams = new URLSearchParams(window.location.search);
+      const detected = detectPortalRole(window.location.hostname, searchParams);
+      if (detected) {
+        setSelectedRole(detected);
+      }
+    }
+  }, []);
 
   async function handleFormSubmit(
     role: ApplicationRole,

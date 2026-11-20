@@ -10,6 +10,28 @@ export async function publicLoginController(req: Request, res: Response, next: N
     const payload = publicLoginSchema.parse(req.body);
     const identifier = payload.employee_id ?? payload.email ?? '';
     const user = await authService.authenticateAny(identifier, payload.password);
+
+    if (payload.role) {
+      const normalizedRequested =
+        payload.role === 'delivery_person' || payload.role === 'delivery-agent'
+          ? 'delivery_person'
+          : 'service_operator';
+
+      if (user.role !== normalizedRequested) {
+        if (normalizedRequested === 'delivery_person') {
+          throw new AppError(
+            403,
+            'This account is registered as a Service Executor. Please sign in via the Service Executer Portal (serviceexecuter.openedtrade.com).'
+          );
+        } else {
+          throw new AppError(
+            403,
+            'This account is registered as a Delivery Agent. Please sign in via the Delivery Agent Portal (deliveryagent.openedtrade.com).'
+          );
+        }
+      }
+    }
+
     const token = authService.issueToken(user);
 
     sendSuccess(res, 200, 'Login successful.', {

@@ -9,6 +9,8 @@ import { verifyAccessToken } from '../../utils/token';
 import { sendMessageBodySchema } from './messages.schema';
 import { messagesService, formatIdentity, uniqueIdentifiers } from './messages.service';
 
+import { isOriginAllowed } from '../../utils/corsHelper';
+
 type SocketAck<T> = (response: { ok: true; data: T } | { ok: false; error: { message: string } }) => void;
 
 type AuthenticatedSocket = Socket & {
@@ -378,12 +380,39 @@ export function initializeMessagesSocket(httpServer: HttpServer): Server {
     return ioInstance;
   }
 
-  const socketCorsConfig = env.corsOrigins.includes('*')
-    ? { origin: '*' }
-    : {
-        origin: env.corsOrigins,
-        credentials: true,
-      };
+  const defaultAllowedOrigins = [
+    'http://localhost:3000',
+    'http://localhost:3001',
+    'http://localhost:3002',
+    'http://localhost:3003',
+    'http://localhost:3004',
+    'https://openedtrade.com',
+    'https://www.openedtrade.com',
+    'https://openedtrade.in',
+    'https://www.openedtrade.in',
+    'https://openedtrade.vercel.app',
+    'https://open-trade-web2.vercel.app',
+    'https://*.vercel.app',
+  ];
+  const socketOrigins = [...new Set([...defaultAllowedOrigins, ...env.corsOrigins])];
+
+  const socketCorsConfig = {
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+      if (!origin || isOriginAllowed(origin, socketOrigins)) {
+        return callback(null, true);
+      }
+      try {
+        const parsedOrigin = new URL(origin);
+        if (parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1') {
+          return callback(null, true);
+        }
+      } catch {
+        // ignore malformed origin
+      }
+      return callback(new Error('CORS not allowed'));
+    },
+    credentials: true,
+  };
 
   ioInstance = new Server(httpServer, {
     path: env.socketPath,

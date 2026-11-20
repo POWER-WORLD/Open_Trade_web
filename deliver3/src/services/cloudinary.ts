@@ -44,10 +44,14 @@ export interface CloudinaryUploadResult {
 export interface CloudinaryConfig {
   cloud_name: string;
   upload_preset: string;
+  api_base_url?: string;
+  delivery_base_url?: string;
   // Compatibility aliases
   cloudName: string;
   unsignedPreset: string;
   uploadPreset: string;
+  apiBaseUrl?: string;
+  deliveryBaseUrl?: string;
 }
 
 export interface CloudinaryConfigStatus {
@@ -108,6 +112,8 @@ export const CLOUDINARY_FOLDERS = {
 export const DEFAULT_CLOUDINARY_CLOUD_NAME = 'wlvji4hx';
 export const DEFAULT_CLOUDINARY_UPLOAD_PRESET = 'opentrade_upload';
 export const CLOUDINARY_HOST = 'res.cloudinary.com';
+export const DEFAULT_CLOUDINARY_API_BASE_URL = 'https://api.cloudinary.com/v1_1/wlvji4hx';
+export const DEFAULT_CLOUDINARY_DELIVERY_BASE_URL = 'https://res.cloudinary.com/wlvji4hx';
 
 /**
  * Resolves active Cloudinary configuration from environment variables
@@ -123,12 +129,24 @@ export function resolveCloudinaryConfig(): CloudinaryConfig {
     process.env.NEXT_PUBLIC_CLOUDINARY_UNSIGNED_PRESET ||
     DEFAULT_CLOUDINARY_UPLOAD_PRESET;
 
+  const api_base_url =
+    process.env.NEXT_PUBLIC_CLOUDINARY_API_BASE_URL ||
+    DEFAULT_CLOUDINARY_API_BASE_URL;
+
+  const delivery_base_url =
+    process.env.NEXT_PUBLIC_CLOUDINARY_DELIVERY_BASE_URL ||
+    DEFAULT_CLOUDINARY_DELIVERY_BASE_URL;
+
   return {
     cloud_name,
     upload_preset,
+    api_base_url,
+    delivery_base_url,
     cloudName: cloud_name,
     unsignedPreset: upload_preset,
     uploadPreset: upload_preset,
+    apiBaseUrl: api_base_url,
+    deliveryBaseUrl: delivery_base_url,
   };
 }
 

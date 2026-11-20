@@ -217,7 +217,7 @@ export const FooterLinks = memo(function FooterLinks() {
           {/* Social Icons */}
           <div className="mb-5 flex flex-wrap gap-2.5 sm:gap-3" role="list" aria-label="Social media channels">
             <a
-              href="https://facebook.com"
+              href="https://www.facebook.com/openedtrade/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
@@ -226,7 +226,7 @@ export const FooterLinks = memo(function FooterLinks() {
               <i className="fa-brands fa-facebook-f" aria-hidden="true" />
             </a>
             <a
-              href="https://instagram.com"
+              href="https://www.instagram.com/openedtrade/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
@@ -235,16 +235,16 @@ export const FooterLinks = memo(function FooterLinks() {
               <i className="fa-brands fa-instagram" aria-hidden="true" />
             </a>
             <a
-              href="https://twitter.com"
+              href="https://x.com/Openedtradein/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               aria-label="Visit OpenedTrade on Twitter / X"
             >
-              <i className="fa-brands fa-twitter" aria-hidden="true" />
+              <i className="fa-brands fa-x-twitter" aria-hidden="true" />
             </a>
             <a
-              href="https://linkedin.com"
+              href="https://www.linkedin.com/company/openedtrade/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
@@ -253,7 +253,7 @@ export const FooterLinks = memo(function FooterLinks() {
               <i className="fa-brands fa-linkedin-in" aria-hidden="true" />
             </a>
             <a
-              href="https://youtube.com"
+              href="https://www.youtube.com/@Openedtrade"
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"

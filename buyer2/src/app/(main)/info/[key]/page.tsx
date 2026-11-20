@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -7,6 +8,8 @@ import {
   ShippingLayout,
   StandardPolicyLayout,
 } from "@/components/layout/footer/CmsLayouts";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { SITE_CONFIG, buildBreadcrumbSchema } from "@/config/site";
 
 import type { CmsPage } from "@/types/cms";
 
@@ -17,6 +20,7 @@ const ALLOWED_KEYS = [
   "company-blog",
   "investor-relations",
   "sell-on-shophub",
+  "sell-on-openedtrade",
   "seller-resources-&-training",
   "seller-resources-and-training",
   "seller-support",
@@ -40,10 +44,10 @@ const ALLOWED_KEYS = [
 
 const SEED_TEMPLATES: Record<string, { title: string; content: string }> = {
   "about-us": {
-    title: "About ShopHub",
-    content: `# About ShopHub
+    title: "About OpenedTrade",
+    content: `# About OpenedTrade
 
-ShopHub is the next-generation global e-commerce marketplace platform, built to enable seamless transactions between shoppers, independent businesses, and localized service operators.
+OpenedTrade is the next-generation global e-commerce marketplace platform, built to enable seamless transactions between shoppers, independent businesses, and localized service operators.
 
 ## Our Vision
 We believe in local economic empowerment. By giving merchants and service providers advanced CRM, fulfillment tracking, and cataloging utilities, we level the playing field against corporate giants.
@@ -55,7 +59,7 @@ We believe in local economic empowerment. By giving merchants and service provid
   },
   "careers": {
     title: "Careers & Open Roles",
-    content: `# Careers at ShopHub
+    content: `# Careers at OpenedTrade
 
 We are a remote-first, high-growth engineering, product, and operations team building the infrastructure of global digital trade. Join our mission!
 
@@ -70,15 +74,31 @@ We are a remote-first, high-growth engineering, product, and operations team bui
 3. **Product UX Designer** (E-commerce / Interactive Data Visualizations)`
   },
   "sell-on-shophub": {
-    title: "Sell on ShopHub",
-    content: `# Sell on ShopHub: Open Your Store Today
+    title: "Sell on OpenedTrade",
+    content: `# Sell on OpenedTrade: Open Your Store Today
 
-Reach millions of active buyers worldwide. ShopHub provides a complete e-commerce operating system for your business.
+Reach millions of active buyers worldwide. OpenedTrade provides a complete e-commerce operating system for your business.
 
 ## Why Sell With Us?
 * **Low Fee Structure**: Fixed 4.5% commission on successfully completed orders. No registration fees.
 * **Advanced Merchant Dashboard**: Track daily metrics, manage warehouse inventory, and download financial ledgers.
-* **Express Delivery Integration**: Automatically book courier pick-ups through ShopHub's delivery partner network.
+* **Express Delivery Integration**: Automatically book courier pick-ups through OpenedTrade's delivery partner network.
+
+## How to Get Started
+1. Click the **Seller Registration** link in the footer.
+2. Complete your merchant identification profile.
+3. Upload your product catalog or set up service package listings.`
+  },
+  "sell-on-openedtrade": {
+    title: "Sell on OpenedTrade",
+    content: `# Sell on OpenedTrade: Open Your Store Today
+
+Reach millions of active buyers worldwide. OpenedTrade provides a complete e-commerce operating system for your business.
+
+## Why Sell With Us?
+* **Low Fee Structure**: Fixed 4.5% commission on successfully completed orders. No registration fees.
+* **Advanced Merchant Dashboard**: Track daily metrics, manage warehouse inventory, and download financial ledgers.
+* **Express Delivery Integration**: Automatically book courier pick-ups through OpenedTrade's delivery partner network.
 
 ## How to Get Started
 1. Click the **Seller Registration** link in the footer.
@@ -89,18 +109,18 @@ Reach millions of active buyers worldwide. ShopHub provides a complete e-commerc
     title: "Customer Service & Support",
     content: `# Customer Service & Support
 
-At ShopHub, our dedicated customer service team is available around the clock to assist you with orders, delivery tracking, refunds, and account questions.
+At OpenedTrade, our dedicated customer service team is available around the clock to assist you with orders, delivery tracking, refunds, and account questions.
 
 ## Contact Options
 * **Priority Help Desk**: Submit a inquiry ticket using the form on this page for expedited assistance.
-* **Support Email**: support@shophub.com
+* **Support Email**: opentradeindia@gmail.com
 * **Response Time**: Guaranteed response within 2 hours during active shifts.`
   },
   "help-faqs": {
     title: "Help & Frequently Asked Questions",
     content: `# Help & Frequently Asked Questions (FAQs)
 
-Find fast answers to commonly asked questions regarding shopping, order management, payments, and returns on ShopHub.
+Find fast answers to commonly asked questions regarding shopping, order management, payments, and returns on OpenedTrade.
 
 ## Frequently Asked Questions
 
@@ -115,16 +135,27 @@ Sellers can access dedicated merchant resources via **Seller Support** or open a
   },
 };
 
-const getSeedContent = (key: string, title: string) => {
+function getSeedContent(key: string, title: string): string {
   if (SEED_TEMPLATES[key]) {
     return SEED_TEMPLATES[key].content;
   }
-  return `# ${title}\n\nThis page is currently under active management. Detailed policies and terms for **${title}** are updated regularly by the ShopHub administration team.\n\nFor urgent inquiries, please contact our support desk.`;
-};
+  return `# ${title}
+
+Welcome to the **${title}** documentation and policy overview for OpenedTrade.
+
+---
+
+### Overview & Operational Scope
+This document sets forth the institutional guidelines, compliance policies, and technical expectations associated with *${title}* across all participants on OpenedTrade.
+
+* Last updated: October 2026
+* Compliance Scope: All Registered Buyers, Verified Merchants, and Fulfillment Agents.
+`;
+}
 
 async function getPageData(key: string): Promise<CmsPage> {
-  const backendUrl = process.env.BUYER_BACKEND_URL || "http://localhost:5002";
-  const apiEndpoint = `${backendUrl.replace(/\/+$/, "")}/api/cms/pages/${encodeURIComponent(key)}`;
+  const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5002/api";
+  const apiEndpoint = `${backendUrl}/cms/${encodeURIComponent(key)}`;
 
   try {
     const res = await fetch(apiEndpoint, {
@@ -149,13 +180,54 @@ async function getPageData(key: string): Promise<CmsPage> {
 
   return {
     key,
-    title: humanTitle,
+    title: SEED_TEMPLATES[key]?.title || humanTitle,
     content: getSeedContent(key, humanTitle),
     updatedAt: new Date().toISOString(),
   };
 }
 
-export default async function InfoPage({ params }: { params: Promise<{ key: string }> }) {
+type InfoPageProps = {
+  params: Promise<{ key: string }>;
+};
+
+export async function generateMetadata({ params }: InfoPageProps): Promise<Metadata> {
+  const rawParams = await params;
+  const key = decodeURIComponent(rawParams.key || "");
+  const template = SEED_TEMPLATES[key];
+
+  const title = template?.title ? `${template.title} | OpenedTrade` : `Information & Policies | OpenedTrade`;
+  const description =
+    template?.title
+      ? `${template.title} — Official information, policies, and operational guidelines on OpenedTrade.`
+      : `Official policy, operational scope, and customer guidelines on OpenedTrade.`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: `${SITE_CONFIG.canonicalUrl}/info/${key}`,
+      languages: {
+        "en-US": `${SITE_CONFIG.canonicalUrl}/info/${key}`,
+        "en-IN": `${SITE_CONFIG.alternateUrl}/info/${key}`,
+      },
+    },
+    openGraph: {
+      title,
+      description,
+      url: `${SITE_CONFIG.canonicalUrl}/info/${key}`,
+      siteName: SITE_CONFIG.name,
+      images: [{ url: SITE_CONFIG.images.heroBanner, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      site: SITE_CONFIG.social.twitterHandle,
+    },
+  };
+}
+
+export default async function InfoPage({ params }: InfoPageProps) {
   const rawParams = await params;
   const key = decodeURIComponent(rawParams.key || "");
 
@@ -192,8 +264,15 @@ export default async function InfoPage({ params }: { params: Promise<{ key: stri
     }
   };
 
+  const breadcrumbSchema = buildBreadcrumbSchema([
+    { name: "Home", url: "/" },
+    { name: "Information", url: "/info/about-us" },
+    { name: page.title, url: `/info/${key}` },
+  ]);
+
   return (
     <div className="min-h-screen bg-slate-50/70 text-slate-900 pb-20">
+      <JsonLd id="ld-info-breadcrumb" data={breadcrumbSchema} />
       {/* Header Hero Banner */}
       <div className="relative overflow-hidden bg-gradient-to-r from-amber-50 via-white to-orange-50 py-12 sm:py-14 text-slate-900 border-b border-amber-200/80 shadow-xs">
         {/* Glow Effects */}

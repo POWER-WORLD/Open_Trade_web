@@ -17,6 +17,7 @@ export const publicLoginSchema = z
     employee_id: z.string().trim().min(1).optional(),
     email: z.string().trim().email().optional(),
     password: z.string().min(6),
+    role: z.enum(['delivery_person', 'service_operator', 'delivery-agent', 'service-executor']).optional(),
   })
   .refine((data) => Boolean(data.employee_id || data.email), {
     message: 'employee_id or email is required',
