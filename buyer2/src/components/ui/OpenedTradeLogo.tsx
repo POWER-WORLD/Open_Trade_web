@@ -59,9 +59,6 @@ export const OpenedTradeLogo = memo(function OpenedTradeLogo({
             <span className="bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 bg-clip-text text-transparent font-black">
               Trade
             </span>
-            <span className="text-amber-500 font-extrabold text-[0.65em] ml-0.5 tracking-normal">
-              .com
-            </span>
           </div>
           {showTagline && (
             <span
