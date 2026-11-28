@@ -24,6 +24,13 @@ const envSchema = z.object({
   // PostgreSQL (Neon)
   DELIVERY_NEON_DATABASE_URL: z.string().min(1, 'DELIVERY_NEON_DATABASE_URL is required'),
   DELIVERY_POSTGRES_DATABASE_NAME: z.string().default('neondb'),
+  PG_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  PG_IDLE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(30000),
+  PG_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).default(15000),
+  PG_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(1000).default(15000),
+  PG_QUERY_TIMEOUT_MS: z.coerce.number().int().min(1000).default(15000),
+  PG_IDLE_IN_TX_TIMEOUT_MS: z.coerce.number().int().min(1000).default(10000),
+  PG_DNS_CACHE_TTL_MS: z.coerce.number().int().min(5000).default(60000),
 
   // Authentication
   JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),

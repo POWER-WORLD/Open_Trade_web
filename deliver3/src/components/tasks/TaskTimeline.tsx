@@ -15,10 +15,10 @@ export function TaskTimeline({ task }: { task: OpsTask }) {
             }
           />
           <div className="flex-1">
-            <p className="text-sm font-semibold text-slate-100">{step.label}</p>
-            <p className="text-xs text-slate-400">{step.time}</p>
+            <p className="text-sm font-semibold text-slate-900">{step.label}</p>
+            <p className="text-xs text-slate-500">{step.time}</p>
           </div>
-          <span className="text-xs uppercase tracking-[0.2em] text-slate-400">{step.status}</span>
+          <span className="text-xs uppercase tracking-[0.2em] text-slate-500">{step.status}</span>
         </div>
       ))}
     </div>

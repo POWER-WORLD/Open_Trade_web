@@ -20,8 +20,8 @@
   --radius-lg: 0.875rem;
   --radius-md: 0.625rem;
   --radius-sm: 0.375rem;
-  --font-display: var(--font-display), "Sora", system-ui, -apple-system, sans-serif;
-  --font-body: var(--font-body), "Manrope", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-sora), "Sora", system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-manrope), "Manrope", system-ui, -apple-system, sans-serif;
 }
 
 @layer base {

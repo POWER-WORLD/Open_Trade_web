@@ -2,11 +2,20 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 
 import { env } from '../../config/env';
+import { logger } from '../../config/logger';
 import { pool, queryOne } from '../../db/pool';
 import { getMongoDb } from '../../database/mongodb';
 import { AppError } from '../../utils/appError';
 import type { AuthPayload, AuthRole } from '../../types/auth';
 import { verifyPassword, hashPassword } from '../../utils/password';
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildCaseInsensitiveExactRegex(value: string) {
+  return { $regex: `^${escapeRegex(value.trim())}$`, $options: 'i' };
+}
 
 type DeliveryAgentRow = {
   id: string | number;
@@ -65,9 +74,17 @@ async function findServiceOperator(identifier: string): Promise<ServiceOperatorR
 
 async function findServiceOperatorInMongo(identifier: string) {
   const db = getMongoDb();
-  const query = { $or: [{ operatorId: identifier }, { employeeId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }] };
-  const doc = await db.collection('service_executors').findOne(query) || await db.collection('service_executors').findOne({ $or: [{ employeeId: identifier }, { email: { $regex: `^${identifier}$`, $options: 'i' } }] });
-  return doc;
+  const emailRegex = buildCaseInsensitiveExactRegex(identifier);
+  return db.collection('service_executors').findOne({
+    $or: [
+      { operatorId: identifier },
+      { provider_id: identifier },
+      { employeeId: identifier },
+      { executor_id: identifier },
+      { email: emailRegex },
+      { provider_email: emailRegex },
+    ],
+  });
 }
 
 function getStatusError(status: string) {
@@ -100,29 +117,38 @@ async function checkMustChangePassword(role: AuthRole, identifier: string): Prom
     const workerCol = isDelivery ? 'delivery_agents' : 'service_executors';
     const appCol = isDelivery ? 'delivery_agent_applications' : 'service_executor_applications';
     const idKey = isDelivery ? 'delivery_id' : 'operator_id';
+    const emailRegex = buildCaseInsensitiveExactRegex(identifier);
 
-    const worker = await mongo.collection(workerCol).findOne({
-      $or: [
-        { employeeId: identifier },
-        { [idKey]: identifier },
-        { agentId: identifier },
-        { email: { $regex: `^${identifier}$`, $options: 'i' } },
-        { delivery_email: { $regex: `^${identifier}$`, $options: 'i' } },
-      ],
-    });
+    const [worker, app] = await Promise.all([
+      mongo.collection(workerCol).findOne(
+        {
+          $or: [
+            { employeeId: identifier },
+            { [idKey]: identifier },
+            { agentId: identifier },
+            { provider_id: identifier },
+            { email: emailRegex },
+            { delivery_email: emailRegex },
+          ],
+        },
+        { projection: { mustChangePassword: 1 } },
+      ),
+      mongo.collection(appCol).findOne(
+        {
+          $or: [
+            { applicationId: identifier },
+            { employeeId: identifier },
+            { email: emailRegex },
+          ],
+        },
+        { projection: { mustChangePassword: 1, temporaryPassword: 1 } },
+      ),
+    ]);
 
     if (worker) {
       if (worker.mustChangePassword === false) return false;
       if (worker.mustChangePassword === true) return true;
     }
-
-    const app = await mongo.collection(appCol).findOne({
-      $or: [
-        { applicationId: identifier },
-        { employeeId: identifier },
-        { email: { $regex: `^${identifier}$`, $options: 'i' } },
-      ],
-    });
 
     if (app) {
       if (app.mustChangePassword === false) return false;
@@ -130,8 +156,8 @@ async function checkMustChangePassword(role: AuthRole, identifier: string): Prom
     }
 
     return false;
-  } catch (err) {
-    console.warn('[authService] Error checking mustChangePassword:', err);
+  } catch (err: any) {
+    logger.warn({ err: err?.message }, '[authService] Error checking mustChangePassword');
     return false;
   }
 }
@@ -185,15 +211,16 @@ export const authService = {
       if (!record) {
         // Fallback & Self-Healing: migrate legacy MongoDB worker profile to Delivery Neon (SSOT)
         const mongo = getMongoDb();
+        const emailRegex = buildCaseInsensitiveExactRegex(identifier);
         const doc = await mongo.collection('delivery_agents').findOne({
           $or: [
             { delivery_id: identifier },
             { employeeId: identifier },
             { agentId: identifier },
             { agent_id: identifier },
-            { email: { $regex: `^${identifier}$`, $options: 'i' } },
-            { delivery_email: { $regex: `^${identifier}$`, $options: 'i' } }
-          ]
+            { email: emailRegex },
+            { delivery_email: emailRegex },
+          ],
         });
         if (!doc) throw new AppError(401, 'Invalid credentials.');
         ensureActiveStatus(doc.delivery_status || doc.status || 'active');
@@ -289,8 +316,8 @@ export const authService = {
         name: opName,
         email: mongoDoc.email,
         phone: mongoDoc.phone,
-        password_hash: candidateHash,
-        status: mongoDoc.status || 'active'
+        password_hash: hashToStore,
+        status: mongoDoc.status || 'active',
       });
     }
     ensureActiveStatus(record.status);
@@ -303,7 +330,11 @@ export const authService = {
   },
 
   async authenticateAny(identifier: string, password: string): Promise<AuthUser> {
-    const delivery = await findDeliveryAgent(identifier);
+    const [delivery, operator] = await Promise.all([
+      findDeliveryAgent(identifier),
+      findServiceOperator(identifier),
+    ]);
+
     if (delivery) {
       ensureActiveStatus(delivery.status);
       const ok = await verifyPassword(password, delivery.password_hash);
@@ -313,7 +344,6 @@ export const authService = {
       return await toUser('delivery_person', delivery);
     }
 
-    const operator = await findServiceOperator(identifier);
     if (operator) {
       ensureActiveStatus(operator.status);
       const ok = await verifyPassword(password, operator.password_hash);
@@ -343,56 +373,55 @@ export const authService = {
     // 2. Hash new password
     const newHash = await hashPassword(newPassword);
 
-    // 3. Update Delivery Neon Postgres SSOT
-    if (user.role === 'delivery_person') {
-      await pool.query(
-        `UPDATE delivery_agents
-         SET password_hash = $1, delivery_password_hash = $1
-         WHERE agent_id = $2 OR delivery_id = $2 OR LOWER(email) = LOWER($2)`,
-        [newHash, user.employeeId]
-      );
-    } else {
-      await pool.query(
-        `UPDATE service_operators
-         SET password_hash = $1
-         WHERE operator_id = $2 OR provider_id = $2 OR LOWER(email) = LOWER($2)`,
-        [newHash, user.employeeId]
-      );
-    }
-
-    // 4. Update MongoDB Worker Profile and Application
+    // 3. Update Delivery Neon Postgres SSOT & MongoDB Worker Profile + Application concurrently
     const mongo = getMongoDb();
     const isDelivery = user.role === 'delivery_person';
     const workerCol = isDelivery ? 'delivery_agents' : 'service_executors';
     const appCol = isDelivery ? 'delivery_agent_applications' : 'service_executor_applications';
     const nowIso = new Date().toISOString();
 
-    await mongo.collection(workerCol).updateOne(
-      { $or: [{ employeeId: user.employeeId }, { delivery_id: user.employeeId }, { operator_id: user.employeeId }] },
-      {
-        $set: {
-          mustChangePassword: false,
-          isTemporaryPassword: false,
-          tempPasswordUsedCount: 1,
-          passwordUpdatedAt: nowIso,
-          updatedAt: nowIso,
-        },
-        $unset: { passwordHash: '', password_hash: '', hashedPassword: '', password: '', temporaryPassword: '' }
-      }
-    );
+    const pgUpdate = isDelivery
+      ? pool.query(
+          `UPDATE delivery_agents
+           SET password_hash = $1, delivery_password_hash = $1
+           WHERE agent_id = $2 OR delivery_id = $2 OR LOWER(email) = LOWER($2)`,
+          [newHash, user.employeeId],
+        )
+      : pool.query(
+          `UPDATE service_operators
+           SET password_hash = $1
+           WHERE operator_id = $2 OR provider_id = $2 OR LOWER(email) = LOWER($2)`,
+          [newHash, user.employeeId],
+        );
 
-    await mongo.collection(appCol).updateOne(
-      { $or: [{ employeeId: user.employeeId }, { email: user.email }] },
-      {
-        $set: {
-          mustChangePassword: false,
-          isTemporaryPassword: false,
-          temporaryPassword: null,
-          passwordUpdatedAt: nowIso,
-          updatedAt: nowIso,
-        }
-      }
-    );
+    await Promise.all([
+      pgUpdate,
+      mongo.collection(workerCol).updateOne(
+        { $or: [{ employeeId: user.employeeId }, { delivery_id: user.employeeId }, { operator_id: user.employeeId }, { provider_id: user.employeeId }] },
+        {
+          $set: {
+            mustChangePassword: false,
+            isTemporaryPassword: false,
+            tempPasswordUsedCount: 1,
+            passwordUpdatedAt: nowIso,
+            updatedAt: nowIso,
+          },
+          $unset: { passwordHash: '', password_hash: '', hashedPassword: '', password: '', temporaryPassword: '' },
+        },
+      ),
+      mongo.collection(appCol).updateOne(
+        { $or: [{ employeeId: user.employeeId }, { email: user.email }] },
+        {
+          $set: {
+            mustChangePassword: false,
+            isTemporaryPassword: false,
+            temporaryPassword: null,
+            passwordUpdatedAt: nowIso,
+            updatedAt: nowIso,
+          },
+        },
+      ),
+    ]);
 
     const updatedUser: AuthUser = {
       ...user,
@@ -408,15 +437,21 @@ export const authService = {
     const payload: AuthPayload = {
       role: user.role,
       employeeId: user.employeeId,
-      delivery_full_name: user.name,
-      delivery_email: user.email,
       name: user.name,
       email: user.email,
       mustChangePassword: Boolean(user.mustChangePassword),
       isTemporaryPassword: Boolean(user.isTemporaryPassword),
       ...(user.role === 'delivery_person'
-        ? { delivery_id: user.dbId }
-        : { provider_id: user.dbId, provider_name: user.name, provider_email: user.email }),
+        ? {
+            delivery_id: user.dbId,
+            delivery_full_name: user.name,
+            delivery_email: user.email,
+          }
+        : {
+            provider_id: user.dbId,
+            provider_name: user.name,
+            provider_email: user.email,
+          }),
     };
 
     return jwt.sign(payload, env.jwtSecret, {

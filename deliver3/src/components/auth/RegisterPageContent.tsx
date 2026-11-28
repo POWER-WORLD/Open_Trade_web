@@ -1,12 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Truck, Wrench, CheckCircle2, ArrowRight, UserPlus } from "lucide-react";
-import { detectPortalRole } from "@/lib/domain";
 
-import DeliveryAgentApplicationForm from "@/components/application/DeliveryAgentApplicationForm";
-import ServiceExecutorApplicationForm from "@/components/application/ServiceExecutorApplicationForm";
 import ApplicationSuccessScreen from "@/components/application/ApplicationSuccessScreen";
 import { submitApplication } from "@/services/applications";
 import { uploadFileToCloudinary } from "@/services/cloudinary";
@@ -18,6 +16,24 @@ import type {
   ServiceExecutorApplicationDraft
 } from "@/types/application";
 import { cn } from "@/lib/utils";
+
+const DeliveryAgentApplicationForm = dynamic(
+  () => import("@/components/application/DeliveryAgentApplicationForm"),
+  {
+    loading: () => (
+      <div className="h-96 animate-pulse rounded-3xl border border-slate-200 bg-white p-8" />
+    ),
+  }
+);
+
+const ServiceExecutorApplicationForm = dynamic(
+  () => import("@/components/application/ServiceExecutorApplicationForm"),
+  {
+    loading: () => (
+      <div className="h-96 animate-pulse rounded-3xl border border-slate-200 bg-white p-8" />
+    ),
+  }
+);
 
 const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft> = {
   "delivery-agent": {
@@ -64,22 +80,16 @@ const defaultDraft: Record<ApplicationRole, DeliveryApplicationDraft | ServiceEx
   }
 };
 
-export default function RegisterPageContent() {
-  const [selectedRole, setSelectedRole] = useState<ApplicationRole>("delivery-agent");
+export default function RegisterPageContent({
+  initialRole = "delivery-agent",
+}: {
+  initialRole?: ApplicationRole;
+}) {
+  const [selectedRole, setSelectedRole] = useState<ApplicationRole>(initialRole);
   const [submission, setSubmission] = useState<ApplicationSubmissionResult | null>(null);
   const [draft, setDraft] = useState<Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft>>(defaultDraft);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const searchParams = new URLSearchParams(window.location.search);
-      const detected = detectPortalRole(window.location.hostname, searchParams);
-      if (detected) {
-        setSelectedRole(detected);
-      }
-    }
-  }, []);
 
   async function handleFormSubmit(
     role: ApplicationRole,

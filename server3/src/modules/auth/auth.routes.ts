@@ -1,11 +1,12 @@
 import { Router } from 'express';
 
 import { meController, publicLoginController, updateInitialPasswordController } from './auth.controller';
+import { ensureMongoConnected } from '../../database/mongodb';
 import { requireAuth } from '../../middlewares/auth.middleware';
 
 export const authRouter = Router();
 
-authRouter.post('/login', publicLoginController);
-authRouter.post('/update-password', updateInitialPasswordController);
-authRouter.post('/change-password', updateInitialPasswordController);
+authRouter.post('/login', ensureMongoConnected, publicLoginController);
+authRouter.post('/update-password', ensureMongoConnected, updateInitialPasswordController);
+authRouter.post('/change-password', ensureMongoConnected, updateInitialPasswordController);
 authRouter.get('/me', requireAuth, meController);

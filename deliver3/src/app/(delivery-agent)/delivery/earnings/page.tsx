@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { DollarSign, Star, Timer, TrendingUp } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 
 import { DeliveryStatsCard } from "@/components/delivery/DeliveryStatsCard";
 import { SectionHeader } from "@/components/ui/SectionHeader";
@@ -11,14 +12,23 @@ import { Card } from "@/components/ui/Card";
 
 export default function DeliveryEarningsPage() {
   const { token, ready } = useDeliverySession();
-  const { performance, earnings, fetchPerformance, fetchEarnings } = useDeliveryStore();
+  const { performance, earnings, fetchPerformance, fetchEarnings } = useDeliveryStore(
+    useShallow((state) => ({
+      performance: state.performance,
+      earnings: state.earnings,
+      fetchPerformance: state.fetchPerformance,
+      fetchEarnings: state.fetchEarnings,
+    }))
+  );
 
   useEffect(() => {
     if (!ready || !token) {
       return;
     }
-    void fetchPerformance(token);
-    void fetchEarnings(token);
+    const controller = new AbortController();
+    void fetchPerformance(token, { signal: controller.signal });
+    void fetchEarnings(token, { signal: controller.signal });
+    return () => controller.abort();
   }, [fetchEarnings, fetchPerformance, ready, token]);
 
   const performanceData = performance ?? {
@@ -76,9 +86,9 @@ export default function DeliveryEarningsPage() {
       </div>
 
       <Card className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Settlements</p>
-        <p className="text-sm text-slate-100">Completed settlements: {earningsData.settlements}</p>
-        <p className="text-xs text-slate-400">COD reconciliations will post after admin approval.</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Settlements</p>
+        <p className="text-sm font-semibold text-slate-900">Completed settlements: {earningsData.settlements}</p>
+        <p className="text-xs text-slate-600">COD reconciliations will post after admin approval.</p>
       </Card>
     </div>
   );

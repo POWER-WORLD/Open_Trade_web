@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { pool } from '../db/pool';
 import { envValidation } from '../config/env';
+import { databaseConfig } from '../config/database.config';
 import { connectMongoDB } from '../database/mongodb';
 
 const router = Router();
@@ -49,8 +50,8 @@ router.get('/health', async (_req: Request, res: Response) => {
       workforce_mongodb: {
         status: mongoStateMap[mongoState] ?? 'unknown',
         healthy: mongoOk,
-        cluster: 'opentrade-workforce',
-        database: 'opentrade_workforce_db',
+        cluster: databaseConfig.mongo.clusterName,
+        database: databaseConfig.mongo.databaseName,
       },
       delivery_neon_postgres: {
         status: postgresOk ? 'connected' : 'disconnected',

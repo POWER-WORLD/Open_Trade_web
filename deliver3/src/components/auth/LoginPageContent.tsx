@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,35 +22,40 @@ import {
   ShieldAlert,
   ArrowUpRight,
   Clock,
-  Layers,
   MapPin
 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { loginEmployee, updateInitialPassword } from "@/services/applications";
-import { setSessionCookies } from "@/lib/session";
-import type { ApplicationRole, ApplicationLoginResult } from "@/types/application";
+import { useAuthStore } from "@/store/authStore";
+import type { ApplicationRole } from "@/types/application";
+import type { AccountStatus } from "@/types/auth";
 import { cn } from "@/lib/utils";
-import { detectPortalRole, getPortalConfig } from "@/lib/domain";
+import { getPortalConfig } from "@/lib/domain";
 
 export interface LoginPageContentProps {
   initialRole?: ApplicationRole;
   forcedRole?: ApplicationRole | null;
   lockRole?: boolean;
+  initialEmployeeId?: string;
 }
 
 export default function LoginPageContent({
   initialRole,
   forcedRole,
   lockRole: lockRoleProp,
+  initialEmployeeId = "",
 }: LoginPageContentProps) {
   const router = useRouter();
-  const [employeeId, setEmployeeId] = useState("");
+  const setSession = useAuthStore((state) => state.setSession);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [employeeId, setEmployeeId] = useState(initialEmployeeId);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<ApplicationRole>(initialRole || forcedRole || "delivery-agent");
-  const [isLockedToDomain, setIsLockedToDomain] = useState<boolean>(Boolean(lockRoleProp || forcedRole));
+  const [role, setRole] = useState<ApplicationRole>(forcedRole || initialRole || "delivery-agent");
+  const isLockedToDomain = Boolean(lockRoleProp || forcedRole);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "success">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -60,36 +65,14 @@ export default function LoginPageContent({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [pendingSession, setPendingSession] = useState<ApplicationLoginResult | null>(null);
 
-  // Client-side hostname and URL parameter detection
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const searchParams = new URLSearchParams(window.location.search);
-      const urlEmpId = searchParams.get("employeeId");
-      if (urlEmpId) {
-        setEmployeeId(urlEmpId);
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
       }
-
-      // If forcedRole was passed as a prop from server component, respect it
-      if (forcedRole) {
-        setRole(forcedRole);
-        setIsLockedToDomain(true);
-        return;
-      }
-
-      // Detect portal role from hostname or search params
-      const detected = detectPortalRole(window.location.hostname, searchParams);
-      if (detected) {
-        setRole(detected);
-        const host = window.location.hostname.toLowerCase();
-        // If visiting on a dedicated subdomain (deliveryagent.* or serviceexecuter.*), lock role
-        if (host.includes("deliveryagent") || host.includes("serviceexecuter")) {
-          setIsLockedToDomain(true);
-        }
-      }
-    }
-  }, [forcedRole]);
+    };
+  }, []);
 
   const portalConfig = getPortalConfig(role);
 
@@ -108,14 +91,22 @@ export default function LoginPageContent({
 
       // If account requires one-time temporary password update
       if (result.mustChangePassword) {
-        setPendingSession(result);
         setIsChangingPassword(true);
         setStatus("idle");
         setErrorMessage(null);
         return;
       }
 
-      setSessionCookies(result.token, result.role);
+      setSession({
+        token: result.token,
+        profile: {
+          id: result.employeeId,
+          employeeId: result.employeeId,
+          name: result.name,
+          role: result.role,
+          status: (result.status as AccountStatus) || "active",
+        },
+      });
       setStatus("success");
 
       const destination =
@@ -158,10 +149,22 @@ export default function LoginPageContent({
         role,
       });
 
-      setSessionCookies(updated.token, updated.role);
+      setSession({
+        token: updated.token,
+        profile: {
+          id: updated.employeeId,
+          employeeId: updated.employeeId,
+          name: updated.name,
+          role: updated.role,
+          status: (updated.status as AccountStatus) || "active",
+        },
+      });
       setStatus("success");
 
-      setTimeout(() => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = setTimeout(() => {
         const destination =
           updated.role === "delivery-agent" ? "/delivery/dashboard" : "/executor/dashboard";
         router.push(destination);

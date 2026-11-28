@@ -6,35 +6,102 @@ if (!baseUrl) {
 
 export const API_BASE_URL = baseUrl.replace(/\/$/, "");
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}) {
-  const method = options.method || 'GET';
+const DEFAULT_TIMEOUT_MS = 15000;
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {})
+export class ApiError extends Error {
+  status: number;
+  details?: unknown;
+
+  constructor(message: string, status: number, details?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export interface ApiRequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal: externalSignal, headers, cache, ...restOptions } = options;
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
     }
-  });
-  
-  if (!response.ok) {
-    const contentType = response.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) {
-      const payload = (await response.json()) as { message?: string; error?: any };
-
-      // Try to extract detailed validation errors
-      const details = payload?.error && typeof payload.error === "object" && 'details' in payload.error ? payload.error.details : payload?.error;
-      const detailMessage = details && typeof details === "object" ? JSON.stringify(details, null, 2) : String(details ?? '');
-
-      const fallbackMessage = `${response.status} ${response.statusText}`.trim();
-      const message = payload?.message ? `${payload.message}${detailMessage ? ' - ' + detailMessage : ''}` : detailMessage || fallbackMessage || 'Request failed';
-      throw new Error(message);
-    }
-
-    const message = await response.text();
-    throw new Error(message || `${response.status} ${response.statusText}` || "Request failed");
   }
 
-  const data = (await response.json()) as T;
-  return data;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const normalizedHeaders = new Headers(headers);
+  if (!normalizedHeaders.has("Content-Type")) {
+    normalizedHeaders.set("Content-Type", "application/json");
+  }
+
+  const hasAuth = normalizedHeaders.has("Authorization");
+  const resolvedCache: RequestCache = cache ?? (hasAuth ? "no-store" : "default");
+
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...restOptions,
+      headers: normalizedHeaders,
+      cache: resolvedCache,
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const payload = (await response.json()) as { message?: string; error?: unknown };
+
+        const rawError = payload?.error;
+        const details =
+          rawError && typeof rawError === "object" && "details" in rawError
+            ? (rawError as { details?: unknown }).details
+            : rawError;
+        const detailMessage =
+          details === undefined || details === null
+            ? ""
+            : typeof details === "object"
+              ? JSON.stringify(details, null, 2)
+              : String(details);
+
+        const fallbackMessage = `${response.status} ${response.statusText}`.trim();
+        const message = payload?.message
+          ? `${payload.message}${detailMessage ? " - " + detailMessage : ""}`
+          : detailMessage || fallbackMessage || "Request failed";
+        throw new ApiError(message, response.status, details);
+      }
+
+      const message = await response.text();
+      throw new ApiError(message || `${response.status} ${response.statusText}` || "Request failed", response.status);
+    }
+
+    const data = (await response.json()) as T;
+    return data;
+  } catch (error) {
+    if (timedOut) {
+      throw new ApiError(`Request timed out after ${timeoutMs}ms`, 408);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
 }

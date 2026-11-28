@@ -1,4 +1,4 @@
-import { query, queryOne } from '../../db/pool';
+import { query, queryOne, safeReadOne, safeReadQuery, withTransaction } from '../../db/pool';
 import { AppError } from '../../utils/appError';
 
 type DeliveryOrderRow = {
@@ -209,59 +209,48 @@ export const deliveryService = {
   async getAssignedOrders(agentDbId: string | number, page: number, limit: number) {
     const offset = (page - 1) * limit;
 
-    const countRows = await query<{ total: string }>(
-      'SELECT COUNT(*)::text AS total FROM orders WHERE assigned_delivery_agent_id = $1',
-      [agentDbId],
-    );
-    const total = Number(countRows[0]?.total ?? 0);
+    const [countRows, rows] = await Promise.all([
+      safeReadQuery<{ total: string }>(
+        'SELECT COUNT(*)::text AS total FROM orders WHERE assigned_delivery_agent_id = $1',
+        [agentDbId],
+      ),
+      safeReadQuery<DeliveryOrderRow>(
+        `SELECT
+          o.order_id,
+          o.buyer_id,
+          o.shop_id,
+          o.seller_id,
+          o.total_amount::text AS total_amount,
+          o.status,
+          o.payment_status,
+          o.delivery_status,
+          o.payment_type,
+          o.cod_amount::text AS cod_amount,
+          o.cod_collected_amount::text AS cod_collected_amount,
+          o.delivery_distance_km::text AS delivery_distance_km,
+          o.estimated_time_minutes,
+          o.priority,
+          o.address,
+          o.pickup_location,
+          o.proof_photo_url,
+          o.proof_signature_name,
+          o.proof_notes,
+          o.customer_rating,
+          o.created_at,
+          o.updated_at,
+          b.full_name AS customer_name,
+          b.email AS customer_email,
+          b.phone AS customer_phone
+        FROM orders o
+        LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
+        WHERE o.assigned_delivery_agent_id = $1
+        ORDER BY o.created_at DESC
+        LIMIT $2 OFFSET $3`,
+        [agentDbId, limit, offset],
+      ),
+    ]);
 
-    const rows = await query<DeliveryOrderRow>(
-      `SELECT
-        o.order_id,
-        o.buyer_id,
-        o.shop_id,
-        o.seller_id,
-        o.total_amount::text AS total_amount,
-        o.status,
-        o.payment_status,
-        o.delivery_status,
-        o.payment_type,
-        o.cod_amount::text AS cod_amount,
-        o.cod_collected_amount::text AS cod_collected_amount,
-        o.delivery_distance_km::text AS delivery_distance_km,
-        o.estimated_time_minutes,
-        o.priority,
-        o.address,
-        o.pickup_location,
-        o.proof_photo_url,
-        o.proof_signature_name,
-        o.proof_notes,
-        o.customer_rating,
-        o.created_at,
-        o.updated_at,
-        b.full_name AS customer_name,
-        b.email AS customer_email,
-        b.phone AS customer_phone,
-        COALESCE(
-          json_agg(
-            json_build_object(
-              'product_id', oi.product_id,
-              'quantity', oi.quantity,
-              'price', oi.price::text,
-              'total_price', oi.total_price::text
-            )
-          ) FILTER (WHERE oi.order_item_id IS NOT NULL),
-          '[]'
-        ) AS items
-      FROM orders o
-      LEFT JOIN order_items oi ON oi.order_id = o.order_id
-      LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
-      WHERE o.assigned_delivery_agent_id = $1
-      GROUP BY o.order_id, b.full_name, b.email, b.phone
-      ORDER BY o.created_at DESC
-      LIMIT $2 OFFSET $3`,
-      [agentDbId, limit, offset],
-    );
+    const total = Number(countRows[0]?.total ?? 0);
 
     return {
       items: rows.map(mapOrderSummary),
@@ -296,60 +285,49 @@ export const deliveryService = {
     }
 
     const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    const countSql = queryParams.search
+      ? `SELECT COUNT(*)::text AS total FROM orders o LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id ${whereClause}`
+      : `SELECT COUNT(*)::text AS total FROM orders o ${whereClause}`;
 
-    const countRows = await query<{ total: string }>(
-      `SELECT COUNT(*)::text AS total FROM orders o LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id ${whereClause}`,
-      values,
-    );
+    const [countRows, rows] = await Promise.all([
+      safeReadQuery<{ total: string }>(countSql, values),
+      safeReadQuery<DeliveryOrderRow>(
+        `SELECT
+          o.order_id,
+          o.buyer_id,
+          o.shop_id,
+          o.seller_id,
+          o.total_amount::text AS total_amount,
+          o.status,
+          o.payment_status,
+          o.delivery_status,
+          o.payment_type,
+          o.cod_amount::text AS cod_amount,
+          o.cod_collected_amount::text AS cod_collected_amount,
+          o.delivery_distance_km::text AS delivery_distance_km,
+          o.estimated_time_minutes,
+          o.priority,
+          o.address,
+          o.pickup_location,
+          o.proof_photo_url,
+          o.proof_signature_name,
+          o.proof_notes,
+          o.customer_rating,
+          o.created_at,
+          o.updated_at,
+          b.full_name AS customer_name,
+          b.email AS customer_email,
+          b.phone AS customer_phone
+        FROM orders o
+        LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
+        ${whereClause}
+        ORDER BY o.created_at DESC
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+        [...values, queryParams.limit, offset],
+      ),
+    ]);
+
     const total = Number(countRows[0]?.total ?? 0);
-
-    const rows = await query<DeliveryOrderRow>(
-      `SELECT
-        o.order_id,
-        o.buyer_id,
-        o.shop_id,
-        o.seller_id,
-        o.total_amount::text AS total_amount,
-        o.status,
-        o.payment_status,
-        o.delivery_status,
-        o.payment_type,
-        o.cod_amount::text AS cod_amount,
-        o.cod_collected_amount::text AS cod_collected_amount,
-        o.delivery_distance_km::text AS delivery_distance_km,
-        o.estimated_time_minutes,
-        o.priority,
-        o.address,
-        o.pickup_location,
-        o.proof_photo_url,
-        o.proof_signature_name,
-        o.proof_notes,
-        o.customer_rating,
-        o.created_at,
-        o.updated_at,
-        b.full_name AS customer_name,
-        b.email AS customer_email,
-        b.phone AS customer_phone,
-        COALESCE(
-          json_agg(
-            json_build_object(
-              'product_id', oi.product_id,
-              'quantity', oi.quantity,
-              'price', oi.price::text,
-              'total_price', oi.total_price::text
-            )
-          ) FILTER (WHERE oi.order_item_id IS NOT NULL),
-          '[]'
-        ) AS items
-      FROM orders o
-      LEFT JOIN order_items oi ON oi.order_id = o.order_id
-      LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
-      ${whereClause}
-      GROUP BY o.order_id, b.full_name, b.email, b.phone
-      ORDER BY o.created_at DESC
-      LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-      [...values, queryParams.limit, offset],
-    );
 
     return {
       orders: rows.map(mapOrderSummary),
@@ -363,60 +341,61 @@ export const deliveryService = {
   },
 
   async getOrderById(agentDbId: string | number, order_id: string) {
-    const row = await queryOne<DeliveryOrderRow>(
-      `SELECT
-        o.order_id,
-        o.buyer_id,
-        o.shop_id,
-        o.seller_id,
-        o.total_amount::text AS total_amount,
-        o.status,
-        o.payment_status,
-        o.delivery_status,
-        o.payment_type,
-        o.cod_amount::text AS cod_amount,
-        o.cod_collected_amount::text AS cod_collected_amount,
-        o.delivery_distance_km::text AS delivery_distance_km,
-        o.estimated_time_minutes,
-        o.priority,
-        o.address,
-        o.pickup_location,
-        o.proof_photo_url,
-        o.proof_signature_name,
-        o.proof_notes,
-        o.customer_rating,
-        o.created_at,
-        o.updated_at,
-        b.full_name AS customer_name,
-        b.email AS customer_email,
-        b.phone AS customer_phone,
-        COALESCE(
-          json_agg(
-            json_build_object(
-              'product_id', oi.product_id,
-              'quantity', oi.quantity,
-              'price', oi.price::text,
-              'total_price', oi.total_price::text
-            )
-          ) FILTER (WHERE oi.order_item_id IS NOT NULL),
-          '[]'
-        ) AS items
-      FROM orders o
-      LEFT JOIN order_items oi ON oi.order_id = o.order_id
-      LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
-      WHERE o.order_id = $1 AND o.assigned_delivery_agent_id = $2
-      GROUP BY o.order_id, b.full_name, b.email, b.phone`,
-      [order_id, agentDbId],
-    );
+    const [row, logs] = await Promise.all([
+      safeReadOne<DeliveryOrderRow>(
+        `SELECT
+          o.order_id,
+          o.buyer_id,
+          o.shop_id,
+          o.seller_id,
+          o.total_amount::text AS total_amount,
+          o.status,
+          o.payment_status,
+          o.delivery_status,
+          o.payment_type,
+          o.cod_amount::text AS cod_amount,
+          o.cod_collected_amount::text AS cod_collected_amount,
+          o.delivery_distance_km::text AS delivery_distance_km,
+          o.estimated_time_minutes,
+          o.priority,
+          o.address,
+          o.pickup_location,
+          o.proof_photo_url,
+          o.proof_signature_name,
+          o.proof_notes,
+          o.customer_rating,
+          o.created_at,
+          o.updated_at,
+          b.full_name AS customer_name,
+          b.email AS customer_email,
+          b.phone AS customer_phone,
+          COALESCE(
+            json_agg(
+              json_build_object(
+                'product_id', oi.product_id,
+                'quantity', oi.quantity,
+                'price', oi.price::text,
+                'total_price', oi.total_price::text
+              )
+            ) FILTER (WHERE oi.order_item_id IS NOT NULL),
+            '[]'
+          ) AS items
+        FROM orders o
+        LEFT JOIN order_items oi ON oi.order_id = o.order_id
+        LEFT JOIN buyer_users b ON b.buyer_id = o.buyer_id
+        WHERE o.order_id = $1 AND o.assigned_delivery_agent_id = $2
+        GROUP BY o.order_id, b.full_name, b.email, b.phone`,
+        [order_id, agentDbId],
+      ),
+      safeReadQuery<DeliveryStatusLogRow>(
+        'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC LIMIT 100',
+        [order_id],
+      ),
+    ]);
 
     if (!row) {
       throw new AppError(404, 'Order not found for this agent.');
     }
-
-    const logs = await query<DeliveryStatusLogRow>(
-      'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC',
-      [order_id],
-    );
 
     return mapOrderDetail(row, logs);
   },
@@ -429,19 +408,25 @@ export const deliveryService = {
     notes?: string,
     codCollectedAmount?: number,
   ) {
-    const agent = await queryOne<{ status: string }>(
-      'SELECT status FROM delivery_agents WHERE id = $1 OR agent_id = $1 LIMIT 1',
-      [String(agentDbId)]
-    );
+    const [agent, current, existingLogs] = await Promise.all([
+      queryOne<{ status: string }>(
+        'SELECT status FROM delivery_agents WHERE id = $1 OR agent_id = $1 LIMIT 1',
+        [String(agentDbId)],
+      ),
+      queryOne<OrderState>(
+        `SELECT order_id, delivery_status, status, otp, payment_type, cod_amount
+         FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2`,
+        [order_id, agentDbId],
+      ),
+      safeReadQuery<DeliveryStatusLogRow>(
+        'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC LIMIT 100',
+        [order_id],
+      ),
+    ]);
+
     if (agent && ['inactive', 'deactivated', 'suspended', 'rejected', 'banned', 'blocked'].includes(String(agent.status || '').toLowerCase())) {
       throw new AppError(403, `Your delivery agent account is currently ${agent.status}. Operational delivery actions are disabled.`);
     }
-
-    const current = await queryOne<OrderState>(
-      `SELECT order_id, delivery_status, status, otp, payment_type, cod_amount
-       FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2`,
-      [order_id, agentDbId],
-    );
 
     if (!current) {
       throw new AppError(404, 'Order not found for this agent.');
@@ -500,48 +485,64 @@ export const deliveryService = {
       updates.push(`${timestampColumn} = NOW()`);
     }
 
+    const params: unknown[] = [
+      nextStatus,
+      statusValue,
+      order_id,
+      agentDbId,
+      notes || null,
+      current.delivery_status,
+    ];
+
     if (typeof codCollectedAmount === 'number') {
-      updates.push('cod_collected_amount = $6', 'cod_collected_at = NOW()', "cod_settlement_status = 'submitted'");
+      params.push(codCollectedAmount);
+      updates.push(
+        `cod_collected_amount = $${params.length}`,
+        'cod_collected_at = NOW()',
+        "cod_settlement_status = 'submitted'",
+      );
     }
 
-    const updateSql = `UPDATE orders SET ${updates.join(', ')} WHERE order_id = $3 AND assigned_delivery_agent_id = $4
+    const updateSql = `UPDATE orders SET ${updates.join(', ')}
+       WHERE order_id = $3 AND assigned_delivery_agent_id = $4 AND delivery_status = $6
        RETURNING order_id, buyer_id, shop_id, seller_id, total_amount::text AS total_amount,
                  status, payment_status, delivery_status, payment_type, cod_amount::text AS cod_amount,
                  cod_collected_amount::text AS cod_collected_amount, delivery_distance_km::text AS delivery_distance_km,
                  estimated_time_minutes, priority, address, pickup_location, proof_photo_url, proof_signature_name,
                  proof_notes, customer_rating, created_at, updated_at`;
 
-    const updated = await queryOne<DeliveryOrderRow>(updateSql, [
-      nextStatus,
-      statusValue,
-      order_id,
-      agentDbId,
-      notes || null,
-      typeof codCollectedAmount === 'number' ? codCollectedAmount : null,
-    ]);
+    const { updated, insertedLog } = await withTransaction(async (client) => {
+      const updateRes = await client.query<DeliveryOrderRow>(updateSql, params);
+      const updatedRow = updateRes.rows[0];
+      if (!updatedRow) {
+        throw new AppError(409, 'Order status changed concurrently or order not found.');
+      }
 
-    if (!updated) {
-      throw new AppError(404, 'Order not found for this agent.');
-    }
+      const logRes = await client.query<DeliveryStatusLogRow>(
+        `INSERT INTO delivery_status_logs (order_id, agent_id, status, notes)
+         VALUES ($1, $2, $3, $4)
+         RETURNING status, created_at, notes`,
+        [order_id, agentDbId, nextStatus, notes || null],
+      );
 
-    await query(
-      'INSERT INTO delivery_status_logs (order_id, agent_id, status, notes) VALUES ($1, $2, $3, $4)',
-      [order_id, agentDbId, nextStatus, notes || null],
-    );
+      return { updated: updatedRow, insertedLog: logRes.rows[0] };
+    });
 
-    const logs = await query<DeliveryStatusLogRow>(
-      'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC',
-      [order_id],
-    );
-
+    const logs = insertedLog ? [...existingLogs, insertedLog] : existingLogs;
     return mapOrderDetail(updated, logs);
   },
 
   async saveProof(agentDbId: string | number, order_id: string, payload: { photoUrl?: string; otp?: string; signatureName?: string; note?: string }) {
-    const current = await queryOne<OrderState>(
-      'SELECT order_id, delivery_status, otp FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
-      [order_id, agentDbId],
-    );
+    const [current, logs] = await Promise.all([
+      queryOne<OrderState>(
+        'SELECT order_id, delivery_status, otp FROM orders WHERE order_id = $1 AND assigned_delivery_agent_id = $2',
+        [order_id, agentDbId],
+      ),
+      safeReadQuery<DeliveryStatusLogRow>(
+        'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC LIMIT 100',
+        [order_id],
+      ),
+    ]);
 
     if (!current) {
       throw new AppError(404, 'Order not found for this agent.');
@@ -551,36 +552,35 @@ export const deliveryService = {
       throw new AppError(400, 'Invalid OTP provided.');
     }
 
-    await query(
-      `INSERT INTO delivery_proofs (order_id, agent_id, photo_url, signature_name, note)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [order_id, agentDbId, payload.photoUrl || null, payload.signatureName || null, payload.note || null],
-    );
+    const updated = await withTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO delivery_proofs (order_id, agent_id, photo_url, signature_name, note)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [order_id, agentDbId, payload.photoUrl || null, payload.signatureName || null, payload.note || null],
+      );
 
-    const updated = await queryOne<DeliveryOrderRow>(
-      `UPDATE orders
-       SET proof_photo_url = COALESCE($1, proof_photo_url),
-           proof_signature_name = COALESCE($2, proof_signature_name),
-           proof_notes = COALESCE($3, proof_notes),
-           proof_status = 'submitted',
-           updated_at = NOW()
-       WHERE order_id = $4 AND assigned_delivery_agent_id = $5
-       RETURNING order_id, buyer_id, shop_id, seller_id, total_amount::text AS total_amount,
-                 status, payment_status, delivery_status, payment_type, cod_amount::text AS cod_amount,
-                 cod_collected_amount::text AS cod_collected_amount, delivery_distance_km::text AS delivery_distance_km,
-                 estimated_time_minutes, priority, address, pickup_location, proof_photo_url, proof_signature_name,
-                 proof_notes, customer_rating, created_at, updated_at`,
-      [payload.photoUrl || null, payload.signatureName || null, payload.note || null, order_id, agentDbId],
-    );
+      const updateRes = await client.query<DeliveryOrderRow>(
+        `UPDATE orders
+         SET proof_photo_url = COALESCE($1, proof_photo_url),
+             proof_signature_name = COALESCE($2, proof_signature_name),
+             proof_notes = COALESCE($3, proof_notes),
+             proof_status = 'submitted',
+             updated_at = NOW()
+         WHERE order_id = $4 AND assigned_delivery_agent_id = $5
+         RETURNING order_id, buyer_id, shop_id, seller_id, total_amount::text AS total_amount,
+                   status, payment_status, delivery_status, payment_type, cod_amount::text AS cod_amount,
+                   cod_collected_amount::text AS cod_collected_amount, delivery_distance_km::text AS delivery_distance_km,
+                   estimated_time_minutes, priority, address, pickup_location, proof_photo_url, proof_signature_name,
+                   proof_notes, customer_rating, created_at, updated_at`,
+        [payload.photoUrl || null, payload.signatureName || null, payload.note || null, order_id, agentDbId],
+      );
+
+      return updateRes.rows[0] ?? null;
+    });
 
     if (!updated) {
       throw new AppError(404, 'Order not found for this agent.');
     }
-
-    const logs = await query<DeliveryStatusLogRow>(
-      'SELECT status, created_at, notes FROM delivery_status_logs WHERE order_id = $1 ORDER BY created_at ASC',
-      [order_id],
-    );
 
     return mapOrderDetail(updated, logs);
   },
@@ -603,73 +603,46 @@ export const deliveryService = {
   },
 
   async getDashboard(agentDbId: string | number) {
-    const summaryRows = await query<{ status: string; total: string }>(
-      `SELECT delivery_status AS status, COUNT(*)::text AS total
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1
-       GROUP BY delivery_status`,
-      [agentDbId],
-    );
+    const [aggRow, recent] = await Promise.all([
+      safeReadOne<{
+        completed_deliveries: string;
+        active_deliveries: string;
+        today_deliveries: string;
+        cod_pending: string;
+        earnings_today: string;
+        avg_rating: string;
+      }>(
+        `SELECT
+          COUNT(*) FILTER (WHERE delivery_status = 'delivered')::text AS completed_deliveries,
+          COUNT(*) FILTER (WHERE delivery_status NOT IN ('delivered', 'failed', 'rejected'))::text AS active_deliveries,
+          COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE AND created_at < CURRENT_DATE + INTERVAL '1 day')::text AS today_deliveries,
+          COALESCE(SUM(cod_amount - COALESCE(cod_collected_amount, 0)) FILTER (WHERE payment_type = 'cod'), 0)::text AS cod_pending,
+          COALESCE(SUM(delivery_fee) FILTER (WHERE delivery_status = 'delivered' AND delivered_at >= CURRENT_DATE AND delivered_at < CURRENT_DATE + INTERVAL '1 day'), 0)::text AS earnings_today,
+          COALESCE(AVG(customer_rating) FILTER (WHERE customer_rating IS NOT NULL), 0)::text AS avg_rating
+         FROM orders
+         WHERE assigned_delivery_agent_id = $1`,
+        [agentDbId],
+      ),
+      deliveryService.listOrders(agentDbId, { page: 1, limit: 5 }),
+    ]);
+
+    const completedDeliveries = Number(aggRow?.completed_deliveries ?? 0);
+    const activeDeliveries = Number(aggRow?.active_deliveries ?? 0);
+    const customerRating = Number(aggRow?.avg_rating ?? 0);
 
     const stats = {
-      todayDeliveries: 0,
-      pendingDeliveries: 0,
-      completedDeliveries: 0,
-      activeDeliveries: 0,
-      codPending: 0,
-      earningsToday: 0,
-      customerRating: 0,
-      performanceScore: 0,
+      todayDeliveries: Number(aggRow?.today_deliveries ?? 0),
+      pendingDeliveries: activeDeliveries,
+      completedDeliveries,
+      activeDeliveries,
+      codPending: Number(aggRow?.cod_pending ?? 0),
+      earningsToday: Number(aggRow?.earnings_today ?? 0),
+      customerRating,
+      performanceScore:
+        completedDeliveries + customerRating > 0
+          ? Math.min(100, Math.round((completedDeliveries / Math.max(1, activeDeliveries + completedDeliveries)) * 100))
+          : 0,
     };
-
-    for (const row of summaryRows) {
-      if (row.status === 'delivered') {
-        stats.completedDeliveries += Number(row.total || 0);
-      } else if (row.status === 'failed' || row.status === 'rejected') {
-        stats.pendingDeliveries += 0;
-      } else {
-        stats.pendingDeliveries += Number(row.total || 0);
-        stats.activeDeliveries += Number(row.total || 0);
-      }
-    }
-
-    const todayRows = await query<{ total: string }>(
-      `SELECT COUNT(*)::text AS total
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1 AND created_at::date = CURRENT_DATE`,
-      [agentDbId],
-    );
-    stats.todayDeliveries = Number(todayRows[0]?.total ?? 0);
-
-    const codRows = await query<{ total: string }>(
-      `SELECT COALESCE(SUM(cod_amount - COALESCE(cod_collected_amount, 0)), 0)::text AS total
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1 AND payment_type = 'cod'`,
-      [agentDbId],
-    );
-    stats.codPending = Number(codRows[0]?.total ?? 0);
-
-    const earningsRows = await query<{ total: string }>(
-      `SELECT COALESCE(SUM(delivery_fee), 0)::text AS total
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1 AND delivery_status = 'delivered' AND delivered_at::date = CURRENT_DATE`,
-      [agentDbId],
-    );
-    stats.earningsToday = Number(earningsRows[0]?.total ?? 0);
-
-    const ratingRows = await query<{ avg: string }>(
-      `SELECT COALESCE(AVG(customer_rating), 0)::text AS avg
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1 AND customer_rating IS NOT NULL`,
-      [agentDbId],
-    );
-    stats.customerRating = Number(ratingRows[0]?.avg ?? 0);
-
-    stats.performanceScore = stats.completedDeliveries + stats.customerRating > 0
-      ? Math.min(100, Math.round((stats.completedDeliveries / Math.max(1, stats.pendingDeliveries + stats.completedDeliveries)) * 100))
-      : 0;
-
-    const recent = await deliveryService.listOrders(agentDbId, { page: 1, limit: 5 });
 
     return {
       stats,
@@ -678,7 +651,7 @@ export const deliveryService = {
   },
 
   async getNotifications(agentDbId: string | number) {
-    const rows = await query<{
+    const rows = await safeReadQuery<{
       id: number;
       title: string;
       body: string;
@@ -709,19 +682,20 @@ export const deliveryService = {
   },
 
   async getEarnings(agentDbId: string | number) {
-    const rows = await query<{ total: string; pending: string }>(
-      `SELECT
-        COALESCE(SUM(delivery_fee), 0)::text AS total,
-        COALESCE(SUM(cod_amount - COALESCE(cod_collected_amount, 0)), 0)::text AS pending
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1`,
-      [agentDbId],
-    );
-
-    const settlements = await query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM delivery_cod_records WHERE agent_id = $1 AND status = 'settled'`,
-      [agentDbId],
-    );
+    const [rows, settlements] = await Promise.all([
+      safeReadQuery<{ total: string; pending: string }>(
+        `SELECT
+          COALESCE(SUM(delivery_fee), 0)::text AS total,
+          COALESCE(SUM(cod_amount - COALESCE(cod_collected_amount, 0)), 0)::text AS pending
+         FROM orders
+         WHERE assigned_delivery_agent_id = $1`,
+        [agentDbId],
+      ),
+      safeReadQuery<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM delivery_cod_records WHERE agent_id = $1 AND status = 'settled'`,
+        [agentDbId],
+      ),
+    ]);
 
     return {
       total: Number(rows[0]?.total ?? 0),
@@ -731,48 +705,37 @@ export const deliveryService = {
   },
 
   async getPerformance(agentDbId: string | number) {
-    const totals = await query<{ total: string; completed: string; failed: string }>(
+    const row = await safeReadOne<{
+      total: string;
+      completed: string;
+      failed: string;
+      avg_minutes: string;
+      avg_rating: string;
+      total_earnings: string;
+    }>(
       `SELECT
         COUNT(*)::text AS total,
         COUNT(*) FILTER (WHERE delivery_status = 'delivered')::text AS completed,
-        COUNT(*) FILTER (WHERE delivery_status = 'failed')::text AS failed
+        COUNT(*) FILTER (WHERE delivery_status = 'failed')::text AS failed,
+        COALESCE(AVG(EXTRACT(EPOCH FROM (delivered_at - picked_up_at)) / 60) FILTER (WHERE delivered_at IS NOT NULL AND picked_up_at IS NOT NULL), 0)::text AS avg_minutes,
+        COALESCE(AVG(customer_rating) FILTER (WHERE customer_rating IS NOT NULL), 0)::text AS avg_rating,
+        COALESCE(SUM(delivery_fee) FILTER (WHERE delivery_status = 'delivered'), 0)::text AS total_earnings
        FROM orders
        WHERE assigned_delivery_agent_id = $1`,
       [agentDbId],
     );
 
-    const times = await query<{ avg: string }>(
-      `SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (delivered_at - picked_up_at)) / 60), 0)::text AS avg
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1 AND delivered_at IS NOT NULL AND picked_up_at IS NOT NULL`,
-      [agentDbId],
-    );
-
-    const ratingRows = await query<{ avg: string }>(
-      `SELECT COALESCE(AVG(customer_rating), 0)::text AS avg
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1 AND customer_rating IS NOT NULL`,
-      [agentDbId],
-    );
-
-    const earningsRows = await query<{ total: string }>(
-      `SELECT COALESCE(SUM(delivery_fee), 0)::text AS total
-       FROM orders
-       WHERE assigned_delivery_agent_id = $1 AND delivery_status = 'delivered'`,
-      [agentDbId],
-    );
-
-    const total = Number(totals[0]?.total ?? 0);
-    const completed = Number(totals[0]?.completed ?? 0);
+    const total = Number(row?.total ?? 0);
+    const completed = Number(row?.completed ?? 0);
 
     return {
       performance: {
         completedDeliveries: completed,
-        averageDeliveryMinutes: Math.round(Number(times[0]?.avg ?? 0)),
-        totalEarnings: Number(earningsRows[0]?.total ?? 0),
-        customerRating: Number(ratingRows[0]?.avg ?? 0),
+        averageDeliveryMinutes: Math.round(Number(row?.avg_minutes ?? 0)),
+        totalEarnings: Number(row?.total_earnings ?? 0),
+        customerRating: Number(row?.avg_rating ?? 0),
         completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
-        failedDeliveries: Number(totals[0]?.failed ?? 0),
+        failedDeliveries: Number(row?.failed ?? 0),
       },
     };
   },

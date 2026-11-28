@@ -1,23 +1,32 @@
 "use client";
 
 import { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Card } from "@/components/ui/Card";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
+import { formatTime } from "@/lib/utils";
 
 export default function ExecutorNotificationsPage() {
   const { ready } = useServiceExecutorSession();
-  const { notifications, fetchNotifications } = useServiceExecutionStore();
+  const { notifications, fetchNotifications } = useServiceExecutionStore(
+    useShallow((state) => ({
+      notifications: state.notifications,
+      fetchNotifications: state.fetchNotifications,
+    }))
+  );
 
   useEffect(() => {
     if (!ready) {
       return;
     }
 
-    void fetchNotifications();
+    const controller = new AbortController();
+    void fetchNotifications({ signal: controller.signal });
+    return () => controller.abort();
   }, [fetchNotifications, ready]);
 
   const items = notifications;
@@ -32,11 +41,11 @@ export default function ExecutorNotificationsPage() {
           {items.map((item) => (
             <Card key={item.id} className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-400">{item.category}</p>
-                <p className="mt-2 text-sm font-semibold text-slate-100">{item.title}</p>
-                <p className="mt-1 text-xs text-slate-400">{item.body}</p>
+                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{item.category}</p>
+                <p className="mt-2 text-sm font-semibold text-slate-900">{item.title}</p>
+                <p className="mt-1 text-xs text-slate-600">{item.body}</p>
               </div>
-              <span className="text-xs text-slate-400">{new Date(item.createdAt).toLocaleTimeString()}</span>
+              <span className="text-xs text-slate-500">{formatTime(item.createdAt)}</span>
             </Card>
           ))}
         </div>

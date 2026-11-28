@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 
 import type { DeliveryProof } from "@/types/delivery";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { uploadImageToCloudinary } from "@/services/cloudinary";
+import { uploadFileToCloudinary } from "@/services/cloudinary";
 
 interface DeliveryProofUploaderProps {
   proof: DeliveryProof;
@@ -22,22 +22,36 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
   const [signatureName, setSignatureName] = useState(proof.signatureName ?? "");
   const [note, setNote] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploadControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      uploadControllerRef.current?.abort();
+    };
+  }, []);
 
   return (
     <Card className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Proof of delivery</p>
-          <p className="mt-2 text-sm font-semibold text-slate-100">Upload delivery evidence</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Proof of delivery</p>
+          <p className="mt-2 text-sm font-bold text-slate-900">Upload delivery evidence</p>
         </div>
-        <div className="rounded-2xl bg-[color:var(--color-ops-800)] p-2 text-slate-200">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2 text-slate-900">
           <Camera className="h-4 w-4" />
         </div>
       </div>
 
+      {uploadError ? (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+          {uploadError}
+        </p>
+      ) : null}
+
       <div className="space-y-3">
         <div>
-          <label className="text-xs uppercase tracking-[0.2em] text-slate-400">Upload photo</label>
+          <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Upload photo</label>
           <input
             type="file"
             accept="image/*"
@@ -45,23 +59,35 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
               const file = event.target.files?.[0];
               if (!file) return;
               setFileName(file.name);
+              setUploadError(null);
+              const controller = new AbortController();
+              uploadControllerRef.current = controller;
               try {
                 setUploading(true);
-                const url = await uploadImageToCloudinary(file);
-                setPhotoUrl(url);
+                const uploaded = await uploadFileToCloudinary({
+                  file,
+                  resourceType: "image",
+                  signal: controller.signal,
+                });
+                if (!controller.signal.aborted) {
+                  setPhotoUrl(uploaded.secure_url);
+                }
               } catch (err) {
-                console.error('[DeliveryProofUploader] Cloudinary upload failed:', err);
+                if (err instanceof DOMException && err.name === "AbortError") return;
+                setUploadError(err instanceof Error ? err.message : "Failed to upload proof image.");
               } finally {
-                setUploading(false);
+                if (!controller.signal.aborted) {
+                  setUploading(false);
+                }
               }
             }}
-            className="mt-2 w-full text-xs text-slate-300"
+            className="mt-2 w-full text-xs text-slate-700"
           />
-          {fileName ? <p className="mt-2 text-xs text-slate-400">Selected: {fileName}</p> : null}
-          {uploading ? <p className="mt-2 text-xs text-slate-400">Uploading to Cloudinary…</p> : null}
+          {fileName ? <p className="mt-2 text-xs text-slate-600">Selected: {fileName}</p> : null}
+          {uploading ? <p className="mt-2 text-xs text-slate-600">Uploading to Cloudinary…</p> : null}
         </div>
         <div>
-          <label className="text-xs uppercase tracking-[0.2em] text-slate-400">Photo URL</label>
+          <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Photo URL</label>
           <Input
             value={photoUrl}
             onChange={(event) => setPhotoUrl(event.target.value)}
@@ -71,12 +97,12 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
         </div>
         {proof.otpRequired ? (
           <div>
-            <label className="text-xs uppercase tracking-[0.2em] text-slate-400">OTP</label>
+            <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">OTP</label>
             <Input value={otp} onChange={(event) => setOtp(event.target.value)} className="mt-2" />
           </div>
         ) : null}
         <div>
-          <label className="text-xs uppercase tracking-[0.2em] text-slate-400">Signature name</label>
+          <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Signature name</label>
           <Input
             value={signatureName}
             onChange={(event) => setSignatureName(event.target.value)}
@@ -85,7 +111,7 @@ export function DeliveryProofUploader({ proof, onSubmit, busy }: DeliveryProofUp
           />
         </div>
         <div>
-          <label className="text-xs uppercase tracking-[0.2em] text-slate-400">Notes</label>
+          <label className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Notes</label>
           <Input value={note} onChange={(event) => setNote(event.target.value)} className="mt-2" />
         </div>
       </div>

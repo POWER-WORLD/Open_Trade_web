@@ -1,12 +1,51 @@
 import { AppError } from '../../utils/appError';
 import { getMongoDb } from '../../database/mongodb';
 import { rawEnv } from '../../config/env';
+import { logger } from '../../config/logger';
 import type { DeliveryApplicationInput, ServiceExecutorApplicationInput, UploadManifestInput } from './application.schema';
 
 type ApplicationDocument = UploadManifestInput;
 
 const DELIVERY_APPLICATIONS = 'delivery_agent_applications';
 const SERVICE_APPLICATIONS = 'service_executor_applications';
+const SHOPS_CACHE_TTL_MS = 60_000;
+const SHOPS_CACHE_MAX_ENTRIES = 10;
+const SHOPS_FETCH_TIMEOUT_MS = 4_000;
+
+interface ShopCacheEntry {
+  expiresAt: number;
+  data: EligibleShop[];
+}
+
+const eligibleShopsCache = new Map<string, ShopCacheEntry>();
+
+function normalizeShopRoleKey(role?: string): 'delivery-agent' | 'service-executor' | 'all' {
+  if (role === 'delivery-agent' || role === 'service-executor') return role;
+  return 'all';
+}
+
+function getCachedShops(key: string): EligibleShop[] | null {
+  const entry = eligibleShopsCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    eligibleShopsCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCachedShops(key: string, data: EligibleShop[]): void {
+  if (eligibleShopsCache.size >= SHOPS_CACHE_MAX_ENTRIES && !eligibleShopsCache.has(key)) {
+    const oldestKey = eligibleShopsCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      eligibleShopsCache.delete(oldestKey);
+    }
+  }
+  eligibleShopsCache.set(key, {
+    expiresAt: Date.now() + SHOPS_CACHE_TTL_MS,
+    data,
+  });
+}
 
 export interface EligibleShop {
   shop_id: string;
@@ -56,6 +95,12 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
 
 export const applicationService = {
   async getEligibleShops(role?: string): Promise<EligibleShop[]> {
+    const cacheKey = normalizeShopRoleKey(role);
+    const cached = getCachedShops(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     try {
       let rawShops: any[] = [];
       try {
@@ -64,29 +109,31 @@ export const applicationService = {
             'x-admin-secret': rawEnv.ADMIN_SECRET_KEY,
             'Content-Type': 'application/json',
           },
+          signal: AbortSignal.timeout(SHOPS_FETCH_TIMEOUT_MS),
         });
         if (response.ok) {
           const json = await response.json() as any;
           rawShops = Array.isArray(json?.users) ? json.users : Array.isArray(json?.shops) ? json.shops : [];
         }
-      } catch (adminErr) {
-        console.warn('[applicationService] Admin API shops fetch fallback:', adminErr);
+      } catch (adminErr: any) {
+        logger.warn({ err: adminErr?.message }, '[applicationService] Admin API shops fetch fallback');
       }
 
       if (rawShops.length === 0) {
         try {
-          const sellerRes = await fetch(`${rawEnv.SELLER_BACKEND_URL}/api/internal/shops`, {
+          const sellerRes = await fetch(`${rawEnv.SELLER_BACKEND_URL}/api/internal/shops?page=1&limit=200`, {
             headers: {
               'x-internal-service-key': rawEnv.SELLER_INTERNAL_API_KEY,
               'Content-Type': 'application/json',
             },
+            signal: AbortSignal.timeout(SHOPS_FETCH_TIMEOUT_MS),
           });
           if (sellerRes.ok) {
             const sellerJson = await sellerRes.json() as any;
             rawShops = Array.isArray(sellerJson?.data?.shops) ? sellerJson.data.shops : [];
           }
-        } catch (sellerErr) {
-          console.warn('[applicationService] Seller internal shops fetch error:', sellerErr);
+        } catch (sellerErr: any) {
+          logger.warn({ err: sellerErr?.message }, '[applicationService] Seller internal shops fetch error');
         }
       }
 
@@ -128,16 +175,22 @@ export const applicationService = {
         })
         .filter((s) => Boolean(s.shop_id && s.shopStatus === 'active'));
 
-      if (role === 'delivery-agent') {
-        return mapped.filter((s) => s.shopType === 'goods' || s.shopType === 'hybrid_seller');
-      }
-      if (role === 'service-executor') {
-        return mapped.filter((s) => s.shopType === 'services' || s.shopType === 'hybrid_seller');
+      const result =
+        cacheKey === 'delivery-agent'
+          ? mapped.filter((s) => s.shopType === 'goods' || s.shopType === 'hybrid_seller')
+          : cacheKey === 'service-executor'
+            ? mapped.filter((s) => s.shopType === 'services' || s.shopType === 'hybrid_seller')
+            : mapped;
+
+      if (mapped.length > 0) {
+        setCachedShops('all', mapped);
+        setCachedShops('delivery-agent', mapped.filter((s) => s.shopType === 'goods' || s.shopType === 'hybrid_seller'));
+        setCachedShops('service-executor', mapped.filter((s) => s.shopType === 'services' || s.shopType === 'hybrid_seller'));
       }
 
-      return mapped;
-    } catch (err) {
-      console.error('[applicationService] getEligibleShops error:', err);
+      return result;
+    } catch (err: any) {
+      logger.error({ err: err?.message }, '[applicationService] getEligibleShops error');
       return [];
     }
   },
@@ -180,8 +233,12 @@ export const applicationService = {
     try {
       const identifier = String(params.applicationNumber || params.identifier || '').trim();
       if (!identifier) throw new AppError(400, 'applicationId or identifier is required');
-      const delivery = await getMongoDb().collection(DELIVERY_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] });
-      const service = await getMongoDb().collection(SERVICE_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] });
+      const db = getMongoDb();
+      const filter = { $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] };
+      const [delivery, service] = await Promise.all([
+        db.collection(DELIVERY_APPLICATIONS).findOne(filter),
+        db.collection(SERVICE_APPLICATIONS).findOne(filter),
+      ]);
       const application = delivery || service;
       if (!application) throw new AppError(404, 'Application not found');
 
@@ -192,16 +249,17 @@ export const applicationService = {
       if (empId) {
         const workerCol = application.role === 'delivery-agent' || delivery ? 'delivery_agents' : 'service_executors';
         const idKey = application.role === 'delivery-agent' || delivery ? 'delivery_id' : 'operator_id';
-        const worker = await getMongoDb().collection(workerCol).findOne({
-          $or: [{ employeeId: empId }, { [idKey]: empId }]
-        });
+        const worker = await db.collection(workerCol).findOne(
+          { $or: [{ employeeId: empId }, { [idKey]: empId }] },
+          { projection: { mustChangePassword: 1 } },
+        );
         if (worker && worker.mustChangePassword === false) {
           mustChangePassword = false;
           isTemporaryPassword = false;
         }
       }
 
-      const activeTempPassword = mustChangePassword ? (application.temporaryPassword ?? null) : null;
+      const activeTempPassword = mustChangePassword === true ? (application.temporaryPassword ?? null) : null;
 
       return {
         applicationNumber: String(application.applicationId || application.applicationNumber || ''),

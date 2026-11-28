@@ -3,11 +3,13 @@ import { createServer } from 'node:http';
 
 import { app } from './app';
 import { env } from './config/env';
+import { logger } from './config/logger';
 import { pool, query } from './db/pool';
 import { connectMongoDB } from './database/mongodb';
 import mongoose from 'mongoose';
 
 let server: Server | null = null;
+let isShuttingDown = false;
 
 async function bootstrap(): Promise<void> {
   let mongoConnected = false;
@@ -33,23 +35,38 @@ async function bootstrap(): Promise<void> {
     console.info(`[Server3] MongoDB connected: ${mongoConnected ? 'Yes' : 'No'}`);
     console.info(`[Server3] PostgreSQL connected: ${postgresConnected ? 'Yes' : 'No'}`);
     if (lastError) {
-      console.error(`[Server3] Startup error: ${lastError.message || lastError}`);
-      console.error('[Server3] Full error details:', lastError);
+      logger.error({ err: lastError?.message || lastError }, '[Server3] Startup connection warning');
     }
   });
 }
 
 async function shutdown(signal: string): Promise<void> {
-  if (server) {
-    await new Promise<void>((resolve) => {
-      server?.close(() => resolve());
-    });
-  }
+  if (isShuttingDown) return;
+  isShuttingDown = true;
 
-  await pool.end();
+  const forceTimer = setTimeout(() => {
+    logger.error({ signal }, '[Server3] Forced exit after 10s shutdown timeout');
+    process.exit(1);
+  }, 10000);
+  forceTimer.unref();
+
   try {
-    await mongoose.disconnect();
-  } catch { }
+    if (server) {
+      await new Promise<void>((resolve) => {
+        server?.close(() => resolve());
+      });
+    }
+
+    await pool.end().catch((err) => {
+      logger.warn({ err: err?.message }, '[Server3] Error closing PostgreSQL pool');
+    });
+
+    await mongoose.disconnect().catch((err) => {
+      logger.warn({ err: err?.message }, '[Server3] Error disconnecting MongoDB');
+    });
+  } finally {
+    clearTimeout(forceTimer);
+  }
 }
 
 process.on('SIGINT', () => {

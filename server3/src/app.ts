@@ -1,11 +1,11 @@
+import zlib from 'node:zlib';
 import cors, { type CorsOptions } from 'cors';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { env } from './config/env';
+import { logger } from './config/logger';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
 import healthRoutes from './routes/healthRoutes';
-import { connectMongoDB } from './database/mongodb';
-import mongoose from 'mongoose';
 import { authRouter } from './modules/auth/auth.routes';
 import { applicationRouter } from './modules/applications/application.routes';
 import { deliveryRouter } from './modules/delivery/delivery.routes';
@@ -13,6 +13,63 @@ import { serviceExecutorRouter } from './modules/serviceExecutor/serviceExecutor
 import { workforceInternalRouter } from './routes/workforceInternalRoutes';
 
 const app = express();
+
+const COMPRESSION_THRESHOLD_BYTES = 1024;
+
+function gzipResponseMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (req.method === 'HEAD' || req.headers['x-no-compression'] || !acceptEncoding.includes('gzip')) {
+    next();
+    return;
+  }
+
+  const originalSend = res.send.bind(res);
+  res.send = function compressedSend(body?: any): Response {
+    if (res.headersSent || res.getHeader('Content-Encoding')) {
+      return originalSend(body);
+    }
+
+    const contentType = String(res.getHeader('Content-Type') || '');
+    const isCompressible =
+      !contentType ||
+      contentType.includes('application/json') ||
+      contentType.includes('text/');
+
+    const rawPayload =
+      typeof body === 'string'
+        ? Buffer.from(body, 'utf8')
+        : Buffer.isBuffer(body)
+          ? body
+          : null;
+
+    if (!isCompressible || !rawPayload || rawPayload.byteLength <= COMPRESSION_THRESHOLD_BYTES) {
+      return originalSend(body);
+    }
+
+    zlib.gzip(rawPayload, { level: zlib.constants.Z_BEST_SPEED }, (err, compressed) => {
+      if (res.headersSent) return;
+      if (err || !compressed || compressed.byteLength >= rawPayload.byteLength) {
+        originalSend(body);
+        return;
+      }
+
+      res.setHeader('Content-Encoding', 'gzip');
+      res.vary('Accept-Encoding');
+      res.removeHeader('Content-Length');
+      originalSend(compressed);
+    });
+
+    return res;
+  };
+
+  next();
+}
+
+function noStoreCacheMiddleware(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+}
 
 const defaultAllowedOrigins = [
   // Local development
@@ -58,7 +115,13 @@ const corsConfig: CorsOptions = {
       return callback(null, true);
     }
 
-    return callback(null, true); // Fallback to allowing in development, log warning
+    if (env.nodeEnv === 'production') {
+      logger.warn({ origin }, '[CORS] Rejected unrecognized origin in production');
+      return callback(null, false);
+    }
+
+    logger.warn({ origin }, '[CORS] Allowing unrecognized origin in non-production mode');
+    return callback(null, true);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -75,7 +138,8 @@ const corsConfig: CorsOptions = {
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors(corsConfig));
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '256kb' }));
+app.use(gzipResponseMiddleware);
 
 // routes to check health
 app.get('/', (_req: Request, res: Response) => {
@@ -83,7 +147,6 @@ app.get('/', (_req: Request, res: Response) => {
     status: 'online',
     service: 'openedtrade-delivery-backend',
     version: '1.0.0',
-    env: env.nodeEnv,
     timestamp: new Date().toISOString(),
   });
 });
@@ -96,22 +159,13 @@ app.get('/health', (_req: Request, res: Response) => {
   });
 });
 
-app.use(async (_req, _res, next) => {
-  if (mongoose.connection.readyState !== 1) {
-    try {
-      await connectMongoDB();
-    } catch {}
-  }
-  next();
-});
-
 app.use('/api', healthRoutes);
 
-app.use('/api/auth', authRouter);
+app.use('/api/auth', noStoreCacheMiddleware, authRouter);
 app.use('/api/applications', applicationRouter);
-app.use('/api/delivery', deliveryRouter);
-app.use('/api/executor', serviceExecutorRouter);
-app.use('/api/internal/workforce', workforceInternalRouter);
+app.use('/api/delivery', noStoreCacheMiddleware, deliveryRouter);
+app.use('/api/executor', noStoreCacheMiddleware, serviceExecutorRouter);
+app.use('/api/internal/workforce', noStoreCacheMiddleware, workforceInternalRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { WorkSessionCard } from "@/components/service-execution/WorkSessionCard";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,24 +12,39 @@ import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
 export default function ExecutorWorkSessionsPage() {
   const { ready } = useServiceExecutorSession();
-  const { bookings, fetchBookings } = useServiceExecutionStore();
+  const { bookings, fetchBookings } = useServiceExecutionStore(
+    useShallow((state) => ({
+      bookings: state.bookings,
+      fetchBookings: state.fetchBookings,
+    }))
+  );
 
   useEffect(() => {
     if (!ready) {
       return;
     }
 
-    void fetchBookings();
+    const controller = new AbortController();
+    void fetchBookings({ signal: controller.signal });
+    return () => controller.abort();
   }, [fetchBookings, ready]);
 
-  const activeSessions = bookings.filter((booking) => booking.workSession.isActive || ["accepted", "on_the_way", "reached_location", "service_started", "in_progress", "paused"].includes(booking.status));
+  const activeSessions = useMemo(
+    () =>
+      bookings.filter(
+        (booking) =>
+          booking.workSession?.isActive ||
+          ["accepted", "on_the_way", "reached_location", "service_started", "in_progress", "paused"].includes(booking.status)
+      ),
+    [bookings]
+  );
 
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Work Sessions"
         description="Track active session timing, pauses, resumes, and completion states."
-        action={<Button onClick={() => void fetchBookings()}>Refresh</Button>}
+        action={<Button onClick={() => void fetchBookings({ force: true })}>Refresh</Button>}
       />
 
       {activeSessions.length === 0 ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { DeliveryDashboardStats } from "@/components/delivery/DeliveryDashboardStats";
 import { DeliveryAssignmentCard } from "@/components/delivery/DeliveryAssignmentCard";
@@ -14,7 +15,15 @@ import { useDeliverySocket } from "@/hooks/useDeliverySocket";
 
 export default function DeliveryDashboardPage() {
   const { token, ready } = useDeliverySession();
-  const { dashboard, orders, fetchDashboard, fetchNotifications } = useDeliveryStore();
+  const { dashboard, orders, error, fetchDashboard, fetchNotifications } = useDeliveryStore(
+    useShallow((state) => ({
+      dashboard: state.dashboard,
+      orders: state.orders,
+      error: state.error,
+      fetchDashboard: state.fetchDashboard,
+      fetchNotifications: state.fetchNotifications,
+    }))
+  );
 
   useDeliverySocket(ready);
 
@@ -22,8 +31,10 @@ export default function DeliveryDashboardPage() {
     if (!ready || !token) {
       return;
     }
-    void fetchDashboard(token);
-    void fetchNotifications(token);
+    const controller = new AbortController();
+    void fetchDashboard(token, { signal: controller.signal });
+    void fetchNotifications(token, { signal: controller.signal });
+    return () => controller.abort();
   }, [fetchDashboard, fetchNotifications, ready, token]);
 
   const stats = dashboard ?? {
@@ -46,6 +57,12 @@ export default function DeliveryDashboardPage() {
       />
 
       <DeliveryDashboardStats stats={stats} />
+
+      {error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+          {error}
+        </div>
+      ) : null}
 
       {orders.length > 0 ? (
         <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">

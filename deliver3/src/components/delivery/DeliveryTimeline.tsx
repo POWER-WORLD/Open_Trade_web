@@ -14,10 +14,10 @@ export function DeliveryTimeline({ steps }: { steps: DeliveryTimelineStep[] }) {
             }
           />
           <div className="flex-1">
-            <p className="text-sm font-semibold text-slate-100">{DELIVERY_STATUS_LABELS[step.status]}</p>
-            <p className="text-xs text-slate-400">{step.timestamp ?? "Pending"}</p>
+            <p className="text-sm font-semibold text-slate-900">{DELIVERY_STATUS_LABELS[step.status]}</p>
+            <p className="text-xs text-slate-500">{step.timestamp ?? "Pending"}</p>
           </div>
-          <span className="text-xs uppercase tracking-[0.2em] text-slate-400">
+          <span className="text-xs uppercase tracking-[0.2em] text-slate-500">
             {step.completed ? "done" : "pending"}
           </span>
         </div>

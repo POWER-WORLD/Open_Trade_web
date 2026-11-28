@@ -5,13 +5,13 @@ import "@/styles/globals.css";
 
 const sora = Sora({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-sora",
   display: "swap",
 });
 
 const manrope = Manrope({
   subsets: ["latin"],
-  variable: "--font-body",
+  variable: "--font-manrope",
   display: "swap",
 });
 
@@ -150,7 +150,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body
-        className="min-h-screen bg-[color:var(--color-ops-950)] text-slate-100 antialiased"
+        className="min-h-screen bg-[color:var(--color-ops-950)] text-slate-900 antialiased"
         suppressHydrationWarning
       >
         {children}

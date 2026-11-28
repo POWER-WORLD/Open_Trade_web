@@ -47,6 +47,15 @@ export async function executorLoginController(req: Request, res: Response, next:
 export async function listBookingsController(req: Request, res: Response, next: NextFunction) {
   try {
     const provider_id = getProviderId(req);
+    const targetExecutorId = req.params.executor_id;
+    if (
+      targetExecutorId &&
+      req.auth?.employeeId !== targetExecutorId &&
+      String(provider_id) !== String(targetExecutorId)
+    ) {
+      throw new AppError(403, 'You can only access your assigned bookings.');
+    }
+
     const query = executorListSchema.parse(req.query);
     const data = await serviceExecutorService.listBookings(provider_id, query);
     sendSuccess(res, 200, 'Bookings fetched.', data);
@@ -60,6 +69,22 @@ export async function getBookingController(req: Request, res: Response, next: Ne
     const provider_id = getProviderId(req);
     const params = bookingParamsSchema.parse(req.params);
     const booking_id = params.id;
+
+    // Backward-compatible dispatch when legacy callers invoke GET /bookings/:executor_id
+    if (
+      booking_id === req.auth?.employeeId ||
+      booking_id === String(provider_id) ||
+      /^SRV-/i.test(booking_id)
+    ) {
+      if (booking_id !== req.auth?.employeeId && booking_id !== String(provider_id)) {
+        throw new AppError(403, 'You can only access your assigned bookings.');
+      }
+      const query = executorListSchema.parse(req.query);
+      const data = await serviceExecutorService.listBookings(provider_id, query);
+      sendSuccess(res, 200, 'Bookings fetched.', data);
+      return;
+    }
+
     const booking = await serviceExecutorService.getBookingById(provider_id, booking_id);
     sendSuccess(res, 200, 'Booking fetched.', { booking });
   } catch (error) {

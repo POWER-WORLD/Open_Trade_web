@@ -1,6 +1,8 @@
 import type {
   ApplicationLoginResult,
   ApplicationRole,
+  ApplicationStatus,
+  ApplicationStatusLog,
   ApplicationStatusResult,
   ApplicationSubmissionResult,
   DeliveryApplicationDraft,
@@ -32,6 +34,44 @@ type AuthSessionUser = {
   status: string;
 };
 
+interface RawStatusLog {
+  status: ApplicationStatus;
+  label: string;
+  note?: string | null;
+  created_at?: string;
+  createdAt?: string;
+}
+
+interface RawApplicationStatus {
+  application_number?: string;
+  applicationNumber?: string;
+  role: string;
+  full_name?: string;
+  fullName?: string;
+  phone: string;
+  email: string;
+  shop_id?: string | null;
+  shop_name?: string | null;
+  status: ApplicationStatus;
+  employee_id?: string | null;
+  employeeId?: string | null;
+  activated_at?: string | null;
+  activatedAt?: string | null;
+  temporary_password?: string | null;
+  temporaryPassword?: string | null;
+  must_change_password?: boolean;
+  mustChangePassword?: boolean;
+  is_temporary_password?: boolean;
+  isTemporaryPassword?: boolean;
+  rejected_reason?: string | null;
+  rejectedReason?: string | null;
+  logs?: RawStatusLog[];
+}
+
+const SHOP_CACHE_TTL_MS = 60_000;
+const shopsCache = new Map<string, { data: ShopOption[]; expiresAt: number }>();
+const shopsInFlight = new Map<string, Promise<ShopOption[]>>();
+
 function normalizeRole(role: string): ApplicationRole {
   if (role === "delivery-agent" || role === "service-executor") {
     return role;
@@ -45,7 +85,7 @@ function normalizeLoginResult(
   user: AuthSessionUser & { mustChangePassword?: boolean; isTemporaryPassword?: boolean },
   mustChangePasswordOverride?: boolean
 ): ApplicationLoginResult {
-  const mustChange = typeof mustChangePasswordOverride === 'boolean'
+  const mustChange = typeof mustChangePasswordOverride === "boolean"
     ? mustChangePasswordOverride
     : Boolean(user.mustChangePassword);
 
@@ -81,18 +121,45 @@ export function serializeApplicationFiles(documents: Array<{ type: ApplicationUp
   );
 }
 
-export async function fetchEligibleShops(role?: ApplicationRole): Promise<ShopOption[]> {
-  try {
-    const query = role ? `?role=${role}` : "";
-    const response = await apiRequest<ApiResponse<ShopOption[]>>(`/applications/shops${query}`);
-    return Array.isArray(response.data) ? response.data : [];
-  } catch (error) {
-    console.error("[applications] Failed to fetch eligible shops:", error);
+export async function fetchEligibleShops(role?: ApplicationRole, signal?: AbortSignal): Promise<ShopOption[]> {
+  const cacheKey = role ?? "all";
+  const now = Date.now();
+  const cached = shopsCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+
+  if (signal?.aborted) {
     return [];
   }
+
+  let pending = shopsInFlight.get(cacheKey);
+  if (!pending) {
+    const query = role ? `?role=${encodeURIComponent(role)}` : "";
+    pending = apiRequest<ApiResponse<ShopOption[]>>(`/applications/shops${query}`)
+      .then((response) => {
+        const list = Array.isArray(response.data) ? response.data : [];
+        shopsCache.set(cacheKey, { data: list, expiresAt: Date.now() + SHOP_CACHE_TTL_MS });
+        return list;
+      })
+      .catch((error) => {
+        console.error("[applications] Failed to fetch eligible shops:", error);
+        return [];
+      })
+      .finally(() => {
+        shopsInFlight.delete(cacheKey);
+      });
+    shopsInFlight.set(cacheKey, pending);
+  }
+
+  return pending;
 }
 
-export async function submitApplication(role: ApplicationRole, draft: DeliveryApplicationDraft | ServiceExecutorApplicationDraft, uploads: ApplicationUploadManifest[]) {
+export async function submitApplication(
+  role: ApplicationRole,
+  draft: DeliveryApplicationDraft | ServiceExecutorApplicationDraft,
+  uploads: ApplicationUploadManifest[]
+) {
   const endpoint = role === "delivery-agent" ? "/applications/delivery-agent" : "/applications/service-executor";
 
   const response = await apiRequest<ApiResponse<ApplicationSubmissionResult>>(endpoint, {
@@ -106,7 +173,10 @@ export async function submitApplication(role: ApplicationRole, draft: DeliveryAp
   return response.data;
 }
 
-export async function trackApplicationStatus(params: { applicationNumber?: string; identifier?: string }) {
+export async function trackApplicationStatus(
+  params: { applicationNumber?: string; identifier?: string },
+  signal?: AbortSignal
+) {
   const query = new URLSearchParams();
   if (params.applicationNumber) {
     query.set("applicationNumber", params.applicationNumber);
@@ -115,17 +185,33 @@ export async function trackApplicationStatus(params: { applicationNumber?: strin
     query.set("identifier", params.identifier);
   }
 
-  const response = await apiRequest<ApiResponse<ApplicationStatusResult>>(
-    `/applications/status${query.toString() ? `?${query.toString()}` : ""}`
+  const response = await apiRequest<ApiResponse<RawApplicationStatus>>(
+    `/applications/status${query.toString() ? `?${query.toString()}` : ""}`,
+    { cache: "no-store", signal }
   );
 
   // Normalize API response (snake_case) to frontend types (camelCase)
-  const d: any = response.data;
+  const d = response.data;
+  const tempPwd = d.temporary_password ?? d.temporaryPassword ?? null;
+  const normalizedRole: ApplicationRole =
+    typeof d.role === "string" &&
+    (d.role.includes("_") || d.role === "delivery_person" || d.role === "service_operator")
+      ? fromApiRole(d.role as ApiRole)
+      : normalizeRole(d.role);
 
-  const mapped = {
-    applicationNumber: d.application_number ?? d.applicationNumber,
-    role: typeof d.role === "string" && (d.role.includes("_") || d.role === "delivery_person" || d.role === "service_operator") ? fromApiRole(d.role) : d.role,
-    fullName: d.full_name ?? d.fullName,
+  const logs: ApplicationStatusLog[] = Array.isArray(d.logs)
+    ? d.logs.map((log) => ({
+        status: log.status,
+        label: log.label,
+        note: log.note ?? null,
+        createdAt: log.created_at ?? log.createdAt ?? ""
+      }))
+    : [];
+
+  const mapped: ApplicationStatusResult = {
+    applicationNumber: d.application_number ?? d.applicationNumber ?? "",
+    role: normalizedRole,
+    fullName: d.full_name ?? d.fullName ?? "",
     phone: d.phone,
     email: d.email,
     shop_id: d.shop_id ?? null,
@@ -133,19 +219,12 @@ export async function trackApplicationStatus(params: { applicationNumber?: strin
     status: d.status,
     employeeId: d.employee_id ?? d.employeeId ?? null,
     activatedAt: d.activated_at ?? d.activatedAt ?? null,
-    temporaryPassword: d.temporary_password ?? d.temporaryPassword ?? null,
-    mustChangePassword: d.must_change_password ?? d.mustChangePassword ?? Boolean(d.temporary_password ?? d.temporaryPassword),
-    isTemporaryPassword: d.is_temporary_password ?? d.isTemporaryPassword ?? Boolean(d.temporary_password ?? d.temporaryPassword),
+    temporaryPassword: tempPwd,
+    mustChangePassword: d.must_change_password ?? d.mustChangePassword ?? Boolean(tempPwd),
+    isTemporaryPassword: d.is_temporary_password ?? d.isTemporaryPassword ?? Boolean(tempPwd),
     rejectedReason: d.rejected_reason ?? d.rejectedReason ?? null,
-    logs: Array.isArray(d.logs)
-      ? d.logs.map((log: any) => ({
-          status: log.status,
-          label: log.label,
-          note: log.note ?? log.note,
-          createdAt: log.created_at ?? log.createdAt
-        }))
-      : []
-  } as ApplicationStatusResult;
+    logs
+  };
 
   return mapped;
 }
@@ -161,7 +240,8 @@ export async function loginEmployee(payload: { employeeId: string; password: str
     })
   });
 
-  const mustChange = (response.data as any).mustChangePassword ?? (response.data.user as any)?.mustChangePassword;
+  const dataWithFlag = response.data as ApiLoginResponse["data"] & { mustChangePassword?: boolean };
+  const mustChange = dataWithFlag.mustChangePassword ?? response.data.user?.mustChangePassword;
   return normalizeLoginResult(response.data.token, response.data.user, mustChange);
 }
 
@@ -185,11 +265,13 @@ export async function updateInitialPassword(payload: {
   return normalizeLoginResult(response.data.token, response.data.user, false);
 }
 
-export async function fetchCurrentEmployee(token: string) {
+export async function fetchCurrentEmployee(token: string, signal?: AbortSignal) {
   const response = await apiRequest<ApiResponse<{ user: AuthSessionUser }>>("/auth/me", {
     headers: {
       Authorization: `Bearer ${token}`
-    }
+    },
+    cache: "no-store",
+    signal,
   });
 
   return normalizeLoginResult(token, response.data.user);

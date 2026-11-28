@@ -9,22 +9,22 @@ export function AppointmentInfoCard({ booking }: { booking: ServiceBookingDetail
         <div>
           <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Window</p>
           <p className="mt-1 text-slate-900 font-bold">
-            {booking.appointmentWindow.start} - {booking.appointmentWindow.end}
+            {booking.appointmentWindow?.start ?? "--"} - {booking.appointmentWindow?.end ?? "--"}
           </p>
         </div>
         <div>
           <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Estimated Duration</p>
-          <p className="mt-1 text-slate-900 font-bold">{booking.estimatedDurationMinutes} minutes</p>
+          <p className="mt-1 text-slate-900 font-bold">{booking.estimatedDurationMinutes ?? 0} minutes</p>
         </div>
         <div>
           <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Location</p>
-          <p className="mt-1 text-slate-900 font-bold">{booking.serviceAddress.label}</p>
-          <p className="text-slate-600">{booking.serviceAddress.address}</p>
+          <p className="mt-1 text-slate-900 font-bold">{booking.serviceAddress?.label ?? "Service Location"}</p>
+          <p className="text-slate-600">{booking.serviceAddress?.address ?? booking.customerAddress}</p>
         </div>
         <div>
           <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Tracking</p>
-          <p className="mt-1 text-slate-900 font-bold">{booking.liveTracking.routeStatus}</p>
-          <p className="text-slate-600">{booking.liveTracking.etaMinutes ?? "--"} mins ETA</p>
+          <p className="mt-1 text-slate-900 font-bold">{booking.liveTracking?.routeStatus ?? "Scheduled"}</p>
+          <p className="text-slate-600">{booking.liveTracking?.etaMinutes ?? "--"} mins ETA</p>
         </div>
       </div>
     </Card>

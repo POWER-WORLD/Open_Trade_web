@@ -9,10 +9,12 @@ import { useAuthStore } from "@/store/authStore";
 interface TopbarProps {
   role: OpsRole;
   roleLabel: string;
+  activeCount: number;
+  activeLabel: string;
   onOpenSidebar: () => void;
 }
 
-export default function Topbar({ role, roleLabel, onOpenSidebar }: TopbarProps) {
+export default function Topbar({ role, roleLabel, activeCount, activeLabel, onOpenSidebar }: TopbarProps) {
   const profile = useAuthStore((state) => state.profile);
   const fallbackName = role === "delivery-agent" ? "Delivery Agent" : "Service Executor";
   const searchPlaceholder = role === "delivery-agent" ? "Search deliveries, routes, or IDs..." : "Search services, sessions, or IDs...";
@@ -38,7 +40,7 @@ export default function Topbar({ role, roleLabel, onOpenSidebar }: TopbarProps) 
           <Search className="h-4 w-4 text-slate-400" />
           <span className="text-xs text-slate-400">{searchPlaceholder}</span>
         </div>
-        <TaskStatusIndicator role={role} />
+        <TaskStatusIndicator activeCount={activeCount} label={activeLabel} />
         <button className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100">
           <Bell className="h-4 w-4" />
           <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-slate-900 ring-2 ring-white" />

@@ -30,7 +30,6 @@ const activeDeliverySchema = new Schema(
   }
 );
 
-activeDeliverySchema.index({ delivery_id: 1 });
 activeDeliverySchema.index({ last_ping_at: -1 });
 
 export type ActiveDeliveryDoc = InferSchemaType<typeof activeDeliverySchema> & {

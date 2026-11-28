@@ -1,10 +1,38 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { env } from '../config/env';
-import { getMongoDb } from '../database/mongodb';
+import { logger } from '../config/logger';
+import { ensureMongoConnected, getMongoDb } from '../database/mongodb';
 import { pool } from '../db/pool';
-import { errorHandler } from '../middlewares/error.middleware';
 
 export const workforceInternalRouter = Router();
+
+const MAX_INTERNAL_LIST_LIMIT = 500;
+const WORKER_PROJECTION = {
+  passwordHash: 0,
+  password_hash: 0,
+  hashedPassword: 0,
+  password: 0,
+  temporaryPassword: 0,
+};
+const APPLICATION_PROJECTION = {
+  draft: 0,
+  temporaryPassword: 0,
+};
+
+function parseOptionalPagination(req: Request): { hasPagination: boolean; page: number; limit: number; skip: number } {
+  const hasPage = req.query.page !== undefined;
+  const hasLimit = req.query.limit !== undefined;
+  const rawPage = Number(req.query.page ?? 1);
+  const rawLimit = Number(req.query.limit ?? MAX_INTERNAL_LIST_LIMIT);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.floor(rawLimit), MAX_INTERNAL_LIST_LIMIT) : MAX_INTERNAL_LIST_LIMIT;
+  return {
+    hasPagination: hasPage || hasLimit,
+    page,
+    limit,
+    skip: (page - 1) * limit,
+  };
+}
 
 function cleanKey(val: any): string {
   if (val == null) return '';
@@ -43,13 +71,16 @@ function requireInternalKey(req: Request, res: Response, next: NextFunction) {
 }
 
 workforceInternalRouter.use(requireInternalKey);
+workforceInternalRouter.use(ensureMongoConnected);
 
 // GET /api/internal/workforce/stats
-workforceInternalRouter.get('/stats', async (req: Request, res: Response, next: NextFunction) => {
+workforceInternalRouter.get('/stats', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const db = getMongoDb();
-    const activeDeliveryAgents = await db.collection('delivery_agents').countDocuments({ status: 'active' });
-    const activeServiceOperators = await db.collection('service_executors').countDocuments({ status: 'active' });
+    const [activeDeliveryAgents, activeServiceOperators] = await Promise.all([
+      db.collection('delivery_agents').countDocuments({ status: 'active' }),
+      db.collection('service_executors').countDocuments({ status: 'active' }),
+    ]);
 
     res.json({
       success: true,
@@ -68,20 +99,35 @@ workforceInternalRouter.get('/workers', async (req: Request, res: Response, next
   try {
     const db = getMongoDb();
     const type = req.query.type as string; // 'delivery' | 'service' | 'all'
+    const { hasPagination, page, limit, skip } = parseOptionalPagination(req);
 
-    const deliveryWorkers = (type === 'service')
-      ? []
-      : await db.collection('delivery_agents').find({}).toArray();
-
-    const serviceWorkers = (type === 'delivery')
-      ? []
-      : await db.collection('service_executors').find({}).toArray();
+    const [deliveryWorkers, serviceWorkers] = await Promise.all([
+      type === 'service'
+        ? Promise.resolve([])
+        : db
+            .collection('delivery_agents')
+            .find({}, { projection: WORKER_PROJECTION })
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .toArray(),
+      type === 'delivery'
+        ? Promise.resolve([])
+        : db
+            .collection('service_executors')
+            .find({}, { projection: WORKER_PROJECTION })
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .toArray(),
+    ]);
 
     res.json({
       success: true,
       data: {
         deliveryWorkers,
         serviceWorkers,
+        ...(hasPagination ? { pagination: { page, limit } } : {}),
       },
     });
   } catch (error) {
@@ -93,14 +139,31 @@ workforceInternalRouter.get('/workers', async (req: Request, res: Response, next
 workforceInternalRouter.get('/applications', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const db = getMongoDb();
-    const deliveryApplications = await db.collection('delivery_agent_applications').find({}).toArray();
-    const serviceApplications = await db.collection('service_executor_applications').find({}).toArray();
+    const { hasPagination, page, limit, skip } = parseOptionalPagination(req);
+
+    const [deliveryApplications, serviceApplications] = await Promise.all([
+      db
+        .collection('delivery_agent_applications')
+        .find({}, { projection: APPLICATION_PROJECTION })
+        .sort({ submittedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray(),
+      db
+        .collection('service_executor_applications')
+        .find({}, { projection: APPLICATION_PROJECTION })
+        .sort({ submittedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray(),
+    ]);
 
     res.json({
       success: true,
       data: {
         deliveryApplications,
         serviceApplications,
+        ...(hasPagination ? { pagination: { page, limit } } : {}),
       },
     });
   } catch (error) {
@@ -178,7 +241,7 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
           sqlValues
         );
       } catch (sqlErr: any) {
-        console.warn(`[Workforce] Postgres worker update non-fatal warning for ${employeeId}:`, sqlErr?.message);
+        logger.warn({ employeeId, err: sqlErr?.message }, '[Workforce] Postgres worker update warning');
       }
     }
 
@@ -215,9 +278,10 @@ workforceInternalRouter.post('/worker/update', async (req: Request, res: Respons
       }
     );
 
-    const updatedWorker = await db.collection(collectionName).findOne({
-      $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }]
-    });
+    const updatedWorker = await db.collection(collectionName).findOne(
+      { $or: [{ employeeId }, { [idColumn]: employeeId }, { delivery_id: employeeId }, { provider_id: employeeId }] },
+      { projection: WORKER_PROJECTION },
+    );
 
     res.json({
       success: true,

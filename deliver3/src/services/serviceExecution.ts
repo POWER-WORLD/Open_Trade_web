@@ -1,6 +1,6 @@
 import { getServiceBookingById, getServiceBookingSummaries, serviceNotifications, servicePerformanceStats } from "@/features/service-execution/data";
-import { apiRequest } from "@/services/http";
-import { SESSION_COOKIE } from "@/lib/session";
+import { ApiError, apiRequest } from "@/services/http";
+import { readSessionCookies } from "@/lib/session";
 import type {
   ServiceBookingDetail,
   ServiceBookingStatus,
@@ -22,13 +22,14 @@ type ApiSlice<T> = {
   data: T;
 };
 
-function getSessionToken() {
-  if (typeof document === "undefined") {
-    return "";
-  }
+const ENABLE_MOCK_FALLBACK = process.env.NEXT_PUBLIC_ENABLE_MOCK_FALLBACK === "true";
 
-  const entry = document.cookie.split("; ").find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`));
-  return entry ? decodeURIComponent(entry.split("=").slice(1).join("=")) : "";
+function shouldUseMockFallback(error: unknown): boolean {
+  return ENABLE_MOCK_FALLBACK && !(error instanceof ApiError);
+}
+
+function getSessionToken() {
+  return readSessionCookies().token;
 }
 
 function cloneBooking(booking: ServiceBookingDetail): ServiceBookingDetail {
@@ -81,230 +82,312 @@ function filterBookings(params: { status?: string; category?: string; search?: s
   });
 }
 
-export async function fetchServiceDashboard(): Promise<ApiSlice<{ stats: ServiceDashboardStats; activeBookings: ServiceBookingDetail[] }>> {
+export async function fetchServiceDashboard(
+  signal?: AbortSignal
+): Promise<ApiSlice<{ stats: ServiceDashboardStats; activeBookings: ServiceBookingDetail[] }>> {
   const token = getSessionToken();
 
-  if (token) {
-    try {
-      const response = await apiRequest<ApiSlice<{ stats: ServiceDashboardStats; activeBookings: ServiceBookingDetail[] }>>("/executor/dashboard", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      return response;
-    } catch {
-      // Fall through to the seeded data fallback.
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return {
+        data: {
+          stats: buildStats(),
+          activeBookings: getServiceBookingSummaries()
+            .filter((booking) => booking.status !== "completed" && booking.status !== "cancelled")
+            .slice(0, 3)
+            .map((booking) => getServiceBookingById(booking.bookingId))
+            .filter((booking): booking is ServiceBookingDetail => Boolean(booking))
+        }
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  return {
-    data: {
-      stats: buildStats(),
-      activeBookings: getServiceBookingSummaries()
-        .filter((booking) => booking.status !== "completed" && booking.status !== "cancelled")
-        .slice(0, 3)
-        .map((booking) => getServiceBookingById(booking.bookingId))
-        .filter((booking): booking is ServiceBookingDetail => Boolean(booking))
+  try {
+    return await apiRequest<ApiSlice<{ stats: ServiceDashboardStats; activeBookings: ServiceBookingDetail[] }>>(
+      "/executor/dashboard",
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal,
+      }
+    );
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      return {
+        data: {
+          stats: buildStats(),
+          activeBookings: getServiceBookingSummaries()
+            .filter((booking) => booking.status !== "completed" && booking.status !== "cancelled")
+            .slice(0, 3)
+            .map((booking) => getServiceBookingById(booking.bookingId))
+            .filter((booking): booking is ServiceBookingDetail => Boolean(booking))
+        }
+      };
     }
-  };
+    throw error;
+  }
 }
 
-export async function fetchServiceBookings(params: { status?: string; category?: string; search?: string; page?: number; limit?: number }) {
+export async function fetchServiceBookings(
+  params: { status?: string; category?: string; search?: string; page?: number; limit?: number },
+  signal?: AbortSignal
+) {
   const token = getSessionToken();
   const page = params.page ?? 1;
   const limit = params.limit ?? 10;
 
-  if (token) {
-    try {
-      const query = new URLSearchParams();
-      if (params.status) query.set("status", params.status);
-      if (params.category) query.set("category", params.category);
-      if (params.search) query.set("search", params.search);
-      query.set("page", String(page));
-      query.set("limit", String(limit));
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const filtered = filterBookings(params);
+      const start = (page - 1) * limit;
+      const bookings = filtered
+        .slice(start, start + limit)
+        .map((summary) => getServiceBookingById(summary.bookingId))
+        .filter((booking): booking is ServiceBookingDetail => Boolean(booking));
 
-      const response = await apiRequest<ApiSlice<{ bookings: ServiceBookingDetail[]; pagination: ServicePagination }>>(`/executor/bookings?${query.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      return response;
-    } catch {
-      // Fall through to the seeded data fallback.
+      return {
+        data: {
+          bookings,
+          pagination: buildPagination(filtered.length, page, limit)
+        }
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  const filtered = filterBookings(params);
-  const start = (page - 1) * limit;
-  const bookings = filtered
-    .slice(start, start + limit)
-    .map((summary) => getServiceBookingById(summary.bookingId))
-    .filter((booking): booking is ServiceBookingDetail => Boolean(booking));
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  if (params.category) query.set("category", params.category);
+  if (params.search) query.set("search", params.search);
+  query.set("page", String(page));
+  query.set("limit", String(limit));
 
-  return {
-    data: {
-      bookings,
-      pagination: buildPagination(filtered.length, page, limit)
+  try {
+    return await apiRequest<ApiSlice<{ bookings: ServiceBookingDetail[]; pagination: ServicePagination }>>(
+      `/executor/bookings?${query.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal,
+      }
+    );
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      const filtered = filterBookings(params);
+      const start = (page - 1) * limit;
+      const bookings = filtered
+        .slice(start, start + limit)
+        .map((summary) => getServiceBookingById(summary.bookingId))
+        .filter((booking): booking is ServiceBookingDetail => Boolean(booking));
+
+      return {
+        data: {
+          bookings,
+          pagination: buildPagination(filtered.length, page, limit)
+        }
+      };
     }
-  };
+    throw error;
+  }
 }
 
-export async function fetchServiceBooking(bookingId: string) {
+export async function fetchServiceBooking(bookingId: string, signal?: AbortSignal) {
   const token = getSessionToken();
 
-  if (token) {
-    try {
-      const response = await apiRequest<ApiSlice<{ booking: ServiceBookingDetail | null }>>(`/executor/bookings/${bookingId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      return response;
-    } catch {
-      // Fall through to the seeded data fallback.
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const booking = getServiceBookingById(bookingId);
+      return {
+        data: {
+          booking: booking ? cloneBooking(booking) : null
+        }
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  const booking = getServiceBookingById(bookingId);
-  return {
-    data: {
-      booking: booking ? cloneBooking(booking) : null
+  try {
+    return await apiRequest<ApiSlice<{ booking: ServiceBookingDetail | null }>>(
+      `/executor/bookings/${encodeURIComponent(bookingId)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal,
+      }
+    );
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      const booking = getServiceBookingById(bookingId);
+      return {
+        data: {
+          booking: booking ? cloneBooking(booking) : null
+        }
+      };
     }
-  };
+    throw error;
+  }
 }
 
 export async function updateServiceBookingStatus(bookingId: string, payload: BookingUpdatePayload) {
   const token = getSessionToken();
 
-  if (token) {
-    try {
-      const response = await apiRequest<ApiSlice<{ booking: ServiceBookingDetail }>>(`/executor/bookings/${bookingId}/status`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const booking = getServiceBookingById(bookingId);
+      if (!booking) {
+        throw new ApiError("Booking not found", 404);
+      }
+
+      const next = cloneBooking(booking);
+      next.status = payload.status;
+      next.updatedAt = new Date().toISOString();
+      next.timeline = next.timeline.map((step) => {
+        if (step.status === payload.status) {
+          return { ...step, completed: true, timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
+        }
+        return step;
       });
-      return response;
-    } catch {
-      // Fall through to the seeded data fallback.
+
+      if (payload.status === "accepted" && !next.workSession.startTime) {
+        next.workSession.startTime = new Date().toISOString();
+      }
+      if (payload.status === "paused") {
+        next.workSession.pauseTime = new Date().toISOString();
+        next.workSession.isActive = false;
+      }
+      if (payload.status === "in_progress") {
+        next.workSession.resumeTime = new Date().toISOString();
+        next.workSession.isActive = true;
+      }
+      if (payload.status === "completed") {
+        next.workSession.completionTime = new Date().toISOString();
+        next.workSession.isActive = false;
+        next.completionProof.otpConfirmed = Boolean(payload.otp);
+      }
+      if (payload.note) {
+        next.completionProof.note = payload.note;
+      }
+      if (payload.internalNote) {
+        next.internalNotes = payload.internalNote;
+      }
+
+      return { data: { booking: next } };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  const booking = getServiceBookingById(bookingId);
-  if (!booking) {
-    throw new Error("Booking not found");
-  }
-
-  const next = cloneBooking(booking);
-  next.status = payload.status;
-  next.updatedAt = new Date().toISOString();
-  next.timeline = next.timeline.map((step) => {
-    if (step.status === payload.status) {
-      return { ...step, completed: true, timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
+  return apiRequest<ApiSlice<{ booking: Partial<ServiceBookingDetail> & { bookingId: string }; timeline?: ServiceBookingDetail["timeline"] }>>(
+    `/executor/bookings/${encodeURIComponent(bookingId)}/status`,
+    {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
     }
-    return step;
-  });
-
-  if (payload.status === "accepted" && !next.workSession.startTime) {
-    next.workSession.startTime = new Date().toISOString();
-  }
-  if (payload.status === "paused") {
-    next.workSession.pauseTime = new Date().toISOString();
-    next.workSession.isActive = false;
-  }
-  if (payload.status === "in_progress") {
-    next.workSession.resumeTime = new Date().toISOString();
-    next.workSession.isActive = true;
-  }
-  if (payload.status === "completed") {
-    next.workSession.completionTime = new Date().toISOString();
-    next.workSession.isActive = false;
-    next.completionProof.otpConfirmed = Boolean(payload.otp);
-  }
-  if (payload.note) {
-    next.completionProof.note = payload.note;
-  }
-  if (payload.internalNote) {
-    next.internalNotes = payload.internalNote;
-  }
-
-  return { data: { booking: next } };
+  );
 }
 
 export async function uploadServiceCompletionProof(bookingId: string, payload: ServiceCompletionPayload) {
   const token = getSessionToken();
 
-  if (token) {
-    try {
-      const response = await apiRequest<ApiSlice<{ booking: ServiceBookingDetail }>>(`/executor/bookings/${bookingId}/proof`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-      return response;
-    } catch {
-      // Fall through to the seeded data fallback.
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const booking = getServiceBookingById(bookingId);
+      if (!booking) {
+        throw new ApiError("Booking not found", 404);
+      }
+
+      const next = cloneBooking(booking);
+      next.completionProof = {
+        ...next.completionProof,
+        beforeImages: payload.beforeImages,
+        afterImages: payload.afterImages,
+        otpConfirmed: Boolean(payload.otp),
+        signatureName: payload.signatureName ?? next.completionProof.signatureName ?? null,
+        note: payload.note ?? next.completionProof.note ?? null
+      };
+
+      return { data: { booking: next } };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  const booking = getServiceBookingById(bookingId);
-  if (!booking) {
-    throw new Error("Booking not found");
-  }
-
-  const next = cloneBooking(booking);
-  next.completionProof = {
-    ...next.completionProof,
-    beforeImages: payload.beforeImages,
-    afterImages: payload.afterImages,
-    otpConfirmed: Boolean(payload.otp),
-    signatureName: payload.signatureName ?? next.completionProof.signatureName ?? null,
-    note: payload.note ?? next.completionProof.note ?? null
-  };
-
-  return { data: { booking: next } };
+  return apiRequest<ApiSlice<{ booking: Partial<ServiceBookingDetail> & { bookingId: string }; timeline?: ServiceBookingDetail["timeline"] }>>(
+    `/executor/bookings/${encodeURIComponent(bookingId)}/proof`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    }
+  );
 }
 
 export async function updateServiceLocation(payload: { bookingId: string; latitude: number; longitude: number; accuracy?: number }) {
   const token = getSessionToken();
 
-  if (token) {
-    try {
-      return await apiRequest<ApiSlice<{ success: boolean }>>("/executor/location/update", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-    } catch {
-      // Fall through to the seeded data fallback.
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      void payload;
+      return { data: { success: true } };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  void payload;
-  return { data: { success: true } };
+  return apiRequest<ApiSlice<{ success: boolean }>>("/executor/location/update", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload)
+  });
 }
 
-export async function fetchServiceNotifications(): Promise<ApiSlice<{ notifications: ServiceNotification[] }>> {
+export async function fetchServiceNotifications(
+  signal?: AbortSignal
+): Promise<ApiSlice<{ notifications: ServiceNotification[] }>> {
   const token = getSessionToken();
 
-  if (token) {
-    try {
-      return await apiRequest<ApiSlice<{ notifications: ServiceNotification[] }>>("/executor/notifications", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-    } catch {
-      // Fall through to the seeded data fallback.
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return { data: { notifications: serviceNotifications } };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  return { data: { notifications: serviceNotifications } };
+  try {
+    return await apiRequest<ApiSlice<{ notifications: ServiceNotification[] }>>("/executor/notifications", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      return { data: { notifications: serviceNotifications } };
+    }
+    throw error;
+  }
 }
 
-export async function fetchServicePerformance(): Promise<ApiSlice<{ performance: ServicePerformanceStats }>> {
+export async function fetchServicePerformance(
+  signal?: AbortSignal
+): Promise<ApiSlice<{ performance: ServicePerformanceStats }>> {
   const token = getSessionToken();
 
-  if (token) {
-    try {
-      return await apiRequest<ApiSlice<{ performance: ServicePerformanceStats }>>("/executor/performance", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-    } catch {
-      // Fall through to the seeded data fallback.
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return { data: { performance: servicePerformanceStats } };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  return { data: { performance: servicePerformanceStats } };
+  try {
+    return await apiRequest<ApiSlice<{ performance: ServicePerformanceStats }>>("/executor/performance", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      return { data: { performance: servicePerformanceStats } };
+    }
+    throw error;
+  }
 }

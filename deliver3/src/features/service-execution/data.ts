@@ -44,7 +44,7 @@ export const serviceBookings: ServiceBookingDetail[] = [
       { status: "completed", label: "Completed", timestamp: null, completed: false }
     ],
     workSession: { startTime: "2026-05-12T08:28:00Z", pauseTime: null, resumeTime: null, completionTime: null, totalDurationMinutes: 22, isActive: true },
-    completionProof: { beforeImages: ["/images/service-before-1.jpg"], afterImages: [], otpRequired: true, otpConfirmed: false, signatureName: null, note: null }
+    completionProof: { beforeImages: [], afterImages: [], otpRequired: true, otpConfirmed: false, signatureName: null, note: null }
   },
   {
     bookingId: "BKG-50976",
@@ -83,7 +83,7 @@ export const serviceBookings: ServiceBookingDetail[] = [
       { status: "completed", label: "Completed", timestamp: null, completed: false }
     ],
     workSession: { startTime: "2026-05-12T09:58:00Z", pauseTime: null, resumeTime: null, completionTime: null, totalDurationMinutes: 42, isActive: true },
-    completionProof: { beforeImages: ["/images/service-before-2.jpg"], afterImages: [], otpRequired: true, otpConfirmed: true, signatureName: null, note: null }
+    completionProof: { beforeImages: [], afterImages: [], otpRequired: true, otpConfirmed: true, signatureName: null, note: null }
   },
   {
     bookingId: "BKG-50710",
@@ -157,7 +157,27 @@ export function getServiceBookingById(bookingId: string) {
 }
 
 export function getServiceBookingSummaries(): ServiceBookingSummary[] {
-  return serviceBookings.map(({ timeline: _timeline, workSession: _workSession, completionProof: _completionProof, ...summary }) => summary);
+  return serviceBookings.map((booking) => ({
+    booking_id: booking.booking_id,
+    service_id: booking.service_id,
+    provider_id: booking.provider_id,
+    buyer_id: booking.buyer_id,
+    buyer_full_name: booking.buyer_full_name,
+    service_name: booking.service_name,
+    bookingId: booking.bookingId,
+    customerName: booking.customerName,
+    serviceName: booking.serviceName,
+    category: booking.category,
+    appointmentTime: booking.appointmentTime,
+    customerAddress: booking.customerAddress,
+    status: booking.status,
+    estimatedDurationMinutes: booking.estimatedDurationMinutes,
+    paymentType: booking.paymentType,
+    priority: booking.priority,
+    createdAt: booking.createdAt,
+    updatedAt: booking.updatedAt,
+    rating: booking.rating,
+  }));
 }
 import type { OpsTask } from "@/types/tasks";
 

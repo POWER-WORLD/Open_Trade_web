@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import LoginPageContent from "@/components/auth/LoginPageContent";
-import { getPortalConfig } from "@/lib/domain";
 
 export const metadata: Metadata = {
   title: "Delivery Agent Portal Sign In • OpenedTrade Workforce",

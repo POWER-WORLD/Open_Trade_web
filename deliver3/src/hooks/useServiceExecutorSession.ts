@@ -4,24 +4,19 @@ import { readSessionCookies } from "@/lib/session";
 import { useAuthStore } from "@/store/authStore";
 
 export function useServiceExecutorSession() {
-  const profile = useAuthStore((state) => state.profile);
-  const token = useAuthStore((state) => state.token);
+  const employeeId = useAuthStore((state) => state.profile?.employeeId ?? "");
+  const profileRole = useAuthStore((state) => state.profile?.role ?? null);
+  const storeToken = useAuthStore((state) => state.token);
 
-  return useMemo(
-    () => ({
-      token: (() => {
-        const session = readSessionCookies();
-        return token || session.token;
-      })(),
-      employeeId: profile?.employeeId ?? "",
-      ready: (() => {
-        const session = readSessionCookies();
-        const sessionToken = token || session.token;
-        const sessionRole = profile?.role ?? session.role;
+  return useMemo(() => {
+    const session = readSessionCookies();
+    const sessionToken = storeToken || session.token;
+    const sessionRole = profileRole ?? session.role;
 
-        return Boolean(sessionToken && sessionRole === "service-executor");
-      })()
-    }),
-    [profile?.employeeId, profile?.role, token]
-  );
+    return {
+      token: sessionToken,
+      employeeId,
+      ready: Boolean(sessionToken && sessionRole === "service-executor"),
+    };
+  }, [employeeId, profileRole, storeToken]);
 }

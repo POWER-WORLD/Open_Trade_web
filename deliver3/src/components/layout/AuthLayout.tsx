@@ -1,8 +1,15 @@
 import type { ReactNode } from "react";
+import type { PortalRole } from "@/lib/domain";
 import AuthHeader from "./AuthHeader";
 import AuthFooter from "./AuthFooter";
 
-export default function AuthLayout({ children }: { children: ReactNode }) {
+export default function AuthLayout({
+  children,
+  initialPortalRole = null,
+}: {
+  children: ReactNode;
+  initialPortalRole?: PortalRole | null;
+}) {
   return (
     <div className="relative flex min-h-screen flex-col bg-slate-50 text-slate-900 font-sans selection:bg-slate-900 selection:text-white antialiased">
       {/* Subtle modern background grid */}
@@ -12,7 +19,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       />
 
       {/* Top Header */}
-      <AuthHeader />
+      <AuthHeader initialPortalRole={initialPortalRole} />
 
       {/* Main Content */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:px-8">

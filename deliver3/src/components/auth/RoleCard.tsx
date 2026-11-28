@@ -17,14 +17,14 @@ export default function RoleCard({ label, description, focus, selected, onClick 
       className={cn(
         "flex h-full flex-col gap-3 rounded-[var(--radius-lg)] border px-4 py-4 text-left transition",
         selected
-          ? "border-[color:var(--color-brand)] bg-[color:var(--color-brand)]/10 text-slate-100"
-          : "border-[color:var(--color-border)] bg-[color:var(--color-ops-900)]/60 text-slate-200 hover:bg-[color:var(--color-ops-800)]"
+          ? "border-slate-900 bg-slate-900 text-white"
+          : "border-slate-200 bg-white text-slate-900 hover:bg-slate-50"
       )}
     >
-      <p className="text-xs uppercase tracking-[0.26em] text-slate-400">{focus}</p>
+      <p className={cn("text-xs uppercase tracking-[0.26em]", selected ? "text-slate-300" : "text-slate-500")}>{focus}</p>
       <div>
         <p className="text-base font-semibold">{label}</p>
-        <p className="mt-2 text-xs text-slate-400">{description}</p>
+        <p className={cn("mt-2 text-xs", selected ? "text-slate-300" : "text-slate-600")}>{description}</p>
       </div>
     </button>
   );

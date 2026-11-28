@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { DeliveryFilters } from "@/components/delivery/DeliveryFilters";
 import { DeliveryAssignmentCard } from "@/components/delivery/DeliveryAssignmentCard";
@@ -13,13 +14,37 @@ import { isDeliveryActiveStatus } from "@/constants/delivery";
 
 export default function DeliveryOrdersPage() {
   const { token, ready } = useDeliverySession();
-  const { orders, pagination, filters, setFilters, setPage, fetchOrders } = useDeliveryStore();
+  const { orders, pagination, filters, error, setFilters, setPage, fetchOrders } = useDeliveryStore(
+    useShallow((state) => ({
+      orders: state.orders,
+      pagination: state.pagination,
+      filters: state.filters,
+      error: state.error,
+      setFilters: state.setFilters,
+      setPage: state.setPage,
+      fetchOrders: state.fetchOrders,
+    }))
+  );
+
+  const [searchInput, setSearchInput] = useState(filters.search);
+
+  useEffect(() => {
+    if (searchInput === filters.search) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setFilters({ search: searchInput });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [filters.search, searchInput, setFilters]);
 
   useEffect(() => {
     if (!ready || !token) {
       return;
     }
-    void fetchOrders(token);
+    const controller = new AbortController();
+    void fetchOrders(token, { signal: controller.signal });
+    return () => controller.abort();
   }, [fetchOrders, ready, token, filters.status, filters.search, pagination?.page, pagination?.limit]);
 
   const page = pagination?.page ?? 1;
@@ -34,11 +59,17 @@ export default function DeliveryOrdersPage() {
       />
 
       <DeliveryFilters
-        search={filters.search}
+        search={searchInput}
         status={filters.status}
-        onSearchChange={(value) => setFilters({ search: value })}
+        onSearchChange={setSearchInput}
         onStatusChange={(value) => setFilters({ status: value })}
       />
+
+      {error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+          {error}
+        </div>
+      ) : null}
 
       {activeOrders.length === 0 ? (
         <EmptyState
@@ -54,11 +85,11 @@ export default function DeliveryOrdersPage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Page {page} of {totalPages}
         </p>
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={() => token && fetchOrders(token)}>
+          <Button size="sm" variant="secondary" onClick={() => token && void fetchOrders(token, { force: true })}>
             Refresh
           </Button>
           <Button

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const deliveryParamsSchema = z.object({
   delivery_id: z.string().trim().min(1).optional(),
+  agent_id: z.string().trim().min(1).optional(),
 });
 
 export const orderParamsSchema = z.object({
@@ -64,7 +65,7 @@ export const deliveryLocationSchema = z.object({
   delivery_longitude: z.coerce.number().optional(),
   longitude: z.coerce.number().optional(),
   accuracy: z.coerce.number().optional(),
-}).refine((data) => Boolean(data.order_id), {
+}).refine((data) => Boolean(data.order_id || data.orderId), {
   message: 'order_id is required',
 }).refine((data) => data.delivery_latitude !== undefined || data.latitude !== undefined, {
   message: 'delivery_latitude is required',

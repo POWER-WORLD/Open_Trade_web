@@ -80,6 +80,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       initialRole={role || "delivery-agent"}
       forcedRole={isDedicatedHost && role ? role : null}
       lockRole={isDedicatedHost}
+      initialEmployeeId={resolvedParams.employeeId ?? ""}
     />
   );
 }

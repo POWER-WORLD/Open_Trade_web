@@ -1,14 +1,14 @@
 "use client";
 
+import type { ComponentType } from "react";
 import { useState } from "react";
-import { ArrowRight, FileSearch, Layers3, ShieldCheck, Sparkles, Truck, CheckCircle2, UserPlus, LogIn, Activity, Clock, BadgeCheck } from "lucide-react";
+import dynamic from "next/dynamic";
+import { ArrowRight, FileSearch, Layers3, ShieldCheck, Sparkles, Truck, UserPlus, LogIn, Activity, Clock, BadgeCheck } from "lucide-react";
 
 import ApplicationStatusCard from "@/components/application/ApplicationStatusCard";
 import ApplicationSuccessScreen from "@/components/application/ApplicationSuccessScreen";
-import DeliveryAgentApplicationForm from "@/components/application/DeliveryAgentApplicationForm";
 import LoginCard from "@/components/application/LoginCard";
 import RoleSelectionCard from "@/components/application/RoleSelectionCard";
-import ServiceExecutorApplicationForm from "@/components/application/ServiceExecutorApplicationForm";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { APP_NAME, BRAND_REGION } from "@/constants/brand";
@@ -24,6 +24,14 @@ import type {
   ServiceExecutorApplicationDraft
 } from "@/types/application";
 import { cn } from "@/lib/utils";
+
+const DeliveryAgentApplicationForm = dynamic(
+  () => import("@/components/application/DeliveryAgentApplicationForm")
+);
+
+const ServiceExecutorApplicationForm = dynamic(
+  () => import("@/components/application/ServiceExecutorApplicationForm")
+);
 
 type ViewMode = "login" | "register" | "track";
 
@@ -84,7 +92,7 @@ const onboardingSteps = [
   { step: "03", title: "Console Access", description: "Receive active employee ID & password for instant sign in." }
 ];
 
-const viewTabs: Array<{ id: ViewMode; label: string; icon: any }> = [
+const viewTabs: Array<{ id: ViewMode; label: string; icon: ComponentType<{ className?: string }> }> = [
   { id: "login", label: "Sign In", icon: LogIn },
   { id: "register", label: "Apply / Register", icon: UserPlus },
   { id: "track", label: "Track Application", icon: Activity }
@@ -96,10 +104,12 @@ export default function PublicEntryPage() {
   const [submission, setSubmission] = useState<ApplicationSubmissionResult | null>(null);
   const [statusResult, setStatusResult] = useState<ApplicationStatusResult | null>(null);
   const [trackingValue, setTrackingValue] = useState("");
-  const [loginResult, setLoginResult] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<ApplicationRole, DeliveryApplicationDraft | ServiceExecutorApplicationDraft>>(defaultDraft);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [trackError, setTrackError] = useState<string | null>(null);
 
   async function handleSubmitApplication(role: ApplicationRole, form: DeliveryApplicationDraft | ServiceExecutorApplicationDraft, documents: ApplicationDocumentDraft[]) {
+    setSubmitError(null);
     try {
       const uploads = await Promise.all(
         documents.flatMap((document) =>
@@ -131,22 +141,32 @@ export default function PublicEntryPage() {
       setView("track");
       setTrackingValue(result.applicationNumber);
       setStatusResult(null);
-    } catch (err: any) {
-      const message = err?.message || 'Failed to submit application. Please check your inputs.';
-      alert(`Submission failed: ${message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to submit application. Please check your inputs.";
+      setSubmitError(message);
     }
   }
 
   async function handleTrackApplication() {
-    if (!trackingValue.trim()) {
+    const trimmed = trackingValue.trim();
+    if (!trimmed) {
+      setTrackError("Please enter an Application Number, phone number, or email address.");
       return;
     }
 
-    const result = await trackApplicationStatus({
-      applicationNumber: trackingValue.includes("-") ? trackingValue : undefined,
-      identifier: trackingValue.includes("-") ? undefined : trackingValue
-    });
-    setStatusResult(result);
+    setTrackError(null);
+    try {
+      const isAppNumber = /^(DLV-|EXE-)?APP-/i.test(trimmed);
+      const result = await trackApplicationStatus({
+        applicationNumber: isAppNumber ? trimmed : undefined,
+        identifier: isAppNumber ? undefined : trimmed
+      });
+      setStatusResult(result);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Application not found or lookup failed.";
+      setTrackError(message);
+      setStatusResult(null);
+    }
   }
 
   return (
@@ -265,97 +285,113 @@ export default function PublicEntryPage() {
               </div>
 
               {/* View 1: LOGIN */}
-              <div className={cn("mt-6", view === "login" ? "block" : "hidden")}>
-                <div className="max-w-2xl mx-auto">
-                  <LoginCard
-                    onSuccess={(session) => {
-                      setLoginResult(`Successfully authenticated as ${session.employeeId}`);
-                    }}
-                  />
+              {view === "login" ? (
+                <div className="mt-6">
+                  <div className="max-w-2xl mx-auto">
+                    <LoginCard />
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
               {/* View 2: REGISTER */}
-              <div className={cn("mt-6", view === "register" ? "block" : "hidden")}>
-                <div className="space-y-6">
-                  <div className="text-center max-w-xl mx-auto space-y-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-800">
-                      <UserPlus className="h-3.5 w-3.5" /> New Applicant Onboarding
-                    </span>
-                    <h3 className="text-2xl font-bold text-slate-900">Select Application Role</h3>
-                    <p className="text-xs text-slate-600">Choose your area of specialization to begin registration.</p>
-                  </div>
+              {view === "register" ? (
+                <div className="mt-6">
+                  <div className="space-y-6">
+                    <div className="text-center max-w-xl mx-auto space-y-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-800">
+                        <UserPlus className="h-3.5 w-3.5" /> New Applicant Onboarding
+                      </span>
+                      <h3 className="text-2xl font-bold text-slate-900">Select Application Role</h3>
+                      <p className="text-xs text-slate-600">Choose your area of specialization to begin registration.</p>
+                    </div>
 
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {applicationRoleOptions.map((option) => (
-                      <RoleSelectionCard
-                        key={option.role}
-                        role={option.role}
-                        title={option.label}
-                        description={option.description}
-                        accent={option.accent}
-                        selected={selectedRole === option.role}
-                        onSelect={(role) => setSelectedRole(role)}
-                      />
-                    ))}
-                  </div>
+                    {submitError ? (
+                      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
+                        {submitError}
+                      </div>
+                    ) : null}
 
-                  <div className="pt-4 border-t border-slate-200">
-                    {selectedRole === "delivery-agent" ? (
-                      <DeliveryAgentApplicationForm
-                        onSubmit={(formDraft, documents) => handleSubmitApplication("delivery-agent", formDraft, documents)}
-                        onBack={() => setView("login")}
-                        initialDraft={draft["delivery-agent"] as Partial<DeliveryApplicationDraft>}
-                        onDraftChange={(nextDraft) => setDraft((state) => ({ ...state, "delivery-agent": nextDraft }))}
-                      />
-                    ) : (
-                      <ServiceExecutorApplicationForm
-                        onSubmit={(formDraft, documents) => handleSubmitApplication("service-executor", formDraft, documents)}
-                        onBack={() => setView("login")}
-                        initialDraft={draft["service-executor"] as Partial<ServiceExecutorApplicationDraft>}
-                        onDraftChange={(nextDraft) => setDraft((state) => ({ ...state, "service-executor": nextDraft }))}
-                      />
-                    )}
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {applicationRoleOptions.map((option) => (
+                        <RoleSelectionCard
+                          key={option.role}
+                          role={option.role}
+                          title={option.label}
+                          description={option.description}
+                          accent={option.accent}
+                          selected={selectedRole === option.role}
+                          onSelect={(role) => setSelectedRole(role)}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-200">
+                      {selectedRole === "delivery-agent" ? (
+                        <DeliveryAgentApplicationForm
+                          onSubmit={(formDraft, documents) => handleSubmitApplication("delivery-agent", formDraft, documents)}
+                          onBack={() => setView("login")}
+                          initialDraft={draft["delivery-agent"] as Partial<DeliveryApplicationDraft>}
+                          onDraftChange={(nextDraft) => setDraft((state) => ({ ...state, "delivery-agent": nextDraft }))}
+                        />
+                      ) : (
+                        <ServiceExecutorApplicationForm
+                          onSubmit={(formDraft, documents) => handleSubmitApplication("service-executor", formDraft, documents)}
+                          onBack={() => setView("login")}
+                          initialDraft={draft["service-executor"] as Partial<ServiceExecutorApplicationDraft>}
+                          onDraftChange={(nextDraft) => setDraft((state) => ({ ...state, "service-executor": nextDraft }))}
+                        />
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : null}
 
               {/* View 3: TRACK */}
-              <div className={cn("mt-6", view === "track" ? "block" : "hidden")}>
-                <div className="space-y-6 max-w-3xl mx-auto">
-                  <Card className="space-y-5 border border-slate-200 bg-slate-50 p-6 sm:p-8 rounded-3xl">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-900">
-                          <Activity className="h-3.5 w-3.5" /> Real-time Tracking
-                        </span>
-                        <h3 className="mt-2 text-xl font-bold text-slate-900">Track Application Progress</h3>
-                        <p className="text-xs text-slate-600 mt-1">Enter your Application Number, registered Phone, or Email address.</p>
+              {view === "track" ? (
+                <div className="mt-6">
+                  <div className="space-y-6 max-w-3xl mx-auto">
+                    <Card className="space-y-5 border border-slate-200 bg-slate-50 p-6 sm:p-8 rounded-3xl">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-900">
+                            <Activity className="h-3.5 w-3.5" /> Real-time Tracking
+                          </span>
+                          <h3 className="mt-2 text-xl font-bold text-slate-900">Track Application Progress</h3>
+                          <p className="text-xs text-slate-600 mt-1">Enter your Application Number, registered Phone, or Email address.</p>
+                        </div>
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-900">
+                          <FileSearch className="h-6 w-6" />
+                        </div>
                       </div>
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-900">
-                        <FileSearch className="h-6 w-6" />
+
+                      <div className="flex flex-col gap-3 sm:flex-row">
+                        <input
+                          className="w-full rounded-2xl border border-slate-300 bg-white px-5 py-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-all"
+                          placeholder="e.g. APP-2026-1001 or 9876543210 or name@example.com"
+                          value={trackingValue}
+                          onChange={(event) => {
+                            setTrackingValue(event.target.value);
+                            setTrackError(null);
+                          }}
+                        />
+                        <Button type="button" onClick={() => void handleTrackApplication()} className="sm:min-w-[160px] py-4 rounded-2xl bg-slate-900 hover:bg-black font-bold text-white">
+                          Track Status
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
                       </div>
-                    </div>
+                      {trackError ? (
+                        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
+                          {trackError}
+                        </div>
+                      ) : null}
+                    </Card>
 
-                    <div className="flex flex-col gap-3 sm:flex-row">
-                      <input
-                        className="w-full rounded-2xl border border-slate-300 bg-white px-5 py-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition-all"
-                        placeholder="e.g. APP-2026-1001 or 9876543210 or name@example.com"
-                        value={trackingValue}
-                        onChange={(event) => setTrackingValue(event.target.value)}
-                      />
-                      <Button type="button" onClick={() => void handleTrackApplication()} className="sm:min-w-[160px] py-4 rounded-2xl bg-slate-900 hover:bg-black font-bold text-white">
-                        Track Status
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </Card>
+                    <ApplicationStatusCard result={statusResult} />
 
-                  <ApplicationStatusCard result={statusResult} />
-
-                  {submission ? <ApplicationSuccessScreen result={submission} /> : null}
+                    {submission ? <ApplicationSuccessScreen result={submission} /> : null}
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </Card>
           </div>
         </section>

@@ -30,9 +30,11 @@ export function setSessionCookies(token: string, role: string) {
     return;
   }
 
-  const base = "path=/; samesite=lax";
-  document.cookie = `${SESSION_COOKIE}=${token}; ${base}`;
-  document.cookie = `${ROLE_COOKIE}=${role}; ${base}`;
+  const secureFlag =
+    typeof window !== "undefined" && window.location.protocol === "https:" ? "; Secure" : "";
+  const base = `path=/; SameSite=Lax${secureFlag}`;
+  document.cookie = `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${base}`;
+  document.cookie = `${ROLE_COOKIE}=${encodeURIComponent(role)}; ${base}`;
 }
 
 export function clearSessionCookies() {
@@ -40,6 +42,9 @@ export function clearSessionCookies() {
     return;
   }
 
-  document.cookie = `${SESSION_COOKIE}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-  document.cookie = `${ROLE_COOKIE}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+  const secureFlag =
+    typeof window !== "undefined" && window.location.protocol === "https:" ? "; Secure" : "";
+  const expired = `path=/; SameSite=Lax; expires=Thu, 01 Jan 1970 00:00:00 GMT${secureFlag}`;
+  document.cookie = `${SESSION_COOKIE}=; ${expired}`;
+  document.cookie = `${ROLE_COOKIE}=; ${expired}`;
 }

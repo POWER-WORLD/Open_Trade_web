@@ -28,9 +28,9 @@ export async function getAssignedOrdersController(req: Request, res: Response, n
     const params = deliveryParamsSchema.parse(req.params);
     const query = paginationSchema.parse(req.query);
     const delivery_id = getDeliveryId(req);
-    const targetAgentId = params.delivery_id;
+    const targetAgentId = params.delivery_id ?? params.agent_id;
 
-    if (req.auth?.employeeId !== targetAgentId && String(delivery_id) !== String(targetAgentId)) {
+    if (targetAgentId && req.auth?.employeeId !== targetAgentId && String(delivery_id) !== String(targetAgentId)) {
       throw new AppError(403, 'You can only access your assigned orders.');
     }
 
@@ -115,6 +115,22 @@ export async function getDeliveryOrderController(req: Request, res: Response, ne
     const delivery_id = getDeliveryId(req);
     const params = orderParamsSchema.parse(req.params);
     const order_id = (params.order_id || params.id)!;
+
+    // Backward-compatible dispatch when legacy callers invoke GET /orders/:agent_id
+    if (
+      order_id === req.auth?.employeeId ||
+      order_id === String(delivery_id) ||
+      /^DLV-/i.test(order_id)
+    ) {
+      if (order_id !== req.auth?.employeeId && order_id !== String(delivery_id)) {
+        throw new AppError(403, 'You can only access your assigned orders.');
+      }
+      const query = paginationSchema.parse(req.query);
+      const result = await deliveryService.getAssignedOrders(delivery_id, query.page, query.limit);
+      sendSuccess(res, 200, 'Assigned orders fetched.', result);
+      return;
+    }
+
     const order = await deliveryService.getOrderById(delivery_id, order_id);
     sendSuccess(res, 200, 'Order fetched.', { order });
   } catch (error) {

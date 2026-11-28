@@ -21,8 +21,8 @@ export function ServiceTimelineCard({
     <Card className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
-          <p className="mt-1 text-xs text-slate-400">{description}</p>
+          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+          <p className="mt-1 text-xs text-slate-600">{description}</p>
         </div>
         {action ? <div>{action}</div> : null}
       </div>

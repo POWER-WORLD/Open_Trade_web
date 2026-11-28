@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { ServiceHistoryTable } from "@/components/service-execution/ServiceHistoryTable";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,25 +12,45 @@ import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
 export default function ExecutorHistoryPage() {
   const { ready } = useServiceExecutorSession();
-  const { bookings, fetchBookings } = useServiceExecutionStore();
+  const { historyBookings, error, fetchHistoryBookings } = useServiceExecutionStore(
+    useShallow((state) => ({
+      historyBookings: state.historyBookings,
+      error: state.error,
+      fetchHistoryBookings: state.fetchHistoryBookings,
+    }))
+  );
 
   useEffect(() => {
     if (!ready) {
       return;
     }
 
-    void fetchBookings();
-  }, [fetchBookings, ready]);
+    const controller = new AbortController();
+    void fetchHistoryBookings({ signal: controller.signal });
+    return () => controller.abort();
+  }, [fetchHistoryBookings, ready]);
 
-  const history = bookings.filter((booking) => ["completed", "cancelled", "rejected", "failed", "rescheduled"].includes(booking.status));
+  const history = useMemo(
+    () =>
+      historyBookings.filter((booking) =>
+        ["completed", "cancelled", "rejected", "failed", "rescheduled"].includes(booking.status)
+      ),
+    [historyBookings]
+  );
 
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Service History"
         description="Completed, failed, and rescheduled services are tracked here for review."
-        action={<Button onClick={() => void fetchBookings()}>Refresh</Button>}
+        action={<Button onClick={() => void fetchHistoryBookings({ force: true })}>Refresh</Button>}
       />
+
+      {error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+          {error}
+        </div>
+      ) : null}
 
       {history.length === 0 ? (
         <EmptyState

@@ -2,44 +2,25 @@
 
 import { Clock, ShieldCheck } from "lucide-react";
 
-import type { OpsRole } from "@/types/auth";
-import { useDeliveryStore } from "@/store/deliveryStore";
-import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Divider } from "@/components/ui/Divider";
 import { formatTime } from "@/lib/utils";
-import { notifications } from "@/features/notifications/data";
 
-export default function NotificationRail({ role }: { role: OpsRole }) {
-  const deliveryNotifications = useDeliveryStore((state) => state.notifications);
-  const serviceNotifications = useServiceExecutionStore((state) => state.notifications);
-  const title = role === "delivery-agent" ? "Delivery Alerts" : "Service Alerts";
-  const items =
-    role === "delivery-agent"
-      ? deliveryNotifications.map((item) => ({
-          id: item.id,
-          category: item.category,
-          title: item.title,
-          location: item.body,
-          time: item.createdAt
-        }))
-      : serviceNotifications.length > 0
-      ? serviceNotifications.filter((item) => item.role === role).map((item) => ({
-          id: item.id,
-          category: item.category,
-          title: item.title,
-          location: item.body,
-          time: item.createdAt
-        }))
-      : notifications.filter((item) => item.role === role).map((item) => ({
-          id: item.id,
-          category: item.category,
-          title: item.title,
-          location: item.location,
-          time: item.time
-        }));
+export interface NotificationRailItem {
+  id: string;
+  category: string;
+  title: string;
+  location: string;
+  time: string;
+}
 
+interface NotificationRailProps {
+  title: string;
+  items: NotificationRailItem[];
+}
+
+export default function NotificationRail({ title, items }: NotificationRailProps) {
   return (
     <Card className="space-y-4 border border-slate-200 bg-white p-6 rounded-3xl shadow-sm">
       <div className="flex items-center justify-between">

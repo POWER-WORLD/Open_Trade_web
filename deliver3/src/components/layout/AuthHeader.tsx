@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldCheck, LogIn, UserPlus, Search, Truck, Wrench } from "lucide-react";
 import { APP_NAME } from "@/constants/brand";
 import { cn } from "@/lib/utils";
-import { detectPortalRole, type PortalRole } from "@/lib/domain";
+import type { PortalRole } from "@/lib/domain";
 
 interface NavigationItem {
   readonly label: string;
@@ -20,19 +19,14 @@ const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { label: "Track Status", href: "/track", icon: Search },
 ];
 
-export default function AuthHeader() {
+export default function AuthHeader({ initialPortalRole = null }: { initialPortalRole?: PortalRole | null }) {
   const pathname = usePathname();
-  const [portalRole, setPortalRole] = useState<PortalRole | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const detected = detectPortalRole(
-        window.location.hostname,
-        new URLSearchParams(window.location.search)
-      );
-      setPortalRole(detected);
-    }
-  }, []);
+  const portalRole: PortalRole | null =
+    pathname?.startsWith("/login/executor")
+      ? "service-executor"
+      : pathname?.startsWith("/login/delivery")
+        ? "delivery-agent"
+        : initialPortalRole;
 
   const isService = portalRole === "service-executor";
   const isDelivery = portalRole === "delivery-agent";

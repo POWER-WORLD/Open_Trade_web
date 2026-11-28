@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { DollarSign, Timer, TrendingUp, Wallet } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 
 import { ServiceStatsCard } from "@/components/service-execution/ServiceStatsCard";
 import { Card } from "@/components/ui/Card";
@@ -11,15 +12,24 @@ import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
 export default function ExecutorEarningsPage() {
   const { ready } = useServiceExecutorSession();
-  const { dashboard, performance, fetchDashboard, fetchPerformance } = useServiceExecutionStore();
+  const { dashboard, performance, fetchDashboard, fetchPerformance } = useServiceExecutionStore(
+    useShallow((state) => ({
+      dashboard: state.dashboard,
+      performance: state.performance,
+      fetchDashboard: state.fetchDashboard,
+      fetchPerformance: state.fetchPerformance,
+    }))
+  );
 
   useEffect(() => {
     if (!ready) {
       return;
     }
 
-    void fetchDashboard();
-    void fetchPerformance();
+    const controller = new AbortController();
+    void fetchDashboard({ signal: controller.signal });
+    void fetchPerformance({ signal: controller.signal });
+    return () => controller.abort();
   }, [fetchDashboard, fetchPerformance, ready]);
 
   const stats = dashboard ?? {
@@ -77,9 +87,9 @@ export default function ExecutorEarningsPage() {
       </div>
 
       <Card className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Earnings note</p>
-        <p className="text-sm text-slate-100">Revenue is derived from completed service execution and pending settlement batches.</p>
-        <p className="text-xs text-slate-400">This screen is intentionally service-specific and separate from delivery COD collection.</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Earnings note</p>
+        <p className="text-sm font-semibold text-slate-900">Revenue is derived from completed service execution and pending settlement batches.</p>
+        <p className="text-xs text-slate-600">This screen is intentionally service-specific and separate from delivery COD collection.</p>
       </Card>
     </div>
   );

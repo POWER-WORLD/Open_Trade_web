@@ -63,7 +63,6 @@ const deliveryAssignmentSchema = new Schema(
 );
 
 deliveryAssignmentSchema.index({ delivery_id: 1, delivery_assignment_status: 1 });
-deliveryAssignmentSchema.index({ order_id: 1 });
 
 export type DeliveryAssignment = InferSchemaType<typeof deliveryAssignmentSchema>;
 export type DeliveryAssignmentDocument = mongoose.HydratedDocument<DeliveryAssignment>;

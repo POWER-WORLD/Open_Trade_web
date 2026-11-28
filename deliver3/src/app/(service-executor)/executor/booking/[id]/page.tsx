@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useShallow } from "zustand/react/shallow";
 
 import { AppointmentInfoCard } from "@/components/service-execution/AppointmentInfoCard";
 import { ExecutorActionPanel } from "@/components/service-execution/ExecutorActionPanel";
@@ -8,25 +10,70 @@ import { ServiceCompletionUploader } from "@/components/service-execution/Servic
 import { ServiceStatusBadge } from "@/components/service-execution/ServiceStatusBadge";
 import { ServiceTimelineCard } from "@/components/service-execution/ServiceTimelineCard";
 import { WorkSessionCard } from "@/components/service-execution/WorkSessionCard";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useServiceExecutorSession } from "@/hooks/useServiceExecutorSession";
 import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
-export default function ExecutorBookingDetailPage({ params }: { params: { id: string } }) {
+export default function ExecutorBookingDetailPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const bookingId = params?.id ?? "";
   const { ready } = useServiceExecutorSession();
-  const { activeBooking, fetchBooking, updateBookingStatus, uploadCompletionProof, status } = useServiceExecutionStore();
+  const { activeBooking, fetchBooking, updateBookingStatus, uploadCompletionProof, status, error } =
+    useServiceExecutionStore(
+      useShallow((state) => ({
+        activeBooking: state.activeBooking,
+        fetchBooking: state.fetchBooking,
+        updateBookingStatus: state.updateBookingStatus,
+        uploadCompletionProof: state.uploadCompletionProof,
+        status: state.status,
+        error: state.error,
+      }))
+    );
 
   useEffect(() => {
-    if (!ready) {
+    if (!ready || !bookingId) {
       return;
     }
 
-    void fetchBooking(params.id);
-  }, [fetchBooking, params.id, ready]);
+    const controller = new AbortController();
+    void fetchBooking(bookingId, { signal: controller.signal });
+    return () => controller.abort();
+  }, [bookingId, fetchBooking, ready]);
 
-  if (!activeBooking || activeBooking.bookingId !== params.id) {
+  if (!activeBooking || activeBooking.bookingId !== bookingId) {
+    if (status === "error") {
+      return (
+        <EmptyState
+          title="Unable to load service booking"
+          description={error ?? "We could not fetch the requested service booking."}
+          action={
+            <div className="flex gap-3">
+              <Button variant="secondary" onClick={() => router.push("/executor/services")}>
+                Back to services
+              </Button>
+              <Button onClick={() => bookingId && void fetchBooking(bookingId, { force: true })}>
+                Retry
+              </Button>
+            </div>
+          }
+        />
+      );
+    }
+
+    if (status === "ready") {
+      return (
+        <EmptyState
+          title="Service booking not found"
+          description="This booking may have been reassigned or does not exist."
+          action={<Button onClick={() => router.push("/executor/services")}>Back to services</Button>}
+        />
+      );
+    }
+
     return (
       <EmptyState
         title="Loading service"
@@ -39,25 +86,40 @@ export default function ExecutorBookingDetailPage({ params }: { params: { id: st
     <div className="space-y-6">
       <SectionHeader title="Service Booking" description="Track service progress, work sessions, and completion proof." />
 
+      {error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+          {error}
+        </div>
+      ) : null}
+
       <Card className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Booking {activeBooking.bookingId}</p>
-            <h2 className="mt-2 text-2xl font-semibold text-slate-100">{activeBooking.serviceName}</h2>
+            <p className="text-xs uppercase tracking-[0.2em] text-slate-500 font-mono">Booking {activeBooking.bookingId}</p>
+            <h2 className="mt-2 text-2xl font-bold text-slate-900">{activeBooking.serviceName}</h2>
           </div>
           <ServiceStatusBadge status={activeBooking.status} />
         </div>
-        <p className="text-xs text-slate-400">
-          {activeBooking.customerName} - {activeBooking.category.name}
+        <p className="text-xs text-slate-600">
+          {activeBooking.customerName} - {activeBooking.category?.name ?? "Service"}
         </p>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-4">
-          <ServiceTimelineCard steps={activeBooking.timeline} />
+          <ServiceTimelineCard steps={activeBooking.timeline ?? []} />
           <AppointmentInfoCard booking={activeBooking} />
           <ServiceCompletionUploader
-            proof={activeBooking.completionProof}
+            proof={
+              activeBooking.completionProof ?? {
+                beforeImages: [],
+                afterImages: [],
+                otpRequired: false,
+                otpConfirmed: false,
+                signatureName: null,
+                note: null,
+              }
+            }
             busy={status === "loading"}
             onSubmit={(payload) => void uploadCompletionProof(activeBooking.bookingId, payload)}
           />
@@ -71,8 +133,8 @@ export default function ExecutorBookingDetailPage({ params }: { params: { id: st
             sticky
           />
           <Card className="space-y-2">
-            <h3 className="text-sm font-semibold text-slate-100">Service notes</h3>
-            <p className="text-xs text-slate-400">{activeBooking.serviceNotes ?? "No service notes from dispatch."}</p>
+            <h3 className="text-sm font-bold text-slate-900">Service notes</h3>
+            <p className="text-xs text-slate-600">{activeBooking.serviceNotes ?? "No service notes from dispatch."}</p>
           </Card>
         </div>
       </div>

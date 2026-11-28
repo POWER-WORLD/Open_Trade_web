@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, Activity, ArrowRight, X, Loader2 } from "lucide-react";
@@ -11,23 +11,20 @@ import { Card } from "@/components/ui/Card";
 import { trackApplicationStatus } from "@/services/applications";
 import type { ApplicationStatusResult } from "@/types/application";
 
+const APPLICATION_NUMBER_PATTERN = /^(DLV-|EXE-)?APP-/i;
+
 export default function TrackPageContent() {
   const searchParams = useSearchParams();
   const initialRef = searchParams.get("ref") || "";
 
   const [trackingValue, setTrackingValue] = useState(initialRef);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(initialRef));
   const [statusResult, setStatusResult] = useState<ApplicationStatusResult | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [hasSearched, setHasSearched] = useState(Boolean(initialRef));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const activeControllerRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    if (initialRef) {
-      void runTracking(initialRef);
-    }
-  }, [initialRef]);
-
-  async function runTracking(value: string) {
+  const runTracking = useCallback(async (value: string, signal?: AbortSignal) => {
     const trimmed = value.trim();
     if (!trimmed) {
       setErrorMessage("Please enter an Application Number, phone number, or email address.");
@@ -39,23 +36,81 @@ export default function TrackPageContent() {
     setHasSearched(true);
 
     try {
-      const result = await trackApplicationStatus({
-        applicationNumber: trimmed.includes("-") ? trimmed : undefined,
-        identifier: trimmed.includes("-") ? undefined : trimmed
-      });
-      setStatusResult(result);
+      const isAppNumber = APPLICATION_NUMBER_PATTERN.test(trimmed);
+      const result = await trackApplicationStatus(
+        {
+          applicationNumber: isAppNumber ? trimmed : undefined,
+          identifier: isAppNumber ? undefined : trimmed,
+        },
+        signal
+      );
+      if (!signal?.aborted) {
+        setStatusResult(result);
+      }
     } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       const message = err instanceof Error ? err.message : "Application not found or lookup failed.";
       setErrorMessage(message);
       setStatusResult(null);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!initialRef) {
+      return;
+    }
+    const controller = new AbortController();
+    const trimmed = initialRef.trim();
+    const isAppNumber = APPLICATION_NUMBER_PATTERN.test(trimmed);
+
+    trackApplicationStatus(
+      {
+        applicationNumber: isAppNumber ? trimmed : undefined,
+        identifier: isAppNumber ? undefined : trimmed,
+      },
+      controller.signal
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setStatusResult(result);
+          setErrorMessage(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        const message = err instanceof Error ? err.message : "Application not found or lookup failed.";
+        setErrorMessage(message);
+        setStatusResult(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [initialRef]);
+
+  useEffect(() => {
+    return () => {
+      activeControllerRef.current?.abort();
+    };
+  }, []);
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    void runTracking(trackingValue);
+    activeControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    void runTracking(trackingValue, controller.signal);
   }
 
   return (

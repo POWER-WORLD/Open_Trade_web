@@ -7,7 +7,7 @@ import type {
   DeliveryPerformanceStats,
   DeliveryStatus
 } from "@/types/delivery";
-import { apiRequest } from "@/services/http";
+import { ApiError, apiRequest } from "@/services/http";
 import { deliveryTasks } from "@/features/delivery/data";
 import { DELIVERY_ACTIVE_STATUSES } from "@/constants/delivery";
 
@@ -17,6 +17,12 @@ type ApiResponse<T> = {
   data: T;
   error: unknown;
 };
+
+const ENABLE_MOCK_FALLBACK = process.env.NEXT_PUBLIC_ENABLE_MOCK_FALLBACK === "true";
+
+function shouldUseMockFallback(error: unknown): boolean {
+  return ENABLE_MOCK_FALLBACK && !(error instanceof ApiError);
+}
 
 function mapTaskStatusToDeliveryStatus(status: string): DeliveryStatus {
   switch (status) {
@@ -163,30 +169,45 @@ function buildDeliveryDashboard(): { stats: DeliveryDashboardStats; activeOrders
   return { stats, activeOrders: orders };
 }
 
-export async function fetchDeliveryDashboard(token: string) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ stats: DeliveryDashboardStats; activeOrders: DeliveryOrderSummary[] }>>(
-        "/delivery/dashboard",
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
-    } catch {
-      // Fall through to mock
+export async function fetchDeliveryDashboard(token: string, signal?: AbortSignal) {
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return {
+        success: true,
+        message: "Dashboard loaded",
+        data: buildDeliveryDashboard(),
+        error: null
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
-  return {
-    success: true,
-    message: "Dashboard loaded",
-    data: buildDeliveryDashboard(),
-    error: null
-  };
+
+  try {
+    return await apiRequest<ApiResponse<{ stats: DeliveryDashboardStats; activeOrders: DeliveryOrderSummary[] }>>(
+      "/delivery/dashboard",
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal,
+      }
+    );
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      return {
+        success: true,
+        message: "Dashboard loaded",
+        data: buildDeliveryDashboard(),
+        error: null
+      };
+    }
+    throw error;
+  }
 }
 
 export async function fetchDeliveryOrders(
   token: string,
-  params: { status?: string; search?: string; page?: number; limit?: number }
+  params: { status?: string; search?: string; page?: number; limit?: number },
+  signal?: AbortSignal
 ) {
   const query = new URLSearchParams();
   if (params.status) {
@@ -204,59 +225,86 @@ export async function fetchDeliveryOrders(
 
   const suffix = query.toString() ? `?${query.toString()}` : "";
 
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ orders: DeliveryOrderSummary[]; pagination: DeliveryPagination }>>(
-        `/delivery/orders${suffix}`,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
-    } catch {
-      // Fall through to mock
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const orders = getDeliveryOrderSummaries();
+      return {
+        success: true,
+        message: "Orders loaded",
+        data: {
+          orders,
+          pagination: { page: params.page || 1, limit: params.limit || 10, total: orders.length, totalPages: 1 }
+        },
+        error: null
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  // Fallback: return seeded orders
-  const orders = getDeliveryOrderSummaries();
-  return {
-    success: true,
-    message: "Orders loaded",
-    data: {
-      orders,
-      pagination: { page: params.page || 1, limit: params.limit || 10, total: orders.length, totalPages: 1 }
-    },
-    error: null
-  };
+  try {
+    return await apiRequest<ApiResponse<{ orders: DeliveryOrderSummary[]; pagination: DeliveryPagination }>>(
+      `/delivery/orders${suffix}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal,
+      }
+    );
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      const orders = getDeliveryOrderSummaries();
+      return {
+        success: true,
+        message: "Orders loaded",
+        data: {
+          orders,
+          pagination: { page: params.page || 1, limit: params.limit || 10, total: orders.length, totalPages: 1 }
+        },
+        error: null
+      };
+    }
+    throw error;
+  }
 }
 
-export async function fetchDeliveryOrder(token: string, order_id: string) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${order_id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-    } catch {
-      // Fall through to mock
+export async function fetchDeliveryOrder(token: string, order_id: string, signal?: AbortSignal) {
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const order = getDeliveryOrderById(order_id);
+      if (!order) {
+        throw new ApiError("Order not found", 404);
+      }
+      return {
+        success: true,
+        message: "Order loaded",
+        data: { order },
+        error: null
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  const order = getDeliveryOrderById(order_id);
-  if (!order) {
-    return {
-      success: false,
-      message: "Order not found",
-      data: null as any,
-      error: "Not Found"
-    };
+  try {
+    return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${encodeURIComponent(order_id)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      const order = getDeliveryOrderById(order_id);
+      if (!order) {
+        throw new ApiError("Order not found", 404);
+      }
+      return {
+        success: true,
+        message: "Order loaded",
+        data: { order },
+        error: null
+      };
+    }
+    throw error;
   }
-
-  return {
-    success: true,
-    message: "Order loaded",
-    data: { order },
-    error: null
-  };
 }
 
 export async function updateDeliveryStatus(
@@ -264,36 +312,31 @@ export async function updateDeliveryStatus(
   order_id: string,
   payload: { status: string; otp?: string; notes?: string; codCollectedAmount?: number }
 ) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${order_id}/status`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-    } catch {
-      // Fall through to mock
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const order = getDeliveryOrderById(order_id);
+      if (!order) {
+        throw new ApiError("Order not found", 404);
+      }
+      const updated: DeliveryOrderDetail = { ...order, status: payload.status as DeliveryStatus };
+      return {
+        success: true,
+        message: "Order status updated",
+        data: { order: updated },
+        error: null
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  // Fallback: return updated order from seeded data
-  const order = getDeliveryOrderById(order_id);
-  if (!order) {
-    return {
-      success: false,
-      message: "Order not found",
-      data: null as any,
-      error: "Not Found"
-    };
-  }
-
-  const updated = { ...order, status: payload.status as any };
-  return {
-    success: true,
-    message: "Order status updated",
-    data: { order: updated },
-    error: null
-  };
+  return apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(
+    `/delivery/orders/${encodeURIComponent(order_id)}/status`,
+    {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    }
+  );
 }
 
 export async function uploadDeliveryProof(
@@ -301,124 +344,167 @@ export async function uploadDeliveryProof(
   order_id: string,
   payload: { delivery_proof_image_url?: string; photoUrl?: string; otp?: string; signature_name?: string; signatureName?: string; note?: string }
 ) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(`/delivery/orders/${order_id}/proof`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          delivery_proof_image_url: payload.delivery_proof_image_url ?? payload.photoUrl,
-          signature_name: payload.signature_name ?? payload.signatureName,
-          otp: payload.otp,
-          note: payload.note,
-        })
-      });
-    } catch {
-      // Fall through to mock
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      const order = getDeliveryOrderById(order_id);
+      if (!order) {
+        throw new ApiError("Order not found", 404);
+      }
+      const updated: DeliveryOrderDetail = {
+        ...order,
+        status: "delivered",
+        proof: {
+          ...order.proof,
+          delivery_proof_image_url: payload.delivery_proof_image_url ?? payload.photoUrl ?? order.proof.delivery_proof_image_url,
+          photoUrl: payload.photoUrl ?? payload.delivery_proof_image_url ?? order.proof.photoUrl,
+          signature_name: payload.signature_name ?? payload.signatureName ?? order.proof.signature_name,
+          signatureName: payload.signatureName ?? payload.signature_name ?? order.proof.signatureName,
+          note: payload.note ?? order.proof.note,
+        }
+      };
+      return {
+        success: true,
+        message: "Proof uploaded",
+        data: { order: updated },
+        error: null
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  // Fallback: return updated order
-  const order = getDeliveryOrderById(order_id);
-  if (!order) {
-    return {
-      success: false,
-      message: "Order not found",
-      data: null as any,
-      error: "Not Found"
-    };
-  }
-
-  const updated = { ...order, status: "delivered" as any, completionProof: payload };
-  return {
-    success: true,
-    message: "Proof uploaded",
-    data: { order: updated },
-    error: null
-  };
+  return apiRequest<ApiResponse<{ order: DeliveryOrderDetail }>>(
+    `/delivery/orders/${encodeURIComponent(order_id)}/proof`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        delivery_proof_image_url: payload.delivery_proof_image_url ?? payload.photoUrl,
+        signature_name: payload.signature_name ?? payload.signatureName,
+        otp: payload.otp,
+        note: payload.note,
+      })
+    }
+  );
 }
 
 export async function updateDeliveryLocation(
   token: string,
   payload: { order_id?: string; latitude: number; longitude: number; accuracy?: number }
 ) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ success: boolean }>>("/delivery/location/update", {
-        method: "POST",
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return {
+        success: true,
+        message: "Location updated",
+        data: { success: true },
+        error: null
+      };
+    }
+    throw new ApiError("Authentication required", 401);
+  }
+
+  return apiRequest<ApiResponse<{ success: boolean }>>("/delivery/location/update", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchDeliveryNotifications(token: string, signal?: AbortSignal) {
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return {
+        success: true,
+        message: "Notifications loaded",
+        data: { notifications: deliveryNotifications },
+        error: null
+      };
+    }
+    throw new ApiError("Authentication required", 401);
+  }
+
+  try {
+    return await apiRequest<ApiResponse<{ notifications: DeliveryNotification[] }>>("/delivery/notifications", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      return {
+        success: true,
+        message: "Notifications loaded",
+        data: { notifications: deliveryNotifications },
+        error: null
+      };
+    }
+    throw error;
+  }
+}
+
+export async function fetchDeliveryEarnings(token: string, signal?: AbortSignal) {
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return {
+        success: true,
+        message: "Earnings loaded",
+        data: { total: 2450.5, pendingCod: 1200, settlements: 1250.5 },
+        error: null
+      };
+    }
+    throw new ApiError("Authentication required", 401);
+  }
+
+  try {
+    return await apiRequest<ApiResponse<{ total: number; pendingCod: number; settlements: number }>>(
+      "/delivery/earnings",
+      {
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-    } catch {
-      // Fall through to mock
+        cache: "no-store",
+        signal,
+      }
+    );
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      return {
+        success: true,
+        message: "Earnings loaded",
+        data: { total: 2450.5, pendingCod: 1200, settlements: 1250.5 },
+        error: null
+      };
     }
+    throw error;
   }
-
-  // Fallback: return success
-  return {
-    success: true,
-    message: "Location updated",
-    data: { success: true },
-    error: null
-  };
 }
 
-export async function fetchDeliveryNotifications(token: string) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ notifications: DeliveryNotification[] }>>("/delivery/notifications", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-    } catch {
-      // Fall through to mock
+export async function fetchDeliveryPerformance(token: string, signal?: AbortSignal) {
+  if (!token) {
+    if (ENABLE_MOCK_FALLBACK) {
+      return {
+        success: true,
+        message: "Performance loaded",
+        data: { performance: deliveryPerformanceStats },
+        error: null
+      };
     }
+    throw new ApiError("Authentication required", 401);
   }
 
-  return {
-    success: true,
-    message: "Notifications loaded",
-    data: { notifications: deliveryNotifications },
-    error: null
-  };
-}
-
-export async function fetchDeliveryEarnings(token: string) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ total: number; pendingCod: number; settlements: number }>>(
-        "/delivery/earnings",
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
-    } catch {
-      // Fall through to mock
+  try {
+    return await apiRequest<ApiResponse<{ performance: DeliveryPerformanceStats }>>("/delivery/performance", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (shouldUseMockFallback(error)) {
+      return {
+        success: true,
+        message: "Performance loaded",
+        data: { performance: deliveryPerformanceStats },
+        error: null
+      };
     }
+    throw error;
   }
-
-  return {
-    success: true,
-    message: "Earnings loaded",
-    data: { total: 2450.5, pendingCod: 1200, settlements: 1250.5 },
-    error: null
-  };
-}
-
-export async function fetchDeliveryPerformance(token: string) {
-  if (token) {
-    try {
-      return await apiRequest<ApiResponse<{ performance: DeliveryPerformanceStats }>>("/delivery/performance", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-    } catch {
-      // Fall through to mock
-    }
-  }
-
-  return {
-    success: true,
-    message: "Performance loaded",
-    data: { performance: deliveryPerformanceStats },
-    error: null
-  };
 }

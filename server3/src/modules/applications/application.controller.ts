@@ -31,6 +31,7 @@ export async function submitServiceExecutorApplicationController(req: Request, r
 
 export async function getApplicationStatusController(req: Request, res: Response, next: NextFunction) {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     const query = applicationStatusQuerySchema.parse(req.query);
     const result = await applicationService.getStatus({
       applicationNumber: query.applicationNumber ?? query.applicationId,
@@ -46,6 +47,7 @@ export async function getEligibleShopsController(req: Request, res: Response, ne
   try {
     const role = typeof req.query.role === 'string' ? req.query.role : undefined;
     const shops = await applicationService.getEligibleShops(role);
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=30');
     sendSuccess(res, 200, 'Eligible shops fetched.', shops);
   } catch (error) {
     next(error);

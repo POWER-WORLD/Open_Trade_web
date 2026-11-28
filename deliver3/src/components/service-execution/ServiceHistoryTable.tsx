@@ -32,7 +32,7 @@ function ServiceHistoryCard({ booking }: { booking: ServiceBookingDetail }) {
         </div>
         <div>
           <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Duration</p>
-          <p className="mt-0.5 text-slate-900 font-semibold">{booking.workSession.totalDurationMinutes} min</p>
+          <p className="mt-0.5 text-slate-900 font-semibold">{booking.workSession?.totalDurationMinutes ?? 0} min</p>
         </div>
         <div>
           <p className="font-bold uppercase tracking-[0.2em] text-slate-500 text-[10px]">Rating</p>
@@ -86,8 +86,8 @@ export function ServiceHistoryTable({ bookings }: ServiceHistoryTableProps) {
                       <p className="text-xs font-medium text-slate-600">{booking.serviceName}</p>
                     </div>
                   </td>
-                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.category.name}</td>
-                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.workSession.totalDurationMinutes} min</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.category?.name ?? "Service"}</td>
+                  <td className="px-5 py-4 font-semibold text-slate-800">{booking.workSession?.totalDurationMinutes ?? 0} min</td>
                   <td className="px-5 py-4 font-semibold text-slate-800">{booking.rating?.toFixed(1) ?? "--"}</td>
                   <td className="px-5 py-4 font-semibold text-slate-800">{formatShortDate(booking.updatedAt)}</td>
                   <td className="px-5 py-4">

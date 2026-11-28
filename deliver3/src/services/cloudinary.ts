@@ -19,6 +19,8 @@ export interface CloudinaryUploadOptions {
   publicId?: string;
   tags?: string[];
   onProgress?: (percentage: number) => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export interface CloudinaryUploadResult {
@@ -216,13 +218,49 @@ export function uploadFileToCloudinary({
   publicId,
   tags,
   onProgress,
+  signal,
+  timeoutMs = 60000,
 }: CloudinaryUploadOptions): Promise<CloudinaryUploadResult> {
   const { cloud_name, upload_preset } = ensureCloudinaryConfig();
 
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Upload aborted', 'AbortError'));
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', upload_preset);
+
+    if (folder) {
+      formData.append('folder', folder);
+    }
+    if (publicId) {
+      formData.append('public_id', publicId);
+    }
+    if (tags && tags.length > 0) {
+      formData.append('tags', tags.join(','));
+    }
+
     if (typeof XMLHttpRequest !== 'undefined') {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', buildUploadEndpoint(cloud_name, resourceType));
+      xhr.timeout = timeoutMs;
+
+      const onAbort = () => {
+        xhr.abort();
+      };
+
+      const cleanup = () => {
+        if (signal) {
+          signal.removeEventListener('abort', onAbort);
+        }
+      };
+
+      if (signal) {
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
 
       xhr.upload.onprogress = (event) => {
         if (!onProgress || !event.lengthComputable) return;
@@ -231,6 +269,7 @@ export function uploadFileToCloudinary({
       };
 
       xhr.onload = () => {
+        cleanup();
         if (xhr.status < 200 || xhr.status >= 300) {
           try {
             const payload = JSON.parse(xhr.responseText) as { error?: { message?: string } };
@@ -281,42 +320,34 @@ export function uploadFileToCloudinary({
       };
 
       xhr.onerror = () => {
+        cleanup();
         reject(new Error('Network error: Unable to connect to Cloudinary upload endpoint'));
       };
 
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('upload_preset', upload_preset);
+      xhr.ontimeout = () => {
+        cleanup();
+        reject(new Error(`Cloudinary upload timed out after ${timeoutMs}ms`));
+      };
 
-      if (folder) {
-        formData.append('folder', folder);
-      }
-      if (publicId) {
-        formData.append('public_id', publicId);
-      }
-      if (tags && tags.length > 0) {
-        formData.append('tags', tags.join(','));
-      }
+      xhr.onabort = () => {
+        cleanup();
+        reject(new DOMException('Upload aborted', 'AbortError'));
+      };
 
       xhr.send(formData);
     } else {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('upload_preset', upload_preset);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      const onAbort = () => controller.abort();
 
-      if (folder) {
-        formData.append('folder', folder);
-      }
-      if (publicId) {
-        formData.append('public_id', publicId);
-      }
-      if (tags && tags.length > 0) {
-        formData.append('tags', tags.join(','));
+      if (signal) {
+        signal.addEventListener('abort', onAbort, { once: true });
       }
 
       fetch(buildUploadEndpoint(cloud_name, resourceType), {
         method: 'POST',
         body: formData,
+        signal: controller.signal,
       })
         .then(async (res) => {
           if (!res.ok) {
@@ -346,7 +377,13 @@ export function uploadFileToCloudinary({
             resourceType: resolved_resource_type,
           });
         })
-        .catch(reject);
+        .catch(reject)
+        .finally(() => {
+          clearTimeout(timeoutId);
+          if (signal) {
+            signal.removeEventListener('abort', onAbort);
+          }
+        });
     }
   });
 }
@@ -465,7 +502,7 @@ export function buildCloudinaryUrl(
   return `https://${CLOUDINARY_HOST}/${cloud_name}/image/upload/${transformString}/${cleanPublicId}`;
 }
 
-export default {
+const cloudinaryService = {
   uploadFileToCloudinary,
   uploadFilesToCloudinary,
   uploadImageToCloudinary,
@@ -481,3 +518,5 @@ export default {
   DEFAULT_CLOUDINARY_CLOUD_NAME,
   DEFAULT_CLOUDINARY_UPLOAD_PRESET,
 };
+
+export default cloudinaryService;

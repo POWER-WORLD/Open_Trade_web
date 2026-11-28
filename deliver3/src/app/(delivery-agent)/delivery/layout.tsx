@@ -1,14 +1,7 @@
-"use client";
-
 import type { ReactNode } from "react";
 
-import AppShell from "@/components/layout/AppShell";
-import { deliveryNavigation } from "@/constants/navigation";
+import DeliveryShell from "@/components/layout/DeliveryShell";
 
 export default function DeliveryLayout({ children }: { children: ReactNode }) {
-  return (
-    <AppShell role="delivery-agent" navItems={deliveryNavigation}>
-      {children}
-    </AppShell>
-  );
+  return <DeliveryShell>{children}</DeliveryShell>;
 }

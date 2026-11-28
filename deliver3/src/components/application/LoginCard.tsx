@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Lock,
@@ -22,20 +22,30 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { loginEmployee, updateInitialPassword } from "@/services/applications";
-import { setSessionCookies } from "@/lib/session";
-import type { ApplicationRole, ApplicationLoginResult } from "@/types/application";
+import { useAuthStore } from "@/store/authStore";
+import type { ApplicationRole } from "@/types/application";
+import type { AccountStatus } from "@/types/auth";
 import { cn } from "@/lib/utils";
 
 interface LoginCardProps {
+  initialEmployeeId?: string;
+  initialRole?: ApplicationRole;
   onSuccess?: (session: { token: string; role: string; employeeId: string; status: string }) => void;
 }
 
-export default function LoginCard({ onSuccess }: LoginCardProps) {
+export default function LoginCard({
+  initialEmployeeId = "",
+  initialRole = "delivery-agent",
+  onSuccess,
+}: LoginCardProps) {
   const router = useRouter();
-  const [employeeId, setEmployeeId] = useState("");
+  const setSession = useAuthStore((state) => state.setSession);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [employeeId, setEmployeeId] = useState(initialEmployeeId);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<ApplicationRole>("delivery-agent");
+  const [role, setRole] = useState<ApplicationRole>(initialRole);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "success">("idle");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -45,19 +55,13 @@ export default function LoginCard({ onSuccess }: LoginCardProps) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [pendingSession, setPendingSession] = useState<ApplicationLoginResult | null>(null);
 
-  // Prepopulate from URL search parameters if available
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const urlEmpId = params.get("employeeId");
-      const urlRole = params.get("role");
-      if (urlEmpId) setEmployeeId(urlEmpId);
-      if (urlRole === "delivery-agent" || urlRole === "service-executor") {
-        setRole(urlRole);
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
       }
-    }
+    };
   }, []);
 
   async function handleLoginSubmit(event: FormEvent<HTMLFormElement>) {
@@ -76,14 +80,22 @@ export default function LoginCard({ onSuccess }: LoginCardProps) {
 
       // If account requires one-time temporary password update
       if (result.mustChangePassword) {
-        setPendingSession(result);
         setIsChangingPassword(true);
         setStatus("idle");
         setMessage("One-time temporary password verified. Please set your permanent password to continue.");
         return;
       }
 
-      setSessionCookies(result.token, result.role);
+      setSession({
+        token: result.token,
+        profile: {
+          id: result.employeeId,
+          employeeId: result.employeeId,
+          name: result.name,
+          role: result.role,
+          status: (result.status as AccountStatus) || "active",
+        },
+      });
       setStatus("success");
       setMessage(`Login successful. ${result.role === "delivery-agent" ? "Delivery Ops" : "Service Console"} access granted.`);
       onSuccess?.({ token: result.token, role: result.role, employeeId: result.employeeId, status: result.status });
@@ -123,12 +135,24 @@ export default function LoginCard({ onSuccess }: LoginCardProps) {
         role,
       });
 
-      setSessionCookies(updated.token, updated.role);
+      setSession({
+        token: updated.token,
+        profile: {
+          id: updated.employeeId,
+          employeeId: updated.employeeId,
+          name: updated.name,
+          role: updated.role,
+          status: (updated.status as AccountStatus) || "active",
+        },
+      });
       setStatus("success");
       setMessage("Permanent password set successfully! Redirecting to your dashboard...");
       onSuccess?.({ token: updated.token, role: updated.role, employeeId: updated.employeeId, status: updated.status });
 
-      setTimeout(() => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = setTimeout(() => {
         router.push(updated.role === "delivery-agent" ? "/delivery/dashboard" : "/executor/dashboard");
       }, 700);
     } catch (error) {

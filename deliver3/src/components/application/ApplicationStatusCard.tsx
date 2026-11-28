@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Copy, Check, Eye, EyeOff, KeyRound, ShieldAlert, ArrowRight, ShieldCheck } from "lucide-react";
 
@@ -65,6 +65,15 @@ function getStatusMessage(result: ApplicationStatusResult, isVerified: boolean) 
 export default function ApplicationStatusCard({ result }: ApplicationStatusCardProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [copiedField, setCopiedField] = useState<"id" | "pwd" | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const isVerified = result?.status === "approved" && Boolean(result.employeeId);
   const roleLabel = result ? applicationRoleOptions.find((option) => option.role === result.role)?.label ?? result.role : null;
@@ -74,7 +83,10 @@ export default function ApplicationStatusCard({ result }: ApplicationStatusCardP
     if (!text) return;
     navigator.clipboard.writeText(text);
     setCopiedField(field);
-    setTimeout(() => setCopiedField(null), 2000);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => setCopiedField(null), 2000);
   };
 
   return (

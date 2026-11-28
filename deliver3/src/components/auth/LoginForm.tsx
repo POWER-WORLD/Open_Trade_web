@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useShallow } from "zustand/react/shallow";
 
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -16,7 +17,14 @@ export default function LoginForm() {
   const [employeeId, setEmployeeId] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<OpsRole>("delivery-agent");
-  const { login, status, error, profile } = useAuthStore();
+  const { login, status, error, profile } = useAuthStore(
+    useShallow((state) => ({
+      login: state.login,
+      status: state.status,
+      error: state.error,
+      profile: state.profile,
+    }))
+  );
 
   useEffect(() => {
     if (status === "authenticated" && profile) {

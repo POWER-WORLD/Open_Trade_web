@@ -2,11 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Building2,
   CheckCircle2,
   Search,
   ShieldCheck,
-  Store,
   Sparkles,
   MapPin,
   RotateCcw,
@@ -19,7 +17,6 @@ import {
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
 import { fetchEligibleShops } from "@/services/applications";
 import type { ApplicationRole, ShopOption } from "@/types/application";
 import { cn } from "@/lib/utils";
@@ -48,25 +45,25 @@ export default function ShopSelectionStep({
   const [customShopId, setCustomShopId] = useState("");
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     async function loadShops() {
       setLoading(true);
       try {
-        const data = await fetchEligibleShops(role);
-        if (isMounted) {
+        const data = await fetchEligibleShops(role, controller.signal);
+        if (!controller.signal.aborted) {
           setShops(data);
         }
       } catch {
         // Fallback handled via empty shops state in UI
       } finally {
-        if (isMounted) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
     }
     void loadShops();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [role]);
 
@@ -278,7 +275,6 @@ export default function ShopSelectionStep({
           {filteredShops.map((shop) => {
             const isSelected = selectedShopId === shop.shop_id;
             const isGoods = shop.shopType === "goods";
-            const isServices = shop.shopType === "services";
             const isHybrid = shop.shopType === "hybrid_seller";
 
             return (

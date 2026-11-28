@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
@@ -12,16 +13,29 @@ import { useServiceExecutionStore } from "@/store/serviceExecutionStore";
 
 export default function ExecutorDashboardPage() {
   const { token, ready } = useServiceExecutorSession();
-  const { dashboard, bookings, performance, fetchDashboard, fetchNotifications, fetchPerformance } = useServiceExecutionStore();
+  const { dashboard, bookings, performance, error, fetchDashboard, fetchNotifications, fetchPerformance } =
+    useServiceExecutionStore(
+      useShallow((state) => ({
+        dashboard: state.dashboard,
+        bookings: state.bookings,
+        performance: state.performance,
+        error: state.error,
+        fetchDashboard: state.fetchDashboard,
+        fetchNotifications: state.fetchNotifications,
+        fetchPerformance: state.fetchPerformance,
+      }))
+    );
 
   useEffect(() => {
     if (!ready || !token) {
       return;
     }
 
-    void fetchDashboard();
-    void fetchNotifications();
-    void fetchPerformance();
+    const controller = new AbortController();
+    void fetchDashboard({ signal: controller.signal });
+    void fetchNotifications({ signal: controller.signal });
+    void fetchPerformance({ signal: controller.signal });
+    return () => controller.abort();
   }, [fetchDashboard, fetchNotifications, fetchPerformance, ready, token]);
 
   const stats = dashboard ?? {
@@ -45,12 +59,28 @@ export default function ExecutorDashboardPage() {
 
       <ServiceDashboardStats stats={stats} performance={performance} />
 
+      {error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+          {error}
+        </div>
+      ) : null}
+
       <SectionHeader title="Assigned service queue" description="Bookings currently assigned to you." />
       {bookings.length === 0 ? (
         <EmptyState
           title="No service bookings yet"
           description="Assigned bookings will appear here once dispatch routes them to your account."
-          action={<Button onClick={() => { void fetchDashboard(); void fetchNotifications(); void fetchPerformance(); }}>Refresh dashboard</Button>}
+          action={
+            <Button
+              onClick={() => {
+                void fetchDashboard({ force: true });
+                void fetchNotifications({ force: true });
+                void fetchPerformance({ force: true });
+              }}
+            >
+              Refresh dashboard
+            </Button>
+          }
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">

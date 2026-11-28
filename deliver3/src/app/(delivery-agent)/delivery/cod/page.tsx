@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { DollarSign, Wallet } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 
 import { DeliveryHistoryTable } from "@/components/delivery/DeliveryHistoryTable";
 import { DeliveryStatsCard } from "@/components/delivery/DeliveryStatsCard";
@@ -14,18 +15,32 @@ import { useDeliveryStore } from "@/store/deliveryStore";
 
 export default function DeliveryCodPage() {
   const { token, ready } = useDeliverySession();
-  const { orders, earnings, fetchOrders, fetchEarnings } = useDeliveryStore();
+  const { historyOrders, earnings, error, fetchHistoryOrders, fetchEarnings } = useDeliveryStore(
+    useShallow((state) => ({
+      historyOrders: state.historyOrders,
+      earnings: state.earnings,
+      error: state.error,
+      fetchHistoryOrders: state.fetchHistoryOrders,
+      fetchEarnings: state.fetchEarnings,
+    }))
+  );
 
   useEffect(() => {
     if (!ready || !token) {
       return;
     }
-    void fetchOrders(token);
-    void fetchEarnings(token);
-  }, [fetchEarnings, fetchOrders, ready, token]);
+    const controller = new AbortController();
+    void fetchHistoryOrders(token, { signal: controller.signal });
+    void fetchEarnings(token, { signal: controller.signal });
+    return () => controller.abort();
+  }, [fetchEarnings, fetchHistoryOrders, ready, token]);
 
-  const codOrders = orders.filter((order) => order.paymentType === "cod");
-  const codTotal = codOrders.reduce((sum, order) => sum + order.codAmount, 0);
+  const { codOrders, codTotal } = useMemo(() => {
+    const filtered = historyOrders.filter((order) => order.paymentType === "cod");
+    const total = filtered.reduce((sum, order) => sum + order.codAmount, 0);
+    return { codOrders: filtered, codTotal: total };
+  }, [historyOrders]);
+
   const codSettlement = earnings ?? { total: 0, pendingCod: 0, settlements: 0 };
 
   return (
@@ -33,8 +48,25 @@ export default function DeliveryCodPage() {
       <SectionHeader
         title="COD Management"
         description="Review cash collections, settlement totals, and delivery records with COD outstanding."
-        action={<Button onClick={() => { if (token) { void fetchOrders(token); void fetchEarnings(token); } }}>Refresh</Button>}
+        action={
+          <Button
+            onClick={() => {
+              if (token) {
+                void fetchHistoryOrders(token, { force: true });
+                void fetchEarnings(token, { force: true });
+              }
+            }}
+          >
+            Refresh
+          </Button>
+        }
       />
+
+      {error ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+          {error}
+        </div>
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-3">
         <DeliveryStatsCard
@@ -58,9 +90,9 @@ export default function DeliveryCodPage() {
       </div>
 
       <Card className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Settlement summary</p>
-        <p className="text-sm text-slate-100">Total earnings tracked: {codSettlement.total.toFixed(2)}</p>
-        <p className="text-xs text-slate-400">Dispatch and finance teams can reconcile these totals after delivery completion.</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Settlement summary</p>
+        <p className="text-sm font-semibold text-slate-900">Total earnings tracked: {codSettlement.total.toFixed(2)}</p>
+        <p className="text-xs text-slate-600">Dispatch and finance teams can reconcile these totals after delivery completion.</p>
       </Card>
 
       {codOrders.length === 0 ? (
