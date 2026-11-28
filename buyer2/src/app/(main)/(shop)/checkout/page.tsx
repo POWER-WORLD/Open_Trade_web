@@ -14,6 +14,8 @@ import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 import type { CreateOrderInput } from "@/services/api";
 import type { BuyerAddress, BuyerCartItem } from "@/types/account";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PaymentMethod = "card" | "upi" | "net_banking" | "wallet" | "cod";
@@ -194,20 +196,20 @@ function CheckoutPageContent() {
       try {
         setIsLoading(true);
         setError("");
-        const addrRes = await buyerApi.getAddresses();
+        const shouldLoadCart = !isBuyNow && !isBookingMode;
+        const [addrRes, cartRes] = await Promise.all([
+          buyerApi.getAddresses({ signal: controller.signal }),
+          shouldLoadCart ? buyerApi.getCart({ signal: controller.signal }) : Promise.resolve(null),
+        ]);
+
         if (!controller.signal.aborted && isMounted) {
           const fetchedAddresses: BuyerAddress[] = addrRes?.data?.items ?? [];
           setAddresses(fetchedAddresses);
           const def = fetchedAddresses.find((a) => a.address_is_default) ?? fetchedAddresses[0];
           if (def) setSelectedAddressId(def.address_id);
-        }
 
-        // Only load cart items for cart-based product checkout
-        if (!isBuyNow && !isBookingMode) {
-          const cartRes = await buyerApi.getCart();
-          if (!controller.signal.aborted && isMounted) {
-            const cartData = cartRes?.data;
-            // Filter to products only when coming from cart products section
+          if (shouldLoadCart && cartRes) {
+            const cartData = cartRes.data;
             const allItems: BuyerCartItem[] = cartData?.items ?? [];
             const filtered = productsOnly
               ? allItems.filter((i) => (i.item_type === "product" || i.product_or_service === "product"))
@@ -215,7 +217,7 @@ function CheckoutPageContent() {
             const filteredTotal = filtered.reduce((sum, i) => sum + (i.order_item_price ?? 0) * i.order_item_quantity, 0);
             setCartItems(filtered);
             setCartTotal(filteredTotal);
-            setCartCurrency(cartData?.currency ?? "USD");
+            setCartCurrency(cartData?.currency ?? "INR");
           }
         }
       } catch (err: unknown) {
@@ -356,7 +358,7 @@ function CheckoutPageContent() {
         resolved_seller_id = buy_now_seller_id;
       } else if (!isBookingMode) {
         const cartSellerInfo = await resolve_cart_seller_id(cartItems);
-        resolved_seller_id = cart_seller_id ?? cartSellerInfo.seller_id;
+        resolved_seller_id = cart_seller_id || cartSellerInfo.seller_id;
         resolved_shop_id = cartSellerInfo.shop_id;
       }
 
@@ -444,7 +446,7 @@ function CheckoutPageContent() {
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5">
                     <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700">
-                      <i className="fa-solid fa-calendar-check text-primary" />
+                      <AppIcon name="calendar-check" className="text-primary" />
                       Appointment Schedule
                     </h2>
                   </div>
@@ -453,14 +455,14 @@ function CheckoutPageContent() {
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                         <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Appointment Date</p>
                         <p className="mt-1 font-bold text-slate-900 flex items-center gap-2">
-                          <i className="fa-regular fa-calendar text-primary" />
+                          <AppIcon name="calendar" className="text-primary" />
                           {bBookingDate ? new Date(bBookingDate).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : "Not specified"}
                         </p>
                       </div>
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                         <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Time Slot</p>
                         <p className="mt-1 font-bold text-slate-900 flex items-center gap-2">
-                          <i className="fa-regular fa-clock text-primary" />
+                          <AppIcon name="clock" className="text-primary" />
                           {bTimeSlot || "Not specified"}
                         </p>
                       </div>
@@ -484,7 +486,7 @@ function CheckoutPageContent() {
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5 flex items-center justify-between">
                     <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700">
-                      <i className="fa-solid fa-location-dot text-primary" />
+                      <AppIcon name="location-dot" className="text-primary" />
                       Delivery Address
                     </h2>
                     <button
@@ -492,21 +494,21 @@ function CheckoutPageContent() {
                       onClick={() => setIsAddAddressModalOpen(true)}
                       className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
                     >
-                      <i className="fa-solid fa-plus" />
+                      <AppIcon name="plus" />
                       Add New Address
                     </button>
                   </div>
                   <div className="p-5">
                     {addresses.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
-                        <i className="fa-solid fa-location-dot mb-3 text-2xl text-slate-300" />
+                        <AppIcon name="location-dot" className="mb-3 text-2xl text-slate-300" />
                         <p className="text-sm text-slate-500">No delivery addresses found.</p>
                         <button
                           type="button"
                           onClick={() => setIsAddAddressModalOpen(true)}
                           className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-xs font-bold text-slate-950 hover:brightness-105 shadow-xs transition"
                         >
-                          <i className="fa-solid fa-plus" />
+                          <AppIcon name="plus" />
                           Add Delivery Address
                         </button>
                       </div>
@@ -556,7 +558,7 @@ function CheckoutPageContent() {
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5">
                   <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700">
-                    <i className="fa-solid fa-shield-halved text-primary" />
+                    <AppIcon name="shield-halved" className="text-primary" />
                     Payment Method
                   </h2>
                 </div>
@@ -580,13 +582,13 @@ function CheckoutPageContent() {
                         disabled={isLoading || isSubmitting}
                         onChange={() => { setPaymentMethod(opt.id); setError(""); }}
                       />
-                      <i className={`${opt.icon} w-5 text-center text-base ${paymentMethod === opt.id ? "text-primary" : "text-slate-500"}`} />
+                      <AppIcon name={`${opt.icon} w-5 text-center text-base ${paymentMethod === opt.id ? "text-primary" : "text-slate-500"}`} />
                       <div className="flex-1">
                         <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
                         <p className="text-xs text-slate-500">{opt.description}</p>
                       </div>
                       {paymentMethod === opt.id && (
-                        <i className="fa-solid fa-circle-check text-primary" />
+                        <AppIcon name="circle-check" className="text-primary" />
                       )}
                     </label>
                   ))}
@@ -646,7 +648,7 @@ function CheckoutPageContent() {
                           />
                         </div>
                         <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <i className="fa-solid fa-lock text-emerald-500" />
+                          <AppIcon name="lock" className="text-emerald-500" />
                           Your card data is encrypted and secure.
                         </div>
                       </div>
@@ -726,7 +728,7 @@ function CheckoutPageContent() {
                     {paymentMethod === "cod" && (
                       <div className="space-y-2">
                         <div className="flex items-start gap-3">
-                          <i className="fa-solid fa-circle-info mt-0.5 text-amber-500" />
+                          <AppIcon name="circle-info" className="mt-0.5 text-amber-500" />
                           <div>
                             <p className="text-sm font-semibold text-slate-800">Cash on Delivery selected</p>
                             <p className="mt-1 text-xs text-slate-500">
@@ -751,7 +753,7 @@ function CheckoutPageContent() {
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="border-b border-slate-100 bg-slate-50 px-5 py-3.5">
                     <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700">
-                      <i className={`${isBookingMode ? "fa-solid fa-calendar-check" : "fa-solid fa-bag-shopping"} text-primary`} />
+                      <AppIcon name={`${isBookingMode ? "fa-solid fa-calendar-check" : "fa-solid fa-bag-shopping"} text-primary`} />
                       {isBookingMode ? "Booking Summary" : "Order Summary"}
                     </h2>
                   </div>
@@ -763,11 +765,11 @@ function CheckoutPageContent() {
                            <div key={`${item.item_id}-${idx}`} className="flex items-center gap-3">
                              {item.thumbnail ? (
                                <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                                 <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="48px" unoptimized />
+                                 <Image src={item.thumbnail} alt={item.title} fill className="object-cover" sizes="48px" unoptimized={shouldUnoptimizeImage(item.thumbnail)} />
                                 </div>
                              ) : (
                                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
-                                 <i className={`${isBookingMode ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
+                                 <AppIcon name={`${isBookingMode ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
                                </div>
                              )}
                              <div className="min-w-0 flex-1">
@@ -859,24 +861,24 @@ function CheckoutPageContent() {
                         </span>
                       ) : isBookingMode ? (
                         <>
-                          <i className="fa-solid fa-calendar-check mr-2" />
+                          <AppIcon name="calendar-check" className="mr-2" />
                           Confirm Booking — {orderCurrency} {finalTotal.toFixed(2)}
                         </>
                       ) : paymentMethod === "cod" ? (
                         <>
-                          <i className="fa-solid fa-truck mr-2" />
+                          <AppIcon name="truck" className="mr-2" />
                           Place Order (COD)
                         </>
                       ) : (
                         <>
-                          <i className="fa-solid fa-lock mr-2" />
+                          <AppIcon name="lock" className="mr-2" />
                           Pay {orderCurrency} {finalTotal.toFixed(2)}
                         </>
                       )}
                     </button>
 
                     <p className="mt-3 text-center text-[11px] text-slate-400">
-                      <i className="fa-solid fa-shield-halved mr-1 text-emerald-500" />
+                      <AppIcon name="shield-halved" className="mr-1 text-emerald-500" />
                       Secured by 256-bit SSL encryption
                     </p>
                   </div>
@@ -891,7 +893,7 @@ function CheckoutPageContent() {
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <i className="fa-solid fa-location-dot text-primary" />
+                  <AppIcon name="location-dot" className="text-primary" />
                   Add Delivery Address
                 </h3>
                 <button
@@ -899,7 +901,7 @@ function CheckoutPageContent() {
                   onClick={() => setIsAddAddressModalOpen(false)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
                 >
-                  <i className="fa-solid fa-xmark text-lg" />
+                  <AppIcon name="xmark" className="text-lg" />
                 </button>
               </div>
 
@@ -1037,12 +1039,12 @@ function CheckoutPageContent() {
                   >
                     {isSavingAddress ? (
                       <>
-                        <i className="fa-solid fa-circle-notch animate-spin" />
+                        <AppIcon name="circle-notch" className="animate-spin" />
                         Saving Address...
                       </>
                     ) : (
                       <>
-                        <i className="fa-solid fa-check" />
+                        <AppIcon name="check" />
                         Save & Use Address
                       </>
                     )}

@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { authApi } from "@/services/api";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -51,7 +52,7 @@ export default function ForgotPasswordPage() {
             Email address
           </label>
           <div className="relative">
-            <i className="fa-regular fa-envelope pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <AppIcon name="envelope" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="email"
               name="email"

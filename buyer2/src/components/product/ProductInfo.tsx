@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ProductInfoProps = {
   productName: string;
@@ -74,7 +75,7 @@ export const ProductInfo = memo(function ProductInfo({
       {/* Ratings & Reviews Bar */}
       <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200/60">
-          <i className="fa-solid fa-star text-amber-500 text-[11px]" />
+          <AppIcon name="star" className="text-amber-500 text-[11px]" />
           <span>{(rating || 0).toFixed(1)}</span>
         </div>
         <a
@@ -85,7 +86,7 @@ export const ProductInfo = memo(function ProductInfo({
         </a>
         <span className="text-slate-300">|</span>
         <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-          <i className="fa-solid fa-shield-check text-emerald-600" />
+          <AppIcon name="shield-check" className="text-emerald-600" />
           Verified Authentic
         </span>
       </div>
@@ -147,7 +148,7 @@ export const ProductInfo = memo(function ProductInfo({
       <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3.5 text-xs text-slate-600">
         <div className="flex items-start gap-2.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-            <i className="fa-solid fa-truck-fast text-[10px]" />
+            <AppIcon name="truck-fast" className="text-[10px]" />
           </span>
           <div className="min-w-0">
             <p className="font-semibold text-slate-800">Shipping</p>
@@ -157,7 +158,7 @@ export const ProductInfo = memo(function ProductInfo({
 
         <div className="flex items-start gap-2.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-            <i className="fa-regular fa-clock text-[10px]" />
+            <AppIcon name="clock" className="text-[10px]" />
           </span>
           <div className="min-w-0">
             <p className="font-semibold text-slate-800">Estimated Delivery</p>
@@ -167,7 +168,7 @@ export const ProductInfo = memo(function ProductInfo({
 
         <div className="flex items-start gap-2.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-            <i className="fa-solid fa-rotate-left text-[10px]" />
+            <AppIcon name="rotate-left" className="text-[10px]" />
           </span>
           <div className="min-w-0">
             <p className="font-semibold text-slate-800">Returns & Replacement</p>

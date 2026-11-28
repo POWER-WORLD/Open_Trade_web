@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
+import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { WorkSample, WorkSampleInput } from '@/types/portfolio';
 import { Upload, X, Plus, ExternalLink, Sparkles } from 'lucide-react';
 
@@ -238,8 +239,10 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
           {formData.coverImage && (
             <div className="relative mt-2 h-32 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
               <img
-                src={formData.coverImage}
+                src={buildCloudinaryUrl(formData.coverImage, { width: 640 })}
                 alt="Cover Preview"
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover"
                 onError={(e) => {
                   (e.target as HTMLImageElement).src =

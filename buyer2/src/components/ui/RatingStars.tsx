@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 /**
  * RatingStars — Accessible star rating visual indicator.
@@ -39,11 +40,10 @@ export const RatingStars = memo(function RatingStars({
             : "fa-regular fa-star text-slate-300";
 
         return (
-          <i
+          <AppIcon
             key={star}
             aria-hidden="true"
-            className={`${icon} ${star <= full || (hasHalf && star === full + 1) ? activeColorClass : ""} ${sizeClass}`}
-          />
+            name={`${icon} ${star <= full || (hasHalf && star === full + 1) ? activeColorClass : ""} ${sizeClass}`} />
         );
       })}
     </div>

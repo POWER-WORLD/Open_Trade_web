@@ -1,11 +1,34 @@
 import { useState, useEffect } from "react"
 
 const TOAST_LIMIT = 5
+const DEFAULT_TOAST_DURATION_MS = 5000
 
 let count = 0
 function generateId() {
 	count = (count + 1) % Number.MAX_VALUE
 	return count.toString()
+}
+
+const toastTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+const clearToastTimer = (id: string) => {
+	const existing = toastTimers.get(id)
+	if (existing) {
+		clearTimeout(existing)
+		toastTimers.delete(id)
+	}
+}
+
+const scheduleToastTimer = (id: string, duration: number | undefined, dismiss: () => void) => {
+	clearToastTimer(id)
+	if (duration === Infinity) {
+		return
+	}
+	const timeout = setTimeout(() => {
+		toastTimers.delete(id)
+		dismiss()
+	}, duration || DEFAULT_TOAST_DURATION_MS)
+	toastTimers.set(id, timeout)
 }
 
 const toastStore = {
@@ -37,26 +60,40 @@ const toastStore = {
 export const toast = ({ ...props }) => {
 	const id = generateId()
 
-	const update = (props) =>
+	const dismiss = () => {
+		clearToastTimer(id)
+		toastStore.setState((state) => ({
+			...state,
+			toasts: state.toasts.filter((t) => t.id !== id),
+		}))
+	}
+
+	const update = (nextProps) => {
 		toastStore.setState((state) => ({
 			...state,
 			toasts: state.toasts.map((t) =>
-				t.id === id ? { ...t, ...props } : t
+				t.id === id ? { ...t, ...nextProps } : t
 			),
 		}))
+		if ('duration' in nextProps) {
+			scheduleToastTimer(id, nextProps.duration, dismiss)
+		}
+	}
 
-	const dismiss = () => toastStore.setState((state) => ({
-		...state,
-		toasts: state.toasts.filter((t) => t.id !== id),
-	}))
-
-	toastStore.setState((state) => ({
-		...state,
-		toasts: [
+	toastStore.setState((state) => {
+		const nextToasts = [
 			{ ...props, id, dismiss },
 			...state.toasts,
-		].slice(0, TOAST_LIMIT),
-	}))
+		]
+		const overflowToasts = nextToasts.slice(TOAST_LIMIT)
+		overflowToasts.forEach((overflowToast) => clearToastTimer(overflowToast.id))
+		return {
+			...state,
+			toasts: nextToasts.slice(0, TOAST_LIMIT),
+		}
+	})
+
+	scheduleToastTimer(id, props.duration, dismiss)
 
 	return {
 		id,
@@ -69,32 +106,12 @@ export function useToast() {
 	const [state, setState] = useState(toastStore.getState())
 
 	useEffect(() => {
-		const unsubscribe = toastStore.subscribe((state) => {
-			setState(state)
+		const unsubscribe = toastStore.subscribe((nextState) => {
+			setState(nextState)
 		})
 
 		return unsubscribe
 	}, [])
-
-	useEffect(() => {
-		const timeouts = []
-
-		state.toasts.forEach((toast) => {
-			if (toast.duration === Infinity) {
-				return
-			}
-
-			const timeout = setTimeout(() => {
-				toast.dismiss()
-			}, toast.duration || 5000)
-
-			timeouts.push(timeout)
-		})
-
-		return () => {
-			timeouts.forEach((timeout) => clearTimeout(timeout))
-		}
-	}, [state.toasts])
 
 	return {
 		toast,

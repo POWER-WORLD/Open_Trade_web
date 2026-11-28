@@ -3,12 +3,26 @@ import { urlsConfig } from '../config/urls.config.js';
 import { authConfig } from '../config/auth.config.js';
 import { requireAuth } from '../modules/identity/index.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
+import { fetchJsonWithTimeout } from '../utils/httpClient.js';
 
 const router = express.Router();
-const BOOKING_STATUS_VALUES = ['pending', 'confirmed', 'executor_assigned', 'in_progress', 'paused', 'completed', 'cancelled', 'failed'];
+const BOOKING_STATUS_VALUES = [
+  'pending',
+  'confirmed',
+  'executor_assigned',
+  'in_progress',
+  'paused',
+  'completed',
+  'cancelled',
+  'failed'
+];
 
 const getInternalKey = () => {
-  const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
+  const rawKey =
+    authConfig.internalServiceKeys?.seller ||
+    process.env.SELLER_INTERNAL_API_KEY ||
+    process.env.INTERNAL_SERVICE_KEY ||
+    'openedtrade-internal-service-key-2026';
   return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
 };
 
@@ -69,7 +83,6 @@ router.get('/', requireAuth, async (req, res, next) => {
     const queryParams = new URLSearchParams();
     queryParams.set('seller_identifiers', sellerIdentifiers.join(','));
 
-    // Forward all parameters from the client query string
     Object.entries(req.query).forEach(([key, val]) => {
       if (val !== undefined && val !== null) {
         queryParams.set(key, String(val));
@@ -78,12 +91,15 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     const url = `${buyerBackendUrl}/api/internal/bookings?${queryParams.toString()}`;
 
-    let response;
+    let result;
     try {
-      response = await fetch(url, {
+      result = await fetchJsonWithTimeout(url, {
+        method: 'GET',
         headers: {
           'x-internal-service-key': getInternalKey()
-        }
+        },
+        timeoutMs: 8000,
+        retries: 1
       });
     } catch (networkErr) {
       console.warn('[Bookings Proxy] Buyer service unreachable:', networkErr.message);
@@ -100,19 +116,16 @@ router.get('/', requireAuth, async (req, res, next) => {
       });
     }
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return res.status(response.status).json({
+    if (!result.ok) {
+      return res.status(result.status).json({
         status: 'error',
-        message: `Failed to fetch bookings from buyer backend: ${errText}`
+        message: `Failed to fetch bookings from buyer backend: ${result.text}`
       });
     }
 
-    const resData = await response.json();
-
     res.json({
       status: 'success',
-      data: resData.data
+      data: result.data?.data
     });
   } catch (error) {
     next(error);
@@ -137,38 +150,45 @@ router.get('/:id', requireAuth, async (req, res, next) => {
     }
 
     const { id } = req.params;
+    const url = `${buyerBackendUrl}/api/internal/bookings/${encodeURIComponent(id)}`;
 
-    const url = `${buyerBackendUrl}/api/internal/bookings/${id}`;
-
-    const response = await fetch(url, {
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
-
-    if (response.status === 404) {
-      return res.status(404).json({ status: 'error', message: 'Booking not found' });
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      return res.status(response.status).json({
+    let result;
+    try {
+      result = await fetchJsonWithTimeout(url, {
+        method: 'GET',
+        headers: {
+          'x-internal-service-key': getInternalKey()
+        },
+        timeoutMs: 8000,
+        retries: 1
+      });
+    } catch (networkErr) {
+      const statusCode = networkErr?.code === 'CIRCUIT_OPEN' ? 503 : 504;
+      return res.status(statusCode).json({
         status: 'error',
-        message: `Failed to fetch booking from buyer backend: ${errText}`
+        message: `Buyer backend unavailable: ${networkErr.message}`
       });
     }
 
-    const resData = await response.json();
+    if (result.status === 404) {
+      return res.status(404).json({ status: 'error', message: 'Booking not found' });
+    }
 
-    // Security validation: verify booking belongs to this seller
-    const booking_provider_id = resData.data?.booking?.provider_id || resData.data?.booking?.seller_id;
+    if (!result.ok) {
+      return res.status(result.status).json({
+        status: 'error',
+        message: `Failed to fetch booking from buyer backend: ${result.text}`
+      });
+    }
+
+    const booking_provider_id = result.data?.data?.booking?.provider_id || result.data?.data?.booking?.seller_id;
     if (!sellerIdentifiers.includes(booking_provider_id)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this booking' });
     }
 
     res.json({
       status: 'success',
-      data: resData.data
+      data: result.data?.data
     });
   } catch (error) {
     next(error);
@@ -199,35 +219,43 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Invalid status' });
     }
 
-    const url = `${buyerBackendUrl}/api/internal/bookings/${id}/status`;
+    const url = `${buyerBackendUrl}/api/internal/bookings/${encodeURIComponent(id)}/status`;
 
-    const response = await fetch(url, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-internal-service-key': getInternalKey()
-      },
-      body: JSON.stringify({ status })
-    });
-
-    if (response.status === 404) {
-      return res.status(404).json({ status: 'error', message: 'Booking not found' });
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      return res.status(response.status).json({
+    let result;
+    try {
+      result = await fetchJsonWithTimeout(url, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-internal-service-key': getInternalKey()
+        },
+        body: JSON.stringify({ status }),
+        timeoutMs: 8000,
+        retries: 0
+      });
+    } catch (networkErr) {
+      const statusCode = networkErr?.code === 'CIRCUIT_OPEN' ? 503 : 504;
+      return res.status(statusCode).json({
         status: 'error',
-        message: `Failed to update booking status on buyer backend: ${errText}`
+        message: `Buyer backend unavailable: ${networkErr.message}`
       });
     }
 
-    const resData = await response.json();
+    if (result.status === 404) {
+      return res.status(404).json({ status: 'error', message: 'Booking not found' });
+    }
+
+    if (!result.ok) {
+      return res.status(result.status).json({
+        status: 'error',
+        message: `Failed to update booking status on buyer backend: ${result.text}`
+      });
+    }
 
     res.json({
       status: 'success',
       message: 'Booking status updated',
-      data: resData.data
+      data: result.data?.data
     });
   } catch (error) {
     next(error);

@@ -11,6 +11,8 @@ import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { UserProfileSkeleton } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import type { BuyerActivitySummary, BuyerProfile } from "@/types/account";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 const EMPTY_ACTIVITY: BuyerActivitySummary = {
   cart_items: 0,
@@ -130,7 +132,7 @@ function ProfilePageContent() {
                           fill
                           sizes="80px"
                           className="object-cover"
-                          unoptimized
+                          unoptimized={shouldUnoptimizeImage(profile.buyer_profile_image)}
                         />
                       </div>
                     ) : (
@@ -156,7 +158,7 @@ function ProfilePageContent() {
                         )}
                         {profile?.buyer_loyalty_tier && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 border border-amber-200 capitalize">
-                            <i className="fa-solid fa-crown text-[10px] text-amber-600" />
+                            <AppIcon name="crown" className="text-[10px] text-amber-600" />
                             {profile.buyer_loyalty_tier} Tier
                           </span>
                         )}
@@ -164,11 +166,11 @@ function ProfilePageContent() {
                       <h2 className="mt-1 text-2xl font-bold text-slate-900">{profile?.buyer_full_name}</h2>
                       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
                         <span className="flex items-center gap-1.5">
-                          <i className="fa-regular fa-envelope text-slate-400" />
+                          <AppIcon name="envelope" className="text-slate-400" />
                           {profile?.buyer_email}
                         </span>
                         <span className="flex items-center gap-1.5">
-                          <i className="fa-solid fa-phone text-slate-400" />
+                          <AppIcon name="phone" className="text-slate-400" />
                           {profile?.buyer_phone_number}
                         </span>
                       </div>
@@ -182,7 +184,7 @@ function ProfilePageContent() {
                         isLoading ? "pointer-events-none opacity-50" : ""
                       }`}
                     >
-                      <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                      <AppIcon name="pen-to-square" aria-hidden="true" />
                       Edit Profile
                     </Link>
                   </div>
@@ -197,11 +199,11 @@ function ProfilePageContent() {
                     badge={
                       profile?.buyer_email_verified ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
-                          <i className="fa-solid fa-circle-check text-[11px]" /> Verified
+                          <AppIcon name="circle-check" className="text-[11px]" /> Verified
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
-                          <i className="fa-solid fa-circle-exclamation text-[11px]" /> Unverified
+                          <AppIcon name="circle-exclamation" className="text-[11px]" /> Unverified
                         </span>
                       )
                     }
@@ -213,11 +215,11 @@ function ProfilePageContent() {
                     badge={
                       profile?.buyer_phone_verified ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
-                          <i className="fa-solid fa-circle-check text-[11px]" /> Verified
+                          <AppIcon name="circle-check" className="text-[11px]" /> Verified
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
-                          <i className="fa-solid fa-circle-exclamation text-[11px]" /> Unverified
+                          <AppIcon name="circle-exclamation" className="text-[11px]" /> Unverified
                         </span>
                       )
                     }
@@ -317,7 +319,7 @@ function ProfilePageContent() {
                   className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md"
                 >
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-                    <i className="fa-solid fa-location-dot text-lg" />
+                    <AppIcon name="location-dot" className="text-lg" />
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">Delivery Addresses</h4>
@@ -330,7 +332,7 @@ function ProfilePageContent() {
                   className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md"
                 >
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                    <i className="fa-solid fa-box-open text-lg" />
+                    <AppIcon name="box-open" className="text-lg" />
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">Order History</h4>
@@ -343,7 +345,7 @@ function ProfilePageContent() {
                   className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm transition hover:border-rose-300 hover:bg-rose-50"
                 >
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-                    <i className="fa-solid fa-shield-halved text-lg" />
+                    <AppIcon name="shield-halved" className="text-lg" />
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-rose-900">Account Security</h4>
@@ -390,35 +392,35 @@ function ProfilePageContent() {
                 <ul className="mt-3 space-y-2 text-sm text-slate-700">
                     <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
                       <span className="flex items-center gap-2">
-                        <i className="fa-solid fa-cart-shopping text-slate-400" />
+                        <AppIcon name="cart-shopping" className="text-slate-400" />
                         <span>Active Cart Items</span>
                       </span>
                       <span className="font-bold text-slate-900">{activity.cart_items}</span>
                     </li>
                     <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
                       <span className="flex items-center gap-2">
-                        <i className="fa-regular fa-heart text-slate-400" />
+                        <AppIcon name="heart" className="text-slate-400" />
                         <span>Watchlist Items</span>
                       </span>
                       <span className="font-bold text-slate-900">{activity.wishlist_items}</span>
                     </li>
                     <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
                       <span className="flex items-center gap-2">
-                        <i className="fa-solid fa-box-open text-slate-400" />
+                        <AppIcon name="box-open" className="text-slate-400" />
                         <span>Completed Orders</span>
                       </span>
                       <span className="font-bold text-slate-900">{activity.total_orders}</span>
                     </li>
                     <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
                       <span className="flex items-center gap-2">
-                        <i className="fa-solid fa-calendar-check text-slate-400" />
+                        <AppIcon name="calendar-check" className="text-slate-400" />
                         <span>Service Bookings</span>
                       </span>
                       <span className="font-bold text-slate-900">{activity.total_bookings ?? 0}</span>
                     </li>
                     <li className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
                       <span className="flex items-center gap-2">
-                        <i className="fa-solid fa-location-dot text-slate-400" />
+                        <AppIcon name="location-dot" className="text-slate-400" />
                         <span>Saved Addresses</span>
                       </span>
                       <span className="font-bold text-slate-900">{activity.total_addresses ?? 0}</span>
@@ -468,7 +470,7 @@ function StatCard({ label, value, icon }: StatCardProps) {
       </div>
       {icon && (
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-2xs">
-          <i className={icon} />
+          <AppIcon name={icon} />
         </div>
       )}
     </div>

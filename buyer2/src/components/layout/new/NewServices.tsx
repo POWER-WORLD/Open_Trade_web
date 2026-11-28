@@ -1,10 +1,14 @@
-import { memo, useMemo } from "react";
+"use client";
+
+import { memo, useMemo, useState } from "react";
 
 import type { NewFilterState } from "@/components/layout/new/newFilterTypes";
+import { Pagination } from "@/components/shared/Pagination";
 import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/types/service";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface NewServicesProps {
   servicesData: ServiceData[];
@@ -13,6 +17,7 @@ export interface NewServicesProps {
 }
 
 const NEW_ITEMS_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const NEW_PAGE_SIZE = 20;
 
 const categoryKey = (value?: string) =>
   (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -33,6 +38,8 @@ const isRecentlyAdded = (createdAt: string | undefined, isNew?: boolean) => {
 };
 
 export const NewServices = memo(function NewServices({ servicesData, filters, onResetFilters }: NewServicesProps) {
+  const [currentPage, setCurrentPage] = useState(1);
+
   const newServices = useMemo(() => {
     const searchQuery = filters.searchQuery.trim().toLowerCase();
 
@@ -113,7 +120,7 @@ export const NewServices = memo(function NewServices({ servicesData, filters, on
           className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-12 text-center"
         >
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
-            <i className="fa-solid fa-sparkles text-lg" aria-hidden="true" />
+            <AppIcon name="sparkles" className="text-lg" aria-hidden="true" />
           </div>
           <h3 className="text-sm sm:text-base font-bold text-slate-900">No New Services Found</h3>
           <p className="mx-auto mt-1 max-w-sm text-xs sm:text-sm text-slate-500">
@@ -125,14 +132,17 @@ export const NewServices = memo(function NewServices({ servicesData, filters, on
               onClick={onResetFilters}
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             >
-              <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+              <AppIcon name="rotate-left" className="text-[11px]" aria-hidden="true" />
               <span>Reset Filters</span>
             </button>
           )}
         </div>
       ) : (
-        <div className={`grid ${SERVICE_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
-          {newServices.map((service, index) => {
+        <>
+          <div className={`grid ${SERVICE_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
+            {newServices
+              .slice((Math.min(currentPage, Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE))) - 1) * NEW_PAGE_SIZE, Math.min(currentPage, Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE))) * NEW_PAGE_SIZE)
+              .map((service, index) => {
             const price = service.service_price || service.pricing?.basePrice || 0;
             const durationMin = service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60;
 
@@ -176,7 +186,14 @@ export const NewServices = memo(function NewServices({ servicesData, filters, on
               </div>
             );
           })}
-        </div>
+          </div>
+          <Pagination
+            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE)))}
+            totalPages={Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE))}
+            onPageChange={setCurrentPage}
+            className="mt-4"
+          />
+        </>
       )}
     </section>
   );

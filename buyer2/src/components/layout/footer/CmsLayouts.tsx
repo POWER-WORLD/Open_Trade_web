@@ -9,6 +9,7 @@ import {
 } from "@/utils/cmsMetrics";
 
 import type { CmsPage } from "@/types/cms";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface AboutUsLayoutProps {
   page: CmsPage;
@@ -20,15 +21,11 @@ export const AboutUsLayout = memo(function AboutUsLayout({
   page,
   metrics: initialMetrics,
 }: AboutUsLayoutProps) {
-  const [platformMetrics, setPlatformMetrics] = useState<PlatformCmsMetrics | null>(
-    initialMetrics ?? null,
-  );
+  const [fetchedMetrics, setFetchedMetrics] = useState<PlatformCmsMetrics | null>(null);
   const [isLoadingMetrics, setIsLoadingMetrics] = useState<boolean>(!initialMetrics);
 
   useEffect(() => {
     if (initialMetrics) {
-      setPlatformMetrics(initialMetrics);
-      setIsLoadingMetrics(false);
       return;
     }
 
@@ -37,12 +34,12 @@ export const AboutUsLayout = memo(function AboutUsLayout({
       try {
         const fetched = await fetchPlatformCmsMetrics();
         if (isMounted) {
-          setPlatformMetrics(fetched);
+          setFetchedMetrics(fetched);
           setIsLoadingMetrics(false);
         }
       } catch {
         if (isMounted) {
-          setPlatformMetrics({
+          setFetchedMetrics({
             activeBuyers: 0,
             verifiedMerchants: 0,
             logisticHubs: 0,
@@ -58,6 +55,9 @@ export const AboutUsLayout = memo(function AboutUsLayout({
       isMounted = false;
     };
   }, [initialMetrics]);
+
+  const platformMetrics = initialMetrics ?? fetchedMetrics;
+  const resolvedLoading = initialMetrics ? false : isLoadingMetrics;
 
   const stats = useMemo(() => {
     return deriveAboutUsStatItems(platformMetrics);
@@ -96,7 +96,7 @@ export const AboutUsLayout = memo(function AboutUsLayout({
             title={stat.helperText}
           >
             <p className="text-3xl font-extrabold text-slate-800" aria-label={`${stat.value} ${stat.label}`}>
-              {isLoadingMetrics && !platformMetrics ? (
+              {resolvedLoading && !platformMetrics ? (
                 <span className="inline-block h-8 w-16 animate-pulse rounded bg-slate-200" />
               ) : (
                 stat.value
@@ -247,10 +247,10 @@ export const CareersLayout = memo(function CareersLayout({ page }: { page: CmsPa
                 <h4 className="text-base font-bold text-slate-800 mt-2">{job.title}</h4>
                 <div className="flex items-center gap-4 text-xs text-slate-500 mt-1">
                   <span className="flex items-center gap-1">
-                    <i className="fa-solid fa-location-dot" /> {job.loc}
+                    <AppIcon name="location-dot" /> {job.loc}
                   </span>
                   <span className="flex items-center gap-1">
-                    <i className="fa-solid fa-clock" /> {job.type}
+                    <AppIcon name="clock" /> {job.type}
                   </span>
                 </div>
               </div>
@@ -286,7 +286,7 @@ export const CareersLayout = memo(function CareersLayout({ page }: { page: CmsPa
               onClick={closeApplyModal}
               className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-800/80 text-gray-400 transition hover:bg-gray-700 hover:text-white"
             >
-              <i className="fa-solid fa-xmark text-sm" />
+              <AppIcon name="xmark" className="text-sm" />
             </button>
 
             <h3 className="text-lg font-bold mb-1">Apply for Position</h3>
@@ -295,7 +295,7 @@ export const CareersLayout = memo(function CareersLayout({ page }: { page: CmsPa
             {success ? (
               <div className="text-center py-6">
                 <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  <i className="fa-solid fa-check text-base" />
+                  <AppIcon name="check" className="text-base" />
                 </div>
                 <h4 className="text-base font-bold text-slate-100">Application Submitted!</h4>
                 <p className="mt-1.5 text-xs text-gray-400">Our HR coordinator will review your profile and contact you within 5 business days.</p>
@@ -350,7 +350,7 @@ export const CareersLayout = memo(function CareersLayout({ page }: { page: CmsPa
                   disabled={submitting}
                   className="w-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? <i className="fa-solid fa-spinner animate-spin text-sm" /> : "Submit Application"}
+                  {submitting ? <AppIcon name="spinner" className="animate-spin text-sm" /> : "Submit Application"}
                 </button>
               </form>
             )}
@@ -431,7 +431,7 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
           <div className="space-y-4 text-xs sm:text-sm">
             <div className="flex items-start gap-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
-                <i className="fa-solid fa-headset" />
+                <AppIcon name="headset" />
               </span>
               <div>
                 <p className="font-bold text-slate-700">Priority Support Desk</p>
@@ -441,7 +441,7 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
 
             <div className="flex items-start gap-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
-                <i className="fa-solid fa-envelope" />
+                <AppIcon name="envelope" />
               </span>
               <div>
                 <p className="font-bold text-slate-700">Official Help Email</p>
@@ -451,7 +451,7 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
 
             <div className="flex items-start gap-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
-                <i className="fa-solid fa-clock" />
+                <AppIcon name="clock" />
               </span>
               <div>
                 <p className="font-bold text-slate-700">Operational Hours</p>
@@ -546,7 +546,7 @@ export const ContactSupportLayout = memo(function ContactSupportLayout({ page }:
             disabled={loading}
             className="w-full sm:w-auto bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-105 text-slate-950 px-6 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer active:scale-95 disabled:opacity-50"
           >
-            {loading ? <i className="fa-solid fa-spinner animate-spin text-sm" /> : "Submit Help Request"}
+            {loading ? <AppIcon name="spinner" className="animate-spin text-sm" /> : "Submit Help Request"}
           </button>
         </form>
       </div>
@@ -650,7 +650,7 @@ export const ShippingLayout = memo(function ShippingLayout({ page }: { page: Cms
             <div className="mt-6 bg-slate-900 text-white rounded-xl p-4 border border-gray-800 text-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Estimated Cost</span>
               <p className="text-3xl font-extrabold text-primary mt-1">${calculated.toFixed(2)}</p>
-              <p className="text-xs text-gray-400 mt-2 font-mono"><i className="fa-solid fa-truck-fast mr-1" /> Transit time: {estDays}</p>
+              <p className="text-xs text-gray-400 mt-2 font-mono"><AppIcon name="truck-fast" className="mr-1" /> Transit time: {estDays}</p>
             </div>
           )}
         </div>
@@ -659,7 +659,7 @@ export const ShippingLayout = memo(function ShippingLayout({ page }: { page: Cms
       {/* Right panel: Static details */}
       <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
         <h3 className="text-xl font-bold text-slate-800 pb-3 mb-5 border-b border-slate-100 flex items-center gap-2">
-          <i className="fa-solid fa-truck text-primary" />
+          <AppIcon name="truck" className="text-primary" />
           Fulfillment Rates &amp; Policies
         </h3>
         <div className="prose prose-slate max-w-none text-slate-600 leading-relaxed text-sm sm:text-base whitespace-pre-line">
@@ -703,7 +703,7 @@ export const StandardPolicyLayout = memo(function StandardPolicyLayout({ page }:
       {/* Policy Options toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-6 py-4 border-b border-slate-100 bg-slate-50 gap-3">
         <div className="relative w-full sm:w-64">
-          <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+          <AppIcon name="magnifying-glass" className="absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchVal}
@@ -716,7 +716,7 @@ export const StandardPolicyLayout = memo(function StandardPolicyLayout({ page }:
           onClick={handlePrint}
           className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-95 cursor-pointer shrink-0"
         >
-          <i className="fa-solid fa-print text-slate-500" />
+          <AppIcon name="print" className="text-slate-500" />
           Print Document
         </button>
       </div>

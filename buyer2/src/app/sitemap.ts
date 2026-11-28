@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 import { SITE_CONFIG } from "@/config/site";
-import { getAllProducts } from "@/lib/productData";
-import { getAllServices } from "@/lib/serviceData";
-import { getAllShops } from "@/lib/shopData";
-import { getAllProviders } from "@/lib/providerData";
+import { getProductsPage } from "@/lib/productData";
+import { getServicesPage } from "@/lib/serviceData";
+import { getShopsPage } from "@/lib/shopData";
+import { getProvidersPage } from "@/lib/providerData";
 
 /**
  * Next.js Sitemap Route Handler
@@ -59,14 +59,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   }));
 
-  // Attempt dynamic inclusion of published products, services, shops, and providers
+  // Attempt dynamic inclusion of published products, services, shops, and providers (bounded compact pages)
   try {
-    const [products, services, shops, providers] = await Promise.all([
-      getAllProducts().catch(() => []),
-      getAllServices().catch(() => []),
-      getAllShops().catch(() => []),
-      getAllProviders().catch(() => []),
+    const [productsPage, servicesPage, shopsPage, providersPage] = await Promise.all([
+      getProductsPage({ limit: 200, compact: true }).catch(() => ({ items: [] })),
+      getServicesPage({ limit: 200, compact: true }).catch(() => ({ items: [] })),
+      getShopsPage({ limit: 200, compact: true }).catch(() => ({ items: [] })),
+      getProvidersPage({ limit: 200, compact: true }).catch(() => ({ items: [] })),
     ]);
+    const products = productsPage.items;
+    const services = servicesPage.items;
+    const shops = shopsPage.items;
+    const providers = providersPage.items;
 
     for (const product of products) {
       if (product.product_id) {

@@ -11,7 +11,9 @@ export class PriceInventoryManagementController {
       shop_id,
       filters: {
         search: req.query.search,
-        status: req.query.status
+        status: req.query.status,
+        page: req.query.page,
+        limit: req.query.limit
       }
     });
 

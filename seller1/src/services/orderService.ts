@@ -20,7 +20,8 @@ export const orderService = {
     date_from = '',
     date_to = '',
     min_value = '',
-    max_value = ''
+    max_value = '',
+    signal
   }: {
     token?: string;
     page?: number;
@@ -41,6 +42,7 @@ export const orderService = {
     date_to?: string;
     min_value?: string;
     max_value?: string;
+    signal?: AbortSignal;
   }) => {
     const params = new URLSearchParams({
       page: String(page),
@@ -71,7 +73,7 @@ export const orderService = {
       params.set(key, value);
     });
 
-    return apiRequest(`/api/seller/orders?${params.toString()}`, { method: "GET", token });
+    return apiRequest(`/api/seller/orders?${params.toString()}`, { method: "GET", token, signal });
   },
 
   getOrderById: async ({ token, order_id }: { token?: string; order_id: string }) => {

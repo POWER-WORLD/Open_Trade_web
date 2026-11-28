@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
-import { getAllProducts } from "@/lib/productData";
-import { getAllShops, getShopBySlug } from "@/lib/shopData";
+import { getProductsPage } from "@/lib/productData";
+import { getShopBySlug } from "@/lib/shopData";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG, buildStoreSchema, buildBreadcrumbSchema } from "@/config/site";
 
@@ -62,15 +62,17 @@ export async function generateMetadata({ params }: ShopRoutePageProps): Promise<
 
 export default async function ShopRoutePage({ params }: ShopRoutePageProps) {
   const { slug } = await params;
-  const [shop, shops, products] = await Promise.all([
-    getShopBySlug(slug),
-    getAllShops(),
-    getAllProducts(),
-  ]);
+  const shop = await getShopBySlug(slug);
 
   if (!shop) {
     notFound();
   }
+
+  const shopProductsPage = await getProductsPage({
+    shop: shop.shop_id || shop.shop_slug || slug,
+    limit: 48,
+    compact: true,
+  });
 
   const storeSchema = buildStoreSchema({
     shop_id: shop.shop_id,
@@ -99,8 +101,8 @@ export default async function ShopRoutePage({ params }: ShopRoutePageProps) {
       <JsonLd id="ld-store-breadcrumb" data={breadcrumbSchema} />
       <MainSiteShell
         selectedShop={shop}
-        shopsData={shops}
-        productsData={products}
+        shopsData={[shop]}
+        productsData={shopProductsPage.items}
       >
         {null}
       </MainSiteShell>

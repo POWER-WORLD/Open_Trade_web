@@ -36,6 +36,7 @@ async function dispatchMessageSyncToSeller(payload: Record<string, unknown>): Pr
         'x-internal-service-key': internalKey,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(2500),
     });
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
@@ -101,33 +102,10 @@ export async function getSellerIdentityAliases(rawId: string): Promise<string[]>
   const aliases = new Set<string>([norm]);
 
   try {
-    const shops = await marketplaceService.getShops();
-    const shop = shops.find(
-      (s) =>
-        formatIdentity(s.seller_id) === norm ||
-        formatIdentity(s.shop_id) === norm
-    );
-
-    if (shop) {
-      if (shop.seller_id) aliases.add(formatIdentity(shop.seller_id));
-      if (shop.shop_id) aliases.add(formatIdentity(shop.shop_id));
-    }
-  } catch {
-    // ignore
-  }
-
-  try {
-    const providers = await marketplaceService.getProviders();
-    const provider = providers.find(
-      (p) =>
-        formatIdentity(p.provider_id) === norm ||
-        formatIdentity(p.seller_id) === norm
-    );
-
-    if (provider) {
-      if (provider.provider_id) aliases.add(formatIdentity(provider.provider_id));
-      if (provider.seller_id) aliases.add(formatIdentity(provider.seller_id));
-    }
+    const resolved = await marketplaceService.getShopSellerAliases(rawId);
+    if (resolved.seller_id) aliases.add(formatIdentity(resolved.seller_id));
+    if (resolved.shop_id) aliases.add(formatIdentity(resolved.shop_id));
+    if (resolved.provider_id) aliases.add(formatIdentity(resolved.provider_id));
   } catch {
     // ignore
   }
@@ -662,6 +640,9 @@ export const messagesService = {
         return { items: [], totalItems: 0 };
       }
 
+      const userVariants = Array.from(
+        new Set([requestedUserId, requestedUserId.toLowerCase(), params.requestedUserId.trim()].filter(Boolean)),
+      );
       const fallbackRows = await BuyerMessageModel.aggregate<{
         _id: string;
         participants: string[];
@@ -672,14 +653,17 @@ export const messagesService = {
         unreadCount: number;
       }>([
         {
-          $addFields: {
-            senderUpper: { $toUpper: '$message_sender_id' },
-            receiverUpper: { $toUpper: '$message_receiver_id' },
+          $match: {
+            $or: [
+              { message_sender_id: { $in: userVariants } },
+              { message_receiver_id: { $in: userVariants } },
+            ],
           },
         },
         {
-          $match: {
-            $or: [{ senderUpper: requestedUserId }, { receiverUpper: requestedUserId }],
+          $addFields: {
+            senderUpper: { $toUpper: '$message_sender_id' },
+            receiverUpper: { $toUpper: '$message_receiver_id' },
           },
         },
         {
@@ -776,38 +760,20 @@ export const messagesService = {
       return { items: [], totalItems: 0 };
     }
 
-    // Consolidate duplicate conversations that share seller aliases
+    // Deduplicate conversations sharing seller aliases in-memory without write-on-read DB mutations
     const consolidatedConversations: ConversationDocument[] = [];
     const seenCounterpartAliases = new Set<string>();
+    const aliasResults = await Promise.all(
+      conversations.map((conv) => getSellerIdentityAliases(getCounterpartId(conv, actorAliasSet))),
+    );
 
-    for (const conv of conversations) {
-      const cId = getCounterpartId(conv, actorAliasSet);
-      const aliases = await getSellerIdentityAliases(cId);
+    for (let idx = 0; idx < conversations.length; idx++) {
+      const conv = conversations[idx]!;
+      const aliases = aliasResults[idx] ?? [];
       const matchedAlias = aliases.find((a) => seenCounterpartAliases.has(a));
 
       if (matchedAlias) {
-        const primary = consolidatedConversations.find((p) => {
-          const pCounterpart = getCounterpartId(p, actorAliasSet);
-          return aliases.includes(pCounterpart);
-        });
-
-        if (primary) {
-          BuyerMessageModel.updateMany(
-            { message_conversation_id: conv._id },
-            { $set: { message_conversation_id: primary._id } }
-          ).catch(() => {});
-
-          ConversationModel.deleteOne({ _id: conv._id }).catch(() => {});
-
-          if (new Date(conv.message_created_at).getTime() > new Date(primary.message_created_at).getTime()) {
-            primary.message_content = conv.message_content;
-            primary.message_type = conv.message_type;
-            primary.message_sender_id = conv.message_sender_id;
-            primary.message_created_at = conv.message_created_at;
-            primary.save().catch(() => {});
-          }
-          continue;
-        }
+        continue;
       }
 
       aliases.forEach((a) => seenCounterpartAliases.add(a));
@@ -990,31 +956,6 @@ export const messagesService = {
         { message_sender_id: { $in: counterpartAliases }, message_receiver_id: { $in: actorAliases } },
       ],
     };
-
-    // Auto re-parent split messages and clean duplicates
-    BuyerMessageModel.updateMany(
-      {
-        message_conversation_id: { $ne: conversation._id },
-        $or: [
-          { message_sender_id: { $in: actorAliases }, message_receiver_id: { $in: counterpartAliases } },
-          { message_sender_id: { $in: counterpartAliases }, message_receiver_id: { $in: actorAliases } },
-        ],
-      },
-      { $set: { message_conversation_id: conversation._id } },
-    ).catch(() => {});
-
-    ConversationModel.deleteMany({
-      _id: { $ne: conversation._id },
-      participants: { $in: actorAliases },
-      $or: [
-        { participants: { $in: counterpartAliases } },
-        {
-          participants_key: {
-            $in: counterpartAliases.map((alias) => buildParticipantsKey(actorAliases[0] || '', alias)),
-          },
-        },
-      ],
-    }).catch(() => {});
 
     if (params.search && params.search.trim()) {
       query.message_content = buildRegex(params.search.trim());

@@ -9,6 +9,7 @@
 import { memo, useCallback, useMemo } from "react";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import type { MainSectionCategoryOption, MainSectionSortOption } from "@/hooks/useMainSection";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export type FilterBarProps = {
   breadcrumbs?: string[];
@@ -181,7 +182,7 @@ export const FilterBar = memo(function FilterBar({
           ) : (
             <>
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
-                <i className="fa-solid fa-sliders text-[11px]" aria-hidden="true" />
+                <AppIcon name="sliders" className="text-[11px]" aria-hidden="true" />
               </span>
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800">Filter & Refine</span>
             </>
@@ -201,7 +202,7 @@ export const FilterBar = memo(function FilterBar({
               aria-label="Reset all filters"
               className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
-              <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+              <AppIcon name="rotate-left" className="text-[11px]" aria-hidden="true" />
               Reset Filters
             </button>
           ) : null}
@@ -213,7 +214,7 @@ export const FilterBar = memo(function FilterBar({
               aria-label={sidebarToggleLabel}
               className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 lg:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             >
-              <i className="fa-solid fa-sliders text-[10px]" aria-hidden="true" />
+              <AppIcon name="sliders" className="text-[10px]" aria-hidden="true" />
               {sidebarToggleLabel}
             </button>
           ) : null}
@@ -226,7 +227,7 @@ export const FilterBar = memo(function FilterBar({
         <label className="block sm:col-span-2 xl:col-span-2">
           <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Search</span>
           <div className="group relative">
-            <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 transition-colors group-focus-within:text-amber-600" aria-hidden="true" />
+            <AppIcon name="magnifying-glass" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 transition-colors group-focus-within:text-amber-600" aria-hidden="true" />
             <input
               type="text"
               value={searchQuery}
@@ -241,7 +242,7 @@ export const FilterBar = memo(function FilterBar({
                 onClick={() => onSearchQueryChange("")}
                 className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               >
-                <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />
+                <AppIcon name="xmark" className="text-[11px]" aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -366,7 +367,7 @@ export const FilterBar = memo(function FilterBar({
               title="Click to remove filter"
             >
               <span>{pill.label}</span>
-              <i className="fa-solid fa-xmark text-[9px] opacity-70" aria-hidden="true" />
+              <AppIcon name="xmark" className="text-[9px] opacity-70" aria-hidden="true" />
             </button>
           ))}
         </div>

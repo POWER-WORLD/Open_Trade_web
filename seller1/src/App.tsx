@@ -1,107 +1,108 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from './components/ProtectedRoute';
-import SellerRegistrationPage from './pages/sellerloginragistration/SellerRegistrationPage';
-import SellerLoginPage from './pages/sellerloginragistration/SellerLoginPage';
-import OTPVerificationPage from './pages/sellerloginragistration/OTPVerificationPage';
 import SellerLayout from './components/layout/SellerLayout';
-import DashboardOverviewPage from './pages/dashboard/DashboardOverviewPage';
+import { LoadingSpinner } from './components/ui/loading-spinner';
 import { Toaster } from 'react-hot-toast';
 
+const SellerRegistrationPage = lazy(() => import('./views/sellerloginragistration/SellerRegistrationPage'));
+const SellerLoginPage = lazy(() => import('./views/sellerloginragistration/SellerLoginPage'));
+const OTPVerificationPage = lazy(() => import('./views/sellerloginragistration/OTPVerificationPage'));
+const DashboardOverviewPage = lazy(() => import('./views/dashboard/DashboardOverviewPage'));
+
 // Feature Pages
-import AddProductPage from './pages/productmanagement/addproduct';
-import ProductShowPage from './pages/productmanagement/productshow';
-import OrdersPage from './pages/orders/OrdersPage';
-import OrderDetailsPage from './pages/orders/OrderDetailsPage';
-import CustomersPage from './pages/customers/CustomersPage';
-import BookingsPage from './pages/bookings/BookingsPage';
-import BookingDetailsPage from './pages/bookings/BookingDetailsPage';
-import PaymentsPage from './pages/payments/PaymentsPage';
-import PaymentTransactionsPage from './pages/payments/PaymentTransactionsPage';
-import PaymentPayoutsPage from './pages/payments/PaymentPayoutsPage';
-import PaymentSettingsPage from './pages/payments/PaymentSettingsPage';
-import ShopReviewsRatingsPage from './pages/reviews/ShopReviewsRatingsPage';
-import ProductReviewsRatingsPage from './pages/reviews/ProductReviewsRatingsPage';
-import ServiceReviewsRatingsPage from './pages/reviews/ServiceReviewsRatingsPage';
-import ProviderReviewsRatingsPage from './pages/reviews/ProviderReviewsRatingsPage';
-import AccReviewPage from './pages/settings/AccReviewPage';
-import ReportsPage from './pages/reports/ReportsPage';
-import AnalyticsDashboard from './pages/analytics/AnalyticsDashboard';
-import AnalyticsPerformancePage from './pages/analytics/AnalyticsPerformancePage';
-import ProductBestsellersPage from './pages/analytics/ProductBestsellersPage';
-import ProductMovementPage from './pages/analytics/ProductMovementPage';
-import ProductCartPage from './pages/analytics/ProductCartPage';
-import ServiceCompletionPage from './pages/analytics/ServiceCompletionPage';
-import ServiceRetentionPage from './pages/analytics/ServiceRetentionPage';
-import InventoryManagementPage from './pages/inventory/InventoryManagementPage';
-import InventorySkuPage from './pages/inventory/InventorySkuPage';
-import AddServicePage from './pages/servicemanagement/addservice';
-import ServicesPage from './pages/servicemanagement/servicesshow';
-import ServicePricingPoliciesPage from './pages/servicemanagement/ServicePricingPoliciesPage';
-import ServicePackagesManagementPage from './pages/servicemanagement/ServicePackagesManagementPage';
-import ServiceCategoriesPage from './pages/servicemanagement/ServiceCategoriesPage';
-import DashboardStatsPage from './pages/dashboard/DashboardStatsPage';
+const AddProductPage = lazy(() => import('./views/productmanagement/addproduct'));
+const ProductShowPage = lazy(() => import('./views/productmanagement/productshow'));
+const OrdersPage = lazy(() => import('./views/orders/OrdersPage'));
+const OrderDetailsPage = lazy(() => import('./views/orders/OrderDetailsPage'));
+const CustomersPage = lazy(() => import('./views/customers/CustomersPage'));
+const BookingsPage = lazy(() => import('./views/bookings/BookingsPage'));
+const BookingDetailsPage = lazy(() => import('./views/bookings/BookingDetailsPage'));
+const PaymentsPage = lazy(() => import('./views/payments/PaymentsPage'));
+const PaymentTransactionsPage = lazy(() => import('./views/payments/PaymentTransactionsPage'));
+const PaymentPayoutsPage = lazy(() => import('./views/payments/PaymentPayoutsPage'));
+const PaymentSettingsPage = lazy(() => import('./views/payments/PaymentSettingsPage'));
+const ShopReviewsRatingsPage = lazy(() => import('./views/reviews/ShopReviewsRatingsPage'));
+const ProductReviewsRatingsPage = lazy(() => import('./views/reviews/ProductReviewsRatingsPage'));
+const ServiceReviewsRatingsPage = lazy(() => import('./views/reviews/ServiceReviewsRatingsPage'));
+const ProviderReviewsRatingsPage = lazy(() => import('./views/reviews/ProviderReviewsRatingsPage'));
+const AccReviewPage = lazy(() => import('./views/settings/AccReviewPage'));
+const ReportsPage = lazy(() => import('./views/reports/ReportsPage'));
+const AnalyticsDashboard = lazy(() => import('./views/analytics/AnalyticsDashboard'));
+const AnalyticsPerformancePage = lazy(() => import('./views/analytics/AnalyticsPerformancePage'));
+const ProductBestsellersPage = lazy(() => import('./views/analytics/ProductBestsellersPage'));
+const ProductMovementPage = lazy(() => import('./views/analytics/ProductMovementPage'));
+const ProductCartPage = lazy(() => import('./views/analytics/ProductCartPage'));
+const ServiceCompletionPage = lazy(() => import('./views/analytics/ServiceCompletionPage'));
+const ServiceRetentionPage = lazy(() => import('./views/analytics/ServiceRetentionPage'));
+const InventoryManagementPage = lazy(() => import('./views/inventory/InventoryManagementPage'));
+const InventorySkuPage = lazy(() => import('./views/inventory/InventorySkuPage'));
+const AddServicePage = lazy(() => import('./views/servicemanagement/addservice'));
+const ServicesPage = lazy(() => import('./views/servicemanagement/servicesshow'));
+const ServicePricingPoliciesPage = lazy(() => import('./views/servicemanagement/ServicePricingPoliciesPage'));
+const ServicePackagesManagementPage = lazy(() => import('./views/servicemanagement/ServicePackagesManagementPage'));
+const ServiceCategoriesPage = lazy(() => import('./views/servicemanagement/ServiceCategoriesPage'));
+const DashboardStatsPage = lazy(() => import('./views/dashboard/DashboardStatsPage'));
 
 // Manufacturer Pages
-import DistributorManagement from './pages/manufacturer/DistributorManagement';
-import WarehouseManagement from './pages/manufacturer/WarehouseManagement';
-import BulkOrderRequests from './pages/manufacturer/BulkOrderRequests';
+const DistributorManagement = lazy(() => import('./views/manufacturer/DistributorManagement'));
+const WarehouseManagement = lazy(() => import('./views/manufacturer/WarehouseManagement'));
+const BulkOrderRequests = lazy(() => import('./views/manufacturer/BulkOrderRequests'));
 
 // Service Pages
-import AvailabilityCalendar from './pages/services/AvailabilityCalendar';
-import ServiceAreas from './pages/services/ServiceAreas';
-import CalendarHoursPage from './pages/services/CalendarHoursPage';
-import CalendarHolidaysPage from './pages/services/CalendarHolidaysPage';
-import CalendarViewPage from './pages/services/CalendarViewPage';
+const AvailabilityCalendar = lazy(() => import('./views/services/AvailabilityCalendar'));
+const ServiceAreas = lazy(() => import('./views/services/ServiceAreas'));
+const CalendarHoursPage = lazy(() => import('./views/services/CalendarHoursPage'));
+const CalendarHolidaysPage = lazy(() => import('./views/services/CalendarHolidaysPage'));
+const CalendarViewPage = lazy(() => import('./views/services/CalendarViewPage'));
 
 // Digital Pages
-import DigitalProductsPage from './pages/digital/DigitalProductsPage';
-import DownloadsPage from './pages/digital/DownloadsPage';
-import LicenseManagement from './pages/digital/LicenseManagement';
+const DigitalProductsPage = lazy(() => import('./views/digital/DigitalProductsPage'));
+const DownloadsPage = lazy(() => import('./views/digital/DownloadsPage'));
+const LicenseManagement = lazy(() => import('./views/digital/LicenseManagement'));
 
 // Additional Pages
-import MessagesPage from './pages/communication/MessagesPage';
-import ShippingPage from './pages/shipping/ShippingPage';
-import ShippingPartnersPage from './pages/shipping/ShippingPartnersPage';
-import ShippingTrackingPage from './pages/shipping/ShippingTrackingPage';
-import ShippingReturnsPage from './pages/shipping/ShippingReturnsPage';
-import PromotionsPage from './pages/marketing/PromotionsPage';
-import PromotionsCouponsPage from './pages/marketing/PromotionsCouponsPage';
-import PromotionsFlashSalesPage from './pages/marketing/PromotionsFlashSalesPage';
-import PromotionsCampaignsPage from './pages/marketing/PromotionsCampaignsPage';
-import ProductPerformancePage from './pages/analytics/ProductPerformancePage';
-import ServicePerformancePage from './pages/analytics/ServicePerformancePage';
-import PortfolioPage from './pages/portfolio/PortfolioPage';
-import PortfolioSamplesPage from './pages/portfolio/PortfolioSamplesPage';
-import PortfolioCertificationsPage from './pages/portfolio/PortfolioCertificationsPage';
-import PortfolioExperiencePage from './pages/portfolio/PortfolioExperiencePage';
-import NotificationsPage from './pages/notifications/NotificationsPage';
-import InquiriesPage from './pages/inquiries/InquiriesPage';
-import Profileinfo from './pages/settings/Profileinfo';
-import SpaceShopinfo from './pages/settings/SpaceShopinfo';
-import BusinessDetailsPage from './pages/settings/BusinessDetailsPage';
-import BankDetailsPage from './pages/settings/BankDetailsPage';
-import SecurityPage from './pages/settings/SecurityPage';
+const MessagesPage = lazy(() => import('./views/communication/MessagesPage'));
+const ShippingPage = lazy(() => import('./views/shipping/ShippingPage'));
+const ShippingPartnersPage = lazy(() => import('./views/shipping/ShippingPartnersPage'));
+const ShippingTrackingPage = lazy(() => import('./views/shipping/ShippingTrackingPage'));
+const ShippingReturnsPage = lazy(() => import('./views/shipping/ShippingReturnsPage'));
+const PromotionsPage = lazy(() => import('./views/marketing/PromotionsPage'));
+const PromotionsCouponsPage = lazy(() => import('./views/marketing/PromotionsCouponsPage'));
+const PromotionsFlashSalesPage = lazy(() => import('./views/marketing/PromotionsFlashSalesPage'));
+const PromotionsCampaignsPage = lazy(() => import('./views/marketing/PromotionsCampaignsPage'));
+const ProductPerformancePage = lazy(() => import('./views/analytics/ProductPerformancePage'));
+const ServicePerformancePage = lazy(() => import('./views/analytics/ServicePerformancePage'));
+const PortfolioPage = lazy(() => import('./views/portfolio/PortfolioPage'));
+const PortfolioSamplesPage = lazy(() => import('./views/portfolio/PortfolioSamplesPage'));
+const PortfolioCertificationsPage = lazy(() => import('./views/portfolio/PortfolioCertificationsPage'));
+const PortfolioExperiencePage = lazy(() => import('./views/portfolio/PortfolioExperiencePage'));
+const NotificationsPage = lazy(() => import('./views/notifications/NotificationsPage'));
+const InquiriesPage = lazy(() => import('./views/inquiries/InquiriesPage'));
+const Profileinfo = lazy(() => import('./views/settings/Profileinfo'));
+const SpaceShopinfo = lazy(() => import('./views/settings/SpaceShopinfo'));
+const BusinessDetailsPage = lazy(() => import('./views/settings/BusinessDetailsPage'));
+const BankDetailsPage = lazy(() => import('./views/settings/BankDetailsPage'));
+const SecurityPage = lazy(() => import('./views/settings/SecurityPage'));
 
 // Delivery Fleet Pages (Goods & Hybrid sellers)
-import DeliveryAgentsPage from './pages/fleet/DeliveryAgentsPage';
-import DeliveryApplicationsPage from './pages/fleet/DeliveryApplicationsPage';
-import DeliveryAssignmentsPage from './pages/fleet/DeliveryAssignmentsPage';
-import DeliveryAnalyticsPage from './pages/fleet/DeliveryAnalyticsPage';
+const DeliveryAgentsPage = lazy(() => import('./views/fleet/DeliveryAgentsPage'));
+const DeliveryApplicationsPage = lazy(() => import('./views/fleet/DeliveryApplicationsPage'));
+const DeliveryAssignmentsPage = lazy(() => import('./views/fleet/DeliveryAssignmentsPage'));
+const DeliveryAnalyticsPage = lazy(() => import('./views/fleet/DeliveryAnalyticsPage'));
 
 // Service Workforce Pages (Service & Hybrid sellers)
-import ServiceExecutorsPage from './pages/workforce/ServiceExecutorsPage';
-import ServiceApplicationsPage from './pages/workforce/ServiceApplicationsPage';
-import ServiceAssignmentsPage from './pages/workforce/ServiceAssignmentsPage';
-import ServiceWorkforceAnalyticsPage from './pages/workforce/ServiceWorkforceAnalyticsPage';
+const ServiceExecutorsPage = lazy(() => import('./views/workforce/ServiceExecutorsPage'));
+const ServiceApplicationsPage = lazy(() => import('./views/workforce/ServiceApplicationsPage'));
+const ServiceAssignmentsPage = lazy(() => import('./views/workforce/ServiceAssignmentsPage'));
+const ServiceWorkforceAnalyticsPage = lazy(() => import('./views/workforce/ServiceWorkforceAnalyticsPage'));
 
-const PlaceholderPage = ({ title }: { title: string }) => (
-  <div className="p-8 text-center">
-    <h1 className="text-2xl font-bold text-gray-900 mb-4">{title}</h1>
-    <p className="text-gray-500">This page is under construction.</p>
+const PageLoader: React.FC = () => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <LoadingSpinner size="lg" />
   </div>
 );
 
@@ -110,7 +111,8 @@ function App() {
     <HelmetProvider>
       <AuthProvider>
         <ScrollToTop />
-        <Routes>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
           <Route path="/" element={<Navigate to="/seller/login" replace />} />
           <Route path="/seller/register" element={<SellerRegistrationPage />} />
           <Route path="/seller/login" element={<SellerLoginPage />} />
@@ -235,7 +237,8 @@ function App() {
 
           {/* 404 Fallback */}
           <Route path="*" element={<div className="p-10 text-center"><h1>404 - Page Not Found</h1></div>} />
-        </Routes>
+          </Routes>
+        </Suspense>
         <Toaster position="top-right" />
       </AuthProvider>
     </HelmetProvider>

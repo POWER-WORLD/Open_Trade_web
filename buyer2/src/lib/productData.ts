@@ -1,6 +1,13 @@
 import { cache } from "react";
 import type { ProductData } from "@/types/product";
-import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
+import {
+  buildMarketplaceQueryPath,
+  fetchMarketplaceCollection,
+  fetchMarketplacePaginated,
+  fetchMarketplaceSingle,
+  type MarketplaceQueryParams,
+  type PaginatedCollectionResult,
+} from "@/lib/marketplaceApi";
 
 export type { ProductData } from "@/types/product";
 
@@ -10,9 +17,33 @@ export type { ProductData } from "@/types/product";
 
 const PRODUCT_TAGS = ["marketplace", "products"];
 
-export const getAllProducts = cache(async function getAllProducts(): Promise<ProductData[]> {
+const getProductsByQueryPath = cache(async function getProductsByQueryPath(
+  queryPath: string,
+): Promise<PaginatedCollectionResult<ProductData>> {
+  return fetchMarketplacePaginated<ProductData>(
+    queryPath,
+    "products",
+    undefined,
+    { tags: PRODUCT_TAGS, revalidate: 60 },
+  );
+});
+
+export async function getProductsPage(
+  params: MarketplaceQueryParams = {},
+): Promise<PaginatedCollectionResult<ProductData>> {
+  const queryPath = buildMarketplaceQueryPath("/products", {
+    compact: true,
+    ...params,
+  });
+  return getProductsByQueryPath(queryPath);
+}
+
+export const getAllProducts = cache(async function getAllProducts(
+  params?: MarketplaceQueryParams,
+): Promise<ProductData[]> {
+  const path = params ? buildMarketplaceQueryPath("/products", params) : "/products";
   return fetchMarketplaceCollection<ProductData>(
-    "/products",
+    path,
     "products",
     { tags: PRODUCT_TAGS, revalidate: 60 },
   );
@@ -22,23 +53,10 @@ export const getProductById = cache(async function getProductById(product_id: st
   const normalizedId = product_id.trim();
   if (!normalizedId) return undefined;
 
-  const direct = await fetchMarketplaceSingle<ProductData>(
+  return fetchMarketplaceSingle<ProductData>(
     `/products/${encodeURIComponent(normalizedId)}`,
     "product",
-  );
-
-  if (direct) {
-    return direct;
-  }
-
-  const target = normalizedId.toLowerCase();
-  const products = await getAllProducts();
-  return products.find(
-    (product) =>
-      (product.product_id && product.product_id.toLowerCase() === target) ||
-      (product.product_slug && product.product_slug.toLowerCase() === target) ||
-      (product.id && product.id.toLowerCase() === target) ||
-      (product.slug && product.slug.toLowerCase() === target),
+    { tags: PRODUCT_TAGS, revalidate: 60 },
   );
 });
 

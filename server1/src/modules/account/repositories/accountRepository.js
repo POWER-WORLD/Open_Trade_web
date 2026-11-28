@@ -1,11 +1,22 @@
 
 
 import { pgPool } from '../../../config/postgres.js';
+import { delByPrefix, delCached, withCache } from '../../../utils/cacheService.js';
 import {
   SellerShop,
   normalizeShopTaxonomyFields,
   toUniqueStringArray
 } from '../entities/SellerShopEntity.js';
+
+const PROFILE_USER_COLUMNS =
+  'user_id, seller_id, full_name, seller_full_name, email, seller_email, phone, seller_phone_number, email_verified, phone_verified, profile_photo_url, seller_profile_image, date_of_birth, gender, nationality, alternate_contact_number, short_bio, social_media_links, personal_address, seller_account_status, seller_verification_status, created_at, updated_at, seller_created_at, seller_updated_at';
+const PAYMENT_METHOD_COLUMNS =
+  'seller_id, bank1_account_holder_name, bank1_bank_name, bank1_account_number, bank1_ifsc_code, bank1_branch_name, bank1_account_type, bank2_account_holder_name, bank2_bank_name, bank2_account_number, bank2_ifsc_code, bank2_branch_name, bank2_account_type, upi_id_holder_name, upi_id, upi_qr_code_image, paypal_account_holder_name, paypal_id, created_at, updated_at';
+
+const SELLER_ID_TTL_SECONDS = 300;
+const USER_PROFILE_TTL_SECONDS = 60;
+const SHOP_TTL_SECONDS = 120;
+const BUSINESS_DETAILS_TTL_SECONDS = 120;
 
 const toIntegerOrNull = (value) => {
   if (value === null || value === undefined || value === '') {
@@ -147,43 +158,51 @@ const mapPaymentMethodRowToPayload = (row) => {
 
 export class AccountRepository {
   async resolveSellerIdByUserId(user_id, fallback_seller_id = user_id) {
-    const { rows } = await pgPool.query(
-      `SELECT user_id, seller_id
-       FROM seller_users
-       WHERE user_id = $1
-       LIMIT 1`,
-      [user_id]
-    );
-
-    const row = rows[0];
-    if (!row) {
+    if (!user_id) {
       return fallback_seller_id || user_id;
     }
 
-    const existingSellerId = typeof row.seller_id === 'string' ? row.seller_id.trim() : '';
-    if (existingSellerId) {
-      return existingSellerId;
-    }
+    return withCache(`seller1:v1:identity:sellerId:${user_id}`, SELLER_ID_TTL_SECONDS, async () => {
+      const { rows } = await pgPool.query(
+        `SELECT user_id, seller_id
+         FROM seller_users
+         WHERE user_id = $1
+         LIMIT 1`,
+        [user_id]
+      );
 
-    // Backfill missing seller_id so SQL user identity and Mongo shop identity stay connected.
-    await pgPool.query(
-      `UPDATE seller_users
-       SET seller_id = $2, updated_at = NOW()
-       WHERE user_id = $1
-         AND (seller_id IS NULL OR BTRIM(seller_id) = '')`,
-      [user_id, row.user_id]
-    );
+      const row = rows[0];
+      if (!row) {
+        return fallback_seller_id || user_id;
+      }
 
-    return row.user_id;
+      const existingSellerId = typeof row.seller_id === 'string' ? row.seller_id.trim() : '';
+      if (existingSellerId) {
+        return existingSellerId;
+      }
+
+      // Backfill missing seller_id so SQL user identity and Mongo shop identity stay connected.
+      await pgPool.query(
+        `UPDATE seller_users
+         SET seller_id = $2, updated_at = NOW()
+         WHERE user_id = $1
+           AND (seller_id IS NULL OR BTRIM(seller_id) = '')`,
+        [user_id, row.user_id]
+      );
+
+      return row.user_id;
+    });
   }
 
   async findUserByOwner(user_id, seller_id = user_id) {
-    const { rows } = await pgPool.query(
-      `SELECT * FROM seller_users WHERE user_id = $1 AND COALESCE(seller_id, user_id) = $2 LIMIT 1`,
-      [user_id, seller_id]
-    );
+    return withCache(`seller1:v1:user:owner:${user_id}:${seller_id}`, USER_PROFILE_TTL_SECONDS, async () => {
+      const { rows } = await pgPool.query(
+        `SELECT ${PROFILE_USER_COLUMNS} FROM seller_users WHERE user_id = $1 AND COALESCE(seller_id, user_id) = $2 LIMIT 1`,
+        [user_id, seller_id]
+      );
 
-    return rows[0] || null;
+      return rows[0] || null;
+    });
   }
 
   async updateSellerUserProfile(userId, payload) {
@@ -228,7 +247,7 @@ export class AccountRepository {
          updated_at = NOW(),
          seller_updated_at = NOW()
        WHERE user_id = $1
-       RETURNING *`,
+       RETURNING ${PROFILE_USER_COLUMNS}`,
       [
         userId,
         seller_full_name ?? null,
@@ -245,6 +264,7 @@ export class AccountRepository {
     );
 
     const updatedUser = rows[0] || null;
+    await delByPrefix(`seller1:v1:user:owner:${userId}`);
     if (updatedUser && (hasProfileImageField || seller_full_name !== undefined)) {
       const syncDoc = {};
       const finalPhoto = updatedUser.seller_profile_image;
@@ -259,9 +279,11 @@ export class AccountRepository {
         SellerShop.updateMany(
           { $or: [{ seller_id: updatedUser.seller_id }, { seller_id: updatedUser.user_id }] },
           { $set: syncDoc }
-        ).catch((err) => {
-          console.warn('[Shop Sync] Could not sync owner profile to Mongo shops:', err.message);
-        });
+        )
+          .then(() => delByPrefix('seller1:v1:shop:'))
+          .catch((err) => {
+            console.warn('[Shop Sync] Could not sync owner profile to Mongo shops:', err.message);
+          });
       }
     }
 
@@ -270,7 +292,7 @@ export class AccountRepository {
 
   async getSellerUserPaymentDetails(seller_id) {
     const { rows } = await pgPool.query(
-      `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
+      `SELECT ${PAYMENT_METHOD_COLUMNS} FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
       [seller_id]
     );
 
@@ -377,21 +399,22 @@ export class AccountRepository {
     return rowCount > 0;
   }
 
-  async findShopByUserId(userId, seller_id = userId) {
-    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, seller_id || userId);
-    const shopFromMongo = await SellerShop.findOne({
-      $or: [{ seller_id: resolvedSellerId }, { user_id: userId }]
-    }).lean();
-    if (shopFromMongo) {
-      return shopFromMongo;
-    }
+  async findShopByUserId(userId, seller_id = userId, options = {}) {
+    const resolvedSellerId = options?.skipSellerIdResolution
+      ? (seller_id || userId)
+      : await this.resolveSellerIdByUserId(userId, seller_id || userId);
 
-    return null;
+    return withCache(`seller1:v1:shop:user:${userId}:seller:${resolvedSellerId}`, SHOP_TTL_SECONDS, async () => {
+      const shopFromMongo = await SellerShop.findOne({
+        $or: [{ seller_id: resolvedSellerId }, { user_id: userId }]
+      }).lean();
+      return shopFromMongo || null;
+    });
   }
 
   async updateSellerShop(user_id, seller_id, payload) {
     const resolvedSellerId = await this.resolveSellerIdByUserId(user_id, seller_id || user_id);
-    const existingShop = await this.findShopByUserId(user_id, resolvedSellerId);
+    const existingShop = await this.findShopByUserId(user_id, resolvedSellerId, { skipSellerIdResolution: true });
     if (!existingShop) {
       return null;
     }
@@ -553,17 +576,24 @@ export class AccountRepository {
          SET seller_profile_image = $1, profile_photo_url = $1, updated_at = NOW(), seller_updated_at = NOW()
          WHERE user_id = $2 OR seller_id = $3`,
         [setPayload.seller_profile_image, userId, resolvedSellerId]
-      ).catch((err) => {
-        console.warn('[User Sync] Could not sync seller_profile_image to Postgres seller_users:', err.message);
-      });
+      )
+        .then(() => delByPrefix(`seller1:v1:user:owner:${userId}`))
+        .catch((err) => {
+          console.warn('[User Sync] Could not sync seller_profile_image to Postgres seller_users:', err.message);
+        });
     }
+
+    await Promise.all([
+      delByPrefix('seller1:v1:shop:'),
+      delByPrefix(`seller1:v1:dashboard:seller:${resolvedSellerId}`)
+    ]);
 
     return updatedShop?.toObject ? updatedShop.toObject() : updatedShop;
   }
 
   async updateSellerShopStatus(userId, seller_id, status) {
     const resolvedSellerId = await this.resolveSellerIdByUserId(userId, seller_id || userId);
-    const existingShop = await this.findShopByUserId(userId, resolvedSellerId);
+    const existingShop = await this.findShopByUserId(userId, resolvedSellerId, { skipSellerIdResolution: true });
     if (!existingShop) {
       return null;
     }
@@ -579,18 +609,26 @@ export class AccountRepository {
       { returnDocument: 'after' }
     );
 
+    await Promise.all([
+      delByPrefix('seller1:v1:shop:'),
+      delByPrefix(`seller1:v1:dashboard:seller:${resolvedSellerId}`)
+    ]);
+
     return updatedShop?.toObject ? updatedShop.toObject() : updatedShop;
   }
 
   async findBusinessDetailsBySellerId(seller_id) {
-    const { rows } = await pgPool.query(
-      `SELECT * FROM seller_business_details
-       WHERE seller_id = $1
-       LIMIT 1`,
-      [seller_id]
-    );
+    return withCache(`seller1:v1:business:${seller_id}`, BUSINESS_DETAILS_TTL_SECONDS, async () => {
+      const { rows } = await pgPool.query(
+        `SELECT seller_id, business_detail, created_at, updated_at
+         FROM seller_business_details
+         WHERE seller_id = $1
+         LIMIT 1`,
+        [seller_id]
+      );
 
-    return rows[0] || null;
+      return rows[0] || null;
+    });
   }
 
   async upsertBusinessDetails(seller_id, businessDetail) {
@@ -599,10 +637,11 @@ export class AccountRepository {
        VALUES ($1, $2::jsonb)
        ON CONFLICT (seller_id)
        DO UPDATE SET business_detail = COALESCE(seller_business_details.business_detail, '{}'::jsonb) || EXCLUDED.business_detail, updated_at = NOW()
-       RETURNING *`,
+       RETURNING seller_id, business_detail, created_at, updated_at`,
       [seller_id, JSON.stringify(businessDetail || {})]
     );
 
+    await delCached(`seller1:v1:business:${seller_id}`);
     return rows[0] || null;
   }
 
@@ -613,6 +652,7 @@ export class AccountRepository {
       [seller_id]
     );
 
+    await delCached(`seller1:v1:business:${seller_id}`);
     return rowCount > 0;
   }
 }

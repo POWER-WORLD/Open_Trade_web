@@ -1,6 +1,13 @@
 import { cache } from "react";
 import type { ShopData } from "@/types/shop";
-import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
+import {
+  buildMarketplaceQueryPath,
+  fetchMarketplaceCollection,
+  fetchMarketplacePaginated,
+  fetchMarketplaceSingle,
+  type MarketplaceQueryParams,
+  type PaginatedCollectionResult,
+} from "@/lib/marketplaceApi";
 
 // ---------------------------------------------------------------------------
 // Public data-fetching functions
@@ -8,8 +15,32 @@ import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/market
 
 const SHOP_TAGS = ["marketplace", "shops"];
 
-export const getAllShops = cache(async function getAllShops(): Promise<ShopData[]> {
-  return fetchMarketplaceCollection<ShopData>("/shops", "shops", {
+const getShopsByQueryPath = cache(async function getShopsByQueryPath(
+  queryPath: string,
+): Promise<PaginatedCollectionResult<ShopData>> {
+  return fetchMarketplacePaginated<ShopData>(
+    queryPath,
+    "shops",
+    undefined,
+    { tags: SHOP_TAGS, revalidate: 60 },
+  );
+});
+
+export async function getShopsPage(
+  params: MarketplaceQueryParams = {},
+): Promise<PaginatedCollectionResult<ShopData>> {
+  const queryPath = buildMarketplaceQueryPath("/shops", {
+    compact: true,
+    ...params,
+  });
+  return getShopsByQueryPath(queryPath);
+}
+
+export const getAllShops = cache(async function getAllShops(
+  params?: MarketplaceQueryParams,
+): Promise<ShopData[]> {
+  const path = params ? buildMarketplaceQueryPath("/shops", params) : "/shops";
+  return fetchMarketplaceCollection<ShopData>(path, "shops", {
     tags: SHOP_TAGS,
     revalidate: 60,
   });
@@ -19,25 +50,10 @@ export const getShopBySlug = cache(async function getShopBySlug(slug: string): P
   const normalizedSlug = slug.trim();
   if (!normalizedSlug) return undefined;
 
-  // Try direct single-item fetch first
-  const direct = await fetchMarketplaceSingle<ShopData>(
+  return fetchMarketplaceSingle<ShopData>(
     `/shops/${encodeURIComponent(normalizedSlug)}`,
     "shop",
-  );
-
-  if (direct) {
-    return direct;
-  }
-
-  // Fallback: search in full collection case-insensitively
-  const target = normalizedSlug.toLowerCase();
-  const shops = await getAllShops();
-  return shops.find(
-    (shop) =>
-      (shop.shop_slug && shop.shop_slug.toLowerCase() === target) ||
-      (shop.shop_id && shop.shop_id.toLowerCase() === target) ||
-      (shop.id && shop.id.toLowerCase() === target) ||
-      (shop.slug && shop.slug.toLowerCase() === target),
+    { tags: SHOP_TAGS, revalidate: 60 },
   );
 });
 

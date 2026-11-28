@@ -2,6 +2,7 @@
 
 import { memo, useMemo } from "react";
 import type { ServiceCalendarDay } from "@/hooks/useServiceDetail";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServiceAvailabilityProps = {
   calendarDays: ServiceCalendarDay[];
@@ -35,7 +36,7 @@ export const ServiceAvailability = memo(function ServiceAvailability({
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-700">
-            <i className="fa-regular fa-clock text-slate-400" />
+            <AppIcon name="clock" className="text-slate-400" />
             {workingHours}
           </span>
           <span
@@ -50,7 +51,7 @@ export const ServiceAvailability = memo(function ServiceAvailability({
           </span>
           {emergencyAvailable && (
             <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-semibold text-rose-800 border border-rose-200">
-              <i className="fa-solid fa-truck-medical text-rose-600" />
+              <AppIcon name="truck-medical" className="text-rose-600" />
               Emergency Available
             </span>
           )}

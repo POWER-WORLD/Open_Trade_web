@@ -8,6 +8,7 @@ import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { authApi } from "@/services/api";
 import { OtpModal } from "@/components/auth/OtpModal";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -102,7 +103,7 @@ export default function SignupPage() {
             Full name
           </label>
           <div className="relative">
-            <i className="fa-regular fa-user pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <AppIcon name="user" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="name"
               name="name"
@@ -122,7 +123,7 @@ export default function SignupPage() {
             Email address
           </label>
           <div className="relative">
-            <i className="fa-regular fa-envelope pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <AppIcon name="envelope" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="email"
               name="email"
@@ -142,7 +143,7 @@ export default function SignupPage() {
             Phone number
           </label>
           <div className="relative">
-            <i className="fa-solid fa-phone pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <AppIcon name="phone" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="phone"
               name="phone"
@@ -163,7 +164,7 @@ export default function SignupPage() {
               Password
             </label>
             <div className="relative">
-              <i className="fa-solid fa-lock pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <AppIcon name="lock" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 id="password"
                 name="password"
@@ -183,7 +184,7 @@ export default function SignupPage() {
               Confirm
             </label>
             <div className="relative">
-              <i className="fa-solid fa-shield pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <AppIcon name="shield" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 id="confirmPassword"
                 name="confirmPassword"

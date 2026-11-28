@@ -1,3 +1,4 @@
+import compression from 'compression';
 import cors, { type CorsOptions } from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -66,9 +67,33 @@ const corsConfig: CorsOptions = {
 };
 
 app.disable('x-powered-by');
+app.set('etag', 'weak');
 app.use(helmet());
+app.use(compression({ threshold: 1024 }));
 app.use(cors(corsConfig));
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '64kb' }));
+
+const PUBLIC_CACHEABLE_PREFIXES = [
+  '/api/shops',
+  '/api/products',
+  '/api/services',
+  '/api/providers',
+  '/api/categories',
+  '/api/marketplace/categories',
+  '/api/platform-metrics',
+  '/api/marketplace/platform-metrics',
+  '/api/cms',
+  '/api/reviews',
+];
+
+app.use((req, res, next) => {
+  if (req.method === 'GET' && PUBLIC_CACHEABLE_PREFIXES.some((prefix) => req.path.startsWith(prefix))) {
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+  } else if (req.path.startsWith('/api/buyer') || req.path.startsWith('/api/auth') || req.path.startsWith('/api/internal') || req.path.startsWith('/api/messages')) {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
+  next();
+});
 
 // routes to check health
 app.get('/', (_req, res) => {
@@ -98,22 +123,20 @@ app.use(async (req, _res, next) => {
     return next();
   }
 
+  const tasks: Array<Promise<unknown>> = [];
+
   // MongoDB: drives the marketplace catalog — always attempt reconnect independently
   if (!isMongoConnected()) {
-    try {
-      await connectMongoWithRetry(2, 500);
-    } catch {
-      // Silently continue; marketplace.service will handle the !db guard
-    }
+    tasks.push(connectMongoWithRetry(2, 500).catch(() => false));
   }
 
   // PostgreSQL: drives buyer auth, cart, orders — reconnect independently
   if (!isPostgresConnected()) {
-    try {
-      await connectPostgresWithRetry(2, 1000);
-    } catch {
-      // Silently continue; per-route handlers will respond with errors as needed
-    }
+    tasks.push(connectPostgresWithRetry(2, 1000).catch(() => false));
+  }
+
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
   }
 
   next();

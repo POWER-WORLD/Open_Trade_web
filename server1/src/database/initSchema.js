@@ -870,7 +870,11 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_seller_payout_requests_seller_id ON seller_payout_requests(seller_id);
+CREATE INDEX IF NOT EXISTS idx_seller_payout_requests_seller_created ON seller_payout_requests(seller_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_seller_transactions_seller_id ON seller_transactions(seller_id);
+CREATE INDEX IF NOT EXISTS idx_seller_transactions_seller_created ON seller_transactions(seller_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_seller_transactions_seller_status_amount ON seller_transactions(seller_id, status, amount);
+CREATE INDEX IF NOT EXISTS idx_seller_transactions_type_ref ON seller_transactions(type, reference_id) WHERE reference_id IS NOT NULL;
 `;
 
 export const initializeSchema = async () => {

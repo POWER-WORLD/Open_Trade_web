@@ -1,10 +1,14 @@
-import { memo, useMemo } from "react";
+"use client";
+
+import { memo, useMemo, useState } from "react";
 
 import type { DealsFilterState } from "@/components/layout/deals/dealsFilterTypes";
+import { Pagination } from "@/components/shared/Pagination";
 import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ServicesCard } from "@/features/services/components/ServicesCard";
 import type { ServiceData } from "@/types/service";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface DealsOnServicesProps {
   servicesData: ServiceData[];
@@ -13,6 +17,7 @@ export interface DealsOnServicesProps {
 }
 
 const DEAL_DISCOUNT_THRESHOLD = 40;
+const DEALS_PAGE_SIZE = 20;
 
 const categoryKey = (value?: string) =>
   (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -33,6 +38,8 @@ const getServiceDiscountPercent = (service: ServiceData) => {
 };
 
 export const DealsOnServices = memo(function DealsOnServices({ servicesData, filters, onResetFilters }: DealsOnServicesProps) {
+  const [currentPage, setCurrentPage] = useState(1);
+
   const dealServices = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
     const searchQuery = filters.searchQuery.trim().toLowerCase();
@@ -111,7 +118,7 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
           className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-12 text-center"
         >
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
-            <i className="fa-solid fa-screwdriver-wrench text-lg" aria-hidden="true" />
+            <AppIcon name="screwdriver-wrench" className="text-lg" aria-hidden="true" />
           </div>
           <h3 className="text-sm sm:text-base font-bold text-slate-900">No Service Deals Match Your Criteria</h3>
           <p className="mx-auto mt-1 max-w-sm text-xs sm:text-sm text-slate-500">
@@ -123,14 +130,17 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
               onClick={onResetFilters}
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             >
-              <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+              <AppIcon name="rotate-left" className="text-[11px]" aria-hidden="true" />
               <span>Reset Filters</span>
             </button>
           )}
         </div>
       ) : (
-        <div className={`grid ${SERVICE_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
-          {dealServices.map((service, index) => {
+        <>
+          <div className={`grid ${SERVICE_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
+            {dealServices
+              .slice((Math.min(currentPage, Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE))) - 1) * DEALS_PAGE_SIZE, Math.min(currentPage, Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE))) * DEALS_PAGE_SIZE)
+              .map((service, index) => {
             const discountPercent = getServiceDiscountPercent(service);
             const basePrice = service.service_price || service.pricing?.basePrice || 0;
             const discountedPrice = Number((basePrice * (1 - discountPercent / 100)).toFixed(2));
@@ -176,7 +186,14 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
               </div>
             );
           })}
-        </div>
+          </div>
+          <Pagination
+            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE)))}
+            totalPages={Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE))}
+            onPageChange={setCurrentPage}
+            className="mt-4"
+          />
+        </>
       )}
     </section>
   );

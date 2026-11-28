@@ -11,14 +11,74 @@ import {
 } from '../buyer/buyer.schema';
 import { requireBuyerId } from '../../middlewares/auth.middleware';
 import { marketplaceService } from './marketplace.service';
+import type { CatalogQueryParams } from './marketplace.helpers';
 import { logger } from '../../config/logger';
 
+function parseOptionalPositiveInt(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number.parseInt(String(value), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function parseOptionalString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function extractCatalogQuery(req: Request): { params: CatalogQueryParams; isStructuredQuery: boolean } {
+  const page = parseOptionalPositiveInt(req.query.page);
+  const limit = parseOptionalPositiveInt(req.query.limit);
+  const q = parseOptionalString(req.query.q ?? req.query.search);
+  const category = parseOptionalString(req.query.category);
+  const subCategory = parseOptionalString(req.query.subCategory ?? req.query.subcategory);
+  const shop = parseOptionalString(req.query.shop ?? req.query.shop_id);
+  const provider = parseOptionalString(req.query.provider ?? req.query.provider_id);
+  const sort = parseOptionalString(req.query.sort);
+  const compactRaw = parseOptionalString(req.query.compact);
+  const compact = compactRaw === '1' || compactRaw?.toLowerCase() === 'true';
+
+  const isStructuredQuery = Boolean(
+    page !== undefined ||
+      limit !== undefined ||
+      compact ||
+      q ||
+      category ||
+      subCategory ||
+      shop ||
+      provider ||
+      sort,
+  );
+
+  return {
+    params: {
+      page,
+      limit,
+      q,
+      category,
+      subCategory,
+      shop,
+      provider,
+      sort,
+      compact,
+    },
+    isStructuredQuery,
+  };
+}
+
 export async function getShopsController(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const { params, isStructuredQuery } = extractCatalogQuery(req);
+    if (isStructuredQuery) {
+      const result = await marketplaceService.queryShops(params);
+      sendSuccess(res, 200, 'Shops fetched successfully.', result);
+      return;
+    }
+
     const shops = await marketplaceService.getShops();
     sendSuccess(res, 200, 'Shops fetched successfully.', {
       items: shops,
@@ -58,11 +118,18 @@ export async function getShopByIdController(
 }
 
 export async function getProductsController(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const { params, isStructuredQuery } = extractCatalogQuery(req);
+    if (isStructuredQuery) {
+      const result = await marketplaceService.queryProducts(params);
+      sendSuccess(res, 200, 'Products fetched successfully.', result);
+      return;
+    }
+
     const products = await marketplaceService.getProducts();
     sendSuccess(res, 200, 'Products fetched successfully.', {
       items: products,
@@ -102,11 +169,18 @@ export async function getProductByIdController(
 }
 
 export async function getServicesController(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const { params, isStructuredQuery } = extractCatalogQuery(req);
+    if (isStructuredQuery) {
+      const result = await marketplaceService.queryServices(params);
+      sendSuccess(res, 200, 'Services fetched successfully.', result);
+      return;
+    }
+
     const services = await marketplaceService.getServices();
     sendSuccess(res, 200, 'Services fetched successfully.', {
       items: services,
@@ -146,11 +220,18 @@ export async function getServiceByIdController(
 }
 
 export async function getProvidersController(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const { params, isStructuredQuery } = extractCatalogQuery(req);
+    if (isStructuredQuery) {
+      const result = await marketplaceService.queryProviders(params);
+      sendSuccess(res, 200, 'Providers fetched successfully.', result);
+      return;
+    }
+
     const providers = await marketplaceService.getProviders();
     sendSuccess(res, 200, 'Providers fetched successfully.', {
       items: providers,

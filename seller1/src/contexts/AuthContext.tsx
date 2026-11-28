@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { apiRequest, setUnauthorizedHandler } from '@/services/apiClient';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import { apiRequest, clearApiCache, setUnauthorizedHandler } from '@/services/apiClient';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -365,6 +365,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const clearAuthState = useCallback((): void => {
     clearPersistedAuth();
+    clearApiCache();
     setToken(null);
     setCurrentUser(null);
     setSessionExpiresAt(null);
@@ -388,15 +389,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, [clearAuthState]);
 
   const syncUserFromBackend = useCallback(async (existingToken: string, existingExpiresAt: number = getSessionExpiryFromToken(existingToken)): Promise<void> => {
-    const profileResponse = await apiRequest('/api/profile/me', {
-      method: 'GET',
-      token: existingToken
-    }) as ProfileResponse;
-
-    const shopResponse = await apiRequest('/api/shop/me', {
-      method: 'GET',
-      token: existingToken
-    }) as ShopResponse;
+    const [profileResponse, shopResponse] = await Promise.all([
+      apiRequest('/api/profile/me', {
+        method: 'GET',
+        token: existingToken
+      }) as Promise<ProfileResponse>,
+      apiRequest('/api/shop/me', {
+        method: 'GET',
+        token: existingToken
+      }) as Promise<ShopResponse>
+    ]);
 
     const mergedSeller = normalizeSellerProfile(mapProfileShopToSeller(profileResponse.profile, shopResponse.shop));
     if (!mergedSeller) return;
@@ -406,7 +408,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setCurrentUser(mergedSeller);
   }, []);
 
-  const setAuthenticatedUser = ({ token: nextToken, seller, expiresAt }: { token: string; seller: Partial<SellerProfile>; expiresAt?: number }): void => {
+  const setAuthenticatedUser = useCallback(({ token: nextToken, seller, expiresAt }: { token: string; seller: Partial<SellerProfile>; expiresAt?: number }): void => {
     const normalizedSeller = normalizeSellerProfile(seller);
     if (!normalizedSeller) return;
     const resolvedExpiresAt = Number.isFinite(expiresAt as number) && (expiresAt as number) > 0
@@ -417,7 +419,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setToken(nextToken);
     setSessionExpiresAt(resolvedExpiresAt);
     setCurrentUser(normalizedSeller);
-  };
+  }, []);
 
   useEffect(() => {
     const persisted = readPersistedAuth();
@@ -432,18 +434,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setToken(persisted.token);
       setSessionExpiresAt(persisted.expiresAt);
       setCurrentUser(persisted.seller);
+      setLoading(false);
 
-      syncUserFromBackend(persisted.token, persisted.expiresAt).catch(() => {
-        clearAuthState();
-      }).finally(() => {
-        setLoading(false);
+      syncUserFromBackend(persisted.token, persisted.expiresAt).catch((error: Error & { status?: number }) => {
+        if (error?.status === 401) {
+          clearAuthState();
+        }
       });
 
       return;
     }
 
     setLoading(false);
-  }, []);
+  }, [clearAuthState, syncUserFromBackend]);
 
   useEffect(() => {
     if (!token || !sessionExpiresAt) return;
@@ -491,7 +494,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, [clearAuthState, syncFromStorage]);
 
-  const login = async (credentials: Record<string, string>): Promise<Record<string, unknown>> => {
+  const login = useCallback(async (credentials: Record<string, string>): Promise<Record<string, unknown>> => {
     const response = await apiRequest('/api/auth/login', {
       method: 'POST',
       body: credentials
@@ -500,13 +503,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setAuthenticatedUser({ token: response.token, seller: response.seller, expiresAt: response.sessionExpiresAt });
     syncUserFromBackend(response.token, response.sessionExpiresAt).catch(() => {});
     return response as Record<string, unknown>;
-  };
+  }, [setAuthenticatedUser, syncUserFromBackend]);
 
-  const logout = (): void => {
+  const logout = useCallback((): void => {
     clearAuthState();
-  };
+  }, [clearAuthState]);
 
-  const register = async (data: Record<string, unknown>): Promise<Record<string, unknown>> => {
+  const register = useCallback(async (data: Record<string, unknown>): Promise<Record<string, unknown>> => {
     const normalizedCategory = normalizeRegistrationList(data.categories);
     const normalizedSubcategory = normalizeRegistrationList(data.subcategories);
 
@@ -532,9 +535,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         seller_space_subcategories: normalizedSubcategory
       }
     }) as Promise<Record<string, unknown>>;
-  };
+  }, []);
 
-  const verifyOTP = async (data: Record<string, string>): Promise<Record<string, unknown>> => {
+  const verifyOTP = useCallback(async (data: Record<string, string>): Promise<Record<string, unknown>> => {
     const payload: Record<string, string> = {};
     if (data.email) payload.email = data.email;
     if (data.phone) payload.phone = data.phone;
@@ -550,9 +553,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setAuthenticatedUser({ token: response.token, seller: response.seller, expiresAt: response.sessionExpiresAt });
     syncUserFromBackend(response.token, response.sessionExpiresAt).catch(() => {});
     return response as Record<string, unknown>;
-  };
+  }, [setAuthenticatedUser, syncUserFromBackend]);
 
-  const setCurrentUserData = (nextUser: SellerProfile): void => {
+  const setCurrentUserData = useCallback((nextUser: SellerProfile): void => {
     if (!token) return;
     const normalizedSeller = normalizeSellerProfile(nextUser);
     if (!normalizedSeller) return;
@@ -560,9 +563,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     persistAuth({ token, seller: normalizedSeller, expiresAt });
     setSessionExpiresAt(expiresAt);
     setCurrentUser(normalizedSeller);
-  };
+  }, [sessionExpiresAt, token]);
 
-  const value: AuthContextValue = {
+  const value = useMemo<AuthContextValue>(() => ({
     currentUser,
     token,
     loading,
@@ -573,7 +576,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setCurrentUserData,
     syncUserFromBackend,
     isAuthenticated: !!token && !!currentUser
-  };
+  }), [currentUser, loading, login, logout, register, setCurrentUserData, syncUserFromBackend, token, verifyOTP]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

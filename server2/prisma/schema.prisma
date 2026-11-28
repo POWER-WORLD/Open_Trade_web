@@ -98,7 +98,10 @@ model Order {
   buyer                 BuyerUser   @relation(fields: [buyer_id], references: [buyer_id])
 
   @@index([buyer_id], map: "idx_orders_buyer_id")
+  @@index([buyer_id, order_created_at(sort: Desc)], map: "idx_orders_buyer_created")
   @@index([seller_id], map: "idx_orders_seller_id")
+  @@index([seller_id, order_created_at(sort: Desc)], map: "idx_orders_seller_created")
+  @@index([shop_id], map: "idx_orders_shop_id")
   @@index([order_number], map: "idx_orders_order_number")
   @@index([order_status], map: "idx_orders_status")
   @@index([delivery_id], map: "idx_orders_delivery_id")
@@ -122,6 +125,7 @@ model OrderItem {
   order                   Order    @relation(fields: [order_id], references: [order_id], onDelete: Cascade)
 
   @@index([order_id], map: "idx_order_items_order_id")
+  @@index([product_id], map: "idx_order_items_product_id")
   @@map("order_items")
 }
 
@@ -162,7 +166,9 @@ model Booking {
   buyer               BuyerUser @relation(fields: [buyer_id], references: [buyer_id])
 
   @@index([buyer_id], map: "idx_bookings_buyer_id")
+  @@index([buyer_id, booking_created_at(sort: Desc)], map: "idx_bookings_buyer_created")
   @@index([provider_id], map: "idx_bookings_provider_id")
+  @@index([provider_id, booking_created_at(sort: Desc)], map: "idx_bookings_provider_created")
   @@index([status], map: "idx_bookings_status")
   @@index([completion_status], map: "idx_bookings_completion_status")
   @@index([booking_created_at], map: "idx_bookings_created_at")

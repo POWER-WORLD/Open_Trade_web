@@ -1,19 +1,26 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import mongoose from 'mongoose';
 
 import { env } from './config/env.js';
+import { databaseConfig } from './config/database.config.js';
 import { isOriginAllowed } from './shared/utils/corsHelper.js';
 import { testPostgresConnection } from './config/postgres.js';
 import { connectMongo } from './config/mongo.js';
 import { initializeSchema } from './database/initSchema.js';
+import {
+  createCompressionMiddleware,
+  createRateLimiter,
+  noStoreMiddleware
+} from './utils/apiHelpers.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import portfolioRoutes from './routes/portfolioRoutes.js';
 import shopRoutes from './routes/shopRoutes.js';
-import sellerCompatRoutes from './routes/sellerCompatRoutes.js';
 import businessDetailsRoutes from './routes/businessDetailsRoutes.js';
+import sellerCompatRoutes from './routes/sellerCompatRoutes.js';
 import sellerOrderRoutes from './routes/sellerOrderRoutes.js';
 import sellerBookingRoutes from './routes/sellerBookingRoutes.js';
 import financialRoutes from './routes/financialRoutes.js';
@@ -39,6 +46,11 @@ import { errorHandler, notFoundHandler } from './shared/middleware/errorHandler.
 const app = express();
 
 const allowedOrigins = [...(env.allowedOrigins || [])];
+const authRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  keyPrefix: 'auth'
+});
 
 app.use(helmet());
 app.use(
@@ -67,8 +79,8 @@ app.use(
     credentials: true
   })
 );
+app.use(createCompressionMiddleware({ threshold: 1024 }));
 app.use(express.json({ limit: '3mb' }));
-
 
 // Database connection and schema initialization middleware for Vercel/serverless environments
 let dbConnected = false;
@@ -76,27 +88,48 @@ let schemaInitialized = false;
 let dbConnectPromise = null;
 
 export const setDbConnectedState = (connected, schemaInit) => {
-  dbConnected = connected;
-  schemaInitialized = schemaInit;
+  dbConnected = Boolean(connected);
+  schemaInitialized = Boolean(schemaInit);
 };
 
 const initializeDatabases = async () => {
-  try {
-    await connectMongo();
-  } catch (mongoError) {
-    console.warn('[MongoDB] Connection warning:', mongoError.message);
+  const hasMongoConfig = Boolean(databaseConfig.mongo?.url);
+  const hasPgConfig = Boolean(databaseConfig.postgres?.url);
+
+  const [mongoResult, pgResult] = await Promise.allSettled([
+    hasMongoConfig ? connectMongo() : Promise.resolve(null),
+    hasPgConfig ? testPostgresConnection() : Promise.resolve(false)
+  ]);
+
+  let mongoOk = !hasMongoConfig;
+  if (mongoResult.status === 'fulfilled') {
+    mongoOk = !hasMongoConfig || mongoose.connection.readyState === 1;
+  } else {
+    console.warn('[MongoDB] Connection warning:', mongoResult.reason?.message || mongoResult.reason);
   }
 
-  try {
-    const pgSuccess = await testPostgresConnection();
+  let pgOk = !hasPgConfig;
+  if (pgResult.status === 'fulfilled') {
+    const pgSuccess = Boolean(pgResult.value);
+    pgOk = !hasPgConfig || pgSuccess;
     if (pgSuccess && !schemaInitialized) {
-      await initializeSchema();
-      schemaInitialized = true;
+      try {
+        await initializeSchema();
+        schemaInitialized = true;
+      } catch (schemaError) {
+        pgOk = false;
+        console.warn('[PostgreSQL] Schema init warning:', schemaError.message);
+      }
     }
-  } catch (pgError) {
-    console.warn('[PostgreSQL] Optional connection warning:', pgError.message);
+  } else {
+    console.warn('[PostgreSQL] Optional connection warning:', pgResult.reason?.message || pgResult.reason);
   }
-  dbConnected = true;
+
+  // Only cache ready state once configured databases connect so failed cold starts can recover
+  dbConnected = mongoOk && pgOk;
+  if (!dbConnected) {
+    dbConnectPromise = null;
+  }
 };
 
 app.use(async (req, res, next) => {
@@ -108,6 +141,7 @@ app.use(async (req, res, next) => {
     if (!dbConnectPromise) {
       dbConnectPromise = initializeDatabases().catch((error) => {
         dbConnectPromise = null;
+        dbConnected = false;
         console.warn('[Database] Initial connection attempt failed:', error.message);
       });
     }
@@ -125,7 +159,7 @@ app.get('/', (req, res) => {
     service: 'openedtrade-seller-backend',
     version: '1.0.0',
     env: env.nodeEnv,
-    timestamp: new Date().toISOString(),
+    timestamp: new Date().toISOString()
   });
 });
 
@@ -133,17 +167,17 @@ app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'healthy',
     service: 'openedtrade-seller-backend',
-    timestamp: new Date().toISOString(),
+    timestamp: new Date().toISOString()
   });
 });
 
 app.use('/api', healthRoutes);
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', noStoreMiddleware, authRateLimiter, authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/shop', shopRoutes);
 app.use('/api/business-details', businessDetailsRoutes);
-app.use('/api/seller', sellerCompatRoutes);
+app.use('/api/seller', noStoreMiddleware, sellerCompatRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/services', servicesRoutes);
 app.use('/api/price-inventory-management', priceInventoryManagementRoutes);
@@ -158,10 +192,10 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/inquiries', inquiriesRoutes);
 app.use('/api/seller/orders', sellerOrderRoutes);
 app.use('/api/seller/bookings', sellerBookingRoutes);
-app.use('/api/financial', financialRoutes);
+app.use('/api/financial', noStoreMiddleware, financialRoutes);
 app.use('/api/seller/dashboard', sellerDashboardRoutes);
 app.use('/api/seller/workforce', sellerWorkforceRoutes);
-app.use('/api/internal', sellerInternalRoutes);
+app.use('/api/internal', noStoreMiddleware, sellerInternalRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -1,8 +1,11 @@
+import crypto from 'node:crypto';
 import { Coupon } from '../../models/mongo/coupon.model.js';
 import { Offer } from '../../models/mongo/offer.model.js';
 import { AppError } from '../../shared/base/AppError.js';
 import { createCouponId, createOfferId } from '../../shared/utils/idGenerator.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
+import { delByPrefix, withCache } from '../../utils/cacheService.js';
 
 export class PromotionsService {
   // ==========================================
@@ -32,12 +35,13 @@ export class PromotionsService {
 
     const resolvedCode = coupon_code.trim().toUpperCase();
 
-    // Check if code already exists for this shop
     const existing = await Coupon.findOne({
       shop_id,
       coupon_code: resolvedCode,
       is_deleted: { $ne: true }
-    });
+    })
+      .select('_id')
+      .lean();
     if (existing) {
       throw new AppError(400, `Coupon code '${resolvedCode}' already exists for this shop`);
     }
@@ -58,6 +62,8 @@ export class PromotionsService {
       created_by: seller_id || ''
     });
 
+    await delByPrefix(`seller1:v1:promotions:coupons:${shop_id}:`);
+
     return {
       message: 'Coupon created successfully',
       coupon
@@ -69,26 +75,62 @@ export class PromotionsService {
       throw new AppError(400, 'shop_id is required');
     }
 
-    const query = { shop_id, is_deleted: { $ne: true } };
+    const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
+    const filterHash = crypto
+      .createHash('sha1')
+      .update(JSON.stringify({
+        status: filters.status || '',
+        search: filters.search || '',
+        page: pagination.enabled ? pagination.page : 0,
+        limit: pagination.enabled ? pagination.limit : 0
+      }))
+      .digest('hex')
+      .slice(0, 12);
 
-    if (filters.status) {
-      query.coupon_status = filters.status;
-    }
+    const fetcher = async () => {
+      const query = { shop_id, is_deleted: { $ne: true } };
+
+      if (filters.status) {
+        query.coupon_status = filters.status;
+      }
+
+      if (filters.search) {
+        const escaped = escapeRegex(filters.search);
+        query.$or = [
+          { coupon_code: { $regex: escaped, $options: 'i' } },
+          { coupon_description: { $regex: escaped, $options: 'i' } }
+        ];
+      }
+
+      let dbQuery = Coupon.find(query).sort({ createdAt: -1 });
+      if (pagination.enabled) {
+        dbQuery = dbQuery.skip(pagination.skip).limit(pagination.limit);
+      }
+
+      const [coupons, total] = await Promise.all([
+        dbQuery.lean().exec(),
+        pagination.enabled ? Coupon.countDocuments(query) : Promise.resolve(null)
+      ]);
+
+      if (pagination.enabled) {
+        return {
+          coupons,
+          total,
+          pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+        };
+      }
+
+      return {
+        coupons,
+        total: coupons.length
+      };
+    };
 
     if (filters.search) {
-      const escaped = escapeRegex(filters.search);
-      query.$or = [
-        { coupon_code: { $regex: escaped, $options: 'i' } },
-        { coupon_description: { $regex: escaped, $options: 'i' } }
-      ];
+      return fetcher();
     }
 
-    const coupons = await Coupon.find(query).sort({ createdAt: -1 }).lean().exec();
-
-    return {
-      coupons,
-      total: coupons.length
-    };
+    return withCache(`seller1:v1:promotions:coupons:${shop_id}:h:${filterHash}`, 30, fetcher);
   }
 
   async updateCoupon({ shop_id, coupon_id, payload, seller_id }) {
@@ -117,12 +159,13 @@ export class PromotionsService {
     if (coupon_code !== undefined) {
       const uppercaseCode = coupon_code.trim().toUpperCase();
       if (uppercaseCode !== coupon.coupon_code) {
-        // Ensure new code doesn't duplicate
         const existing = await Coupon.findOne({
           shop_id,
           coupon_code: uppercaseCode,
           is_deleted: { $ne: true }
-        });
+        })
+          .select('_id')
+          .lean();
         if (existing) {
           throw new AppError(400, `Coupon code '${uppercaseCode}' already exists for this shop`);
         }
@@ -160,6 +203,7 @@ export class PromotionsService {
     coupon.updated_by = seller_id || '';
 
     await coupon.save();
+    await delByPrefix(`seller1:v1:promotions:coupons:${shop_id}:`);
 
     return {
       message: 'Coupon updated successfully',
@@ -181,6 +225,7 @@ export class PromotionsService {
     coupon.deleted_at = new Date();
     coupon.updated_by = seller_id || '';
     await coupon.save();
+    await delByPrefix(`seller1:v1:promotions:coupons:${shop_id}:`);
 
     return {
       message: 'Coupon deleted successfully'
@@ -200,6 +245,7 @@ export class PromotionsService {
     coupon.coupon_status = status;
     coupon.updated_by = seller_id || '';
     await coupon.save();
+    await delByPrefix(`seller1:v1:promotions:coupons:${shop_id}:`);
 
     return {
       message: 'Coupon status updated successfully',
@@ -246,6 +292,8 @@ export class PromotionsService {
       created_by: seller_id || ''
     });
 
+    await delByPrefix(`seller1:v1:promotions:offers:${shop_id}:`);
+
     return {
       message: 'Offer created successfully',
       offer
@@ -257,26 +305,62 @@ export class PromotionsService {
       throw new AppError(400, 'shop_id is required');
     }
 
-    const query = { shop_id, is_deleted: { $ne: true } };
+    const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
+    const filterHash = crypto
+      .createHash('sha1')
+      .update(JSON.stringify({
+        status: filters.status || '',
+        search: filters.search || '',
+        page: pagination.enabled ? pagination.page : 0,
+        limit: pagination.enabled ? pagination.limit : 0
+      }))
+      .digest('hex')
+      .slice(0, 12);
 
-    if (filters.status) {
-      query.offer_status = filters.status;
-    }
+    const fetcher = async () => {
+      const query = { shop_id, is_deleted: { $ne: true } };
+
+      if (filters.status) {
+        query.offer_status = filters.status;
+      }
+
+      if (filters.search) {
+        const escaped = escapeRegex(filters.search);
+        query.$or = [
+          { offer_title: { $regex: escaped, $options: 'i' } },
+          { offer_description: { $regex: escaped, $options: 'i' } }
+        ];
+      }
+
+      let dbQuery = Offer.find(query).sort({ createdAt: -1 });
+      if (pagination.enabled) {
+        dbQuery = dbQuery.skip(pagination.skip).limit(pagination.limit);
+      }
+
+      const [offers, total] = await Promise.all([
+        dbQuery.lean().exec(),
+        pagination.enabled ? Offer.countDocuments(query) : Promise.resolve(null)
+      ]);
+
+      if (pagination.enabled) {
+        return {
+          offers,
+          total,
+          pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+        };
+      }
+
+      return {
+        offers,
+        total: offers.length
+      };
+    };
 
     if (filters.search) {
-      const escaped = escapeRegex(filters.search);
-      query.$or = [
-        { offer_title: { $regex: escaped, $options: 'i' } },
-        { offer_description: { $regex: escaped, $options: 'i' } }
-      ];
+      return fetcher();
     }
 
-    const offers = await Offer.find(query).sort({ createdAt: -1 }).lean().exec();
-
-    return {
-      offers,
-      total: offers.length
-    };
+    return withCache(`seller1:v1:promotions:offers:${shop_id}:h:${filterHash}`, 30, fetcher);
   }
 
   async updateOffer({ shop_id, offer_id, payload, seller_id }) {
@@ -327,6 +411,7 @@ export class PromotionsService {
     offer.updated_by = seller_id || '';
 
     await offer.save();
+    await delByPrefix(`seller1:v1:promotions:offers:${shop_id}:`);
 
     return {
       message: 'Offer updated successfully',
@@ -348,6 +433,7 @@ export class PromotionsService {
     offer.deleted_at = new Date();
     offer.updated_by = seller_id || '';
     await offer.save();
+    await delByPrefix(`seller1:v1:promotions:offers:${shop_id}:`);
 
     return {
       message: 'Offer deleted successfully'
@@ -367,6 +453,7 @@ export class PromotionsService {
     offer.offer_status = status;
     offer.updated_by = seller_id || '';
     await offer.save();
+    await delByPrefix(`seller1:v1:promotions:offers:${shop_id}:`);
 
     return {
       message: 'Offer status updated successfully',

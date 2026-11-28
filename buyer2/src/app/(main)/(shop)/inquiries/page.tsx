@@ -9,6 +9,8 @@ import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { communicationService } from '@/services/communicationService';
+import { AppIcon } from "@/components/ui/AppIcon";
+import { Pagination } from "@/components/shared/Pagination";
 
 type InquiryItem = {
   inquiry_id: string;
@@ -182,8 +184,11 @@ function InquiriesPageContent() {
     String(params.get('message_content') || '').trim(),
   );
   const [priority, setPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
+  const [inquiryPage, setInquiryPage] = useState(1);
 
   const primaryActorId = actorIds[0] || '';
+  const totalInquiryPages = Math.max(1, Math.ceil(inquiries.length / 20));
+  const safeInquiryPage = Math.min(inquiryPage, totalInquiryPages);
 
   const activeInquiry = useMemo(
     () => inquiries.find((inquiry) => inquiry.inquiry_id === active_inquiry_id) || null,
@@ -204,13 +209,16 @@ function InquiriesPageContent() {
 
     async function fetchInquiries() {
       try {
-        const response = await communicationService.getInquiries({
-          scope: 'all',
-          page: 1,
-          limit: 100,
-          status: statusFilter === 'all' ? undefined : statusFilter,
-          search: debouncedSearch || undefined,
-        });
+        const response = await communicationService.getInquiries(
+          {
+            scope: 'all',
+            page: 1,
+            limit: 100,
+            status: statusFilter === 'all' ? undefined : statusFilter,
+            search: debouncedSearch || undefined,
+          },
+          { signal: controller.signal },
+        );
 
         if (!controller.signal.aborted && isMounted) {
           const payload = response?.data;
@@ -397,7 +405,7 @@ function InquiriesPageContent() {
             href="/messages"
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            <i className="fa-solid fa-comments text-blue-600 text-sm" />
+            <AppIcon name="comments" className="text-blue-600 text-sm" />
             <span>Live Chat</span>
           </Link>
 
@@ -405,7 +413,7 @@ function InquiriesPageContent() {
             href="/notifications"
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            <i className="fa-solid fa-bell text-amber-500 text-sm" />
+            <AppIcon name="bell" className="text-amber-500 text-sm" />
             <span>Notifications</span>
           </Link>
 
@@ -413,7 +421,7 @@ function InquiriesPageContent() {
             href="/inquiries"
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition"
           >
-            <i className="fa-solid fa-circle-question text-sm" />
+            <AppIcon name="circle-question" className="text-sm" />
             <span>Customer Queries</span>
           </Link>
         </div>
@@ -527,11 +535,12 @@ function InquiriesPageContent() {
             <div className="mb-3 flex items-center gap-2">
               <select
                 value={statusFilter}
-                onChange={(event) =>
+                onChange={(event) => {
                   setStatusFilter(
                     event.target.value as 'all' | 'open' | 'in_progress' | 'resolved' | 'closed',
-                  )
-                }
+                  );
+                  setInquiryPage(1);
+                }}
                 disabled={isLoading}
                 className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-primary"
               >
@@ -544,7 +553,10 @@ function InquiriesPageContent() {
 
               <input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setInquiryPage(1);
+                }}
                 placeholder="Filter queries..."
                 disabled={isLoading}
                 className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-primary"
@@ -558,24 +570,34 @@ function InquiriesPageContent() {
                 No inquiries found matching this filter.
               </p>
             ) : (
-              <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
-                {inquiries.map((inquiry) => {
-                  const active = inquiry.inquiry_id === active_inquiry_id;
-                  const unread = actorIds.includes(inquiry.seller_id)
-                    ? !inquiry.is_read_by_seller
-                    : !inquiry.is_read_by_buyer;
+              <>
+                <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
+                  {inquiries
+                    .slice((safeInquiryPage - 1) * 20, safeInquiryPage * 20)
+                    .map((inquiry) => {
+                      const active = inquiry.inquiry_id === active_inquiry_id;
+                      const unread = actorIds.includes(inquiry.seller_id)
+                        ? !inquiry.is_read_by_seller
+                        : !inquiry.is_read_by_buyer;
 
-                  return (
-                    <InquiryListItem
-                      key={inquiry.inquiry_id}
-                      inquiry={inquiry}
-                      isActive={active}
-                      isUnread={unread}
-                      onSelect={set_active_inquiry_id}
-                    />
-                  );
-                })}
-              </div>
+                      return (
+                        <InquiryListItem
+                          key={inquiry.inquiry_id}
+                          inquiry={inquiry}
+                          isActive={active}
+                          isUnread={unread}
+                          onSelect={set_active_inquiry_id}
+                        />
+                      );
+                    })}
+                </div>
+                <Pagination
+                  currentPage={safeInquiryPage}
+                  totalPages={totalInquiryPages}
+                  onPageChange={setInquiryPage}
+                  className="mt-3"
+                />
+              </>
             )}
           </aside>
 
@@ -622,7 +644,7 @@ function InquiriesPageContent() {
                         onClick={handleChatLiveWithSeller}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-xs hover:brightness-105 active:scale-98 transition"
                       >
-                        <i className="fa-solid fa-comments text-xs" />
+                        <AppIcon name="comments" className="text-xs" />
                         <span>Chat Live with Seller</span>
                       </button>
 
@@ -633,7 +655,7 @@ function InquiriesPageContent() {
                           disabled={isSubmitting}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"
                         >
-                          <i className="fa-solid fa-check text-xs" />
+                          <AppIcon name="check" className="text-xs" />
                           <span>Mark Resolved</span>
                         </button>
                       ) : null}
@@ -761,7 +783,7 @@ function InquiriesPageContent() {
               </>
             ) : (
               <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center">
-                <i className="fa-solid fa-clipboard-question text-3xl text-slate-300 mb-2" />
+                <AppIcon name="clipboard-question" className="text-3xl text-slate-300 mb-2" />
                 <p className="text-sm font-semibold text-slate-700">Select an inquiry to view details</p>
                 <p className="text-xs text-slate-500 mt-1">Choose a ticket from the left list or create a new query.</p>
               </div>

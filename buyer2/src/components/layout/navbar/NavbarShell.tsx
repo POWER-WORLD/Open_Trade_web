@@ -57,16 +57,6 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
   const isMobileMenuOpen = mobileMenuPath === normalizedPath;
 
   useEffect(() => {
-    router.prefetch("/shops");
-    router.prefetch("/products");
-    router.prefetch("/services");
-    router.prefetch("/providers");
-    router.prefetch("/featured");
-    router.prefetch("/deals");
-    router.prefetch("/new");
-  }, [router]);
-
-  useEffect(() => {
     if (!pathname) {
       return;
     }
@@ -199,11 +189,13 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
           onCategoryChange={handleCategoryChange}
         />
       ) : null}
-      <NavbarAsSidebar
-        isOpen={isMobileMenuOpen}
-        onClose={handleCloseMobileMenu}
-        triggerRef={mobileMenuTriggerRef}
-      />
+      {isMobileMenuOpen ? (
+        <NavbarAsSidebar
+          isOpen={isMobileMenuOpen}
+          onClose={handleCloseMobileMenu}
+          triggerRef={mobileMenuTriggerRef}
+        />
+      ) : null}
     </header>
   );
 });

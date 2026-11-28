@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface SidebarHeaderProps {
   title: string;
@@ -22,7 +23,7 @@ export const SidebarHeader = memo(function SidebarHeader({
   return (
     <div className="flex items-center justify-between px-3.5 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 shrink-0 shadow-2xs">
       <h3 className="font-extrabold text-xs sm:text-sm flex items-center gap-2 select-none tracking-tight">
-        <i className={icon} aria-hidden="true" />
+        <AppIcon name={icon} aria-hidden="true" />
         <span>{title}</span>
       </h3>
       <div className="flex items-center gap-2">
@@ -35,7 +36,7 @@ export const SidebarHeader = memo(function SidebarHeader({
             aria-label={`Close ${title}`}
             type="button"
           >
-            <i className="fa-solid fa-xmark text-sm" />
+            <AppIcon name="xmark" className="text-sm" />
           </button>
         )}
       </div>

@@ -7,8 +7,19 @@ import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
 
 const router = express.Router();
 
+const TRANSACTION_COLUMNS =
+  'transaction_id, seller_id, amount, type, reference_id, status, description, created_at';
+const PAYOUT_REQUEST_COLUMNS =
+  'payout_id, seller_id, amount, status, payout_method, payout_details, admin_notes, reference_number, created_at, updated_at';
+const PAYMENT_METHOD_COLUMNS =
+  'seller_id, bank1_account_holder_name, bank1_bank_name, bank1_account_number, bank1_ifsc_code, bank1_branch_name, bank1_account_type, bank2_account_holder_name, bank2_bank_name, bank2_account_number, bank2_ifsc_code, bank2_branch_name, bank2_account_type, upi_id_holder_name, upi_id, upi_qr_code_image, paypal_account_holder_name, paypal_id, created_at, updated_at';
+
 const getInternalKey = () => {
-  const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
+  const rawKey =
+    authConfig.internalServiceKeys?.seller ||
+    process.env.SELLER_INTERNAL_API_KEY ||
+    process.env.INTERNAL_SERVICE_KEY ||
+    'openedtrade-internal-service-key-2026';
   return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
 };
 
@@ -31,8 +42,8 @@ const resolveSellerIdentifiers = async (auth = {}) => {
     {
       $or: [
         { seller_id: { $in: baseIdentifiers } },
-        { shop_id: { $in: baseIdentifiers } }
-      ]
+        { shop_id: { $in: baseIdentifiers } },
+      ],
     },
     { seller_id: 1, shop_id: 1 }
   )
@@ -41,80 +52,202 @@ const resolveSellerIdentifiers = async (auth = {}) => {
 
   const expandedIdentifiers = [
     ...baseIdentifiers,
-    ...shops.flatMap((shop) => [shop?.seller_id, shop?.shop_id])
+    ...shops.flatMap((shop) => [shop?.seller_id, shop?.shop_id]),
   ];
 
   return normalizeIdentifiers(expandedIdentifiers);
 };
 
-// Sync completed orders & bookings into transaction ledger
+/**
+ * Builds deterministic, deduplicated transaction candidate rows from Buyer financial sync payloads.
+ */
+export function buildBatchTransactionCandidates(sellerId, deliveredOrders = [], completedBookings = []) {
+  const candidates = [];
+  const seenKeys = new Set();
+
+  for (const order of Array.isArray(deliveredOrders) ? deliveredOrders : []) {
+    const referenceId = order?.order_id != null ? String(order.order_id).trim() : '';
+    const amount = Number.parseFloat(order?.total_amount);
+    if (!referenceId || !Number.isFinite(amount)) continue;
+
+    const dedupeKey = `order_earnings::${referenceId}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
+
+    candidates.push({
+      transaction_id: `TXN-ORD-${referenceId.slice(0, 8)}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
+      seller_id: sellerId,
+      amount,
+      type: 'order_earnings',
+      reference_id: referenceId,
+      status: 'completed',
+      description: `Earnings from Order #${referenceId}`,
+      created_at: order.created_at ? new Date(order.created_at).toISOString() : new Date().toISOString(),
+    });
+  }
+
+  for (const booking of Array.isArray(completedBookings) ? completedBookings : []) {
+    const referenceId = booking?.booking_id != null ? String(booking.booking_id).trim() : '';
+    const amount = Number.parseFloat(booking?.price);
+    if (!referenceId || !Number.isFinite(amount)) continue;
+
+    const dedupeKey = `booking_earnings::${referenceId}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
+
+    candidates.push({
+      transaction_id: `TXN-BKG-${referenceId.slice(0, 8)}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
+      seller_id: sellerId,
+      amount,
+      type: 'booking_earnings',
+      reference_id: referenceId,
+      status: 'completed',
+      description: `Earnings from Booking #${referenceId}`,
+      created_at: booking.created_at ? new Date(booking.created_at).toISOString() : new Date().toISOString(),
+    });
+  }
+
+  return candidates;
+}
+
+/**
+ * Fetches balance metrics for a seller in a single aggregated query.
+ */
+export async function getSellerBalanceMetrics(queryRunner, sellerId) {
+  const { rows } = await queryRunner.query(
+    `SELECT
+       COALESCE(SUM(amount) FILTER (WHERE amount > 0 AND status = 'completed'), 0) AS total_earnings,
+       COALESCE(SUM(ABS(amount)) FILTER (WHERE amount < 0 AND status != 'failed'), 0) AS total_debits,
+       COALESCE(SUM(ABS(amount)) FILTER (WHERE amount < 0 AND type = 'payout' AND status = 'completed'), 0) AS withdrawn_amount
+     FROM seller_transactions
+     WHERE seller_id = $1`,
+    [sellerId]
+  );
+
+  const row = rows[0] || {};
+  const totalEarnings = Number.parseFloat(row.total_earnings || 0);
+  const totalDebits = Number.parseFloat(row.total_debits || 0);
+  const withdrawnAmount = Number.parseFloat(row.withdrawn_amount || 0);
+  const availableBalance = Math.max(0, totalEarnings - totalDebits);
+
+  return {
+    totalEarnings,
+    totalDebits,
+    withdrawnAmount,
+    availableBalance,
+  };
+}
+
+// Sync completed orders & bookings into transaction ledger in a single batch and return pending clearance
 async function syncTransactions(seller_id, sellerIdentifiers) {
-  if (!sellerIdentifiers || sellerIdentifiers.length === 0) return;
+  if (!sellerIdentifiers || sellerIdentifiers.length === 0) {
+    return { pendingClearance: 0 };
+  }
 
   try {
     const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
     if (!buyerBackendUrl) {
       console.warn('[Sync Transactions] Buyer backend service URL is not configured. Skipping transaction sync.');
-      return;
+      return { pendingClearance: 0 };
     }
 
     const queryParams = new URLSearchParams({
-      seller_identifiers: sellerIdentifiers.join(',')
+      seller_identifiers: sellerIdentifiers.join(','),
     });
     const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
-        'x-internal-service-key': getInternalKey()
-      }
+        'x-internal-service-key': getInternalKey(),
+      },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {
-      const errText = await response.text();
-
-      return;
+      console.warn(`[Financial API] Non-2xx response fetching financials: ${response.status}`);
+      return { pendingClearance: 0 };
     }
 
     const resData = await response.json();
-    const { deliveredOrders, completedBookings } = resData.data;
+    const payload = resData?.data || {};
+    const deliveredOrders = Array.isArray(payload.deliveredOrders) ? payload.deliveredOrders : [];
+    const completedBookings = Array.isArray(payload.completedBookings) ? payload.completedBookings : [];
+    const pendingClearance =
+      Number.parseFloat(payload.pendingOrders || 0) + Number.parseFloat(payload.pendingBookings || 0);
 
-    // 1. Sync orders (status = 'delivered')
-    for (const order of deliveredOrders) {
-      const txnCheck = await pgPool.query(
-        `SELECT transaction_id FROM seller_transactions 
-         WHERE type = 'order_earnings' AND reference_id = $1 LIMIT 1`,
-        [order.order_id]
+    const candidates = buildBatchTransactionCandidates(seller_id, deliveredOrders, completedBookings);
+    if (candidates.length > 0) {
+      const orderRefIds = candidates
+        .filter((c) => c.type === 'order_earnings')
+        .map((c) => c.reference_id);
+      const bookingRefIds = candidates
+        .filter((c) => c.type === 'booking_earnings')
+        .map((c) => c.reference_id);
+
+      const existingRes = await pgPool.query(
+        `SELECT type, reference_id
+         FROM seller_transactions
+         WHERE (type = 'order_earnings' AND reference_id = ANY($1::text[]))
+            OR (type = 'booking_earnings' AND reference_id = ANY($2::text[]))`,
+        [orderRefIds, bookingRefIds]
       );
 
-      if (txnCheck.rows.length === 0) {
-        const txnId = `TXN-ORD-${order.order_id.toString().slice(0, 8)}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      const existingKeys = new Set(
+        existingRes.rows.map((row) => `${row.type}::${String(row.reference_id)}`)
+      );
+
+      const toInsert = candidates.filter(
+        (candidate) => !existingKeys.has(`${candidate.type}::${candidate.reference_id}`)
+      );
+
+      if (toInsert.length > 0) {
         await pgPool.query(
-          `INSERT INTO seller_transactions (transaction_id, seller_id, amount, type, reference_id, status, description, created_at)
-           VALUES ($1, $2, $3, 'order_earnings', $4, 'completed', $5, $6)`,
-          [txnId, seller_id, parseFloat(order.total_amount), order.order_id, `Earnings from Order #${order.order_id}`, order.created_at]
+          `INSERT INTO seller_transactions (
+             transaction_id, seller_id, amount, type, reference_id, status, description, created_at
+           )
+           SELECT
+             v.transaction_id,
+             v.seller_id,
+             v.amount,
+             v.type,
+             v.reference_id,
+             v.status,
+             v.description,
+             v.created_at
+           FROM UNNEST(
+             $1::text[],
+             $2::text[],
+             $3::numeric[],
+             $4::text[],
+             $5::text[],
+             $6::text[],
+             $7::text[],
+             $8::timestamptz[]
+           ) AS v(transaction_id, seller_id, amount, type, reference_id, status, description, created_at)
+           WHERE NOT EXISTS (
+             SELECT 1
+             FROM seller_transactions existing
+             WHERE existing.type = v.type
+               AND existing.reference_id = v.reference_id
+           )`,
+          [
+            toInsert.map((c) => c.transaction_id),
+            toInsert.map((c) => c.seller_id),
+            toInsert.map((c) => c.amount),
+            toInsert.map((c) => c.type),
+            toInsert.map((c) => c.reference_id),
+            toInsert.map((c) => c.status),
+            toInsert.map((c) => c.description),
+            toInsert.map((c) => c.created_at),
+          ]
         );
       }
     }
 
-    // 2. Sync bookings (status = 'completed')
-    for (const booking of completedBookings) {
-      const txnCheck = await pgPool.query(
-        `SELECT transaction_id FROM seller_transactions 
-         WHERE type = 'booking_earnings' AND reference_id = $1 LIMIT 1`,
-        [booking.booking_id]
-      );
-
-      if (txnCheck.rows.length === 0) {
-        const txnId = `TXN-BKG-${booking.booking_id.toString().slice(0, 8)}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-        await pgPool.query(
-          `INSERT INTO seller_transactions (transaction_id, seller_id, amount, type, reference_id, status, description, created_at)
-           VALUES ($1, $2, $3, 'booking_earnings', $4, 'completed', $5, $6)`,
-          [txnId, seller_id, parseFloat(booking.price), booking.booking_id, `Earnings from Booking #${booking.booking_id}`, booking.created_at]
-        );
-      }
-    }
+    return { pendingClearance };
   } catch (error) {
-
+    console.warn('[Financial API] Transaction sync warning:', error?.message || error);
+    return { pendingClearance: 0 };
   }
 }
 
@@ -124,108 +257,59 @@ router.get('/earnings', requireAuth, async (req, res, next) => {
     const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
 
-    // Sync transactions in background
-    await syncTransactions(seller_id, sellerIdentifiers);
+    // Sync transactions and reuse pendingClearance from the single Buyer API call
+    const { pendingClearance } = await syncTransactions(seller_id, sellerIdentifiers);
 
-    // Calculate metrics
-    const creditsResult = await pgPool.query(
-      `SELECT SUM(amount) as total_earnings FROM seller_transactions
-       WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
-      [seller_id]
-    );
-    const totalEarnings = parseFloat(creditsResult.rows[0]?.total_earnings || 0);
+    const [balanceMetrics, chartResult, recentTxnsResult, paymentMethodsResult] = await Promise.all([
+      getSellerBalanceMetrics(pgPool, seller_id),
+      pgPool.query(
+        `SELECT DATE_TRUNC('day', created_at) AS date, SUM(amount) AS amount
+         FROM seller_transactions
+         WHERE seller_id = $1 AND amount > 0 AND status = 'completed'
+           AND created_at >= NOW() - INTERVAL '30 days'
+         GROUP BY DATE_TRUNC('day', created_at)
+         ORDER BY date ASC`,
+        [seller_id]
+      ),
+      pgPool.query(
+        `SELECT ${TRANSACTION_COLUMNS}
+         FROM seller_transactions
+         WHERE seller_id = $1
+         ORDER BY created_at DESC
+         LIMIT 5`,
+        [seller_id]
+      ),
+      pgPool.query(
+        `SELECT bank1_account_number, upi_id, paypal_id
+         FROM seller_payment_methods
+         WHERE seller_id = $1
+         LIMIT 1`,
+        [seller_id]
+      ),
+    ]);
 
-    const debitsResult = await pgPool.query(
-      `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
-       WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
-      [seller_id]
-    );
-    const totalDebits = parseFloat(debitsResult.rows[0]?.total_debits || 0);
-
-    const withdrawnResult = await pgPool.query(
-      `SELECT SUM(ABS(amount)) as total_withdrawn FROM seller_transactions
-       WHERE seller_id = $1 AND amount < 0 AND type = 'payout' AND status = 'completed'`,
-      [seller_id]
-    );
-    const withdrawnAmount = parseFloat(withdrawnResult.rows[0]?.total_withdrawn || 0);
-
-    const availableBalance = Math.max(0, totalEarnings - totalDebits);
-
-    // Query pending clearance from internal API
-    let pendingClearance = 0;
-    const buyerBackendUrl = (urlsConfig.backend?.buyer || '').replace(/\/+$/, '');
-    if (buyerBackendUrl) {
-      try {
-        const queryParams = new URLSearchParams({
-          seller_identifiers: sellerIdentifiers.join(',')
-        });
-        const url = `${buyerBackendUrl}/api/internal/financials?${queryParams.toString()}`;
-
-        const response = await fetch(url, {
-          headers: {
-            'x-internal-service-key': getInternalKey()
-          }
-        });
-
-        if (response.ok) {
-          const resData = await response.json();
-          pendingClearance = parseFloat(resData.data.pendingOrders || 0) + parseFloat(resData.data.pendingBookings || 0);
-        } else {
-          console.warn(`[Financial API] Non-2xx response fetching pending clearance: ${response.status}`);
-        }
-      } catch (err) {
-        console.error('[Financial API] Network error fetching pending clearance:', err.message);
-      }
-    }
-
-    // Get time-series earnings for chart (grouped by day for the last 30 days)
-    const chartResult = await pgPool.query(
-      `SELECT DATE_TRUNC('day', created_at) as date, SUM(amount) as amount
-       FROM seller_transactions
-       WHERE seller_id = $1 AND amount > 0 AND status = 'completed'
-         AND created_at >= NOW() - INTERVAL '30 days'
-       GROUP BY DATE_TRUNC('day', created_at)
-       ORDER BY date ASC`,
-      [seller_id]
-    );
-
-    const chartData = chartResult.rows.map(row => ({
+    const chartData = chartResult.rows.map((row) => ({
       date: new Date(row.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      earnings: parseFloat(row.amount || 0)
+      earnings: Number.parseFloat(row.amount || 0),
     }));
 
-    // Recent Transactions
-    const recentTxnsResult = await pgPool.query(
-      `SELECT * FROM seller_transactions
-       WHERE seller_id = $1
-       ORDER BY created_at DESC LIMIT 5`,
-      [seller_id]
+    const pmRow = paymentMethodsResult.rows[0];
+    const hasPayoutMethod = Boolean(
+      pmRow && (pmRow.bank1_account_number || pmRow.upi_id || pmRow.paypal_id)
     );
-
-    // Payout method config check
-    const paymentMethodsResult = await pgPool.query(
-      `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
-      [seller_id]
-    );
-    const hasPayoutMethod = paymentMethodsResult.rows.length > 0 && (
-      paymentMethodsResult.rows[0].bank1_account_number ||
-      paymentMethodsResult.rows[0].upi_id ||
-      paymentMethodsResult.rows[0].paypal_id
-    ) ? true : false;
 
     res.json({
       status: 'success',
       data: {
-        totalEarnings,
-        availableBalance,
+        totalEarnings: balanceMetrics.totalEarnings,
+        availableBalance: balanceMetrics.availableBalance,
         pendingClearance,
-        withdrawnAmount,
+        withdrawnAmount: balanceMetrics.withdrawnAmount,
         chartData,
         recentTransactions: recentTxnsResult.rows,
-        hasPayoutMethod
-      }
+        hasPayoutMethod,
+      },
     });
-
   } catch (error) {
     next(error);
   }
@@ -241,46 +325,50 @@ router.get('/transactions', requireAuth, async (req, res, next) => {
 
     const { type = 'all', status = 'all', search, page = 1, limit = 10 } = req.query;
 
-    let query = `SELECT * FROM seller_transactions WHERE seller_id = $1`;
+    const whereClauses = ['seller_id = $1'];
     const params = [seller_id];
     let paramIndex = 2;
 
     if (type !== 'all') {
       if (type === 'earning') {
-        query += ` AND amount > 0`;
+        whereClauses.push('amount > 0');
       } else if (type === 'payout') {
-        query += ` AND amount < 0`;
+        whereClauses.push('amount < 0');
       } else {
-        query += ` AND type = $${paramIndex}`;
+        whereClauses.push(`type = $${paramIndex}`);
         params.push(type);
         paramIndex++;
       }
     }
 
     if (status !== 'all') {
-      query += ` AND status = $${paramIndex}`;
+      whereClauses.push(`status = $${paramIndex}`);
       params.push(status);
       paramIndex++;
     }
 
     if (search) {
-      query += ` AND (transaction_id ILIKE $${paramIndex} OR description ILIKE $${paramIndex} OR reference_id ILIKE $${paramIndex})`;
+      whereClauses.push(
+        `(transaction_id ILIKE $${paramIndex} OR description ILIKE $${paramIndex} OR reference_id ILIKE $${paramIndex})`
+      );
       params.push(`%${search}%`);
       paramIndex++;
     }
 
-    // Get count for pagination
-    const countQuery = query.replace('SELECT *', 'SELECT COUNT(*) as count');
-    const countResult = await pgPool.query(countQuery, params);
-    const total = parseInt(countResult.rows[0]?.count || 0);
-
-    query += ` ORDER BY created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
-    const pageNum = parseInt(page) || 1;
-    const limitNum = parseInt(limit) || 10;
+    const whereSql = whereClauses.join(' AND ');
+    const pageNum = Math.max(1, Number.parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 10));
     const offset = (pageNum - 1) * limitNum;
-    params.push(limitNum, offset);
 
-    const txnsResult = await pgPool.query(query, params);
+    const countQuery = `SELECT COUNT(*) AS count FROM seller_transactions WHERE ${whereSql}`;
+    const dataQuery = `SELECT ${TRANSACTION_COLUMNS} FROM seller_transactions WHERE ${whereSql} ORDER BY created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+
+    const [countResult, txnsResult] = await Promise.all([
+      pgPool.query(countQuery, params),
+      pgPool.query(dataQuery, [...params, limitNum, offset]),
+    ]);
+
+    const total = Number.parseInt(countResult.rows[0]?.count || 0, 10);
 
     res.json({
       status: 'success',
@@ -290,11 +378,10 @@ router.get('/transactions', requireAuth, async (req, res, next) => {
           total,
           page: pageNum,
           limit: limitNum,
-          totalPages: Math.ceil(total / limitNum) || 1
-        }
-      }
+          totalPages: Math.ceil(total / limitNum) || 1,
+        },
+      },
     });
-
   } catch (error) {
     next(error);
   }
@@ -304,46 +391,37 @@ router.get('/transactions', requireAuth, async (req, res, next) => {
 router.get('/payouts', requireAuth, async (req, res, next) => {
   try {
     const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
+    const pageNum = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const offset = (pageNum - 1) * limitNum;
 
-    // Get available balance
-    const creditsResult = await pgPool.query(
-      `SELECT SUM(amount) as total_earnings FROM seller_transactions
-       WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
-      [seller_id]
-    );
-    const totalEarnings = parseFloat(creditsResult.rows[0]?.total_earnings || 0);
-
-    const debitsResult = await pgPool.query(
-      `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
-       WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
-      [seller_id]
-    );
-    const totalDebits = parseFloat(debitsResult.rows[0]?.total_debits || 0);
-    const availableBalance = Math.max(0, totalEarnings - totalDebits);
-
-    // Payout requests list
-    const payoutsResult = await pgPool.query(
-      `SELECT * FROM seller_payout_requests
-       WHERE seller_id = $1
-       ORDER BY created_at DESC`,
-      [seller_id]
-    );
-
-    // Payment details settings check
-    const paymentMethodsResult = await pgPool.query(
-      `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
-      [seller_id]
-    );
+    const [balanceMetrics, payoutsResult, paymentMethodsResult] = await Promise.all([
+      getSellerBalanceMetrics(pgPool, seller_id),
+      pgPool.query(
+        `SELECT ${PAYOUT_REQUEST_COLUMNS}
+         FROM seller_payout_requests
+         WHERE seller_id = $1
+         ORDER BY created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [seller_id, limitNum, offset]
+      ),
+      pgPool.query(
+        `SELECT ${PAYMENT_METHOD_COLUMNS}
+         FROM seller_payment_methods
+         WHERE seller_id = $1
+         LIMIT 1`,
+        [seller_id]
+      ),
+    ]);
 
     res.json({
       status: 'success',
       data: {
-        availableBalance,
+        availableBalance: balanceMetrics.availableBalance,
         payoutRequests: payoutsResult.rows,
-        paymentDetails: paymentMethodsResult.rows[0] || {}
-      }
+        paymentDetails: paymentMethodsResult.rows[0] || {},
+      },
     });
-
   } catch (error) {
     next(error);
   }
@@ -351,50 +429,53 @@ router.get('/payouts', requireAuth, async (req, res, next) => {
 
 // POST /api/financial/payouts
 router.post('/payouts', requireAuth, async (req, res, next) => {
+  const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
+  const { amount, payoutMethod } = req.body;
+
+  const withdrawAmount = Number.parseFloat(amount);
+  if (Number.isNaN(withdrawAmount) || withdrawAmount <= 0) {
+    return res.status(400).json({ status: 'error', message: 'Invalid payout amount' });
+  }
+
+  if (withdrawAmount < 50) {
+    return res.status(400).json({ status: 'error', message: 'Minimum payout amount is $50' });
+  }
+
+  if (!['bank_transfer', 'upi', 'paypal'].includes(payoutMethod)) {
+    return res.status(400).json({ status: 'error', message: 'Invalid payout method' });
+  }
+
+  const client = await pgPool.connect();
+  let inTransaction = false;
+
   try {
-    const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
-    const { amount, payoutMethod } = req.body;
+    await client.query('BEGIN');
+    inTransaction = true;
 
-    const withdrawAmount = parseFloat(amount);
-    if (isNaN(withdrawAmount) || withdrawAmount <= 0) {
-      return res.status(400).json({ status: 'error', message: 'Invalid payout amount' });
-    }
+    // Serialize concurrent payout submissions for the same seller to prevent double-withdrawal races
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`payout:${seller_id}`]);
 
-    if (withdrawAmount < 50) {
-      return res.status(400).json({ status: 'error', message: 'Minimum payout amount is $50' });
-    }
+    const [balanceMetrics, paymentMethodsResult] = await Promise.all([
+      getSellerBalanceMetrics(client, seller_id),
+      client.query(
+        `SELECT bank1_account_number, bank1_bank_name, bank1_account_holder_name,
+                upi_id, upi_id_holder_name, paypal_id, paypal_account_holder_name
+         FROM seller_payment_methods
+         WHERE seller_id = $1
+         LIMIT 1`,
+        [seller_id]
+      ),
+    ]);
 
-    if (!['bank_transfer', 'upi', 'paypal'].includes(payoutMethod)) {
-      return res.status(400).json({ status: 'error', message: 'Invalid payout method' });
-    }
-
-    // Get available balance
-    const creditsResult = await pgPool.query(
-      `SELECT SUM(amount) as total_earnings FROM seller_transactions
-       WHERE seller_id = $1 AND amount > 0 AND status = 'completed'`,
-      [seller_id]
-    );
-    const totalEarnings = parseFloat(creditsResult.rows[0]?.total_earnings || 0);
-
-    const debitsResult = await pgPool.query(
-      `SELECT SUM(ABS(amount)) as total_debits FROM seller_transactions
-       WHERE seller_id = $1 AND amount < 0 AND status != 'failed'`,
-      [seller_id]
-    );
-    const totalDebits = parseFloat(debitsResult.rows[0]?.total_debits || 0);
-    const availableBalance = Math.max(0, totalEarnings - totalDebits);
-
-    if (withdrawAmount > availableBalance) {
+    if (withdrawAmount > balanceMetrics.availableBalance) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
       return res.status(400).json({ status: 'error', message: 'Insufficient balance' });
     }
 
-    // Verify selected method is configured
-    const paymentMethodsResult = await pgPool.query(
-      `SELECT * FROM seller_payment_methods WHERE seller_id = $1 LIMIT 1`,
-      [seller_id]
-    );
-
     if (paymentMethodsResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
       return res.status(400).json({ status: 'error', message: 'Please set up payment details in settings first' });
     }
 
@@ -408,7 +489,7 @@ router.post('/payouts', requireAuth, async (req, res, next) => {
         snapshot = {
           bankName: details.bank1_bank_name,
           accountNumber: details.bank1_account_number,
-          accountHolderName: details.bank1_account_holder_name
+          accountHolderName: details.bank1_account_holder_name,
         };
       }
     } else if (payoutMethod === 'upi') {
@@ -416,7 +497,7 @@ router.post('/payouts', requireAuth, async (req, res, next) => {
         methodConfigured = true;
         snapshot = {
           upiId: details.upi_id,
-          upiHolderName: details.upi_id_holder_name
+          upiHolderName: details.upi_id_holder_name,
         };
       }
     } else if (payoutMethod === 'paypal') {
@@ -424,31 +505,43 @@ router.post('/payouts', requireAuth, async (req, res, next) => {
         methodConfigured = true;
         snapshot = {
           paypalId: details.paypal_id,
-          paypalHolderName: details.paypal_account_holder_name
+          paypalHolderName: details.paypal_account_holder_name,
         };
       }
     }
 
     if (!methodConfigured) {
-      return res.status(400).json({ status: 'error', message: `Details for selected method (${payoutMethod}) are not configured in settings.` });
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return res.status(400).json({
+        status: 'error',
+        message: `Details for selected method (${payoutMethod}) are not configured in settings.`,
+      });
     }
 
     const payoutId = `PAY-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
     const txnId = `TXN-PAY-${Math.random().toString(36).substring(2, 11).toUpperCase()}`;
 
-    // Insert payout request
-    await pgPool.query(
+    await client.query(
       `INSERT INTO seller_payout_requests (payout_id, seller_id, amount, status, payout_method, payout_details)
        VALUES ($1, $2, $3, 'pending', $4, $5)`,
       [payoutId, seller_id, withdrawAmount, payoutMethod, JSON.stringify(snapshot)]
     );
 
-    // Insert transaction (negative value since it's a debit from balance)
-    await pgPool.query(
+    await client.query(
       `INSERT INTO seller_transactions (transaction_id, seller_id, amount, type, reference_id, status, description)
        VALUES ($1, $2, $3, 'payout', $4, 'pending', $5)`,
-      [txnId, seller_id, -withdrawAmount, payoutId, `Payout request via ${payoutMethod === 'bank_transfer' ? 'Bank Transfer' : payoutMethod.toUpperCase()}`]
+      [
+        txnId,
+        seller_id,
+        -withdrawAmount,
+        payoutId,
+        `Payout request via ${payoutMethod === 'bank_transfer' ? 'Bank Transfer' : payoutMethod.toUpperCase()}`,
+      ]
     );
+
+    await client.query('COMMIT');
+    inTransaction = false;
 
     res.status(201).json({
       status: 'success',
@@ -459,13 +552,21 @@ router.post('/payouts', requireAuth, async (req, res, next) => {
           amount: withdrawAmount,
           status: 'pending',
           payout_method: payoutMethod,
-          created_at: new Date()
-        }
-      }
+          created_at: new Date(),
+        },
+      },
     });
-
   } catch (error) {
+    if (inTransaction) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // ignore rollback error
+      }
+    }
     next(error);
+  } finally {
+    client.release();
   }
 });
 

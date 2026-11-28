@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { DealsShell } from "@/components/layout/deals/DealsShell";
-import { getAllProducts } from "@/lib/productData";
-import { getAllServices } from "@/lib/serviceData";
+import { getProductsPage } from "@/lib/productData";
+import { getServicesPage } from "@/lib/serviceData";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG, buildBreadcrumbSchema } from "@/config/site";
 
@@ -34,7 +34,10 @@ export const metadata: Metadata = {
 };
 
 export default async function DealsPage() {
-  const [products, services] = await Promise.all([getAllProducts(), getAllServices()]);
+  const [productsPage, servicesPage] = await Promise.all([
+    getProductsPage({ limit: 48, compact: true }),
+    getServicesPage({ limit: 48, compact: true }),
+  ]);
 
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", url: "/" },
@@ -44,7 +47,7 @@ export default async function DealsPage() {
   return (
     <>
       <JsonLd id="ld-deals-breadcrumb" data={breadcrumbSchema} />
-      <DealsShell productsData={products} servicesData={services} />
+      <DealsShell productsData={productsPage.items} servicesData={servicesPage.items} />
     </>
   );
 }

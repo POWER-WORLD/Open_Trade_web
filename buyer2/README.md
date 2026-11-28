@@ -43,10 +43,10 @@ OpenTrade uses a **Shared Authoritative Database Architecture**:
 ## 2. API Architecture
 
 All network communication is centralized through:
-- [`src/services/api.ts`](file:///d:/Working/work3/buyer2/src/services/api.ts): Canonical typed client (`buyerApi`, `authApi`) with automated JWT refresh token rotation, request deduplication, and cache invalidation.
+- [`src/services/api.ts`](file:///d:/Working/work3/buyer2/src/services/api.ts): Canonical typed client (`buyerApi`, `authApi`) with automated JWT refresh token rotation, request deduplication, `AbortSignal` cancellation forwarding, and cache invalidation.
 - [`src/services/apiClient.ts`](file:///d:/Working/work3/buyer2/src/services/apiClient.ts): Standardized authenticated caller for messaging, reviews, and inquiries.
 - [`src/services/socketClient.ts`](file:///d:/Working/work3/buyer2/src/services/socketClient.ts): Resilient WebSocket client for real-time messaging, order notifications, and status alerts.
-- [`src/lib/marketplaceApi.ts`](file:///d:/Working/work3/buyer2/src/lib/marketplaceApi.ts): ISR/SSR catalog fetching with automatic 5xx propagation to Next.js error boundaries.
+- [`src/lib/marketplaceApi.ts`](file:///d:/Working/work3/buyer2/src/lib/marketplaceApi.ts): ISR/SSR catalog fetching supporting paginated & compact projections (`?page=&limit=&q=&category=&shop=&provider=&sort=&compact=1`), legacy/paginated envelope unpacking, and automatic 5xx propagation to Next.js error boundaries.
 
 ---
 
@@ -89,11 +89,14 @@ Buyer2 UI -> Cart -> Checkout -> POST /buyer/orders
 
 ---
 
-## 5. Caching & Invalidation Strategy
+## 5. Caching, Rendering & Asset Optimizations
 
-- **Static Catalog Data** (`/products`, `/shops`, `/services`, `/providers`): Next.js Incremental Static Regeneration (ISR) with `revalidate: 60` and on-demand cache tags.
+- **Scoped Catalog Pagination & Compact Projections**: Route pages (`/shops`, `/products`, `/services`, `/providers`, `/deals`, `/featured`, `/new`, `/dashboard`, `/product/[id]`, `/shop/[slug]`, `/service/[id]`, `/provider/[slug]`, and `sitemap.ts`) query bounded compact slices (`compact=1`) and platform metrics instead of full 4-collection SSR fan-outs, with direct single-item endpoints (`getProductById`, `getShopBySlug`, `getServiceById`, `getProviderBySlug`) using Next.js ISR (`revalidate: 60`) and cache tags.
+- **Category Metrics API Caching**: [`src/app/api/categories/route.ts`](file:///d:/Working/work3/buyer2/src/app/api/categories/route.ts) queries backend `/categories` directly (with bounded compact fallback) and emits `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`.
+- **Zero-Dependency Tree-Shakeable SVG Icons**: Global FontAwesome CSS & `.woff2` font payloads were replaced by [`src/components/ui/AppIcon.tsx`](file:///d:/Working/work3/buyer2/src/components/ui/AppIcon.tsx) inline SVGs across all storefront and account views.
+- **Cloudinary & Next.js Image Optimization**: [`src/services/cloudinary.ts`](file:///d:/Working/work3/buyer2/src/services/cloudinary.ts) automatically injects `f_auto,q_auto` transformations onto `res.cloudinary.com` delivery URLs, and [`src/components/ui/EcomImage.tsx`](file:///d:/Working/work3/buyer2/src/components/ui/EcomImage.tsx) / `shouldUnoptimizeImage` keep local and Cloudinary images Next-optimized while bypassing optimization only for SVGs, `data:`/`blob:` URIs, and unconfigured third-party hosts.
+- **Decoupled Context & Lean Rendering**: [`src/store/marketplaceCategoryContext.tsx`](file:///d:/Working/work3/buyer2/src/store/marketplaceCategoryContext.tsx) isolates catalog data/counts into `MarketplaceCatalogContext`; `TrendingShell` renders bounded non-duplicated slides with visibility-paused rotation; `TrackOrderModal` and `ServiceBookingModal` are code-split via `next/dynamic`; and client workflows paginate lists (`20`/page) with parallelized fetches and `AbortSignal` cleanup.
 - **Dynamic User Data** (`/cart`, `/orders`, `/addresses`, `/profile`): `no-store` with client-side deduplication and immediate cache invalidation on write mutations.
-- **Backend Catalog Cache**: 15-minute in-memory catalog cache with granular single-item lookups directly querying indexed MongoDB collections (`product_id`, `product_slug`, `shop_slug`).
 
 ---
 
@@ -114,7 +117,6 @@ All database fields, API payloads, and internal models strictly use canonical `s
 ## 8. Verification & Testing
 
 - **Frontend Type Safety**: `npx tsc --noEmit` -> 0 errors.
-- **Frontend Code Quality**: `npm run lint` -> 0 errors.
-- **Frontend Build**: `npm run build` -> 28/28 static & dynamic routes compiled successfully.
-- **Backend Type Safety**: `npm run typecheck` in `server2` -> 0 errors.
-- **Backend Tests**: `npm test` in `server2` -> 11/11 order state machine and lifecycle tests passed.
+- **Frontend Code Quality**: `npm run lint` -> 0 errors, 0 warnings.
+- **Frontend Build**: `npm run build` -> 31/31 static & dynamic routes compiled cleanly in `3.0s` (static generation `704.3ms`; CSS reduced `-30.6%` to `165,508 B`; `.woff2` font files reduced `-100%` to `0 B`).
+- **Route Cache & API Headers**: `/api/categories` serves `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`; catalog routes serve ISR `s-maxage=60`.

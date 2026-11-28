@@ -1,4 +1,5 @@
 import React from 'react';
+import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { WorkSample } from '@/types/portfolio';
 import { ExternalLink, Edit2, Trash2, Sparkles, Calendar, User } from 'lucide-react';
 
@@ -21,8 +22,12 @@ export const WorkSampleCard: React.FC<WorkSampleCardProps> = ({
       <div className="relative h-44 w-full overflow-hidden bg-slate-100">
         {sample.coverImage ? (
           <img
-            src={sample.coverImage}
+            src={buildCloudinaryUrl(sample.coverImage, { width: 640 })}
             alt={sample.title}
+            width={640}
+            height={176}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             onError={(e) => {
               (e.target as HTMLImageElement).src =

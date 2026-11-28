@@ -3,45 +3,56 @@ try {
   dns.setDefaultResultOrder('ipv4first');
 } catch { }
 
+import http from 'node:http';
+import mongoose from 'mongoose';
 import app, { setDbConnectedState } from './app.js';
-import http from 'http';
 import { env } from './config/env.js';
-import { testPostgresConnection } from './config/postgres.js';
+import { pgPool, testPostgresConnection } from './config/postgres.js';
 import { connectMongo } from './config/mongo.js';
 import { initializeSchema } from './database/initSchema.js';
 import { initializeCommunicationSocket } from './modules/communication/communication.socket.js';
+import { closeCache } from './utils/cacheService.js';
+
+let httpServer = null;
+let ioInstance = null;
+let isShuttingDown = false;
 
 const bootstrap = async () => {
   let mongoConnected = false;
   let postgresConnected = false;
+  let schemaInitialized = false;
   let lastError = null;
 
-  try {
-    await connectMongo();
+  const [mongoResult, pgResult] = await Promise.allSettled([
+    connectMongo(),
+    testPostgresConnection(3, 1500)
+  ]);
+
+  if (mongoResult.status === 'fulfilled') {
     mongoConnected = true;
-  } catch (err) {
-    lastError = err;
+  } else {
+    lastError = mongoResult.reason;
   }
 
-  try {
-    await testPostgresConnection(3, 1500);
-    postgresConnected = true;
-  } catch (err) {
-    if (!lastError) lastError = err;
+  if (pgResult.status === 'fulfilled') {
+    postgresConnected = Boolean(pgResult.value);
+  } else if (!lastError) {
+    lastError = pgResult.reason;
   }
 
   try {
     if (postgresConnected) {
       await initializeSchema();
+      schemaInitialized = true;
     }
   } catch (err) {
     if (!lastError) lastError = err;
   }
 
-  setDbConnectedState(mongoConnected, Boolean(postgresConnected));
+  setDbConnectedState(mongoConnected && postgresConnected, schemaInitialized);
 
-  const httpServer = http.createServer(app);
-  await initializeCommunicationSocket(httpServer);
+  httpServer = http.createServer(app);
+  ioInstance = await initializeCommunicationSocket(httpServer);
 
   httpServer.listen(env.port, () => {
     console.info(`[Server1] Running on port: ${env.port}`);
@@ -54,10 +65,52 @@ const bootstrap = async () => {
   });
 };
 
+const gracefulShutdown = async (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.info(`[Server1] Received ${signal}, draining connections...`);
+
+  const forceTimer = setTimeout(() => {
+    console.warn('[Server1] Graceful shutdown timed out, forcing exit.');
+    process.exit(1);
+  }, 10000);
+  if (typeof forceTimer.unref === 'function') {
+    forceTimer.unref();
+  }
+
+  await Promise.allSettled([
+    new Promise((resolve) => {
+      if (!ioInstance || typeof ioInstance.close !== 'function') return resolve();
+      ioInstance.close(() => resolve());
+    }),
+    new Promise((resolve) => {
+      if (!httpServer) return resolve();
+      httpServer.close(() => resolve());
+    })
+  ]);
+
+  await Promise.allSettled([
+    typeof pgPool?.end === 'function' ? pgPool.end() : Promise.resolve(),
+    mongoose.connection?.readyState !== 0 ? mongoose.connection.close() : Promise.resolve(),
+    closeCache()
+  ]);
+
+  clearTimeout(forceTimer);
+  process.exit(0);
+};
+
 bootstrap().catch((err) => {
   console.error(`[Server1] Bootstrap failed: ${err?.message || err}`);
   console.error('[Server1] Full error details:', err);
   process.exit(1);
+});
+
+process.on('SIGINT', () => {
+  void gracefulShutdown('SIGINT');
+});
+
+process.on('SIGTERM', () => {
+  void gracefulShutdown('SIGTERM');
 });
 
 process.on('unhandledRejection', (reason, promise) => {
@@ -68,4 +121,3 @@ process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err);
   process.exit(1);
 });
-

@@ -5,6 +5,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { SidebarItem } from "@/components/layout/sidebar/SidebarItem";
 import { SidebarSection } from "@/components/layout/sidebar/SidebarSection";
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServicesCategoryGroup = {
   group: string;
@@ -113,37 +114,37 @@ export function ServicesSidebar({
           {activeCategory !== "all" && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {categoryLabel(activeCategory)}
-              <button onClick={() => setActiveCategory("all")} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setActiveCategory("all")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {searchQuery && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               &quot;{searchQuery}&quot;
-              <button onClick={() => setSearchQuery("")} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setSearchQuery("")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {minRating > 0 && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300 text-xs px-2.5 py-1 rounded-full font-medium">
               ★ {minRating}+
-              <button onClick={() => setMinRating(0)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setMinRating(0)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {availableOnly && (
             <span className="flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs px-2.5 py-1 rounded-full font-medium">
               Available Now
-              <button onClick={() => setAvailableOnly(false)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setAvailableOnly(false)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {popularOnly && (
             <span className="flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-200 text-xs px-2.5 py-1 rounded-full font-medium">
               Popular Only
-              <button onClick={() => setPopularOnly(false)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setPopularOnly(false)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {selectedLocations.map((location) => (
             <span key={location} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {location}
-              <button onClick={() => toggleLocation(location)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => toggleLocation(location)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           ))}
         </div>
@@ -151,7 +152,7 @@ export function ServicesSidebar({
 
       <SidebarSection title="Search Services" icon="fa-solid fa-magnifying-glass">
         <div className="relative">
-          <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+          <AppIcon name="magnifying-glass" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
           <input
             type="text"
             value={searchQuery}
@@ -161,7 +162,7 @@ export function ServicesSidebar({
           />
           {searchQuery && (
             <button onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors" type="button">
-              <i className="fa-solid fa-xmark text-xs" />
+              <AppIcon name="xmark" className="text-xs" />
             </button>
           )}
         </div>
@@ -172,14 +173,14 @@ export function ServicesSidebar({
           <SidebarItem className="group hover:bg-emerald-50">
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} className="w-4 h-4 accent-amber-500 rounded" />
-              <i className="fa-solid fa-circle text-emerald-500 text-xs" />
+              <AppIcon name="circle" className="text-emerald-500 text-xs" />
               <span className="text-xs text-gray-700 group-hover:text-emerald-700 transition-colors">Available Now</span>
             </label>
           </SidebarItem>
           <SidebarItem className="group hover:bg-orange-50">
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input type="checkbox" checked={popularOnly} onChange={(e) => setPopularOnly(e.target.checked)} className="w-4 h-4 accent-amber-500 rounded" />
-              <i className="fa-solid fa-fire text-orange-500 text-xs" />
+              <AppIcon name="fire" className="text-orange-500 text-xs" />
               <span className="text-xs text-gray-700 group-hover:text-orange-700 transition-colors">Popular Services</span>
             </label>
           </SidebarItem>
@@ -192,7 +193,7 @@ export function ServicesSidebar({
           className={`w-full text-left text-xs px-2.5 py-1.5 rounded-lg mb-2 font-medium transition-all ${activeCategory === "all" ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs" : "bg-gray-100 text-gray-700 hover:bg-amber-50/70"}`}
           type="button"
         >
-          <i className="fa-solid fa-th-large mr-2 text-xs" />
+          <AppIcon name="th-large" className="mr-2 text-xs" />
           All Categories
         </button>
 

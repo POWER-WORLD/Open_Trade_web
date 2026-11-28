@@ -108,7 +108,7 @@ export const SidebarShell = memo(function SidebarShell({
             mobile
           />
           <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3 scroll-smooth">
-            {children}
+            {mobileOpen ? children : null}
           </div>
         </div>
       </div>

@@ -120,7 +120,7 @@ export async function fetchPlatformCmsMetrics(): Promise<PlatformCmsMetrics> {
   // Primary: /platform-metrics
   try {
     const res = await fetch(`${baseUrl}/platform-metrics`, {
-      cache: "no-store",
+      next: { revalidate: 60, tags: ["marketplace", "metrics"] },
     });
 
     if (res.ok) {
@@ -145,7 +145,7 @@ export async function fetchPlatformCmsMetrics(): Promise<PlatformCmsMetrics> {
   // Fallback: aggregate from /categories
   try {
     const catRes = await fetch(`${baseUrl}/categories`, {
-      cache: "no-store",
+      next: { revalidate: 60, tags: ["marketplace", "categories"] },
     });
 
     if (catRes.ok) {

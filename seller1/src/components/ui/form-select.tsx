@@ -71,6 +71,8 @@ export const FormSelect = React.forwardRef<HTMLButtonElement, FormSelectProps>((
 
   // Close dropdown when clicking outside
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
@@ -80,7 +82,7 @@ export const FormSelect = React.forwardRef<HTMLButtonElement, FormSelectProps>((
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [isOpen]);
 
   // Normalize option
   const normalizeOption = (option: SelectOption | string): SelectOption =>

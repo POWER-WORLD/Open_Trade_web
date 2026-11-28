@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { memo, type ReactNode } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type AccountPageShellProps = {
   title: string;
@@ -85,7 +86,7 @@ export const AccountPageShell = memo(function AccountPageShell({ title, subtitle
                 }`}
                 aria-current={isActive ? "page" : undefined}
               >
-                <i className={item.icon} aria-hidden="true" />
+                <AppIcon name={item.icon} aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             );

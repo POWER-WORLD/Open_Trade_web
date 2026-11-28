@@ -83,6 +83,7 @@ const conversationSchema = new Schema(
 );
 
 conversationSchema.index({ participants: 1 });
+conversationSchema.index({ participants: 1, message_created_at: -1 });
 conversationSchema.index({ message_created_at: -1 });
 
 const messageMediaSchema = new Schema(
@@ -178,6 +179,8 @@ const buyerMessageSchema = new Schema(
 );
 
 buyerMessageSchema.index({ message_conversation_id: 1, createdAt: 1 });
+buyerMessageSchema.index({ message_sender_id: 1, createdAt: -1 });
+buyerMessageSchema.index({ message_receiver_id: 1, createdAt: -1 });
 buyerMessageSchema.index({ message_receiver_id: 1, message_is_read: 1, message_conversation_id: 1 });
 buyerMessageSchema.index({ createdAt: -1 });
 buyerMessageSchema.index(

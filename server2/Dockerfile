@@ -48,5 +48,5 @@ USER node
 # Expose port
 EXPOSE 5002
 
-# Push database schema updates on startup and run server
-CMD ["sh", "-c", "npx prisma db push && node dist/server.js"]
+# Run server (run `npm run prisma:push` / migrations during release/CI rather than every container restart)
+CMD ["node", "dist/server.js"]

@@ -5,47 +5,59 @@ import { ReturnRequest } from '../../models/mongo/returnRequest.model.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
 import { urlsConfig } from '../../config/urls.config.js';
 import { authConfig } from '../../config/auth.config.js';
+import { fetchWithTimeout } from '../../utils/httpClient.js';
+import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
+import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
 
 export class ShippingService {
   // ==========================================
   // SHIPPING SETTINGS
   // ==========================================
   async getSettings({ seller_id }) {
-    let settings = await ShippingSetting.findOne({ seller_id });
-    if (!settings) {
-      // Create default settings for the seller
-      settings = await ShippingSetting.create({
-        seller_id,
-        free_shipping_threshold: 1500,
-        flat_rate: 150,
-        handling_fee: 50,
-        origin_address: {
-          street: '102, Business Hub, Phase 2',
-          city: 'Mumbai',
-          state: 'Maharashtra',
-          country: 'India',
-          zip: '400001'
-        },
-        shipping_zones: [
-          { name: 'Zone A - Metro', rate: 100, estimated_days: '1-3 days', countries: ['India'] },
-          { name: 'Zone B - National', rate: 200, estimated_days: '3-6 days', countries: ['India'] }
-        ],
-        package_sizes: [
-          { name: 'Small Box', length: 15, width: 10, height: 5, max_weight: 2 },
-          { name: 'Medium Box', length: 30, width: 20, height: 15, max_weight: 10 },
-          { name: 'Large Box', length: 50, width: 40, height: 30, max_weight: 30 }
-        ]
-      });
-    }
-    return { status: 'success', data: settings };
+    return withCache(`seller1:v1:shipping:settings:${seller_id}`, 300, async () => {
+      let settings = await ShippingSetting.findOne({ seller_id }).lean();
+      if (!settings) {
+        const created = await ShippingSetting.findOneAndUpdate(
+          { seller_id },
+          {
+            $setOnInsert: {
+              seller_id,
+              free_shipping_threshold: 1500,
+              flat_rate: 150,
+              handling_fee: 50,
+              origin_address: {
+                street: '102, Business Hub, Phase 2',
+                city: 'Mumbai',
+                state: 'Maharashtra',
+                country: 'India',
+                zip: '400001'
+              },
+              shipping_zones: [
+                { name: 'Zone A - Metro', rate: 100, estimated_days: '1-3 days', countries: ['India'] },
+                { name: 'Zone B - National', rate: 200, estimated_days: '3-6 days', countries: ['India'] }
+              ],
+              package_sizes: [
+                { name: 'Small Box', length: 15, width: 10, height: 5, max_weight: 2 },
+                { name: 'Medium Box', length: 30, width: 20, height: 15, max_weight: 10 },
+                { name: 'Large Box', length: 50, width: 40, height: 30, max_weight: 30 }
+              ]
+            }
+          },
+          { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+        ).lean();
+        settings = created;
+      }
+      return { status: 'success', data: settings };
+    });
   }
 
   async updateSettings({ seller_id, payload }) {
-    let settings = await ShippingSetting.findOneAndUpdate(
+    const settings = await ShippingSetting.findOneAndUpdate(
       { seller_id },
       { $set: payload },
-      { new: true, upsert: true }
-    );
+      { returnDocument: 'after', upsert: true }
+    ).lean();
+    await delCached(`seller1:v1:shipping:settings:${seller_id}`);
     return { status: 'success', data: settings, message: 'Settings updated successfully' };
   }
 
@@ -53,37 +65,40 @@ export class ShippingService {
   // DELIVERY PARTNERS
   // ==========================================
   async getPartners({ seller_id }) {
-    let partners = await DeliveryPartner.find({ seller_id });
-    
-    // Seed default partners if none exist
-    if (partners.length === 0) {
-      const defaultPartners = [
-        { partner_id: 'dp_dhl', seller_id, name: 'DHL Express', status: 'active', api_key: '', base_charge: 350, rate_per_kg: 50, is_custom: false },
-        { partner_id: 'dp_fedex', seller_id, name: 'FedEx B2B', status: 'active', api_key: '', base_charge: 300, rate_per_kg: 40, is_custom: false },
-        { partner_id: 'dp_bluedart', seller_id, name: 'BlueDart Ground', status: 'inactive', api_key: '', base_charge: 200, rate_per_kg: 30, is_custom: false },
-        { partner_id: 'dp_delhivery', seller_id, name: 'Delhivery Express', status: 'inactive', api_key: '', base_charge: 150, rate_per_kg: 25, is_custom: false },
-        { partner_id: 'dp_custom', seller_id, name: 'Local Self-Delivery', status: 'active', api_key: '', base_charge: 80, rate_per_kg: 10, is_custom: true }
-      ];
-      partners = await DeliveryPartner.insertMany(defaultPartners);
-    }
-    return { status: 'success', data: partners };
+    return withCache(`seller1:v1:shipping:partners:${seller_id}`, 300, async () => {
+      let partners = await DeliveryPartner.find({ seller_id }).lean();
+
+      if (partners.length === 0) {
+        const defaultPartners = [
+          { partner_id: 'dp_dhl', seller_id, name: 'DHL Express', status: 'active', api_key: '', base_charge: 350, rate_per_kg: 50, is_custom: false },
+          { partner_id: 'dp_fedex', seller_id, name: 'FedEx B2B', status: 'active', api_key: '', base_charge: 300, rate_per_kg: 40, is_custom: false },
+          { partner_id: 'dp_bluedart', seller_id, name: 'BlueDart Ground', status: 'inactive', api_key: '', base_charge: 200, rate_per_kg: 30, is_custom: false },
+          { partner_id: 'dp_delhivery', seller_id, name: 'Delhivery Express', status: 'inactive', api_key: '', base_charge: 150, rate_per_kg: 25, is_custom: false },
+          { partner_id: 'dp_custom', seller_id, name: 'Local Self-Delivery', status: 'active', api_key: '', base_charge: 80, rate_per_kg: 10, is_custom: true }
+        ];
+        const inserted = await DeliveryPartner.insertMany(defaultPartners, { ordered: false }).catch(() => []);
+        partners = inserted.length > 0 ? inserted.map((doc) => (doc.toObject ? doc.toObject() : doc)) : await DeliveryPartner.find({ seller_id }).lean();
+      }
+      return { status: 'success', data: partners };
+    });
   }
 
   async updatePartner({ seller_id, partner_id, payload }) {
     const partner = await DeliveryPartner.findOneAndUpdate(
       { seller_id, partner_id },
       { $set: payload },
-      { new: true, upsert: true }
-    );
+      { returnDocument: 'after', upsert: true }
+    ).lean();
+    await delCached(`seller1:v1:shipping:partners:${seller_id}`);
     return { status: 'success', data: partner, message: `${partner.name} updated successfully` };
   }
 
   // ==========================================
   // SHIPMENTS (TRACKING)
   // ==========================================
-  async getShipments({ seller_id, order_id, search, status }) {
+  async getShipments({ seller_id, order_id, search, status, page, limit }) {
     const query = { seller_id };
-    
+
     if (order_id) {
       query.order_id = order_id;
     }
@@ -99,7 +114,25 @@ export class ShippingService {
       ];
     }
 
-    const shipments = await Shipment.find(query).sort({ createdAt: -1 });
+    const pagination = parsePaginationParams({ page, limit }, { defaultLimit: 20, maxLimit: 100 });
+    let dbQuery = Shipment.find(query).sort({ createdAt: -1 });
+    if (pagination.enabled) {
+      dbQuery = dbQuery.skip(pagination.skip).limit(pagination.limit);
+    }
+
+    const [shipments, total] = await Promise.all([
+      dbQuery.lean(),
+      pagination.enabled ? Shipment.countDocuments(query) : Promise.resolve(null)
+    ]);
+
+    if (pagination.enabled) {
+      return {
+        status: 'success',
+        data: shipments,
+        pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+      };
+    }
+
     return { status: 'success', data: shipments };
   }
 
@@ -131,7 +164,7 @@ export class ShippingService {
 
   async updateShipmentStatus({ seller_id, shipment_id, payload }) {
     const { status, location, description, tracking_number } = payload;
-    
+
     const shipment = await Shipment.findOne({ seller_id, shipment_id });
     if (!shipment) {
       throw new Error('Shipment not found');
@@ -153,9 +186,8 @@ export class ShippingService {
 
     await shipment.save();
 
-    // Propagate status change back to Buyer order system if status indicates shipping progress
     if (['in_transit', 'out_for_delivery', 'delivered'].includes(status)) {
-      Promise.resolve().then(async () => {
+      const syncPromise = (async () => {
         try {
           const buyerUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
           const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
@@ -163,7 +195,7 @@ export class ShippingService {
           const mappedOrderStatus = status === 'delivered' ? 'delivered' : 'shipped';
           const mappedShippingStatus = status;
 
-          await fetch(`${buyerUrl}/api/internal/orders/${encodeURIComponent(shipment.order_id)}/status`, {
+          await fetchWithTimeout(`${buyerUrl}/api/internal/orders/${encodeURIComponent(shipment.order_id)}/status`, {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
@@ -173,12 +205,16 @@ export class ShippingService {
               order_status: mappedOrderStatus,
               order_shipping_status: mappedShippingStatus
             }),
-            signal: AbortSignal.timeout(5000)
+            timeoutMs: 5000
           });
         } catch (syncErr) {
           console.warn(`[Shipment Sync] Failed to propagate shipment status to buyer backend for order ${shipment.order_id}:`, syncErr.message);
         }
-      });
+      })();
+      const ctx = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(syncPromise);
+      }
     }
 
     return { status: 'success', data: shipment, message: 'Shipment status updated' };
@@ -187,7 +223,7 @@ export class ShippingService {
   // ==========================================
   // RETURN MANAGEMENT
   // ==========================================
-  async getReturns({ seller_id, order_id, status }) {
+  async getReturns({ seller_id, order_id, status, page, limit }) {
     const query = { seller_id };
     if (order_id) {
       query.order_id = order_id;
@@ -196,7 +232,25 @@ export class ShippingService {
       query.status = status;
     }
 
-    const returns = await ReturnRequest.find(query).sort({ createdAt: -1 });
+    const pagination = parsePaginationParams({ page, limit }, { defaultLimit: 20, maxLimit: 100 });
+    let dbQuery = ReturnRequest.find(query).sort({ createdAt: -1 });
+    if (pagination.enabled) {
+      dbQuery = dbQuery.skip(pagination.skip).limit(pagination.limit);
+    }
+
+    const [returns, total] = await Promise.all([
+      dbQuery.lean(),
+      pagination.enabled ? ReturnRequest.countDocuments(query) : Promise.resolve(null)
+    ]);
+
+    if (pagination.enabled) {
+      return {
+        status: 'success',
+        data: returns,
+        pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+      };
+    }
+
     return { status: 'success', data: returns };
   }
 
@@ -210,11 +264,12 @@ export class ShippingService {
     let calculatedRefund = Number(payload.refund_amount) || 0;
     const restockingFee = Math.max(0, Number(payload.restocking_fee) || 0);
 
-    // Cross-validate against authoritative Buyer Neon Order & OrderItems Snapshot
     try {
-      const orderResp = await fetch(`${buyerUrl}/api/internal/orders/${encodeURIComponent(payload.order_id)}`, {
+      const orderResp = await fetchWithTimeout(`${buyerUrl}/api/internal/orders/${encodeURIComponent(payload.order_id)}`, {
+        method: 'GET',
         headers: { 'x-internal-service-key': internalKey },
-        signal: AbortSignal.timeout(5000),
+        timeoutMs: 5000,
+        retries: 1
       });
 
       if (orderResp.ok) {
@@ -247,11 +302,10 @@ export class ShippingService {
                 product_id: matchedOrderItem ? matchedOrderItem.product_id : reqProductId,
                 product_name: authorizedTitle,
                 quantity: returnQty,
-                price: authorizedPrice,
+                price: authorizedPrice
               };
             });
 
-            // Recalculate maximum allowable refund from frozen invoice prices
             const maxEligible = verifiedItems.reduce((sum, it) => sum + (it.price * it.quantity), 0);
             calculatedRefund = Math.max(0, Number((maxEligible - restockingFee).toFixed(2)));
           }
@@ -281,7 +335,7 @@ export class ShippingService {
 
   async updateReturnStatus({ seller_id, return_id, payload }) {
     const { status, notes, refund_amount, return_tracking_number, return_carrier, restocking_fee } = payload;
-    
+
     const returnReq = await ReturnRequest.findOne({ seller_id, return_id });
     if (!returnReq) {
       throw new Error('Return request not found');
@@ -296,47 +350,57 @@ export class ShippingService {
 
     await returnReq.save();
 
-    // Propagate return refund to Buyer Service and restore inventory (Eventual Consistency)
     if (status === 'refunded' && returnReq.order_id) {
-      Promise.resolve().then(async () => {
+      const syncPromise = (async () => {
         try {
           const buyerUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
           const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
 
-          await fetch(`${buyerUrl}/api/internal/orders/${encodeURIComponent(returnReq.order_id)}/status`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-internal-service-key': internalKey
-            },
-            body: JSON.stringify({
-              order_status: 'returned',
-              order_payment_status: 'refunded'
-            }),
-            signal: AbortSignal.timeout(5000)
-          });
+          const { PriceInventoryManagement } = await import('../priceInventoryManagement/priceInventoryManagement.model.js');
+          const bulkOps = Array.isArray(returnReq.items)
+            ? returnReq.items
+                .map((item) => {
+                  const product_id = String(item.product_id || '').trim();
+                  const qty = Math.max(1, Number(item.quantity) || 1);
+                  if (!product_id) return null;
+                  return {
+                    updateOne: {
+                      filter: { product_id },
+                      update: {
+                        $inc: { 'inventory.inventory_available_quantity': qty },
+                        $set: { updatedAt: new Date() }
+                      }
+                    }
+                  };
+                })
+                .filter(Boolean)
+            : [];
 
-          // Restore inventory for returned items
-          if (Array.isArray(returnReq.items)) {
-            const { PriceInventoryManagement } = await import('../priceInventoryManagement/priceInventoryManagement.model.js');
-            for (const item of returnReq.items) {
-              const product_id = String(item.product_id || '').trim();
-              const qty = Math.max(1, Number(item.quantity) || 1);
-              if (product_id) {
-                await PriceInventoryManagement.updateOne(
-                  { product_id },
-                  {
-                    $inc: { 'inventory.inventory_available_quantity': qty },
-                    $set: { updatedAt: new Date() }
-                  }
-                );
-              }
-            }
-          }
+          await Promise.all([
+            fetchWithTimeout(`${buyerUrl}/api/internal/orders/${encodeURIComponent(returnReq.order_id)}/status`, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-internal-service-key': internalKey
+              },
+              body: JSON.stringify({
+                order_status: 'returned',
+                order_payment_status: 'refunded'
+              }),
+              timeoutMs: 5000
+            }),
+            bulkOps.length > 0 ? PriceInventoryManagement.bulkWrite(bulkOps) : Promise.resolve(),
+            delByPrefix('seller1:v1:products:shop:'),
+            delByPrefix('seller1:v1:price-inv:shop:')
+          ]);
         } catch (syncErr) {
           console.warn(`[Return Sync] Failed to propagate return status for order ${returnReq.order_id}:`, syncErr.message);
         }
-      });
+      })();
+      const ctx = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(syncPromise);
+      }
     }
 
     return { status: 'success', data: returnReq, message: `Return request status updated to ${status || returnReq.status}` };

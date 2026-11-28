@@ -3,6 +3,7 @@ import { urlsConfig } from '../config/urls.config.js';
 import { authConfig } from '../config/auth.config.js';
 import { requireAuth } from '../modules/identity/index.js';
 import { SellerShop } from '../modules/account/entities/SellerShopEntity.js';
+import { fetchJsonWithTimeout } from '../utils/httpClient.js';
 
 const router = express.Router();
 const ORDER_STATUS_VALUES = [
@@ -17,11 +18,15 @@ const ORDER_STATUS_VALUES = [
   'delivered',
   'cancelled',
   'returned',
-  'refunded',
+  'refunded'
 ];
 
 const getInternalKey = () => {
-  const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
+  const rawKey =
+    authConfig.internalServiceKeys?.seller ||
+    process.env.SELLER_INTERNAL_API_KEY ||
+    process.env.INTERNAL_SERVICE_KEY ||
+    'openedtrade-internal-service-key-2026';
   return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
 };
 
@@ -80,7 +85,6 @@ router.get('/', requireAuth, async (req, res, next) => {
       queryParams.set('seller_identifiers', sellerIdentifiers.join(','));
     }
 
-    // Forward all parameters from the client query string
     Object.entries(req.query).forEach(([key, val]) => {
       if (val !== undefined && val !== null) {
         queryParams.set(key, String(val));
@@ -89,12 +93,15 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     const url = `${buyerBackendUrl}/api/internal/orders?${queryParams.toString()}`;
 
-    let response;
+    let result;
     try {
-      response = await fetch(url, {
+      result = await fetchJsonWithTimeout(url, {
+        method: 'GET',
         headers: {
           'x-internal-service-key': getInternalKey()
-        }
+        },
+        timeoutMs: 8000,
+        retries: 1
       });
     } catch (networkErr) {
       console.warn('[Orders Proxy] Buyer service unreachable:', networkErr.message);
@@ -111,20 +118,17 @@ router.get('/', requireAuth, async (req, res, next) => {
       });
     }
 
-    if (!response.ok) {
-      const errText = await response.text();
-      const statusCode = response.status === 401 || response.status === 403 ? 502 : response.status;
+    if (!result.ok) {
+      const statusCode = result.status === 401 || result.status === 403 ? 502 : result.status;
       return res.status(statusCode).json({
         status: 'error',
-        message: `Failed to fetch orders from buyer backend: ${errText}`
+        message: `Failed to fetch orders from buyer backend: ${result.text}`
       });
     }
 
-    const resData = await response.json();
-
     res.json({
       status: 'success',
-      data: resData.data
+      data: result.data?.data
     });
   } catch (error) {
     next(error);
@@ -144,39 +148,46 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
     const { id } = req.params;
+    const url = `${buyerBackendUrl}/api/internal/orders/${encodeURIComponent(id)}`;
 
-    const url = `${buyerBackendUrl}/api/internal/orders/${id}`;
-
-    const response = await fetch(url, {
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
-
-    if (response.status === 404) {
-      return res.status(404).json({ status: 'error', message: 'Order not found' });
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      const statusCode = response.status === 401 || response.status === 403 ? 502 : response.status;
+    let result;
+    try {
+      result = await fetchJsonWithTimeout(url, {
+        method: 'GET',
+        headers: {
+          'x-internal-service-key': getInternalKey()
+        },
+        timeoutMs: 8000,
+        retries: 1
+      });
+    } catch (networkErr) {
+      const statusCode = networkErr?.code === 'CIRCUIT_OPEN' ? 503 : 504;
       return res.status(statusCode).json({
         status: 'error',
-        message: `Failed to fetch order from buyer backend: ${errText}`
+        message: `Buyer backend unavailable: ${networkErr.message}`
       });
     }
 
-    const resData = await response.json();
+    if (result.status === 404) {
+      return res.status(404).json({ status: 'error', message: 'Order not found' });
+    }
 
-    // Security validation: verify order belongs to this seller
-    const order_seller_id = resData.data?.order?.seller_id ?? resData.data?.order?.shop_id;
+    if (!result.ok) {
+      const statusCode = result.status === 401 || result.status === 403 ? 502 : result.status;
+      return res.status(statusCode).json({
+        status: 'error',
+        message: `Failed to fetch order from buyer backend: ${result.text}`
+      });
+    }
+
+    const order_seller_id = result.data?.data?.order?.seller_id ?? result.data?.data?.order?.shop_id;
     if (order_seller_id && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(order_seller_id)) {
       return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
     }
 
     res.json({
       status: 'success',
-      data: resData.data
+      data: result.data?.data
     });
   } catch (error) {
     next(error);
@@ -199,71 +210,87 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
 
     const normalizedStatus = normalizeStatus(status);
     if (!ORDER_STATUS_VALUES.includes(normalizedStatus)) {
-      return res.status(400).json({ status: 'error', message: `Invalid status "${status}". Allowed statuses: ${ORDER_STATUS_VALUES.join(', ')}` });
+      return res.status(400).json({
+        status: 'error',
+        message: `Invalid status "${status}". Allowed statuses: ${ORDER_STATUS_VALUES.join(', ')}`
+      });
     }
 
     const sellerIdentifiers = await resolveSellerIdentifiers(req.auth);
     const seller_id = String(req.auth.seller_id ?? req.auth.user_id);
 
-    // Verify order ownership before updating
-    const checkUrl = `${buyerBackendUrl}/api/internal/orders/${id}`;
-    const checkRes = await fetch(checkUrl, {
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
+    const checkUrl = `${buyerBackendUrl}/api/internal/orders/${encodeURIComponent(id)}`;
+    let checkRes;
+    try {
+      checkRes = await fetchJsonWithTimeout(checkUrl, {
+        method: 'GET',
+        headers: {
+          'x-internal-service-key': getInternalKey()
+        },
+        timeoutMs: 8000,
+        retries: 1
+      });
+    } catch (networkErr) {
+      const statusCode = networkErr?.code === 'CIRCUIT_OPEN' ? 503 : 504;
+      return res.status(statusCode).json({
+        status: 'error',
+        message: `Buyer backend unavailable: ${networkErr.message}`
+      });
+    }
 
     if (checkRes.status === 404) {
       return res.status(404).json({ status: 'error', message: 'Order not found' });
     }
 
     if (checkRes.ok) {
-      const checkData = await checkRes.json();
-      const order_seller_id = checkData.data?.order?.seller_id ?? checkData.data?.order?.shop_id;
+      const order_seller_id = checkRes.data?.data?.order?.seller_id ?? checkRes.data?.data?.order?.shop_id;
       if (order_seller_id && sellerIdentifiers.length > 0 && !sellerIdentifiers.includes(order_seller_id)) {
         return res.status(403).json({ status: 'error', message: 'Forbidden: You do not own this order' });
       }
     }
 
-    const url = `${buyerBackendUrl}/api/internal/orders/${id}/status`;
-
-    const response = await fetch(url, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-internal-service-key': getInternalKey()
-      },
-      body: JSON.stringify({
-        order_status: normalizedStatus,
-        actor_type: 'seller',
-        changed_by: seller_id,
-        seller_id: seller_id,
-        message: message || notes || undefined,
-      })
-    });
-
-    if (response.status === 404) {
-      return res.status(404).json({ status: 'error', message: 'Order not found' });
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      let parsedErr = { message: errText };
-      try {
-        parsedErr = JSON.parse(errText);
-      } catch {}
-      return res.status(response.status).json({
+    const url = `${buyerBackendUrl}/api/internal/orders/${encodeURIComponent(id)}/status`;
+    let updateRes;
+    try {
+      updateRes = await fetchJsonWithTimeout(url, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-internal-service-key': getInternalKey()
+        },
+        body: JSON.stringify({
+          order_status: normalizedStatus,
+          actor_type: 'seller',
+          changed_by: seller_id,
+          seller_id,
+          message: message || notes || undefined
+        }),
+        timeoutMs: 8000,
+        retries: 0
+      });
+    } catch (networkErr) {
+      const statusCode = networkErr?.code === 'CIRCUIT_OPEN' ? 503 : 504;
+      return res.status(statusCode).json({
         status: 'error',
-        message: parsedErr.message || `Failed to update order status: ${errText}`
+        message: `Buyer backend unavailable: ${networkErr.message}`
       });
     }
 
-    const resData = await response.json();
+    if (updateRes.status === 404) {
+      return res.status(404).json({ status: 'error', message: 'Order not found' });
+    }
+
+    if (!updateRes.ok) {
+      return res.status(updateRes.status).json({
+        status: 'error',
+        message: updateRes.data?.message || `Failed to update order status: ${updateRes.text}`
+      });
+    }
 
     res.json({
       status: 'success',
       message: 'Order status updated successfully',
-      data: resData.data
+      data: updateRes.data?.data
     });
   } catch (error) {
     next(error);

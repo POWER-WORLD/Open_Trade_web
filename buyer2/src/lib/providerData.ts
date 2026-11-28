@@ -1,6 +1,13 @@
 import { cache } from "react";
 import type { ServiceProviderData } from "@/types/provider";
-import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
+import {
+  buildMarketplaceQueryPath,
+  fetchMarketplaceCollection,
+  fetchMarketplacePaginated,
+  fetchMarketplaceSingle,
+  type MarketplaceQueryParams,
+  type PaginatedCollectionResult,
+} from "@/lib/marketplaceApi";
 
 // ---------------------------------------------------------------------------
 // Public data-fetching functions
@@ -8,8 +15,32 @@ import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/market
 
 const PROVIDER_TAGS = ["marketplace", "providers"];
 
-export const getAllProviders = cache(async function getAllProviders(): Promise<ServiceProviderData[]> {
-  return fetchMarketplaceCollection<ServiceProviderData>("/providers", "providers", {
+const getProvidersByQueryPath = cache(async function getProvidersByQueryPath(
+  queryPath: string,
+): Promise<PaginatedCollectionResult<ServiceProviderData>> {
+  return fetchMarketplacePaginated<ServiceProviderData>(
+    queryPath,
+    "providers",
+    undefined,
+    { tags: PROVIDER_TAGS, revalidate: 60 },
+  );
+});
+
+export async function getProvidersPage(
+  params: MarketplaceQueryParams = {},
+): Promise<PaginatedCollectionResult<ServiceProviderData>> {
+  const queryPath = buildMarketplaceQueryPath("/providers", {
+    compact: true,
+    ...params,
+  });
+  return getProvidersByQueryPath(queryPath);
+}
+
+export const getAllProviders = cache(async function getAllProviders(
+  params?: MarketplaceQueryParams,
+): Promise<ServiceProviderData[]> {
+  const path = params ? buildMarketplaceQueryPath("/providers", params) : "/providers";
+  return fetchMarketplaceCollection<ServiceProviderData>(path, "providers", {
     tags: PROVIDER_TAGS,
     revalidate: 60,
   });
@@ -19,23 +50,9 @@ export const getProviderBySlug = cache(async function getProviderBySlug(slug: st
   const normalizedSlug = slug.trim();
   if (!normalizedSlug) return undefined;
 
-  // Try direct single-item fetch first
-  const direct = await fetchMarketplaceSingle<ServiceProviderData>(
+  return fetchMarketplaceSingle<ServiceProviderData>(
     `/providers/${encodeURIComponent(normalizedSlug)}`,
     "provider",
-  );
-
-  if (direct) {
-    return direct;
-  }
-
-  // Fallback: search in full collection case-insensitively
-  const target = normalizedSlug.toLowerCase();
-  const providers = await getAllProviders();
-  return providers.find(
-    (provider) =>
-      (provider.provider_id && provider.provider_id.toLowerCase() === target) ||
-      (provider.id && provider.id.toLowerCase() === target) ||
-      (provider.slug && provider.slug.toLowerCase() === target),
+    { tags: PROVIDER_TAGS, revalidate: 60 },
   );
 });

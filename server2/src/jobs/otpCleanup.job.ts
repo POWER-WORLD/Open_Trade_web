@@ -9,7 +9,6 @@
  * Wire into server.ts:  scheduleOtpCleanup();
  */
 import { prisma } from '../config/db';
-import { OtpVerificationModel } from '../models/otpVerification.model';
 import { logger } from '../config/logger';
 
 const INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
@@ -20,7 +19,7 @@ async function runOtpCleanup(): Promise<void> {
   const now = new Date();
 
   try {
-    // 1. Purge expired Neon PostgreSQL OTPs (legacy/phone)
+    // Purge expired Neon PostgreSQL OTPs (MongoDB otp_verifications uses TTL index expires: 0)
     const pgResult = await prisma.otp.deleteMany({
       where: { expires_at: { lt: now } },
     });
@@ -30,19 +29,6 @@ async function runOtpCleanup(): Promise<void> {
     }
   } catch (err) {
     logger.error(`[OTP Cleanup] Failed to purge PostgreSQL otps table: ${String(err)}`);
-  }
-
-  try {
-    // 2. Purge expired MongoDB OTP verification records
-    const mongoResult = await OtpVerificationModel.deleteMany({
-      expires_at: { $lt: now },
-    });
-
-    if (mongoResult.deletedCount > 0) {
-      logger.info(`[OTP Cleanup] Deleted ${mongoResult.deletedCount} expired OTP(s) from MongoDB otp_verifications.`);
-    }
-  } catch (err) {
-    logger.error(`[OTP Cleanup] Failed to purge MongoDB otp_verifications collection: ${String(err)}`);
   }
 }
 
@@ -59,6 +45,7 @@ export function scheduleOtpCleanup(): void {
   cleanupTimer = setInterval(() => {
     void runOtpCleanup();
   }, INTERVAL_MS);
+  cleanupTimer.unref();
 
   logger.info(`[OTP Cleanup] Scheduled OTP purge job — runs every ${INTERVAL_MS / 60000} minutes.`);
 }

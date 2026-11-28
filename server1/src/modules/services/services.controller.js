@@ -1,4 +1,5 @@
 import { SellerShop } from '../account/entities/SellerShopEntity.js';
+import { resolveAuthorizedShopId, sendWithETag } from '../../utils/apiHelpers.js';
 
 export class ServicesController {
   constructor({ servicesService }) {
@@ -6,20 +7,22 @@ export class ServicesController {
   }
 
   resolveProviderId = async (req, seller_id) => {
-    if (req.auth?.shop_id) return req.auth.shop_id;
-    if (req.query?.provider_id) return req.query.provider_id;
-    if (req.query?.shop_id) return req.query.shop_id;
-    if (req.body?.provider_id) return req.body.provider_id;
-    if (req.body?.shop_id) return req.body.shop_id;
-    if (req.headers?.['x-shop-id']) return req.headers['x-shop-id'];
+    const requestedShopId =
+      req.query?.provider_id ||
+      req.query?.shop_id ||
+      req.body?.provider_id ||
+      req.body?.shop_id ||
+      req.headers?.['x-shop-id'] ||
+      null;
 
-    if (seller_id) {
-      const shop = await SellerShop.findOne({ seller_id }).lean();
-      if (shop?.shop_id) {
-        return shop.shop_id;
+    return resolveAuthorizedShopId({
+      auth: req.auth,
+      requestedShopId,
+      lookupShopBySellerId: async (sid) => {
+        const shop = await SellerShop.findOne({ seller_id: sid }).select('shop_id').lean();
+        return shop?.shop_id || null;
       }
-    }
-    return null;
+    });
   };
 
   addService = async (req, res) => {
@@ -45,11 +48,13 @@ export class ServicesController {
         status: req.query.service_status,
         category: req.query.service_category_id,
         subcategory: req.query.service_subcategory_id,
-        search: req.query.search
+        search: req.query.search,
+        page: req.query.page,
+        limit: req.query.limit
       }
     });
 
-    return res.json(result);
+    return sendWithETag(req, res, result, { maxAge: 0 });
   };
 
   getSingleService = async (req, res) => {
@@ -62,7 +67,7 @@ export class ServicesController {
       service_id: req.params.service_id
     });
 
-    return res.json(result);
+    return sendWithETag(req, res, result, { maxAge: 0 });
   };
 
   updateService = async (req, res) => {

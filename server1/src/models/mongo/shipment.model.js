@@ -70,6 +70,10 @@ const shipmentSchema = new mongoose.Schema(
   }
 );
 
+shipmentSchema.index({ seller_id: 1, status: 1, createdAt: -1 });
+shipmentSchema.index({ seller_id: 1, order_id: 1 });
+shipmentSchema.index({ seller_id: 1, shipment_id: 1 });
+
 export const Shipment =
   mongoose.models.Shipment ||
   mongoose.model('Shipment', shipmentSchema);

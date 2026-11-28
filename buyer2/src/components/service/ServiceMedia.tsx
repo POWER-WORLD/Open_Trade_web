@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 type ServiceMediaProps = {
   images: string[];
@@ -177,7 +179,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
               }`}
             >
-              <i className="fa-solid fa-circle-play text-lg sm:text-xl" />
+              <AppIcon name="circle-play" className="text-lg sm:text-xl" />
               <span className="mt-1 text-[10px] font-bold uppercase tracking-wider">Video</span>
             </button>
           )}
@@ -210,7 +212,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   fill
                   sizes="100px"
                   className="object-cover transition-transform duration-300 group-hover:scale-105"
-                  unoptimized
+                  unoptimized={shouldUnoptimizeImage(image)}
                   loading="lazy"
                 />
               </button>
@@ -251,7 +253,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 50vw"
                   className="object-cover select-none"
-                  unoptimized
+                  unoptimized={shouldUnoptimizeImage(activeImage)}
                   priority
                 />
               )}
@@ -283,7 +285,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   aria-label="Previous service image"
                   className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-700 shadow-md backdrop-blur-xs transition hover:bg-white hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-10 sm:w-10 sm:opacity-0 sm:group-hover:opacity-100"
                 >
-                  <i className="fa-solid fa-chevron-left text-xs sm:text-sm" />
+                  <AppIcon name="chevron-left" className="text-xs sm:text-sm" />
                 </button>
                 <button
                   type="button"
@@ -294,7 +296,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   aria-label="Next service image"
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-700 shadow-md backdrop-blur-xs transition hover:bg-white hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-10 sm:w-10 sm:opacity-0 sm:group-hover:opacity-100"
                 >
-                  <i className="fa-solid fa-chevron-right text-xs sm:text-sm" />
+                  <AppIcon name="chevron-right" className="text-xs sm:text-sm" />
                 </button>
               </>
             )}
@@ -308,7 +310,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   aria-label="Open full-screen service photo preview"
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-700 shadow-xs backdrop-blur-xs transition hover:bg-white hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-9 sm:w-9"
                 >
-                  <i className="fa-solid fa-expand text-xs sm:text-sm" />
+                  <AppIcon name="expand" className="text-xs sm:text-sm" />
                 </button>
               </div>
             )}
@@ -317,7 +319,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
             {!isVideoActive && (
               <div className="absolute bottom-3 left-3 z-20 flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-xs shadow-xs">
-                  <i className="fa-regular fa-image text-[10px]" />
+                  <AppIcon name="image" className="text-[10px]" />
                   {resolvedActiveIndex + 1} / {safeImages.length}
                 </span>
               </div>
@@ -369,7 +371,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                 aria-label={lightboxZoom ? "Zoom out" : "Zoom in"}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-300 transition hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <i className={`fa-solid ${lightboxZoom ? "fa-magnifying-glass-minus" : "fa-magnifying-glass-plus"} text-xs`} />
+                <AppIcon name={`fa-solid ${lightboxZoom ? "fa-magnifying-glass-minus" : "fa-magnifying-glass-plus"} text-xs`} />
               </button>
 
               <button
@@ -381,7 +383,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                 aria-label="Close photo viewer"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-300 transition hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <i className="fa-solid fa-xmark text-sm" />
+                <AppIcon name="xmark" className="text-sm" />
               </button>
             </div>
           </div>
@@ -396,7 +398,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   aria-label="Previous photo"
                   className="absolute left-4 top-1/2 -translate-y-1/2 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-slate-700 bg-slate-900/80 text-white shadow-lg backdrop-blur-xs transition hover:bg-slate-800 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <i className="fa-solid fa-chevron-left text-sm" />
+                  <AppIcon name="chevron-left" className="text-sm" />
                 </button>
                 <button
                   type="button"
@@ -404,7 +406,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   aria-label="Next photo"
                   className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-slate-700 bg-slate-900/80 text-white shadow-lg backdrop-blur-xs transition hover:bg-slate-800 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <i className="fa-solid fa-chevron-right text-sm" />
+                  <AppIcon name="chevron-right" className="text-sm" />
                 </button>
               </>
             )}
@@ -422,7 +424,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                   fill
                   sizes="100vw"
                   className="object-contain"
-                  unoptimized
+                  unoptimized={shouldUnoptimizeImage(activeImage)}
                 />
               </div>
             </div>
@@ -449,7 +451,7 @@ export const ServiceMedia = memo(function ServiceMedia({ images, serviceName, pr
                     fill
                     sizes="48px"
                     className="object-cover"
-                    unoptimized
+                    unoptimized={shouldUnoptimizeImage(thumbImg)}
                   />
                 </button>
               ))}

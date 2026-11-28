@@ -415,7 +415,13 @@ export async function setDefaultBuyerAddressController(
 
 export async function getBuyerOrdersController(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const orders = await buyerService.getOrders(requireBuyerId(req));
+    const page = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : undefined;
+    const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : undefined;
+    const paginationOptions: { page?: number; limit?: number } = {};
+    if (page !== undefined && Number.isFinite(page) && page > 0) paginationOptions.page = page;
+    if (limit !== undefined && Number.isFinite(limit) && limit > 0) paginationOptions.limit = limit;
+
+    const orders = await buyerService.getOrders(requireBuyerId(req), paginationOptions);
     sendSuccess(res, 200, 'Orders fetched successfully.', orders);
   } catch (error) {
     next(error);
@@ -491,7 +497,13 @@ export async function cancelOrderController(
 
 export async function getBuyerBookingsController(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const bookings = await buyerService.getBookings(requireBuyerId(req));
+    const page = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : undefined;
+    const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : undefined;
+    const paginationOptions: { page?: number; limit?: number } = {};
+    if (page !== undefined && Number.isFinite(page) && page > 0) paginationOptions.page = page;
+    if (limit !== undefined && Number.isFinite(limit) && limit > 0) paginationOptions.limit = limit;
+
+    const bookings = await buyerService.getBookings(requireBuyerId(req), paginationOptions);
     sendSuccess(res, 200, 'Bookings fetched successfully.', bookings);
   } catch (error) {
     next(error);

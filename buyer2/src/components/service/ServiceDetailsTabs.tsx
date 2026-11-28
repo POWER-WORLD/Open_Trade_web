@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServiceDetailsTabsProps = {
   description: string;
@@ -119,7 +120,7 @@ export const ServiceDetailsTabs = memo(function ServiceDetailsTabs({
                   : "bg-slate-100/80 text-slate-700 hover:bg-slate-200 hover:text-slate-900"
               }`}
             >
-              <i className={`${tab.icon} text-xs ${isSelected ? "text-amber-400" : "text-slate-500"}`} />
+              <AppIcon name={`${tab.icon} text-xs ${isSelected ? "text-amber-400" : "text-slate-500"}`} />
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
                 <span
@@ -184,7 +185,7 @@ export const ServiceDetailsTabs = memo(function ServiceDetailsTabs({
                       className="flex items-start gap-3 rounded-xl border border-slate-200/90 bg-emerald-50/30 p-3.5 text-sm text-slate-800 transition hover:border-emerald-300"
                     >
                       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                        <i className="fa-solid fa-check text-[11px]" />
+                        <AppIcon name="check" className="text-[11px]" />
                       </span>
                       <span className="leading-snug">{item}</span>
                     </li>
@@ -223,7 +224,7 @@ export const ServiceDetailsTabs = memo(function ServiceDetailsTabs({
                       className="flex items-start gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 text-sm text-slate-800 transition hover:border-slate-300"
                     >
                       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-                        <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                        <AppIcon name="circle-exclamation" className="text-[11px]" />
                       </span>
                       <span className="leading-snug">{item}</span>
                     </li>

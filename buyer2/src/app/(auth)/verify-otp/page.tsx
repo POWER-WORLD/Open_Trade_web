@@ -9,6 +9,7 @@ import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { authApi } from "@/services/api";
 import { OtpInput } from "@/components/auth/OtpInput";
 import { CountdownTimer } from "@/components/auth/CountdownTimer";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export default function VerifyOtpPage() {
   return (
@@ -147,7 +148,7 @@ function VerifyOtpPageContent() {
               New Password
             </label>
             <div className="relative">
-              <i className="fa-solid fa-lock pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <AppIcon name="lock" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 id="password"
                 name="password"
@@ -166,7 +167,7 @@ function VerifyOtpPageContent() {
               Confirm Password
             </label>
             <div className="relative">
-              <i className="fa-solid fa-shield pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <AppIcon name="shield" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 id="confirmPassword"
                 name="confirmPassword"

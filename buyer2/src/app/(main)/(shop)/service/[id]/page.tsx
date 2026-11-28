@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
-import { getAllProviders } from "@/lib/providerData";
-import { getAllServices, getServiceById } from "@/lib/serviceData";
+import { getProviderBySlug } from "@/lib/providerData";
+import { getServiceById, getServicesPage } from "@/lib/serviceData";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG, buildServiceSchema, buildBreadcrumbSchema } from "@/config/site";
 
@@ -68,15 +68,20 @@ export async function generateMetadata({ params }: ServiceRoutePageProps): Promi
 export default async function ServiceRoutePage({ params }: ServiceRoutePageProps) {
   const { id } = await params;
 
-  const [service, services, providers] = await Promise.all([
-    getServiceById(id),
-    getAllServices(),
-    getAllProviders(),
-  ]);
+  const service = await getServiceById(id);
 
   if (!service) {
     notFound();
   }
+
+  const [relatedServicesPage, provider] = await Promise.all([
+    getServicesPage({
+      category: service.category || undefined,
+      limit: 12,
+      compact: true,
+    }),
+    service.provider_id ? getProviderBySlug(service.provider_id) : Promise.resolve(undefined),
+  ]);
 
   const serviceSchema = buildServiceSchema({
     service_id: service.service_id,
@@ -102,8 +107,8 @@ export default async function ServiceRoutePage({ params }: ServiceRoutePageProps
       <JsonLd id="ld-service-breadcrumb" data={breadcrumbSchema} />
       <MainSiteShell
         selectedService={service}
-        servicesData={services}
-        providersData={providers}
+        servicesData={relatedServicesPage.items}
+        providersData={provider ? [provider] : undefined}
       >
         {null}
       </MainSiteShell>

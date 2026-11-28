@@ -11,6 +11,7 @@ import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServicesCardProps = {
   serviceTitle?: string;
@@ -196,7 +197,7 @@ export const ServicesCard = memo(function ServicesCard({
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1.5">
           {isVerified && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white shadow-md backdrop-blur-sm">
-              <i className="fa-solid fa-check-circle" />
+              <AppIcon name="check-circle" />
               {verificationLevel || "Verified"}
             </span>
           )}
@@ -279,7 +280,7 @@ export const ServicesCard = memo(function ServicesCard({
             {isWatchlistBusy ? (
               <CircularSpinner sizeClass="h-4 w-4" colorClass="border-amber-500" />
             ) : (
-              <i className="fa-solid fa-heart text-sm" />
+              <AppIcon name="heart" className="text-sm" />
             )}
           </button>
         </div>

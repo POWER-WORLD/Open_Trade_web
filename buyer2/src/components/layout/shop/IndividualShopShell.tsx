@@ -16,6 +16,7 @@ import type { ShopData } from "@/types/shop";
 import { getShopProductDetailHref } from "@/utils/detailRoutes";
 import { EntityReviewsSection } from "@/features/reviews/components/EntityReviewsSection";
 import { formatMoney } from "@/utils/formatters";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 type IndividualShopShellProps = {
   shop: ShopData;
@@ -174,7 +175,7 @@ export const IndividualShopShell = memo(function IndividualShopShell({
                   fill
                   sizes="28px"
                   className="object-cover"
-                  unoptimized
+                  unoptimized={shouldUnoptimizeImage(shop.shop_logo_url || shop.media?.logoImage || "/images/placeholder-store-banner.jpg")}
                 />
               </div>
               <p className="text-xs text-slate-600">

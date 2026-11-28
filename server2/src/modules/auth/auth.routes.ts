@@ -45,12 +45,42 @@ const loginRateLimiter = rateLimit({
   },
 });
 
+const signupRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many signup attempts. Please try again in 15 minutes.',
+    data: null,
+    error: {
+      code: 'RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+const refreshRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many token refresh requests. Please try again shortly.',
+    data: null,
+    error: {
+      code: 'RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const authRouter = Router();
 
 // Legacy signup OTP routes (kept for backward compatibility)
 authRouter.post('/signup/send-otp', otpRateLimiter, sendSignupOtpController);
 authRouter.post('/signup/verify-otp', otpRateLimiter, verifySignupOtpController);
-authRouter.post('/signup', signupController);
+authRouter.post('/signup', signupRateLimiter, signupController);
 
 // Production OTP and Password Reset Routes
 authRouter.post('/send-otp', otpRateLimiter, sendOtpController);
@@ -61,4 +91,4 @@ authRouter.post('/reset-password', otpRateLimiter, resetPasswordController);
 
 // Login and Session Routes
 authRouter.post('/login', loginRateLimiter, loginController);
-authRouter.post('/refresh-token', refreshTokenController);
+authRouter.post('/refresh-token', refreshRateLimiter, refreshTokenController);

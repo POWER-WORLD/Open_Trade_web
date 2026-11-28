@@ -9,6 +9,7 @@ type CreateBuyerUserInput = {
   buyer_email: string;
   buyer_phone_number: string;
   buyer_password_hash: string;
+  buyer_email_verified?: boolean;
 };
 
 type UpdateBuyerProfileInput = {
@@ -19,10 +20,20 @@ type UpdateBuyerProfileInput = {
 
 export const authRepository = {
   async findByEmail(buyer_email: string): Promise<BuyerUser | null> {
+    const normalizedEmail = buyer_email.trim().toLowerCase();
+    const exactMatch = await prisma.buyerUser.findUnique({
+      where: {
+        buyer_email: normalizedEmail,
+      },
+    });
+    if (exactMatch) {
+      return exactMatch;
+    }
+
     return prisma.buyerUser.findFirst({
       where: {
         buyer_email: {
-          equals: buyer_email,
+          equals: normalizedEmail,
           mode: 'insensitive',
         },
       },
@@ -48,14 +59,12 @@ export const authRepository = {
   },
 
   async findByEmailOrPhone(buyer_email: string, buyer_phone_number: string): Promise<BuyerUser | null> {
+    const normalizedEmail = buyer_email.trim().toLowerCase();
     return prisma.buyerUser.findFirst({
       where: {
         OR: [
           {
-            buyer_email: {
-              equals: buyer_email,
-              mode: 'insensitive',
-            },
+            buyer_email: normalizedEmail,
           },
           {
             buyer_phone_number,
@@ -70,6 +79,7 @@ export const authRepository = {
     buyer_phone_number: string,
     buyer_id: string,
   ): Promise<BuyerUser | null> {
+    const normalizedEmail = buyer_email.trim().toLowerCase();
     return prisma.buyerUser.findFirst({
       where: {
         buyer_id: {
@@ -77,10 +87,7 @@ export const authRepository = {
         },
         OR: [
           {
-            buyer_email: {
-              equals: buyer_email,
-              mode: 'insensitive',
-            },
+            buyer_email: normalizedEmail,
           },
           {
             buyer_phone_number,
@@ -125,7 +132,7 @@ export const authRepository = {
         buyer_email: input.buyer_email.toLowerCase(),
         buyer_phone_number: input.buyer_phone_number,
         buyer_password_hash: input.buyer_password_hash,
-        buyer_email_verified: false,
+        buyer_email_verified: input.buyer_email_verified ?? false,
         buyer_phone_verified: false,
       },
     });

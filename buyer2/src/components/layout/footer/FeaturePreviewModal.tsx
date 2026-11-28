@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo, memo, FormEvent } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 interface FeatureDetail {
   title: string;
@@ -246,13 +247,13 @@ export const FeaturePreviewModal = memo(function FeaturePreviewModal({ featureKe
           className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
           aria-label="Close modal"
         >
-          <i className="fa-solid fa-xmark text-sm" />
+          <AppIcon name="xmark" className="text-sm" />
         </button>
 
         {/* Modal Content */}
         <div className="flex flex-col items-center text-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 border border-amber-200 text-2xl text-amber-600">
-            <i className={feature.icon} />
+            <AppIcon name={feature.icon} />
           </div>
 
           <div className="flex items-center gap-2 mb-2 flex-wrap justify-center">
@@ -277,7 +278,7 @@ export const FeaturePreviewModal = memo(function FeaturePreviewModal({ featureKe
             {status === "success" ? (
               <div className="py-2 flex flex-col items-center">
                 <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  <i className="fa-solid fa-check text-sm" />
+                  <AppIcon name="check" className="text-sm" />
                 </div>
                 <span className="text-sm font-medium text-emerald-300">Successfully Subscribed!</span>
                 <p className="mt-1 text-xs text-gray-400">We&apos;ll alert you as soon as this goes live.</p>
@@ -299,11 +300,11 @@ export const FeaturePreviewModal = memo(function FeaturePreviewModal({ featureKe
                   className="flex h-10 w-full sm:w-auto items-center justify-center rounded-lg bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-50 gap-2 shrink-0 cursor-pointer"
                 >
                   {status === "loading" ? (
-                    <i className="fa-solid fa-spinner animate-spin" />
+                    <AppIcon name="spinner" className="animate-spin" />
                   ) : (
                     <>
                       <span>Notify Me</span>
-                      <i className="fa-solid fa-bell text-xs" />
+                      <AppIcon name="bell" className="text-xs" />
                     </>
                   )}
                 </button>

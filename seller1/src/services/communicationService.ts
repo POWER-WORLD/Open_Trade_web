@@ -18,14 +18,18 @@ const buildQueryString = (searchParams: Record<string, unknown> = {}) => {
 
 export const getConversations = async ({
   token,
-  user_id
+  user_id,
+  signal
 }: {
   token?: string | null;
   user_id: string;
+  signal?: AbortSignal;
 }) => {
   return apiRequest(`/api/messages/conversations/${encodeURIComponent(user_id)}`, {
     method: 'GET',
-    token
+    token,
+    signal,
+    skipCache: true
   });
 };
 
@@ -33,18 +37,22 @@ export const getConversationMessages = async ({
   token,
   conversation_id,
   page = 1,
-  limit = 50
+  limit = 50,
+  signal
 }: {
   token?: string | null;
   conversation_id: string;
   page?: number;
   limit?: number;
+  signal?: AbortSignal;
 }) => {
   const queryString = buildQueryString({ page, limit });
 
   return apiRequest(`/api/messages/${encodeURIComponent(conversation_id)}${queryString}`, {
     method: 'GET',
-    token
+    token,
+    signal,
+    skipCache: true
   });
 };
 
@@ -133,15 +141,18 @@ export const markAllNotificationsRead = async ({
 
 export const getInquiries = async ({
   token,
-  searchParams = {}
+  searchParams = {},
+  signal
 }: {
   token?: string | null;
   searchParams?: Record<string, unknown>;
+  signal?: AbortSignal;
 }) => {
   const queryString = buildQueryString(searchParams);
   return apiRequest(`/api/inquiries${queryString}`, {
     method: 'GET',
-    token
+    token,
+    signal
   });
 };
 

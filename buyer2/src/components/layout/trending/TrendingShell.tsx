@@ -28,6 +28,7 @@ import {
   resolveProviderHybridStatus,
 } from "@/utils/providerCatalogIndexing";
 import type { ProviderCatalogIndex } from "@/utils/providerCatalogIndexing";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type TrendingShellProps = {
   children?: ReactNode;
@@ -37,9 +38,9 @@ type TrendingShellProps = {
   providersData?: ServiceProviderData[];
 };
 
-const AUTO_ROTATE_MS = 2000;
-const MANUAL_PAUSE_MS = 3500;
-const TRANSITION_MS = 500;
+const AUTO_ROTATE_MS = 4500;
+const MANUAL_PAUSE_MS = 4500;
+const TRANSITION_MS = 450;
 const MAX_TRENDING_ITEMS = 10;
 const DETAIL_TRENDING_ITEMS = 5;
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
@@ -310,11 +311,13 @@ type TrendingCarouselProps = {
 
 const TrendingCarousel = memo(function TrendingCarousel({ category, items, title, handlers }: TrendingCarouselProps) {
   const [visibleCards, setVisibleCards] = useState(3);
-  const [activeIndex, setActiveIndex] = useState(items.length);
-  const [isTransitionEnabled, setIsTransitionEnabled] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isUserPaused, setIsUserPaused] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
+  const [isTabActive, setIsTabActive] = useState(() =>
+    typeof document !== "undefined" ? !document.hidden : true,
+  );
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
     typeof window !== "undefined" && window.matchMedia
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -332,6 +335,14 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
       mediaQuery.addEventListener("change", listener);
       return () => mediaQuery.removeEventListener("change", listener);
     }
+  }, []);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      setIsTabActive(!document.hidden);
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
   useEffect(() => {
@@ -353,9 +364,8 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
     };
   }, []);
 
-  const loopedItems = useMemo(() => {
-    return [...items, ...items, ...items];
-  }, [items]);
+  const maxIndex = Math.max(0, items.length - Math.max(1, visibleCards));
+  const boundedIndex = Math.min(activeIndex, maxIndex);
 
   useEffect(() => {
     const handleResize = () => {
@@ -372,32 +382,18 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
   }, [category]);
 
   useEffect(() => {
-    if (isTransitionEnabled) {
-      return;
-    }
-
-    const rafId = window.requestAnimationFrame(() => {
-      setIsTransitionEnabled(true);
-    });
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [isTransitionEnabled, activeIndex]);
-
-  useEffect(() => {
-    if (items.length <= 1 || isHovered || isUserPaused || !isVisible || prefersReducedMotion) {
+    if (maxIndex <= 0 || isHovered || isUserPaused || !isVisible || !isTabActive || prefersReducedMotion) {
       return;
     }
 
     const intervalId = window.setInterval(() => {
-      setActiveIndex((prev) => prev + 1);
+      setActiveIndex((prev) => (prev >= maxIndex ? 0 : prev + 1));
     }, AUTO_ROTATE_MS);
 
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [items.length, isHovered, isUserPaused, isVisible, prefersReducedMotion]);
+  }, [maxIndex, isHovered, isUserPaused, isVisible, isTabActive, prefersReducedMotion]);
 
   useEffect(() => {
     return () => {
@@ -420,22 +416,22 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
   }, []);
 
   const moveNext = useCallback(() => {
-    if (items.length <= 1) {
+    if (maxIndex <= 0) {
       return;
     }
 
     pauseOnManualInteraction();
-    setActiveIndex((prev) => prev + 1);
-  }, [items.length, pauseOnManualInteraction]);
+    setActiveIndex((prev) => (prev >= maxIndex ? 0 : prev + 1));
+  }, [maxIndex, pauseOnManualInteraction]);
 
   const movePrev = useCallback(() => {
-    if (items.length <= 1) {
+    if (maxIndex <= 0) {
       return;
     }
 
     pauseOnManualInteraction();
-    setActiveIndex((prev) => prev - 1);
-  }, [items.length, pauseOnManualInteraction]);
+    setActiveIndex((prev) => (prev <= 0 ? maxIndex : prev - 1));
+  }, [maxIndex, pauseOnManualInteraction]);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX;
@@ -464,21 +460,6 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
     touchEndXRef.current = null;
   }, [moveNext, movePrev]);
 
-  const handleTransitionEnd = useCallback(() => {
-    const baseLength = items.length;
-
-    if (activeIndex >= baseLength * 2) {
-      setIsTransitionEnabled(false);
-      setActiveIndex((prev) => prev - baseLength);
-      return;
-    }
-
-    if (activeIndex < baseLength) {
-      setIsTransitionEnabled(false);
-      setActiveIndex((prev) => prev + baseLength);
-    }
-  }, [activeIndex, items.length]);
-
   const cardBasisPercent = 100 / Math.max(1, visibleCards);
 
   return (
@@ -497,7 +478,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
       <div className="mb-3.5 flex items-center justify-between gap-2.5">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-gradient-to-r from-amber-50 to-orange-50 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-amber-900 shadow-2xs mb-1">
-            <i className="fa-solid fa-fire text-amber-500 text-[10px]" aria-hidden="true" />
+            <AppIcon name="fire" className="text-amber-500 text-[10px]" aria-hidden="true" />
             <span>Trending Now</span>
           </div>
           <h3 className="text-base font-black text-slate-900 sm:text-lg lg:text-[1.1rem]">{title}</h3>
@@ -509,7 +490,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
             onClick={movePrev}
             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
-            <i className="fa-solid fa-chevron-left text-xs" aria-hidden="true" />
+            <AppIcon name="chevron-left" className="text-xs" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -517,7 +498,7 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
             onClick={moveNext}
             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
-            <i className="fa-solid fa-chevron-right text-xs" aria-hidden="true" />
+            <AppIcon name="chevron-right" className="text-xs" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -526,12 +507,11 @@ const TrendingCarousel = memo(function TrendingCarousel({ category, items, title
         <div
           className="flex"
           style={{
-            transform: `translateX(-${activeIndex * cardBasisPercent}%)`,
-            transition: isTransitionEnabled && !prefersReducedMotion ? `transform ${TRANSITION_MS}ms ease` : "none",
+            transform: `translateX(-${boundedIndex * cardBasisPercent}%)`,
+            transition: !prefersReducedMotion ? `transform ${TRANSITION_MS}ms ease` : "none",
           }}
-          onTransitionEnd={handleTransitionEnd}
         >
-          {loopedItems.map((item, idx) => {
+          {items.map((item, idx) => {
             const key = `trending-${category}-${idx}`;
 
             return (
@@ -630,6 +610,11 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
   const title = detailTrendingConfig?.title ?? `Top 10 ${category}`;
   const isDetailMode = detailTrendingConfig?.isDetailMode ?? false;
 
+  const catalogIndex = useMemo(
+    () => buildProviderCatalogIndex({ productsData, shopsData, servicesData }),
+    [productsData, shopsData, servicesData],
+  );
+
   const handlers: TrendingHandlers = useMemo(
     () => ({
       onVisitShop: (shop) => {
@@ -671,9 +656,9 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
       servicesData,
       shopsData,
       productsData,
-      catalogIndex: buildProviderCatalogIndex({ productsData, shopsData, servicesData }),
+      catalogIndex,
     }),
-    [activeView, productsData, providersById, router, servicesData, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView, shopSlug, shopsById, shopsData],
+    [activeView, catalogIndex, productsData, providersById, router, servicesData, setProductDetailView, setProviderDetailView, setServiceDetailView, setShopDetailView, shopSlug, shopsById, shopsData],
   );
 
   const carouselKey = useMemo(() => {
@@ -700,7 +685,7 @@ export const TrendingShell = memo(function TrendingShell({ children, shopsData, 
             aria-live="polite"
             className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"
           >
-            <i className="fa-solid fa-fire-flame-curved mb-2 text-2xl text-amber-400" aria-hidden="true" />
+            <AppIcon name="fire-flame-curved" className="mb-2 text-2xl text-amber-400" aria-hidden="true" />
             <p className="font-bold text-slate-800">No trending items available right now</p>
             <p className="mt-1 text-xs text-slate-500">Check back soon for freshly trending storefronts, products, and services.</p>
           </div>

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { StarRatingDisplay } from "@/components/ui/StarRatingDisplay";
 import type { ReviewData } from "@/types/review";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 export type ReviewCardProps = {
   review: ReviewData;
@@ -101,7 +102,7 @@ export function ReviewCard({
               width={72}
               height={72}
               className="rv-card-image"
-              unoptimized
+              unoptimized={shouldUnoptimizeImage(url)}
             />
           ))}
         </div>

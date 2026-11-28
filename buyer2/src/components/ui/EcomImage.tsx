@@ -10,6 +10,8 @@
 import Image from "next/image";
 import type { ImageProps } from "next/image";
 import { memo, useState } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 export type EcomImageProps = Omit<ImageProps, "onError" | "onLoad"> & {
   fallbackSrc?: string;
@@ -42,10 +44,7 @@ export const EcomImage = memo(function EcomImage({
   }
 
   const currentSrc = hasError || !src ? fallbackSrc : src;
-  const isRemote =
-    typeof currentSrc === "string" &&
-    (currentSrc.startsWith("http://") || currentSrc.startsWith("https://"));
-  const shouldUnoptimize = unoptimized ?? isRemote;
+  const shouldUnoptimize = unoptimized ?? shouldUnoptimizeImage(currentSrc);
 
   return (
     <div
@@ -58,7 +57,7 @@ export const EcomImage = memo(function EcomImage({
           aria-hidden="true"
           className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100/90 shimmer-effect"
         >
-          <i className="fa-regular fa-image text-2xl text-slate-300 opacity-60" />
+          <AppIcon name="image" className="text-2xl text-slate-300 opacity-60" />
         </div>
       ) : null}
 
@@ -89,7 +88,7 @@ export const EcomImage = memo(function EcomImage({
           aria-label={alt || "Image placeholder"}
           className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100/80 p-4 text-center text-slate-400"
         >
-          <i className="fa-solid fa-image-slash text-2xl text-slate-300" aria-hidden="true" />
+          <AppIcon name="image-slash" className="text-2xl text-slate-300" aria-hidden="true" />
           <span className="text-[11px] font-medium text-slate-400 line-clamp-1">
             {alt || "Preview unavailable"}
           </span>

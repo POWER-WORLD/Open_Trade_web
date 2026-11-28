@@ -10,7 +10,8 @@ import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
-import { resolveImageList, resolveImageSource } from "@/utils/imageSource";
+import { resolveImageList, resolveImageSource, shouldUnoptimizeImage } from "@/utils/imageSource";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type IndividualShopProviderBannerProps = {
   viewMode?: "shopDetail" | "providerDetail";
@@ -311,7 +312,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
           fill
           className="object-cover"
           sizes="100vw"
-          unoptimized={bannerImage.startsWith("http")}
+          unoptimized={shouldUnoptimizeImage(bannerImage)}
           priority
         />
       </div>
@@ -325,14 +326,14 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
           <div className="grid h-full grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,200px)] lg:gap-5">
             <div className="flex flex-col justify-end gap-3.5 lg:gap-5">
               <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/30 bg-transparent px-3 py-1.5 text-xs font-semibold text-white drop-shadow-sm">
-                <i className={`fa-solid ${isShop ? "fa-store" : "fa-user-tie"}`} />
+                <AppIcon name={`fa-solid ${isShop ? "fa-store" : "fa-user-tie"}`} />
                 {isShop ? "Shop" : "Service Provider"} Profile
               </div>
 
               <div className="flex items-start gap-3.5 sm:gap-4">
                 <div className="relative h-16 w-16 flex-none overflow-hidden rounded-2xl border border-white/40 bg-transparent shadow-lg sm:h-20 sm:w-20 lg:h-20 lg:w-20">
                   {logoImage ? (
-                    <Image src={logoImage} alt={`${name} logo`} fill className="object-cover" sizes="96px" unoptimized={logoImage.startsWith("http")} />
+                    <Image src={logoImage} alt={`${name} logo`} fill className="object-cover" sizes="96px" unoptimized={shouldUnoptimizeImage(logoImage)} />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-xl font-bold text-white drop-shadow-sm lg:text-2xl">{initials}</div>
                   )}
@@ -343,13 +344,13 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
                     {isVerified && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 drop-shadow-sm">
-                        <i className="fa-solid fa-circle-check" />
+                        <AppIcon name="circle-check" />
                         {verificationLevel.toUpperCase()}
                       </span>
                     )}
 
                     <span className="inline-flex items-center gap-1 rounded-full border border-white/35 bg-transparent px-2.5 py-1 text-[11px] font-medium text-white drop-shadow-sm">
-                      <i className="fa-solid fa-star text-yellow-300" />
+                      <AppIcon name="star" className="text-yellow-300" />
                       {rating.toFixed(1)} ({reviewsCount} {reviewsCount === 1 ? "review" : "reviews"})
                     </span>
                   </div>
@@ -368,7 +369,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                       fill
                       className="object-cover"
                       sizes="44px"
-                      unoptimized={ownerAvatar.startsWith("http")}
+                      unoptimized={shouldUnoptimizeImage(ownerAvatar)}
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-white/10 text-xs font-bold text-white tracking-wider">
@@ -396,15 +397,15 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   {isShop ? "Store Information" : "Service Provider Details"}
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <i className="fa-solid fa-location-dot mt-0.5 w-4 text-center text-primary" />
+                  <AppIcon name="location-dot" className="mt-0.5 w-4 text-center text-primary" />
                   <span className="font-medium text-slate-100 drop-shadow-xs">{locationLabel || "Location available on profile"}</span>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <i className="fa-solid fa-clock mt-0.5 w-4 text-center text-primary" />
+                  <AppIcon name="clock" className="mt-0.5 w-4 text-center text-primary" />
                   <span className="text-slate-200 drop-shadow-xs">{responseLabel}</span>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <i className="fa-solid fa-calendar-check mt-0.5 w-4 text-center text-primary" />
+                  <AppIcon name="calendar-check" className="mt-0.5 w-4 text-center text-primary" />
                   <span className="text-slate-200 drop-shadow-xs">{availabilityLabel}</span>
                 </div>
               </div>
@@ -422,11 +423,11 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   }`}
                 >
                   {isFollowBusy ? (
-                    <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                    <AppIcon name="circle-notch" spin className="text-xs" />
                   ) : isFollowing ? (
-                    <i className="fa-solid fa-check text-xs" />
+                    <AppIcon name="check" className="text-xs" />
                   ) : (
-                    <i className="fa-solid fa-heart text-xs" />
+                    <AppIcon name="heart" className="text-xs" />
                   )}
                   {isFollowBusy
                     ? (isFollowing ? "Unfollowing..." : "Following...")
@@ -440,7 +441,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   onClick={handleContactAction}
                   className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 shadow-sm"
                 >
-                  <i className="fa-solid fa-comment-dots text-xs" />
+                  <AppIcon name="comment-dots" className="text-xs" />
                   {isShop ? "Contact Seller" : "Contact Provider"}
                 </button>
 
@@ -451,9 +452,9 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                   className="flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/15 sm:col-span-2 shadow-sm disabled:opacity-75"
                 >
                   {isShareBusy ? (
-                    <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                    <AppIcon name="circle-notch" spin className="text-xs" />
                   ) : (
-                    <i className="fa-solid fa-share-nodes text-xs" />
+                    <AppIcon name="share-nodes" className="text-xs" />
                   )}
                   Share
                 </button>
@@ -480,7 +481,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                             fill
                             className="object-cover"
                             sizes="200px"
-                            unoptimized={image.startsWith("http")}
+                            unoptimized={shouldUnoptimizeImage(image)}
                           />
                         </div>
                       </div>
@@ -509,7 +510,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
               }}
               className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-transparent px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-white/15"
             >
-              <i className="fa-solid fa-arrow-left" />
+              <AppIcon name="arrow-left" />
               Back to {isShop ? "shops" : "providers"}
             </Link>
 
@@ -522,7 +523,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 shadow-xs">
                 <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 drop-shadow-xs">
-                  <i className="fa-solid fa-layer-group text-primary text-[10px]" />
+                  <AppIcon name="layer-group" className="text-primary text-[10px]" />
                   Categories
                 </p>
                 <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
@@ -536,7 +537,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
 
               <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 shadow-xs">
                 <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 drop-shadow-xs">
-                  <i className="fa-solid fa-star text-amber-400 text-[10px]" />
+                  <AppIcon name="star" className="text-amber-400 text-[10px]" />
                   Highlights
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -555,7 +556,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
 
             <div className="rounded-2xl border border-white/15 bg-transparent p-3.5 shadow-xs lg:hidden">
               <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300 drop-shadow-xs">
-                <i className="fa-solid fa-images text-cyan-400 text-[10px]" />
+                <AppIcon name="images" className="text-cyan-400 text-[10px]" />
                 Gallery
               </p>
               {galleryImages.length > 0 ? (
@@ -569,7 +570,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
                           fill
                           className="object-cover"
                           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                          unoptimized={image.startsWith("http")}
+                          unoptimized={shouldUnoptimizeImage(image)}
                         />
                       </div>
                     </div>

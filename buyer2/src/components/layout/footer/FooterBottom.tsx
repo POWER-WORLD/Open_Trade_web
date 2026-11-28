@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback, memo } from "react";
 import Link from "next/link";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 interface CountryOption {
   name: string;
@@ -235,12 +236,11 @@ export const FooterBottom = memo(function FooterBottom() {
                   <span className="text-base" aria-hidden="true">{selectedCountry.flag}</span>
                   <span>{selectedCountry.name}</span>
                 </span>
-                <i
-                  className={`fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform duration-200 ${
+                <AppIcon
+                  name={`fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform duration-200 ${
                     openDropdown === "country" ? "rotate-180 text-amber-500" : ""
                   }`}
-                  aria-hidden="true"
-                />
+                  aria-hidden="true" />
               </button>
 
               {openDropdown === "country" && (
@@ -270,7 +270,7 @@ export const FooterBottom = memo(function FooterBottom() {
                           <span>{country.name}</span>
                         </span>
                         {isSelected && (
-                          <i className="fa-solid fa-check text-xs" aria-hidden="true" />
+                          <AppIcon name="check" className="text-xs" aria-hidden="true" />
                         )}
                       </button>
                     );
@@ -293,15 +293,14 @@ export const FooterBottom = memo(function FooterBottom() {
                 aria-label="Select language"
               >
                 <span className="flex items-center gap-1.5">
-                  <i className="fa-solid fa-globe text-amber-500 text-xs" aria-hidden="true" />
+                  <AppIcon name="globe" className="text-amber-500 text-xs" aria-hidden="true" />
                   <span>{selectedLanguage.name}</span>
                 </span>
-                <i
-                  className={`fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform duration-200 ${
+                <AppIcon
+                  name={`fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform duration-200 ${
                     openDropdown === "language" ? "rotate-180 text-amber-500" : ""
                   }`}
-                  aria-hidden="true"
-                />
+                  aria-hidden="true" />
               </button>
 
               {openDropdown === "language" && (
@@ -328,7 +327,7 @@ export const FooterBottom = memo(function FooterBottom() {
                       >
                         <span>{lang.name}</span>
                         {isSelected && (
-                          <i className="fa-solid fa-check text-xs" aria-hidden="true" />
+                          <AppIcon name="check" className="text-xs" aria-hidden="true" />
                         )}
                       </button>
                     );
@@ -354,12 +353,11 @@ export const FooterBottom = memo(function FooterBottom() {
                   <span className="font-extrabold text-amber-500 text-xs sm:text-sm">{selectedCurrency.symbol}</span>
                   <span>{selectedCurrency.code}</span>
                 </span>
-                <i
-                  className={`fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform duration-200 ${
+                <AppIcon
+                  name={`fa-solid fa-chevron-up text-[10px] text-slate-400 transition-transform duration-200 ${
                     openDropdown === "currency" ? "rotate-180 text-amber-500" : ""
                   }`}
-                  aria-hidden="true"
-                />
+                  aria-hidden="true" />
               </button>
 
               {openDropdown === "currency" && (
@@ -389,7 +387,7 @@ export const FooterBottom = memo(function FooterBottom() {
                           <span>{curr.name}</span>
                         </span>
                         {isSelected && (
-                          <i className="fa-solid fa-check text-xs" aria-hidden="true" />
+                          <AppIcon name="check" className="text-xs" aria-hidden="true" />
                         )}
                       </button>
                     );
@@ -405,11 +403,11 @@ export const FooterBottom = memo(function FooterBottom() {
             role="list"
             aria-label="Accepted payment methods"
           >
-            <i className="fa-brands fa-cc-visa text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Visa" aria-label="Visa" />
-            <i className="fa-brands fa-cc-mastercard text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Mastercard" aria-label="Mastercard" />
-            <i className="fa-brands fa-cc-paypal text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="PayPal" aria-label="PayPal" />
-            <i className="fa-brands fa-cc-amex text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="American Express" aria-label="American Express" />
-            <i className="fa-brands fa-cc-discover text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Discover" aria-label="Discover" />
+            <AppIcon name="cc-visa" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Visa" aria-label="Visa" />
+            <AppIcon name="cc-mastercard" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Mastercard" aria-label="Mastercard" />
+            <AppIcon name="cc-paypal" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="PayPal" aria-label="PayPal" />
+            <AppIcon name="cc-amex" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="American Express" aria-label="American Express" />
+            <AppIcon name="cc-discover" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Discover" aria-label="Discover" />
           </div>
         </div>
       </div>

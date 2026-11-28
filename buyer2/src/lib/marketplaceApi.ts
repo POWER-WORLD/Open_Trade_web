@@ -5,10 +5,11 @@
  * Directly unpacks canonical backend API envelopes without intermediary normalization.
  *
  * Supported response shapes:
- *   1. { success: true, data: { items: [...] } }   — canonical envelope
- *   2. { [resourceKey]: [...] }                     — keyed collection (e.g. { products: [...] })
- *   3. Raw array [...]                              — direct array response
- *   4. { success: true, data: [...] }               — data-as-array envelope
+ *   1. { success: true, items: [...], total, page, limit, totalPages } — paginated root envelope
+ *   2. { success: true, data: { items: [...] } }                      — canonical envelope
+ *   3. { [resourceKey]: [...] }                                        — keyed collection
+ *   4. Raw array [...]                                                 — direct array response
+ *   5. { success: true, data: [...] }                                  — data-as-array envelope
  */
 
 export function getMarketplaceApiBaseUrl(): string {
@@ -38,16 +39,113 @@ export type ApiEnvelope<TData> = {
   [key: string]: unknown;
 };
 
-type FetchCollectionOptions = {
+export type FetchCollectionOptions = {
   /** Cache tags for Next.js on-demand revalidation (ISR). */
   tags?: string[];
-  /** Revalidation interval in seconds. */
+  /** Revalidation interval in seconds. Set to 0 for no-store. */
   revalidate?: number;
+  /** Optional abort signal for client-side cancellation. */
+  signal?: AbortSignal;
+};
+
+export type FetchSingleOptions = {
+  tags?: string[];
+  revalidate?: number;
+  signal?: AbortSignal;
+};
+
+export type MarketplaceQueryParams = {
+  page?: number;
+  limit?: number;
+  q?: string;
+  category?: string;
+  shop?: string;
+  provider?: string;
+  sort?: string;
+  compact?: boolean | 1;
+};
+
+export type PaginatedCollectionResult<TItem> = {
+  items: TItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 };
 
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Appends standardized pagination, filtering, and compact-projection query params.
+ */
+export function buildMarketplaceQueryPath(
+  path: string,
+  params?: MarketplaceQueryParams,
+): string {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  if (!params) {
+    return normalizedPath;
+  }
+
+  const search = new URLSearchParams();
+  if (typeof params.page === "number" && params.page > 0) {
+    search.set("page", String(Math.floor(params.page)));
+  }
+  if (typeof params.limit === "number" && params.limit > 0) {
+    search.set("limit", String(Math.floor(params.limit)));
+  }
+  if (params.q && params.q.trim()) {
+    search.set("q", params.q.trim());
+  }
+  if (params.category && params.category.trim()) {
+    search.set("category", params.category.trim());
+  }
+  if (params.shop && params.shop.trim()) {
+    search.set("shop", params.shop.trim());
+  }
+  if (params.provider && params.provider.trim()) {
+    search.set("provider", params.provider.trim());
+  }
+  if (params.sort && params.sort.trim()) {
+    search.set("sort", params.sort.trim());
+  }
+  if (params.compact === true || params.compact === 1) {
+    search.set("compact", "1");
+  }
+
+  const queryString = search.toString();
+  if (!queryString) {
+    return normalizedPath;
+  }
+
+  const separator = normalizedPath.includes("?") ? "&" : "?";
+  return `${normalizedPath}${separator}${queryString}`;
+}
+
+function buildFetchOptions(
+  options: { tags?: string[]; revalidate?: number; signal?: AbortSignal },
+  defaultRevalidate?: number,
+): RequestInit & { next?: { tags?: string[]; revalidate?: number } } {
+  const fetchOptions: RequestInit & { next?: { tags?: string[]; revalidate?: number } } = {};
+  const effectiveRevalidate =
+    options.revalidate !== undefined ? options.revalidate : defaultRevalidate;
+
+  if (typeof effectiveRevalidate === "number" && effectiveRevalidate > 0) {
+    fetchOptions.next = { revalidate: effectiveRevalidate, tags: options.tags };
+  } else if (options.tags?.length && effectiveRevalidate !== 0) {
+    fetchOptions.next = { tags: options.tags };
+  } else {
+    fetchOptions.cache = "no-store";
+  }
+
+  if (options.signal) {
+    fetchOptions.signal = options.signal;
+  }
+
+  return fetchOptions;
+}
 
 /**
  * Extracts an array of items from a polymorphic API response.
@@ -63,9 +161,18 @@ function extractCollection<TItem>(
     return [];
   }
 
+  if (Array.isArray(payload)) {
+    return payload as TItem[];
+  }
+
   const record = payload as Record<string, unknown>;
 
-  // Strategy 1 — Canonical envelope: { success, data: { items: [...] } }
+  // Strategy 1 — Root paginated envelope: { success, items: [...], total, page, limit, totalPages }
+  if (Array.isArray(record.items)) {
+    return record.items as TItem[];
+  }
+
+  // Strategy 2 — Canonical envelope: { success, data: { items: [...] } }
   if (record.data && typeof record.data === "object" && !Array.isArray(record.data)) {
     const dataObj = record.data as Record<string, unknown>;
 
@@ -79,22 +186,66 @@ function extractCollection<TItem>(
     }
   }
 
-  // Strategy 2 — Data-as-array envelope: { success, data: [...] }
+  // Strategy 3 — Data-as-array envelope: { success, data: [...] }
   if (Array.isArray(record.data)) {
     return record.data as TItem[];
   }
 
-  // Strategy 3 — Keyed collection at root: { products: [...] }
+  // Strategy 4 — Keyed collection at root: { products: [...] }
   if (Array.isArray(record[resourceKey])) {
     return record[resourceKey] as TItem[];
   }
 
-  // Strategy 4 — Raw array response
-  if (Array.isArray(payload)) {
-    return payload as TItem[];
+  return [];
+}
+
+function extractPaginationMeta(
+  payload: unknown,
+  itemCount: number,
+  requestedPage?: number,
+  requestedLimit?: number,
+): Omit<PaginatedCollectionResult<never>, "items"> {
+  const fallbackPage = Math.max(1, requestedPage ?? 1);
+  const fallbackLimit = Math.max(1, requestedLimit ?? (itemCount || 24));
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {
+      total: itemCount,
+      page: fallbackPage,
+      limit: fallbackLimit,
+      totalPages: Math.max(1, Math.ceil(itemCount / fallbackLimit)),
+    };
   }
 
-  return [];
+  const record = payload as Record<string, unknown>;
+  const dataObj =
+    record.data && typeof record.data === "object" && !Array.isArray(record.data)
+      ? (record.data as Record<string, unknown>)
+      : undefined;
+
+  const rawTotal = record.total ?? dataObj?.total;
+  const rawPage = record.page ?? dataObj?.page;
+  const rawLimit = record.limit ?? dataObj?.limit;
+  const rawTotalPages = record.totalPages ?? dataObj?.totalPages;
+
+  const total =
+    typeof rawTotal === "number" && Number.isFinite(rawTotal) && rawTotal >= 0
+      ? rawTotal
+      : itemCount;
+  const page =
+    typeof rawPage === "number" && Number.isFinite(rawPage) && rawPage > 0
+      ? rawPage
+      : fallbackPage;
+  const limit =
+    typeof rawLimit === "number" && Number.isFinite(rawLimit) && rawLimit > 0
+      ? rawLimit
+      : fallbackLimit;
+  const totalPages =
+    typeof rawTotalPages === "number" && Number.isFinite(rawTotalPages) && rawTotalPages > 0
+      ? rawTotalPages
+      : Math.max(1, Math.ceil(total / limit));
+
+  return { total, page, limit, totalPages };
 }
 
 /**
@@ -174,33 +325,20 @@ function getErrorMessage(payload: unknown, fallback: string): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Fetches a collection of items from a marketplace endpoint.
- *
- * @param path         - API path, e.g. "/products"
- * @param resourceKey  - Key used to extract items from the response,
- *                       e.g. "products", "services"
- * @param options      - Optional fetch configuration (cache tags, etc.)
+ * Fetches a paginated collection and pagination metadata from a marketplace endpoint.
  */
-export async function fetchMarketplaceCollection<TItem>(
+export async function fetchMarketplacePaginated<TItem>(
   path: string,
   resourceKey: string = "items",
+  params?: MarketplaceQueryParams,
   options: FetchCollectionOptions = {},
-): Promise<TItem[]> {
+): Promise<PaginatedCollectionResult<TItem>> {
   const baseUrl = getMarketplaceApiBaseUrl();
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const url = `${baseUrl}${normalizedPath}`;
+  const fullPath = buildMarketplaceQueryPath(path, params);
+  const url = `${baseUrl}${fullPath}`;
 
   try {
-    const fetchOptions: RequestInit & { next?: { tags?: string[]; revalidate?: number } } = {};
-
-    if (typeof options.revalidate === "number" && options.revalidate > 0) {
-      fetchOptions.next = { revalidate: options.revalidate, tags: options.tags };
-    } else if (options.tags?.length) {
-      fetchOptions.next = { tags: options.tags };
-    } else {
-      fetchOptions.cache = "no-store";
-    }
-
+    const fetchOptions = buildFetchOptions(options, 60);
     const response = await fetch(url, fetchOptions);
     const payload = await response.json();
 
@@ -210,32 +348,53 @@ export async function fetchMarketplaceCollection<TItem>(
       if (response.status >= 500) {
         throw new Error(msg);
       }
-      return [];
+      return {
+        items: [],
+        total: 0,
+        page: Math.max(1, params?.page ?? 1),
+        limit: Math.max(1, params?.limit ?? 24),
+        totalPages: 1,
+      };
     }
 
     const items = extractCollection<TItem>(payload, resourceKey);
-    return items;
+    const meta = extractPaginationMeta(payload, items.length, params?.page, params?.limit);
+    return { items, ...meta };
   } catch (error) {
     console.error("[MarketplaceAPI] Collection fetch threw an exception", {
       url,
       resourceKey,
       error: error instanceof Error ? error.message : error,
     });
-    // In browser or SSR runtime, propagate error so UI shows error boundary rather than fake empty state
     if (typeof window !== "undefined" || (error instanceof Error && error.message.includes("500"))) {
       throw error;
     }
-    return [];
+    return {
+      items: [],
+      total: 0,
+      page: Math.max(1, params?.page ?? 1),
+      limit: Math.max(1, params?.limit ?? 24),
+      totalPages: 1,
+    };
   }
 }
 
 /**
- * Options for single marketplace item fetch.
+ * Fetches a collection of items from a marketplace endpoint.
+ *
+ * @param path         - API path, e.g. "/products"
+ * @param resourceKey  - Key used to extract items from the response,
+ *                       e.g. "products", "services"
+ * @param options      - Optional fetch configuration (cache tags, revalidate, etc.)
  */
-export type FetchSingleOptions = {
-  tags?: string[];
-  revalidate?: number;
-};
+export async function fetchMarketplaceCollection<TItem>(
+  path: string,
+  resourceKey: string = "items",
+  options: FetchCollectionOptions = {},
+): Promise<TItem[]> {
+  const result = await fetchMarketplacePaginated<TItem>(path, resourceKey, undefined, options);
+  return result.items;
+}
 
 export async function fetchMarketplaceSingle<TItem>(
   path: string,
@@ -247,13 +406,7 @@ export async function fetchMarketplaceSingle<TItem>(
   const url = `${baseUrl}${normalizedPath}`;
 
   try {
-    const fetchOptions: RequestInit & { next?: { tags?: string[]; revalidate?: number } } = {};
-    if (typeof options.revalidate === "number" && options.revalidate > 0) {
-      fetchOptions.next = { revalidate: options.revalidate, tags: options.tags };
-    } else {
-      fetchOptions.cache = "no-store";
-    }
-
+    const fetchOptions = buildFetchOptions(options, 60);
     const response = await fetch(url, fetchOptions);
 
     if (response.status === 404) {

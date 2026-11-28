@@ -407,29 +407,51 @@ export function buildCloudinaryUrl(
 
   const { cloud_name } = resolveCloudinaryConfig();
 
+  const transformations: string[] = [];
+  if (options?.format && options.format !== 'auto') {
+    transformations.push(`f_${options.format}`);
+  } else {
+    transformations.push('f_auto');
+  }
+  if (options?.quality && options.quality !== 'auto') {
+    transformations.push(`q_${options.quality}`);
+  } else {
+    transformations.push('q_auto');
+  }
+  if (options) {
+    if (options.crop) transformations.push(`c_${options.crop}`);
+    if (options.width) transformations.push(`w_${options.width}`);
+    if (options.height) transformations.push(`h_${options.height}`);
+    if (options.gravity) transformations.push(`g_${options.gravity}`);
+    if (options.rawTransformations) transformations.push(options.rawTransformations);
+  }
+  const transformString = transformations.join(',');
+
   if (publicIdOrUrl.includes(CLOUDINARY_HOST)) {
-    return formatCloudinaryUrl(publicIdOrUrl);
+    const formatted = formatCloudinaryUrl(publicIdOrUrl);
+    const uploadSegment = '/image/upload/';
+    const uploadIdx = formatted.indexOf(uploadSegment);
+    if (uploadIdx === -1) {
+      return formatted;
+    }
+    const prefix = formatted.slice(0, uploadIdx + uploadSegment.length);
+    const suffix = formatted.slice(uploadIdx + uploadSegment.length);
+    if (!suffix) {
+      return formatted;
+    }
+    const firstSegment = suffix.split('/')[0] || '';
+    const hasExistingTransforms = /^(?:[a-z]{1,3}_[^/,]+(?:,|$))+/i.test(firstSegment);
+    if (hasExistingTransforms) {
+      return formatted;
+    }
+    return `${prefix}${transformString}/${suffix}`;
   }
 
   if (publicIdOrUrl.startsWith('http://') || publicIdOrUrl.startsWith('https://')) {
     return publicIdOrUrl;
   }
 
-  const transformations: string[] = ['f_auto', 'q_auto'];
-
-  if (options) {
-    if (options.crop) transformations.push(`c_${options.crop}`);
-    if (options.width) transformations.push(`w_${options.width}`);
-    if (options.height) transformations.push(`h_${options.height}`);
-    if (options.gravity) transformations.push(`g_${options.gravity}`);
-    if (options.quality && options.quality !== 'auto') transformations.push(`q_${options.quality}`);
-    if (options.format && options.format !== 'auto') transformations.push(`f_${options.format}`);
-    if (options.rawTransformations) transformations.push(options.rawTransformations);
-  }
-
   const cleanPublicId = publicIdOrUrl.replace(/^\/+/, '');
-  const transformString = transformations.join(',');
-
   return `https://${CLOUDINARY_HOST}/${cloud_name}/image/upload/${transformString}/${cleanPublicId}`;
 }
 

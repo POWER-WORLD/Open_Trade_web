@@ -1,24 +1,25 @@
 import { ShopCard } from "@/features/shop/components/ShopCard";
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
-import { getAllProviders } from "@/lib/providerData";
-import { getAllProducts } from "@/lib/productData";
-import { getAllShops, calculateShopProductCount } from "@/lib/shopData";
+import { getShopsPage, calculateShopProductCount } from "@/lib/shopData";
+import { fetchPlatformCmsMetrics } from "@/utils/cmsMetrics";
 
 const logoBgPalette = ["bg-amber-500", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-600", "bg-orange-500"];
 
 export default async function HomePage() {
-  const [shops, providers, products] = await Promise.all([
-    getAllShops(),
-    getAllProviders(),
-    getAllProducts(),
+  const [shopsPage, metrics] = await Promise.all([
+    getShopsPage({ limit: 12, compact: true }),
+    fetchPlatformCmsMetrics(),
   ]);
+  const shops = shopsPage.items;
 
   return (
     <MainSiteShell
       cardsClassName="!grid-cols-1 sm:!grid-cols-2 lg:!grid-cols-3 xl:!grid-cols-3 2xl:!grid-cols-4 gap-4 sm:gap-5"
       shopsData={shops}
-      providersData={providers}
-      productsData={products}
+      storesCount={shopsPage.total || metrics.verifiedMerchants || shops.length}
+      productsCount={metrics.liveProducts}
+      servicesCount={metrics.topServices}
+      averageRating={metrics.platformRating}
       sidebar={
         <aside className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
           Browse top shops and open full storefronts with the Visit Shop button.
@@ -50,7 +51,7 @@ export default async function HomePage() {
             logoText={shop.shop_name.slice(0, 2).toUpperCase()}
             rating={shop.rating ?? 0}
             reviewsCount={shop.reviewsCount ?? 0}
-            productsCount={calculateShopProductCount(shop, products)}
+            productsCount={calculateShopProductCount(shop)}
             followersCount={shop.followersCount ?? 0}
             seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
             seller_category={shop.seller?.role || "Individual Seller"}

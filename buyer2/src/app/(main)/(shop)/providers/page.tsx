@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { MainSiteShell } from "@/components/layout/site/MainSiteShell";
-import { getAllProviders } from "@/lib/providerData";
-import { getAllServices } from "@/lib/serviceData";
-import { getAllShops } from "@/lib/shopData";
-import { getAllProducts } from "@/lib/productData";
+import { getProvidersPage } from "@/lib/providerData";
+import { getServicesPage } from "@/lib/serviceData";
+import { fetchPlatformCmsMetrics } from "@/utils/cmsMetrics";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG, buildBreadcrumbSchema } from "@/config/site";
 
@@ -36,11 +35,10 @@ export const metadata: Metadata = {
 };
 
 export default async function ProvidersPage() {
-  const [providers, services, shops, products] = await Promise.all([
-    getAllProviders(),
-    getAllServices(),
-    getAllShops(),
-    getAllProducts(),
+  const [providersPage, servicesPage, metrics] = await Promise.all([
+    getProvidersPage({ limit: 48, compact: true }),
+    getServicesPage({ limit: 100, compact: true }),
+    fetchPlatformCmsMetrics(),
   ]);
 
   const breadcrumbSchema = buildBreadcrumbSchema([
@@ -52,10 +50,12 @@ export default async function ProvidersPage() {
     <>
       <JsonLd id="ld-providers-breadcrumb" data={breadcrumbSchema} />
       <MainSiteShell
-        providersData={providers}
-        servicesData={services}
-        shopsData={shops}
-        productsData={products}
+        providersData={providersPage.items}
+        servicesData={servicesPage.items}
+        storesCount={metrics.verifiedMerchants}
+        productsCount={metrics.liveProducts}
+        servicesCount={servicesPage.total || metrics.topServices}
+        averageRating={metrics.platformRating}
       >
         {null}
       </MainSiteShell>

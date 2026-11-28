@@ -10,7 +10,8 @@ import { createServer } from 'node:http';
 
 import { app } from './app';
 import type { DatabaseConnectionStatus } from './config/db';
-import { connectDatabase, disconnectDatabase } from './config/db';
+import { connectDatabase, disconnectDatabase, ensureOrderSchemaInitialized } from './config/db';
+import { cacheService } from './config/cache';
 import { env } from './config/env';
 import { initializeMessagesSocket } from './modules/messages/messages.index';
 import { emailService } from './services/email/email.service';
@@ -24,6 +25,9 @@ async function bootstrap(): Promise<void> {
 
   try {
     dbStatus = await connectDatabase();
+    if (dbStatus.postgresConnected) {
+      void ensureOrderSchemaInitialized();
+    }
   } catch (err) {
     lastError = err;
   }
@@ -68,6 +72,7 @@ async function shutdown(signal: string): Promise<void> {
   }
 
   await disconnectDatabase();
+  await cacheService.disconnect();
   stopOtpCleanup();
 }
 

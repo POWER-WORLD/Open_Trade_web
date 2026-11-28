@@ -384,18 +384,46 @@ export async function uploadFilesToCloudinary(
 /**
  * Formats any raw Cloudinary source URL to HTTPS.
  */
+const DEFAULT_CLOUDINARY_TRANSFORMS = 'f_auto,q_auto';
+
+function injectCloudinaryTransforms(url: string, transforms: string = DEFAULT_CLOUDINARY_TRANSFORMS): string {
+  const uploadMarker = '/upload/';
+  const uploadIdx = url.indexOf(uploadMarker);
+  if (uploadIdx === -1) {
+    return url;
+  }
+
+  const prefix = url.slice(0, uploadIdx + uploadMarker.length);
+  const rest = url.slice(uploadIdx + uploadMarker.length);
+  if (!rest) {
+    return url;
+  }
+
+  const firstSegment = rest.split('/')[0] || '';
+  const hasExistingTransforms = /^(?:[a-z]{1,3}_|t_)/i.test(firstSegment);
+  if (hasExistingTransforms) {
+    return url;
+  }
+
+  return `${prefix}${transforms}/${rest}`;
+}
+
 export function formatCloudinaryUrl(source: string): string {
   if (!source) return '';
-  if (source.startsWith(`http://${CLOUDINARY_HOST}/`)) {
-    return source.replace(/^http:\/\//i, 'https://');
+  let normalized = source;
+  if (normalized.startsWith(`http://${CLOUDINARY_HOST}/`)) {
+    normalized = normalized.replace(/^http:\/\//i, 'https://');
+  } else if (normalized.startsWith(`//${CLOUDINARY_HOST}/`)) {
+    normalized = `https:${normalized}`;
+  } else if (normalized.startsWith(`${CLOUDINARY_HOST}/`)) {
+    normalized = `https://${normalized}`;
   }
-  if (source.startsWith(`//${CLOUDINARY_HOST}/`)) {
-    return `https:${source}`;
+
+  if (normalized.includes(CLOUDINARY_HOST)) {
+    return injectCloudinaryTransforms(normalized);
   }
-  if (source.startsWith(`${CLOUDINARY_HOST}/`)) {
-    return `https://${source}`;
-  }
-  return source;
+
+  return normalized;
 }
 
 /**
@@ -411,7 +439,19 @@ export function buildCloudinaryUrl(
 
   // If already a full Cloudinary URL
   if (publicIdOrUrl.includes(CLOUDINARY_HOST)) {
-    return formatCloudinaryUrl(publicIdOrUrl);
+    const httpsUrl = formatCloudinaryUrl(publicIdOrUrl);
+    if (!options) {
+      return httpsUrl;
+    }
+    const optsParts: string[] = ['f_auto', 'q_auto'];
+    if (options.crop) optsParts.push(`c_${options.crop}`);
+    if (options.width) optsParts.push(`w_${options.width}`);
+    if (options.height) optsParts.push(`h_${options.height}`);
+    if (options.gravity) optsParts.push(`g_${options.gravity}`);
+    if (options.quality && options.quality !== 'auto') optsParts.push(`q_${options.quality}`);
+    if (options.format && options.format !== 'auto') optsParts.push(`f_${options.format}`);
+    if (options.rawTransformations) optsParts.push(options.rawTransformations);
+    return injectCloudinaryTransforms(httpsUrl, optsParts.join(','));
   }
 
   // If external non-Cloudinary URL, return as-is

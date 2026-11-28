@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Service } from './services.model.js';
@@ -6,6 +7,8 @@ import { PricePoliciesManagement } from '../pricePoliciesManagement/pricePolicie
 import { createServiceId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
+import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
 
@@ -25,11 +28,23 @@ const buildIdentifierFilter = (service_id) => {
 const ensureProviderActive = async (provider_id, seller_id) => {
   const shop = await SellerShop.findOne({
     $or: [{ shop_id: provider_id }, { seller_id: provider_id }, ...(seller_id ? [{ seller_id }] : [])]
-  }).lean();
+  })
+    .select('shop_status')
+    .lean();
   if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || '').toLowerCase())) {
     throw new AppError(403, 'Your seller account or service provider profile is currently deactivated/suspended. Service operations are restricted.');
   }
 };
+
+async function invalidateServiceCaches(provider_id, seller_id) {
+  await Promise.allSettled([
+    delByPrefix(`seller1:v1:services:shop:${provider_id}:`),
+    delByPrefix(`seller1:v1:price-policies:shop:${provider_id}:`),
+    seller_id
+      ? delCached(`seller1:v1:dashboard:seller:${seller_id}`)
+      : delByPrefix('seller1:v1:dashboard:seller:')
+  ]);
+}
 
 export class ServicesService {
   async addService({ provider_id, payload }) {
@@ -69,6 +84,7 @@ export class ServicesService {
           service_id: serviceIdVal,
           service_slug: serviceSlugVal,
           provider_id,
+          shop_id: provider_id,
           seller_id: payload.seller_id || null,
           service_name,
           service_description,
@@ -91,7 +107,6 @@ export class ServicesService {
       }
     }
 
-    // Automatically create a default price policy so that the service is valid in the marketplace
     await PricePoliciesManagement.create({
       shop_id: provider_id,
       shopId: provider_id,
@@ -119,6 +134,7 @@ export class ServicesService {
       updated_by: payload.seller_id || ''
     });
 
+    await invalidateServiceCaches(provider_id, payload.seller_id);
     dispatchSyncEvent('ServiceCreated', service.service_id);
 
     return {
@@ -127,55 +143,97 @@ export class ServicesService {
     };
   }
 
-  async getServices({ seller_id, provider_id, filters }) {
+  async getServices({ seller_id, provider_id, filters = {} }) {
     if (!provider_id) {
       throw new AppError(400, 'provider_id is required');
     }
 
-    const andFilters = [{ provider_id }];
+    const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
+    const filterHash = crypto
+      .createHash('sha1')
+      .update(JSON.stringify({
+        status: filters?.status || '',
+        category: filters?.category || '',
+        subcategory: filters?.subcategory || '',
+        search: filters?.search || '',
+        page: pagination.enabled ? pagination.page : 0,
+        limit: pagination.enabled ? pagination.limit : 0
+      }))
+      .digest('hex')
+      .slice(0, 12);
 
-    if (filters?.status) andFilters.push({ service_status: filters.status });
-    if (filters?.category) andFilters.push({ service_category_id: filters.category });
-    if (filters?.subcategory) andFilters.push({ service_subcategory_id: filters.subcategory });
+    const fetcher = async () => {
+      const andFilters = [{ provider_id }];
+
+      if (filters?.status) andFilters.push({ service_status: filters.status });
+      if (filters?.category) andFilters.push({ service_category_id: filters.category });
+      if (filters?.subcategory) andFilters.push({ service_subcategory_id: filters.subcategory });
+
+      if (filters?.search) {
+        const escaped = escapeRegex(filters.search);
+        andFilters.push({
+          $or: [
+            { service_id: { $regex: escaped, $options: 'i' } },
+            { service_name: { $regex: escaped, $options: 'i' } },
+            { service_description: { $regex: escaped, $options: 'i' } }
+          ]
+        });
+      }
+
+      const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
+
+      const pipeline = [
+        { $match: query },
+        { $sort: { createdAt: -1 } }
+      ];
+
+      if (pagination.enabled) {
+        pipeline.push({ $skip: pagination.skip }, { $limit: pagination.limit });
+      }
+
+      pipeline.push(
+        {
+          $lookup: {
+            from: 'price_policies_management',
+            localField: 'service_id',
+            foreignField: 'service_id',
+            as: 'pricePolicies'
+          }
+        },
+        {
+          $addFields: {
+            pricing: { $arrayElemAt: ['$pricePolicies.pricing', 0] },
+            policies: { $arrayElemAt: ['$pricePolicies.policies', 0] },
+            packages: { $arrayElemAt: ['$pricePolicies.packages', 0] }
+          }
+        },
+        { $project: { pricePolicies: 0 } }
+      );
+
+      const [services, total] = await Promise.all([
+        Service.aggregate(pipeline),
+        pagination.enabled ? Service.countDocuments(query) : Promise.resolve(null)
+      ]);
+
+      if (pagination.enabled) {
+        return {
+          services,
+          total,
+          pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+        };
+      }
+
+      return {
+        services,
+        total: services.length
+      };
+    };
 
     if (filters?.search) {
-      const escaped = escapeRegex(filters.search);
-      andFilters.push({
-        $or: [
-          { service_id: { $regex: escaped, $options: 'i' } },
-          { service_name: { $regex: escaped, $options: 'i' } },
-          { service_description: { $regex: escaped, $options: 'i' } }
-        ]
-      });
+      return fetcher();
     }
 
-    const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
-
-    const services = await Service.aggregate([
-      { $match: query },
-      { $sort: { createdAt: -1 } },
-      {
-        $lookup: {
-          from: 'price_policies_management',
-          localField: 'service_id',
-          foreignField: 'service_id',
-          as: 'pricePolicies'
-        }
-      },
-      {
-        $addFields: {
-          pricing: { $arrayElemAt: ['$pricePolicies.pricing', 0] },
-          policies: { $arrayElemAt: ['$pricePolicies.policies', 0] },
-          packages: { $arrayElemAt: ['$pricePolicies.packages', 0] }
-        }
-      },
-      { $project: { pricePolicies: 0 } }
-    ]);
-
-    return {
-      services,
-      total: services.length
-    };
+    return withCache(`seller1:v1:services:shop:${provider_id}:h:${filterHash}`, 30, fetcher);
   }
 
   async getSingleService({ seller_id, provider_id, service_id }) {
@@ -197,7 +255,7 @@ export class ServicesService {
       await resolvedService.save();
     }
 
-    const pricePolicy = await PricePoliciesManagement.findOne({ service_id: resolvedService.service_id });
+    const pricePolicy = await PricePoliciesManagement.findOne({ service_id: resolvedService.service_id }).lean();
     const serviceObj = typeof resolvedService.toObject === 'function' ? resolvedService.toObject() : resolvedService;
 
     if (pricePolicy) {
@@ -213,12 +271,13 @@ export class ServicesService {
       throw new AppError(400, 'provider_id is required');
     }
 
-    await ensureProviderActive(provider_id, seller_id);
-
-    const resolvedService = await Service.findOne({
-      provider_id,
-      ...buildIdentifierFilter(service_id)
-    });
+    const [, resolvedService] = await Promise.all([
+      ensureProviderActive(provider_id, seller_id),
+      Service.findOne({
+        provider_id,
+        ...buildIdentifierFilter(service_id)
+      })
+    ]);
 
     if (!resolvedService) {
       throw new AppError(404, 'Service not found');
@@ -250,7 +309,7 @@ export class ServicesService {
     if (!resolvedService.service_id) resolvedService.service_id = createServiceId();
 
     await resolvedService.save();
-
+    await invalidateServiceCaches(provider_id, seller_id);
     dispatchSyncEvent('ServiceUpdated', resolvedService.service_id);
 
     return {
@@ -269,13 +328,14 @@ export class ServicesService {
     const service = await Service.findOneAndDelete({
       provider_id,
       ...buildIdentifierFilter(service_id)
-    });
+    }).lean();
 
     if (!service) {
       throw new AppError(404, 'Service not found');
     }
 
-    dispatchSyncEvent('ServiceDeleted', service_id);
+    await invalidateServiceCaches(provider_id, seller_id);
+    dispatchSyncEvent('ServiceDeleted', service.service_id || service_id);
 
     return {
       message: 'Service deleted successfully'
@@ -287,12 +347,13 @@ export class ServicesService {
       throw new AppError(400, 'provider_id is required');
     }
 
-    await ensureProviderActive(provider_id, seller_id);
-
-    const resolvedService = await Service.findOne({
-      provider_id,
-      ...buildIdentifierFilter(service_id)
-    });
+    const [, resolvedService] = await Promise.all([
+      ensureProviderActive(provider_id, seller_id),
+      Service.findOne({
+        provider_id,
+        ...buildIdentifierFilter(service_id)
+      })
+    ]);
 
     if (!resolvedService) {
       throw new AppError(404, 'Service not found');
@@ -303,8 +364,8 @@ export class ServicesService {
       resolvedService.service_id = createServiceId();
     }
     await resolvedService.save();
-
-    dispatchSyncEvent('ServiceUpdated', service_id);
+    await invalidateServiceCaches(provider_id, seller_id);
+    dispatchSyncEvent('ServiceUpdated', resolvedService.service_id || service_id);
 
     return {
       message: 'Service status updated successfully',

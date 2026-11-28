@@ -1,11 +1,15 @@
-import { memo, useMemo } from "react";
+"use client";
+
+import { memo, useMemo, useState } from "react";
 
 import type { DealsFilterState } from "@/components/layout/deals/dealsFilterTypes";
+import { Pagination } from "@/components/shared/Pagination";
 import { PRODUCT_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import { ProductCard } from "@/features/products/components/ProductCard";
 import type { ProductData } from "@/types/product";
 import { getProductDetailHref } from "@/utils/detailRoutes";
 import { formatMoney } from "@/utils/formatters";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface DealsOnProductsProps {
   productsData: ProductData[];
@@ -14,8 +18,10 @@ export interface DealsOnProductsProps {
 }
 
 const DEAL_DISCOUNT_THRESHOLD = 40;
+const DEALS_PAGE_SIZE = 20;
 
 export const DealsOnProducts = memo(function DealsOnProducts({ productsData, filters, onResetFilters }: DealsOnProductsProps) {
+  const [currentPage, setCurrentPage] = useState(1);
   const dealProducts = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
     const searchQuery = filters.searchQuery.trim().toLowerCase();
@@ -104,7 +110,7 @@ export const DealsOnProducts = memo(function DealsOnProducts({ productsData, fil
           className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 sm:p-12 text-center"
         >
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
-            <i className="fa-solid fa-tag text-lg" aria-hidden="true" />
+            <AppIcon name="tag" className="text-lg" aria-hidden="true" />
           </div>
           <h3 className="text-sm sm:text-base font-bold text-slate-900">No Product Deals Match Your Criteria</h3>
           <p className="mx-auto mt-1 max-w-sm text-xs sm:text-sm text-slate-500">
@@ -116,14 +122,17 @@ export const DealsOnProducts = memo(function DealsOnProducts({ productsData, fil
               onClick={onResetFilters}
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             >
-              <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+              <AppIcon name="rotate-left" className="text-[11px]" aria-hidden="true" />
               <span>Reset Filters</span>
             </button>
           )}
         </div>
       ) : (
-        <div className={`grid ${PRODUCT_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
-          {dealProducts.map((product, index) => {
+        <>
+          <div className={`grid ${PRODUCT_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
+            {dealProducts
+              .slice((Math.min(currentPage, Math.max(1, Math.ceil(dealProducts.length / DEALS_PAGE_SIZE))) - 1) * DEALS_PAGE_SIZE, Math.min(currentPage, Math.max(1, Math.ceil(dealProducts.length / DEALS_PAGE_SIZE))) * DEALS_PAGE_SIZE)
+              .map((product, index) => {
             const hasDiscount =
               product.product_discount_price > 0 && product.product_discount_price < product.product_price;
             const discountPercent =
@@ -178,7 +187,14 @@ export const DealsOnProducts = memo(function DealsOnProducts({ productsData, fil
               </div>
             );
           })}
-        </div>
+          </div>
+          <Pagination
+            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(dealProducts.length / DEALS_PAGE_SIZE)))}
+            totalPages={Math.max(1, Math.ceil(dealProducts.length / DEALS_PAGE_SIZE))}
+            onPageChange={setCurrentPage}
+            className="mt-4"
+          />
+        </>
       )}
     </section>
   );

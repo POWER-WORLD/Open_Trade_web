@@ -8,6 +8,7 @@ import type { ProductData } from "@/types/product";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
 import type { ShopData } from "@/types/shop";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface FeaturedShellProps {
   shopsData: ShopData[];
@@ -37,7 +38,7 @@ export const FeaturedShell = memo(function FeaturedShell({
       <div className="mx-auto w-full max-w-[1920px] px-3 sm:px-4 lg:px-5 xl:px-6">
         <header className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-2xs">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-gradient-to-r from-amber-50 to-orange-50 px-3 py-0.5 text-xs font-black uppercase tracking-wider text-amber-900 shadow-2xs">
-            <i className="fa-solid fa-sparkles text-amber-500 text-[11px]" aria-hidden="true" />
+            <AppIcon name="sparkles" className="text-amber-500 text-[11px]" aria-hidden="true" />
             <span>Curated Highlights</span>
           </div>
           <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl lg:text-[2rem]">

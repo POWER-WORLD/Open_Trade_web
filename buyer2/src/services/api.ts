@@ -461,9 +461,10 @@ export const authApi = {
 };
 
 export const buyerApi = {
-  getProfile: () =>
+  getProfile: (requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{ profile: BuyerProfile }>>('/buyer/profile', {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
   sendUpdateProfileOtp: (input: { buyer_email?: string; buyer_phone_number?: string }) =>
@@ -501,9 +502,10 @@ export const buyerApi = {
       body: input,
     }),
 
-  getAddresses: () =>
+  getAddresses: (requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{ items: BuyerAddress[]; addresses?: BuyerAddress[]; total_items: number }>>('/buyer/addresses', {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
   addAddress: (input: AddressInput) =>
@@ -532,7 +534,7 @@ export const buyerApi = {
       requiresAuth: true,
     }),
 
-  getCart: () =>
+  getCart: (requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{
       items: BuyerCartItem[];
       total_items: number;
@@ -542,6 +544,7 @@ export const buyerApi = {
       unavailable_count?: number;
     }>>('/buyer/cart', {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
   addCartItem: async (input: AddCartItemInput) => {
@@ -588,14 +591,16 @@ export const buyerApi = {
     return payload;
   },
 
-  getWatchlist: () =>
+  getWatchlist: (requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{ items: BuyerWatchlistItem[]; total_items: number }>>('/buyer/watchlist', {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
-  getWishlist: () =>
+  getWishlist: (requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{ items: BuyerWatchlistItem[]; total_items: number }>>('/buyer/watchlist', {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
   addWatchlistItem: (input: AddWishlistItemInput) =>
@@ -634,19 +639,22 @@ export const buyerApi = {
     return payload;
   },
 
-  getOrders: () =>
+  getOrders: (requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{ items: BuyerOrder[]; total_items: number }>>('/buyer/orders', {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
-  getOrderById: (order_id: string) =>
+  getOrderById: (order_id: string, requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{ order: BuyerOrder }>>(`/buyer/orders/${encodeURIComponent(order_id)}`, {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
-  getOrderTracking: (order_id: string) =>
+  getOrderTracking: (order_id: string, requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<BuyerOrderTracking>>(`/buyer/orders/${encodeURIComponent(order_id)}/tracking`, {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
   createOrder: (input: CreateOrderInput) =>
@@ -662,9 +670,10 @@ export const buyerApi = {
       requiresAuth: true,
     }),
 
-  getBookings: () =>
+  getBookings: (requestOptions?: Partial<ApiRequestOptions>) =>
     apiRequest<ApiResponse<{ items: BuyerBooking[]; bookings?: BuyerBooking[]; total_items: number }>>('/buyer/bookings', {
       requiresAuth: true,
+      ...requestOptions,
     }),
 
   createBooking: (input: CreateBookingInput) =>

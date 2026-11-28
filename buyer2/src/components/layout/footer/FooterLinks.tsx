@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useRef, useState, FormEvent } from "react
 import Image from "next/image";
 import Link from "next/link";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 interface FooterLinkItem {
   href: string;
@@ -170,12 +171,11 @@ export const FooterLinks = memo(function FooterLinks() {
                   <span className="h-3 w-1 rounded-full bg-amber-500" aria-hidden="true" />
                   <span>{section.title}</span>
                 </span>
-                <i
-                  className={`fa-solid fa-chevron-down text-xs text-slate-500 transition-transform duration-200 ${
+                <AppIcon
+                  name={`fa-solid fa-chevron-down text-xs text-slate-500 transition-transform duration-200 ${
                     isAccordionOpen ? "rotate-180 text-amber-600" : ""
                   }`}
-                  aria-hidden="true"
-                />
+                  aria-hidden="true" />
               </button>
 
               {/* Links List (Always visible on sm+, accordion toggle on mobile) */}
@@ -193,10 +193,9 @@ export const FooterLinks = memo(function FooterLinks() {
                         href={link.href}
                         className="hover:text-amber-600 transition-all duration-200 flex items-center gap-1.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded py-0.5"
                       >
-                        <i
-                          className="fa-solid fa-angle-right text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-amber-500"
-                          aria-hidden="true"
-                        />
+                        <AppIcon
+                          name="angle-right" className="text-[10px] opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all text-amber-500"
+                          aria-hidden="true" />
                         <span>{link.label}</span>
                       </Link>
                     </li>
@@ -223,7 +222,7 @@ export const FooterLinks = memo(function FooterLinks() {
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               aria-label="Visit OpenedTrade on Facebook"
             >
-              <i className="fa-brands fa-facebook-f" aria-hidden="true" />
+              <AppIcon name="facebook-f" aria-hidden="true" />
             </a>
             <a
               href="https://www.instagram.com/openedtrade/"
@@ -232,7 +231,7 @@ export const FooterLinks = memo(function FooterLinks() {
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               aria-label="Visit OpenedTrade on Instagram"
             >
-              <i className="fa-brands fa-instagram" aria-hidden="true" />
+              <AppIcon name="instagram" aria-hidden="true" />
             </a>
             <a
               href="https://x.com/Openedtradein/"
@@ -241,7 +240,7 @@ export const FooterLinks = memo(function FooterLinks() {
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               aria-label="Visit OpenedTrade on Twitter / X"
             >
-              <i className="fa-brands fa-x-twitter" aria-hidden="true" />
+              <AppIcon name="x-twitter" aria-hidden="true" />
             </a>
             <a
               href="https://www.linkedin.com/company/openedtrade/"
@@ -250,7 +249,7 @@ export const FooterLinks = memo(function FooterLinks() {
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               aria-label="Visit OpenedTrade on LinkedIn"
             >
-              <i className="fa-brands fa-linkedin-in" aria-hidden="true" />
+              <AppIcon name="linkedin-in" aria-hidden="true" />
             </a>
             <a
               href="https://www.youtube.com/@Openedtrade"
@@ -259,14 +258,14 @@ export const FooterLinks = memo(function FooterLinks() {
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               aria-label="Visit OpenedTrade on YouTube"
             >
-              <i className="fa-brands fa-youtube" aria-hidden="true" />
+              <AppIcon name="youtube" aria-hidden="true" />
             </a>
           </div>
 
           {/* Newsletter Box */}
           <div className="mb-5 rounded-2xl bg-white p-3.5 border border-slate-200 shadow-2xs">
             <h5 className="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2.5 flex items-center gap-1.5">
-              <i className="fa-regular fa-paper-plane text-amber-500 text-xs" aria-hidden="true" />
+              <AppIcon name="paper-plane" className="text-amber-500 text-xs" aria-hidden="true" />
               <span>Newsletter Signup</span>
             </h5>
             {status === "success" ? (
@@ -275,7 +274,7 @@ export const FooterLinks = memo(function FooterLinks() {
                 aria-live="polite"
                 className="text-xs sm:text-sm text-emerald-600 font-semibold py-1.5 flex items-center gap-2"
               >
-                <i className="fa-solid fa-circle-check text-base text-emerald-500" aria-hidden="true" />
+                <AppIcon name="circle-check" className="text-base text-emerald-500" aria-hidden="true" />
                 <span>Subscribed successfully!</span>
               </div>
             ) : (
@@ -297,9 +296,9 @@ export const FooterLinks = memo(function FooterLinks() {
                   aria-label="Subscribe to newsletter"
                 >
                   {status === "loading" ? (
-                    <i className="fa-solid fa-spinner animate-spin text-sm" aria-hidden="true" />
+                    <AppIcon name="spinner" className="animate-spin text-sm" aria-hidden="true" />
                   ) : (
-                    <i className="fa-solid fa-paper-plane text-xs" aria-hidden="true" />
+                    <AppIcon name="paper-plane" className="text-xs" aria-hidden="true" />
                   )}
                 </button>
               </form>

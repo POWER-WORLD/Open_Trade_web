@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 // ─── Exported Types ───────────────────────────────────────────────────────────
 export type BookingPlan = {
@@ -348,7 +350,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                   fill
                   sizes="44px"
                   className="object-cover"
-                  unoptimized
+                  unoptimized={shouldUnoptimizeImage(serviceThumbnail)}
                 />
               </div>
             )}
@@ -374,7 +376,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
             aria-label="Close booking modal"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <i className="fa-solid fa-xmark text-sm" />
+            <AppIcon name="xmark" className="text-sm" />
           </button>
         </div>
 
@@ -412,7 +414,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                           : "bg-slate-200 text-slate-500"
                       }`}
                     >
-                      {isPassed ? <i className="fa-solid fa-check text-[10px]" /> : stepItem.step}
+                      {isPassed ? <AppIcon name="check" className="text-[10px]" /> : stepItem.step}
                     </span>
                     <span className="hidden sm:inline">{stepItem.title}</span>
                   </button>
@@ -479,7 +481,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                 </div>
                 {errors.planId && (
                   <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
-                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    <AppIcon name="circle-exclamation" className="text-[11px]" />
                     {errors.planId}
                   </p>
                 )}
@@ -501,7 +503,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                           : "border-slate-200 bg-white hover:border-slate-300"
                       }`}
                     >
-                      <i className={`${opt.icon} text-base ${serviceType === opt.id ? "text-primary" : "text-slate-400"}`} />
+                      <AppIcon name={`${opt.icon} text-base ${serviceType === opt.id ? "text-primary" : "text-slate-400"}`} />
                       <span className="text-xs font-bold text-slate-900">{opt.label}</span>
                       <span className="text-[10px] text-slate-500 leading-tight">{opt.sublabel}</span>
                     </button>
@@ -516,7 +518,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
             <div className="space-y-4">
               <div>
                 <label htmlFor="booking-date-select" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  <i className="fa-regular fa-calendar mr-1.5 text-primary" />
+                  <AppIcon name="calendar" className="mr-1.5 text-primary" />
                   Appointment Date *
                 </label>
                 <p className="text-xs text-slate-500 mb-2">Select an upcoming working day.</p>
@@ -538,7 +540,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                 </select>
                 {errors.bookingDate && (
                   <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
-                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    <AppIcon name="circle-exclamation" className="text-[11px]" />
                     {errors.bookingDate}
                   </p>
                 )}
@@ -546,7 +548,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                  <i className="fa-regular fa-clock mr-1.5 text-primary" />
+                  <AppIcon name="clock" className="mr-1.5 text-primary" />
                   Preferred Time Slot *
                 </label>
 
@@ -567,7 +569,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                             : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                         }`}
                       >
-                        <i className={`fa-regular fa-clock mr-1.5 ${isSelected ? "text-white" : "text-slate-400"}`} />
+                        <AppIcon name={`fa-regular fa-clock mr-1.5 ${isSelected ? "text-white" : "text-slate-400"}`} />
                         {slot}
                       </button>
                     );
@@ -575,7 +577,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                 </div>
                 {errors.timeSlot && (
                   <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
-                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    <AppIcon name="circle-exclamation" className="text-[11px]" />
                     {errors.timeSlot}
                   </p>
                 )}
@@ -589,7 +591,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
               {serviceType !== "online" && (
                 <div>
                   <label htmlFor="service-location-input" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                    <i className="fa-solid fa-map-location-dot mr-1.5 text-primary" />
+                    <AppIcon name="map-location-dot" className="mr-1.5 text-primary" />
                     {serviceType === "on_site" ? "Your Service Address *" : "Preferred Shop Location *"}
                   </label>
                   <p className="text-xs text-slate-500 mb-1.5">Full address with landmark or building details.</p>
@@ -610,7 +612,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                   />
                   {errors.serviceLocation && (
                     <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
-                      <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                      <AppIcon name="circle-exclamation" className="text-[11px]" />
                       {errors.serviceLocation}
                     </p>
                   )}
@@ -619,7 +621,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
 
               <div>
                 <label htmlFor="contact-phone-input" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                  <i className="fa-solid fa-phone mr-1.5 text-primary" />
+                  <AppIcon name="phone" className="mr-1.5 text-primary" />
                   Contact Phone Number *
                 </label>
                 <p className="text-xs text-slate-500 mb-1.5">For technician dispatch and booking updates.</p>
@@ -636,7 +638,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
                 />
                 {errors.contactPhone && (
                   <p className="mt-1.5 text-xs font-medium text-rose-600 flex items-center gap-1">
-                    <i className="fa-solid fa-circle-exclamation text-[11px]" />
+                    <AppIcon name="circle-exclamation" className="text-[11px]" />
                     {errors.contactPhone}
                   </p>
                 )}
@@ -720,7 +722,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
 
               {/* Trust badge */}
               <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
-                <i className="fa-solid fa-shield-check text-emerald-600 text-sm" />
+                <AppIcon name="shield-check" className="text-emerald-600 text-sm" />
                 <span>Backed by OpenedTrade 100% Quality & Dispute Resolution Guarantee</span>
               </div>
             </div>
@@ -744,7 +746,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span>Next Step</span>
-              <i className="fa-solid fa-arrow-right text-[11px]" />
+              <AppIcon name="arrow-right" className="text-[11px]" />
             </button>
           ) : (
             <button
@@ -757,7 +759,7 @@ export const ServiceBookingModal = memo(function ServiceBookingModal({
               {isSubmitting ? (
                 <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />
               ) : (
-                <i className="fa-solid fa-calendar-check text-xs" />
+                <AppIcon name="calendar-check" className="text-xs" />
               )}
               <span>{isSubmitting ? "Proceeding..." : "Confirm & Proceed to Checkout"}</span>
             </button>

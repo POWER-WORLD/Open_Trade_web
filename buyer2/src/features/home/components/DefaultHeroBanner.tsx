@@ -3,6 +3,7 @@ import {
   formatHeroMetricCount,
   formatHeroRating,
 } from "@/features/home/utils/heroMetrics";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export type DefaultHeroBannerProps = {
   compact?: boolean;
@@ -142,7 +143,7 @@ export function DefaultHeroBanner({
               >
                 <span className="sr-only">{formattedRatingDisplay} Buyer Rating</span>
                 <div className="text-lg sm:text-xl font-black text-amber-600 flex items-center justify-center gap-1">
-                  <i className="fa-solid fa-star text-xs text-amber-500" aria-hidden="true" />
+                  <AppIcon name="star" className="text-xs text-amber-500" aria-hidden="true" />
                   <span>{formattedRatingDisplay}</span>
                 </div>
                 <div className="text-[11px] font-semibold text-slate-500">

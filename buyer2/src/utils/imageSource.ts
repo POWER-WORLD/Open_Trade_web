@@ -104,6 +104,36 @@ export function resolveImageList(values: unknown[] | undefined | null): string[]
   return Array.from(new Set(imageList));
 }
 
+export function shouldUnoptimizeImage(src: unknown): boolean {
+  if (typeof src !== "string") {
+    return false;
+  }
+
+  const trimmed = src.trim();
+  if (!trimmed) {
+    return false;
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("data:") ||
+    lower.startsWith("blob:") ||
+    lower.split("?")[0]?.endsWith(".svg")
+  ) {
+    return true;
+  }
+
+  if (trimmed.startsWith("/")) {
+    return false;
+  }
+
+  if (lower.startsWith("https://res.cloudinary.com/") || lower.startsWith("http://res.cloudinary.com/")) {
+    return false;
+  }
+
+  return true;
+}
+
 export const normalizeImageSource = resolveImageSource;
 export const normalizeImageList = resolveImageList;
 

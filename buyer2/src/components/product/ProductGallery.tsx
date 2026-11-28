@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import { EcomImage } from "@/components/ui/EcomImage";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ProductGalleryProps = {
   images: string[];
@@ -244,7 +245,7 @@ export const ProductGallery = memo(function ProductGallery({ images, productName
                   aria-label="Previous product image"
                   className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-700 shadow-md backdrop-blur-xs transition hover:bg-white hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-10 sm:w-10 sm:opacity-0 sm:group-hover:opacity-100"
                 >
-                  <i className="fa-solid fa-chevron-left text-xs sm:text-sm" />
+                  <AppIcon name="chevron-left" className="text-xs sm:text-sm" />
                 </button>
                 <button
                   type="button"
@@ -255,7 +256,7 @@ export const ProductGallery = memo(function ProductGallery({ images, productName
                   aria-label="Next product image"
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-700 shadow-md backdrop-blur-xs transition hover:bg-white hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-10 sm:w-10 sm:opacity-0 sm:group-hover:opacity-100"
                 >
-                  <i className="fa-solid fa-chevron-right text-xs sm:text-sm" />
+                  <AppIcon name="chevron-right" className="text-xs sm:text-sm" />
                 </button>
               </>
             )}
@@ -268,14 +269,14 @@ export const ProductGallery = memo(function ProductGallery({ images, productName
                 aria-label="Open full-screen image preview"
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-700 shadow-xs backdrop-blur-xs transition hover:bg-white hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-9 sm:w-9"
               >
-                <i className="fa-solid fa-expand text-xs sm:text-sm" />
+                <AppIcon name="expand" className="text-xs sm:text-sm" />
               </button>
             </div>
 
             {/* Bottom Counter Pill & Indicator Dots on Mobile */}
             <div className="absolute bottom-3 left-3 z-20 flex items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-xs shadow-xs">
-                <i className="fa-regular fa-image text-[10px]" />
+                <AppIcon name="image" className="text-[10px]" />
                 {resolvedActiveIndex + 1} / {safeImages.length}
               </span>
             </div>
@@ -326,7 +327,7 @@ export const ProductGallery = memo(function ProductGallery({ images, productName
                 aria-label={lightboxZoom ? "Zoom out" : "Zoom in"}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-300 transition hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <i className={`fa-solid ${lightboxZoom ? "fa-magnifying-glass-minus" : "fa-magnifying-glass-plus"} text-xs`} />
+                <AppIcon name={`fa-solid ${lightboxZoom ? "fa-magnifying-glass-minus" : "fa-magnifying-glass-plus"} text-xs`} />
               </button>
 
               <button
@@ -338,7 +339,7 @@ export const ProductGallery = memo(function ProductGallery({ images, productName
                 aria-label="Close image viewer"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-300 transition hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <i className="fa-solid fa-xmark text-sm" />
+                <AppIcon name="xmark" className="text-sm" />
               </button>
             </div>
           </div>
@@ -354,7 +355,7 @@ export const ProductGallery = memo(function ProductGallery({ images, productName
                   aria-label="Previous image"
                   className="absolute left-4 top-1/2 -translate-y-1/2 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-slate-700 bg-slate-900/80 text-white shadow-lg backdrop-blur-xs transition hover:bg-slate-800 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <i className="fa-solid fa-chevron-left text-sm" />
+                  <AppIcon name="chevron-left" className="text-sm" />
                 </button>
                 <button
                   type="button"
@@ -362,7 +363,7 @@ export const ProductGallery = memo(function ProductGallery({ images, productName
                   aria-label="Next image"
                   className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-slate-700 bg-slate-900/80 text-white shadow-lg backdrop-blur-xs transition hover:bg-slate-800 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <i className="fa-solid fa-chevron-right text-sm" />
+                  <AppIcon name="chevron-right" className="text-sm" />
                 </button>
               </>
             )}

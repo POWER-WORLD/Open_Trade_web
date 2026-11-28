@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { memo, useCallback, useMemo, useState } from "react";
 
 import { ServiceActions } from "@/components/service/ServiceActions";
 import { ServiceAvailability } from "@/components/service/ServiceAvailability";
-import { ServiceBookingModal } from "@/components/service/ServiceBookingModal";
 import type { BookingFormData } from "@/components/service/ServiceBookingModal";
 import { ServiceDetailsTabs } from "@/components/service/ServiceDetailsTabs";
 import { ServiceInfo } from "@/components/service/ServiceInfo";
@@ -20,6 +20,13 @@ import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ServiceData } from "@/types/service";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
+
+const ServiceBookingModal = dynamic(
+  () => import("@/components/service/ServiceBookingModal").then((mod) => mod.ServiceBookingModal),
+  { ssr: false },
+);
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type IndividualServiceShellProps = {
   selected_service_id: string | null;
@@ -224,7 +231,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
             onClick={onBackToListing}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <i className="fa-solid fa-arrow-left text-[11px]" />
+            <AppIcon name="arrow-left" className="text-[11px]" />
             <span>Back to Services</span>
           </button>
 
@@ -383,7 +390,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
                   key={area}
                   className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
                 >
-                  <i className="fa-solid fa-location-dot mr-1.5 text-primary text-[10px]" />
+                  <AppIcon name="location-dot" className="mr-1.5 text-primary text-[10px]" />
                   {area}
                 </span>
               ))}
@@ -415,7 +422,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
                         fill
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
                         className="object-cover transition-transform duration-200 group-hover:scale-105"
-                        unoptimized
+                        unoptimized={shouldUnoptimizeImage(relatedService.service_images?.[0] || relatedService.media?.thumbnail || "/images/placeholder-service.svg")}
                         loading="lazy"
                       />
                     </div>
@@ -487,7 +494,7 @@ export const IndividualServiceShell = memo(function IndividualServiceShell({
       <section className="mx-auto w-full max-w-[1920px] px-3 py-8 sm:px-4 lg:px-6">
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:p-12">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-            <i className="fa-solid fa-briefcase text-2xl" />
+            <AppIcon name="briefcase" className="text-2xl" />
           </div>
           <h2 className="mt-4 text-base font-bold text-slate-900">Service Unavailable</h2>
           <p className="mt-1 text-sm text-slate-600">The service you are looking for is currently unavailable or has been removed.</p>
@@ -496,7 +503,7 @@ export const IndividualServiceShell = memo(function IndividualServiceShell({
             onClick={onBackToListing}
             className="mt-5 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
           >
-            <i className="fa-solid fa-arrow-left text-[11px]" />
+            <AppIcon name="arrow-left" className="text-[11px]" />
             Return to Services
           </button>
         </div>

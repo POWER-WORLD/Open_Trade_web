@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { FeaturedShell } from "@/components/layout/featured/FeaturedShell";
-import { getAllProducts } from "@/lib/productData";
-import { getAllProviders } from "@/lib/providerData";
-import { getAllServices } from "@/lib/serviceData";
-import { getAllShops } from "@/lib/shopData";
+import { getProductsPage } from "@/lib/productData";
+import { getProvidersPage } from "@/lib/providerData";
+import { getServicesPage } from "@/lib/serviceData";
+import { getShopsPage } from "@/lib/shopData";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG, buildBreadcrumbSchema } from "@/config/site";
 
@@ -36,11 +36,11 @@ export const metadata: Metadata = {
 };
 
 export default async function FeaturedPage() {
-  const [shops, products, providers, services] = await Promise.all([
-    getAllShops(),
-    getAllProducts(),
-    getAllProviders(),
-    getAllServices(),
+  const [shopsPage, productsPage, providersPage, servicesPage] = await Promise.all([
+    getShopsPage({ limit: 24, compact: true }),
+    getProductsPage({ limit: 24, compact: true }),
+    getProvidersPage({ limit: 24, compact: true }),
+    getServicesPage({ limit: 24, compact: true }),
   ]);
 
   const breadcrumbSchema = buildBreadcrumbSchema([
@@ -52,10 +52,10 @@ export default async function FeaturedPage() {
     <>
       <JsonLd id="ld-featured-breadcrumb" data={breadcrumbSchema} />
       <FeaturedShell
-        shopsData={shops}
-        productsData={products}
-        providersData={providers}
-        servicesData={services}
+        shopsData={shopsPage.items}
+        productsData={productsPage.items}
+        providersData={providersPage.items}
+        servicesData={servicesPage.items}
       />
     </>
   );

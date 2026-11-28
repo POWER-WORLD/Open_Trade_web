@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { buildCloudinaryUrl } from '@/services/cloudinary';
 import {
   X,
   CheckCircle2,
@@ -631,8 +632,10 @@ export const ApplicationVerificationModal: React.FC<ApplicationVerificationModal
                         className="relative h-32 rounded-xl bg-slate-200 overflow-hidden cursor-pointer group mb-3"
                       >
                         <img
-                          src={doc.url}
+                          src={buildCloudinaryUrl(doc.url, { width: 480 })}
                           alt={doc.label}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                         <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 text-white font-semibold text-xs">
@@ -934,8 +937,10 @@ export const ApplicationVerificationModal: React.FC<ApplicationVerificationModal
             </div>
             <div className="max-h-[60vh] overflow-hidden rounded-2xl bg-slate-100 flex items-center justify-center border">
               <img
-                src={inspectingDoc.url}
+                src={buildCloudinaryUrl(inspectingDoc.url, { width: 1200 })}
                 alt={inspectingDoc.label}
+                loading="lazy"
+                decoding="async"
                 className="max-h-[60vh] w-auto object-contain"
               />
             </div>

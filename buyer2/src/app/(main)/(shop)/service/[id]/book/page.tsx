@@ -10,6 +10,7 @@ import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { getServiceById, type ServiceData } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export default function BookServicePage() {
   const router = useRouter();
@@ -111,7 +112,7 @@ export default function BookServicePage() {
           <div className="lg:col-span-2 space-y-5">
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
               <h2 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-                <i className="fa-regular fa-calendar-check text-primary" />
+                <AppIcon name="calendar-check" className="text-primary" />
                 Schedule Appointment
               </h2>
 
@@ -170,12 +171,12 @@ export default function BookServicePage() {
                 >
                   {isSubmitting ? (
                     <>
-                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      <AppIcon name="circle-notch" className="animate-spin" />
                       Scheduling Appointment...
                     </>
                   ) : (
                     <>
-                      <i className="fa-solid fa-calendar-check" />
+                      <AppIcon name="calendar-check" />
                       Confirm Booking — {serviceCurrency} {servicePrice.toFixed(2)}
                     </>
                   )}

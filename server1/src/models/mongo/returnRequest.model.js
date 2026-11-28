@@ -66,6 +66,9 @@ const returnRequestSchema = new mongoose.Schema(
   }
 );
 
+returnRequestSchema.index({ seller_id: 1, status: 1, createdAt: -1 });
+returnRequestSchema.index({ seller_id: 1, return_id: 1 });
+
 export const ReturnRequest =
   mongoose.models.ReturnRequest ||
   mongoose.model('ReturnRequest', returnRequestSchema);

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { SidebarItem } from "@/components/layout/sidebar/SidebarItem";
 import { SidebarSection } from "@/components/layout/sidebar/SidebarSection";
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServiceProviderCategoryGroup = {
   group: string;
@@ -115,37 +116,37 @@ export function ServiceProvidersSidebar({
           {spActiveType !== "all" && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {providerTypes.find((t) => t.key === spActiveType)?.label}
-              <button onClick={() => setSpActiveType?.("all")} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setSpActiveType?.("all")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {spActiveCategory !== "all" && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {spActiveCategory.replace(/_/g, " ")}
-              <button onClick={() => setSpActiveCategory?.("all")} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setSpActiveCategory?.("all")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {spSearchQuery && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               &quot;{spSearchQuery}&quot;
-              <button onClick={() => setSpSearchQuery?.("")} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setSpSearchQuery?.("")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {minRating > 0 && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300 text-xs px-2.5 py-1 rounded-full font-medium">
               ★ {minRating}+
-              <button onClick={() => setMinRating?.(0)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setMinRating?.(0)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
           {availability.map((option) => (
             <span key={option} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {option}
-              <button onClick={() => toggleAvailability(option)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => toggleAvailability(option)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           ))}
           {experienceLevel && (
             <span className="flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {experienceLevel}
-              <button onClick={() => setExperienceLevel("")} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setExperienceLevel("")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
         </div>
@@ -153,7 +154,7 @@ export function ServiceProvidersSidebar({
 
       <SidebarSection title="Search" icon="fa-solid fa-magnifying-glass">
         <div className="relative">
-          <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+          <AppIcon name="magnifying-glass" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
           <input
             type="text"
             value={spSearchQuery}
@@ -163,7 +164,7 @@ export function ServiceProvidersSidebar({
           />
           {spSearchQuery && (
             <button onClick={() => setSpSearchQuery?.("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors" type="button">
-              <i className="fa-solid fa-times text-xs" />
+              <AppIcon name="times" className="text-xs" />
             </button>
           )}
         </div>
@@ -178,7 +179,7 @@ export function ServiceProvidersSidebar({
               className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all text-left font-medium ${spActiveType === type.key ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-bold shadow-xs" : "text-gray-700 hover:bg-amber-50/70 hover:text-amber-800"}`}
               type="button"
             >
-              <i className={`fa-solid ${type.icon} w-4 text-center text-xs`} />
+              <AppIcon name={`fa-solid ${type.icon} w-4 text-center text-xs`} />
               {type.label}
             </button>
           ))}
@@ -218,7 +219,7 @@ export function ServiceProvidersSidebar({
                 <input type="radio" name="sp-rating" checked={minRating === stars} onChange={() => setMinRating?.(stars)} className="w-4 h-4 accent-amber-500" />
                 <span className="flex items-center gap-0.5 text-xs">
                   {Array.from({ length: 5 }, (_, i) => (
-                    <i key={`${stars}-${i}`} className={`fa-${i < stars ? "solid" : "regular"} fa-star text-xs ${i < stars ? "text-amber-400" : "text-gray-300"}`} />
+                    <AppIcon key={`${stars}-${i}`} name={`fa-${i < stars ? "solid" : "regular"} fa-star text-xs ${i < stars ? "text-amber-400" : "text-gray-300"}`} />
                   ))}
                   <span className="ml-1.5 text-gray-500 text-xs">& Up</span>
                 </span>

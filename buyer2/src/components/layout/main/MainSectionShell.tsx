@@ -1,4 +1,4 @@
-   import { memo, useCallback, useMemo, type ReactNode } from "react";
+   import { isValidElement, memo, useCallback, useMemo, type ReactNode } from "react";
 
 import { MainSectionCards } from "@/components/layout/main/MainSectionCards";
 import { MainSectionFooter } from "@/components/layout/main/MainSectionFooter";
@@ -6,6 +6,7 @@ import { MainSectionHeader } from "@/components/layout/main/MainSectionHeader";
 import { MAIN_SECTION_SHELL_MAX_WIDTH_CLASS } from "@/constants/cardLayout";
 import type { MainSectionCategoryOption, MainSectionSortOption, MainSectionType } from "@/hooks/useMainSection";
 import { useMainSection } from "@/hooks/useMainSection";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface MainSectionShellProps<T = unknown> {
   header?: ReactNode;
@@ -24,6 +25,7 @@ export interface MainSectionShellProps<T = unknown> {
   sortOptions?: MainSectionSortOption[];
   defaultItemsPerPage?: number;
   itemsPerPageOptions?: number[];
+  getItemKey?: (item: T, index: number) => string | number;
   getSearchText?: (item: T) => string;
   getCategory?: (item: T) => string | undefined;
   getPrice?: (item: T) => number | undefined;
@@ -58,7 +60,7 @@ const DefaultEmptyState = memo(function DefaultEmptyState({
       className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:p-12"
     >
       <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-200/80 bg-amber-50 text-amber-600 shadow-2xs">
-        <i className="fa-solid fa-magnifying-glass text-xl" aria-hidden="true" />
+        <AppIcon name="magnifying-glass" className="text-xl" aria-hidden="true" />
       </div>
       <h3 className="text-base font-bold text-slate-900 sm:text-lg">No Results Found</h3>
       <p className="mx-auto mt-1.5 max-w-md text-xs sm:text-sm text-slate-500 leading-relaxed">
@@ -70,7 +72,7 @@ const DefaultEmptyState = memo(function DefaultEmptyState({
           onClick={onReset}
           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
         >
-          <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
+          <AppIcon name="rotate-left" className="text-[11px]" aria-hidden="true" />
           <span>Reset All Filters</span>
         </button>
       )}
@@ -97,6 +99,7 @@ function MainSectionShellBase<T = unknown>({
   sortOptions,
   defaultItemsPerPage = 20,
   itemsPerPageOptions = [20, 50, 100],
+  getItemKey,
   getSearchText,
   getCategory,
   getPrice,
@@ -218,10 +221,18 @@ function MainSectionShellBase<T = unknown>({
       : [...baseBreadcrumbs, `Page ${universalSection.currentPage}`];
   }, [breadcrumbsOverride, universalSection.breadcrumbs, universalSection.currentPage]);
 
-  const renderedCards = useMemo(() => {
+  const renderedEntries = useMemo(() => {
     if (!enableUniversal || !activeType || !dataList || !renderCard) return [];
-    return universalSection.pageItems.map((item, index) => renderCard(item, index));
-  }, [enableUniversal, activeType, dataList, renderCard, universalSection.pageItems]);
+    return universalSection.pageItems.map((item, index) => {
+      const card = renderCard(item, index);
+      const explicitKey = getItemKey ? getItemKey(item, index) : null;
+      const elementKey = isValidElement(card) && card.key != null ? String(card.key) : null;
+      return {
+        key: explicitKey ?? elementKey ?? `catalog-card-item-${index}`,
+        card,
+      };
+    });
+  }, [enableUniversal, activeType, dataList, renderCard, getItemKey, universalSection.pageItems]);
 
   if (enableUniversal && activeType && dataList && renderCard) {
     const resolvedEmptyState =
@@ -272,18 +283,18 @@ function MainSectionShellBase<T = unknown>({
             onResetFilters={handleResetFilters}
           />
 
-          {renderedCards.length > 0 ? (
+          {renderedEntries.length > 0 ? (
             <MainSectionCards className={resolvedCardsClassName}>
-              {renderedCards.map((card, index) => (
+              {renderedEntries.map((entry, index) => (
                 <div
-                  key={`catalog-card-item-${index}`}
+                  key={entry.key}
                   className="h-full w-full animate-fadeInUp"
                   style={{
                     animationDelay: `${Math.min(index * 30, 300)}ms`,
                     animationFillMode: "both",
                   }}
                 >
-                  {card}
+                  {entry.card}
                 </div>
               ))}
             </MainSectionCards>

@@ -3,7 +3,7 @@ import 'dotenv/config';
 import { z } from 'zod';
 
 try {
-  dns.setDefaultResultOrder('verbatim');
+  dns.setDefaultResultOrder('ipv4first');
 } catch {
   // Ignored: Node runtime fallback when setDefaultResultOrder is not supported
 }
@@ -12,8 +12,10 @@ const envSchema = z.object({
   // Application
   APP_NAME: z.string().default('openedtrade Buyer'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
   PORT: z.coerce.number().int().positive().default(5002),
   BASE_URL: z.string().url().default('http://localhost:5002'),
+  CATALOG_CACHE_TTL_MS: z.coerce.number().int().min(0).default(60000),
 
   // MongoDB
   BUYER_MONGO_DATABASE_URL: z.string().min(1, 'BUYER_MONGO_DATABASE_URL is required'),
@@ -122,7 +124,12 @@ export const rawEnv = parsed.data;
 
 export const env = {
   nodeEnv: rawEnv.NODE_ENV,
+  logLevel:
+    rawEnv.LOG_LEVEL ??
+    (rawEnv.NODE_ENV === 'test' ? 'silent' : rawEnv.NODE_ENV === 'production' ? 'info' : 'warn'),
   port: rawEnv.PORT,
+  catalogCacheTtlMs: rawEnv.CATALOG_CACHE_TTL_MS,
+  redisUrl: rawEnv.REDIS_URL?.trim() || null,
   databaseUrl: rawEnv.BUYER_NEON_DATABASE_URL,  
   mongoDatabaseUrl: rawEnv.BUYER_MONGO_DATABASE_URL || null,
   mongoDatabaseName: rawEnv.BUYER_MONGO_DATABASE_NAME,

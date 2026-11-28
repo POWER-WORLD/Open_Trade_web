@@ -16,6 +16,8 @@ import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type IndividualProductShellProps = {
   selected_product_id: string | null;
@@ -271,7 +273,7 @@ const ProductDetailContent = memo(function ProductDetailContent({
             onClick={onBackToListing}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <i className="fa-solid fa-arrow-left text-[11px]" />
+            <AppIcon name="arrow-left" className="text-[11px]" />
             <span>Back to Products</span>
           </button>
 
@@ -296,17 +298,17 @@ const ProductDetailContent = memo(function ProductDetailContent({
             {/* Trust and Authenticity Guarantee Box */}
             <div className="hidden lg:grid grid-cols-3 gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-center shadow-xs">
               <div className="flex flex-col items-center gap-1">
-                <i className="fa-solid fa-shield-halved text-primary text-base" />
+                <AppIcon name="shield-halved" className="text-primary text-base" />
                 <span className="text-[11px] font-bold text-slate-900">100% Genuine</span>
                 <span className="text-[10px] text-slate-500">Direct from merchant</span>
               </div>
               <div className="flex flex-col items-center gap-1 border-x border-slate-100">
-                <i className="fa-solid fa-lock text-emerald-600 text-base" />
+                <AppIcon name="lock" className="text-emerald-600 text-base" />
                 <span className="text-[11px] font-bold text-slate-900">Secure Checkout</span>
                 <span className="text-[10px] text-slate-500">256-bit encrypted</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <i className="fa-solid fa-arrows-rotate text-blue-600 text-base" />
+                <AppIcon name="arrows-rotate" className="text-blue-600 text-base" />
                 <span className="text-[11px] font-bold text-slate-900">Easy Returns</span>
                 <span className="text-[10px] text-slate-500">Hassle-free process</span>
               </div>
@@ -475,7 +477,7 @@ const ProductDetailContent = memo(function ProductDetailContent({
                         fill
                         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
                         className="object-cover transition-transform duration-200 group-hover:scale-105"
-                        unoptimized
+                        unoptimized={shouldUnoptimizeImage(relatedProduct.product_images?.[0] || relatedProduct.media?.thumbnail || "/images/placeholder-product.svg")}
                         loading="lazy"
                       />
                     </div>
@@ -534,7 +536,7 @@ export const IndividualProductShell = memo(function IndividualProductShell({
       <section className="mx-auto w-full max-w-[1920px] px-3 py-8 sm:px-4 lg:px-6">
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:p-12">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-            <i className="fa-solid fa-box-open text-2xl" />
+            <AppIcon name="box-open" className="text-2xl" />
           </div>
           <h2 className="mt-4 text-base font-bold text-slate-900">Product Unavailable</h2>
           <p className="mt-1 text-sm text-slate-600">The product you are looking for is currently unavailable or has been removed.</p>
@@ -543,7 +545,7 @@ export const IndividualProductShell = memo(function IndividualProductShell({
             onClick={onBackToListing}
             className="mt-5 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
           >
-            <i className="fa-solid fa-arrow-left text-[11px]" />
+            <AppIcon name="arrow-left" className="text-[11px]" />
             Return to Products
           </button>
         </div>

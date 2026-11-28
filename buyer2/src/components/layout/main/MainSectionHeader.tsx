@@ -3,6 +3,7 @@ import { memo, type ReactNode } from "react";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { FilterBar } from "@/components/shared/FilterBar";
 import type { MainSectionCategoryOption, MainSectionSortOption } from "@/hooks/useMainSection";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface MainSectionHeaderProps {
   children?: ReactNode;
@@ -139,7 +140,7 @@ export const MainSectionHeader = memo(function MainSectionHeader({
                   aria-label={`Toggle ${sidebarToggleLabel}`}
                   className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 lg:hidden"
                 >
-                  <i className="fa-solid fa-sliders text-xs text-amber-500" aria-hidden="true" />
+                  <AppIcon name="sliders" className="text-xs text-amber-500" aria-hidden="true" />
                   <span>{sidebarToggleLabel}</span>
                 </button>
               ) : null}

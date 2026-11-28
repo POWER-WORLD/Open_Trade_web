@@ -2,6 +2,7 @@
 
 import { memo, type ReactNode } from "react";
 import { useId, useState } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface SidebarSectionProps {
   title: string;
@@ -32,15 +33,14 @@ export const SidebarSection = memo(function SidebarSection({
         className="w-full flex items-center justify-between mb-2 group select-none rounded-lg p-1 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
       >
         <span className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider group-hover:text-amber-600 transition-colors duration-150">
-          {icon && <i className={`${icon} text-[9px]`} aria-hidden="true" />}
+          {icon && <AppIcon name={`${icon} text-[9px]`} aria-hidden="true" />}
           <span>{title}</span>
         </span>
-        <i
-          className={`fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200 ${
+        <AppIcon
+          name={`fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200 ${
             open ? "rotate-0 text-amber-500" : "-rotate-90"
           }`}
-          aria-hidden="true"
-        />
+          aria-hidden="true" />
       </button>
 
       <div

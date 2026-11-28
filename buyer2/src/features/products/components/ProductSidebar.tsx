@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { SidebarItem } from "@/components/layout/sidebar/SidebarItem";
 import { SidebarSection } from "@/components/layout/sidebar/SidebarSection";
 import { SidebarShell } from "@/components/layout/sidebar/SidebarShell";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ProductSidebarProps = {
   isOpen: boolean;
@@ -126,19 +127,19 @@ export function ProductSidebar({
           {cats.map((c) => (
             <span key={c} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {c}
-              <button onClick={() => toggle(cats, setCats, c)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => toggle(cats, setCats, c)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           ))}
           {brands.map((b) => (
             <span key={b} className="flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {b}
-              <button onClick={() => toggle(brands, setBrands, b)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => toggle(brands, setBrands, b)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           ))}
           {rating && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300 text-xs px-2.5 py-1 rounded-full font-medium">
               {"★".repeat(rating)} & Up
-              <button onClick={() => setRating(null)} className="hover:text-red-500 transition-colors" type="button"><i className="fa-solid fa-times text-[10px]" /></button>
+              <button onClick={() => setRating(null)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
             </span>
           )}
         </div>
@@ -196,7 +197,7 @@ export function ProductSidebar({
                 <input type="radio" name="product-rating" checked={rating === stars} onChange={() => setRating(stars)} className="w-4 h-4 accent-amber-500" />
                 <span className="flex items-center gap-0.5 text-xs">
                   {Array.from({ length: 5 }, (_, i) => (
-                    <i key={`${stars}-${i}`} className={`fa-${i < stars ? "solid" : "regular"} fa-star text-xs ${i < stars ? "text-amber-400" : "text-gray-300"}`} />
+                    <AppIcon key={`${stars}-${i}`} name={`fa-${i < stars ? "solid" : "regular"} fa-star text-xs ${i < stars ? "text-amber-400" : "text-gray-300"}`} />
                   ))}
                   <span className="ml-1.5 text-gray-500 text-xs">& Up</span>
                 </span>

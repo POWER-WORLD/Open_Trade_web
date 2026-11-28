@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useRef } from "react";
 import type { ServicePlan } from "@/hooks/useServiceDetail";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServicePackagesProps = {
   plans: ServicePlan[];
@@ -109,7 +110,7 @@ export const ServicePackages = memo(function ServicePackages({ plans, selectedPl
                       key={`${plan.id}-${fIndex}`}
                       className="flex items-start gap-2 text-xs text-slate-700 leading-snug"
                     >
-                      <i className="fa-solid fa-check mt-0.5 text-[11px] text-emerald-600 shrink-0" />
+                      <AppIcon name="check" className="mt-0.5 text-[11px] text-emerald-600 shrink-0" />
                       <span>{feature}</span>
                     </li>
                   ))}
@@ -127,7 +128,7 @@ export const ServicePackages = memo(function ServicePackages({ plans, selectedPl
                       : "border-slate-300 bg-white"
                   }`}
                 >
-                  {isSelected && <i className="fa-solid fa-check text-[10px]" />}
+                  {isSelected && <AppIcon name="check" className="text-[10px]" />}
                 </span>
               </div>
             </button>

@@ -29,6 +29,8 @@ function createPostgresPool(connectionString: string): Pool {
       max: 10,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000,
+      statement_timeout: 15000,
+      query_timeout: 15000,
     });
   }
 
@@ -52,14 +54,16 @@ function createPostgresPool(connectionString: string): Pool {
       max: 10,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
+      statement_timeout: 15000,
+      query_timeout: 15000,
     });
   }
 
-  // Dynamically resolve IPv4 to prevent IPv6 routing blackholing
+  // Dynamically resolve IPv4 to prevent IPv6 routing blackholing, refreshing periodically
   let cachedIp = '';
 
-  // Perform background DNS resolution to refresh IPv4 dynamically
-  if (hostname) {
+  const refreshDnsIpv4 = (): void => {
+    if (!hostname) return;
     dns.promises
       .lookup(hostname, { family: 4, all: true })
       .then((records) => {
@@ -69,8 +73,14 @@ function createPostgresPool(connectionString: string): Pool {
         }
       })
       .catch((err) => {
-        logger.warn({ err, hostname }, '[PostgreSQL] Initial DNS resolution warning, fallback retained');
+        logger.warn({ err, hostname }, '[PostgreSQL] DNS resolution warning, fallback retained');
       });
+  };
+
+  if (hostname) {
+    refreshDnsIpv4();
+    const dnsTimer = setInterval(refreshDnsIpv4, 5 * 60 * 1000);
+    dnsTimer.unref();
   }
 
   const poolConfig: PoolConfig = {
@@ -86,6 +96,8 @@ function createPostgresPool(connectionString: string): Pool {
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 15000,
+    statement_timeout: 15000,
+    query_timeout: 15000,
     stream: () => {
       const socket = new net.Socket();
       const originalConnect = socket.connect;
@@ -215,7 +227,7 @@ export async function connectPostgresWithRetry(maxRetries = 3, initialDelayMs = 
     try {
       await prisma.$connect();
       postgresConnectedState = true;
-      void ensureOrderSchemaInitialized();
+      // Schema initialization is triggered once at server startup in server.ts
       return true;
     } catch (error) {
       postgresConnectedState = false;
@@ -248,7 +260,12 @@ export async function connectMongoWithRetry(maxRetries = 3, initialDelayMs = 150
 
       await mongoose.connect(databaseConfig.mongo.url, {
         dbName: databaseConfig.mongo.databaseName,
-        autoIndex: true,
+        autoIndex: env.nodeEnv !== 'production',
+        maxPoolSize: 20,
+        minPoolSize: 2,
+        serverSelectionTimeoutMS: 5000,
+        socketTimeoutMS: 20000,
+        connectTimeoutMS: 10000,
       });
       mongoConnectedState = (mongoose.connection.readyState as any) === mongoose.ConnectionStates.connected;
       if (mongoConnectedState) {

@@ -38,7 +38,7 @@ export default function WishlistPage() {
 
     async function fetchWishlist() {
       try {
-        const response = await buyerApi.getWatchlist();
+        const response = await buyerApi.getWatchlist({ signal: controller.signal });
         if (!controller.signal.aborted && isMounted) {
           setWishlist(response?.data ?? null);
         }

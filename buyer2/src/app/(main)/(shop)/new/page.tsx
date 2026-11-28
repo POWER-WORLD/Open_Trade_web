@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NewThingsShell } from "@/components/layout/new/NewThingsShell";
-import { getAllProducts } from "@/lib/productData";
-import { getAllServices } from "@/lib/serviceData";
+import { getProductsPage } from "@/lib/productData";
+import { getServicesPage } from "@/lib/serviceData";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_CONFIG, buildBreadcrumbSchema } from "@/config/site";
 
@@ -34,7 +34,10 @@ export const metadata: Metadata = {
 };
 
 export default async function NewPage() {
-  const [products, services] = await Promise.all([getAllProducts(), getAllServices()]);
+  const [productsPage, servicesPage] = await Promise.all([
+    getProductsPage({ limit: 48, compact: true }),
+    getServicesPage({ limit: 48, compact: true }),
+  ]);
 
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", url: "/" },
@@ -44,7 +47,7 @@ export default async function NewPage() {
   return (
     <>
       <JsonLd id="ld-new-breadcrumb" data={breadcrumbSchema} />
-      <NewThingsShell productsData={products} servicesData={services} />
+      <NewThingsShell productsData={productsPage.items} servicesData={servicesPage.items} />
     </>
   );
 }

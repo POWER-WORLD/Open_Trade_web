@@ -1,6 +1,13 @@
 import { cache } from "react";
 import type { ServiceData } from "@/types/service";
-import { fetchMarketplaceCollection, fetchMarketplaceSingle } from "@/lib/marketplaceApi";
+import {
+  buildMarketplaceQueryPath,
+  fetchMarketplaceCollection,
+  fetchMarketplacePaginated,
+  fetchMarketplaceSingle,
+  type MarketplaceQueryParams,
+  type PaginatedCollectionResult,
+} from "@/lib/marketplaceApi";
 
 export type { ServiceData } from "@/types/service";
 
@@ -10,9 +17,33 @@ export type { ServiceData } from "@/types/service";
 
 const SERVICE_TAGS = ["marketplace", "services"];
 
-export const getAllServices = cache(async function getAllServices(): Promise<ServiceData[]> {
+const getServicesByQueryPath = cache(async function getServicesByQueryPath(
+  queryPath: string,
+): Promise<PaginatedCollectionResult<ServiceData>> {
+  return fetchMarketplacePaginated<ServiceData>(
+    queryPath,
+    "services",
+    undefined,
+    { tags: SERVICE_TAGS, revalidate: 60 },
+  );
+});
+
+export async function getServicesPage(
+  params: MarketplaceQueryParams = {},
+): Promise<PaginatedCollectionResult<ServiceData>> {
+  const queryPath = buildMarketplaceQueryPath("/services", {
+    compact: true,
+    ...params,
+  });
+  return getServicesByQueryPath(queryPath);
+}
+
+export const getAllServices = cache(async function getAllServices(
+  params?: MarketplaceQueryParams,
+): Promise<ServiceData[]> {
+  const path = params ? buildMarketplaceQueryPath("/services", params) : "/services";
   return fetchMarketplaceCollection<ServiceData>(
-    "/services",
+    path,
     "services",
     { tags: SERVICE_TAGS, revalidate: 60 },
   );
@@ -22,22 +53,9 @@ export const getServiceById = cache(async function getServiceById(service_id: st
   const normalizedId = service_id.trim();
   if (!normalizedId) return undefined;
 
-  const direct = await fetchMarketplaceSingle<ServiceData>(
+  return fetchMarketplaceSingle<ServiceData>(
     `/services/${encodeURIComponent(normalizedId)}`,
     "service",
-  );
-
-  if (direct) {
-    return direct;
-  }
-
-  const target = normalizedId.toLowerCase();
-  const services = await getAllServices();
-  return services.find(
-    (service) =>
-      (service.service_id && service.service_id.toLowerCase() === target) ||
-      (service.service_slug && service.service_slug.toLowerCase() === target) ||
-      (service.id && service.id.toLowerCase() === target) ||
-      (service.slug && service.slug.toLowerCase() === target),
+    { tags: SERVICE_TAGS, revalidate: 60 },
   );
 });

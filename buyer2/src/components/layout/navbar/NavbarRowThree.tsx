@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useMemo, useRef } from "react";
 import type { ActiveTab, ViewType } from "@/types/navigation";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface NavbarRowThreeProps {
   activeTab: ActiveTab;
@@ -144,7 +145,7 @@ export const NavbarRowThree = memo(function NavbarRowThree({
               aria-pressed={isActive}
               className={getButtonClass(isActive)}
             >
-              <i className={item.icon} aria-hidden="true" />
+              <AppIcon name={item.icon} aria-hidden="true" />
               <span>{item.label}</span>
             </button>
           );
@@ -164,10 +165,9 @@ export const NavbarRowThree = memo(function NavbarRowThree({
               aria-pressed={isActive}
               className={getButtonClass(isActive)}
             >
-              <i
-                className={`${item.icon} ${isActive ? "text-slate-950" : item.iconColor}`}
-                aria-hidden="true"
-              />
+              <AppIcon
+                name={`${item.icon} ${isActive ? "text-slate-950" : item.iconColor}`}
+                aria-hidden="true" />
               <span>{item.label}</span>
             </button>
           );

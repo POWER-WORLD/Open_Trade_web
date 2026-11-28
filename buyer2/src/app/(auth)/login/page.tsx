@@ -8,6 +8,7 @@ import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { authApi } from "@/services/api";
 import { clearRedirectAfterLogin, consumeAuthNotice, getRedirectAfterLogin, setAuthData } from "@/services/auth";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export default function LoginPage() {
   return (
@@ -80,7 +81,7 @@ function LoginPageContent() {
             Email or phone
           </label>
           <div className="relative">
-            <i className="fa-regular fa-envelope pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <AppIcon name="envelope" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="identifier"
               name="identifier"
@@ -105,7 +106,7 @@ function LoginPageContent() {
             </Link>
           </div>
           <div className="relative">
-            <i className="fa-solid fa-lock pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <AppIcon name="lock" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="password"
               name="password"
@@ -136,11 +137,11 @@ function LoginPageContent() {
 
       <div className="mt-5 grid grid-cols-2 gap-2.5">
         <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-          <i className="fa-brands fa-google text-red-500" />
+          <AppIcon name="google" className="text-red-500" />
           Google
         </button>
         <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-          <i className="fa-brands fa-apple" />
+          <AppIcon name="apple" />
           Apple
         </button>
       </div>

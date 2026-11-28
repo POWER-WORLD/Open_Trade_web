@@ -13,12 +13,13 @@ import {
   resolveServiceCategoryCounts,
   resolveServiceProviderCategoryCounts,
 } from "@/components/layout/navbar/navbarCategoryData";
-import { useMarketplaceCategorySafe } from "@/store/marketplaceCategoryContext";
+import { useMarketplaceCatalogSafe } from "@/store/marketplaceCategoryContext";
 import type { ViewType } from "@/types/navigation";
 import type { ShopData } from "@/types/shop";
 import type { ProductData } from "@/types/product";
 import type { ServiceData } from "@/types/service";
 import type { ServiceProviderData } from "@/types/provider";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface NavbarRowFourProps {
   viewType: ViewType;
@@ -41,9 +42,9 @@ export const NavbarRowFour = memo(function NavbarRowFour({
   servicesData,
   providersData,
 }: NavbarRowFourProps) {
-  const marketplaceContext = useMarketplaceCategorySafe();
-  const contextCatalogData = marketplaceContext?.catalogData;
-  const contextCatalogCounts = marketplaceContext?.catalogCounts;
+  const catalogContext = useMarketplaceCatalogSafe();
+  const contextCatalogData = catalogContext?.catalogData;
+  const contextCatalogCounts = catalogContext?.catalogCounts;
 
   const [fetchedCategoryCounts, setFetchedCategoryCounts] = useState<Record<string, number> | null>(null);
 
@@ -267,7 +268,7 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
           }`}
           aria-label={`Scroll ${labelSuffix} categories left`}
         >
-          <i className="fa-solid fa-chevron-left text-xs" />
+          <AppIcon name="chevron-left" className="text-xs" />
         </button>
 
         {/* Scrollable Container */}
@@ -298,7 +299,7 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
                     isActive ? "bg-white/30 text-slate-950" : bgGradient
                   }`}
                 >
-                  <i className={`fa-solid ${cat.icon} text-xs sm:text-sm ${isActive ? "text-slate-950" : iconColor}`} />
+                  <AppIcon name={`fa-solid ${cat.icon} text-xs sm:text-sm ${isActive ? "text-slate-950" : iconColor}`} />
                 </div>
                 <div className="flex flex-col items-start leading-tight">
                   <span className="text-xs sm:text-sm font-semibold">{cat.name}</span>
@@ -325,7 +326,7 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
           }`}
           aria-label={`Scroll ${labelSuffix} categories right`}
         >
-          <i className="fa-solid fa-chevron-right text-xs" />
+          <AppIcon name="chevron-right" className="text-xs" />
         </button>
       </div>
     </nav>

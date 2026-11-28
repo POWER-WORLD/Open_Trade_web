@@ -9,6 +9,7 @@
 
 import Link from "next/link";
 import { memo, useMemo } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export type BreadcrumbItem = string | { label: string; href?: string };
 
@@ -55,10 +56,9 @@ export const Breadcrumbs = memo(function Breadcrumbs({
             >
               {/* Separator */}
               {!isFirst && (
-                <i
-                  className="fa-solid fa-angle-right text-[10px] text-slate-400 flex-shrink-0"
-                  aria-hidden="true"
-                />
+                <AppIcon
+                  name="angle-right" className="text-[10px] text-slate-400 flex-shrink-0"
+                  aria-hidden="true" />
               )}
 
               {/* Collapsed indicator on mobile when intermediate items are hidden */}
@@ -67,7 +67,7 @@ export const Breadcrumbs = memo(function Breadcrumbs({
                   aria-hidden="true"
                   className="sm:hidden text-slate-400 select-none text-[10px]"
                 >
-                  <i className="fa-solid fa-ellipsis mr-1" />
+                  <AppIcon name="ellipsis" className="mr-1" />
                 </span>
               )}
 
@@ -86,14 +86,14 @@ export const Breadcrumbs = memo(function Breadcrumbs({
                   className="inline-flex items-center transition hover:text-amber-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-md px-1 py-0.5"
                 >
                   {isHome && showHomeIcon && (
-                    <i className="fa-solid fa-house text-[10px] mr-1 text-slate-400" aria-hidden="true" />
+                    <AppIcon name="house" className="text-[10px] mr-1 text-slate-400" aria-hidden="true" />
                   )}
                   <span>{item.label}</span>
                 </Link>
               ) : (
                 <span className="inline-flex items-center text-slate-500">
                   {isHome && showHomeIcon && (
-                    <i className="fa-solid fa-house text-[10px] mr-1 text-slate-400" aria-hidden="true" />
+                    <AppIcon name="house" className="text-[10px] mr-1 text-slate-400" aria-hidden="true" />
                   )}
                   <span>{item.label}</span>
                 </span>

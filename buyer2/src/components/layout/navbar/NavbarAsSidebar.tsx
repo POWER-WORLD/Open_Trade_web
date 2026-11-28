@@ -16,6 +16,7 @@ import {
   logout,
 } from "@/services/auth";
 import type { BuyerUser } from "@/types/account";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface NavbarAsSidebarProps {
   isOpen: boolean;
@@ -168,7 +169,7 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
             className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition-colors hover:bg-amber-100 hover:text-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             aria-label="Close menu"
           >
-            <i className="fa-solid fa-xmark text-sm" />
+            <AppIcon name="xmark" className="text-sm" />
           </button>
         </div>
 
@@ -176,7 +177,7 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
         <div className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-3 text-slate-950 shadow-xs">
           <div className="flex items-center gap-2.5 text-sm font-bold">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/10 text-slate-950 text-xs font-black">
-              <i className="fa-solid fa-user" />
+              <AppIcon name="user" />
             </span>
             <span className="truncate">{loggedIn ? `Hi, ${greetingName}` : "Welcome to OpenedTrade"}</span>
           </div>
@@ -196,7 +197,7 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
                   onClick={handleLogout}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition-all hover:bg-rose-50 hover:border-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                 >
-                  <i className="fa-solid fa-arrow-right-from-bracket" />
+                  <AppIcon name="arrow-right-from-bracket" />
                   <span>Logout</span>
                 </button>
               </div>
@@ -207,7 +208,7 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
                   onClick={onClose}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-center text-xs font-extrabold text-slate-950 shadow-xs transition-all hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                 >
-                  <i className="fa-solid fa-right-to-bracket" />
+                  <AppIcon name="right-to-bracket" />
                   <span>Sign In</span>
                 </Link>
                 <p className="text-center text-[11px] text-slate-500">
@@ -238,10 +239,10 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
                     className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   >
                     <div className="flex items-center gap-3">
-                      <i className={`${item.icon} w-4 text-xs text-amber-500`} />
+                      <AppIcon name={`${item.icon} w-4 text-xs text-amber-500`} />
                       <span>{item.label}</span>
                     </div>
-                    <i className="fa-solid fa-chevron-right text-[10px] text-slate-300" />
+                    <AppIcon name="chevron-right" className="text-[10px] text-slate-300" />
                   </Link>
                 </li>
               ))}
@@ -262,7 +263,7 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
                     className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   >
                     <div className="flex items-center gap-3">
-                      <i className={`${item.icon} w-4 text-xs text-amber-500`} />
+                      <AppIcon name={`${item.icon} w-4 text-xs text-amber-500`} />
                       <span>{item.label}</span>
                     </div>
                     {item.badge ? (
@@ -270,7 +271,7 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
                         {item.badge}
                       </span>
                     ) : (
-                      <i className="fa-solid fa-chevron-right text-[10px] text-slate-300" />
+                      <AppIcon name="chevron-right" className="text-[10px] text-slate-300" />
                     )}
                   </Link>
                 </li>
@@ -292,10 +293,10 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
                     className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   >
                     <div className="flex items-center gap-3">
-                      <i className={`${item.icon} w-4 text-xs text-amber-500`} />
+                      <AppIcon name={`${item.icon} w-4 text-xs text-amber-500`} />
                       <span>{item.label}</span>
                     </div>
-                    <i className="fa-solid fa-chevron-right text-[10px] text-slate-300" />
+                    <AppIcon name="chevron-right" className="text-[10px] text-slate-300" />
                   </Link>
                 </li>
               ))}
@@ -316,10 +317,10 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
                     className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   >
                     <div className="flex items-center gap-3">
-                      <i className={`${item.icon} w-4 text-xs text-amber-500`} />
+                      <AppIcon name={`${item.icon} w-4 text-xs text-amber-500`} />
                       <span>{item.label}</span>
                     </div>
-                    <i className="fa-solid fa-chevron-right text-[10px] text-slate-300" />
+                    <AppIcon name="chevron-right" className="text-[10px] text-slate-300" />
                   </Link>
                 </li>
               ))}

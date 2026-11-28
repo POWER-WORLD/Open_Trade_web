@@ -9,6 +9,8 @@ import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { buyerApi } from "@/services/api";
 import type { BuyerBooking } from "@/types/account";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { Pagination } from "@/components/shared/Pagination";
 
 function getBookingStatusBadge(status?: string): string {
   const normalized = (status || "pending").toLowerCase();
@@ -58,12 +60,12 @@ const BookingItemRow = React.memo(function BookingItemRow({
         <div className="space-y-1.5 flex-1 min-w-[240px]">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <i className="fa-regular fa-calendar text-primary text-sm" />
+              <AppIcon name="calendar" className="text-primary text-sm" />
               {formattedDate}
             </p>
             <span className="text-slate-400 font-normal">at</span>
             <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
-              <i className="fa-regular fa-clock text-slate-400 text-xs" />
+              <AppIcon name="clock" className="text-slate-400 text-xs" />
               {booking.time_slot}
             </span>
           </div>
@@ -106,12 +108,12 @@ const BookingItemRow = React.memo(function BookingItemRow({
             >
               {isCancelling ? (
                 <>
-                  <i className="fa-solid fa-circle-notch animate-spin text-[10px]" />
+                  <AppIcon name="circle-notch" className="animate-spin text-[10px]" />
                   Cancelling...
                 </>
               ) : (
                 <>
-                  <i className="fa-solid fa-xmark text-[11px]" />
+                  <AppIcon name="xmark" className="text-[11px]" />
                   Cancel Appointment
                 </>
               )}
@@ -132,6 +134,7 @@ function BookingsListPageContent() {
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -150,7 +153,7 @@ function BookingsListPageContent() {
 
     async function fetchBookings() {
       try {
-        const response = await buyerApi.getBookings();
+        const response = await buyerApi.getBookings({ signal: controller.signal });
         if (!controller.signal.aborted && isMounted) {
           setBookings(response?.data?.items ?? []);
         }
@@ -192,6 +195,14 @@ function BookingsListPageContent() {
     }
   }, []);
 
+  const PAGE_SIZE = 20;
+  const totalPages = Math.max(1, Math.ceil(bookings.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedBookings = useMemo(
+    () => bookings.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [bookings, safePage],
+  );
+
   return (
     <RequireAuth>
       <AccountPageShell
@@ -200,7 +211,7 @@ function BookingsListPageContent() {
       >
         {isPlaced && (
           <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 text-emerald-800 shadow-sm flex items-start gap-3">
-            <i className="fa-solid fa-circle-check text-emerald-600 text-lg mt-0.5" />
+            <AppIcon name="circle-check" className="text-emerald-600 text-lg mt-0.5" />
             <div>
               <p className="font-bold text-sm">Booking Confirmed Successfully!</p>
               <p className="text-xs text-emerald-700 mt-0.5">
@@ -217,20 +228,28 @@ function BookingsListPageContent() {
           {isLoading ? (
             <div className="h-64 sm:h-72 w-full rounded-xl border border-slate-200/60 bg-slate-100/80 animate-pulse" />
           ) : bookings.length > 0 ? (
-            <div className="space-y-4">
-              {bookings.map((booking) => (
-                <BookingItemRow
-                  key={booking.booking_id}
-                  booking={booking}
-                  isCancelling={cancellingId === booking.booking_id}
-                  onCancel={handleCancel}
-                />
-              ))}
-            </div>
+            <>
+              <div className="space-y-4">
+                {paginatedBookings.map((booking) => (
+                  <BookingItemRow
+                    key={booking.booking_id}
+                    booking={booking}
+                    isCancelling={cancellingId === booking.booking_id}
+                    onCancel={handleCancel}
+                  />
+                ))}
+              </div>
+              <Pagination
+                currentPage={safePage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                className="mt-4"
+              />
+            </>
           ) : (
             <div className="text-center py-10">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-400 text-2xl mb-3">
-                <i className="fa-regular fa-calendar-xmark" />
+                <AppIcon name="calendar-xmark" />
               </div>
               <h3 className="text-base font-bold text-slate-800">No Bookings Yet</h3>
               <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
@@ -240,7 +259,7 @@ function BookingsListPageContent() {
                 href="/services"
                 className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-xs font-bold text-slate-950 hover:brightness-105 shadow-xs transition"
               >
-                <i className="fa-solid fa-magnifying-glass" />
+                <AppIcon name="magnifying-glass" />
                 Browse Services
               </Link>
             </div>

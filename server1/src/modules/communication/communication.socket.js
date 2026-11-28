@@ -5,12 +5,18 @@ import { env } from '../../config/env.js';
 import { isOriginAllowed } from '../../shared/utils/corsHelper.js';
 import { TokenService } from '../identity/services/tokenService.js';
 import { CommunicationService } from './communication.service.js';
+import { Conversation } from './communication.model.js';
 
 const tokenService = new TokenService();
 const communicationService = new CommunicationService();
 
+const MAX_LOCAL_PRESENCE_ENTRIES = 5000;
+const PRESENCE_REDIS_TTL_SECONDS = 120;
+const PRESENCE_KEY_PREFIX = 'seller1:v1:presence:';
 const onlinePresence = new Map();
 let ioInstance = null;
+let presenceRedisClient = null;
+let presenceRedisReady = false;
 
 const normalizeText = (value) => String(value ?? '').trim();
 const normalizeIdentity = (value) => normalizeText(value).toUpperCase();
@@ -26,14 +32,34 @@ const markOnline = (participantId, socketId) => {
   const normalizedId = normalizeIdentity(participantId);
   if (!normalizedId) return;
 
+  if (!onlinePresence.has(normalizedId) && onlinePresence.size >= MAX_LOCAL_PRESENCE_ENTRIES) {
+    const oldestId = onlinePresence.keys().next().value;
+    if (oldestId !== undefined) {
+      onlinePresence.delete(oldestId);
+    }
+  }
+
   const socketSet = onlinePresence.get(normalizedId) || new Set();
   socketSet.add(socketId);
   onlinePresence.set(normalizedId, socketSet);
+
+  if (presenceRedisClient && presenceRedisReady) {
+    presenceRedisClient
+      .sAdd(`${PRESENCE_KEY_PREFIX}${normalizedId}`, socketId)
+      .then(() => presenceRedisClient.expire(`${PRESENCE_KEY_PREFIX}${normalizedId}`, PRESENCE_REDIS_TTL_SECONDS))
+      .catch(() => {});
+  }
 };
 
 const markOffline = (participantId, socketId) => {
   const normalizedId = normalizeIdentity(participantId);
   if (!normalizedId) return false;
+
+  if (presenceRedisClient && presenceRedisReady) {
+    presenceRedisClient
+      .sRem(`${PRESENCE_KEY_PREFIX}${normalizedId}`, socketId)
+      .catch(() => {});
+  }
 
   const socketSet = onlinePresence.get(normalizedId);
   if (!socketSet) return false;
@@ -49,6 +75,22 @@ const markOffline = (participantId, socketId) => {
 
 const isOnline = (participantId) => {
   return onlinePresence.has(normalizeIdentity(participantId));
+};
+
+const isOnlineDistributed = async (participantId) => {
+  const normalizedId = normalizeIdentity(participantId);
+  if (!normalizedId) return false;
+  if (onlinePresence.has(normalizedId)) return true;
+
+  if (presenceRedisClient && presenceRedisReady) {
+    try {
+      const count = await presenceRedisClient.sCard(`${PRESENCE_KEY_PREFIX}${normalizedId}`);
+      return Number(count) > 0;
+    } catch {
+      // fall back to local map
+    }
+  }
+  return false;
 };
 
 const toParticipantRoom = (participantId) => `participant:${normalizeIdentity(participantId)}`;
@@ -85,11 +127,46 @@ const emitNewMessage = ({ message_item, conversation, recipient_aliases = [] }) 
   });
 };
 
-const emitReadReceipt = ({ conversation_id, reader_id, updated_count }) => {
+const resolveReadReceiptRooms = async ({ conversation_id, reader_id, participants = [] }) => {
+  const rooms = new Set();
+  if (Array.isArray(participants)) {
+    participants.map(normalizeIdentity).filter(Boolean).forEach((id) => rooms.add(toParticipantRoom(id)));
+  }
+
+  if (rooms.size === 0 && conversation_id) {
+    const normalizedConv = normalizeIdentity(conversation_id);
+    if (normalizedConv.startsWith('PAIR:') && normalizedConv.includes('::')) {
+      normalizedConv
+        .slice(5)
+        .split('::')
+        .map(normalizeIdentity)
+        .filter(Boolean)
+        .forEach((id) => rooms.add(toParticipantRoom(id)));
+    } else if (/^[a-f0-9]{24}$/i.test(String(conversation_id))) {
+      try {
+        const conv = await Conversation.findById(conversation_id).select('participants').lean();
+        if (Array.isArray(conv?.participants)) {
+          conv.participants.map(normalizeIdentity).filter(Boolean).forEach((id) => rooms.add(toParticipantRoom(id)));
+        }
+      } catch {
+        // ignore lookup failure and fall back to reader room
+      }
+    }
+  }
+
+  const normalizedReader = normalizeIdentity(reader_id);
+  if (normalizedReader) {
+    rooms.add(toParticipantRoom(normalizedReader));
+  }
+
+  return Array.from(rooms);
+};
+
+const emitReadReceipt = ({ conversation_id, reader_id, updated_count, participants = [] }) => {
   if (!ioInstance) return;
 
   const isoTime = new Date().toISOString();
-  ioInstance.emit('messages:read', {
+  const payload = {
     conversation_id,
     message_conversation_id: conversation_id,
     reader_id,
@@ -98,6 +175,12 @@ const emitReadReceipt = ({ conversation_id, reader_id, updated_count }) => {
     updatedCount: updated_count,
     updated_at: isoTime,
     updatedAt: isoTime
+  };
+
+  void resolveReadReceiptRooms({ conversation_id, reader_id, participants }).then((targetRooms) => {
+    targetRooms.forEach((room) => {
+      ioInstance.to(room).emit('messages:read', payload);
+    });
   });
 };
 
@@ -183,8 +266,20 @@ export const initializeCommunicationSocket = async (httpServer) => {
   if (env.redisUrl) {
     const pubClient = createClient({ url: env.redisUrl });
     const subClient = pubClient.duplicate();
+    presenceRedisClient = pubClient;
+
+    pubClient.on('ready', () => {
+      presenceRedisReady = true;
+    });
+    pubClient.on('end', () => {
+      presenceRedisReady = false;
+    });
+    pubClient.on('error', () => {
+      presenceRedisReady = false;
+    });
 
     await Promise.all([pubClient.connect(), subClient.connect()]);
+    presenceRedisReady = Boolean(pubClient.isReady);
     ioInstance.adapter(createAdapter(pubClient, subClient));
   }
 
@@ -247,7 +342,8 @@ export const initializeCommunicationSocket = async (httpServer) => {
         emitReadReceipt({
           conversation_id,
           reader_id: identityIds[0] || '',
-          updated_count: result.updated_count
+          updated_count: result.updated_count,
+          participants: result.participants
         });
 
         return result;
@@ -289,12 +385,15 @@ export const initializeCommunicationSocket = async (httpServer) => {
         if (participant_id) {
           return {
             participant_id,
-            online: isOnline(participant_id)
+            online: await isOnlineDistributed(participant_id)
           };
         }
 
         if (participant_ids.length > 0) {
-          const onlineIds = participant_ids.filter((id) => isOnline(id));
+          const checks = await Promise.all(
+            participant_ids.map(async (id) => ({ id, online: await isOnlineDistributed(id) }))
+          );
+          const onlineIds = checks.filter((entry) => entry.online).map((entry) => entry.id);
           socket.emit('messages:presence:snapshot', {
             online_ids: onlineIds,
             onlineIds,

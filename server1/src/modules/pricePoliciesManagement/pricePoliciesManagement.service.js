@@ -1,9 +1,12 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Service } from '../services/services.model.js';
 import { PricePoliciesManagement } from './pricePoliciesManagement.model.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
+import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
 
 const toNumber = (value, fallback = 0) => {
   const next = Number(value);
@@ -113,43 +116,81 @@ export class PricePoliciesManagementService {
 
     const search = normalizeText(filters.search);
     const statusFilter = normalizeText(filters.status);
+    const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
+    const filterHash = crypto
+      .createHash('sha1')
+      .update(JSON.stringify({
+        search,
+        status: statusFilter,
+        page: pagination.enabled ? pagination.page : 0,
+        limit: pagination.enabled ? pagination.limit : 0
+      }))
+      .digest('hex')
+      .slice(0, 12);
 
-    const serviceQuery = { provider_id: shop_id };
-    if (search) {
-      const escaped = escapeRegex(search);
-      serviceQuery.$or = [
-        { service_id: { $regex: escaped, $options: 'i' } },
-        { service_name: { $regex: escaped, $options: 'i' } },
-        { service_category_id: { $regex: escaped, $options: 'i' } }
-      ];
-    }
+    const fetcher = async () => {
+      const serviceQuery = { provider_id: shop_id };
+      if (search) {
+        const escaped = escapeRegex(search);
+        serviceQuery.$or = [
+          { service_id: { $regex: escaped, $options: 'i' } },
+          { service_name: { $regex: escaped, $options: 'i' } },
+          { service_category_id: { $regex: escaped, $options: 'i' } }
+        ];
+      }
 
-    const services = await Service.find(serviceQuery)
-      .select('service_id service_name service_status service_category_id service_subcategory_id location service_price updatedAt createdAt')
-      .sort({ updatedAt: -1 })
-      .lean();
+      const canDbPaginate = pagination.enabled && !statusFilter;
+      let servicesQuery = Service.find(serviceQuery)
+        .select('service_id service_name service_status service_category_id service_subcategory_id location service_price updatedAt createdAt')
+        .sort({ updatedAt: -1 });
 
-    const service_ids = services.map((item) => item.service_id || String(item._id || '')).filter(Boolean);
+      if (canDbPaginate) {
+        servicesQuery = servicesQuery.skip(pagination.skip).limit(pagination.limit);
+      }
 
-    const records = service_ids.length
-      ? await PricePoliciesManagement.find({ shop_id, service_id: { $in: service_ids } }).lean()
-      : [];
+      const [services, dbTotal] = await Promise.all([
+        servicesQuery.lean(),
+        canDbPaginate ? Service.countDocuments(serviceQuery) : Promise.resolve(null)
+      ]);
 
-    const recordMap = new Map(records.map((item) => [item.service_id, item]));
+      const service_ids = services.map((item) => item.service_id || String(item._id || '')).filter(Boolean);
 
-    let rows = services.map((service) => {
-      const service_id = service.service_id || String(service._id || '');
-      return buildRow(service, recordMap.get(service_id));
-    });
+      const records = service_ids.length
+        ? await PricePoliciesManagement.find({ shop_id, service_id: { $in: service_ids } }).lean()
+        : [];
 
-    if (statusFilter) {
-      rows = rows.filter((row) => row.status === statusFilter);
-    }
+      const recordMap = new Map(records.map((item) => [item.service_id, item]));
 
-    return {
-      rows,
-      total: rows.length
+      let rows = services.map((service) => {
+        const service_id = service.service_id || String(service._id || '');
+        return buildRow(service, recordMap.get(service_id));
+      });
+
+      if (statusFilter) {
+        rows = rows.filter((row) => row.status === statusFilter);
+      }
+
+      if (pagination.enabled) {
+        const total = canDbPaginate ? dbTotal : rows.length;
+        const pagedRows = canDbPaginate ? rows : rows.slice(pagination.skip, pagination.skip + pagination.limit);
+        return {
+          rows: pagedRows,
+          total,
+          pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+        };
+      }
+
+      return {
+        rows,
+        total: rows.length
+      };
     };
+
+    if (search) {
+      return fetcher();
+    }
+
+    return withCache(`seller1:v1:price-policies:shop:${shop_id}:h:${filterHash}`, 30, fetcher);
   }
 
   async upsertByServiceId({ shop_id, seller_id, service_id, payload = {} }) {
@@ -162,10 +203,18 @@ export class PricePoliciesManagementService {
       throw new AppError(400, 'service_id is required');
     }
 
-    const service = await Service.findOne({
-      provider_id: shop_id,
-      ...buildIdentifierFilter(normalized_service_id)
-    }).lean();
+    const [service, prefetchedRecord] = await Promise.all([
+      Service.findOne({
+        provider_id: shop_id,
+        ...buildIdentifierFilter(normalized_service_id)
+      })
+        .select('service_id service_name service_status service_category_id service_subcategory_id location service_price updatedAt createdAt')
+        .lean(),
+      PricePoliciesManagement.findOne({
+        shop_id,
+        service_id: normalized_service_id
+      }).lean()
+    ]);
 
     if (!service) {
       throw new AppError(404, 'Service not found for this shop');
@@ -173,12 +222,19 @@ export class PricePoliciesManagementService {
 
     const resolved_service_id = service.service_id || String(service._id || normalized_service_id);
 
-    const existingRecord = await PricePoliciesManagement.findOne({
-      shop_id,
-      service_id: resolved_service_id
-    }).lean();
+    const existingRecord =
+      prefetchedRecord ||
+      (resolved_service_id !== normalized_service_id
+        ? await PricePoliciesManagement.findOne({
+            shop_id,
+            service_id: resolved_service_id
+          }).lean()
+        : null);
 
-    const pricing = normalizePricing(payload.pricing, existingRecord?.pricing || { listPrice: service.service_price, salePrice: service.service_price });
+    const pricing = normalizePricing(
+      payload.pricing,
+      existingRecord?.pricing || { listPrice: service.service_price, salePrice: service.service_price }
+    );
     const policies = normalizePolicies(payload.policies, existingRecord?.policies);
     const packages = normalizePackages(payload.packages, existingRecord?.packages);
 
@@ -199,6 +255,12 @@ export class PricePoliciesManagementService {
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     ).lean();
+
+    await Promise.allSettled([
+      delByPrefix(`seller1:v1:price-policies:shop:${shop_id}:`),
+      delByPrefix(`seller1:v1:services:shop:${shop_id}:`),
+      seller_id ? delCached(`seller1:v1:dashboard:seller:${seller_id}`) : Promise.resolve()
+    ]);
 
     dispatchSyncEvent('ServiceUpdated', resolved_service_id);
 

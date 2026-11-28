@@ -5,8 +5,6 @@ const reviewSchema = new Schema(
     review_id: {
       type: String,
       required: true,
-      unique: true,
-      index: true,
       trim: true,
       maxlength: 120,
     },
@@ -106,8 +104,12 @@ const reviewSchema = new Schema(
   },
 );
 
+reviewSchema.index({ review_id: 1 }, { unique: true, sparse: true });
 reviewSchema.index({ buyer_id: 1, review_entity_type: 1, review_entity_id: 1 });
 reviewSchema.index({ review_entity_type: 1, review_entity_id: 1, review_status: 1, createdAt: -1 });
 
 export type ReviewDocument = InferSchemaType<typeof reviewSchema>;
-export const Review = mongoose.models.Review || mongoose.model('Review', reviewSchema);
+export const Review =
+  mongoose.models.ReviewsRatings ||
+  mongoose.models.Review ||
+  mongoose.model('Review', reviewSchema);

@@ -100,16 +100,17 @@ export class AuthService {
     } = payload;
     const normalizedPhone = typeof seller_phone_number === 'string' && seller_phone_number.trim() ? seller_phone_number.trim() : null;
 
-    const existingByEmail = await this.identityRepository.findUserByEmail(seller_email);
+    const [existingByEmail, existingByPhone] = await Promise.all([
+      this.identityRepository.findUserByEmail(seller_email),
+      normalizedPhone ? this.identityRepository.findUserByPhone(normalizedPhone) : Promise.resolve(null)
+    ]);
+
     if (existingByEmail) {
       throw new AppError(409, 'Email already registered');
     }
 
-    if (normalizedPhone) {
-      const existingByPhone = await this.identityRepository.findUserByPhone(normalizedPhone);
-      if (existingByPhone) {
-        throw new AppError(409, 'Phone already registered');
-      }
+    if (existingByPhone) {
+      throw new AppError(409, 'Phone already registered');
     }
 
     const user_id = this.idGenerator.createUserId();
@@ -160,11 +161,20 @@ export class AuthService {
 
     dispatchSyncEvent('ShopUpdated', shop_id);
 
-    const emailOtpResult = await this.otpService.issueOtp({
-      identifier: seller_email,
-      purpose: 'registration_email',
-      metadata: { user_id }
-    });
+    const [emailOtpResult, phoneOtpResult] = await Promise.all([
+      this.otpService.issueOtp({
+        identifier: seller_email,
+        purpose: 'registration_email',
+        metadata: { user_id }
+      }),
+      normalizedPhone
+        ? this.otpService.issueOtp({
+            identifier: normalizedPhone,
+            purpose: 'registration_phone',
+            metadata: { user_id }
+          })
+        : Promise.resolve(null)
+    ]);
 
     // Send the email OTP via Nodemailer with fail-safe logging
     try {
@@ -173,14 +183,6 @@ export class AuthService {
       console.warn('[AuthService] Could not send verification email via SMTP:', mailError.message);
       console.info(`[Dev OTP Helper] Verification OTP for ${seller_email}: ${emailOtpResult.code}`);
     }
-
-    const phoneOtpResult = normalizedPhone
-      ? await this.otpService.issueOtp({
-          identifier: normalizedPhone,
-          purpose: 'registration_phone',
-          metadata: { user_id }
-        })
-      : null;
 
     // Filter out the raw 'code' property from the returned OTP info to keep the API secure
     const { code: emailCode, ...emailOtp } = emailOtpResult;
@@ -227,7 +229,9 @@ export class AuthService {
     }
 
     const resolvedSellerId = user.seller_id || user.user_id;
-    const shop = await this.identityRepository.findShopByUserId(user.user_id, resolvedSellerId);
+    const shop = await this.identityRepository.findShopByUserId(user.user_id, resolvedSellerId, {
+      skipSellerIdResolution: true
+    });
     if (!shop) {
       throw new AppError(404, 'Shop not found for this account');
     }
@@ -309,7 +313,9 @@ export class AuthService {
     }
 
     const resolvedSellerId = updatedUser.seller_id || updatedUser.user_id;
-    const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId);
+    const shop = await this.identityRepository.findShopByUserId(updatedUser.user_id, resolvedSellerId, {
+      skipSellerIdResolution: true
+    });
     
     if (shop) {
       dispatchSyncEvent('ShopUpdated', shop.shop_id);
@@ -420,7 +426,9 @@ export class AuthService {
     }
 
     const resolvedSellerId = updatedUser?.seller_id || userId;
-    const shop = await this.identityRepository.findShopByUserId(userId, resolvedSellerId);
+    const shop = await this.identityRepository.findShopByUserId(userId, resolvedSellerId, {
+      skipSellerIdResolution: true
+    });
 
     return {
       message: `${type} updated successfully via OTP`,

@@ -9,6 +9,7 @@
 
 import { memo, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export type AlertVariant = "error" | "success" | "warning" | "info";
 
@@ -145,7 +146,7 @@ export const InlineAlert = memo(function InlineAlert({
         aria-hidden="true"
       />
       <span className="flex-shrink-0 mt-0.5">
-        <i className={`${config.icon} text-base ${config.iconColor}`} aria-hidden="true" />
+        <AppIcon name={`${config.icon} text-base ${config.iconColor}`} aria-hidden="true" />
       </span>
       <div className="flex-1 min-w-0 pr-2">
         {title ? <p className="font-semibold text-slate-900 mb-0.5">{title}</p> : null}
@@ -158,7 +159,7 @@ export const InlineAlert = memo(function InlineAlert({
           aria-label="Dismiss alert"
           className={`flex-shrink-0 -mr-1 -mt-1 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${config.closeHover}`}
         >
-          <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
+          <AppIcon name="xmark" className="text-xs" aria-hidden="true" />
         </button>
       ) : null}
     </div>
@@ -247,7 +248,7 @@ export function ResponseAlertViewport() {
 
               <div className="flex items-start gap-3">
                 <span className="flex-shrink-0 mt-0.5">
-                  <i className={`${config.icon} text-base ${config.iconColor}`} aria-hidden="true" />
+                  <AppIcon name={`${config.icon} text-base ${config.iconColor}`} aria-hidden="true" />
                 </span>
                 <div className="flex-1 min-w-0 pr-1">
                   {toast.title ? (
@@ -263,7 +264,7 @@ export function ResponseAlertViewport() {
                 aria-label="Dismiss alert"
                 className={`absolute right-2.5 top-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${config.closeHover}`}
               >
-                <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
+                <AppIcon name="xmark" className="text-xs" aria-hidden="true" />
               </button>
             </div>
           );

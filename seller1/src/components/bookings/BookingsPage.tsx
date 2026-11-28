@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { buildCloudinaryUrl } from '@/services/cloudinary';
 import toast from 'react-hot-toast';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -590,7 +591,15 @@ export const BookingsPage: React.FC = () => {
                           <div className="flex items-center gap-3">
                             <div className="h-12 w-12 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                               {booking.serviceImage ? (
-                                <img src={booking.serviceImage} alt={booking.serviceName} className="h-full w-full object-cover" />
+                                <img
+                                  src={buildCloudinaryUrl(booking.serviceImage, { width: 96, height: 96, crop: 'fill' })}
+                                  alt={booking.serviceName}
+                                  width={48}
+                                  height={48}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-full w-full object-cover"
+                                />
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-slate-400">IMG</div>
                               )}

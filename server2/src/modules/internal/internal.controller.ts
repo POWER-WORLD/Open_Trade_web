@@ -121,14 +121,207 @@ export async function getInternalOrdersController(
 
     const { status, search, page = 1, limit = 10 } = req.query;
 
+    const {
+      paymentStatus,
+      paymentType,
+      deliveryStatus,
+      fulfillment,
+      channel,
+      priority,
+      returnStatus,
+      deliveryPartner,
+      region,
+      dateRange,
+      dateFrom,
+      dateTo,
+      minValue,
+      maxValue,
+    } = req.query;
+
+    const baseSellerWhere = {
+      OR: [
+        { seller_id: { in: sellerIdentifiers } },
+        { shop_id: { in: sellerIdentifiers } },
+      ],
+    };
+
+    // Push stats aggregation to PostgreSQL instead of loading all orders + items + events
+    const [statusCountsRows, paymentCountsRows, shippingCountsRows, revenueAgg] = await withPrismaRetry(() =>
+      Promise.all([
+        prisma.order.groupBy({
+          by: ['order_status'],
+          where: baseSellerWhere,
+          _count: { order_id: true },
+        }),
+        prisma.order.groupBy({
+          by: ['order_payment_status'],
+          where: baseSellerWhere,
+          _count: { order_id: true },
+        }),
+        prisma.order.groupBy({
+          by: ['order_shipping_status'],
+          where: baseSellerWhere,
+          _count: { order_id: true },
+        }),
+        prisma.order.aggregate({
+          where: baseSellerWhere,
+          _sum: { order_total_amount: true },
+          _count: { order_id: true },
+        }),
+      ]),
+    );
+
+    let pendingCount = 0;
+    let confirmedCount = 0;
+    let processingCount = 0;
+    let packedCount = 0;
+    let shippedCount = 0;
+    let deliveredCount = 0;
+    let cancelledCount = 0;
+    let returnCount = 0;
+    let refundedCount = 0;
+
+    for (const row of statusCountsRows) {
+      const s = formatStatus(row.order_status);
+      const count = row._count.order_id;
+      if (s === 'pending') pendingCount += count;
+      if (s === 'confirmed') confirmedCount += count;
+      if (s === 'processing') processingCount += count;
+      if (s === 'packed') packedCount += count;
+      if (s === 'shipped' || s === 'pickup_requested' || s === 'in_transit' || s === 'out_for_delivery') shippedCount += count;
+      if (s === 'delivered') deliveredCount += count;
+      if (s === 'cancelled') cancelledCount += count;
+      if (s === 'returned') returnCount += count;
+      if (s === 'refunded') refundedCount += count;
+    }
+
+    let codPendingCount = 0;
+    for (const row of paymentCountsRows) {
+      const ps = formatStatus(row.order_payment_status);
+      if (ps === 'cod_pending' || ps === 'pending') codPendingCount += row._count.order_id;
+    }
+
+    let delayedDeliveryCount = 0;
+    for (const row of shippingCountsRows) {
+      const ds = formatStatus(row.order_shipping_status);
+      if (ds === 'delayed' || ds === 'failed') delayedDeliveryCount += row._count.order_id;
+    }
+
+    const stats = {
+      total_orders: revenueAgg._count.order_id,
+      total_revenue: Number(revenueAgg._sum.order_total_amount || 0),
+      pending_count: pendingCount,
+      confirmed_count: confirmedCount,
+      processing_count: processingCount,
+      packed_count: packedCount,
+      shipped_count: shippedCount,
+      delivered_count: deliveredCount,
+      cancelled_count: cancelledCount,
+      return_count: returnCount,
+      refunded_count: refundedCount,
+      cod_pending_count: codPendingCount,
+      delayed_delivery_count: delayedDeliveryCount,
+    };
+
+    const sqlAnd: any[] = [baseSellerWhere];
+    if (status && status !== 'all') {
+      sqlAnd.push({ order_status: { equals: formatStatus(status), mode: 'insensitive' } });
+    }
+    if (paymentStatus && paymentStatus !== 'all') {
+      sqlAnd.push({ order_payment_status: { equals: formatTextVal(paymentStatus), mode: 'insensitive' } });
+    }
+    if (deliveryStatus && deliveryStatus !== 'all') {
+      sqlAnd.push({ order_shipping_status: { equals: formatTextVal(deliveryStatus), mode: 'insensitive' } });
+    }
+    if (dateRange && dateRange !== 'all') {
+      const now = new Date();
+      let rangeFrom: Date | null = null;
+      let rangeTo: Date | null = null;
+      if (dateRange === '7d') {
+        rangeTo = now;
+        rangeFrom = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (dateRange === '30d') {
+        rangeTo = now;
+        rangeFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      } else if (dateRange === '90d') {
+        rangeTo = now;
+        rangeFrom = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      } else if (dateRange === 'custom') {
+        rangeFrom = dateFrom ? new Date(String(dateFrom)) : null;
+        rangeTo = dateTo ? new Date(String(dateTo)) : null;
+      }
+      if (rangeFrom && !Number.isNaN(rangeFrom.getTime())) {
+        sqlAnd.push({ order_created_at: { gte: rangeFrom } });
+      }
+      if (rangeTo && !Number.isNaN(rangeTo.getTime())) {
+        sqlAnd.push({ order_created_at: { lte: rangeTo } });
+      }
+    }
+    if (minValue) {
+      const minVal = Number(minValue);
+      if (Number.isFinite(minVal)) sqlAnd.push({ order_total_amount: { gte: minVal } });
+    }
+    if (maxValue) {
+      const maxVal = Number(maxValue);
+      if (Number.isFinite(maxVal)) sqlAnd.push({ order_total_amount: { lte: maxVal } });
+    }
+
+    const sqlWhere = sqlAnd.length === 1 ? sqlAnd[0] : { AND: sqlAnd };
+    const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(String(limit), 10) || 10));
+    const offset = (pageNum - 1) * limitNum;
+
+    const hasJsOnlyFilters = Boolean(
+      search ||
+        (paymentType && paymentType !== 'all') ||
+        (fulfillment && fulfillment !== 'all') ||
+        (channel && channel !== 'all') ||
+        (priority && priority !== 'all') ||
+        (returnStatus && returnStatus !== 'all') ||
+        deliveryPartner ||
+        region,
+    );
+
+    if (!hasJsOnlyFilters) {
+      const [totalMatching, pageOrders] = await withPrismaRetry(() =>
+        Promise.all([
+          prisma.order.count({ where: sqlWhere }),
+          prisma.order.findMany({
+            where: sqlWhere,
+            include: {
+              order_items: true,
+              order_events: { orderBy: { created_at: 'asc' } },
+              buyer: {
+                select: {
+                  buyer_full_name: true,
+                  buyer_email: true,
+                  buyer_phone_number: true,
+                },
+              },
+            } as any,
+            orderBy: { order_created_at: 'desc' },
+            skip: offset,
+            take: limitNum,
+          }),
+        ]),
+      );
+
+      sendSuccess(res, 200, 'Internal orders fetched.', {
+        orders: pageOrders.map((o) => mapOrderToDualDto(o)),
+        pagination: {
+          total: totalMatching,
+          page: pageNum,
+          limit: limitNum,
+          totalPages: Math.ceil(totalMatching / limitNum) || 1,
+        },
+        stats,
+      });
+      return;
+    }
+
     const orders = await withPrismaRetry(() =>
       prisma.order.findMany({
-        where: {
-          OR: [
-            { seller_id: { in: sellerIdentifiers } },
-            { shop_id: { in: sellerIdentifiers } },
-          ],
-        },
+        where: sqlWhere,
         include: {
           order_items: true,
           order_events: {
@@ -148,61 +341,7 @@ export async function getInternalOrdersController(
       }),
     );
 
-    let totalRevenue = 0;
-    let pendingCount = 0;
-    let confirmedCount = 0;
-    let processingCount = 0;
-    let packedCount = 0;
-    let shippedCount = 0;
-    let deliveredCount = 0;
-    let cancelledCount = 0;
-    let returnCount = 0;
-    let refundedCount = 0;
-    let codPendingCount = 0;
-    let delayedDeliveryCount = 0;
-
-    for (const order of orders) {
-      totalRevenue += Number(order.order_total_amount || 0);
-      const s = formatStatus(order.order_status);
-      const paymentStatus = formatStatus(order.order_payment_status);
-      const deliveryStatus = formatStatus(order.order_shipping_status);
-
-      if (s === 'pending') pendingCount++;
-      if (s === 'confirmed') confirmedCount++;
-      if (s === 'processing') processingCount++;
-      if (s === 'packed') packedCount++;
-      if (s === 'shipped' || s === 'pickup_requested' || s === 'in_transit' || s === 'out_for_delivery') shippedCount++;
-      if (s === 'delivered') deliveredCount++;
-      if (s === 'cancelled') cancelledCount++;
-      if (s === 'returned') returnCount++;
-      if (s === 'refunded') refundedCount++;
-      if (paymentStatus === 'cod_pending' || paymentStatus === 'pending') codPendingCount++;
-      if (deliveryStatus === 'delayed' || deliveryStatus === 'failed') delayedDeliveryCount++;
-    }
-
-    const stats = {
-      total_orders: orders.length,
-      total_revenue: totalRevenue,
-      pending_count: pendingCount,
-      confirmed_count: confirmedCount,
-      processing_count: processingCount,
-      packed_count: packedCount,
-      shipped_count: shippedCount,
-      delivered_count: deliveredCount,
-      cancelled_count: cancelledCount,
-      return_count: returnCount,
-      refunded_count: refundedCount,
-      cod_pending_count: codPendingCount,
-      delayed_delivery_count: delayedDeliveryCount,
-    };
-
     let filteredOrders = orders.map((o) => mapOrderToDualDto(o));
-
-    if (status && status !== 'all') {
-      filteredOrders = filteredOrders.filter(
-        (o) => formatStatus(o.order_status) === formatStatus(status),
-      );
-    }
 
     if (search) {
       const term = String(search).toLowerCase();
@@ -216,40 +355,11 @@ export async function getInternalOrdersController(
       );
     }
 
-    const {
-      paymentStatus,
-      paymentType,
-      deliveryStatus,
-      fulfillment,
-      channel,
-      priority,
-      returnStatus,
-      deliveryPartner,
-      region,
-      dateRange,
-      dateFrom,
-      dateTo,
-      minValue,
-      maxValue,
-    } = req.query;
-
-    if (paymentStatus && paymentStatus !== 'all') {
-      filteredOrders = filteredOrders.filter(
-        (o) => formatTextVal(o.order_payment_status) === formatTextVal(paymentStatus),
-      );
-    }
-
     if (paymentType && paymentType !== 'all') {
       filteredOrders = filteredOrders.filter((o) => {
         const type = formatTextVal(o.order_payment_method).includes('cod') ? 'cod' : 'prepaid';
         return type === formatTextVal(paymentType);
       });
-    }
-
-    if (deliveryStatus && deliveryStatus !== 'all') {
-      filteredOrders = filteredOrders.filter(
-        (o) => formatTextVal(o.order_shipping_status) === formatTextVal(deliveryStatus),
-      );
     }
 
     if (fulfillment && fulfillment !== 'all') {
@@ -305,52 +415,6 @@ export async function getInternalOrdersController(
         return regionStr.includes(reg);
       });
     }
-
-    if (dateRange && dateRange !== 'all') {
-      const now = new Date();
-      let rangeFrom: Date | null = null;
-      let rangeTo: Date | null = null;
-
-      if (dateRange === '7d') {
-        rangeTo = now;
-        rangeFrom = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      } else if (dateRange === '30d') {
-        rangeTo = now;
-        rangeFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      } else if (dateRange === '90d') {
-        rangeTo = now;
-        rangeFrom = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-      } else if (dateRange === 'custom') {
-        rangeFrom = dateFrom ? new Date(String(dateFrom)) : null;
-        rangeTo = dateTo ? new Date(String(dateTo)) : null;
-      }
-
-      if (rangeFrom || rangeTo) {
-        filteredOrders = filteredOrders.filter((o) => {
-          const created = new Date(o.order_created_at);
-          if (Number.isNaN(created.getTime())) return false;
-          return (!rangeFrom || created >= rangeFrom) && (!rangeTo || created <= rangeTo);
-        });
-      }
-    }
-
-    if (minValue) {
-      const minVal = Number(minValue);
-      if (Number.isFinite(minVal)) {
-        filteredOrders = filteredOrders.filter((o) => Number(o.order_total_amount) >= minVal);
-      }
-    }
-
-    if (maxValue) {
-      const maxVal = Number(maxValue);
-      if (Number.isFinite(maxVal)) {
-        filteredOrders = filteredOrders.filter((o) => Number(o.order_total_amount) <= maxVal);
-      }
-    }
-
-    const pageNum = parseInt(String(page), 10) || 1;
-    const limitNum = parseInt(String(limit), 10) || 10;
-    const offset = (pageNum - 1) * limitNum;
 
     const paginatedOrders = filteredOrders.slice(offset, offset + limitNum);
 
@@ -579,18 +643,15 @@ export async function getInternalBookingsController(
     const sellerIdentifiers = rawIdentifiers.split(',').map((id) => id.trim()).filter(Boolean);
 
     const { status, search, page = 1, limit = 10 } = req.query;
+    const baseWhere = { provider_id: { in: sellerIdentifiers } };
 
-    const bookings = await prisma.booking.findMany({
-      where: {
-        provider_id: {
-          in: sellerIdentifiers,
-        },
-      },
-      orderBy: {
-        booking_created_at: 'desc',
-      },
+    const statusRows = await prisma.booking.groupBy({
+      by: ['status'],
+      where: baseWhere,
+      _count: { booking_id: true },
     });
 
+    let totalBookings = 0;
     let pendingCount = 0;
     let confirmedCount = 0;
     let executorAssignedCount = 0;
@@ -600,20 +661,22 @@ export async function getInternalBookingsController(
     let cancelledCount = 0;
     let failedCount = 0;
 
-    for (const booking of bookings) {
-      const s = formatStatus(booking.status);
-      if (s === 'pending') pendingCount++;
-      if (s === 'confirmed') confirmedCount++;
-      if (s === 'executor_assigned') executorAssignedCount++;
-      if (s === 'in_progress') activeCount++;
-      if (s === 'paused') pausedCount++;
-      if (s === 'completed') completedCount++;
-      if (s === 'cancelled') cancelledCount++;
-      if (s === 'failed') failedCount++;
+    for (const row of statusRows) {
+      const s = formatStatus(row.status);
+      const count = row._count.booking_id;
+      totalBookings += count;
+      if (s === 'pending') pendingCount += count;
+      if (s === 'confirmed') confirmedCount += count;
+      if (s === 'executor_assigned') executorAssignedCount += count;
+      if (s === 'in_progress') activeCount += count;
+      if (s === 'paused') pausedCount += count;
+      if (s === 'completed') completedCount += count;
+      if (s === 'cancelled') cancelledCount += count;
+      if (s === 'failed') failedCount += count;
     }
 
     const stats = {
-      total_bookings: bookings.length,
+      total_bookings: totalBookings,
       pending_count: pendingCount,
       confirmed_count: confirmedCount,
       executor_assigned_count: executorAssignedCount,
@@ -624,8 +687,38 @@ export async function getInternalBookingsController(
       failed_count: failedCount,
     };
 
-    let filteredBookings = bookings.map((b) => ({
-      // Canonical fields
+    const sqlAnd: any[] = [baseWhere];
+    if (status && status !== 'all') {
+      sqlAnd.push({ status: { equals: formatStatus(status), mode: 'insensitive' } });
+    }
+    if (search) {
+      const term = String(search).trim();
+      sqlAnd.push({
+        OR: [
+          { booking_id: { contains: term, mode: 'insensitive' } },
+          { buyer_id: { contains: term, mode: 'insensitive' } },
+          { service_id: { contains: term, mode: 'insensitive' } },
+          { time_slot: { contains: term, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    const sqlWhere = sqlAnd.length === 1 ? sqlAnd[0] : { AND: sqlAnd };
+    const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(String(limit), 10) || 10));
+    const offset = (pageNum - 1) * limitNum;
+
+    const [totalMatching, bookings] = await Promise.all([
+      prisma.booking.count({ where: sqlWhere }),
+      prisma.booking.findMany({
+        where: sqlWhere,
+        orderBy: { booking_created_at: 'desc' },
+        skip: offset,
+        take: limitNum,
+      }),
+    ]);
+
+    const paginatedBookings = bookings.map((b) => ({
       booking_id: b.booking_id,
       buyer_id: b.buyer_id,
       provider_id: b.provider_id,
@@ -642,36 +735,13 @@ export async function getInternalBookingsController(
       booking_updated_at: b.booking_updated_at,
     }));
 
-    if (status && status !== 'all') {
-      filteredBookings = filteredBookings.filter(
-        (b) => formatStatus(b.status) === formatStatus(status),
-      );
-    }
-
-    if (search) {
-      const term = String(search).toLowerCase();
-      filteredBookings = filteredBookings.filter(
-        (b) =>
-          (b.booking_id && b.booking_id.toLowerCase().includes(term)) ||
-          (b.buyer_id && b.buyer_id.toLowerCase().includes(term)) ||
-          (b.service_id && b.service_id.toLowerCase().includes(term)) ||
-          (b.time_slot && b.time_slot.toLowerCase().includes(term)),
-      );
-    }
-
-    const pageNum = parseInt(String(page), 10) || 1;
-    const limitNum = parseInt(String(limit), 10) || 10;
-    const offset = (pageNum - 1) * limitNum;
-
-    const paginatedBookings = filteredBookings.slice(offset, offset + limitNum);
-
     sendSuccess(res, 200, 'Internal bookings fetched.', {
       bookings: paginatedBookings,
       pagination: {
-        total: filteredBookings.length,
+        total: totalMatching,
         page: pageNum,
         limit: limitNum,
-        totalPages: Math.ceil(filteredBookings.length / limitNum) || 1,
+        totalPages: Math.ceil(totalMatching / limitNum) || 1,
       },
       stats,
     });

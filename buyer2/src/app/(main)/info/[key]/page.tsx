@@ -14,6 +14,7 @@ import type { PlatformCmsMetrics } from "@/utils/cmsMetrics";
 import { fetchPlatformCmsMetrics } from "@/utils/cmsMetrics";
 
 import type { CmsPage } from "@/types/cms";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 const ALLOWED_KEYS = [
   "about-us",
@@ -290,12 +291,12 @@ export default async function InfoPage({ params }: InfoPageProps) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex items-center space-x-2 text-xs sm:text-sm text-slate-600 mb-4 bg-white/80 w-fit px-3 py-1 rounded-full border border-slate-200 shadow-2xs backdrop-blur-md">
             <Link href="/" className="hover:text-amber-600 transition-colors flex items-center gap-1 font-medium">
-              <i className="fa-solid fa-house text-[10px]" />
+              <AppIcon name="house" className="text-[10px]" />
               <span>Home</span>
             </Link>
-            <i className="fa-solid fa-chevron-right text-[9px] text-gray-500" />
+            <AppIcon name="chevron-right" className="text-[9px] text-gray-500" />
             <span className="text-gray-300">Information</span>
-            <i className="fa-solid fa-chevron-right text-[9px] text-gray-500" />
+            <AppIcon name="chevron-right" className="text-[9px] text-gray-500" />
             <span className="text-amber-600 font-bold">{page.title}</span>
           </div>
 
@@ -319,7 +320,7 @@ export default async function InfoPage({ params }: InfoPageProps) {
             href="/"
             className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-800 shadow-sm transition hover:border-slate-300 hover:text-primary hover:shadow-md active:scale-95"
           >
-            <i className="fa-solid fa-arrow-left text-[11px]" />
+            <AppIcon name="arrow-left" className="text-[11px]" />
             <span>Return to Shopping Homepage</span>
           </Link>
         </div>

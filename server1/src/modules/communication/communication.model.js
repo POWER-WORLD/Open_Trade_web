@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { databaseConfig } from '../../config/database.config.js';
+import { env } from '../../config/env.js';
 
 const communicationMongoUrl =
   databaseConfig.mongo.communicationUrl ||
@@ -13,14 +14,27 @@ const communicationDbName =
   'opentrade_seller_db';
 
 const isSharedConnection =
-  (!communicationMongoUrl || communicationMongoUrl === databaseConfig.mongo.url) &&
-  (!communicationDbName || communicationDbName === databaseConfig.mongo.databaseName);
+  process.env.NODE_ENV === 'test' ||
+  ((!communicationMongoUrl || communicationMongoUrl === databaseConfig.mongo.url) &&
+    (!communicationDbName || communicationDbName === databaseConfig.mongo.databaseName));
 
 const communicationDb = isSharedConnection
   ? mongoose.connection
   : mongoose.createConnection(communicationMongoUrl, {
-      dbName: communicationDbName
+      dbName: communicationDbName,
+      maxPoolSize: process.env.VERCEL ? 5 : 10,
+      minPoolSize: 0,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
+      socketTimeoutMS: 20000,
+      autoIndex: env.nodeEnv !== 'production',
     });
+
+if (!isSharedConnection && typeof communicationDb.on === 'function') {
+  communicationDb.on('error', (err) => {
+    console.warn('[Communication MongoDB] Connection warning:', err?.message || err);
+  });
+}
 
 const participantProfileSchema = new mongoose.Schema(
   {
@@ -256,6 +270,8 @@ const buyerMessageSchema = new mongoose.Schema(
 );
 
 buyerMessageSchema.index({ message_conversation_id: 1, createdAt: 1 });
+buyerMessageSchema.index({ message_sender_id: 1, createdAt: -1 });
+buyerMessageSchema.index({ message_receiver_id: 1, createdAt: -1 });
 buyerMessageSchema.index({ message_receiver_id: 1, message_is_read: 1, message_conversation_id: 1 });
 buyerMessageSchema.index({ createdAt: -1 });
 buyerMessageSchema.index(

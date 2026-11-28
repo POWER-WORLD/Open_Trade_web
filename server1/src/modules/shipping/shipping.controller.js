@@ -1,3 +1,5 @@
+import { sendWithETag } from '../../utils/apiHelpers.js';
+
 export class ShippingController {
   constructor({ shippingService }) {
     this.shippingService = shippingService;
@@ -9,7 +11,7 @@ export class ShippingController {
   getSettings = async (req, res) => {
     const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const result = await this.shippingService.getSettings({ seller_id });
-    return res.json(result);
+    return sendWithETag(req, res, result, { maxAge: 30 });
   };
 
   updateSettings = async (req, res) => {
@@ -27,7 +29,7 @@ export class ShippingController {
   getPartners = async (req, res) => {
     const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const result = await this.shippingService.getPartners({ seller_id });
-    return res.json(result);
+    return sendWithETag(req, res, result, { maxAge: 30 });
   };
 
   updatePartner = async (req, res) => {
@@ -47,12 +49,14 @@ export class ShippingController {
   getShipments = async (req, res) => {
     const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const order_id = req.query.order_id;
-    const { search, status } = req.query;
+    const { search, status, page, limit } = req.query;
     const result = await this.shippingService.getShipments({
       seller_id,
       order_id,
       search,
-      status
+      status,
+      page,
+      limit
     });
     return res.json(result);
   };
@@ -83,11 +87,13 @@ export class ShippingController {
   getReturns = async (req, res) => {
     const seller_id = req.auth.seller_id ?? req.auth.user_id;
     const order_id = req.query.order_id;
-    const { status } = req.query;
+    const { status, page, limit } = req.query;
     const result = await this.shippingService.getReturns({
       seller_id,
       order_id,
-      status
+      status,
+      page,
+      limit
     });
     return res.json(result);
   };

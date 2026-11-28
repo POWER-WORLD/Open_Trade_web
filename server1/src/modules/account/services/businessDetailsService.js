@@ -126,17 +126,20 @@ export class BusinessDetailsService {
   }
 
   async getMyBusinessDetails({ user_id, seller_id }) {
-    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
+    const [user, shop, businessDetails] = await Promise.all([
+      this.accountRepository.findUserByOwner(user_id, seller_id),
+      this.accountRepository.findShopByUserId(user_id, seller_id, { skipSellerIdResolution: true }),
+      this.accountRepository.findBusinessDetailsBySellerId(seller_id)
+    ]);
+
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    const shop = await this.accountRepository.findShopByUserId(user_id, seller_id);
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
 
-    const businessDetails = await this.accountRepository.findBusinessDetailsBySellerId(seller_id);
     const businessDetail = businessDetails?.business_detail || businessDetails?.details || {};
 
     return {
@@ -147,12 +150,15 @@ export class BusinessDetailsService {
   }
 
   async upsertMyBusinessDetails({ user_id, seller_id, payload }) {
-    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
+    const [user, shop] = await Promise.all([
+      this.accountRepository.findUserByOwner(user_id, seller_id),
+      this.accountRepository.findShopByUserId(user_id, seller_id, { skipSellerIdResolution: true })
+    ]);
+
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    const shop = await this.accountRepository.findShopByUserId(user_id, seller_id);
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
@@ -170,17 +176,20 @@ export class BusinessDetailsService {
   }
 
   async clearMyBusinessDetails({ user_id, seller_id }) {
-    const user = await this.accountRepository.findUserByOwner(user_id, seller_id);
+    const [user, shop] = await Promise.all([
+      this.accountRepository.findUserByOwner(user_id, seller_id),
+      this.accountRepository.findShopByUserId(user_id, seller_id, { skipSellerIdResolution: true })
+    ]);
+
     if (!user) {
       throw new AppError(404, 'User not found');
     }
 
-    await this.accountRepository.deleteBusinessDetailsBySellerId(seller_id);
-
-    const shop = await this.accountRepository.findShopByUserId(user_id, seller_id);
     if (!shop) {
       throw new AppError(404, 'Shop not found');
     }
+
+    await this.accountRepository.deleteBusinessDetailsBySellerId(seller_id);
 
     return {
       message: 'Business details cleared successfully',

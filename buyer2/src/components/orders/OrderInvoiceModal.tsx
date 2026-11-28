@@ -4,6 +4,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import type { BuyerOrder } from "@/types/account";
 import type { ShopData } from "@/types/shop";
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 interface OrderInvoiceModalProps {
   order: BuyerOrder;
@@ -232,7 +233,7 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
           <div className="invoice-no-print flex items-center justify-between border-b border-slate-200 bg-slate-50/90 px-6 py-3.5 backdrop-blur-md">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <i className="fa-solid fa-file-invoice text-base" />
+                <AppIcon name="file-invoice" className="text-base" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Commercial Tax Invoice</h3>
@@ -247,7 +248,7 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-100 transition cursor-pointer"
                 title="Print or Save as PDF"
               >
-                <i className="fa-solid fa-print text-slate-500" />
+                <AppIcon name="print" className="text-slate-500" />
                 <span>Print / Save PDF</span>
               </button>
               <button
@@ -256,7 +257,7 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
                 className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition cursor-pointer"
                 title="Close"
               >
-                <i className="fa-solid fa-xmark text-sm" />
+                <AppIcon name="xmark" className="text-sm" />
               </button>
             </div>
           </div>
@@ -316,11 +317,10 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
                         : "bg-slate-200 text-slate-800"
                     }`}
                   >
-                    <i
-                      className={`fa-solid ${
+                    <AppIcon
+                      name={`fa-solid ${
                         isPaid ? "fa-circle-check" : isCod ? "fa-hand-holding-dollar" : "fa-clock"
-                      } text-[10px]`}
-                    />
+                      } text-[10px]`} />
                     {isPaid ? "Paid" : isCod ? "Cash on Delivery" : order.order_payment_status || "Pending"}
                   </span>
                 </div>
@@ -508,7 +508,7 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
 
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2 text-center">
                   <div className="flex items-center justify-center gap-1.5 text-emerald-600 text-[11px] font-bold">
-                    <i className="fa-solid fa-stamp" />
+                    <AppIcon name="stamp" />
                     <span>Digitally Verified</span>
                   </div>
                   <p className="text-[9px] text-slate-400 mt-0.5">Opened Trade Authenticated Document</p>

@@ -11,16 +11,29 @@ import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { OrderRowSkeleton } from "@/components/ui/SkeletonLoader";
 import { checkReviewEligibility, createReview, type EntityType } from "@/features/reviews/api/reviewApi";
-import { getAllShops } from "@/lib/shopData";
 import { getProductById } from "@/lib/productData";
 import { buyerApi } from "@/services/api";
 import { getToken } from "@/services/auth";
 import { connectSocket, onSocketEvent } from "@/services/socketClient";
 import type { ProductData } from "@/types/product";
-import type { ShopData } from "@/types/shop";
-import type { BuyerOrder, BuyerOrderItem, BuyerBooking, BuyerOrderEvent, BuyerOrderTracking } from "@/types/account";
+import type { BuyerOrder, BuyerOrderItem, BuyerBooking, BuyerOrderEvent } from "@/types/account";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { Pagination } from "@/components/shared/Pagination";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 // Dynamically import heavy on-demand modals to minimize initial bundle size
+const TrackOrderModal = dynamic(
+  () => import("@/components/orders/TrackOrderModal").then((mod) => mod.TrackOrderModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    ),
+  },
+);
+
 const OrderInvoiceModal = dynamic(
   () => import("@/components/orders/OrderInvoiceModal").then((mod) => mod.OrderInvoiceModal),
   {
@@ -125,7 +138,7 @@ function OrderTimeline({ status, events }: { status: string; events?: BuyerOrder
   if (order_status === "cancelled") {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3">
-        <i className="fa-solid fa-ban text-rose-500 text-base" />
+        <AppIcon name="ban" className="text-rose-500 text-base" />
         <div>
           <span className="text-xs font-bold text-rose-800">Order Cancelled</span>
           <p className="text-[11px] text-rose-600">This order has been cancelled. If you were charged, a refund has been initiated.</p>
@@ -137,7 +150,7 @@ function OrderTimeline({ status, events }: { status: string; events?: BuyerOrder
   if (order_status === "returned" || order_status === "refunded") {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-orange-50 border border-orange-200 px-4 py-3">
-        <i className="fa-solid fa-rotate-left text-orange-500 text-base" />
+        <AppIcon name="rotate-left" className="text-orange-500 text-base" />
         <div>
           <span className="text-xs font-bold text-orange-800">
             Order {order_status === "refunded" ? "Refunded" : "Returned"}
@@ -170,9 +183,9 @@ function OrderTimeline({ status, events }: { status: string; events?: BuyerOrder
                   }`}
                 >
                   {done ? (
-                    <i className="fa-solid fa-check text-[11px]" />
+                    <AppIcon name="check" className="text-[11px]" />
                   ) : (
-                    <i className={`${milestone.icon} text-[11px]`} />
+                    <AppIcon name={`${milestone.icon} text-[11px]`} />
                   )}
                 </div>
                 <span
@@ -196,7 +209,7 @@ function OrderTimeline({ status, events }: { status: string; events?: BuyerOrder
       </div>
       <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-100 px-3 py-1.5 text-xs text-slate-600">
         <div className="flex items-center gap-2">
-          <i className={`${cfg.icon} text-slate-400 text-xs`} />
+          <AppIcon name={`${cfg.icon} text-slate-400 text-xs`} />
           <span>{cfg.description}</span>
         </div>
         {events && events.length > 0 && (
@@ -204,317 +217,6 @@ function OrderTimeline({ status, events }: { status: string; events?: BuyerOrder
             {events.length} {events.length === 1 ? "status event" : "status events"} logged
           </span>
         )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Track Order Modal ────────────────────────────────────────────────────────
-function TrackOrderModal({
-  order,
-  onClose,
-  onOpenInvoice,
-}: {
-  order: BuyerOrder;
-  onClose: () => void;
-  onOpenInvoice?: (order: BuyerOrder) => void;
-}) {
-  const [tracking, setTracking] = useState<BuyerOrderTracking | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const fetchTracking = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      const res = await buyerApi.getOrderTracking(order.order_id);
-      if (res?.data) {
-        setTracking(res.data);
-      }
-    } catch {
-      // Fall back to local order event timeline
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [order.order_id]);
-
-  useEffect(() => {
-    void fetchTracking();
-  }, [fetchTracking]);
-
-  const publicOrderNumber =
-    tracking?.order_number ||
-    order.order_number ||
-    `OT-${new Date(order.order_created_at).getFullYear()}-${order.order_id.slice(0, 8).toUpperCase()}`;
-
-  const currentStatus = String(tracking?.order_status || order.order_status).toLowerCase();
-  const statusCfg = STATUS_CONFIG[currentStatus] ?? STATUS_CONFIG.pending;
-  const isCancelled = ["cancelled", "returned", "refunded"].includes(currentStatus);
-
-  const copyToClipboard = () => {
-    void navigator.clipboard.writeText(publicOrderNumber);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const milestones = tracking?.milestones || [
-    { key: "pending", label: "Order Placed", is_completed: true, is_current: currentStatus === "pending" },
-    { key: "confirmed", label: "Confirmed", is_completed: ["confirmed", "processing", "packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "confirmed" },
-    { key: "processing", label: "Processing", is_completed: ["processing", "packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "processing" },
-    { key: "packed", label: "Packed", is_completed: ["packed", "pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "packed" },
-    { key: "pickup_requested", label: "Ready for Pickup", is_completed: ["pickup_requested", "shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "pickup_requested" },
-    { key: "shipped", label: "Shipped", is_completed: ["shipped", "in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "shipped" },
-    { key: "in_transit", label: "In Transit", is_completed: ["in_transit", "out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "in_transit" },
-    { key: "out_for_delivery", label: "Out for Delivery", is_completed: ["out_for_delivery", "delivered"].includes(currentStatus), is_current: currentStatus === "out_for_delivery" },
-    { key: "delivered", label: "Delivered", is_completed: currentStatus === "delivered", is_current: currentStatus === "delivered" },
-  ];
-
-  const events = tracking?.events || order.order_events || [
-    {
-      event_id: "evt_init",
-      order_id: order.order_id,
-      status: currentStatus,
-      new_status: currentStatus,
-      actor_type: "customer",
-      message: statusCfg.description,
-      created_at: order.order_created_at,
-    },
-  ];
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-100 flex flex-col">
-        {/* Modal Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-4 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <i className="fa-solid fa-truck-fast text-lg" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900">Track Order</h3>
-                <span className="font-mono text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
-                  {publicOrderNumber}
-                </span>
-                <button
-                  type="button"
-                  onClick={copyToClipboard}
-                  className="text-xs text-slate-400 hover:text-slate-600 transition"
-                  title="Copy Order ID"
-                >
-                  <i className={`fa-solid ${copied ? "fa-check text-emerald-500" : "fa-copy"}`} />
-                </button>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Placed on {formatDateTime(order.order_created_at)}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {onOpenInvoice && (
-              <button
-                type="button"
-                onClick={() => onOpenInvoice(order)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
-                title="View Tax Invoice"
-              >
-                <i className="fa-solid fa-file-invoice text-slate-500" />
-                <span className="hidden sm:inline">Invoice</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void fetchTracking()}
-              disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition disabled:opacity-50"
-              title="Refresh tracking status"
-            >
-              <i className={`fa-solid fa-rotate ${isRefreshing ? "animate-spin text-primary" : "text-slate-400"}`} />
-              <span className="hidden sm:inline">{isRefreshing ? "Refreshing…" : "Refresh"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
-              title="Close tracking"
-            >
-              <i className="fa-solid fa-xmark text-sm" />
-            </button>
-          </div>
-        </div>
-
-        <div className="p-6 space-y-6 flex-1">
-          {/* Status Hero Card */}
-          <div className={`rounded-2xl border p-5 ${statusCfg.bg}`}>
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${statusCfg.color} bg-white shadow-sm border`}>
-                  <i className={`${statusCfg.icon} text-xs`} />
-                  {statusCfg.label}
-                </span>
-                <h4 className="mt-3 text-lg font-bold text-slate-900">
-                  {statusCfg.description}
-                </h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  Last updated: {formatDateTime(order.order_updated_at || order.order_created_at)}
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total</span>
-                <p className="text-base font-extrabold text-slate-900">
-                  {order.order_items[0]?.order_item_currency ?? "USD"} {order.order_total_amount.toFixed(2)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Stepper Progress */}
-          {!isCancelled && (
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-5">
-              <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
-                Fulfillment Milestones
-              </h5>
-              <div className="relative">
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                  {milestones.slice(0, 6).map((ms: { key?: string; label: string; is_completed?: boolean; is_current?: boolean }, idx: number) => {
-                    const isDone = ms.is_completed;
-                    const isCur = ms.is_current;
-                    return (
-                      <div key={ms.key || idx} className="flex flex-col items-center text-center">
-                        <div
-                          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all shadow-sm ${
-                            isCur
-                              ? "bg-primary text-white ring-4 ring-primary/20 scale-110"
-                              : isDone
-                              ? "bg-emerald-500 text-white"
-                              : "bg-white text-slate-300 border border-slate-200"
-                          }`}
-                        >
-                          {isDone && !isCur ? (
-                            <i className="fa-solid fa-check text-[10px]" />
-                          ) : (
-                            <span>{idx + 1}</span>
-                          )}
-                        </div>
-                        <span className={`mt-2 text-[10px] font-semibold leading-tight line-clamp-2 ${isCur ? "text-primary font-bold" : isDone ? "text-slate-800" : "text-slate-400"}`}>
-                          {ms.label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Detailed Audit Event Timeline */}
-          <div>
-            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
-              <i className="fa-solid fa-timeline text-slate-400" />
-              Status &amp; Activity Log
-            </h5>
-            <div className="space-y-3 relative pl-6 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
-              {events.map((evt: BuyerOrderEvent, idx: number) => {
-                const statusKey = (evt.status || evt.new_status || "pending") as keyof typeof STATUS_CONFIG;
-                const evtCfg = STATUS_CONFIG[statusKey] ?? STATUS_CONFIG.pending;
-                const isLatest = idx === events.length - 1;
-                const actorLabel =
-                  evt.actor_type === "seller"
-                    ? "Merchant"
-                    : evt.actor_type === "buyer"
-                    ? "Customer"
-                    : evt.actor_type === "delivery"
-                    ? "Delivery Partner"
-                    : "System";
-
-                return (
-                  <div key={evt.event_id || idx} className="relative flex items-start gap-3">
-                    <span
-                      className={`absolute -left-6 mt-1 flex h-3 w-3 items-center justify-center rounded-full ring-4 ring-white ${
-                        isLatest ? "bg-primary ring-primary/20" : "bg-emerald-500"
-                      }`}
-                    />
-                    <div className="flex-1 rounded-xl border border-slate-100 bg-white p-3.5 shadow-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${evtCfg.bg} ${evtCfg.color}`}>
-                            {evtCfg.label}
-                          </span>
-                          <span className="text-[10px] font-medium text-slate-400 bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded">
-                            {actorLabel}
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-mono text-slate-400">
-                          {formatDateTime(evt.created_at || evt.timestamp || "")}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
-                        {evt.message || evtCfg.description}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Shipping Address & Summary Box */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                <i className="fa-solid fa-location-dot mr-1" />
-                Delivery Destination
-              </span>
-              <p className="text-xs font-semibold text-slate-900">
-                {order.order_shipping_address?.address_recipient_name || "Recipient"}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {[
-                  order.order_shipping_address?.address_line_1,
-                  order.order_shipping_address?.address_city,
-                  order.order_shipping_address?.address_state,
-                  order.order_shipping_address?.address_pin_code,
-                ].filter(Boolean).join(", ")}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Phone: {order.order_shipping_address?.address_phone_number || "N/A"}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                <i className="fa-solid fa-box mr-1" />
-                Items in Package ({order.order_items.length})
-              </span>
-              <div className="space-y-1.5 max-h-24 overflow-y-auto pr-1">
-                {order.order_items.map((i) => (
-                  <div key={i.order_item_id} className="flex items-center justify-between text-xs">
-                    <span className="text-slate-700 truncate max-w-[150px]">
-                      {i.order_item_name ?? i.product_id}
-                    </span>
-                    <span className="font-semibold text-slate-900">
-                      ×{i.order_item_quantity}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal Footer */}
-        <div className="border-t border-slate-100 bg-slate-50 px-6 py-3 flex items-center justify-between">
-          <span className="text-xs text-slate-400 flex items-center gap-1.5">
-            <i className="fa-solid fa-circle-check text-emerald-500 text-[10px]" />
-            Live tracking active
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
-          >
-            Close
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -575,7 +277,7 @@ const OrderCard = React.memo(function OrderCard({
           <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
             {order.order_number ? (
               <span className="inline-flex items-center gap-1.5 font-mono text-primary bg-primary/10 px-2 py-0.5 rounded-md">
-                <i className="fa-solid fa-receipt text-[11px]" />
+                <AppIcon name="receipt" className="text-[11px]" />
                 {order.order_number}
               </span>
             ) : (
@@ -585,7 +287,7 @@ const OrderCard = React.memo(function OrderCard({
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusCfg.bg} ${statusCfg.color}`}
           >
-            <i className={`${statusCfg.icon} text-[10px]`} />
+            <AppIcon name={`${statusCfg.icon} text-[10px]`} />
             {statusCfg.label}
           </span>
         </div>
@@ -606,11 +308,11 @@ const OrderCard = React.memo(function OrderCard({
             <div key={item.order_item_id} className="flex items-center gap-2">
               {item.order_item_thumbnail ? (
                 <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 flex-shrink-0">
-                  <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Item"} fill className="object-cover" sizes="40px" unoptimized />
+                  <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Item"} fill className="object-cover" sizes="40px" unoptimized={shouldUnoptimizeImage(item.order_item_thumbnail)} />
                 </div>
               ) : (
                 <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
-                  <i className="fa-solid fa-box text-slate-400 text-sm" />
+                  <AppIcon name="box" className="text-slate-400 text-sm" />
                 </div>
               )}
               <div className="max-w-[120px]">
@@ -630,7 +332,7 @@ const OrderCard = React.memo(function OrderCard({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <div className="space-y-0.5">
             <p className="text-xs text-slate-500">
-              <i className="fa-solid fa-credit-card mr-1.5 text-slate-400" />
+              <AppIcon name="credit-card" className="mr-1.5 text-slate-400" />
               {PAYMENT_METHOD_LABELS[order.order_payment_method] ?? order.order_payment_method}
               {" · "}
               <span className={order.order_payment_status === "paid" ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
@@ -647,7 +349,7 @@ const OrderCard = React.memo(function OrderCard({
               onClick={() => onTrackOrder(order)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition hover:bg-primary hover:text-white shadow-xs"
             >
-              <i className="fa-solid fa-location-crosshairs text-[10px]" />
+              <AppIcon name="location-crosshairs" className="text-[10px]" />
               Track Order
             </button>
             <button
@@ -656,7 +358,7 @@ const OrderCard = React.memo(function OrderCard({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               title="View & Print Official Tax Invoice"
             >
-              <i className="fa-solid fa-file-invoice text-[10px] text-slate-500" />
+              <AppIcon name="file-invoice" className="text-[10px] text-slate-500" />
               Invoice
             </button>
             <button
@@ -664,7 +366,7 @@ const OrderCard = React.memo(function OrderCard({
               onClick={() => setExpanded((v) => !v)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400"
             >
-              <i className={`fa-solid ${expanded ? "fa-chevron-up" : "fa-chevron-down"} text-[10px]`} />
+              <AppIcon name={`fa-solid ${expanded ? "fa-chevron-up" : "fa-chevron-down"} text-[10px]`} />
               {expanded ? "Hide Details" : "View Details"}
             </button>
             {canCancel && (
@@ -674,7 +376,7 @@ const OrderCard = React.memo(function OrderCard({
                 disabled={cancelling}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
               >
-                {cancelling ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-rose-500 border-t-transparent" /> : <i className="fa-solid fa-xmark text-[10px]" />}
+                {cancelling ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-rose-500 border-t-transparent" /> : <AppIcon name="xmark" className="text-[10px]" />}
                 Cancel Order
               </button>
             )}
@@ -692,11 +394,11 @@ const OrderCard = React.memo(function OrderCard({
                   <div key={item.order_item_id} className="flex items-center gap-3 rounded-lg bg-white p-2.5 border border-slate-200">
                     {item.order_item_thumbnail ? (
                       <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 flex-shrink-0">
-                        <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Item"} fill className="object-cover" sizes="48px" unoptimized />
+                        <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Item"} fill className="object-cover" sizes="48px" unoptimized={shouldUnoptimizeImage(item.order_item_thumbnail)} />
                       </div>
                     ) : (
                       <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
-                        <i className="fa-solid fa-box text-slate-400" />
+                        <AppIcon name="box" className="text-slate-400" />
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
@@ -772,11 +474,11 @@ const OrderCard = React.memo(function OrderCard({
                   <div className="flex min-w-0 items-center gap-3">
                     {shopMeta?.logo ? (
                       <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                        <Image src={shopMeta.logo} alt={shopMeta.name} fill className="object-cover" sizes="40px" unoptimized />
+                        <Image src={shopMeta.logo} alt={shopMeta.name} fill className="object-cover" sizes="40px" unoptimized={shouldUnoptimizeImage(shopMeta.logo)} />
                       </div>
                     ) : (
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
-                        <i className="fa-solid fa-store text-slate-400" />
+                        <AppIcon name="store" className="text-slate-400" />
                       </div>
                     )}
                     <div className="min-w-0">
@@ -798,9 +500,9 @@ const OrderCard = React.memo(function OrderCard({
                     }`}
                   >
                     {shopReviewed ? (
-                      <i className="fa-solid fa-circle-check text-[10px]" />
+                      <AppIcon name="circle-check" className="text-[10px]" />
                     ) : (
-                      <i className="fa-regular fa-star text-[10px]" />
+                      <AppIcon name="star" className="text-[10px]" />
                     )}
                     {shopReviewed ? "Reviewed" : "Rate shop"}
                   </button>
@@ -816,11 +518,11 @@ const OrderCard = React.memo(function OrderCard({
                       <div className="flex min-w-0 items-center gap-3">
                         {item.order_item_thumbnail ? (
                           <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                            <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Product"} fill className="object-cover" sizes="40px" unoptimized />
+                            <Image src={item.order_item_thumbnail} alt={item.order_item_name ?? "Product"} fill className="object-cover" sizes="40px" unoptimized={shouldUnoptimizeImage(item.order_item_thumbnail)} />
                           </div>
                         ) : (
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-100">
-                            <i className="fa-solid fa-box text-slate-400" />
+                            <AppIcon name="box" className="text-slate-400" />
                           </div>
                         )}
                         <div className="min-w-0">
@@ -844,9 +546,9 @@ const OrderCard = React.memo(function OrderCard({
                         {productBusy ? (
                           <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
                         ) : productReviewed ? (
-                          <i className="fa-solid fa-circle-check text-[10px]" />
+                          <AppIcon name="circle-check" className="text-[10px]" />
                         ) : (
-                          <i className="fa-regular fa-star text-[10px]" />
+                          <AppIcon name="star" className="text-[10px]" />
                         )}
                         {productReviewed ? "Reviewed" : "Rate product"}
                       </button>
@@ -906,7 +608,7 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
       <div className={`flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5 ${cfg.bg} ${cfg.border}`}>
         <div className="flex flex-wrap items-center gap-2.5">
           <div className={`flex h-7 w-7 items-center justify-center rounded-full ${cfg.bg} ${cfg.border} border`}>
-            <i className={`${cfg.icon} text-xs ${cfg.color}`} />
+            <AppIcon name={`${cfg.icon} text-xs ${cfg.color}`} />
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -917,7 +619,7 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
             )}
           </div>
           <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${cfg.bg} ${cfg.border} ${cfg.color}`}>
-            <i className={`${cfg.icon} text-[9px]`} />
+            <AppIcon name={`${cfg.icon} text-[9px]`} />
             {cfg.label}
           </span>
         </div>
@@ -942,7 +644,7 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
                           : "border-emerald-500 bg-emerald-500 text-white"
                         : "border-slate-300 bg-white text-slate-400"
                     }`}>
-                      {done && !active ? <i className="fa-solid fa-check text-[8px]" /> : <i className={`${stepCfg.icon} text-[8px]`} />}
+                      {done && !active ? <AppIcon name="check" className="text-[8px]" /> : <AppIcon name={`${stepCfg.icon} text-[8px]`} />}
                     </div>
                     <span className={`whitespace-nowrap text-[9px] font-semibold ${done ? (active ? "text-primary" : "text-emerald-600") : "text-slate-400"}`}>
                       {stepCfg.label}
@@ -963,11 +665,11 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
             <p className="text-sm font-bold text-slate-900">{booking.service_name || `Service #${booking.service_id.slice(0, 8)}`}</p>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1">
-                <i className="fa-solid fa-calendar text-slate-400" />
+                <AppIcon name="calendar" className="text-slate-400" />
                 {booking.booking_date ? formatDate(booking.booking_date) : "Date not set"}
               </span>
               <span className="inline-flex items-center gap-1">
-                <i className="fa-solid fa-clock text-slate-400" />
+                <AppIcon name="clock" className="text-slate-400" />
                 {booking.time_slot}
               </span>
             </div>
@@ -980,18 +682,18 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
           <div className="flex flex-wrap items-center gap-3">
             {parsedNotes["Type"] && (
               <span className="inline-flex items-center gap-1">
-                <i className={`${parsedNotes["Type"] === "online" ? "fa-solid fa-video" : parsedNotes["Type"] === "on_site" ? "fa-solid fa-house" : "fa-solid fa-store"} text-slate-400`} />
+                <AppIcon name={`${parsedNotes["Type"] === "online" ? "fa-solid fa-video" : parsedNotes["Type"] === "on_site" ? "fa-solid fa-house" : "fa-solid fa-store"} text-slate-400`} />
                 <span className="capitalize">{parsedNotes["Type"]?.replace(/_/g, " ")}</span>
               </span>
             )}
             {parsedNotes["Location"] && parsedNotes["Location"] !== "Online" && (
               <span className="inline-flex items-center gap-1">
-                <i className="fa-solid fa-location-dot text-slate-400" />
+                <AppIcon name="location-dot" className="text-slate-400" />
                 <span className="max-w-[150px] truncate">{parsedNotes["Location"]}</span>
               </span>
             )}
             <span className="inline-flex items-center gap-1">
-              <i className="fa-solid fa-rotate text-slate-400" />
+              <AppIcon name="rotate" className="text-slate-400" />
               <span className="capitalize">{booking.completion_status}</span>
             </span>
           </div>
@@ -1000,7 +702,7 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
             onClick={() => setExpanded((v) => !v)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300"
           >
-            <i className={`fa-solid ${expanded ? "fa-chevron-up" : "fa-chevron-down"} text-[10px]`} />
+            <AppIcon name={`fa-solid ${expanded ? "fa-chevron-up" : "fa-chevron-down"} text-[10px]`} />
             {expanded ? "Hide Details" : "View Details"}
           </button>
         </div>
@@ -1081,7 +783,6 @@ function OrdersPageContent() {
   const [error, setError] = useState("");
   const [successMsg] = useState(justPlaced ? "🎉 Your order has been placed successfully!" : "");
   const [reviewNotice, setReviewNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
-  const [shopLookup, setShopLookup] = useState<Record<string, ShopData>>({});
   const [reviewState, setReviewState] = useState<{
     open: boolean;
     loading: boolean;
@@ -1094,6 +795,8 @@ function OrdersPageContent() {
     eligibility: null,
   });
   const [reviewedTargets, setReviewedTargets] = useState<Record<string, boolean>>({});
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [bookingsPage, setBookingsPage] = useState(1);
   const productCacheRef = useRef<Record<string, ProductData>>({});
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -1111,7 +814,10 @@ function OrdersPageContent() {
       setIsLoading(true);
       setError("");
       try {
-        const [ordersRes, bookingsRes] = await Promise.all([buyerApi.getOrders(), buyerApi.getBookings()]);
+        const [ordersRes, bookingsRes] = await Promise.all([
+          buyerApi.getOrders({ signal: controller.signal }),
+          buyerApi.getBookings({ signal: controller.signal }),
+        ]);
         if (!controller.signal.aborted && isMounted) {
           setOrders(ordersRes?.data?.items ?? []);
           setBookings(bookingsRes?.data?.items ?? []);
@@ -1137,16 +843,6 @@ function OrdersPageContent() {
     };
   }, [refreshTrigger]);
 
-  const loadDataSilent = useCallback(async () => {
-    try {
-      const [ordersRes, bookingsRes] = await Promise.all([buyerApi.getOrders(), buyerApi.getBookings()]);
-      setOrders(ordersRes?.data?.items ?? []);
-      setBookings(bookingsRes?.data?.items ?? []);
-    } catch {
-      // Ignore background errors
-    }
-  }, []);
-
   const handleRefresh = useCallback(() => {
     setIsRefreshing(true);
     setRefreshTrigger((prev) => prev + 1);
@@ -1156,7 +852,7 @@ function OrdersPageContent() {
     setInvoiceOrder(order);
   }, []);
 
-  // Real-time order status updates via WebSocket
+  // Real-time order status updates via WebSocket (in-place single-order state patch)
   useEffect(() => {
     const token = getToken();
     if (!token) return;
@@ -1167,15 +863,24 @@ function OrdersPageContent() {
     const unsubscribe = onSocketEvent<{ order_id: string; status: string; shipping_status?: string }>(
       "order:status_updated",
       (data) => {
-        // Refresh orders list silently in background
-        void loadDataSilent();
+        const targetId = String(data.order_id || "").toLowerCase();
+        if (!targetId) return;
+
+        setOrders((prev) =>
+          prev.map((order) =>
+            String(order.order_id || "").toLowerCase() === targetId
+              ? {
+                  ...order,
+                  order_status: data.status,
+                  order_shipping_status: data.shipping_status || order.order_shipping_status,
+                }
+              : order,
+          ),
+        );
 
         // Update tracking modal immediately if currently opened for this order
         setTrackingOrder((current) => {
-          if (
-            current &&
-            String(current.order_id || "").toLowerCase() === String(data.order_id || "").toLowerCase()
-          ) {
+          if (current && String(current.order_id || "").toLowerCase() === targetId) {
             return {
               ...current,
               order_status: data.status,
@@ -1190,7 +895,7 @@ function OrdersPageContent() {
     return () => {
       unsubscribe();
     };
-  }, [loadDataSilent]);
+  }, []);
 
   // Synchronize trackingOrder with URL query parameter so refreshing keeps track modal open
   const handleTrackOrder = useCallback((order: BuyerOrder) => {
@@ -1261,57 +966,35 @@ function OrdersPageContent() {
   }, [orders, trackingOrder]);
 
 
-  useEffect(() => {
-    if (orders.length === 0) return;
-    let active = true;
-
-    const loadShopLookup = async () => {
-      try {
-        const shops = await getAllShops();
-        if (!active) return;
-
-        const lookup: Record<string, ShopData> = {};
-        shops.forEach((shop) => {
-          const key = shop.shop_id;
-          if (key) lookup[key] = shop;
-          if (shop.seller_id) lookup[shop.seller_id] = shop;
-        });
-
-        setShopLookup(lookup);
-      } catch {
-        // ignore lookup failures
-      }
-    };
-
-    void loadShopLookup();
-    return () => {
-      active = false;
-    };
-  }, [orders.length]);
-
   const handleCancelled = useCallback((order_id: string) => {
     setOrders((prev) => prev.map((o) => (o.order_id === order_id ? { ...o, order_status: "cancelled" } : o)));
   }, []);
 
   const resolveShopMeta = useCallback(
     (order: BuyerOrder) => {
-      const shopKey = order.shop_id;
-      const sellerKey = order.seller_id;
-      const shop = (shopKey ? shopLookup[shopKey] : undefined) || (sellerKey ? shopLookup[sellerKey] : undefined);
-
-      const shop_id = shop?.shop_id || order.shop_id;
+      const shop_id = order.shop_id;
       if (!shop_id) {
         return null;
       }
 
+      const extendedOrder = order as BuyerOrder & {
+        shop_name?: string;
+        shop_logo_url?: string;
+        shop_summary?: {
+          shop_id?: string;
+          shop_name?: string;
+          shop_slug?: string;
+          shop_logo_url?: string;
+        } | null;
+      };
       return {
         shop_id,
-        name: shop?.shop_name || "Shop",
-        logo: shop?.shop_logo_url || shop?.media?.logoImage,
-        seller_id: shop?.seller_id ?? order.seller_id,
+        name: extendedOrder.shop_summary?.shop_name || extendedOrder.shop_name || "Shop",
+        logo: extendedOrder.shop_summary?.shop_logo_url || extendedOrder.shop_logo_url,
+        seller_id: order.seller_id,
       };
     },
-    [shopLookup],
+    [],
   );
 
   const loadProductById = useCallback(async (product_id: string) => {
@@ -1464,6 +1147,29 @@ function OrdersPageContent() {
     });
   }, [orders, statusFilter, searchQuery]);
 
+  const ORDERS_PAGE_SIZE = 20;
+  const totalOrdersPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PAGE_SIZE));
+  const safeOrdersPage = Math.min(ordersPage, totalOrdersPages);
+  const paginatedOrders = useMemo(
+    () =>
+      filteredOrders.slice(
+        (safeOrdersPage - 1) * ORDERS_PAGE_SIZE,
+        safeOrdersPage * ORDERS_PAGE_SIZE,
+      ),
+    [filteredOrders, safeOrdersPage],
+  );
+
+  const totalBookingsPages = Math.max(1, Math.ceil(bookings.length / ORDERS_PAGE_SIZE));
+  const safeBookingsPage = Math.min(bookingsPage, totalBookingsPages);
+  const paginatedBookings = useMemo(
+    () =>
+      bookings.slice(
+        (safeBookingsPage - 1) * ORDERS_PAGE_SIZE,
+        safeBookingsPage * ORDERS_PAGE_SIZE,
+      ),
+    [bookings, safeBookingsPage],
+  );
+
   const activeCount = useMemo(
     () => orders.filter((o) => ["pending", "confirmed", "processing", "packed"].includes(String(o.order_status || "").toLowerCase())).length,
     [orders],
@@ -1512,7 +1218,7 @@ function OrdersPageContent() {
             href="/reviews"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-300"
           >
-            <i className="fa-solid fa-star" />
+            <AppIcon name="star" />
             Review History
           </Link>
         </div>
@@ -1530,7 +1236,7 @@ function OrdersPageContent() {
                   : "bg-transparent text-slate-600 hover:bg-slate-100"
               }`}
             >
-              <i className={tab === "orders" ? "fa-solid fa-box" : "fa-solid fa-calendar-check"} />
+              <AppIcon name={tab === "orders" ? "fa-solid fa-box" : "fa-solid fa-calendar-check"} />
               {tab === "orders" ? "My Orders" : "My Bookings"}
               {tab === "orders" && orders.length > 0 && (
                 <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${activeTab === "orders" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"}`}>
@@ -1552,12 +1258,15 @@ function OrdersPageContent() {
             {/* Filters */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative flex-1 min-w-[200px] max-w-xs">
-                <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+                <AppIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                 <input
                   type="text"
                   placeholder="Search orders or products…"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setOrdersPage(1);
+                  }}
                   className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
@@ -1566,7 +1275,10 @@ function OrdersPageContent() {
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setStatusFilter(opt.value)}
+                    onClick={() => {
+                      setStatusFilter(opt.value);
+                      setOrdersPage(1);
+                    }}
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                       statusFilter === opt.value
                         ? "border-slate-900 bg-slate-900 text-white"
@@ -1592,7 +1304,7 @@ function OrdersPageContent() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                   title="Refresh order status"
                 >
-                  <i className={`fa-solid fa-rotate ${isRefreshing ? "animate-spin text-primary" : "text-slate-400"}`} />
+                  <AppIcon name={`fa-solid fa-rotate ${isRefreshing ? "animate-spin text-primary" : "text-slate-400"}`} />
                   {isRefreshing ? "Refreshing…" : "Refresh"}
                 </button>
               </div>
@@ -1601,26 +1313,34 @@ function OrdersPageContent() {
             {isLoading ? (
               <OrderRowSkeleton />
             ) : filteredOrders.length > 0 ? (
-              <div className="space-y-4">
-                {filteredOrders.map((order) => (
-                  <OrderCard
-                    key={order.order_id}
-                    order={order}
-                    onCancel={handleCancelled}
-                    onTrackOrder={handleTrackOrder}
-                    onOpenInvoice={handleOpenInvoice}
-                    onReviewShop={handleReviewShop}
-                    onReviewProduct={handleReviewProduct}
-                    resolveShopMeta={resolveShopMeta}
-                    reviewedTargets={reviewedTargets}
-                    reviewBusyKey={reviewBusyKey}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="space-y-4">
+                  {paginatedOrders.map((order) => (
+                    <OrderCard
+                      key={order.order_id}
+                      order={order}
+                      onCancel={handleCancelled}
+                      onTrackOrder={handleTrackOrder}
+                      onOpenInvoice={handleOpenInvoice}
+                      onReviewShop={handleReviewShop}
+                      onReviewProduct={handleReviewProduct}
+                      resolveShopMeta={resolveShopMeta}
+                      reviewedTargets={reviewedTargets}
+                      reviewBusyKey={reviewBusyKey}
+                    />
+                  ))}
+                </div>
+                <Pagination
+                  currentPage={safeOrdersPage}
+                  totalPages={totalOrdersPages}
+                  onPageChange={setOrdersPage}
+                  className="mt-4"
+                />
+              </>
             ) : (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
-                  <i className="fa-solid fa-box-open text-2xl text-slate-400" />
+                  <AppIcon name="box-open" className="text-2xl text-slate-400" />
                 </div>
                 <p className="text-base font-semibold text-slate-700">
                   {searchQuery || statusFilter !== "all" ? "No orders match your filters." : "No orders yet."}
@@ -1630,7 +1350,7 @@ function OrdersPageContent() {
                   href="/"
                   className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark"
                 >
-                  <i className="fa-solid fa-bag-shopping" />
+                  <AppIcon name="bag-shopping" />
                   Start Shopping
                 </Link>
               </div>
@@ -1644,13 +1364,21 @@ function OrdersPageContent() {
             {isLoading ? (
               <OrderRowSkeleton />
             ) : bookings.length > 0 ? (
-              bookings.map((booking) => (
-                <BookingCard key={booking.booking_id} booking={booking} />
-              ))
+              <>
+                {paginatedBookings.map((booking) => (
+                  <BookingCard key={booking.booking_id} booking={booking} />
+                ))}
+                <Pagination
+                  currentPage={safeBookingsPage}
+                  totalPages={totalBookingsPages}
+                  onPageChange={setBookingsPage}
+                  className="mt-4"
+                />
+              </>
             ) : (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
-                  <i className="fa-solid fa-calendar-xmark text-2xl text-slate-400" />
+                  <AppIcon name="calendar-xmark" className="text-2xl text-slate-400" />
                 </div>
                 <p className="text-base font-semibold text-slate-700">No service bookings yet.</p>
                 <p className="mt-1 text-sm text-slate-500">Book a service and it will appear here for tracking.</p>
@@ -1658,7 +1386,7 @@ function OrdersPageContent() {
                   href="/services"
                   className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark"
                 >
-                  <i className="fa-solid fa-calendar-plus" />
+                  <AppIcon name="calendar-plus" />
                   Browse Services
                 </Link>
               </div>
@@ -1685,18 +1413,18 @@ function OrdersPageContent() {
                   onClick={() => setReviewState({ open: false, loading: false, target: null, eligibility: null })}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50"
                 >
-                  <i className="fa-solid fa-xmark" />
+                  <AppIcon name="xmark" />
                 </button>
               </div>
 
               <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 {reviewState.target.thumbnail ? (
                   <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                    <Image src={reviewState.target.thumbnail} alt={reviewState.target.label} fill sizes="48px" className="object-cover" unoptimized />
+                    <Image src={reviewState.target.thumbnail} alt={reviewState.target.label} fill sizes="48px" className="object-cover" unoptimized={shouldUnoptimizeImage(reviewState.target.thumbnail)} />
                   </div>
                 ) : (
                   <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white">
-                    <i className="fa-solid fa-star text-slate-400" />
+                    <AppIcon name="star" className="text-slate-400" />
                   </div>
                 )}
                 <div className="min-w-0">
@@ -1745,11 +1473,7 @@ function OrdersPageContent() {
         {invoiceOrder && (
           <OrderInvoiceModal
             order={invoiceOrder}
-            shop={
-              (invoiceOrder.shop_id ? shopLookup[invoiceOrder.shop_id] : undefined) ||
-              (invoiceOrder.seller_id ? shopLookup[invoiceOrder.seller_id] : undefined) ||
-              null
-            }
+            shop={null}
             onClose={() => setInvoiceOrder(null)}
           />
         )}

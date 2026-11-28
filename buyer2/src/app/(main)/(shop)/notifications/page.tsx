@@ -9,6 +9,8 @@ import { RequireAuth } from '@/components/auth/RequireAuth';
 import { ResponseAlert } from '@/components/ui/ResponseAlert';
 import { NotificationRowSkeleton } from '@/components/ui/SkeletonLoader';
 import { communicationService } from '@/services/communicationService';
+import { AppIcon } from "@/components/ui/AppIcon";
+import { Pagination } from "@/components/shared/Pagination";
 
 type NotificationCategory = 'all' | 'order' | 'message' | 'inquiry' | 'system';
 
@@ -129,7 +131,7 @@ const NotificationItemRow = React.memo(function NotificationItemRow({
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-xs ${theme.iconBg}`}
           >
-            <i className={`${theme.icon} text-sm`} />
+            <AppIcon name={`${theme.icon} text-sm`} />
           </div>
 
           <div className="min-w-0 flex-1">
@@ -171,7 +173,7 @@ const NotificationItemRow = React.memo(function NotificationItemRow({
             className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-primary transition"
           >
             <span>{theme.actionLabel}</span>
-            <i className={`${theme.actionIcon} text-[10px]`} />
+            <AppIcon name={`${theme.actionIcon} text-[10px]`} />
           </button>
 
           {!item.isRead ? (
@@ -343,6 +345,9 @@ export default function NotificationsPage() {
     }
   }, [markOneRead, router]);
 
+  const PAGE_SIZE = 20;
+  const [currentPage, setCurrentPage] = useState(1);
+
   const filteredItems = useMemo(() => {
     if (category === 'all') return items;
     return items.filter((item) => {
@@ -354,6 +359,13 @@ export default function NotificationsPage() {
       return !t.includes('order') && !t.includes('message') && !t.includes('inquiry');
     });
   }, [items, category]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(
+    () => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredItems, safePage],
+  );
 
   return (
     <RequireAuth>
@@ -370,7 +382,7 @@ export default function NotificationsPage() {
             href="/messages"
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            <i className="fa-solid fa-comments text-blue-600 text-sm" />
+            <AppIcon name="comments" className="text-blue-600 text-sm" />
             <span>Live Chat</span>
           </Link>
 
@@ -378,7 +390,7 @@ export default function NotificationsPage() {
             href="/notifications"
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition"
           >
-            <i className="fa-solid fa-bell text-sm" />
+            <AppIcon name="bell" className="text-sm" />
             <span>Notifications</span>
             {unreadCount > 0 ? (
               <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-primary">
@@ -391,7 +403,7 @@ export default function NotificationsPage() {
             href="/inquiries"
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            <i className="fa-solid fa-circle-question text-amber-500 text-sm" />
+            <AppIcon name="circle-question" className="text-amber-500 text-sm" />
             <span>Customer Queries</span>
           </Link>
         </div>
@@ -407,7 +419,7 @@ export default function NotificationsPage() {
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+                <AppIcon name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -422,7 +434,7 @@ export default function NotificationsPage() {
                 className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 title="Refresh notifications"
               >
-                <i className="fa-solid fa-rotate-right" />
+                <AppIcon name="rotate-right" />
               </button>
 
               <button
@@ -431,7 +443,7 @@ export default function NotificationsPage() {
                 disabled={unreadCount === 0}
                 className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 hover:bg-slate-800 transition"
               >
-                <i className="fa-solid fa-check-double mr-1.5" />
+                <AppIcon name="check-double" className="mr-1.5" />
                 Mark all read
               </button>
             </div>
@@ -453,7 +465,7 @@ export default function NotificationsPage() {
                         : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100'
                     }`}
                   >
-                    <i className={cat.icon} />
+                    <AppIcon name={cat.icon} />
                     <span>{cat.label}</span>
                   </button>
                 );
@@ -480,21 +492,29 @@ export default function NotificationsPage() {
             <NotificationRowSkeleton />
           ) : filteredItems.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center">
-              <i className="fa-solid fa-bell-slash text-3xl text-slate-300 mb-2" />
+              <AppIcon name="bell-slash" className="text-3xl text-slate-300 mb-2" />
               <p className="text-sm font-semibold text-slate-700">No notifications found</p>
               <p className="text-xs text-slate-500 mt-1">There are no updates matching your current filter.</p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {filteredItems.map((item) => (
-                <NotificationItemRow
-                  key={item.id}
-                  item={item}
-                  onActionClick={handleActionClick}
-                  onMarkRead={markOneRead}
-                />
-              ))}
-            </div>
+            <>
+              <div className="space-y-3">
+                {paginatedItems.map((item) => (
+                  <NotificationItemRow
+                    key={item.id}
+                    item={item}
+                    onActionClick={handleActionClick}
+                    onMarkRead={markOneRead}
+                  />
+                ))}
+              </div>
+              <Pagination
+                currentPage={safePage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                className="mt-4"
+              />
+            </>
           )}
         </div>
       </AccountPageShell>

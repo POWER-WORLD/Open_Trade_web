@@ -8,6 +8,7 @@ import { DEFAULT_NEW_FILTERS } from "@/components/layout/new/newFilterTypes";
 import type { NewFilterState, NewSortBy } from "@/components/layout/new/newFilterTypes";
 import type { ProductData } from "@/types/product";
 import type { ServiceData } from "@/types/service";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface NewThingsShellProps {
   productsData: ProductData[];
@@ -71,7 +72,7 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/80 bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-0.5 text-xs font-black uppercase tracking-wider text-emerald-900 shadow-2xs">
-                <i className="fa-solid fa-sparkles text-emerald-600 text-xs" aria-hidden="true" />
+                <AppIcon name="sparkles" className="text-emerald-600 text-xs" aria-hidden="true" />
                 <span>Fresh Discoveries</span>
               </div>
               <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl lg:text-[2rem]">
@@ -101,7 +102,7 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
                     : "text-slate-600 hover:text-slate-950 hover:bg-white/50"
                 } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500`}
               >
-                <i className="fa-solid fa-box text-xs text-amber-500" aria-hidden="true" />
+                <AppIcon name="box" className="text-xs text-amber-500" aria-hidden="true" />
                 <span>New Products</span>
               </button>
               <button
@@ -117,7 +118,7 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
                     : "text-slate-600 hover:text-slate-950 hover:bg-white/50"
                 } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500`}
               >
-                <i className="fa-solid fa-screwdriver-wrench text-xs text-amber-500" aria-hidden="true" />
+                <AppIcon name="screwdriver-wrench" className="text-xs text-amber-500" aria-hidden="true" />
                 <span>New Services</span>
               </button>
             </div>
@@ -134,10 +135,9 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
                 Search New Arrivals
               </label>
               <div className="relative">
-                <i
-                  className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"
-                  aria-hidden="true"
-                />
+                <AppIcon
+                  name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"
+                  aria-hidden="true" />
                 <input
                   id={searchInputId}
                   type="text"
@@ -157,7 +157,7 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
                     onClick={handleClearSearch}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
                   >
-                    <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
+                    <AppIcon name="xmark" className="text-xs" aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
@@ -224,7 +224,7 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
                 onClick={resetFilters}
                 className="h-9 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
               >
-                <i className="fa-solid fa-rotate-left mr-1 text-[11px]" aria-hidden="true" />
+                <AppIcon name="rotate-left" className="mr-1 text-[11px]" aria-hidden="true" />
                 Reset
               </button>
             </div>

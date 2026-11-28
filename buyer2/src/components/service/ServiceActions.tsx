@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import { CircularSpinner } from "@/components/ui/SkeletonLoader";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServiceActionsProps = {
   isBookable: boolean;
@@ -54,7 +55,7 @@ export const ServiceActions = memo(function ServiceActions({
           {isSaveBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-700" />
           ) : (
-            <i className={`${isSaved ? "fa-solid text-rose-500" : "fa-regular"} fa-heart text-base`} />
+            <AppIcon name={`${isSaved ? "fa-solid text-rose-500" : "fa-regular"} fa-heart text-base`} />
           )}
         </button>
 
@@ -69,7 +70,7 @@ export const ServiceActions = memo(function ServiceActions({
           {isCartBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />
           ) : (
-            <i className="fa-solid fa-briefcase text-xs" />
+            <AppIcon name="briefcase" className="text-xs" />
           )}
           <span className="truncate">{isCartBusy ? "Adding..." : "Add to Cart"}</span>
         </button>
@@ -85,7 +86,7 @@ export const ServiceActions = memo(function ServiceActions({
           {isBookBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />
           ) : (
-            <i className="fa-solid fa-calendar-check text-xs" />
+            <AppIcon name="calendar-check" className="text-xs" />
           )}
           <span className="truncate">{isBookBusy ? "Opening..." : "Book Now"}</span>
         </button>
@@ -108,7 +109,7 @@ export const ServiceActions = memo(function ServiceActions({
           {isBookBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />
           ) : (
-            <i className="fa-solid fa-calendar-check text-sm" />
+            <AppIcon name="calendar-check" className="text-sm" />
           )}
           <span>{isBookBusy ? "Opening Schedule..." : "Book Service Now"}</span>
         </button>
@@ -123,7 +124,7 @@ export const ServiceActions = memo(function ServiceActions({
           {isCartBusy ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" />
           ) : (
-            <i className="fa-solid fa-briefcase text-sm" />
+            <AppIcon name="briefcase" className="text-sm" />
           )}
           <span>{isCartBusy ? "Adding..." : "Add to Work Cart"}</span>
         </button>
@@ -136,7 +137,7 @@ export const ServiceActions = memo(function ServiceActions({
           onClick={onContactProvider}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <i className="fa-regular fa-comment-dots text-xs text-slate-500" />
+          <AppIcon name="comment-dots" className="text-xs text-slate-500" />
           <span>Contact Provider</span>
         </button>
 
@@ -154,7 +155,7 @@ export const ServiceActions = memo(function ServiceActions({
           {isSaveBusy ? (
             <CircularSpinner sizeClass="h-3.5 w-3.5" colorClass="border-slate-700" />
           ) : (
-            <i className={`${isSaved ? "fa-solid text-rose-500" : "fa-regular"} fa-heart text-xs`} />
+            <AppIcon name={`${isSaved ? "fa-solid text-rose-500" : "fa-regular"} fa-heart text-xs`} />
           )}
           <span>{isSaveBusy ? "Saving..." : isSaved ? "Saved" : "Save Service"}</span>
         </button>
@@ -166,7 +167,7 @@ export const ServiceActions = memo(function ServiceActions({
           onClick={onCompare}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100"
         >
-          <i className="fa-solid fa-scale-balanced text-xs" />
+          <AppIcon name="scale-balanced" className="text-xs" />
           <span>Compare With Similar Services</span>
         </button>
       )}

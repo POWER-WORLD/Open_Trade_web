@@ -16,6 +16,7 @@ import {
   logout,
 } from "@/services/auth";
 import type { BuyerAddress, BuyerCartItem, BuyerProfile, BuyerUser } from "@/types/account";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface NavbarRowTwoProps {
   onOpenMobileMenu: () => void;
@@ -63,6 +64,7 @@ export const NavbarRowTwo = memo(function NavbarRowTwo({
     };
 
     let isSyncing = false;
+    let activeController: AbortController | null = null;
 
     const syncCartOnly = async () => {
       if (!isAuthenticated()) {
@@ -90,6 +92,8 @@ export const NavbarRowTwo = memo(function NavbarRowTwo({
     const syncNavbarState = async () => {
       if (isSyncing) return;
       isSyncing = true;
+      activeController?.abort();
+      activeController = new AbortController();
 
       try {
         const user = getUser() as BuyerUser | null;
@@ -197,6 +201,7 @@ export const NavbarRowTwo = memo(function NavbarRowTwo({
 
     return () => {
       isMounted = false;
+      activeController?.abort();
       window.removeEventListener("storage", handleSync);
       window.removeEventListener(CART_UPDATED_EVENT_NAME, handleCartSync);
       window.removeEventListener(AUTH_CHANGED_EVENT_NAME, handleSync);
@@ -296,14 +301,14 @@ const NavbarLogo = memo(function NavbarLogo({
           className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-amber-50 hover:text-amber-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           aria-label="View messages and notifications"
         >
-          <i className="fa-regular fa-bell text-lg" />
+          <AppIcon name="bell" className="text-lg" />
         </Link>
         <Link
           href={cartHref}
           className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-slate-800 hover:bg-amber-50 hover:text-amber-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           aria-label={`Shopping cart with ${productCartCount} products and ${serviceCartCount} services`}
         >
-          <i className="fa-solid fa-shopping-cart text-lg text-slate-800" />
+          <AppIcon name="shopping-cart" className="text-lg text-slate-800" />
           <span className="inline-flex flex-col items-center rounded-md bg-gradient-to-r from-amber-400 to-amber-500 px-1.5 py-[2px] text-[9px] font-extrabold leading-none text-slate-950 shadow-xs">
             <span>{`P:${productCartCount}`}</span>
             <span>{`S:${serviceCartCount}`}</span>
@@ -319,7 +324,7 @@ const NavbarLogo = memo(function NavbarLogo({
           aria-expanded={isMobileMenuOpen}
           aria-controls="mobile-navigation-drawer"
         >
-          <i className="fa-solid fa-bars text-lg" />
+          <AppIcon name="bars" className="text-lg" />
         </button>
       </div>
     </div>
@@ -458,7 +463,7 @@ const NavbarSearch = memo(function NavbarSearch() {
               className="mr-2 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-500 transition-colors"
               aria-label="Clear search input"
             >
-              <i className="fa-solid fa-xmark text-xs" />
+              <AppIcon name="xmark" className="text-xs" />
             </button>
           )}
 
@@ -480,7 +485,7 @@ const NavbarSearch = memo(function NavbarSearch() {
           {isSearching ? (
             <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />
           ) : (
-            <i className="fa-solid fa-magnifying-glass text-slate-950 text-sm" />
+            <AppIcon name="magnifying-glass" className="text-slate-950 text-sm" />
           )}
         </button>
       </div>
@@ -562,7 +567,7 @@ const NavbarActions = memo(function NavbarActions({
           aria-controls="account-dropdown-menu"
         >
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-            <i className="fa-regular fa-user text-sm" />
+            <AppIcon name="user" className="text-sm" />
           </div>
           <div className="text-left leading-tight">
             <div className="text-[11px] font-medium text-slate-500">
@@ -570,11 +575,10 @@ const NavbarActions = memo(function NavbarActions({
             </div>
             <div className="font-bold flex items-center text-xs sm:text-sm text-slate-900">
               Account &amp; Lists
-              <i
-                className={`fa-solid fa-chevron-down text-[10px] ml-1.5 text-slate-400 transition-transform duration-200 ${
+              <AppIcon
+                name={`fa-solid fa-chevron-down text-[10px] ml-1.5 text-slate-400 transition-transform duration-200 ${
                   accountMenuOpen ? "rotate-180 text-amber-600" : "group-hover:text-amber-600"
-                }`}
-              />
+                }`} />
             </div>
           </div>
         </button>
@@ -747,7 +751,7 @@ const NavbarActions = memo(function NavbarActions({
         className="flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-slate-700 transition-all hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
         aria-label="Messages & Notifications"
       >
-        <i className="fa-regular fa-bell text-lg" />
+        <AppIcon name="bell" className="text-lg" />
       </Link>
 
       {/* Cart Button */}
@@ -760,7 +764,7 @@ const NavbarActions = memo(function NavbarActions({
         }`}
       >
         <div className="relative">
-          <i className="fa-solid fa-shopping-cart text-xl text-slate-800" />
+          <AppIcon name="shopping-cart" className="text-xl text-slate-800" />
         </div>
         <div className="flex flex-col items-start leading-tight">
           <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">

@@ -8,6 +8,7 @@
 "use client";
 
 import { memo, useCallback, useMemo } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export type PaginationProps = {
   currentPage: number;
@@ -92,7 +93,7 @@ export const Pagination = memo(function Pagination({
           aria-label="Go to first page"
           className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
         >
-          <i className="fa-solid fa-angles-left text-[11px]" aria-hidden="true" />
+          <AppIcon name="angles-left" className="text-[11px]" aria-hidden="true" />
         </button>
       ) : null}
 
@@ -104,7 +105,7 @@ export const Pagination = memo(function Pagination({
         aria-label="Go to previous page"
         className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
       >
-        <i className="fa-solid fa-chevron-left text-[10px]" aria-hidden="true" />
+        <AppIcon name="chevron-left" className="text-[10px]" aria-hidden="true" />
         <span className="hidden xs:inline">Prev</span>
       </button>
 
@@ -160,7 +161,7 @@ export const Pagination = memo(function Pagination({
         className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
       >
         <span className="hidden xs:inline">Next</span>
-        <i className="fa-solid fa-chevron-right text-[10px]" aria-hidden="true" />
+        <AppIcon name="chevron-right" className="text-[10px]" aria-hidden="true" />
       </button>
 
       {/* Optional Last Page Button */}
@@ -172,7 +173,7 @@ export const Pagination = memo(function Pagination({
           aria-label="Go to last page"
           className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
         >
-          <i className="fa-solid fa-angles-right text-[11px]" aria-hidden="true" />
+          <AppIcon name="angles-right" className="text-[11px]" aria-hidden="true" />
         </button>
       ) : null}
     </nav>

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
 
 type UploadResourceType = 'image' | 'video' | 'raw' | 'auto';
@@ -241,8 +242,10 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
                 <div key={`${preview}-${index}`} className="relative border rounded-lg p-2 bg-white">
                   {preview ? (
                     <img
-                      src={preview}
+                      src={buildCloudinaryUrl(preview, { width: 256 })}
                       alt={`Upload ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
                       className="h-24 w-full object-cover rounded-md"
                     />
                   ) : (
@@ -302,8 +305,12 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
       )}
       {previewUrl && (
         <img
-          src={previewUrl}
+          src={buildCloudinaryUrl(previewUrl, { width: 128, height: 128, crop: 'fill' })}
           alt={previewAlt}
+          width={64}
+          height={64}
+          loading="lazy"
+          decoding="async"
           className={cn('mt-2 h-16 w-16 rounded object-cover border border-gray-200', previewClassName)}
         />
       )}

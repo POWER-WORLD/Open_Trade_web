@@ -110,6 +110,7 @@ productSchema.pre('save', function (next) {
 });
 
 productSchema.index({ shop_id: 1, createdAt: -1 });
+productSchema.index({ shop_id: 1, updatedAt: -1 });
 productSchema.index({ shop_id: 1, product_status: 1, createdAt: -1 });
 
 export const Product = mongoose.models.Product || mongoose.model('Product', productSchema);

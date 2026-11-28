@@ -13,6 +13,8 @@ import { clearAuthData, getUser, setUser } from "@/services/auth";
 import { uploadFileDirectToCloudinary } from "@/services/cloudinaryUpload";
 import type { BuyerPreferences, BuyerProfile } from "@/types/account";
 import type { InputFieldProps } from "@/types/form";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -727,7 +729,7 @@ export default function SettingsPage() {
                           fill
                           sizes="80px"
                           className="object-cover"
-                          unoptimized
+                          unoptimized={shouldUnoptimizeImage(avatarUrl)}
                         />
                       </div>
                     ) : (
@@ -737,7 +739,7 @@ export default function SettingsPage() {
                     )}
                     {isUploadingAvatar && (
                       <div className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-900/60 text-white">
-                        <i className="fa-solid fa-circle-notch animate-spin text-lg" />
+                        <AppIcon name="circle-notch" className="animate-spin text-lg" />
                       </div>
                     )}
                   </div>
@@ -760,7 +762,7 @@ export default function SettingsPage() {
                           isUploadingAvatar ? "pointer-events-none opacity-50" : ""
                         }`}
                       >
-                        <i className="fa-solid fa-camera text-primary" />
+                        <AppIcon name="camera" className="text-primary" />
                         <span>{avatarUrl ? "Change Photo" : "Upload Photo"}</span>
                         <input
                           type="file"
@@ -777,7 +779,7 @@ export default function SettingsPage() {
                           disabled={isUploadingAvatar}
                           className="inline-flex items-center gap-1 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition disabled:opacity-50"
                         >
-                          <i className="fa-solid fa-trash-can text-xs" />
+                          <AppIcon name="trash-can" className="text-xs" />
                           Remove
                         </button>
                       )}
@@ -886,7 +888,7 @@ export default function SettingsPage() {
                   disabled={isLoading || isSaving}
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:cursor-not-allowed disabled:opacity-70 shadow-xs"
                 >
-                  <i className="fa-solid fa-floppy-disk" aria-hidden="true" />
+                  <AppIcon name="floppy-disk" aria-hidden="true" />
                   {isSaving ? "Saving changes..." : "Save Changes"}
                 </button>
               </div>
@@ -910,11 +912,11 @@ export default function SettingsPage() {
                       <p className="text-sm font-semibold text-slate-900">{profile?.buyer_email}</p>
                       {profile?.buyer_email_verified ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                          <AppIcon name="circle-check" className="text-[10px]" /> Verified
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                          <AppIcon name="triangle-exclamation" className="text-[10px]" /> Unverified
                         </span>
                       )}
                     </div>
@@ -948,11 +950,11 @@ export default function SettingsPage() {
                       <p className="text-sm font-semibold text-slate-900">{profile?.buyer_phone_number}</p>
                       {profile?.buyer_phone_verified ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                          <i className="fa-solid fa-circle-check text-[10px]" /> Verified
+                          <AppIcon name="circle-check" className="text-[10px]" /> Verified
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                          <i className="fa-solid fa-triangle-exclamation text-[10px]" /> Unverified
+                          <AppIcon name="triangle-exclamation" className="text-[10px]" /> Unverified
                         </span>
                       )}
                     </div>
@@ -1114,7 +1116,7 @@ export default function SettingsPage() {
                     disabled={isSavingPreferences}
                     className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:opacity-50 shadow-xs"
                   >
-                    <i className="fa-solid fa-sliders" />
+                    <AppIcon name="sliders" />
                     {isSavingPreferences ? "Saving Preferences..." : "Save Preferences"}
                   </button>
                 </div>
@@ -1125,7 +1127,7 @@ export default function SettingsPage() {
             <article id="danger-zone" className="rounded-2xl border-2 border-rose-200 bg-rose-50/40 p-5 shadow-sm sm:p-6">
               <div className="flex items-start gap-4">
                 <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
-                  <i className="fa-solid fa-triangle-exclamation text-2xl" />
+                  <AppIcon name="triangle-exclamation" className="text-2xl" />
                 </div>
                 <div className="flex-1">
                   <h2 className="text-xl font-bold text-rose-900">Danger Zone: Permanent Account Deletion</h2>
@@ -1164,7 +1166,7 @@ export default function SettingsPage() {
                       disabled={isLoading}
                       className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-50"
                     >
-                      <i className="fa-solid fa-trash-can" aria-hidden="true" />
+                      <AppIcon name="trash-can" aria-hidden="true" />
                       Delete Account Permanently
                     </button>
                   </div>
@@ -1228,12 +1230,12 @@ export default function SettingsPage() {
               disabled={isUpdatingEmail || isSendingEmailOtp}
               className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
             >
-              <i className="fa-solid fa-xmark text-sm" />
+              <AppIcon name="xmark" className="text-sm" />
             </button>
 
             <div className="text-center mb-6">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-dark">
-                <i className="fa-regular fa-envelope text-2xl" />
+                <AppIcon name="envelope" className="text-2xl" />
               </div>
               <h3 className="text-xl font-bold text-slate-900">Update Email Address</h3>
               <p className="mt-2 text-sm text-slate-600">
@@ -1263,7 +1265,7 @@ export default function SettingsPage() {
                 >
                   {isSendingEmailOtp ? (
                     <>
-                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      <AppIcon name="circle-notch" className="animate-spin" />
                       Sending Code...
                     </>
                   ) : (
@@ -1301,7 +1303,7 @@ export default function SettingsPage() {
                 >
                   {isUpdatingEmail ? (
                     <>
-                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      <AppIcon name="circle-notch" className="animate-spin" />
                       Verifying...
                     </>
                   ) : (
@@ -1332,12 +1334,12 @@ export default function SettingsPage() {
               disabled={isUpdatingPhone || isSendingPhoneOtp}
               className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
             >
-              <i className="fa-solid fa-xmark text-sm" />
+              <AppIcon name="xmark" className="text-sm" />
             </button>
 
             <div className="text-center mb-6">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
-                <i className="fa-solid fa-phone text-2xl" />
+                <AppIcon name="phone" className="text-2xl" />
               </div>
               <h3 className="text-xl font-bold text-slate-900">
                 {phoneStep === 1 ? "Update Mobile Number" : "Verify Mobile Number"}
@@ -1370,7 +1372,7 @@ export default function SettingsPage() {
                 >
                   {isUpdatingPhone ? (
                     <>
-                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      <AppIcon name="circle-notch" className="animate-spin" />
                       Saving...
                     </>
                   ) : (
@@ -1408,7 +1410,7 @@ export default function SettingsPage() {
                 >
                   {isUpdatingPhone ? (
                     <>
-                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      <AppIcon name="circle-notch" className="animate-spin" />
                       Verifying...
                     </>
                   ) : (
@@ -1439,12 +1441,12 @@ export default function SettingsPage() {
               disabled={isDeletingAccount}
               className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
             >
-              <i className="fa-solid fa-xmark text-sm" />
+              <AppIcon name="xmark" className="text-sm" />
             </button>
 
             <div className="text-center mb-5">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
-                <i className="fa-solid fa-triangle-exclamation text-2xl" />
+                <AppIcon name="triangle-exclamation" className="text-2xl" />
               </div>
               <h3 className="text-xl font-bold text-slate-900">Permanently Delete Account</h3>
               <p className="mt-1 text-xs text-rose-600 font-bold uppercase tracking-wider">
@@ -1460,7 +1462,7 @@ export default function SettingsPage() {
 
             {deleteError && (
               <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
-                <i className="fa-solid fa-circle-exclamation mr-1.5" />
+                <AppIcon name="circle-exclamation" className="mr-1.5" />
                 {deleteError}
               </div>
             )}
@@ -1545,12 +1547,12 @@ export default function SettingsPage() {
                 >
                   {isDeletingAccount ? (
                     <>
-                      <i className="fa-solid fa-circle-notch animate-spin" />
+                      <AppIcon name="circle-notch" className="animate-spin" />
                       <span>Deleting Account...</span>
                     </>
                   ) : (
                     <>
-                      <i className="fa-solid fa-trash-can" />
+                      <AppIcon name="trash-can" />
                       <span>Permanently Delete My Account</span>
                     </>
                   )}

@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { memo } from "react";
 import type { ShopData } from "@/types/shop";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ProductSellerInfoProps = {
   shop?: ShopData;
@@ -19,7 +21,7 @@ export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand =
       >
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-            <i className="fa-solid fa-store text-base" />
+            <AppIcon name="store" className="text-base" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900">Sold & Fulfilled by {brand}</h3>
@@ -56,7 +58,7 @@ export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand =
                 fill
                 sizes="48px"
                 className="object-cover"
-                unoptimized
+                unoptimized={shouldUnoptimizeImage(avatarUrl)}
                 loading="lazy"
               />
             </div>
@@ -74,7 +76,7 @@ export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand =
                   title="Verified Merchant"
                   className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200"
                 >
-                  <i className="fa-solid fa-circle-check text-[9px]" />
+                  <AppIcon name="circle-check" className="text-[9px]" />
                   Verified
                 </span>
               )}
@@ -89,7 +91,7 @@ export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand =
           href={shopHref}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <i className="fa-solid fa-store text-xs" />
+          <AppIcon name="store" className="text-xs" />
           <span>Visit Storefront</span>
         </Link>
       </div>
@@ -98,7 +100,7 @@ export const ProductSellerInfo = memo(function ProductSellerInfo({ shop, brand =
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Merchant Rating</p>
           <p className="mt-0.5 text-sm font-extrabold text-slate-900">
-            <i className="fa-solid fa-star text-amber-500 text-[11px] mr-1" />
+            <AppIcon name="star" className="text-amber-500 text-[11px] mr-1" />
             {sellerRating > 0 ? sellerRating.toFixed(1) : "0.0"}
           </p>
         </div>

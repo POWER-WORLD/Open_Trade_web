@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { memo, useState } from "react";
+import { memo, useId, useState } from "react";
 
 import { CardWrapper } from "@/components/ui/CardWrapper";
 import { EcomImage } from "@/components/ui/EcomImage";
@@ -11,7 +11,6 @@ import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import { getProviderDetailHref } from "@/utils/detailRoutes";
 import {
-  formatRating,
   formatResponseTime,
   formatReviewsCount,
   formatYears,
@@ -389,6 +388,8 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   onWatchlist,
   onAddToWishlist,
 }: ServiceProvidersCardProps) {
+  const gradientId = useId();
+  const resolvedGradientId = `spMetallicGradient-${gradientId}`;
   const resolved_provider_id = provider_id || "";
   const resolvedSlug = slug || resolved_provider_id;
   const resolvedBannerImage = provider_banner_url || bannerImage?.trim() || fallbackBannerImage;
@@ -611,13 +612,9 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
   };
 
   return (
-    <CardWrapper className="group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-white/80 bg-white/80 shadow-[0_10px_30px_rgba(0,0,0,0.05)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white hover:shadow-[0_16px_36px_rgba(0,0,0,0.08)]">
-      {/* ── Ambient cyan-teal glassmorphic backlight glow matching ShopCard ── */}
-      <div className="pointer-events-none absolute -inset-8 -z-10 opacity-60">
-        <div className="absolute top-1/4 -left-10 h-52 w-52 rounded-full bg-cyan-200/30 blur-3xl" />
-        <div className="absolute top-1/2 -right-10 h-52 w-52 rounded-full bg-amber-300/20 blur-3xl" />
-        <div className="absolute -bottom-6 left-1/3 h-52 w-52 rounded-full bg-pink-100/35 blur-3xl" />
-      </div>
+    <CardWrapper className="group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-slate-200/80 bg-white/95 shadow-[0_10px_30px_rgba(0,0,0,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-200/80 hover:shadow-[0_16px_36px_rgba(0,0,0,0.08)]">
+      {/* ── Lightweight ambient glow backlight ── */}
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_left,rgba(165,243,252,0.28),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(253,230,138,0.24),transparent_55%)]" />
 
       {/* ── Top Banner Image & Badges (Matching ShopCard height and border-radius) ── */}
       <div className="relative h-32 sm:h-36 w-full overflow-hidden rounded-t-[20px]">
@@ -676,20 +673,20 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
             ) : (
               <svg viewBox="0 0 100 100" className="h-full w-full p-2" fill="none">
                 <defs>
-                  <linearGradient id="spMetallicGradientRefined" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <linearGradient id={resolvedGradientId} x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#ffffff" />
                     <stop offset="40%" stopColor="#d1d5db" />
                     <stop offset="70%" stopColor="#9ca3af" />
                     <stop offset="100%" stopColor="#f3f4f6" />
                   </linearGradient>
                 </defs>
-                <circle cx="50" cy="50" r="45" stroke="url(#spMetallicGradientRefined)" strokeWidth="3" fill="none" opacity="0.6" />
+                <circle cx="50" cy="50" r="45" stroke={`url(#${resolvedGradientId})`} strokeWidth="3" fill="none" opacity="0.6" />
                 <text
                   x="50"
                   y="58"
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fill="url(#spMetallicGradientRefined)"
+                  fill={`url(#${resolvedGradientId})`}
                   fontSize="36"
                   fontWeight="800"
                   fontFamily="system-ui, -apple-system, sans-serif"
@@ -729,7 +726,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
       {/* ── 2x2 Refined Glassmorphic Stats Grid (Exact match with ShopCard) ── */}
       <div className="grid grid-cols-2 gap-2 px-3.5 pt-2.5 pb-1.5">
         {/* 1. Rating */}
-        <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-white/80 bg-white/60 p-2 sm:p-2.5 shadow-2xs backdrop-blur-md transition-all hover:bg-white/80">
+        <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 p-2 sm:p-2.5 shadow-2xs transition-colors hover:bg-slate-100/70">
           <div className="flex h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/50 bg-slate-100/70 text-slate-700">
             <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
               <path strokeLinecap="round" strokeLinejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
@@ -745,7 +742,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
         </div>
 
         {/* 2. Response Time */}
-        <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-white/80 bg-white/60 p-2 sm:p-2.5 shadow-2xs backdrop-blur-md transition-all hover:bg-white/80">
+        <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 p-2 sm:p-2.5 shadow-2xs transition-colors hover:bg-slate-100/70">
           <div className="flex h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/50 bg-slate-100/70 text-slate-700">
             <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
               <circle cx="12" cy="12" r="10" />
@@ -760,7 +757,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
 
         {/* 3. Services (with interactive popover showing all listed services if present) */}
         <div
-          className="relative group/svc flex items-center gap-2 sm:gap-2.5 rounded-xl border border-white/80 bg-white/60 p-2 sm:p-2.5 shadow-2xs backdrop-blur-md transition-all hover:bg-white/80 cursor-pointer"
+          className="relative group/svc flex items-center gap-2 sm:gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 p-2 sm:p-2.5 shadow-2xs transition-colors hover:bg-slate-100/70 cursor-pointer"
           onMouseEnter={() => setIsServicesHovered(true)}
           onMouseLeave={() => setIsServicesHovered(false)}
           onFocus={() => setIsServicesHovered(true)}
@@ -773,7 +770,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
             <div
               role="tooltip"
               aria-hidden={!isServicesHovered}
-              className={`absolute bottom-full left-1/2 mb-2 w-72 max-w-[calc(100vw-2.5rem)] -translate-x-1/2 rounded-xl border border-white/90 bg-white/95 p-3 text-left shadow-xl shadow-slate-900/10 backdrop-blur-2xl transition-all duration-200 z-30 ${
+              className={`absolute bottom-full left-1/2 mb-2 w-72 max-w-[calc(100vw-2.5rem)] -translate-x-1/2 rounded-xl border border-slate-200/90 bg-white/98 p-3 text-left shadow-xl shadow-slate-900/10 transition-all duration-200 z-30 ${
                 isServicesHovered
                   ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
                   : "opacity-0 translate-y-1 scale-95 pointer-events-none"
@@ -828,7 +825,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
         </div>
 
         {/* 4. Years on Platform */}
-        <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-white/80 bg-white/60 p-2 sm:p-2.5 shadow-2xs backdrop-blur-md transition-all hover:bg-white/80">
+        <div className="flex items-center gap-2 sm:gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 p-2 sm:p-2.5 shadow-2xs transition-colors hover:bg-slate-100/70">
           <div className="flex h-7.5 w-7.5 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/50 bg-slate-100/70 text-slate-700">
             <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -857,7 +854,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
           aria-hidden={!isLocationHovered}
           onMouseEnter={() => setIsLocationHovered(true)}
           onMouseLeave={() => setIsLocationHovered(false)}
-          className={`absolute bottom-full left-1/2 mb-2 w-72 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-xl border border-white/90 bg-white/95 p-3 text-left shadow-xl shadow-slate-900/10 backdrop-blur-2xl transition-all duration-200 z-30 ${
+          className={`absolute bottom-full left-1/2 mb-2 w-72 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-xl border border-slate-200/90 bg-white/98 p-3 text-left shadow-xl shadow-slate-900/10 transition-all duration-200 z-30 ${
             isLocationHovered
               ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
               : "opacity-0 translate-y-1 scale-95 pointer-events-none"
@@ -943,7 +940,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
         <button
           type="button"
           onClick={handleMessage}
-          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-white/90 bg-white/70 shadow-2xs backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:border-amber-300 hover:shadow-xs active:scale-95"
+          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:scale-105 hover:bg-white hover:border-amber-300 hover:shadow-xs active:scale-95"
           aria-label="Message provider"
           title="Message provider"
         >
@@ -973,7 +970,7 @@ export const ServiceProvidersCard = memo(function ServiceProvidersCard({
           onClick={() => void handleWatchlist()}
           disabled={isWatchlistBusy}
           aria-busy={isWatchlistBusy}
-          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-white/90 bg-white/70 shadow-2xs backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:border-amber-300 hover:shadow-xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
+          className="group flex h-9 w-9 sm:h-9.5 sm:w-9.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:scale-105 hover:bg-white hover:border-amber-300 hover:shadow-xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
           aria-label="Add to Watchlist"
           title="Add to Watchlist"
         >

@@ -1,18 +1,61 @@
 import { AppError } from '../../shared/base/AppError.js';
 import { urlsConfig } from '../../config/urls.config.js';
 import { authConfig } from '../../config/auth.config.js';
+import { fetchJsonWithTimeout } from '../../utils/httpClient.js';
 
 const getBuyerBackendUrl = () => {
-  const url = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
-  return url;
+  return (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
 };
 
 const getInternalKey = () => {
-  const rawKey = authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || process.env.INTERNAL_SERVICE_KEY || 'openedtrade-internal-service-key-2026';
+  const rawKey =
+    authConfig.internalServiceKeys?.seller ||
+    process.env.SELLER_INTERNAL_API_KEY ||
+    process.env.INTERNAL_SERVICE_KEY ||
+    'openedtrade-internal-service-key-2026';
   return String(rawKey || '').replace(/^["']|["']$/g, '').trim();
 };
 
 const normalizeText = (value, fallback = '') => String(value ?? fallback).trim();
+
+const formatReview = (item) => ({
+  review_id: item.review_id || String(item._id || ''),
+  shop_id: item.shop_id || '',
+  seller_id: item.seller_id || '',
+  target_type: item.target_type || item.review_entity_type || '',
+  target_id: item.target_id || item.review_entity_id || '',
+  target_name: item.target_name || item.review_entity_name || '',
+  buyer_id: item.buyer_id || item.reviewer_id || '',
+  buyer_name: item.buyer_name || item.reviewer_name || 'Anonymous',
+  rating: Number(item.rating ?? item.review_rating ?? 5),
+  title: item.title || item.review_title || '',
+  comment: item.comment || item.review_description || '',
+  status: item.status || item.review_status || 'published',
+  verified_purchase: Boolean(item.verified_purchase ?? item.is_verified_purchase),
+  helpful_count: Number(item.helpful_count ?? 0),
+  response: {
+    text: item.response?.text || '',
+    responded_by: item.response?.responded_by || '',
+    responded_at: item.response?.responded_at || null
+  },
+  created_at: item.created_at || item.createdAt || '',
+  updated_at: item.updated_at || item.updatedAt || ''
+});
+
+async function requestBuyerReviews(url, options = {}) {
+  try {
+    return await fetchJsonWithTimeout(url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        'x-internal-service-key': getInternalKey()
+      },
+      timeoutMs: 8000
+    });
+  } catch (error) {
+    throw new AppError(error?.code === 'CIRCUIT_OPEN' ? 503 : 504, `Buyer service unavailable: ${error.message}`);
+  }
+}
 
 export class ReviewsRatingsService {
   /**
@@ -39,44 +82,13 @@ export class ReviewsRatingsService {
     if (filters.limit) queryParams.set('limit', String(filters.limit));
 
     const url = `${buyerBackendUrl}/api/internal/reviews?${queryParams.toString()}`;
-
-    const res = await fetch(url, {
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
+    const res = await requestBuyerReviews(url, { method: 'GET', retries: 1 });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new AppError(res.status === 401 || res.status === 403 ? 502 : res.status, `Failed to fetch reviews: ${errText}`);
+      throw new AppError(res.status === 401 || res.status === 403 ? 502 : res.status, `Failed to fetch reviews: ${res.text}`);
     }
 
-    const json = await res.json();
-    const data = json.data || {};
-
-    const formatReview = (item) => ({
-      review_id: item.review_id || String(item._id || ''),
-      shop_id: item.shop_id || '',
-      seller_id: item.seller_id || '',
-      target_type: item.target_type || item.review_entity_type || '',
-      target_id: item.target_id || item.review_entity_id || '',
-      target_name: item.target_name || item.review_entity_name || '',
-      buyer_id: item.buyer_id || item.reviewer_id || '',
-      buyer_name: item.buyer_name || item.reviewer_name || 'Anonymous',
-      rating: Number(item.rating ?? item.review_rating ?? 5),
-      title: item.title || item.review_title || '',
-      comment: item.comment || item.review_description || '',
-      status: item.status || item.review_status || 'published',
-      verified_purchase: Boolean(item.verified_purchase ?? item.is_verified_purchase),
-      helpful_count: Number(item.helpful_count ?? 0),
-      response: {
-        text: item.response?.text || '',
-        responded_by: item.response?.responded_by || '',
-        responded_at: item.response?.responded_at || null
-      },
-      created_at: item.created_at || item.createdAt || '',
-      updated_at: item.updated_at || item.updatedAt || ''
-    });
+    const data = res.data?.data || {};
 
     return {
       reviews: (data.items || []).map(formatReview),
@@ -105,22 +117,14 @@ export class ReviewsRatingsService {
     if (filters.target_id) queryParams.set('target_id', normalizeText(filters.target_id));
 
     const url = `${buyerBackendUrl}/api/internal/reviews/stats?${queryParams.toString()}`;
-
-    const res = await fetch(url, {
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
+    const res = await requestBuyerReviews(url, { method: 'GET', retries: 1 });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new AppError(res.status === 401 || res.status === 403 ? 502 : res.status, `Failed to fetch review stats: ${errText}`);
+      throw new AppError(res.status === 401 || res.status === 403 ? 502 : res.status, `Failed to fetch review stats: ${res.text}`);
     }
 
-    const json = await res.json();
-
     return {
-      stats: json.data || {
+      stats: res.data?.data || {
         totalReviews: 0,
         averageRating: 0,
         respondedCount: 0,
@@ -146,48 +150,17 @@ export class ReviewsRatingsService {
 
     const buyerBackendUrl = getBuyerBackendUrl();
     const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shop_id=${encodeURIComponent(shop_id)}`;
-
-    const res = await fetch(url, {
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
+    const res = await requestBuyerReviews(url, { method: 'GET', retries: 1 });
 
     if (!res.ok) {
       if (res.status === 404) {
         throw new AppError(404, 'Review not found');
       }
-      const errText = await res.text();
-      throw new AppError(res.status, `Failed to fetch review: ${errText}`);
+      throw new AppError(res.status, `Failed to fetch review: ${res.text}`);
     }
 
-    const json = await res.json();
     return {
-      review: json.data
-        ? {
-            review_id: json.data.review_id || String(json.data._id || ''),
-            shop_id: json.data.shop_id || '',
-            seller_id: json.data.seller_id || '',
-            target_type: json.data.target_type || json.data.review_entity_type || '',
-            target_id: json.data.target_id || json.data.review_entity_id || '',
-            target_name: json.data.target_name || json.data.review_entity_name || '',
-            buyer_id: json.data.buyer_id || json.data.reviewer_id || '',
-            buyer_name: json.data.buyer_name || json.data.reviewer_name || 'Anonymous',
-            rating: Number(json.data.rating ?? json.data.review_rating ?? 5),
-            title: json.data.title || json.data.review_title || '',
-            comment: json.data.comment || json.data.review_description || '',
-            status: json.data.status || json.data.review_status || 'published',
-            verified_purchase: Boolean(json.data.verified_purchase ?? json.data.is_verified_purchase),
-            helpful_count: Number(json.data.helpful_count ?? 0),
-            response: {
-              text: json.data.response?.text || '',
-              responded_by: json.data.response?.responded_by || '',
-              responded_at: json.data.response?.responded_at || null
-            },
-            created_at: json.data.created_at || json.data.createdAt || '',
-            updated_at: json.data.updated_at || json.data.updatedAt || ''
-          }
-        : null
+      review: res.data?.data ? formatReview(res.data.data) : null
     };
   }
 
@@ -209,30 +182,27 @@ export class ReviewsRatingsService {
 
     const buyerBackendUrl = getBuyerBackendUrl();
     const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}/response`;
-
-    const res = await fetch(url, {
+    const res = await requestBuyerReviews(url, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'x-internal-service-key': getInternalKey()
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
         shop_id,
         responded_by: seller_id || shop_id,
         response_text,
         clear_response: Boolean(clear_response)
-      })
+      }),
+      retries: 0
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new AppError(res.status, `Failed to update review response: ${errText}`);
+      throw new AppError(res.status, `Failed to update review response: ${res.text}`);
     }
 
-    const json = await res.json();
     return {
       message: 'Review response updated successfully',
-      review: json.data
+      review: res.data?.data
     };
   }
 
@@ -250,28 +220,25 @@ export class ReviewsRatingsService {
 
     const buyerBackendUrl = getBuyerBackendUrl();
     const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}/status`;
-
-    const res = await fetch(url, {
+    const res = await requestBuyerReviews(url, {
       method: 'PATCH',
       headers: {
-        'Content-Type': 'application/json',
-        'x-internal-service-key': getInternalKey()
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
         shop_id,
         review_status: status
-      })
+      }),
+      retries: 0
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new AppError(res.status, `Failed to update review status: ${errText}`);
+      throw new AppError(res.status, `Failed to update review status: ${res.text}`);
     }
 
-    const json = await res.json();
     return {
       message: 'Review status updated successfully',
-      review: json.data
+      review: res.data?.data
     };
   }
 
@@ -289,17 +256,10 @@ export class ReviewsRatingsService {
 
     const buyerBackendUrl = getBuyerBackendUrl();
     const url = `${buyerBackendUrl}/api/internal/reviews/${encodeURIComponent(normalizedReviewId)}?shop_id=${encodeURIComponent(shop_id)}`;
-
-    const res = await fetch(url, {
-      method: 'DELETE',
-      headers: {
-        'x-internal-service-key': getInternalKey()
-      }
-    });
+    const res = await requestBuyerReviews(url, { method: 'DELETE', retries: 0 });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new AppError(res.status, `Failed to delete review: ${errText}`);
+      throw new AppError(res.status, `Failed to delete review: ${res.text}`);
     }
 
     return {

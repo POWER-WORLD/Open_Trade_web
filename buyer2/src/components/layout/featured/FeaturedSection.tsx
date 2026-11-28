@@ -2,6 +2,7 @@
 
 import { Children, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export interface FeaturedSectionProps {
   title: string;
@@ -93,7 +94,7 @@ export const FeaturedSection = memo(function FeaturedSection({
         <div className="space-y-1">
           {badgeLabel && (
             <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-gradient-to-r from-amber-50 to-orange-50 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-amber-900 shadow-2xs">
-              <i className="fa-solid fa-crown text-[10px] text-amber-600" aria-hidden="true" />
+              <AppIcon name="crown" className="text-[10px] text-amber-600" aria-hidden="true" />
               <span>{badgeLabel}</span>
             </div>
           )}
@@ -120,7 +121,7 @@ export const FeaturedSection = memo(function FeaturedSection({
               disabled={!canScrollLeft}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-35"
             >
-              <i className="fa-solid fa-chevron-left text-xs" aria-hidden="true" />
+              <AppIcon name="chevron-left" className="text-xs" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -129,7 +130,7 @@ export const FeaturedSection = memo(function FeaturedSection({
               disabled={!canScrollRight}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:cursor-not-allowed disabled:opacity-35"
             >
-              <i className="fa-solid fa-chevron-right text-xs" aria-hidden="true" />
+              <AppIcon name="chevron-right" className="text-xs" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -163,7 +164,7 @@ export const FeaturedSection = memo(function FeaturedSection({
           aria-live="polite"
           className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs sm:text-sm text-slate-500"
         >
-          <i className="fa-solid fa-inbox mb-2 text-2xl text-slate-400" aria-hidden="true" />
+          <AppIcon name="inbox" className="mb-2 text-2xl text-slate-400" aria-hidden="true" />
           <p>No featured items currently available in this category.</p>
         </div>
       )}

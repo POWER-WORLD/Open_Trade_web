@@ -15,6 +15,7 @@ import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ServiceData } from "@/lib/serviceData";
 import type { ServiceProviderData } from "@/types/provider";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 type IndividualProviderShellProps = {
   provider: ServiceProviderData;
@@ -153,7 +154,7 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
             <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
               {provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar ? (
                 <div className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                  <Image src={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar || ''} alt={provider.provider_name} fill sizes="28px" className="object-cover" unoptimized />
+                  <Image src={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar || ''} alt={provider.provider_name} fill sizes="28px" className="object-cover" unoptimized={shouldUnoptimizeImage(provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar || '')} />
                 </div>
               ) : (
                 <div className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-300 bg-gradient-to-br from-amber-400 to-orange-500 text-[10px] font-bold text-slate-950">

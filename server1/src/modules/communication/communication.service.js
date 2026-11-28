@@ -210,6 +210,80 @@ const sanitizeContextPayload = (context) => {
   };
 };
 
+const DISPATCH_TIMEOUT_MS = 5000;
+
+const buildIdentityCandidates = (identityIds = []) => {
+  const candidates = new Set();
+  for (const id of identityIds) {
+    const normalized = normalizeText(id);
+    if (!normalized) continue;
+    candidates.add(normalized);
+    candidates.add(normalized.toUpperCase());
+    candidates.add(normalized.toLowerCase());
+  }
+  return Array.from(candidates);
+};
+
+/**
+ * Builds MongoDB filter for listing notifications without overwriting `$or` clauses.
+ */
+export function buildNotificationFilterQuery({ actorId, notificationType, isRead, search }) {
+  const normalizedActor = normalizeIdentity(actorId);
+  const andClauses = [
+    {
+      $or: [
+        { notification_recipient_id: normalizedActor },
+        { recipientId: normalizedActor }
+      ]
+    }
+  ];
+
+  const normalizedType = normalizeText(notificationType).toLowerCase();
+  if (normalizedType) {
+    andClauses.push({
+      $or: [
+        { notification_type: normalizedType },
+        { type: normalizedType }
+      ]
+    });
+  }
+
+  if (typeof isRead === 'boolean') {
+    andClauses.push({
+      $or: [
+        { notification_is_read: isRead },
+        { isRead }
+      ]
+    });
+  }
+
+  const normalizedSearch = normalizeText(search);
+  if (normalizedSearch) {
+    const escaped = escapeRegex(normalizedSearch);
+    andClauses.push({
+      $or: [
+        { notification_title: { $regex: escaped, $options: 'i' } },
+        { notification_content: { $regex: escaped, $options: 'i' } },
+        { title: { $regex: escaped, $options: 'i' } },
+        { body: { $regex: escaped, $options: 'i' } }
+      ]
+    });
+  }
+
+  return andClauses.length === 1 ? andClauses[0] : { $and: andClauses };
+}
+
+/**
+ * Builds MongoDB filter for unread notifications scoped strictly to the actor.
+ */
+export function buildUnreadNotificationQuery({ actorId, notificationType }) {
+  return buildNotificationFilterQuery({
+    actorId,
+    notificationType,
+    isRead: false
+  });
+}
+
 const dispatchMessageSyncToBuyer = async (payload) => {
   const buyerBackendUrl = (urlsConfig.backend?.buyer || process.env.BUYER_BACKEND_URL || 'http://localhost:5002').replace(/\/+$/, '');
   const url = `${buyerBackendUrl}/api/internal/messages/sync`;
@@ -222,7 +296,8 @@ const dispatchMessageSyncToBuyer = async (payload) => {
         'Content-Type': 'application/json',
         'x-internal-service-key': internalKey
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS)
     });
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
@@ -418,75 +493,78 @@ export class CommunicationService {
       throw new AppError(400, 'user_id is required');
     }
 
-    const messageDerivedConversations = await BuyerMessage.aggregate([
-      {
-        $addFields: {
-          sender_id_norm: { $toUpper: { $ifNull: ['$message_sender_id', '$senderId'] } },
-          receiver_id_norm: { $toUpper: { $ifNull: ['$message_receiver_id', '$receiverId'] } }
-        }
-      },
-      {
-        $match: {
-          $or: [
-            { sender_id_norm: { $in: identityIds } },
-            { receiver_id_norm: { $in: identityIds } }
-          ]
-        }
-      },
-      {
-        $addFields: {
-          participants_key: {
-            $cond: [
-              { $lt: ['$sender_id_norm', '$receiver_id_norm'] },
-              { $concat: ['$sender_id_norm', '::', '$receiver_id_norm'] },
-              { $concat: ['$receiver_id_norm', '::', '$sender_id_norm'] }
-            ]
-          },
-          counterpart_id: {
-            $cond: [{ $in: ['$sender_id_norm', identityIds] }, '$receiver_id_norm', '$sender_id_norm']
-          },
-          participants: {
-            $cond: [
-              { $lt: ['$sender_id_norm', '$receiver_id_norm'] },
-              ['$sender_id_norm', '$receiver_id_norm'],
-              ['$receiver_id_norm', '$sender_id_norm']
-            ]
-          },
-          is_unread_for_requester: {
-            $and: [
-              { $in: ['$receiver_id_norm', identityIds] },
-              { $eq: ['$message_is_read', false] }
+    const identityCandidates = buildIdentityCandidates(identityIds);
+
+    const [messageDerivedConversations, directConversations] = await Promise.all([
+      BuyerMessage.aggregate([
+        {
+          $match: {
+            $or: [
+              { message_sender_id: { $in: identityCandidates } },
+              { message_receiver_id: { $in: identityCandidates } }
             ]
           }
-        }
-      },
-      { $sort: { createdAt: -1 } },
-      {
-        $group: {
-          _id: '$counterpart_id',
-          counterpart_id: { $first: '$counterpart_id' },
-          participants: { $first: '$participants' },
-          conversation_id: { $first: '$message_conversation_id' },
-          all_conversation_ids: { $addToSet: '$message_conversation_id' },
-          participants_key: { $first: '$participants_key' },
-          all_participants_keys: { $addToSet: '$participants_key' },
-          last_message_content: { $first: '$message_content' },
-          last_message_type: { $first: '$message_type' },
-          last_media_name: { $first: '$message_media.original_name' },
-          last_message_at: { $first: '$createdAt' },
-          unread_count: {
-            $sum: {
-              $cond: [{ $eq: ['$is_unread_for_requester', true] }, 1, 0]
+        },
+        {
+          $addFields: {
+            sender_id_norm: { $toUpper: { $ifNull: ['$message_sender_id', '$senderId'] } },
+            receiver_id_norm: { $toUpper: { $ifNull: ['$message_receiver_id', '$receiverId'] } }
+          }
+        },
+        {
+          $addFields: {
+            participants_key: {
+              $cond: [
+                { $lt: ['$sender_id_norm', '$receiver_id_norm'] },
+                { $concat: ['$sender_id_norm', '::', '$receiver_id_norm'] },
+                { $concat: ['$receiver_id_norm', '::', '$sender_id_norm'] }
+              ]
+            },
+            counterpart_id: {
+              $cond: [{ $in: ['$sender_id_norm', identityIds] }, '$receiver_id_norm', '$sender_id_norm']
+            },
+            participants: {
+              $cond: [
+                { $lt: ['$sender_id_norm', '$receiver_id_norm'] },
+                ['$sender_id_norm', '$receiver_id_norm'],
+                ['$receiver_id_norm', '$sender_id_norm']
+              ]
+            },
+            is_unread_for_requester: {
+              $and: [
+                { $in: ['$receiver_id_norm', identityIds] },
+                { $eq: ['$message_is_read', false] }
+              ]
             }
           }
-        }
-      },
-      { $sort: { last_message_at: -1 } }
+        },
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: '$counterpart_id',
+            counterpart_id: { $first: '$counterpart_id' },
+            participants: { $first: '$participants' },
+            conversation_id: { $first: '$message_conversation_id' },
+            all_conversation_ids: { $addToSet: '$message_conversation_id' },
+            participants_key: { $first: '$participants_key' },
+            all_participants_keys: { $addToSet: '$participants_key' },
+            last_message_content: { $first: '$message_content' },
+            last_message_type: { $first: '$message_type' },
+            last_media_name: { $first: '$message_media.original_name' },
+            last_message_at: { $first: '$createdAt' },
+            unread_count: {
+              $sum: {
+                $cond: [{ $eq: ['$is_unread_for_requester', true] }, 1, 0]
+              }
+            }
+          }
+        },
+        { $sort: { last_message_at: -1 } }
+      ]),
+      Conversation.find({
+        participants: { $in: identityCandidates }
+      }).sort({ message_created_at: -1, updatedAt: -1 }).lean()
     ]);
-
-    const directConversations = await Conversation.find({
-      participants: { $in: identityIds }
-    }).sort({ message_created_at: -1, updatedAt: -1 }).lean();
 
     const seenCounterparts = new Set(messageDerivedConversations.map((item) => normalizeIdentity(item.counterpart_id)));
     for (const conv of directConversations) {
@@ -515,25 +593,7 @@ export class CommunicationService {
       return { conversations: [] };
     }
 
-    const allKeys = Array.from(
-      new Set(
-        messageDerivedConversations.flatMap((item) =>
-          Array.isArray(item.all_participants_keys) ? item.all_participants_keys : [item.participants_key]
-        )
-      )
-    ).filter(Boolean);
-
-    const counterpartIds = messageDerivedConversations
-      .map((item) => normalizeIdentity(item.counterpart_id))
-      .filter(Boolean);
-
-    const conversationDocs = await Conversation.find({
-      $or: [
-        { participants_key: { $in: allKeys } },
-        { participants: { $in: counterpartIds } }
-      ]
-    }).sort({ updatedAt: -1, createdAt: -1 }).lean();
-
+    const conversationDocs = directConversations;
     const conversations = [];
 
     for (const item of messageDerivedConversations) {
@@ -548,19 +608,7 @@ export class CommunicationService {
         return allItemKeys.has(cKey) || cHasCounterpart;
       });
 
-      let primaryConvDoc = matchedConvs[0] || null;
-
-      if (matchedConvs.length > 1) {
-        primaryConvDoc = matchedConvs[0];
-        const duplicateIds = matchedConvs.slice(1).map((c) => c._id);
-
-        BuyerMessage.updateMany(
-          { message_conversation_id: { $in: duplicateIds } },
-          { $set: { message_conversation_id: primaryConvDoc._id } }
-        ).catch(() => {});
-
-        Conversation.deleteMany({ _id: { $in: duplicateIds } }).catch(() => {});
-      }
+      const primaryConvDoc = matchedConvs[0] || null;
 
       const mergedProfiles = {};
       matchedConvs.forEach((c) => {
@@ -639,23 +687,6 @@ export class CommunicationService {
               { message_conversation_id: conversation._id }
             ]
           };
-
-          BuyerMessage.updateMany(
-            {
-              $or: [
-                { message_sender_id: { $in: identityIds }, message_receiver_id: counterpart_id },
-                { message_sender_id: counterpart_id, message_receiver_id: { $in: identityIds } }
-              ],
-              message_conversation_id: { $ne: conversation._id }
-            },
-            { $set: { message_conversation_id: conversation._id } }
-          ).catch(() => {});
-
-          Conversation.deleteMany({
-            _id: { $ne: conversation._id },
-            participants: counterpart_id,
-            $or: [{ participants: { $in: identityIds } }]
-          }).catch(() => {});
         } else {
           messageQuery = {
             message_conversation_id: conversation._id
@@ -896,7 +927,7 @@ export class CommunicationService {
         message_conversation_id: conversation._id,
         $or: [{ message_sender_id: canonicalSenderId }, { message_sender_id }],
         client_message_id
-      });
+      }).lean();
       if (existingMessage) {
         return {
           message: 'Message sent successfully',
@@ -936,40 +967,43 @@ export class CommunicationService {
     }
 
     conversation.participant_profiles = nextParticipantProfiles;
-    await conversation.save();
+    const messageObjectId = new mongoose.Types.ObjectId();
 
-    const createdMessage = await BuyerMessage.create({
-      message_conversation_id: conversation._id,
-      message_sender_id: canonicalSenderId,
-      message_receiver_id,
-      client_message_id: client_message_id || undefined,
-      message_content,
-      message_type,
-      message_media: message_media || undefined,
-      context: context || undefined,
-      delivery_status: 'sent',
-      message_is_read: false
-    });
-
-    await Notification.create({
-      notification_recipient_id: message_receiver_id,
-      actor_id: canonicalSenderId,
-      notification_type: 'message',
-      notification_title: 'New message',
-      notification_content: buildNotificationBodyPreview(
-        buildMessagePreview({
-          message_type,
-          message_content: message_content || (context?.title ? `Inquiry: ${context.title}` : ''),
-          media: message_media
-        })
-      ),
-      entity_type: 'conversation',
-      entity_id: String(conversation._id),
-      notification_metadata: {
-        conversation_id: String(conversation._id),
-        message_id: String(createdMessage._id)
-      }
-    });
+    const [, createdMessage] = await Promise.all([
+      conversation.save(),
+      BuyerMessage.create({
+        _id: messageObjectId,
+        message_conversation_id: conversation._id,
+        message_sender_id: canonicalSenderId,
+        message_receiver_id,
+        client_message_id: client_message_id || undefined,
+        message_content,
+        message_type,
+        message_media: message_media || undefined,
+        context: context || undefined,
+        delivery_status: 'sent',
+        message_is_read: false
+      }),
+      Notification.create({
+        notification_recipient_id: message_receiver_id,
+        actor_id: canonicalSenderId,
+        notification_type: 'message',
+        notification_title: 'New message',
+        notification_content: buildNotificationBodyPreview(
+          buildMessagePreview({
+            message_type,
+            message_content: message_content || (context?.title ? `Inquiry: ${context.title}` : ''),
+            media: message_media
+          })
+        ),
+        entity_type: 'conversation',
+        entity_id: String(conversation._id),
+        notification_metadata: {
+          conversation_id: String(conversation._id),
+          message_id: String(messageObjectId)
+        }
+      })
+    ]);
 
     const conversationSummary = mapConversationSummary({
       conversation: conversation.toObject(),
@@ -1000,6 +1034,7 @@ export class CommunicationService {
     const pairInfo = extractParticipantsFromPairConversationId(normalizedConversationId);
     let messageReadQuery = null;
     let notificationEntityId = null;
+    let resolvedParticipants = [];
 
     if (mongoose.Types.ObjectId.isValid(normalizedConversationId)) {
       const conversationIdObject = new mongoose.Types.ObjectId(normalizedConversationId);
@@ -1013,6 +1048,7 @@ export class CommunicationService {
           throw new AppError(403, 'You are not a participant in this conversation');
         }
 
+        resolvedParticipants = conversation.participants.map(normalizeIdentity).filter(Boolean);
         messageReadQuery = {
           message_conversation_id: conversation._id,
           message_receiver_id: { $in: identityIds },
@@ -1020,18 +1056,19 @@ export class CommunicationService {
         };
         notificationEntityId = String(conversation._id);
       } else {
-        const canAccess = await BuyerMessage.exists({
+        const sampleMsg = await BuyerMessage.findOne({
           message_conversation_id: conversationIdObject,
           $or: [
             { message_sender_id: { $in: identityIds } },
             { message_receiver_id: { $in: identityIds } }
           ]
-        });
+        }).select('message_sender_id message_receiver_id').lean();
 
-        if (!canAccess) {
+        if (!sampleMsg) {
           throw new AppError(404, 'Conversation not found');
         }
 
+        resolvedParticipants = [sampleMsg.message_sender_id, sampleMsg.message_receiver_id].map(normalizeIdentity).filter(Boolean);
         messageReadQuery = {
           message_conversation_id: conversationIdObject,
           message_receiver_id: { $in: identityIds },
@@ -1047,6 +1084,7 @@ export class CommunicationService {
         throw new AppError(403, 'You are not a participant in this conversation');
       }
 
+      resolvedParticipants = pairInfo.participants;
       messageReadQuery = {
         $or: [
           { message_sender_id: pairInfo.participants[0], message_receiver_id: pairInfo.participants[1] },
@@ -1060,30 +1098,31 @@ export class CommunicationService {
       throw new AppError(400, 'Invalid conversation_id');
     }
 
-    const updateResult = await BuyerMessage.updateMany(messageReadQuery, {
-      $set: {
-        message_is_read: true,
-        seen_at: new Date(),
-        updatedAt: new Date()
-      }
-    });
-
-    if (notificationEntityId) {
-      await Notification.updateMany(
-        {
-          notification_recipient_id: { $in: identityIds },
-          entity_type: 'conversation',
-          entity_id: notificationEntityId,
-          notification_is_read: false
-        },
-        {
-          $set: {
-            notification_is_read: true,
-            updatedAt: new Date()
-          }
+    const [updateResult] = await Promise.all([
+      BuyerMessage.updateMany(messageReadQuery, {
+        $set: {
+          message_is_read: true,
+          seen_at: new Date(),
+          updatedAt: new Date()
         }
-      );
-    }
+      }),
+      notificationEntityId
+        ? Notification.updateMany(
+            {
+              notification_recipient_id: { $in: identityIds },
+              entity_type: 'conversation',
+              entity_id: notificationEntityId,
+              notification_is_read: false
+            },
+            {
+              $set: {
+                notification_is_read: true,
+                updatedAt: new Date()
+              }
+            }
+          )
+        : Promise.resolve()
+    ]);
 
     void dispatchMessageSyncToBuyer({
       event: 'message:read',
@@ -1093,6 +1132,7 @@ export class CommunicationService {
 
     return {
       message: 'Conversation marked as read',
+      participants: resolvedParticipants,
       updated_count: Number(updateResult.modifiedCount) || 0,
       updatedCount: Number(updateResult.modifiedCount) || 0
     };
@@ -1181,55 +1221,29 @@ export class CommunicationService {
     const safeLimit = Math.min(100, Math.max(1, toSafeInteger(filters.limit, 20)));
     const skip = (safePage - 1) * safeLimit;
 
-    const query = {
-      $or: [
-        { notification_recipient_id: authContext.actor_id },
-        { recipientId: authContext.actor_id }
-      ]
-    };
+    const notificationType = normalizeText(filters.notification_type || filters.type).toLowerCase();
+    const isReadFilter =
+      typeof filters.notification_is_read === 'boolean'
+        ? filters.notification_is_read
+        : typeof filters.isRead === 'boolean'
+          ? filters.isRead
+          : undefined;
 
-    const notification_type = normalizeText(filters.notification_type || filters.type).toLowerCase();
-    if (notification_type) {
-      query.$and = [
-        {
-          $or: [
-            { notification_type },
-            { type: notification_type }
-          ]
-        }
-      ];
-    }
+    const query = buildNotificationFilterQuery({
+      actorId: authContext.actor_id,
+      notificationType,
+      isRead: isReadFilter,
+      search: filters.search
+    });
 
-    if (typeof filters.notification_is_read === 'boolean') {
-      query.notification_is_read = filters.notification_is_read;
-    } else if (typeof filters.isRead === 'boolean') {
-      query.notification_is_read = filters.isRead;
-    }
-
-    const search = normalizeText(filters.search);
-    if (search) {
-      const escaped = escapeRegex(search);
-      query.$or = [
-        { notification_title: { $regex: escaped, $options: 'i' } },
-        { notification_content: { $regex: escaped, $options: 'i' } },
-        { title: { $regex: escaped, $options: 'i' } },
-        { body: { $regex: escaped, $options: 'i' } }
-      ];
-    }
+    const unreadQuery = buildUnreadNotificationQuery({
+      actorId: authContext.actor_id
+    });
 
     const [notifications, total, unread_count] = await Promise.all([
       Notification.find(query).sort({ createdAt: -1 }).skip(skip).limit(safeLimit).lean(),
       Notification.countDocuments(query),
-      Notification.countDocuments({
-        $or: [
-          { notification_recipient_id: authContext.actor_id },
-          { recipientId: authContext.actor_id }
-        ],
-        $or: [
-          { notification_is_read: false },
-          { isRead: false }
-        ]
-      })
+      Notification.countDocuments(unreadQuery)
     ]);
 
     return {
@@ -1289,27 +1303,10 @@ export class CommunicationService {
     const authContext = resolveAuthContext(auth);
     const resolvedType = normalizeText(notification_type).toLowerCase();
 
-    const query = {
-      $or: [
-        { notification_recipient_id: authContext.actor_id },
-        { recipientId: authContext.actor_id }
-      ],
-      $or: [
-        { notification_is_read: false },
-        { isRead: false }
-      ]
-    };
-
-    if (resolvedType) {
-      query.$and = [
-        {
-          $or: [
-            { notification_type: resolvedType },
-            { type: resolvedType }
-          ]
-        }
-      ];
-    }
+    const query = buildUnreadNotificationQuery({
+      actorId: authContext.actor_id,
+      notificationType: resolvedType
+    });
 
     const result = await Notification.updateMany(query, {
       $set: {

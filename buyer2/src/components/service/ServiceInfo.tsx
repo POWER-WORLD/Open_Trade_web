@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServiceInfoProps = {
   serviceName: string;
@@ -64,7 +65,7 @@ export const ServiceInfo = memo(function ServiceInfo({
           </span>
         )}
         <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-blue-700 border border-blue-200/60">
-          <i className="fa-solid fa-bolt text-[10px]" />
+          <AppIcon name="bolt" className="text-[10px]" />
           Instant Booking
         </span>
       </div>
@@ -84,7 +85,7 @@ export const ServiceInfo = memo(function ServiceInfo({
       {/* Ratings & Reviews Bar */}
       <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200/60">
-          <i className="fa-solid fa-star text-amber-500 text-[11px]" />
+          <AppIcon name="star" className="text-amber-500 text-[11px]" />
           <span>{Number(rating || 0) > 0 ? Number(rating).toFixed(1) : "0.0"}</span>
         </div>
         <a
@@ -95,7 +96,7 @@ export const ServiceInfo = memo(function ServiceInfo({
         </a>
         <span className="text-slate-300">|</span>
         <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-          <i className="fa-solid fa-shield-check text-emerald-600" />
+          <AppIcon name="shield-check" className="text-emerald-600" />
           Verified Professional
         </span>
       </div>
@@ -120,19 +121,19 @@ export const ServiceInfo = memo(function ServiceInfo({
       {/* Service Schedule Highlights */}
       <div className="grid gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs text-slate-700 sm:grid-cols-2">
         <div className="flex items-center gap-2">
-          <i className="fa-regular fa-clock text-slate-400 text-sm" />
+          <AppIcon name="clock" className="text-slate-400 text-sm" />
           <span>Duration: <strong className="text-slate-900">{durationLabel}</strong></span>
         </div>
         <div className="flex items-center gap-2">
-          <i className="fa-solid fa-location-dot text-slate-400 text-sm" />
+          <AppIcon name="location-dot" className="text-slate-400 text-sm" />
           <span>Mode: <strong className="text-slate-900">{serviceTypeLabel}</strong></span>
         </div>
         <div className="flex items-center gap-2">
-          <i className="fa-regular fa-calendar-check text-slate-400 text-sm" />
+          <AppIcon name="calendar-check" className="text-slate-400 text-sm" />
           <span>Next slot: <strong className="text-emerald-700">{nextAvailableSlot}</strong></span>
         </div>
         <div className="flex items-center gap-2">
-          <i className="fa-solid fa-shield-heart text-slate-400 text-sm" />
+          <AppIcon name="shield-heart" className="text-slate-400 text-sm" />
           <span>{availabilityStatus}</span>
         </div>
       </div>
@@ -144,7 +145,7 @@ export const ServiceInfo = memo(function ServiceInfo({
       <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3.5 text-xs text-slate-600">
         <div className="flex items-start gap-2.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-            <i className="fa-solid fa-bolt text-[10px]" />
+            <AppIcon name="bolt" className="text-[10px]" />
           </span>
           <div className="min-w-0">
             <p className="font-semibold text-slate-800">Real-Time Dispatch</p>
@@ -154,7 +155,7 @@ export const ServiceInfo = memo(function ServiceInfo({
 
         <div className="flex items-start gap-2.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-            <i className="fa-solid fa-ban text-[10px]" />
+            <AppIcon name="ban" className="text-[10px]" />
           </span>
           <div className="min-w-0">
             <p className="font-semibold text-slate-800">Cancellation Policy</p>

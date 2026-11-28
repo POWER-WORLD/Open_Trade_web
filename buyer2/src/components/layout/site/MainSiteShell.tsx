@@ -24,7 +24,7 @@ import { ShopSidebar } from "@/features/shop/components/ShopSidebar";
 import { PRODUCT_CARD_GRID_CLASS, PROVIDER_CARD_GRID_CLASS, SERVICE_CARD_GRID_CLASS, SHOP_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ProductData } from "@/lib/productData";
 import type { ServiceData } from "@/lib/serviceData";
-import { useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
+import { useMarketplaceCatalogSafe, useMarketplaceCategory } from "@/store/marketplaceCategoryContext";
 import type { MarketplaceViewMode } from "@/store/marketplaceCategoryContext";
 import type { ServiceProviderData } from "@/types/provider";
 import type { ShopData } from "@/types/shop";
@@ -180,8 +180,9 @@ export const MainSiteShell = memo(function MainSiteShell({
     selected_product_id,
     selected_service_id,
     resetViewMode,
-    setCatalogData,
   } = useMarketplaceCategory();
+  const catalogContext = useMarketplaceCatalogSafe();
+  const setCatalogData = catalogContext?.setCatalogData;
 
   useEffect(() => {
     if (setCatalogData && (shopsData || productsData || servicesData || providersData)) {

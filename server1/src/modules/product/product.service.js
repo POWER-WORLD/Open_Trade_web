@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/base/AppError.js';
 import { Product } from './product.model.js';
@@ -6,6 +7,8 @@ import { PriceInventoryManagement } from '../priceInventoryManagement/priceInven
 import { createProductId } from '../../shared/utils/idGenerator.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
+import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
 
@@ -119,11 +122,24 @@ const buildAttributes = (payload = {}) => {
 const ensureShopActive = async (shop_id, seller_id) => {
   const shop = await SellerShop.findOne({
     $or: [{ shop_id }, { seller_id }]
-  }).lean();
+  })
+    .select('shop_status')
+    .lean();
   if (shop && ['inactive', 'deactivated', 'suspended', 'banned', 'blocked'].includes(String(shop.shop_status || '').toLowerCase())) {
     throw new AppError(403, 'Your seller account or shop is currently deactivated/suspended. Product operations are restricted.');
   }
 };
+
+async function invalidateProductCaches(shop_id, seller_id) {
+  await Promise.allSettled([
+    delByPrefix(`seller1:v1:products:shop:${shop_id}:`),
+    delByPrefix(`seller1:v1:price-inv:shop:${shop_id}:`),
+    delByPrefix(`seller1:v1:sku:shop:${shop_id}:`),
+    seller_id
+      ? delCached(`seller1:v1:dashboard:seller:${seller_id}`)
+      : delByPrefix('seller1:v1:dashboard:seller:')
+  ]);
+}
 
 export class ProductService {
   async addProduct({ seller_id, shop_id, payload }) {
@@ -182,7 +198,6 @@ export class ProductService {
       }
     }
 
-    // Automatically create a default price and inventory row so that the product is valid in the marketplace
     const initialPrice = Number(payload.product_price || 0);
     const initialStock = Number(payload.product_stock_quantity || 0);
 
@@ -214,6 +229,7 @@ export class ProductService {
       updatedBy: seller_id || ''
     });
 
+    await invalidateProductCaches(shop_id, seller_id);
     dispatchSyncEvent('ProductCreated', product.product_id);
 
     return {
@@ -222,78 +238,116 @@ export class ProductService {
     };
   }
 
-  async getProducts({ seller_id, shop_id, filters }) {
+  async getProducts({ seller_id, shop_id, filters = {} }) {
     if (!shop_id) {
       throw new AppError(400, 'shop_id is required');
     }
 
-    const andFilters = [{ shop_id }];
+    const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
+    const filterHash = crypto
+      .createHash('sha1')
+      .update(JSON.stringify({
+        status: filters?.status || '',
+        category: filters?.category || '',
+        subcategory: filters?.subcategory || '',
+        search: filters?.search || '',
+        page: pagination.enabled ? pagination.page : 0,
+        limit: pagination.enabled ? pagination.limit : 0
+      }))
+      .digest('hex')
+      .slice(0, 12);
 
-    if (filters?.status) {
-      andFilters.push({ product_status: filters.status });
-    }
+    const fetcher = async () => {
+      const andFilters = [{ shop_id }];
 
-    if (filters?.category) {
-      andFilters.push({
-        $or: [
-          { product_category_id: filters.category },
-          { 'attributes.category': filters.category }
-        ]
-      });
-    }
+      if (filters?.status) {
+        andFilters.push({ product_status: filters.status });
+      }
 
-    if (filters?.subcategory) {
-      andFilters.push({
-        $or: [
-          { product_subcategory_id: filters.subcategory },
-          { 'attributes.subcategory': filters.subcategory }
-        ]
-      });
-    }
+      if (filters?.category) {
+        andFilters.push({
+          $or: [
+            { product_category_id: filters.category },
+            { 'attributes.category': filters.category }
+          ]
+        });
+      }
+
+      if (filters?.subcategory) {
+        andFilters.push({
+          $or: [
+            { product_subcategory_id: filters.subcategory },
+            { 'attributes.subcategory': filters.subcategory }
+          ]
+        });
+      }
+
+      if (filters?.search) {
+        const escaped = escapeRegex(filters.search);
+        andFilters.push({
+          $or: [
+            { product_id: { $regex: escaped, $options: 'i' } },
+            { product_name: { $regex: escaped, $options: 'i' } },
+            { product_description: { $regex: escaped, $options: 'i' } }
+          ]
+        });
+      }
+
+      const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
+
+      const pipeline = [
+        { $match: query },
+        { $sort: { createdAt: -1 } }
+      ];
+
+      if (pagination.enabled) {
+        pipeline.push({ $skip: pagination.skip }, { $limit: pagination.limit });
+      }
+
+      pipeline.push(
+        {
+          $lookup: {
+            from: 'price_inventory_management',
+            localField: 'product_id',
+            foreignField: 'product_id',
+            as: 'priceInventory'
+          }
+        },
+        {
+          $addFields: {
+            pricing: { $arrayElemAt: ['$priceInventory.pricing', 0] },
+            inventory: { $arrayElemAt: ['$priceInventory.inventory', 0] }
+          }
+        },
+        { $project: { priceInventory: 0 } }
+      );
+
+      const [products, total] = await Promise.all([
+        Product.aggregate(pipeline),
+        pagination.enabled ? Product.countDocuments(query) : Promise.resolve(null)
+      ]);
+
+      const mapped = products.map((item) => mapProductForResponse(item));
+
+      if (pagination.enabled) {
+        return {
+          products: mapped,
+          total,
+          pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+        };
+      }
+
+      return {
+        products: mapped,
+        total: mapped.length
+      };
+    };
 
     if (filters?.search) {
-      const escaped = escapeRegex(filters.search);
-      andFilters.push({
-        $or: [
-          { product_id: { $regex: escaped, $options: 'i' } },
-          { product_name: { $regex: escaped, $options: 'i' } },
-          { product_description: { $regex: escaped, $options: 'i' } }
-        ]
-      });
+      return fetcher();
     }
 
-    const query = andFilters.length === 1 ? andFilters[0] : { $and: andFilters };
-
-    const products = await Product.aggregate([
-      { $match: query },
-      { $sort: { createdAt: -1 } },
-      {
-        $lookup: {
-          from: 'price_inventory_management',
-          let: { pid: '$product_id' },
-          pipeline: [
-            {
-              $match: {
-                $expr: { $eq: ['$product_id', '$$pid'] }
-              }
-            }
-          ],
-          as: 'priceInventory'
-        }
-      },
-      {
-        $addFields: {
-          pricing: { $arrayElemAt: ['$priceInventory.pricing', 0] },
-          inventory: { $arrayElemAt: ['$priceInventory.inventory', 0] }
-        }
-      },
-      { $project: { priceInventory: 0 } }
-    ]);
-
-    return {
-      products: products.map((item) => mapProductForResponse(item)),
-      total: products.length
-    };
+    return withCache(`seller1:v1:products:shop:${shop_id}:h:${filterHash}`, 30, fetcher);
   }
 
   async updateProduct({ seller_id, shop_id, product_id, payload }) {
@@ -301,12 +355,13 @@ export class ProductService {
       throw new AppError(400, 'shop_id is required');
     }
 
-    await ensureShopActive(shop_id, seller_id);
-
-    const resolvedProduct = await Product.findOne({
-      shop_id,
-      ...buildIdentifierFilter(product_id)
-    });
+    const [, resolvedProduct] = await Promise.all([
+      ensureShopActive(shop_id, seller_id),
+      Product.findOne({
+        shop_id,
+        ...buildIdentifierFilter(product_id)
+      })
+    ]);
 
     if (!resolvedProduct) {
       throw new AppError(404, 'Product not found');
@@ -357,7 +412,7 @@ export class ProductService {
     }
 
     await resolvedProduct.save();
-
+    await invalidateProductCaches(shop_id, seller_id);
     dispatchSyncEvent('ProductUpdated', resolvedProduct.product_id);
 
     return {
@@ -376,13 +431,14 @@ export class ProductService {
     const product = await Product.findOneAndDelete({
       shop_id,
       ...buildIdentifierFilter(product_id)
-    });
+    }).lean();
 
     if (!product) {
       throw new AppError(404, 'Product not found');
     }
 
-    dispatchSyncEvent('ProductDeleted', product_id);
+    await invalidateProductCaches(shop_id, seller_id);
+    dispatchSyncEvent('ProductDeleted', product.product_id || product_id);
 
     return {
       message: 'Product deleted successfully'
@@ -394,12 +450,13 @@ export class ProductService {
       throw new AppError(400, 'shop_id is required');
     }
 
-    await ensureShopActive(shop_id, seller_id);
-
-    const product = await Product.findOne({
-      shop_id,
-      ...buildIdentifierFilter(product_id)
-    });
+    const [, product] = await Promise.all([
+      ensureShopActive(shop_id, seller_id),
+      Product.findOne({
+        shop_id,
+        ...buildIdentifierFilter(product_id)
+      })
+    ]);
 
     if (!product) {
       throw new AppError(404, 'Product not found');
@@ -407,8 +464,8 @@ export class ProductService {
 
     product.product_status = product_status;
     await product.save();
-
-    dispatchSyncEvent('ProductUpdated', product_id);
+    await invalidateProductCaches(shop_id, seller_id);
+    dispatchSyncEvent('ProductUpdated', product.product_id || product_id);
 
     return {
       message: 'Product status updated successfully',

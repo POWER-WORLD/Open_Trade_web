@@ -76,6 +76,12 @@ const sellerShopSchema = new mongoose.Schema(
       index: true,
       trim: true
     },
+    user_id: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
     shop_name: {
       type: String,
       required: true,

@@ -1,8 +1,20 @@
 import mongoose from 'mongoose';
 
 import { prisma, pgPool, connectMongoWithRetry } from '../../config/db';
+import { cacheService } from '../../config/cache';
+import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { AppError } from '../../utils/appError';
+import {
+  buildCatalogLookupMaps,
+  filterAndPaginateItems,
+  toCompactProduct,
+  toCompactProvider,
+  toCompactService,
+  toCompactShop,
+  type CatalogQueryParams,
+  type PaginatedResult,
+} from './marketplace.helpers';
 
 
 // --- Re-export Types for Backward Compatibility ---
@@ -498,7 +510,17 @@ interface CatalogCache {
 }
 
 let catalogCache: CatalogCache | null = null;
-const CACHE_TTL_MS = 0; // 0ms TTL: always query fresh authoritative data from shared database
+const CACHE_TTL_MS = env.catalogCacheTtlMs;
+const CATALOG_CACHE_KEY = 'marketplace:catalog:v1';
+const CATEGORIES_CACHE_KEY = 'marketplace:categories:v1';
+const METRICS_CACHE_KEY = 'marketplace:platform-metrics:v1';
+
+const SELLER_USERS_MISSING_TTL_MS = 5 * 60 * 1000;
+let sellerUsersMissingUntil = 0;
+
+function isCatalogFresh(cache: CatalogCache | null): cache is CatalogCache {
+  return Boolean(cache && CACHE_TTL_MS > 0 && Date.now() - cache.timestamp < CACHE_TTL_MS);
+}
 
 async function waitForMongo(): Promise<typeof mongoose.connection.db | null> {
   const start = Date.now();
@@ -520,24 +542,52 @@ async function waitForMongo(): Promise<typeof mongoose.connection.db | null> {
   return null;
 }
 
-async function fetchSellerUsersMap(): Promise<Map<string, any>> {
+async function fetchSellerUsersMap(sellerIds?: string[]): Promise<Map<string, any>> {
   const sellerMap = new Map<string, any>();
 
+  if (Date.now() < sellerUsersMissingUntil) {
+    return sellerMap;
+  }
+
+  const normalizedIds = Array.from(
+    new Set((sellerIds ?? []).map((id) => id.trim()).filter(Boolean)),
+  );
+  if (sellerIds && normalizedIds.length === 0) {
+    return sellerMap;
+  }
+
   try {
-    // Shared Database Architecture: Query PostgreSQL directly from shared Neon database
-    const res = await pgPool.query(
-      `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email,
-              seller_phone_number, phone, seller_profile_image, profile_photo_url,
-              seller_verification_status, email_verified, phone_verified,
-              seller_account_status, created_at
-       FROM seller_users`
-    );
+    // Query only required seller IDs when provided; skip full-table scans on point lookups
+    const res = normalizedIds.length > 0
+      ? await pgPool.query(
+          `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email,
+                  seller_phone_number, phone, seller_profile_image, profile_photo_url,
+                  seller_verification_status, email_verified, phone_verified,
+                  seller_account_status, created_at
+           FROM seller_users
+           WHERE seller_id = ANY($1::text[]) OR user_id = ANY($1::text[])`,
+          [normalizedIds],
+        )
+      : await pgPool.query(
+          `SELECT user_id, seller_id, seller_full_name, full_name, seller_email, email,
+                  seller_phone_number, phone, seller_profile_image, profile_photo_url,
+                  seller_verification_status, email_verified, phone_verified,
+                  seller_account_status, created_at
+           FROM seller_users`,
+        );
+
     for (const s of res.rows) {
       if (s.seller_id) sellerMap.set(String(s.seller_id).toLowerCase(), s);
       if (s.user_id) sellerMap.set(String(s.user_id).toLowerCase(), s);
     }
   } catch (err: any) {
-    logger.warn({ err: err?.message || err }, '[Marketplace] Direct query to shared PostgreSQL seller_users table failed, falling back to embedded shopDoc details');
+    const code = err?.code;
+    const msg = String(err?.message || err || '');
+    if (code === '42P01' || msg.includes('seller_users')) {
+      // Cache missing shared table state so Buyer DB doesn't repeat failing queries per request
+      sellerUsersMissingUntil = Date.now() + SELLER_USERS_MISSING_TTL_MS;
+    }
+    logger.warn({ err: msg }, '[Marketplace] Query to PostgreSQL seller_users skipped/unavailable, falling back to embedded shopDoc details');
   }
   return sellerMap;
 }
@@ -1439,12 +1489,8 @@ function buildMarketplaceProvider(
   return { dto, isValid: errors.length === 0, errors };
 }
 
-async function getOrFetchCatalog(): Promise<CatalogCache> {
+async function buildAuthoritativeCatalog(): Promise<CatalogCache> {
   const now = Date.now();
-  if (catalogCache && now - catalogCache.timestamp < CACHE_TTL_MS) {
-    return catalogCache;
-  }
-
   const db = await waitForMongo();
   if (!db) {
     if (catalogCache) {
@@ -1456,8 +1502,6 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
   }
 
   try {
-    // Visibility filter: include items with explicit active/published/approved status
-    // OR documents that do not have an explicit status field yet.
     const activeShopFilter = {
       $or: [
         { status: { $in: ['active', 'published', 'approved'] } },
@@ -1476,15 +1520,35 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       ],
     };
 
-    const [shops, products, inventories, services, policies, sellerMap, reviewsMap] = await Promise.all([
+    const [shops, products, inventories, services, policies, reviewsMap] = await Promise.all([
       db.collection('shops').find(activeShopFilter).toArray(),
       db.collection('products').find(activeItemFilter).toArray(),
       db.collection('price_inventory_management').find({}).toArray(),
       db.collection('services').find(activeItemFilter).toArray(),
       db.collection('price_policies_management').find({}).toArray(),
-      fetchSellerUsersMap(),
       fetchBatchReviewsSummaryMap(db),
     ]);
+
+    const {
+      shopById,
+      inventoryByProductId,
+      policyByServiceId,
+      productsCountByShopId,
+      servicesCountByProviderId,
+    } = buildCatalogLookupMaps({ shops, products, inventories, services, policies });
+
+    const sellerIdCandidates = new Set<string>();
+    for (const s of shops) {
+      if (typeof s.seller_id === 'string' && s.seller_id.trim()) sellerIdCandidates.add(s.seller_id.trim());
+    }
+    for (const p of products) {
+      if (typeof p.seller_id === 'string' && p.seller_id.trim()) sellerIdCandidates.add(p.seller_id.trim());
+    }
+    for (const sv of services) {
+      if (typeof sv.seller_id === 'string' && sv.seller_id.trim()) sellerIdCandidates.add(sv.seller_id.trim());
+    }
+
+    const sellerMap = await fetchSellerUsersMap(Array.from(sellerIdCandidates));
 
     const getSummary = (type: string, id: string) => {
       return reviewsMap.get(`${type}:${id}`) || { averageRating: 0, totalReviews: 0 };
@@ -1492,8 +1556,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
 
     logger.info(`[Marketplace] Raw catalog fetched — shops: ${shops.length}, products: ${products.length}, services: ${services.length}, seller users mapped: ${sellerMap.size}, review summaries mapped: ${reviewsMap.size}`);
 
-    let shopCompletedOrdersMap = new Map<string, number>();
-    let providerCompletedJobsMap = new Map<string, number>();
+    const shopCompletedOrdersMap = new Map<string, number>();
+    const providerCompletedJobsMap = new Map<string, number>();
     try {
       const [completedOrders, completedBookings] = await Promise.all([
         prisma.order.groupBy({
@@ -1548,17 +1612,13 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         );
         continue;
       }
-      const productsCount = products.filter(
-        (p: any) =>
-          p.shop_id === shopId &&
-          (p.product_status === 'active' || p.product_status === 'published' || p.status === 'active' || p.status === 'published' || p.status === 'approved' || (!p.product_status && !p.status))
-      ).length;
 
-      const servicesCount = services.filter(
-        (s: any) =>
-          (s.provider_id || s.shop_id) === shopId &&
-          (s.service_status === 'active' || s.service_status === 'published' || s.status === 'active' || s.status === 'published' || s.status === 'approved' || (!s.service_status && !s.status))
-      ).length;
+      const productsCount = productsCountByShopId.get(shopId) ?? 0;
+      const providerLookupId = asString(shop.provider_id || shopId);
+      const servicesCount =
+        servicesCountByProviderId.get(shopId) ??
+        servicesCountByProviderId.get(providerLookupId) ??
+        0;
 
       const rawType = shop.shop_type || shop.type || '';
       const normType = String(rawType).toLowerCase().trim();
@@ -1566,9 +1626,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       const isServiceOnly = normType === 'service' || normType === 'services' || normType === 'service_provider' || normType === 'services_seller';
       const isGoodsOnly = normType === 'goods' || normType === 'goods_seller' || normType === 'individual_retail' || normType === 'retail';
 
-      // Goods shops: goods-only OR hybrid OR fallback if not explicitly services
       const isGoods = isGoodsOnly || isHybrid || (!isServiceOnly && !isGoodsOnly && !isHybrid);
-      // Service providers: services-only OR hybrid OR if shop has active services listed
       const isServices = isServiceOnly || isHybrid || servicesCount > 0;
 
       const sellerKey = String(shop.seller_id ?? '').toLowerCase();
@@ -1632,8 +1690,8 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         );
         continue;
       }
-      const inv = inventories.find((i: any) => i.product_id === prodId) || null;
-      const shop = shops.find((s: any) => s.shop_id === prod.shop_id) || null;
+      const inv = inventoryByProductId.get(prodId) ?? null;
+      const shop = prod.shop_id ? shopById.get(String(prod.shop_id).trim()) ?? null : null;
       const prodSellerKey = String(prod.seller_id ?? shop?.seller_id ?? '').toLowerCase();
       const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
       const revSummary = getSummary('product', prodId);
@@ -1670,8 +1728,9 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
         );
         continue;
       }
-      const policy = policies.find((p: any) => p.service_id === servId) || null;
-      const shop = shops.find((s: any) => (s.shop_id || s.provider_id) === (serv.provider_id || serv.shop_id)) || null;
+      const policy = policyByServiceId.get(servId) ?? null;
+      const servShopKey = asString(serv.provider_id || serv.shop_id);
+      const shop = servShopKey ? shopById.get(servShopKey) ?? null : null;
       const servSellerKey = String(serv.seller_id ?? shop?.seller_id ?? '').toLowerCase();
       const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
       const revSummary = getSummary('service', servId);
@@ -1700,8 +1759,7 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
       products: mappedProducts,
       services: mappedServices,
       providers: mappedProviders,
-      // If catalog is empty, shorten TTL to 30s so we retry sooner (DB may have just been seeded)
-      timestamp: isEmpty ? now - CACHE_TTL_MS + 30_000 : now,
+      timestamp: isEmpty ? now - CACHE_TTL_MS + 10_000 : now,
     };
 
     if (isEmpty) {
@@ -1725,37 +1783,85 @@ async function getOrFetchCatalog(): Promise<CatalogCache> {
   }
 }
 
-function buildCaseInsensitiveLookup(fields: string[], value: string): any[] {
+async function getOrFetchCatalog(): Promise<CatalogCache> {
+  if (isCatalogFresh(catalogCache)) {
+    return catalogCache;
+  }
+
+  return cacheService.getOrSet<CatalogCache>(CATALOG_CACHE_KEY, CACHE_TTL_MS, async () => {
+    const fresh = await buildAuthoritativeCatalog();
+    catalogCache = fresh;
+    return fresh;
+  });
+}
+
+function buildExactLookup(fields: string[], value: string): any[] {
   const trimmed = value.trim();
   const lower = trimmed.toLowerCase();
   const upper = trimmed.toUpperCase();
+  const candidates = Array.from(new Set([trimmed, lower, upper].filter(Boolean)));
+  return fields.map((field) => ({ [field]: candidates.length === 1 ? candidates[0] : { $in: candidates } }));
+}
+
+function buildCaseInsensitiveLookup(fields: string[], value: string): any[] {
+  const trimmed = value.trim();
   const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const regex = new RegExp(`^${escaped}$`, 'i');
+  return fields.map((field) => ({ [field]: regex }));
+}
 
-  const orConds: any[] = [];
-  for (const field of fields) {
-    orConds.push({ [field]: trimmed });
-    if (lower !== trimmed) orConds.push({ [field]: lower });
-    if (upper !== trimmed && upper !== lower) orConds.push({ [field]: upper });
-    orConds.push({ [field]: regex });
+async function findOneExactThenInsensitive(
+  collection: any,
+  fields: string[],
+  value: string,
+): Promise<any> {
+  const exactMatch = await collection.findOne({ $or: buildExactLookup(fields, value) });
+  if (exactMatch) {
+    return exactMatch;
   }
-  return orConds;
+  return collection.findOne({ $or: buildCaseInsensitiveLookup(fields, value) });
+}
+
+async function invalidateMarketplaceCaches(): Promise<void> {
+  catalogCache = null;
+  await cacheService.delByPrefix('marketplace:');
 }
 
 // --- Marketplace Service Interface (Zero Duplicate Storage in Buyer DB) ---
 export const marketplaceService = {
-  // --- Buyer Queries (Served dynamically from Seller1 with in-memory caching) ---
+  // --- Buyer Queries (Served dynamically with TTL + single-flight + Redis caching) ---
   async getShops(): Promise<ShopData[]> {
     const catalog = await getOrFetchCatalog();
     return catalog.shops;
+  },
+
+  async queryShops(params: CatalogQueryParams): Promise<PaginatedResult<ShopData | Partial<ShopData>>> {
+    const shops = await this.getShops();
+    const paginated = filterAndPaginateItems(shops, params, {
+      searchFields: (s) => [s.shop_name, s.name, s.shop_city, s.seller_space_categories, s.tagline],
+      category: (s) => s.seller_space_categories ?? [],
+      subCategory: (s) => s.seller_space_subcategories ?? [],
+      shopId: (s) => s.shop_id || s.id,
+      rating: (s) => s.rating || 0,
+      popular: (s) => s.stats?.ordersCompleted || s.reviewsCount || 0,
+      createdAt: (s) => s.createdAt || '',
+    });
+
+    if (!params.compact) {
+      return paginated;
+    }
+
+    return {
+      ...paginated,
+      items: paginated.items.map(toCompactShop),
+    };
   },
 
   async getShopById(idOrSlug: string): Promise<ShopData | null> {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    // 1. Check in-memory catalog cache if already loaded
-    if (catalogCache) {
+    if (isCatalogFresh(catalogCache)) {
       const found = catalogCache.shops.find(
         (s) =>
           (s.id && s.id.toLowerCase() === target) ||
@@ -1765,16 +1871,19 @@ export const marketplaceService = {
       if (found) return found;
     }
 
-    // 2. Direct on-demand indexed lookup from Shared MongoDB
     try {
       const db = await waitForMongo();
       if (db) {
-        const orConditions = buildCaseInsensitiveLookup(['shop_id', 'shop_slug', 'slug'], idOrSlug);
-        const shop = await db.collection('shops').findOne({ $or: orConditions });
+        const shop = await findOneExactThenInsensitive(
+          db.collection('shops'),
+          ['shop_id', 'shop_slug', 'slug'],
+          idOrSlug,
+        );
         if (shop) {
           const shopId = asString(shop.shop_id || shop._id);
-          const [sellerMap, productsCount, ordersCompletedCount] = await Promise.all([
-            fetchSellerUsersMap(),
+          const sellerId = asString(shop.seller_id);
+          const [sellerMap, productsCount, ordersCompletedCount, revSummary] = await Promise.all([
+            sellerId ? fetchSellerUsersMap([sellerId]) : Promise.resolve(new Map<string, any>()),
             db.collection('products').countDocuments({
               $and: [
                 { shop_id: shopId },
@@ -1793,10 +1902,10 @@ export const marketplaceService = {
                 OR: [{ order_status: 'delivered' }, { order_status: 'completed' }, { order_shipping_status: 'delivered' }],
               },
             }).catch(() => 0),
+            getReviewsSummary('shop', shopId),
           ]);
-          const sellerKey = String(shop.seller_id ?? '').toLowerCase();
+          const sellerKey = sellerId.toLowerCase();
           const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
-          const revSummary = await getReviewsSummary('shop', shopId);
           const { dto, isValid } = buildMarketplaceShop(shop, sellerUser, productsCount, revSummary, ordersCompletedCount);
           if (isValid) {
             return dto as any;
@@ -1815,12 +1924,37 @@ export const marketplaceService = {
     return catalog.products;
   },
 
+  async queryProducts(params: CatalogQueryParams): Promise<PaginatedResult<ProductData | Partial<ProductData>>> {
+    const products = await this.getProducts();
+    const paginated = filterAndPaginateItems(products, params, {
+      searchFields: (p) => [p.product_name, p.name, p.brand, p.category, p.subCategory, p.tags],
+      category: (p) => [p.category, p.product_category_id || ''],
+      subCategory: (p) => [p.subCategory, p.product_subcategory_id || ''],
+      shopId: (p) => p.shop_id || p.shopId || '',
+      price: (p) =>
+        p.product_discount_price && p.product_discount_price > 0
+          ? p.product_discount_price
+          : p.product_price || 0,
+      rating: (p) => p.rating || 0,
+      popular: (p) => p.soldCount || p.reviewsCount || 0,
+      createdAt: (p) => p.createdAt || '',
+    });
+
+    if (!params.compact) {
+      return paginated;
+    }
+
+    return {
+      ...paginated,
+      items: paginated.items.map(toCompactProduct),
+    };
+  },
+
   async getProductById(idOrSlug: string): Promise<ProductData | null> {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    // 1. Check in-memory catalog cache if already loaded
-    if (catalogCache) {
+    if (isCatalogFresh(catalogCache)) {
       const found = catalogCache.products.find(
         (p) =>
           (p.id && p.id.toLowerCase() === target) ||
@@ -1830,23 +1964,25 @@ export const marketplaceService = {
       if (found) return found;
     }
 
-    // 2. Direct on-demand indexed lookup from Shared MongoDB
     try {
       const db = await waitForMongo();
       if (db) {
-        const orConditions = buildCaseInsensitiveLookup(['product_id', 'product_slug', 'slug'], idOrSlug);
-        const product = await db.collection('products').findOne({ $or: orConditions });
+        const product = await findOneExactThenInsensitive(
+          db.collection('products'),
+          ['product_id', 'product_slug', 'slug'],
+          idOrSlug,
+        );
         if (product) {
           const prodId = asString(product.product_id || product._id);
           const shopId = asString(product.shop_id);
-          const [inventory, shop, sellerMap] = await Promise.all([
+          const [inventory, shop, revSummary] = await Promise.all([
             db.collection('price_inventory_management').findOne({ product_id: prodId }),
-            db.collection('shops').findOne({ shop_id: shopId }),
-            fetchSellerUsersMap(),
+            shopId ? db.collection('shops').findOne({ shop_id: shopId }) : Promise.resolve(null),
+            getReviewsSummary('product', prodId),
           ]);
-          const prodSellerKey = String(product.seller_id ?? shop?.seller_id ?? '').toLowerCase();
-          const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey) || null : null;
-          const revSummary = await getReviewsSummary('product', prodId);
+          const prodSellerKey = String(product.seller_id ?? shop?.seller_id ?? '').trim();
+          const sellerMap = prodSellerKey ? await fetchSellerUsersMap([prodSellerKey]) : new Map<string, any>();
+          const prodSellerUser = prodSellerKey ? sellerMap.get(prodSellerKey.toLowerCase()) || null : null;
           const { dto, isValid } = buildMarketplaceProduct(product, inventory, shop, revSummary, prodSellerUser);
           if (isValid) {
             return dto as any;
@@ -1860,17 +1996,94 @@ export const marketplaceService = {
     return null;
   },
 
+  /**
+   * Batched product lookup for cart/wishlist/checkout (2 Mongo queries total instead of 5*N).
+   */
+  async getProductsByIds(productIds: string[]): Promise<Map<string, ProductData>> {
+    const result = new Map<string, ProductData>();
+    const uniqueIds = Array.from(new Set(productIds.map((id) => id.trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) return result;
+
+    if (isCatalogFresh(catalogCache)) {
+      const targetSet = new Set(uniqueIds.map((id) => id.toLowerCase()));
+      for (const p of catalogCache.products) {
+        const key = (p.product_id || p.id || '').toLowerCase();
+        if (key && targetSet.has(key)) {
+          result.set(p.product_id || p.id, p);
+        }
+      }
+      if (result.size === uniqueIds.length) {
+        return result;
+      }
+    }
+
+    const db = await waitForMongo();
+    if (!db) return result;
+
+    const missingIds = uniqueIds.filter((id) => !result.has(id));
+    if (missingIds.length === 0) return result;
+
+    const [productDocs, inventoryDocs] = await Promise.all([
+      db.collection('products').find({ product_id: { $in: missingIds } }).toArray(),
+      db.collection('price_inventory_management').find({ product_id: { $in: missingIds } }).toArray(),
+    ]);
+
+    const invMap = new Map<string, any>();
+    for (const inv of inventoryDocs) {
+      if (inv.product_id) invMap.set(String(inv.product_id), inv);
+    }
+
+    for (const doc of productDocs) {
+      const prodId = asString(doc.product_id || doc._id);
+      if (!prodId) continue;
+      const { dto, isValid } = buildMarketplaceProduct(
+        doc,
+        invMap.get(prodId) ?? null,
+        null,
+        { averageRating: 0, totalReviews: 0 },
+        null,
+      );
+      if (isValid) {
+        result.set(prodId, dto as ProductData);
+      }
+    }
+
+    return result;
+  },
+
   async getServices(): Promise<ServiceData[]> {
     const catalog = await getOrFetchCatalog();
     return catalog.services;
+  },
+
+  async queryServices(params: CatalogQueryParams): Promise<PaginatedResult<ServiceData | Partial<ServiceData>>> {
+    const services = await this.getServices();
+    const paginated = filterAndPaginateItems(services, params, {
+      searchFields: (s) => [s.service_name, s.name, s.category, s.subCategory, s.tags],
+      category: (s) => [s.category, s.service_category_id || ''],
+      subCategory: (s) => [s.subCategory, s.service_subcategory_id || ''],
+      providerId: (s) => s.provider_id || s.providerId || '',
+      price: (s) => s.pricing?.basePrice ?? s.service_price ?? 0,
+      rating: (s) => s.rating || 0,
+      popular: (s) => s.bookingCount || s.reviewsCount || 0,
+      createdAt: (s) => s.createdAt || '',
+    });
+
+    if (!params.compact) {
+      return paginated;
+    }
+
+    return {
+      ...paginated,
+      items: paginated.items.map(toCompactService),
+    };
   },
 
   async getServiceById(idOrSlug: string): Promise<ServiceData | null> {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    // 1. Check in-memory catalog cache if already loaded
-    if (catalogCache) {
+    if (isCatalogFresh(catalogCache)) {
       const found = catalogCache.services.find(
         (s) =>
           (s.id && s.id.toLowerCase() === target) ||
@@ -1880,23 +2093,25 @@ export const marketplaceService = {
       if (found) return found;
     }
 
-    // 2. Direct on-demand indexed lookup from Shared MongoDB
     try {
       const db = await waitForMongo();
       if (db) {
-        const orConditions = buildCaseInsensitiveLookup(['service_id', 'service_slug', 'slug'], idOrSlug);
-        const service = await db.collection('services').findOne({ $or: orConditions });
+        const service = await findOneExactThenInsensitive(
+          db.collection('services'),
+          ['service_id', 'service_slug', 'slug'],
+          idOrSlug,
+        );
         if (service) {
           const servId = asString(service.service_id || service._id);
           const shopId = asString(service.provider_id || service.shop_id);
-          const [policy, shop, sellerMap] = await Promise.all([
+          const [policy, shop, revSummary] = await Promise.all([
             db.collection('price_policies_management').findOne({ service_id: servId }),
-            db.collection('shops').findOne({ $or: [{ provider_id: shopId }, { shop_id: shopId }] }),
-            fetchSellerUsersMap(),
+            shopId ? db.collection('shops').findOne({ $or: [{ provider_id: shopId }, { shop_id: shopId }] }) : Promise.resolve(null),
+            getReviewsSummary('service', servId),
           ]);
-          const servSellerKey = String(service.seller_id ?? shop?.seller_id ?? '').toLowerCase();
-          const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey) || null : null;
-          const revSummary = await getReviewsSummary('service', servId);
+          const servSellerKey = String(service.seller_id ?? shop?.seller_id ?? '').trim();
+          const sellerMap = servSellerKey ? await fetchSellerUsersMap([servSellerKey]) : new Map<string, any>();
+          const servSellerUser = servSellerKey ? sellerMap.get(servSellerKey.toLowerCase()) || null : null;
           const { dto, isValid } = buildMarketplaceService(service, policy, shop, revSummary, servSellerUser);
           if (isValid) {
             return dto as any;
@@ -1910,17 +2125,93 @@ export const marketplaceService = {
     return null;
   },
 
+  /**
+   * Batched service lookup for cart/wishlist/bookings (2 Mongo queries total instead of 5*N).
+   */
+  async getServicesByIds(serviceIds: string[]): Promise<Map<string, ServiceData>> {
+    const result = new Map<string, ServiceData>();
+    const uniqueIds = Array.from(new Set(serviceIds.map((id) => id.trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) return result;
+
+    if (isCatalogFresh(catalogCache)) {
+      const targetSet = new Set(uniqueIds.map((id) => id.toLowerCase()));
+      for (const s of catalogCache.services) {
+        const key = (s.service_id || s.id || '').toLowerCase();
+        if (key && targetSet.has(key)) {
+          result.set(s.service_id || s.id, s);
+        }
+      }
+      if (result.size === uniqueIds.length) {
+        return result;
+      }
+    }
+
+    const db = await waitForMongo();
+    if (!db) return result;
+
+    const missingIds = uniqueIds.filter((id) => !result.has(id));
+    if (missingIds.length === 0) return result;
+
+    const [serviceDocs, policyDocs] = await Promise.all([
+      db.collection('services').find({ service_id: { $in: missingIds } }).toArray(),
+      db.collection('price_policies_management').find({ service_id: { $in: missingIds } }).toArray(),
+    ]);
+
+    const policyMap = new Map<string, any>();
+    for (const pol of policyDocs) {
+      if (pol.service_id) policyMap.set(String(pol.service_id), pol);
+    }
+
+    for (const doc of serviceDocs) {
+      const servId = asString(doc.service_id || doc._id);
+      if (!servId) continue;
+      const { dto, isValid } = buildMarketplaceService(
+        doc,
+        policyMap.get(servId) ?? null,
+        null,
+        { averageRating: 0, totalReviews: 0 },
+        null,
+      );
+      if (isValid) {
+        result.set(servId, dto as ServiceData);
+      }
+    }
+
+    return result;
+  },
+
   async getProviders(): Promise<ServiceProviderData[]> {
     const catalog = await getOrFetchCatalog();
     return catalog.providers;
+  },
+
+  async queryProviders(params: CatalogQueryParams): Promise<PaginatedResult<ServiceProviderData | Partial<ServiceProviderData>>> {
+    const providers = await this.getProviders();
+    const paginated = filterAndPaginateItems(providers, params, {
+      searchFields: (p) => [p.provider_name, p.name, p.seller_space_categories, p.tagline, p.serviceAreas],
+      category: (p) => p.seller_space_categories ?? [],
+      subCategory: (p) => p.seller_space_subcategories ?? [],
+      providerId: (p) => p.provider_id || p.id,
+      rating: (p) => p.rating || 0,
+      popular: (p) => p.stats?.jobsCompleted || p.reviewsCount || 0,
+      createdAt: (p) => (p as any).createdAt || '',
+    });
+
+    if (!params.compact) {
+      return paginated;
+    }
+
+    return {
+      ...paginated,
+      items: paginated.items.map(toCompactProvider),
+    };
   },
 
   async getProviderById(idOrSlug: string): Promise<ServiceProviderData | null> {
     const target = idOrSlug.trim().toLowerCase();
     if (!target) return null;
 
-    // 1. Check in-memory catalog cache if already loaded
-    if (catalogCache) {
+    if (isCatalogFresh(catalogCache)) {
       const found = catalogCache.providers.find(
         (p) =>
           (p.id && p.id.toLowerCase() === target) ||
@@ -1930,16 +2221,19 @@ export const marketplaceService = {
       if (found) return found;
     }
 
-    // 2. Direct on-demand indexed lookup from Shared MongoDB
     try {
       const db = await waitForMongo();
       if (db) {
-        const orConditions = buildCaseInsensitiveLookup(['provider_id', 'shop_id', 'provider_slug', 'shop_slug', 'slug'], idOrSlug);
-        const shop = await db.collection('shops').findOne({ $or: orConditions });
+        const shop = await findOneExactThenInsensitive(
+          db.collection('shops'),
+          ['provider_id', 'shop_id', 'provider_slug', 'shop_slug', 'slug'],
+          idOrSlug,
+        );
         if (shop) {
           const providerId = asString(shop.provider_id || shop.shop_id || shop._id);
-          const [sellerMap, servicesCount, jobsCompletedCount] = await Promise.all([
-            fetchSellerUsersMap(),
+          const sellerId = asString(shop.seller_id);
+          const [sellerMap, servicesCount, jobsCompletedCount, revSummary] = await Promise.all([
+            sellerId ? fetchSellerUsersMap([sellerId]) : Promise.resolve(new Map<string, any>()),
             db.collection('services').countDocuments({
               $and: [
                 { $or: [{ provider_id: providerId }, { shop_id: providerId }] },
@@ -1958,10 +2252,10 @@ export const marketplaceService = {
                 OR: [{ status: 'completed' }, { completion_status: 'completed' }],
               },
             }).catch(() => 0),
+            getReviewsSummary('provider', providerId),
           ]);
-          const sellerKey = String(shop.seller_id ?? '').toLowerCase();
+          const sellerKey = sellerId.toLowerCase();
           const sellerUser = sellerKey ? sellerMap.get(sellerKey) || null : null;
-          const revSummary = await getReviewsSummary('provider', providerId);
           const { dto, isValid } = buildMarketplaceProvider(shop, sellerUser, servicesCount, revSummary, jobsCompletedCount);
           if (isValid) {
             return dto as any;
@@ -1975,10 +2269,67 @@ export const marketplaceService = {
     return null;
   },
 
+  /**
+   * Resolves a shop/provider's seller_id, shop_id, and provider_id via a single
+   * indexed lookup instead of loading the entire catalog.
+   */
+  async getShopSellerAliases(identifier: string): Promise<{
+    seller_id: string | null;
+    shop_id: string | null;
+    provider_id: string | null;
+  }> {
+    const trimmed = identifier.trim();
+    if (!trimmed) {
+      return { seller_id: null, shop_id: null, provider_id: null };
+    }
+
+    if (isCatalogFresh(catalogCache)) {
+      const upper = trimmed.toUpperCase();
+      const matchedShop = catalogCache.shops.find(
+        (s) =>
+          (s.shop_id && s.shop_id.toUpperCase() === upper) ||
+          (s.seller_id && s.seller_id.toUpperCase() === upper),
+      );
+      const matchedProvider = catalogCache.providers.find(
+        (p) =>
+          (p.provider_id && p.provider_id.toUpperCase() === upper) ||
+          (p.seller_id && p.seller_id.toUpperCase() === upper),
+      );
+      if (matchedShop || matchedProvider) {
+        return {
+          seller_id: matchedShop?.seller_id || matchedProvider?.seller_id || null,
+          shop_id: matchedShop?.shop_id || null,
+          provider_id: matchedProvider?.provider_id || null,
+        };
+      }
+    }
+
+    try {
+      const db = await waitForMongo();
+      if (!db) return { seller_id: null, shop_id: null, provider_id: null };
+
+      const doc = await db.collection('shops').findOne(
+        {
+          $or: buildExactLookup(['shop_id', 'provider_id', 'seller_id'], trimmed),
+        },
+        { projection: { seller_id: 1, shop_id: 1, provider_id: 1 } },
+      );
+
+      if (!doc) return { seller_id: null, shop_id: null, provider_id: null };
+      return {
+        seller_id: typeof doc.seller_id === 'string' ? doc.seller_id : null,
+        shop_id: typeof doc.shop_id === 'string' ? doc.shop_id : null,
+        provider_id: typeof doc.provider_id === 'string' ? doc.provider_id : null,
+      };
+    } catch {
+      return { seller_id: null, shop_id: null, provider_id: null };
+    }
+  },
+
   // --- Real-time Sync Event Invalidation (Event-Driven CQRS Invalidation & Orphan Cascade) ---
   async syncProduct(product_id: string, _payload?: any, eventType?: string): Promise<void> {
     logger.info(`[Marketplace Sync] Invalidating catalog cache due to product event (${eventType || 'ProductUpdated'}) for: ${product_id}`);
-    catalogCache = null;
+    await invalidateMarketplaceCaches();
 
     const event_type = String(eventType || '').toLowerCase();
     if (event_type === 'productdeleted' || event_type === 'product:deleted' || event_type === 'product_deleted') {
@@ -1998,7 +2349,7 @@ export const marketplaceService = {
   async syncService(service_id: string, payload?: unknown, eventType?: string): Promise<void> {
     void payload;
     logger.info(`[Marketplace Sync] Invalidating catalog cache due to service event (${eventType || 'ServiceUpdated'}) for: ${service_id}`);
-    catalogCache = null;
+    await invalidateMarketplaceCaches();
 
     const event_type = String(eventType || '').toLowerCase();
     if (event_type === 'servicedeleted' || event_type === 'service:deleted' || event_type === 'service_deleted') {
@@ -2018,13 +2369,13 @@ export const marketplaceService = {
   async syncShopOrProvider(shop_id: string, payload?: unknown): Promise<void> {
     void payload;
     logger.info(`[Marketplace Sync] Invaliding catalog cache due to shop/provider event for: ${shop_id}`);
-    catalogCache = null;
+    await invalidateMarketplaceCaches();
   },
 
   async syncReview(review_id: string, payload?: unknown): Promise<void> {
     void payload;
     logger.info(`[Marketplace Sync] Invaliding catalog cache due to review event for: ${review_id}`);
-    catalogCache = null;
+    await invalidateMarketplaceCaches();
   },
 
   // --- Categories Dynamic Aggregations ---
@@ -2038,61 +2389,63 @@ export const marketplaceService = {
     total_services: number;
     total_shops: number;
   }> {
-    const catalog = await getOrFetchCatalog();
+    return cacheService.getOrSet(CATEGORIES_CACHE_KEY, CACHE_TTL_MS, async () => {
+      const catalog = await getOrFetchCatalog();
 
-    const productCategoryMap = new Map<string, number>();
-    for (const p of catalog.products) {
-      const cat = p.category || 'general';
-      productCategoryMap.set(cat, (productCategoryMap.get(cat) || 0) + 1);
-    }
+      const productCategoryMap = new Map<string, number>();
+      for (const p of catalog.products) {
+        const cat = p.category || 'general';
+        productCategoryMap.set(cat, (productCategoryMap.get(cat) || 0) + 1);
+      }
 
-    const serviceCategoryMap = new Map<string, number>();
-    for (const s of catalog.services) {
-      const cat = s.category || 'general';
-      serviceCategoryMap.set(cat, (serviceCategoryMap.get(cat) || 0) + 1);
-    }
+      const serviceCategoryMap = new Map<string, number>();
+      for (const s of catalog.services) {
+        const cat = s.category || 'general';
+        serviceCategoryMap.set(cat, (serviceCategoryMap.get(cat) || 0) + 1);
+      }
 
-    const shopCategoryMap = new Map<string, number>();
-    for (const sh of catalog.shops) {
-      const cats = sh.seller_space_categories || [];
-      for (const c of cats) {
-        if (c) {
-          shopCategoryMap.set(c, (shopCategoryMap.get(c) || 0) + 1);
+      const shopCategoryMap = new Map<string, number>();
+      for (const sh of catalog.shops) {
+        const cats = sh.seller_space_categories || [];
+        for (const c of cats) {
+          if (c) {
+            shopCategoryMap.set(c, (shopCategoryMap.get(c) || 0) + 1);
+          }
         }
       }
-    }
 
-    const product_categories = Array.from(productCategoryMap.entries()).map(([category, count]) => ({
-      category,
-      count,
-    }));
+      const product_categories = Array.from(productCategoryMap.entries()).map(([category, count]) => ({
+        category,
+        count,
+      }));
 
-    const service_categories = Array.from(serviceCategoryMap.entries()).map(([category, count]) => ({
-      category,
-      count,
-    }));
+      const service_categories = Array.from(serviceCategoryMap.entries()).map(([category, count]) => ({
+        category,
+        count,
+      }));
 
-    const shop_categories = Array.from(shopCategoryMap.entries()).map(([category, count]) => ({
-      category,
-      count,
-    }));
+      const shop_categories = Array.from(shopCategoryMap.entries()).map(([category, count]) => ({
+        category,
+        count,
+      }));
 
-    const all_categories = [
-      ...product_categories.map((c) => ({ ...c, type: 'product' as const })),
-      ...service_categories.map((c) => ({ ...c, type: 'service' as const })),
-      ...shop_categories.map((c) => ({ ...c, type: 'shop' as const })),
-    ];
+      const all_categories = [
+        ...product_categories.map((c) => ({ ...c, type: 'product' as const })),
+        ...service_categories.map((c) => ({ ...c, type: 'service' as const })),
+        ...shop_categories.map((c) => ({ ...c, type: 'shop' as const })),
+      ];
 
-    return {
-      product_categories,
-      service_categories,
-      shop_categories,
-      all_categories,
-      total_categories: all_categories.length,
-      total_products: catalog.products.length,
-      total_services: catalog.services.length,
-      total_shops: catalog.shops.length,
-    };
+      return {
+        product_categories,
+        service_categories,
+        shop_categories,
+        all_categories,
+        total_categories: all_categories.length,
+        total_products: catalog.products.length,
+        total_services: catalog.services.length,
+        total_shops: catalog.shops.length,
+      };
+    });
   },
 
   // --- Dynamic Platform Metrics Resolution (CMS & About Us) ---
@@ -2106,76 +2459,78 @@ export const marketplaceService = {
     average_rating: number;
     total_reviews: number;
   }> {
-    const catalog = await getOrFetchCatalog();
-    const total_buyers = await prisma.buyerUser.count().catch(() => 0);
-    const total_merchants = catalog.shops.length;
-    const total_shops = catalog.shops.length;
-    const total_products = catalog.products.length;
-    const total_services = catalog.services.length;
+    return cacheService.getOrSet(METRICS_CACHE_KEY, CACHE_TTL_MS, async () => {
+      const [catalog, total_buyers] = await Promise.all([
+        getOrFetchCatalog(),
+        prisma.buyerUser.count().catch(() => 0),
+      ]);
+      const total_merchants = catalog.shops.length;
+      const total_shops = catalog.shops.length;
+      const total_products = catalog.products.length;
+      const total_services = catalog.services.length;
 
-    // Dynamically calculate distinct fulfillment / delivery hubs from verified shops & services
-    const hubSet = new Set<string>();
-    for (const sh of catalog.shops) {
-      const city = (sh as any).shop_city || (sh as any).city;
-      if (typeof city === 'string' && city.trim()) {
-        hubSet.add(city.toLowerCase().trim());
-      }
-      const areas = (sh as any).serviceAreas;
-      if (Array.isArray(areas)) {
-        for (const area of areas) {
-          if (area && typeof area === 'string' && area.trim()) {
-            hubSet.add(area.toLowerCase().trim());
+      const hubSet = new Set<string>();
+      for (const sh of catalog.shops) {
+        const city = (sh as any).shop_city || (sh as any).city;
+        if (typeof city === 'string' && city.trim()) {
+          hubSet.add(city.toLowerCase().trim());
+        }
+        const areas = (sh as any).serviceAreas;
+        if (Array.isArray(areas)) {
+          for (const area of areas) {
+            if (area && typeof area === 'string' && area.trim()) {
+              hubSet.add(area.toLowerCase().trim());
+            }
           }
         }
       }
-    }
-    for (const s of catalog.services) {
-      if (Array.isArray(s.serviceAreas)) {
-        for (const area of s.serviceAreas) {
-          if (area && typeof area === 'string' && area.trim()) {
-            hubSet.add(area.toLowerCase().trim());
+      for (const s of catalog.services) {
+        if (Array.isArray(s.serviceAreas)) {
+          for (const area of s.serviceAreas) {
+            if (area && typeof area === 'string' && area.trim()) {
+              hubSet.add(area.toLowerCase().trim());
+            }
           }
         }
       }
-    }
-    const total_hubs = hubSet.size;
+      const total_hubs = hubSet.size;
 
-    // Dynamically calculate average rating across all catalog items
-    let ratingSum = 0;
-    let ratingCount = 0;
-    const allCatalogEntities = [
-      ...catalog.shops,
-      ...catalog.products,
-      ...catalog.services,
-      ...catalog.providers,
-    ];
+      let ratingSum = 0;
+      let ratingCount = 0;
+      const allCatalogEntities = [
+        ...catalog.shops,
+        ...catalog.products,
+        ...catalog.services,
+        ...catalog.providers,
+      ];
 
-    for (const item of allCatalogEntities) {
-      const r = Number(item.rating || 0);
-      const c = Number((item as any).reviewsCount ?? (item as any).reviews_count ?? 0);
-      if (r > 0 && c > 0) {
-        ratingSum += r * c;
-        ratingCount += c;
+      for (const item of allCatalogEntities) {
+        const r = Number(item.rating || 0);
+        const c = Number((item as any).reviewsCount ?? (item as any).reviews_count ?? 0);
+        if (r > 0 && c > 0) {
+          ratingSum += r * c;
+          ratingCount += c;
+        }
       }
-    }
 
-    const average_rating = ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : 0.0;
+      const average_rating = ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : 0.0;
 
-    return {
-      total_buyers,
-      total_merchants,
-      total_shops,
-      total_products,
-      total_services,
-      total_hubs,
-      average_rating,
-      total_reviews: ratingCount,
-    };
+      return {
+        total_buyers,
+        total_merchants,
+        total_shops,
+        total_products,
+        total_services,
+        total_hubs,
+        average_rating,
+        total_reviews: ratingCount,
+      };
+    });
   },
 
   // --- Full Rebuild (Invalidates cache & returns fresh live counts from Seller backend) ---
   async rebuildAllMarketplace(): Promise<{ shops: number; providers: number; products: number; services: number }> {
-    catalogCache = null;
+    await invalidateMarketplaceCaches();
     const fresh = await getOrFetchCatalog();
     return {
       shops: fresh.shops.length,

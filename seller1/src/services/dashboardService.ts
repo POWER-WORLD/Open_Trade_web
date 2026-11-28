@@ -1,10 +1,11 @@
 import { apiRequest } from "./apiClient";
 
 export const dashboardService = {
-  getDashboardStats: async ({ token }: { token: string }) => {
+  getDashboardStats: async ({ token, signal }: { token: string; signal?: AbortSignal }) => {
     return apiRequest("/api/seller/dashboard/stats", {
       method: "GET",
-      token
+      token,
+      signal
     });
   }
 };

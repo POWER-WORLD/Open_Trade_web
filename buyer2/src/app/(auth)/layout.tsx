@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 export default function AuthLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
@@ -25,19 +26,19 @@ export default function AuthLayout({ children }: Readonly<{ children: ReactNode 
           <div className="mt-8 space-y-3">
             <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                <i className="fa-solid fa-store" />
+                <AppIcon name="store" />
               </div>
               <p className="text-sm font-medium text-slate-700">Shop from verified stores and curated collections.</p>
             </div>
             <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                <i className="fa-solid fa-shield-heart" />
+                <AppIcon name="shield-heart" />
               </div>
               <p className="text-sm font-medium text-slate-700">Secure checkout and transparent order tracking.</p>
             </div>
             <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                <i className="fa-solid fa-bolt" />
+                <AppIcon name="bolt" />
               </div>
               <p className="text-sm font-medium text-slate-700">Fast access to deals, trending products, and services.</p>
             </div>
@@ -51,7 +52,7 @@ export default function AuthLayout({ children }: Readonly<{ children: ReactNode 
               href="/"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-2xs transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900"
             >
-              <i className="fa-solid fa-house" />
+              <AppIcon name="house" />
               Home
             </Link>
           </div>

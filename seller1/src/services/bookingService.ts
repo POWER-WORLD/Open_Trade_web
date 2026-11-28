@@ -8,7 +8,8 @@ export const bookingService = {
     status = 'all',
     search = '',
     executor = 'all',
-    payment_status = 'all'
+    payment_status = 'all',
+    signal
   }: {
     token?: string;
     page?: number;
@@ -17,6 +18,7 @@ export const bookingService = {
     search?: string;
     executor?: string;
     payment_status?: string;
+    signal?: AbortSignal;
   }) => {
     const params = new URLSearchParams({
       page: String(page),
@@ -35,7 +37,7 @@ export const bookingService = {
       params.set(key, value);
     });
 
-    return apiRequest(`/api/seller/bookings?${params.toString()}`, { method: "GET", token });
+    return apiRequest(`/api/seller/bookings?${params.toString()}`, { method: "GET", token, signal });
   },
 
   getBookingById: async ({ token, booking_id }: { token?: string; booking_id: string }) => {

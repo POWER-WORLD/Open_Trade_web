@@ -15,6 +15,8 @@ import type { BookingFormData } from "@/components/service/ServiceBookingModal";
 import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 import type { BuyerCartItem } from "@/types/account";
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 // Dynamically import the heavy ServiceBookingModal to minimize initial bundle size
 const ServiceBookingModal = dynamic(
@@ -83,11 +85,11 @@ const CartItemRow = React.memo(function CartItemRow({
             fill
             sizes="64px"
             className={`object-cover ${isUnavailable ? "grayscale" : ""}`}
-            unoptimized
+            unoptimized={shouldUnoptimizeImage(item.order_item_thumbnail)}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
-            <i className={`${isService ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
+            <AppIcon name={`${isService ? "fa-solid fa-calendar-check" : "fa-solid fa-box"} text-slate-400`} />
           </div>
         )}
       </div>
@@ -123,7 +125,7 @@ const CartItemRow = React.memo(function CartItemRow({
             </p>
             {item.price_changed && item.original_price !== undefined && item.original_price !== null && (
               <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">
-                <i className="fa-solid fa-circle-info text-[9px]" />
+                <AppIcon name="circle-info" className="text-[9px]" />
                 Price updated (Was {item.order_item_currency ?? "INR"} {item.original_price.toFixed(2)})
               </span>
             )}
@@ -139,7 +141,7 @@ const CartItemRow = React.memo(function CartItemRow({
               onClick={handleMinus}
               className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40"
             >
-              <i className="fa-solid fa-minus text-[9px]" />
+              <AppIcon name="minus" className="text-[9px]" />
             </button>
             <span className="min-w-[20px] text-center text-xs font-bold text-slate-900 flex items-center justify-center">
               {isBusy ? <CircularSpinner sizeClass="h-3 w-3" colorClass="border-slate-800" /> : item.order_item_quantity}
@@ -150,7 +152,7 @@ const CartItemRow = React.memo(function CartItemRow({
               onClick={handlePlus}
               className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40"
             >
-              <i className="fa-solid fa-plus text-[9px]" />
+              <AppIcon name="plus" className="text-[9px]" />
             </button>
           </div>
         )}
@@ -201,11 +203,11 @@ const ServiceCartItemRow = React.memo(function ServiceCartItemRow({
               fill
               sizes="64px"
               className="object-cover"
-              unoptimized
+              unoptimized={shouldUnoptimizeImage(item.order_item_thumbnail)}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center">
-              <i className="fa-solid fa-calendar-check text-slate-400" />
+              <AppIcon name="calendar-check" className="text-slate-400" />
             </div>
           )}
         </div>
@@ -215,7 +217,7 @@ const ServiceCartItemRow = React.memo(function ServiceCartItemRow({
           </span>
           <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.order_item_name}</p>
           <p className="mt-0.5 text-sm font-bold text-primary">
-            {item.order_item_currency ?? "USD"}{" "}
+            {item.order_item_currency ?? "INR"}{" "}
             {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
           </p>
         </div>
@@ -231,7 +233,7 @@ const ServiceCartItemRow = React.memo(function ServiceCartItemRow({
       <div className="border-t border-amber-200 bg-amber-50/60 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-slate-600">
-            <i className="fa-solid fa-circle-info mr-1 text-amber-500" />
+            <AppIcon name="circle-info" className="mr-1 text-amber-500" />
             Choose date, time &amp; details to book.
           </p>
           <button
@@ -239,7 +241,7 @@ const ServiceCartItemRow = React.memo(function ServiceCartItemRow({
             onClick={handleBook}
             className="inline-flex flex-shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition shadow-xs hover:brightness-105 active:scale-98"
           >
-            <i className="fa-solid fa-calendar-check text-[10px]" />
+            <AppIcon name="calendar-check" className="text-[10px]" />
             Book &amp; Checkout
           </button>
         </div>
@@ -276,7 +278,7 @@ export default function CartPage() {
 
     async function fetchCart() {
       try {
-        const response = await buyerApi.getCart();
+        const response = await buyerApi.getCart({ signal: controller.signal });
         if (!controller.signal.aborted && isMounted) {
           setCart(response?.data ?? null);
         }
@@ -485,7 +487,7 @@ export default function CartPage() {
         {!isLoading && cartItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
-              <i className="fa-solid fa-cart-shopping text-2xl text-slate-400" />
+              <AppIcon name="cart-shopping" className="text-2xl text-slate-400" />
             </div>
             <p className="text-base font-semibold text-slate-700">Your cart is empty</p>
             <p className="mt-1 text-sm text-slate-500">Browse products and services to add items.</p>
@@ -493,7 +495,7 @@ export default function CartPage() {
               href="/"
               className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark"
             >
-              <i className="fa-solid fa-bag-shopping" /> Start Shopping
+              <AppIcon name="bag-shopping" /> Start Shopping
             </Link>
           </div>
         ) : (
@@ -502,7 +504,7 @@ export default function CartPage() {
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3.5">
                 <div className="flex items-center gap-2">
-                  <i className="fa-solid fa-box text-primary" />
+                  <AppIcon name="box" className="text-primary" />
                   <h2 className="text-sm font-bold text-slate-900">Products</h2>
                   <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">
                     {isLoading ? "-" : productItems.length}
@@ -518,7 +520,7 @@ export default function CartPage() {
                 {/* Real-time Dynamic Notices */}
                 {cart?.has_price_changes && (
                   <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-                    <i className="fa-solid fa-circle-info text-amber-600 text-sm" />
+                    <AppIcon name="circle-info" className="text-amber-600 text-sm" />
                     <span>
                       One or more items in your cart had a price update in the catalog. Current live prices are
                       reflected.
@@ -528,7 +530,7 @@ export default function CartPage() {
                 {cart?.unavailable_count !== undefined && cart.unavailable_count > 0 && (
                   <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
                     <div className="flex items-center gap-2">
-                      <i className="fa-solid fa-triangle-exclamation text-rose-600 text-sm" />
+                      <AppIcon name="triangle-exclamation" className="text-rose-600 text-sm" />
                       <span>
                         {cart.unavailable_count} item{cart.unavailable_count > 1 ? "s" : ""} in your cart{" "}
                         {cart.unavailable_count > 1 ? "are" : "is"} currently unavailable or discontinued.
@@ -584,7 +586,7 @@ export default function CartPage() {
                         {isSaving ? (
                           <CircularSpinner sizeClass="h-4 w-4" colorClass="border-white" label="Processing..." />
                         ) : (
-                          <i className="fa-solid fa-lock text-xs" />
+                          <AppIcon name="lock" className="text-xs" />
                         )}
                         {isSaving ? "Processing..." : "Checkout Products"}
                       </button>
@@ -597,7 +599,7 @@ export default function CartPage() {
             {/* ── Services Section ── */}
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3.5">
-                <i className="fa-solid fa-calendar-check text-primary" />
+                <AppIcon name="calendar-check" className="text-primary" />
                 <h2 className="text-sm font-bold text-slate-900">Saved Services</h2>
                 <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">
                   {isLoading ? "-" : serviceItems.length}

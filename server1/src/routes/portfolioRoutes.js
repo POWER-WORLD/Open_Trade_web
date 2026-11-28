@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { requireAuth } from '../modules/identity/index.js';
 import { asyncHandler } from '../shared/middleware/asyncHandler.js';
 import { SellerPortfolio } from '../modules/account/entities/SellerPortfolioEntity.js';
+import { sendWithETag } from '../utils/apiHelpers.js';
+import { delCached, withCache } from '../utils/cacheService.js';
 
 const router = Router();
 
@@ -21,16 +23,23 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const seller_id = getSellerId(req);
-    let portfolio = await SellerPortfolio.findOne({ seller_id });
+    const portfolio = await withCache(`seller1:v1:portfolio:${seller_id}`, 60, async () => {
+      let existing = await SellerPortfolio.findOne({ seller_id }).lean();
+      if (!existing) {
+        const created = await SellerPortfolio.findOneAndUpdate(
+          { seller_id },
+          { $setOnInsert: { seller_id, workSamples: [], certifications: [], experiences: [] } },
+          { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+        ).lean();
+        existing = created;
+      }
+      return existing;
+    });
 
-    if (!portfolio) {
-      portfolio = await SellerPortfolio.create({ seller_id, workSamples: [], certifications: [], experiences: [] });
-    }
-
-    res.json({
+    return sendWithETag(req, res, {
       status: 'success',
       data: portfolio
-    });
+    }, { maxAge: 30 });
   })
 );
 
@@ -52,6 +61,7 @@ router.post(
 
     portfolio.workSamples.push(sampleData);
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.status(201).json({
       status: 'success',
@@ -85,6 +95,7 @@ router.put(
       id
     };
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.json({
       status: 'success',
@@ -109,6 +120,7 @@ router.delete(
 
     portfolio.workSamples = portfolio.workSamples.filter((item) => item.id !== id);
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.json({
       status: 'success',
@@ -135,6 +147,7 @@ router.post(
 
     portfolio.certifications.push(certData);
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.status(201).json({
       status: 'success',
@@ -168,6 +181,7 @@ router.put(
       id
     };
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.json({
       status: 'success',
@@ -192,6 +206,7 @@ router.delete(
 
     portfolio.certifications = portfolio.certifications.filter((item) => item.id !== id);
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.json({
       status: 'success',
@@ -218,6 +233,7 @@ router.post(
 
     portfolio.experiences.push(expData);
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.status(201).json({
       status: 'success',
@@ -251,6 +267,7 @@ router.put(
       id
     };
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.json({
       status: 'success',
@@ -275,6 +292,7 @@ router.delete(
 
     portfolio.experiences = portfolio.experiences.filter((item) => item.id !== id);
     await portfolio.save();
+    await delCached(`seller1:v1:portfolio:${seller_id}`);
 
     res.json({
       status: 'success',

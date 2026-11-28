@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { AppIcon } from "@/components/ui/AppIcon";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -24,7 +25,7 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
     <div className="min-h-[70vh] flex items-center justify-center p-6 bg-slate-50/50">
       <div className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-xl">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 ring-8 ring-amber-50/50">
-          <i className="fa-solid fa-triangle-exclamation text-2xl" />
+          <AppIcon name="triangle-exclamation" className="text-2xl" />
         </div>
 
         <h2 className="mt-6 text-xl font-bold text-slate-900">
@@ -43,7 +44,7 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
             onClick={() => reset()}
             className="flex-1 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
           >
-            <i className="fa-solid fa-rotate-right mr-2" />
+            <AppIcon name="rotate-right" className="mr-2" />
             Try Again
           </button>
 

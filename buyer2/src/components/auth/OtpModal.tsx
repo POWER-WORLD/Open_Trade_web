@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useState, type FormEvent } from "react";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { OtpInput } from "./OtpInput";
 import { CountdownTimer } from "./CountdownTimer";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type OtpModalProps = {
   isOpen: boolean;
@@ -99,12 +100,12 @@ export const OtpModal = memo(function OtpModal({
           disabled={isVerifying}
           className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
         >
-          <i className="fa-solid fa-xmark text-sm" />
+          <AppIcon name="xmark" className="text-sm" />
         </button>
 
         <div className="text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600">
-            <i className="fa-regular fa-envelope-open text-2xl" />
+            <AppIcon name="envelope-open" className="text-2xl" />
           </div>
 
           <h3 className="text-xl font-bold text-slate-900">
@@ -135,7 +136,7 @@ export const OtpModal = memo(function OtpModal({
           >
             {isVerifying ? (
               <>
-                <i className="fa-solid fa-circle-notch animate-spin" />
+                <AppIcon name="circle-notch" className="animate-spin" />
                 Verifying...
               </>
             ) : (

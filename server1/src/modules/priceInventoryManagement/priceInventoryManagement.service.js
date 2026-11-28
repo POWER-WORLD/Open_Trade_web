@@ -1,8 +1,11 @@
+import crypto from 'node:crypto';
 import { AppError } from '../../shared/base/AppError.js';
 import { Product } from '../product/product.model.js';
 import { PriceInventoryManagement } from './priceInventoryManagement.model.js';
 import { dispatchSyncEvent } from '../../shared/utils/eventDispatcher.js';
 import { escapeRegex } from '../../shared/utils/regexHelper.js';
+import { buildPaginationMeta, parsePaginationParams } from '../../utils/apiHelpers.js';
+import { delByPrefix, delCached, withCache } from '../../utils/cacheService.js';
 
 const toNumber = (value, fallback = 0) => {
   const next = Number(value);
@@ -104,46 +107,83 @@ export class PriceInventoryManagementService {
 
     const search = String(filters.search || '').trim();
     const statusFilter = String(filters.status || '').trim();
+    const pagination = parsePaginationParams(filters, { defaultLimit: 20, maxLimit: 100 });
+    const filterHash = crypto
+      .createHash('sha1')
+      .update(JSON.stringify({
+        search,
+        status: statusFilter,
+        page: pagination.enabled ? pagination.page : 0,
+        limit: pagination.enabled ? pagination.limit : 0
+      }))
+      .digest('hex')
+      .slice(0, 12);
 
-    const productQuery = { shop_id };
-    if (search) {
-      const escaped = escapeRegex(search);
-      productQuery.$and = [
-        {
-          $or: [
-            { product_id: { $regex: escaped, $options: 'i' } },
-            { product_name: { $regex: escaped, $options: 'i' } }
-          ]
-        }
-      ];
-    }
+    const fetcher = async () => {
+      const productQuery = { shop_id };
+      if (search) {
+        const escaped = escapeRegex(search);
+        productQuery.$and = [
+          {
+            $or: [
+              { product_id: { $regex: escaped, $options: 'i' } },
+              { product_name: { $regex: escaped, $options: 'i' } }
+            ]
+          }
+        ];
+      }
 
-    const products = await Product.find(productQuery)
-      .select('product_id product_name product_status product_images updatedAt createdAt')
-      .sort({ updatedAt: -1 })
-      .lean();
+      const canDbPaginate = pagination.enabled && !statusFilter;
+      let productsQuery = Product.find(productQuery)
+        .select('product_id product_name product_status product_images updatedAt createdAt')
+        .sort({ updatedAt: -1 });
 
-    const product_ids = products.map((item) => item.product_id).filter(Boolean);
+      if (canDbPaginate) {
+        productsQuery = productsQuery.skip(pagination.skip).limit(pagination.limit);
+      }
 
-    const records = product_ids.length > 0
-      ? await PriceInventoryManagement.find({
-          shop_id,
-          product_id: { $in: product_ids }
-        }).lean()
-      : [];
+      const [products, dbTotal] = await Promise.all([
+        productsQuery.lean(),
+        canDbPaginate ? Product.countDocuments(productQuery) : Promise.resolve(null)
+      ]);
 
-    const recordMap = new Map(records.map((item) => [item.product_id, item]));
+      const product_ids = products.map((item) => item.product_id).filter(Boolean);
 
-    let rows = products.map((product) => buildRow(product, recordMap.get(product.product_id)));
+      const records = product_ids.length > 0
+        ? await PriceInventoryManagement.find({
+            shop_id,
+            product_id: { $in: product_ids }
+          }).lean()
+        : [];
 
-    if (statusFilter) {
-      rows = rows.filter((row) => row.status === statusFilter);
-    }
+      const recordMap = new Map(records.map((item) => [item.product_id, item]));
+      let rows = products.map((product) => buildRow(product, recordMap.get(product.product_id)));
 
-    return {
-      rows,
-      total: rows.length
+      if (statusFilter) {
+        rows = rows.filter((row) => row.status === statusFilter);
+      }
+
+      if (pagination.enabled) {
+        const total = canDbPaginate ? dbTotal : rows.length;
+        const pagedRows = canDbPaginate ? rows : rows.slice(pagination.skip, pagination.skip + pagination.limit);
+        return {
+          rows: pagedRows,
+          total,
+          pagination: buildPaginationMeta({ page: pagination.page, limit: pagination.limit, total })
+        };
+      }
+
+      return {
+        rows,
+        total: rows.length
+      };
     };
+
+    if (search) {
+      return fetcher();
+    }
+
+    return withCache(`seller1:v1:price-inv:shop:${shop_id}:h:${filterHash}`, 30, fetcher);
   }
 
   async upsertByProductId({ shop_id, seller_id, product_id, payload }) {
@@ -156,18 +196,22 @@ export class PriceInventoryManagementService {
       throw new AppError(400, 'product_id is required');
     }
 
-    const product = await Product.findOne({
-      shop_id,
-      product_id: normalized_product_id
-    }).lean();
+    const [product, existingRecord] = await Promise.all([
+      Product.findOne({
+        shop_id,
+        product_id: normalized_product_id
+      })
+        .select('product_id product_name product_status product_images updatedAt createdAt')
+        .lean(),
+      PriceInventoryManagement.findOne({
+        shop_id,
+        product_id: normalized_product_id
+      }).lean()
+    ]);
+
     if (!product) {
       throw new AppError(404, 'Product not found for this shop');
     }
-
-    const existingRecord = await PriceInventoryManagement.findOne({
-      shop_id,
-      product_id: normalized_product_id
-    }).lean();
 
     const pricing = normalizePricing(payload.pricing, existingRecord?.pricing);
     const inventory = normalizeInventory(payload.inventory, existingRecord?.inventory);
@@ -190,6 +234,12 @@ export class PriceInventoryManagementService {
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     ).lean();
+
+    await Promise.allSettled([
+      delByPrefix(`seller1:v1:price-inv:shop:${shop_id}:`),
+      delByPrefix(`seller1:v1:products:shop:${shop_id}:`),
+      seller_id ? delCached(`seller1:v1:dashboard:seller:${seller_id}`) : Promise.resolve()
+    ]);
 
     dispatchSyncEvent('ProductUpdated', normalized_product_id);
 

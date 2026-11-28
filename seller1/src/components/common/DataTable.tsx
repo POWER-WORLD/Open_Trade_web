@@ -60,6 +60,14 @@ function DataTable<T extends { id?: string | number } = Record<string, unknown>>
     );
   }
 
+  const visibleData =
+    pagination && data.length > pagination.limit
+      ? data.slice(
+          Math.max(0, (pagination.page - 1) * pagination.limit),
+          Math.max(0, pagination.page * pagination.limit)
+        )
+      : data;
+
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
@@ -81,7 +89,7 @@ function DataTable<T extends { id?: string | number } = Record<string, unknown>>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map((row, i) => {
+            {visibleData.map((row, i) => {
               const rowId = row.id ?? i;
               return (
                 <TableRow key={rowId}>

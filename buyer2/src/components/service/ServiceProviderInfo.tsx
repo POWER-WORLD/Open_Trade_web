@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { memo } from "react";
 import type { ServiceProviderData } from "@/types/provider";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
+import { AppIcon } from "@/components/ui/AppIcon";
 
 type ServiceProviderInfoProps = {
   provider: ServiceProviderData | null;
@@ -32,7 +34,7 @@ export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider,
                 fill
                 sizes="56px"
                 className="object-cover"
-                unoptimized
+                unoptimized={shouldUnoptimizeImage(avatarUrl)}
                 loading="lazy"
               />
             </div>
@@ -49,7 +51,7 @@ export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider,
                 title="Verified Professional Partner"
                 className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200"
               >
-                <i className="fa-solid fa-certificate text-[9px]" />
+                <AppIcon name="certificate" className="text-[9px]" />
                 Verified Pro
               </span>
             </div>
@@ -59,7 +61,7 @@ export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider,
 
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-200">
-                <i className="fa-solid fa-star text-[10px] text-amber-500" />
+                <AppIcon name="star" className="text-[10px] text-amber-500" />
                 {providerRating > 0 ? providerRating.toFixed(1) : "0.0"}
               </span>
               {experienceYears > 0 && (
@@ -69,7 +71,7 @@ export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider,
               )}
               {responseRate > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                  <i className="fa-solid fa-bolt text-[9px]" />
+                  <AppIcon name="bolt" className="text-[9px]" />
                   {responseRate}% response rate
                 </span>
               )}
@@ -87,7 +89,7 @@ export const ServiceProviderInfo = memo(function ServiceProviderInfo({ provider,
           disabled={!provider}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <i className="fa-solid fa-user-tie text-xs" />
+          <AppIcon name="user-tie" className="text-xs" />
           <span>View Profile</span>
         </button>
       </div>

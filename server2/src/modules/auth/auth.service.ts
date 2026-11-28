@@ -8,7 +8,6 @@ import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../uti
 import type { LoginInput, RefreshTokenInput, SignupInput } from './auth.schema';
 import { authRepository } from './auth.repository';
 import { otpService } from '../../services/email/otp.service';
-import { prisma } from '../../config/db';
 
 type PublicBuyerUser = {
   buyer_id: string;
@@ -65,22 +64,14 @@ export const authService = {
       authRepository.existsByUserIdOrBuyerId(user_id, buyer_id),
     );
 
-    const user = await authRepository.createBuyerUser({
+    const verifiedUser = await authRepository.createBuyerUser({
       buyer_id: ids.buyer_id,
       user_id: ids.user_id,
       buyer_full_name: payload.buyer_full_name,
       buyer_email: payload.buyer_email,
       buyer_phone_number: payload.buyer_phone_number,
       buyer_password_hash,
-    });
-
-    const verifiedUser = await prisma.buyerUser.update({
-      where: {
-        buyer_id: user.buyer_id,
-      },
-      data: {
-        buyer_email_verified: true,
-      },
+      buyer_email_verified: true,
     });
 
     // Clean up verified OTP to prevent replay attacks

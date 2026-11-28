@@ -34,6 +34,8 @@ function createPostgresPool(rawConnectionString) {
       max: 10,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000,
+      statement_timeout: 15000,
+      query_timeout: 15000,
     });
   }
 
@@ -57,13 +59,16 @@ function createPostgresPool(rawConnectionString) {
       max: 10,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
+      statement_timeout: 15000,
+      query_timeout: 15000,
     });
   }
 
-  // Dynamic DNS resolution cache for resilient IPv4 routing
+  // Dynamic DNS resolution cache for resilient IPv4 routing with periodic refresh
   let dynamicResolvedIp = null;
 
-  if (hostname) {
+  const refreshDnsIpv4 = () => {
+    if (!hostname) return;
     dns.promises
       .lookup(hostname, { family: 4, all: true })
       .then((records) => {
@@ -75,6 +80,12 @@ function createPostgresPool(rawConnectionString) {
       .catch((err) => {
         console.warn('[PostgreSQL] Dynamic DNS resolution notice:', err.message);
       });
+  };
+
+  if (hostname && process.env.NODE_ENV !== 'test') {
+    refreshDnsIpv4();
+    const dnsTimer = setInterval(refreshDnsIpv4, 5 * 60 * 1000);
+    dnsTimer.unref();
   }
 
   const poolConfig = {
@@ -90,6 +101,8 @@ function createPostgresPool(rawConnectionString) {
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 15000,
+    statement_timeout: 15000,
+    query_timeout: 15000,
     stream: () => {
       const socket = new net.Socket();
       const originalConnect = socket.connect;

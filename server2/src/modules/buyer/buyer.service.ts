@@ -28,6 +28,7 @@ import {
 } from '../messages/messages.model';
 import { generateOrderNumber, getPublicOrderNumber, generateEventId } from '../orders/orderUtils';
 import { validateStatusTransition } from '../orders/orderStateMachine';
+import { deductSellerInventory } from '../orders/inventoryDeductor';
 import type {
   AddAddressInput,
   AddCartItemInput,
@@ -42,158 +43,7 @@ import type {
   UpdateCartQuantityInput,
 } from './buyer.schema';
 
-type InventoryDeductResult = {
-  success: boolean;
-  message?: string;
-  failedItems?: Array<{
-    product_id: string;
-    requested: number;
-    inventory_available_quantity?: number;
-    reason?: string;
-  }>;
-};
-
-async function deductSellerInventory(items: Array<{ product_id: string; order_item_quantity: number }>): Promise<InventoryDeductResult> {
-  const db = mongoose.connection.db;
-  if (db) {
-    try {
-      const results = [];
-      for (const item of items) {
-        const product_id = String(item.product_id || '').trim();
-        const qty = Math.max(1, Number(item.order_item_quantity) || 1);
-        if (!product_id) continue;
-
-        const idFilter = { product_id };
-        const currentInv: any = await db.collection('price_inventory_management').findOne(idFilter);
-
-        if (!currentInv) {
-          const productRecord: any = await db.collection('products').findOne({ product_id });
-          const stock = productRecord?.product_stock_quantity ?? 100;
-          if (stock >= qty) {
-            results.push({ product_id, requested: qty, success: true });
-          } else {
-            results.push({
-              product_id,
-              requested: qty,
-              success: false,
-              inventory_available_quantity: stock,
-              reason: 'Insufficient stock in catalog',
-            });
-          }
-          continue;
-        }
-
-        const currentStock = currentInv.inventory?.inventory_available_quantity ?? 0;
-
-        if (currentStock < qty) {
-          results.push({
-            product_id,
-            requested: qty,
-            success: false,
-            inventory_available_quantity: currentStock,
-            reason: `Insufficient stock for item. Available: ${currentStock}, requested: ${qty}`,
-          });
-          continue;
-        }
-
-        const stockField = 'inventory.inventory_available_quantity';
-
-        const updatedInvResult = await db.collection('price_inventory_management').findOneAndUpdate(
-          {
-            $and: [
-              idFilter,
-              { [stockField]: { $gte: qty } },
-            ],
-          },
-          {
-            $inc: {
-              [stockField]: -qty,
-            },
-            $set: { inventory_updated_at: new Date(), updatedAt: new Date() },
-          },
-          { returnDocument: 'after' }
-        );
-
-        const updatedInv = (updatedInvResult as any)?.value || updatedInvResult;
-        const remainingStock = updatedInv?.inventory?.inventory_available_quantity ?? (currentStock - qty);
-
-        if (remainingStock <= 0) {
-          await db.collection('price_inventory_management').updateOne(
-            idFilter,
-            { $set: { status: 'out_of_stock', inventory_status: 'out_of_stock', inventory_updated_at: new Date() } }
-          );
-        }
-
-        results.push({
-          product_id,
-          requested: qty,
-          success: true,
-          remainingStock,
-          inventory_available_quantity: remainingStock,
-        });
-      }
-
-      const failed = results.filter((r) => !r.success);
-      if (failed.length > 0) {
-        return {
-          success: false,
-          message: failed[0]?.reason || 'Insufficient inventory available',
-          failedItems: failed,
-        };
-      }
-
-      logger.info(`[Inventory Deduct] Directly deducted inventory for ${items.length} items in shared MongoDB`);
-      return { success: true };
-    } catch (dbError: any) {
-      logger.warn(`[Inventory Deduct] Direct DB decrement error: ${dbError.message}, attempting HTTP fallback`);
-    }
-  }
-
-  // Fallback HTTP call to seller backend
-  const sellerBackendUrl = (urlsConfig.backend?.seller || process.env.SELLER_BACKEND_URL || 'http://localhost:5001').replace(/\/+$/, '');
-  const url = `${sellerBackendUrl}/api/internal/inventory/deduct`;
-  const internalKey = (authConfig.internalServiceKeys?.seller || process.env.SELLER_INTERNAL_API_KEY || 'openedtrade-internal-service-key-2026').replace(/^["']|["']$/g, '').trim();
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-internal-service-key': internalKey,
-      },
-      body: JSON.stringify({
-        items: items.map((i) => ({
-          product_id: i.product_id,
-          order_item_quantity: i.order_item_quantity,
-        })),
-      }),
-      signal: AbortSignal.timeout(3000),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text().catch(() => '');
-      logger.warn(`[Inventory Deduct] Fallback HTTP failed (${response.status}): ${errText}`);
-      return { success: false, message: `Failed to deduct inventory: ${errText}` };
-    }
-
-    const resJson = (await response.json()) as any;
-    if (resJson.status === 'partial' || Array.isArray(resJson.data)) {
-      const failed = (resJson.data || []).filter((r: any) => !r.success);
-      if (failed.length > 0) {
-        return {
-          success: false,
-          message: failed[0]?.reason || 'Insufficient inventory available',
-          failedItems: failed,
-        };
-      }
-    }
-
-    return { success: true };
-  } catch (error) {
-    logger.warn(`[Inventory Deduct] Error calling seller inventory fallback: ${error instanceof Error ? error.message : error}`);
-    return { success: true };
-  }
-}
+// Inventory deduction logic extracted to ../orders/inventoryDeductor.ts (batched + rollback + fail-closed)
 
 async function notifySellerOrderCreated(orderData: {
   order_id: string;
@@ -623,41 +473,48 @@ async function ensureActiveBuyer(buyer_id: string): Promise<BuyerUser> {
 
 export const buyerService = {
   async getProfile(buyer_id: string): Promise<PublicBuyerUser> {
-    const user = await authRepository.findByBuyerId(buyer_id);
+    const mongoConnected = mongoose.connection.readyState === mongoose.ConnectionStates.connected;
+
+    const [user, existingMongoProfile, cartCount, wishlistCount, ordersCount, bookingsCount, addressesCount] =
+      await Promise.all([
+        authRepository.findByBuyerId(buyer_id),
+        mongoConnected
+          ? BuyerProfileModel.findOne({ buyer_id })
+              .lean()
+              .catch((err: any) => {
+                logger.warn(`[getProfile] MongoDB fetch warning: ${err?.message}`);
+                return null;
+              })
+          : Promise.resolve(null),
+        prisma.buyerCart.count({ where: { buyer_id, is_watchlist: false } }).catch(() => 0),
+        prisma.buyerCart.count({ where: { buyer_id, is_watchlist: true } }).catch(() => 0),
+        prisma.order.count({ where: { buyer_id } }).catch(() => 0),
+        prisma.booking.count({ where: { buyer_id } }).catch(() => 0),
+        prisma.buyerAddress.count({ where: { buyer_id } }).catch(() => 0),
+      ]);
 
     if (!user) {
       throw new AppError(404, 'Buyer profile not found.');
     }
 
-    let mongoProfile: any = null;
-    try {
-      if (mongoose.connection.readyState === mongoose.ConnectionStates.connected) {
-        mongoProfile = await BuyerProfileModel.findOne({ buyer_id }).lean();
-        if (!mongoProfile) {
-          mongoProfile = await BuyerProfileModel.create({
-            buyer_id,
-            buyer_profile_image: user.buyer_profile_image ?? null,
-            buyer_loyalty_tier: 'bronze',
-            buyer_loyalty_points: 0,
-            preferences: {
-              theme: 'light',
-              language: 'en',
-              notifications: { email: true, push: true, sms: false },
-            },
-          });
-        }
+    let mongoProfile: any = existingMongoProfile;
+    if (!mongoProfile && mongoConnected) {
+      try {
+        mongoProfile = await BuyerProfileModel.create({
+          buyer_id,
+          buyer_profile_image: user.buyer_profile_image ?? null,
+          buyer_loyalty_tier: 'bronze',
+          buyer_loyalty_points: 0,
+          preferences: {
+            theme: 'light',
+            language: 'en',
+            notifications: { email: true, push: true, sms: false },
+          },
+        });
+      } catch (err: any) {
+        logger.warn(`[getProfile] MongoDB create warning: ${err?.message}`);
       }
-    } catch (err: any) {
-      logger.warn(`[getProfile] MongoDB fetch warning: ${err?.message}`);
     }
-
-    const [cartCount, wishlistCount, ordersCount, bookingsCount, addressesCount] = await Promise.all([
-      prisma.buyerCart.count({ where: { buyer_id, is_watchlist: false } }).catch(() => 0),
-      prisma.buyerCart.count({ where: { buyer_id, is_watchlist: true } }).catch(() => 0),
-      prisma.order.count({ where: { buyer_id } }).catch(() => 0),
-      prisma.booking.count({ where: { buyer_id } }).catch(() => 0),
-      prisma.buyerAddress.count({ where: { buyer_id } }).catch(() => 0),
-    ]);
 
     return {
       ...toPublicUser(user),
@@ -1014,12 +871,7 @@ export const buyerService = {
       throw new AppError(400, 'Current password is incorrect.');
     }
 
-    const isSamePassword = await comparePassword(payload.new_password, user.buyer_password_hash);
-
-    if (isSamePassword) {
-      throw new AppError(400, 'New password must be different from current password.');
-    }
-
+    // Schema already validates current_password !== new_password; skip redundant second bcrypt.compare
     const passwordHash = await hashPassword(payload.new_password);
     await authRepository.updateBuyerPassword(buyer_id, passwordHash);
   },
@@ -1043,19 +895,25 @@ export const buyerService = {
       },
     });
 
-    const mappedItems: BuyerCartItem[] = await Promise.all(
-      items.map(async (item) => {
-        let liveProduct: any = null;
-        let liveService: any = null;
-        try {
-          if (item.item_type === 'service' || item.product_or_service === 'service') {
-            liveService = await marketplaceService.getServiceById(item.item_id);
-          } else {
-            liveProduct = await marketplaceService.getProductById(item.item_id);
-          }
-        } catch {
-          // Entity lookup fallback when item no longer exists in marketplace
-        }
+    const productIds: string[] = [];
+    const serviceIds: string[] = [];
+    for (const item of items) {
+      if (item.item_type === 'service' || item.product_or_service === 'service') {
+        serviceIds.push(item.item_id);
+      } else {
+        productIds.push(item.item_id);
+      }
+    }
+
+    const [productsMap, servicesMap] = await Promise.all([
+      productIds.length > 0 ? marketplaceService.getProductsByIds(productIds).catch(() => new Map()) : Promise.resolve(new Map()),
+      serviceIds.length > 0 ? marketplaceService.getServicesByIds(serviceIds).catch(() => new Map()) : Promise.resolve(new Map()),
+    ]);
+
+    const mappedItems: BuyerCartItem[] = items.map((item) => {
+      const isServiceType = item.item_type === 'service' || item.product_or_service === 'service';
+      const liveService: any = isServiceType ? servicesMap.get(item.item_id) ?? null : null;
+      const liveProduct: any = !isServiceType ? productsMap.get(item.item_id) ?? null : null;
 
         const isService = Boolean(liveService || item.item_type === 'service' || item.product_or_service === 'service');
         const entity = isService ? liveService : liveProduct;
@@ -1125,8 +983,7 @@ export const buyerService = {
           cart_created_at: item.cart_created_at,
           cart_updated_at: item.cart_updated_at,
         };
-      })
-    );
+      });
 
     const availableItems = mappedItems.filter((i) => i.is_available !== false);
     const totalItems = availableItems.reduce((sum, item) => sum + item.order_item_quantity, 0);
@@ -1153,50 +1010,52 @@ export const buyerService = {
   },
 
   async addCartItem(buyer_id: string, payload: AddCartItemInput): Promise<BuyerCartItem> {
-    await ensureActiveBuyer(buyer_id);
-
     let resolvedTitle = payload.order_item_name ?? null;
     let resolvedPrice = payload.order_item_price ?? null;
     let resolvedCurrency = payload.order_item_currency ?? 'INR';
     let resolvedThumbnail = payload.order_item_thumbnail ?? null;
-    let entity: any = null;
+
+    const [, entity, existing] = await Promise.all([
+      ensureActiveBuyer(buyer_id),
+      payload.item_type === 'service'
+        ? marketplaceService.getServiceById(payload.item_id)
+        : marketplaceService.getProductById(payload.item_id),
+      prisma.buyerCart.findFirst({
+        where: {
+          buyer_id,
+          item_id: payload.item_id,
+          item_type: payload.item_type,
+          is_watchlist: false,
+        },
+      }),
+    ]);
 
     if (payload.item_type === 'service') {
-      entity = await marketplaceService.getServiceById(payload.item_id);
       if (!entity) {
         throw new AppError(404, `Service with ID "${payload.item_id}" was not found.`);
       }
-      resolvedTitle = entity.name || entity.service_name;
-      resolvedPrice = entity.pricing?.salePrice || entity.pricing?.basePrice || entity.pricing?.listPrice || resolvedPrice;
-      resolvedCurrency = entity.pricing?.currency || 'INR';
-      resolvedThumbnail = entity.media?.thumbnail || resolvedThumbnail;
+      resolvedTitle = (entity as any).name || (entity as any).service_name;
+      resolvedPrice = (entity as any).pricing?.salePrice || (entity as any).pricing?.basePrice || (entity as any).pricing?.listPrice || resolvedPrice;
+      resolvedCurrency = (entity as any).pricing?.currency || 'INR';
+      resolvedThumbnail = (entity as any).media?.thumbnail || resolvedThumbnail;
     } else {
-      entity = await marketplaceService.getProductById(payload.item_id);
       if (!entity) {
         throw new AppError(404, `Product with ID "${payload.item_id}" was not found in catalog.`);
       }
-      if (entity.status && entity.status !== 'active' && entity.status !== 'published') {
-        throw new AppError(400, `Product "${entity.name || entity.product_name}" is currently unavailable for purchase.`);
+      if ((entity as any).status && (entity as any).status !== 'active' && (entity as any).status !== 'published') {
+        throw new AppError(400, `Product "${(entity as any).name || (entity as any).product_name}" is currently unavailable for purchase.`);
       }
-      if (entity.stock && !entity.stock.inStock) {
-        throw new AppError(400, `Product "${entity.name || entity.product_name}" is currently out of stock.`);
+      if ((entity as any).stock && !(entity as any).stock.inStock) {
+        throw new AppError(400, `Product "${(entity as any).name || (entity as any).product_name}" is currently out of stock.`);
       }
-      resolvedTitle = entity.name || entity.product_name;
+      resolvedTitle = (entity as any).name || (entity as any).product_name;
       resolvedPrice =
-        (entity.pricing?.discountPrice && entity.pricing.discountPrice > 0 ? entity.pricing.discountPrice : entity.pricing?.price) ??
-        resolvedPrice;
-      resolvedCurrency = entity.pricing?.currency || 'INR';
-      resolvedThumbnail = entity.media?.thumbnail || resolvedThumbnail;
+        ((entity as any).pricing?.discountPrice && (entity as any).pricing.discountPrice > 0
+          ? (entity as any).pricing.discountPrice
+          : (entity as any).pricing?.price) ?? resolvedPrice;
+      resolvedCurrency = (entity as any).pricing?.currency || 'INR';
+      resolvedThumbnail = (entity as any).media?.thumbnail || resolvedThumbnail;
     }
-
-    const existing = await prisma.buyerCart.findFirst({
-      where: {
-        buyer_id,
-        item_id: payload.item_id,
-        item_type: payload.item_type,
-        is_watchlist: false,
-      },
-    });
 
     if (existing) {
       const updated = await prisma.buyerCart.update({
@@ -1365,18 +1224,24 @@ export const buyerService = {
       },
     });
 
-    const mappedItems = await Promise.all(
-      items.map(async (item) => {
-        let entity: any = null;
-        try {
-          if (item.item_type === 'service' || item.product_or_service === 'service') {
-            entity = await marketplaceService.getServiceById(item.item_id);
-          } else {
-            entity = await marketplaceService.getProductById(item.item_id);
-          }
-        } catch {
-          // Entity lookup fallback when item no longer exists in marketplace
-        }
+    const productIds: string[] = [];
+    const serviceIds: string[] = [];
+    for (const item of items) {
+      if (item.item_type === 'service' || item.product_or_service === 'service') {
+        serviceIds.push(item.item_id);
+      } else {
+        productIds.push(item.item_id);
+      }
+    }
+
+    const [productsMap, servicesMap] = await Promise.all([
+      productIds.length > 0 ? marketplaceService.getProductsByIds(productIds).catch(() => new Map()) : Promise.resolve(new Map()),
+      serviceIds.length > 0 ? marketplaceService.getServicesByIds(serviceIds).catch(() => new Map()) : Promise.resolve(new Map()),
+    ]);
+
+    const mappedItems = items.map((item) => {
+      const isServiceType = item.item_type === 'service' || item.product_or_service === 'service';
+      const entity: any = isServiceType ? servicesMap.get(item.item_id) ?? null : productsMap.get(item.item_id) ?? null;
 
         const isDiscontinued = !entity;
         const isInactive = Boolean(
@@ -1410,8 +1275,7 @@ export const buyerService = {
           is_available,
           cart_created_at: item.cart_created_at,
         };
-      })
-    );
+      });
 
     return {
       items: mappedItems,
@@ -1704,20 +1568,61 @@ export const buyerService = {
     return toAddress(updated);
   },
 
-  async getOrders(buyer_id: string) {
-    const orders: any[] = await prisma.order.findMany({
-      where: { buyer_id },
-      include: {
-        order_items: true,
-        order_events: { orderBy: { created_at: 'asc' } },
-      } as any,
-      orderBy: { order_created_at: 'desc' },
-    });
+  async getOrders(buyer_id: string, options?: { page?: number; limit?: number }) {
+    const page = options?.page && options.page > 0 ? options.page : 1;
+    const hasPagination = Boolean(options?.page !== undefined || options?.limit !== undefined);
+    const limit = Math.min(100, Math.max(1, options?.limit ?? (hasPagination ? 20 : 50)));
+    const skip = (page - 1) * limit;
+
+    const [orders, total]: [any[], number] = await Promise.all([
+      prisma.order.findMany({
+        where: { buyer_id },
+        include: {
+          order_items: true,
+          order_events: { orderBy: { created_at: 'asc' } },
+        } as any,
+        orderBy: { order_created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.order.count({ where: { buyer_id } }),
+    ]);
+
+    // Batched lightweight shop metadata lookup so frontend doesn't have to fetch all shops
+    const shopIds = Array.from(
+      new Set(orders.map((o) => o.shop_id).filter((id): id is string => typeof id === 'string' && id.trim().length > 0)),
+    );
+    const shopMetaMap = new Map<string, { shop_id: string; shop_name: string; shop_slug: string | null; shop_logo_url: string | null }>();
+    if (shopIds.length > 0 && mongoose.connection.readyState === mongoose.ConnectionStates.connected && mongoose.connection.db) {
+      try {
+        const shopDocs = await mongoose.connection.db
+          .collection('shops')
+          .find(
+            { shop_id: { $in: shopIds } },
+            { projection: { shop_id: 1, shop_name: 1, shop_slug: 1, slug: 1, shop_logo_url: 1 } },
+          )
+          .toArray();
+        for (const s of shopDocs) {
+          if (s.shop_id) {
+            shopMetaMap.set(String(s.shop_id), {
+              shop_id: String(s.shop_id),
+              shop_name: String(s.shop_name || 'Marketplace Shop'),
+              shop_slug: (s.shop_slug || s.slug || null) as string | null,
+              shop_logo_url: (s.shop_logo_url || null) as string | null,
+            });
+          }
+        }
+      } catch {
+        // Non-fatal; orders still return cleanly without shop_summary
+      }
+    }
+
     return {
       items: orders.map((order: any) => ({
         ...order,
         order_number: getPublicOrderNumber(order.order_number, order.order_id),
         order_total_amount: Number(order.order_total_amount),
+        shop_summary: order.shop_id ? (shopMetaMap.get(String(order.shop_id)) ?? null) : null,
         order_items: (order.order_items || []).map((item: any) => ({
           ...item,
           order_item_price: Number(item.order_item_price),
@@ -1736,7 +1641,10 @@ export const buyerService = {
           created_at: e.created_at,
         })),
       })),
-      total_items: orders.length,
+      total_items: total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     };
   },
 
@@ -1961,48 +1869,47 @@ export const buyerService = {
   },
 
   async createOrder(buyer_id: string, payload: CreateOrderInput) {
-    await ensureActiveBuyer(buyer_id);
+    const [, existingOrder, address]: [BuyerUser, any, PrismaBuyerAddress | null] = await Promise.all([
+      ensureActiveBuyer(buyer_id),
+      payload.idempotency_key
+        ? prisma.order.findFirst({
+            where: { buyer_id, idempotency_key: payload.idempotency_key } as any,
+            include: {
+              order_items: true,
+              order_events: { orderBy: { created_at: 'asc' } },
+            } as any,
+          })
+        : Promise.resolve(null),
+      prisma.buyerAddress.findFirst({
+        where: { address_id: parseAddressId(payload.address_id), buyer_id },
+      }),
+    ]);
 
-    // Idempotency protection check
-    if (payload.idempotency_key) {
-      const existingOrder: any = await prisma.order.findFirst({
-        where: { buyer_id, idempotency_key: payload.idempotency_key } as any,
-        include: {
-          order_items: true,
-          order_events: { orderBy: { created_at: 'asc' } },
-        } as any,
-      });
-
-      if (existingOrder) {
-        logger.info(`[Idempotency] Returning existing order #${existingOrder.order_id} for key ${payload.idempotency_key}`);
-        return {
-          ...existingOrder,
-          order_number: getPublicOrderNumber(existingOrder.order_number, existingOrder.order_id),
-          order_total_amount: Number(existingOrder.order_total_amount),
-          order_items: (existingOrder.order_items || []).map((item: any) => ({
-            ...item,
-            order_item_price: Number(item.order_item_price),
-            order_item_total_amount: Number(item.order_item_total_amount),
-            order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
-          })),
-          order_events: (existingOrder.order_events || []).map((e: any) => ({
-            event_id: e.event_id,
-            order_id: e.order_id,
-            previous_status: e.previous_status,
-            status: e.new_status,
-            new_status: e.new_status,
-            actor_type: e.actor_type,
-            changed_by: e.changed_by,
-            message: e.message,
-            created_at: e.created_at,
-          })),
-        };
-      }
+    if (existingOrder) {
+      logger.info(`[Idempotency] Returning existing order #${existingOrder.order_id} for key ${payload.idempotency_key}`);
+      return {
+        ...existingOrder,
+        order_number: getPublicOrderNumber(existingOrder.order_number, existingOrder.order_id),
+        order_total_amount: Number(existingOrder.order_total_amount),
+        order_items: (existingOrder.order_items || []).map((item: any) => ({
+          ...item,
+          order_item_price: Number(item.order_item_price),
+          order_item_total_amount: Number(item.order_item_total_amount),
+          order_item_thumbnail: item.order_item_thumbnail || '/assets/images/placeholder-product.svg',
+        })),
+        order_events: (existingOrder.order_events || []).map((e: any) => ({
+          event_id: e.event_id,
+          order_id: e.order_id,
+          previous_status: e.previous_status,
+          status: e.new_status,
+          new_status: e.new_status,
+          actor_type: e.actor_type,
+          changed_by: e.changed_by,
+          message: e.message,
+          created_at: e.created_at,
+        })),
+      };
     }
-
-    const address = await prisma.buyerAddress.findFirst({
-      where: { address_id: parseAddressId(payload.address_id), buyer_id },
-    });
 
     if (!address) {
       throw new AppError(400, 'Invalid address selected');
@@ -2057,7 +1964,7 @@ export const buyerService = {
             order_payment_status: paymentMethod === 'cod' ? 'pending' : 'paid',
             order_status: 'pending',
             order_shipping_status: 'pending',
-            order_shipping_address: JSON.parse(JSON.stringify(toAddress(address))),
+            order_shipping_address: toAddress(address) as any,
             order_items: {
               create: [
                 {
@@ -2154,9 +2061,13 @@ export const buyerService = {
       throw new AppError(400, 'No products in cart selected to order. Services must be booked separately.');
     }
 
+    const productsMap = await marketplaceService.getProductsByIds(
+      productCartItems.map((item) => item.item_id),
+    );
+
     const validatedItems = await Promise.all(
       productCartItems.map(async (cartItem) => {
-        const product = await marketplaceService.getProductById(cartItem.item_id);
+        const product = productsMap.get(cartItem.item_id) ?? null;
         if (!product) {
           await prisma.buyerCart.deleteMany({
             where: { id: cartItem.id, buyer_id },
@@ -2229,7 +2140,7 @@ export const buyerService = {
           order_payment_status: paymentMethod === 'cod' ? 'pending' : 'paid',
           order_status: 'pending',
           order_shipping_status: 'pending',
-          order_shipping_address: JSON.parse(JSON.stringify(toAddress(address))),
+          order_shipping_address: toAddress(address) as any,
           order_items: {
             create: validatedItems.map((item) => ({
               product_id: item.product_id,
@@ -2306,14 +2217,28 @@ export const buyerService = {
     };
   },
 
-  async getBookings(buyer_id: string) {
-    const bookings = await prisma.booking.findMany({
-      where: { buyer_id },
-      orderBy: { booking_created_at: 'desc' },
-    });
+  async getBookings(buyer_id: string, options?: { page?: number; limit?: number }) {
+    const page = options?.page && options.page > 0 ? options.page : 1;
+    const hasPagination = Boolean(options?.page !== undefined || options?.limit !== undefined);
+    const limit = Math.min(100, Math.max(1, options?.limit ?? (hasPagination ? 20 : 50)));
+    const skip = (page - 1) * limit;
+
+    const [bookings, total] = await Promise.all([
+      prisma.booking.findMany({
+        where: { buyer_id },
+        orderBy: { booking_created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.booking.count({ where: { buyer_id } }),
+    ]);
+
     return {
       items: bookings,
-      total_items: bookings.length,
+      total_items: total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     };
   },
 

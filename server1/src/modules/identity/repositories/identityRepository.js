@@ -1,61 +1,83 @@
 import { pgPool } from '../../../config/postgres.js';
+import { delByPrefix, delCached, withCache } from '../../../utils/cacheService.js';
 import {
   SellerShop,
   normalizeShopTaxonomyFields
 } from '../../account/entities/SellerShopEntity.js';
 
+const AUTH_USER_COLUMNS =
+  'user_id, seller_id, full_name, seller_full_name, email, seller_email, phone, seller_phone_number, password_hash, seller_password_hash, email_verified, phone_verified, profile_photo_url, seller_profile_image, date_of_birth, seller_account_status, seller_verification_status, created_at, updated_at';
+
+const SELLER_ID_TTL_SECONDS = 300;
+const SHOP_TTL_SECONDS = 120;
+
 export class IdentityRepository {
   async resolveSellerIdByUserId(user_id, fallback_seller_id = user_id) {
-    const { rows } = await pgPool.query(
-      `SELECT user_id, seller_id
-       FROM seller_users
-       WHERE user_id = $1
-       LIMIT 1`,
-      [user_id]
-    );
-
-    const row = rows[0];
-    if (!row) {
+    if (!user_id) {
       return fallback_seller_id || user_id;
     }
 
-    const existingSellerId = typeof row.seller_id === 'string' ? row.seller_id.trim() : '';
-    if (existingSellerId) {
-      return existingSellerId;
-    }
+    return withCache(`seller1:v1:identity:sellerId:${user_id}`, SELLER_ID_TTL_SECONDS, async () => {
+      const { rows } = await pgPool.query(
+        `SELECT user_id, seller_id
+         FROM seller_users
+         WHERE user_id = $1
+         LIMIT 1`,
+        [user_id]
+      );
 
-    // Backfill missing seller_id so SQL user identity and Mongo shop identity stay connected.
-    await pgPool.query(
-      `UPDATE seller_users
-       SET seller_id = $2, updated_at = NOW()
-       WHERE user_id = $1
-         AND (seller_id IS NULL OR BTRIM(seller_id) = '')`,
-      [user_id, row.user_id]
-    );
+      const row = rows[0];
+      if (!row) {
+        return fallback_seller_id || user_id;
+      }
 
-    return row.user_id;
+      const existingSellerId = typeof row.seller_id === 'string' ? row.seller_id.trim() : '';
+      if (existingSellerId) {
+        return existingSellerId;
+      }
+
+      // Backfill missing seller_id so SQL user identity and Mongo shop identity stay connected.
+      await pgPool.query(
+        `UPDATE seller_users
+         SET seller_id = $2, updated_at = NOW()
+         WHERE user_id = $1
+           AND (seller_id IS NULL OR BTRIM(seller_id) = '')`,
+        [user_id, row.user_id]
+      );
+
+      return row.user_id;
+    });
   }
 
   async findUserByEmailOrPhone(emailOrPhone) {
     const { rows } = await pgPool.query(
-      `SELECT * FROM seller_users WHERE email = $1 OR phone = $1 LIMIT 1`,
+      `SELECT ${AUTH_USER_COLUMNS} FROM seller_users WHERE email = $1 OR phone = $1 LIMIT 1`,
       [emailOrPhone]
     );
     return rows[0] || null;
   }
 
   async findUserByEmail(email) {
-    const { rows } = await pgPool.query(`SELECT * FROM seller_users WHERE email = $1 LIMIT 1`, [email]);
+    const { rows } = await pgPool.query(
+      `SELECT ${AUTH_USER_COLUMNS} FROM seller_users WHERE email = $1 LIMIT 1`,
+      [email]
+    );
     return rows[0] || null;
   }
 
   async findUserByPhone(phone) {
-    const { rows } = await pgPool.query(`SELECT * FROM seller_users WHERE phone = $1 LIMIT 1`, [phone]);
+    const { rows } = await pgPool.query(
+      `SELECT ${AUTH_USER_COLUMNS} FROM seller_users WHERE phone = $1 LIMIT 1`,
+      [phone]
+    );
     return rows[0] || null;
   }
 
   async findUserByUserId(userId) {
-    const { rows } = await pgPool.query(`SELECT * FROM seller_users WHERE user_id = $1 LIMIT 1`, [userId]);
+    const { rows } = await pgPool.query(
+      `SELECT ${AUTH_USER_COLUMNS} FROM seller_users WHERE user_id = $1 LIMIT 1`,
+      [userId]
+    );
     return rows[0] || null;
   }
 
@@ -64,10 +86,11 @@ export class IdentityRepository {
       `UPDATE seller_users
        SET password_hash = $2, updated_at = NOW()
        WHERE user_id = $1
-       RETURNING *`,
+       RETURNING ${AUTH_USER_COLUMNS}`,
       [userId, passwordHash]
     );
 
+    await delByPrefix(`seller1:v1:user:owner:${userId}`);
     return rows[0] || null;
   }
 
@@ -173,22 +196,28 @@ export class IdentityRepository {
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
+    await Promise.all([
+      delCached(`seller1:v1:identity:sellerId:${resolvedUserId}`),
+      delByPrefix('seller1:v1:shop:')
+    ]);
+
     return createdShop?.toObject ? createdShop.toObject() : createdShop;
   }
 
-  async findShopByUserId(userId, seller_id = userId) {
-    const resolvedSellerId = await this.resolveSellerIdByUserId(userId, seller_id || userId);
-    const shopFromMongo = await SellerShop.findOne({
-      $or: [
-        { seller_id: resolvedSellerId },
-        { user_id: userId }
-      ]
-    }).lean();
-    if (shopFromMongo) {
-      return shopFromMongo;
-    }
+  async findShopByUserId(userId, seller_id = userId, options = {}) {
+    const resolvedSellerId = options?.skipSellerIdResolution
+      ? (seller_id || userId)
+      : await this.resolveSellerIdByUserId(userId, seller_id || userId);
 
-    return null;
+    return withCache(`seller1:v1:shop:user:${userId}:seller:${resolvedSellerId}`, SHOP_TTL_SECONDS, async () => {
+      const shopFromMongo = await SellerShop.findOne({
+        $or: [
+          { seller_id: resolvedSellerId },
+          { user_id: userId }
+        ]
+      }).lean();
+      return shopFromMongo || null;
+    });
   }
 
   async setUserVerificationFlags({ userId, emailVerified, phoneVerified }) {
@@ -203,9 +232,10 @@ export class IdentityRepository {
          END,
          updated_at = NOW()
        WHERE user_id = $1
-       RETURNING *`,
+       RETURNING ${AUTH_USER_COLUMNS}`,
       [userId, emailVerified ?? null, phoneVerified ?? null]
     );
+    await delByPrefix(`seller1:v1:user:owner:${userId}`);
     return rows[0] || null;
   }
 
@@ -214,9 +244,10 @@ export class IdentityRepository {
       `UPDATE seller_users
        SET email = $2, seller_email = $2, email_verified = TRUE, seller_verification_status = 'verified', updated_at = NOW(), seller_updated_at = NOW()
        WHERE user_id = $1
-       RETURNING *`,
+       RETURNING ${AUTH_USER_COLUMNS}`,
       [userId, newEmail]
     );
+    await delByPrefix(`seller1:v1:user:owner:${userId}`);
     return rows[0] || null;
   }
 
@@ -225,9 +256,10 @@ export class IdentityRepository {
       `UPDATE seller_users
        SET phone = $2, seller_phone_number = $2, phone_verified = TRUE, updated_at = NOW(), seller_updated_at = NOW()
        WHERE user_id = $1
-       RETURNING *`,
+       RETURNING ${AUTH_USER_COLUMNS}`,
       [userId, newPhone]
     );
+    await delByPrefix(`seller1:v1:user:owner:${userId}`);
     return rows[0] || null;
   }
 }

@@ -181,17 +181,17 @@ async function hasEligibleCompletion(buyer_id: string, entity_type: EntityType, 
       return true;
     }
 
-    const shops = await marketplaceService.getShops();
-    const shop = shops.find((item) => item.shop_id === entity_id);
+    const aliases = await marketplaceService.getShopSellerAliases(entity_id);
+    const sellerId = aliases.seller_id;
 
-    if (!shop || !shop.seller_id) {
+    if (!sellerId) {
       return false;
     }
 
     const orderBySeller = await prisma.order.findFirst({
       where: {
         ...deliveredFilter,
-        seller_id: shop.seller_id,
+        seller_id: sellerId,
       },
       select: { order_id: true },
     });
@@ -252,18 +252,19 @@ export const reviewService = {
   ) {
     const Review = await getReviewModel();
 
-    const eligible = await hasEligibleCompletion(buyer_id, input.review_entity_type, input.review_entity_id);
+    const [eligible, existingReview] = await Promise.all([
+      hasEligibleCompletion(buyer_id, input.review_entity_type, input.review_entity_id),
+      Review.findOne({
+        buyer_id,
+        review_entity_type: input.review_entity_type,
+        review_entity_id: input.review_entity_id,
+        review_status: { $ne: 'deleted' },
+      }).lean(),
+    ]);
+
     if (!eligible) {
       throw new AppError(403, 'Complete your order or booking before reviewing.');
     }
-
-    // Check duplicate
-    const existingReview = await Review.findOne({
-      buyer_id,
-      review_entity_type: input.review_entity_type,
-      review_entity_id: input.review_entity_id,
-      review_status: { $ne: 'deleted' },
-    }).lean();
 
     if (existingReview) {
       throw new AppError(409, 'You have already reviewed this item.');
@@ -490,26 +491,48 @@ export const reviewService = {
       ],
     };
 
-    const reviews = await Review.find(filter).select('review_rating rating').lean();
+    const statsRows = await Review.aggregate<{
+      _id: number;
+      count: number;
+      sum: number;
+    }>([
+      { $match: filter },
+      {
+        $project: {
+          numericRating: {
+            $toDouble: { $ifNull: ['$review_rating', '$rating'] },
+          },
+        },
+      },
+      {
+        $match: {
+          numericRating: { $gt: 0 },
+        },
+      },
+      {
+        $group: {
+          _id: { $round: ['$numericRating', 0] },
+          count: { $sum: 1 },
+          sum: { $sum: '$numericRating' },
+        },
+      },
+    ]);
 
     const breakdown: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     let sum = 0;
+    let totalReviews = 0;
 
-    for (const review of reviews) {
-      const rawRating = review.review_rating !== undefined && review.review_rating !== null
-        ? review.review_rating
-        : (review as any).rating;
-      const numRating = Number(rawRating);
-      const r = Math.round(numRating);
-      if (r >= 1 && r <= 5) {
-        breakdown[r] = (breakdown[r] ?? 0) + 1;
+    for (const row of statsRows) {
+      const bucket = Number(row._id);
+      const count = Number(row.count) || 0;
+      const rowSum = Number(row.sum) || 0;
+      if (bucket >= 1 && bucket <= 5) {
+        breakdown[bucket] = (breakdown[bucket] ?? 0) + count;
       }
-      if (!Number.isNaN(numRating) && numRating > 0) {
-        sum += numRating;
-      }
+      totalReviews += count;
+      sum += rowSum;
     }
 
-    const totalReviews = reviews.length;
     const averageRating = totalReviews > 0 ? Number((sum / totalReviews).toFixed(2)) : 0;
 
     return {
@@ -526,12 +549,15 @@ export const reviewService = {
   async checkEligibility(buyer_id: string, review_entity_type: EntityType, review_entity_id: string) {
     const Review = await getReviewModel();
 
-    const existing = await Review.findOne({
-      buyer_id,
-      review_entity_type,
-      review_entity_id,
-      review_status: { $ne: 'deleted' },
-    }).lean();
+    const [existing, eligible] = await Promise.all([
+      Review.findOne({
+        buyer_id,
+        review_entity_type,
+        review_entity_id,
+        review_status: { $ne: 'deleted' },
+      }).lean(),
+      hasEligibleCompletion(buyer_id, review_entity_type, review_entity_id),
+    ]);
 
     if (existing) {
       return {
@@ -540,8 +566,6 @@ export const reviewService = {
         eligibility_reason: 'already_reviewed',
       };
     }
-
-    const eligible = await hasEligibleCompletion(buyer_id, review_entity_type, review_entity_id);
 
     if (!eligible) {
       return {

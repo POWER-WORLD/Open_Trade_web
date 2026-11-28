@@ -10,7 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 // @ts-ignore
 const FormInput: any = require('@/components/ui/form-input').FormInput || require('@/components/ui/form-input').default;
 import { useToast } from '@/components/ui/use-toast';
-import { spaceOptions, categoriesOptions, subcategoriesOptions } from '@/pages/sellerloginragistration/Sellertypes';
+import { spaceOptions, categoriesOptions, subcategoriesOptions } from '@/views/sellerloginragistration/Sellertypes';
 import { User, Mail, Phone, Lock, Store, Package, Briefcase, ChevronRight, ChevronLeft, Plus, X, Tag, Sparkles } from 'lucide-react';
 
 interface BackendError {

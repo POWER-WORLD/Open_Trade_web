@@ -15,6 +15,12 @@ const servicesSchema = new mongoose.Schema(
       trim: true,
       index: true
     },
+    shop_id: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true
+    },
     seller_id: {
       type: String,
       default: null,
@@ -98,6 +104,8 @@ servicesSchema.pre('save', function (next) {
 });
 
 servicesSchema.index({ provider_id: 1, service_status: 1 });
+servicesSchema.index({ provider_id: 1, createdAt: -1 });
+servicesSchema.index({ shop_id: 1, service_status: 1 });
 
 export const Service =
   mongoose.models.Service ||

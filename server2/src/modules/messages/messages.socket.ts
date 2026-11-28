@@ -1,8 +1,10 @@
 import type { Server as HttpServer } from 'node:http';
 
 import { type Socket, Server } from 'socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { z } from 'zod';
 
+import { cacheService } from '../../config/cache';
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { verifyAccessToken } from '../../utils/token';
@@ -67,29 +69,11 @@ function isParticipantOnline(participantId: string): boolean {
   return Boolean(sockets && sockets.size > 0);
 }
 
-function emitPresence(participantId: string, online: boolean): void {
-  if (!ioInstance) {
-    return;
-  }
-
-  ioInstance.emit('messages:presence', {
-    participant_id: participantId,
-    online,
-    updated_at: new Date().toISOString(),
-  });
-}
-
 function addSocketPresence(participantId: string, socketId: string): void {
   const key = formatIdentity(participantId);
   const sockets = presenceMap.get(key) ?? new Set<string>();
-  const wasOffline = sockets.size === 0;
-
   sockets.add(socketId);
   presenceMap.set(key, sockets);
-
-  if (wasOffline) {
-    emitPresence(key, true);
-  }
 }
 
 function removeSocketPresence(participantId: string, socketId: string): void {
@@ -104,14 +88,7 @@ function removeSocketPresence(participantId: string, socketId: string): void {
 
   if (sockets.size === 0) {
     presenceMap.delete(key);
-    emitPresence(key, false);
   }
-}
-
-function getOnlineIds(): string[] {
-  return [...presenceMap.entries()]
-    .filter((entry) => entry[1].size > 0)
-    .map((entry) => entry[0]);
 }
 
 function authenticateSocket(socket: Socket): string[] {
@@ -167,7 +144,7 @@ function handleConnection(socket: AuthenticatedSocket): void {
   }
 
   socket.emit('messages:presence:snapshot', {
-    onlineIds: getOnlineIds(),
+    onlineIds: identities.filter((id: string) => isParticipantOnline(id)),
     updatedAt: new Date().toISOString(),
   });
 
@@ -418,6 +395,18 @@ export function initializeMessagesSocket(httpServer: HttpServer): Server {
     path: env.socketPath,
     cors: socketCorsConfig,
   });
+
+  const redisClient = cacheService.getRedisClient();
+  if (redisClient && cacheService.isRedisReady()) {
+    try {
+      const pubClient = redisClient.duplicate();
+      const subClient = redisClient.duplicate();
+      ioInstance.adapter(createAdapter(pubClient, subClient));
+      logger.info('[Socket] Configured Redis adapter for Socket.IO.');
+    } catch (err) {
+      logger.warn({ err: err instanceof Error ? err.message : String(err) }, '[Socket] Redis adapter init skipped, using in-memory adapter.');
+    }
+  }
 
   ioInstance.use((socket, next) => {
     try {

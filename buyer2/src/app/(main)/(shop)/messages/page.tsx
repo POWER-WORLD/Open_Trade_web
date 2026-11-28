@@ -24,10 +24,11 @@ import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
 import { communicationService } from '@/services/communicationService';
 import {
   connectSocket,
-  disconnectSocket,
   emitWithAck,
   isSocketConnected,
 } from '@/services/socketClient';
+import { AppIcon } from "@/components/ui/AppIcon";
+import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 type LooseObject = Record<string, unknown>;
 
@@ -626,11 +627,15 @@ function MessagesPageContent() {
       }
 
       try {
-        const response = await communicationService.getMessages(conversation_id, {
-          page: pageNumber,
-          limit: 30,
-          q: messageSearch || undefined,
-        });
+        const response = await communicationService.getMessages(
+          conversation_id,
+          {
+            page: pageNumber,
+            limit: 30,
+            q: messageSearch || undefined,
+          },
+          { signal: controller.signal },
+        );
 
         if (controller.signal.aborted) {
           return;
@@ -681,11 +686,15 @@ function MessagesPageContent() {
       }
 
       try {
-        const response = await communicationService.getConversations(primaryActorId, {
-          search: conversationSearch || undefined,
-          unreadOnly: filterMode === 'unread' ? true : undefined,
-          archived: filterMode === 'archived' ? true : undefined,
-        });
+        const response = await communicationService.getConversations(
+          primaryActorId,
+          {
+            search: conversationSearch || undefined,
+            unreadOnly: filterMode === 'unread' ? true : undefined,
+            archived: filterMode === 'archived' ? true : undefined,
+          },
+          { signal: controller.signal },
+        );
 
         if (controller.signal.aborted) {
           return;
@@ -759,10 +768,11 @@ function MessagesPageContent() {
               )
             : null;
 
+          const currentActiveId = activeConversationIdRef.current;
           const preferredId =
             requestedConversationId ||
             matchByReceiver?.id ||
-            activeConversationId ||
+            currentActiveId ||
             nextConversations[0].id;
 
           const resolved = nextConversations.find(
@@ -770,7 +780,7 @@ function MessagesPageContent() {
           );
           const nextId = resolved?.id || nextConversations[0].id;
 
-          if (nextId !== activeConversationId) {
+          if (nextId !== currentActiveId) {
             setActiveConversationId(nextId);
           }
         }
@@ -792,7 +802,6 @@ function MessagesPageContent() {
       directReceiverId,
       pendingContext,
       requestedConversationId,
-      activeConversationId,
     ],
   );
 
@@ -1066,7 +1075,6 @@ function MessagesPageContent() {
       socket.off('messages:typing', handleTyping);
       socket.off('messages:presence', handlePresence);
       socket.off('messages:presence:snapshot', handlePresenceSnapshot);
-      disconnectSocket();
     };
   }, [
     token,
@@ -1076,13 +1084,25 @@ function MessagesPageContent() {
   ]);
 
   useEffect(() => {
+    let lastSyncedAt = Date.now();
+    const FOCUS_SYNC_COOLDOWN_MS = 15000;
+
+    const triggerThrottledSync = () => {
+      const now = Date.now();
+      if (now - lastSyncedAt < FOCUS_SYNC_COOLDOWN_MS) {
+        return;
+      }
+      lastSyncedAt = now;
+      void silentSyncRef.current?.();
+    };
+
     const onFocus = () => {
-      void silentSync();
+      triggerThrottledSync();
     };
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void silentSync();
+        triggerThrottledSync();
       }
     };
 
@@ -1093,7 +1113,7 @@ function MessagesPageContent() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [silentSync]);
+  }, []);
 
   const emitTypingChange = useCallback(
     (isTyping: boolean) => {
@@ -1399,7 +1419,7 @@ function MessagesPageContent() {
             href="/messages"
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition"
           >
-            <i className="fa-solid fa-comments text-sm" />
+            <AppIcon name="comments" className="text-sm" />
             <span>Live Chat</span>
           </Link>
 
@@ -1407,7 +1427,7 @@ function MessagesPageContent() {
             href="/notifications"
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            <i className="fa-solid fa-bell text-sm" />
+            <AppIcon name="bell" className="text-sm" />
             <span>Notifications</span>
           </Link>
 
@@ -1415,7 +1435,7 @@ function MessagesPageContent() {
             href="/inquiries"
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            <i className="fa-solid fa-circle-question text-amber-500 text-sm" />
+            <AppIcon name="circle-question" className="text-amber-500 text-sm" />
             <span>Customer Queries</span>
           </Link>
         </div>
@@ -1429,7 +1449,7 @@ function MessagesPageContent() {
             >
               <div className="space-y-3 border-b border-slate-200 bg-slate-50 p-4">
                 <div className="relative">
-                  <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+                  <AppIcon name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                   <input
                     value={conversationSearch}
                     onChange={(event) => setConversationSearch(event.target.value)}
@@ -1494,7 +1514,7 @@ function MessagesPageContent() {
                             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-slate-600 lg:hidden"
                             onClick={() => setMobilePane('list')}
                           >
-                            <i className="fa-solid fa-arrow-left text-xs" />
+                            <AppIcon name="arrow-left" className="text-xs" />
                           </button>
                           <h2 className="text-base font-semibold text-slate-900">
                             {buildConversationName(activeConversation)}
@@ -1550,7 +1570,7 @@ function MessagesPageContent() {
 
                   <div className="border-b border-slate-200 bg-slate-50 px-4 py-2">
                     <div className="relative">
-                      <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+                      <AppIcon name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                       <input
                         value={messageSearch}
                         onChange={(event) => setMessageSearch(event.target.value)}
@@ -1619,13 +1639,12 @@ function MessagesPageContent() {
                                           mine ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
                                         }`}
                                       >
-                                        <i
-                                          className={`fa-solid ${
+                                        <AppIcon
+                                          name={`fa-solid ${
                                             message.context.entityType === 'service'
                                               ? 'fa-concierge-bell'
                                               : 'fa-box-open'
-                                          } text-lg`}
-                                        />
+                                          } text-lg`} />
                                       </div>
                                     )}
                                     <div className="min-w-0 flex-1">
@@ -1680,7 +1699,7 @@ function MessagesPageContent() {
                                               : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
                                           }`}
                                         >
-                                          <i className="fa-solid fa-arrow-up-right-from-square text-[10px]" />
+                                          <AppIcon name="arrow-up-right-from-square" className="text-[10px]" />
                                           View Service
                                         </a>
                                       ) : message.context.entityType === 'inquiry' ? (
@@ -1692,7 +1711,7 @@ function MessagesPageContent() {
                                               : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                                           }`}
                                         >
-                                          <i className="fa-solid fa-circle-info text-[10px]" />
+                                          <AppIcon name="circle-info" className="text-[10px]" />
                                           View Query Ticket
                                         </a>
                                       ) : (
@@ -1707,7 +1726,7 @@ function MessagesPageContent() {
                                                 : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
                                             }`}
                                           >
-                                            <i className="fa-solid fa-eye text-[10px]" />
+                                            <AppIcon name="eye" className="text-[10px]" />
                                             View
                                           </a>
                                           <button
@@ -1721,9 +1740,9 @@ function MessagesPageContent() {
                                             }`}
                                           >
                                             {addingToCartId === message.context.entityId ? (
-                                              <i className="fa-solid fa-spinner fa-spin text-[10px]" />
+                                              <AppIcon name="spinner" spin className="text-[10px]" />
                                             ) : (
-                                              <i className="fa-solid fa-cart-plus text-[10px]" />
+                                              <AppIcon name="cart-plus" className="text-[10px]" />
                                             )}
                                             Add to Cart
                                           </button>
@@ -1736,7 +1755,7 @@ function MessagesPageContent() {
                                                 : 'bg-emerald-600 text-white hover:bg-emerald-700'
                                             }`}
                                           >
-                                            <i className="fa-solid fa-bolt text-[10px]" />
+                                            <AppIcon name="bolt" className="text-[10px]" />
                                             Buy Now
                                           </button>
                                         </>
@@ -1754,7 +1773,7 @@ function MessagesPageContent() {
                                     width={480}
                                     height={320}
                                     className="max-h-64 w-auto max-w-full rounded-xl object-cover"
-                                    unoptimized
+                                    unoptimized={shouldUnoptimizeImage(imageUrl)}
                                   />
                                 </a>
                               ) : null}
@@ -1772,7 +1791,7 @@ function MessagesPageContent() {
                                     mine ? 'text-slate-200 underline' : 'text-primary underline'
                                   }`}
                                 >
-                                  <i className="fa-solid fa-paperclip" />
+                                  <AppIcon name="paperclip" />
                                   {message.media.originalName || 'Open attachment'}
                                 </a>
                               ) : null}
@@ -1819,13 +1838,12 @@ function MessagesPageContent() {
                             </div>
                           ) : (
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-200 text-amber-900 text-xs">
-                              <i
-                                className={`fa-solid ${
+                              <AppIcon
+                                name={`fa-solid ${
                                   activeInquiryContext.entityType === 'service'
                                     ? 'fa-concierge-bell'
                                     : 'fa-box'
-                                }`}
-                              />
+                                }`} />
                             </div>
                           )}
                           <div className="min-w-0">
@@ -1851,7 +1869,7 @@ function MessagesPageContent() {
                           className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                           title="Detach item inquiry from next message"
                         >
-                          <i className="fa-solid fa-xmark mr-1 text-slate-400" />
+                          <AppIcon name="xmark" className="mr-1 text-slate-400" />
                           Detach
                         </button>
                       </div>
@@ -1900,7 +1918,7 @@ function MessagesPageContent() {
 
                     <div className="flex items-end gap-2">
                       <label className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-300 text-slate-600">
-                        <i className="fa-solid fa-paperclip text-xs" />
+                        <AppIcon name="paperclip" className="text-xs" />
                         <input type="file" className="hidden" onChange={handleAttachmentSelect} />
                       </label>
 
