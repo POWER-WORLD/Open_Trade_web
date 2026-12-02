@@ -70,6 +70,7 @@ const envSchema = z.object({
 
   // Internal APIs
   INTERNAL_SERVICE_KEY: z.string().optional(),
+  INTERNAL_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   SELLER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
   BUYER_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),
   DELIVERY_INTERNAL_API_KEY: z.string().default('openedtrade-internal-service-key-2026'),

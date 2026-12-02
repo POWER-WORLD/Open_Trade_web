@@ -1,15 +1,20 @@
-
+import type { Server } from 'node:http';
 import { env } from './config/env';
 import express from 'express';
 import cors, { type CorsOptions } from 'cors';
 import helmet from 'helmet';
-import mongoose from 'mongoose';
-import { connectMongoDB, connectWorkforceMongoDB, connectSellerMongoDB } from './database/mongodb';
+import {
+  closeMongoConnections,
+  connectMongoDB,
+  connectSellerMongoDB,
+  connectWorkforceMongoDB,
+} from './database/mongodb';
 import prisma from './database/prisma';
+import { compressionMiddleware } from './middleware/compression';
+import { errorHandler, notFoundHandler } from './middleware/error';
 import adminRoutes from './routes/adminRoutes';
 import workforceRoutes from './routes/workforceRoutes';
 import healthRoutes from './routes/healthRoutes';
-
 
 const app = express();
 const PORT = env.PORT;
@@ -47,9 +52,10 @@ const corsConfig: CorsOptions =
     };
 
 app.use(cors(corsConfig));
-app.use(express.json());
+app.use(compressionMiddleware());
+app.use(express.json({ limit: '1mb' }));
 
-// routes to check health
+// Health check routes
 app.get('/', (_req, res) => {
   res.status(200).json({
     status: 'online',
@@ -69,48 +75,93 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api', healthRoutes);
-
 app.use('/admin', adminRoutes);
 app.use('/admin', workforceRoutes);
 
+app.use(notFoundHandler);
+app.use(errorHandler);
 
-const startServer = async () => {
+let httpServer: Server | null = null;
+let shuttingDown = false;
+
+export const shutdownServer = async (signal?: string): Promise<void> => {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+
+  if (signal) {
+    console.info(`[Server4] Received ${signal}. Shutting down gracefully...`);
+  }
+
+  await new Promise<void>((resolve) => {
+    if (!httpServer) {
+      resolve();
+      return;
+    }
+    httpServer.close(() => resolve());
+  });
+  httpServer = null;
+
+  await Promise.allSettled([
+    closeMongoConnections(),
+    prisma.$disconnect(),
+  ]);
+};
+
+export const startServer = async (): Promise<Server> => {
   let mongoConnected = false;
   let postgresConnected = false;
   let lastError: any = null;
 
-  try {
-    await connectMongoDB();
-    await connectWorkforceMongoDB();
-    await connectSellerMongoDB();
+  const [mongoResults, pgResult] = await Promise.allSettled([
+    Promise.all([
+      connectMongoDB(),
+      connectWorkforceMongoDB(),
+      connectSellerMongoDB(),
+    ]),
+    prisma.$connect(),
+  ]);
+
+  if (mongoResults.status === 'fulfilled') {
     mongoConnected = true;
-  } catch (err) {
-    lastError = err;
+  } else {
+    lastError = mongoResults.reason;
   }
 
-  try {
-    await prisma.$connect();
+  if (pgResult.status === 'fulfilled') {
     postgresConnected = true;
-  } catch (err) {
-    if (!lastError) lastError = err;
+  } else if (!lastError) {
+    lastError = pgResult.reason;
   }
 
-  app.listen(PORT, () => {
+  httpServer = app.listen(PORT, () => {
     console.info(`[Server4] Running on port: ${PORT}`);
     console.info(`[Server4] MongoDB connected: ${mongoConnected ? 'Yes' : 'No'}`);
     console.info(`[Server4] PostgreSQL connected: ${postgresConnected ? 'Yes' : 'No'}`);
     if (lastError) {
       console.error(`[Server4] Startup error: ${lastError.message || lastError}`);
-      console.error('[Server4] Full error details:', lastError);
     }
   });
+
+  return httpServer;
 };
 
-startServer().catch((err) => {
-  console.error(`[Server4] Bootstrap failed: ${err?.message || err}`);
-  console.error('[Server4] Full error details:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  const handleSignal = (signal: string) => {
+    void shutdownServer(signal)
+      .then(() => process.exit(0))
+      .catch(() => process.exit(1));
+  };
+
+  process.once('SIGTERM', () => handleSignal('SIGTERM'));
+  process.once('SIGINT', () => handleSignal('SIGINT'));
+
+  startServer().catch((err) => {
+    console.error(`[Server4] Bootstrap failed: ${err?.message || err}`);
+    process.exit(1);
+  });
+}
 
 export { app };
 export default app;

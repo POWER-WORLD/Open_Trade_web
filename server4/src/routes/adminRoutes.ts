@@ -3,6 +3,15 @@ import { adminAuth } from '../middleware/auth';
 import prisma from '../database/prisma';
 import { getSellerDb, getWorkforceDb } from '../database/mongodb';
 import { sellerApiClient, buyerApiClient, workforceApiClient } from '../services/serviceClients';
+import { adminSummaryCache, CACHE_KEYS, invalidateAdminSummaryCaches } from '../utils/cache';
+import {
+  buildPaginationMeta,
+  cleanQueryString,
+  escapeRegex,
+  matchesSearchTerms,
+  paginateArray,
+  parsePagination,
+} from '../utils/query';
 
 const router = Router();
 
@@ -10,6 +19,77 @@ const SELLER_TYPE_DISPLAY_LABELS: Record<'goods' | 'services' | 'hybrid_seller',
   goods: 'Goods seller',
   services: 'Services seller',
   hybrid_seller: 'Hybrid seller',
+};
+
+const WORKFORCE_LIST_PROJECTION = {
+  passwordHash: 0,
+  hashedPassword: 0,
+  password: 0,
+  temporaryPassword: 0,
+  deviceHistory: 0,
+  passwordResetHistory: 0,
+  documents: 0,
+  certifications: 0,
+};
+
+const SHOP_PROJECTION = {
+  _id: 0,
+  shop_id: 1,
+  seller_id: 1,
+  shop_name: 1,
+  shop_type: 1,
+  space_type: 1,
+  spaceType: 1,
+  shop_status: 1,
+  shop_created_at: 1,
+  shop_updated_at: 1,
+  seller_full_name: 1,
+  seller_email: 1,
+  seller_phone: 1,
+  seller_space_categories: 1,
+  seller_space_subcategories: 1,
+  shop_description: 1,
+  shop_logo_url: 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+const PRODUCT_PROJECTION = {
+  _id: 0,
+  product_id: 1,
+  shop_id: 1,
+  seller_id: 1,
+  product_name: 1,
+  product_price: 1,
+  product_stock_quantity: 1,
+  product_status: 1,
+  product_category: 1,
+  product_subcategory: 1,
+  product_image_url: 1,
+  product_images: 1,
+  product_created_at: 1,
+  product_updated_at: 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+const SERVICE_PROJECTION = {
+  _id: 0,
+  service_id: 1,
+  provider_id: 1,
+  seller_id: 1,
+  shop_id: 1,
+  service_name: 1,
+  service_price: 1,
+  service_status: 1,
+  service_category: 1,
+  service_subcategory: 1,
+  service_image_url: 1,
+  service_images: 1,
+  service_created_at: 1,
+  service_updated_at: 1,
+  createdAt: 1,
+  updatedAt: 1,
 };
 
 function normalizeSellerSpaceType(value: unknown): 'goods' | 'services' | 'hybrid_seller' {
@@ -20,19 +100,6 @@ function normalizeSellerSpaceType(value: unknown): 'goods' | 'services' | 'hybri
   if (['hybrid', 'hybrid_seller'].includes(str) || str.includes('hybrid')) return 'hybrid_seller';
   if (str.includes('service')) return 'services';
   return 'goods';
-}
-
-function normalizeList(value: unknown) {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.map((item) => String(item || '').trim()).filter(Boolean);
-}
-
-function getSellerTypeLabel(spaceType?: string | null) {
-  const normalized = normalizeSellerSpaceType(spaceType);
-  return SELLER_TYPE_DISPLAY_LABELS[normalized];
 }
 
 function mapBuyerUser(user: any) {
@@ -68,13 +135,9 @@ function mapBuyerUser(user: any) {
 }
 
 function mapSellerUser(user: any, shop: any) {
-  const seller_id = String(
-    user.seller_id || user.user_id || shop?.seller_id || ''
-  );
+  const seller_id = String(user.seller_id || user.user_id || shop?.seller_id || '');
   const user_id = String(user.user_id || seller_id);
-  const seller_full_name = String(
-    user.seller_full_name || user.full_name || shop?.seller_full_name || 'Seller'
-  );
+  const seller_full_name = String(user.seller_full_name || user.full_name || shop?.seller_full_name || 'Seller');
   const seller_email = String(user.seller_email || user.email || shop?.seller_email || '');
   const seller_phone_number = String(user.seller_phone_number || user.phone || shop?.seller_phone || '');
   const shop_id = String(shop?.shop_id || '');
@@ -89,7 +152,7 @@ function mapSellerUser(user: any, shop: any) {
 
   const rawType = String(shop?.shop_type || shop?.space_type || user.shop_type || 'goods');
   const shop_type = normalizeSellerSpaceType(rawType);
-  const seller_type_label = SELLER_TYPE_DISPLAY_LABELS[shop_type] || 'Goods Seller';
+  const seller_type_label = SELLER_TYPE_DISPLAY_LABELS[shop_type] || 'Goods seller';
 
   const seller_created_at =
     user.seller_created_at || user.created_at || shop?.shop_created_at || null;
@@ -99,7 +162,7 @@ function mapSellerUser(user: any, shop: any) {
   const seller_phone_verified = Boolean(user.seller_phone_verified ?? user.phone_verified);
   const seller_account_status = String(user.seller_account_status || user.account_status || shop_status || 'active');
   const seller_verification_status = String(
-    user.seller_verification_status || (seller_email_verified ? 'verified' : 'unverified')
+    user.seller_verification_status || (seller_email_verified ? 'verified' : 'unverified'),
   );
 
   return {
@@ -130,67 +193,6 @@ function mapSellerUser(user: any, shop: any) {
   };
 }
 
-function sortByCreatedAtDesc<T extends Record<string, any>>(items: T[]) {
-  return [...items].sort((left, right) => {
-    const leftRaw = left.order_created_at || left.booking_created_at || left.product_created_at || left.service_created_at || left.shop_created_at || left.review_created_at || left.delivery_created_at || left.provider_created_at || left.buyer_created_at || left.seller_created_at || left.createdAt || left.created_at;
-    const rightRaw = right.order_created_at || right.booking_created_at || right.product_created_at || right.service_created_at || right.shop_created_at || right.review_created_at || right.delivery_created_at || right.provider_created_at || right.buyer_created_at || right.seller_created_at || right.createdAt || right.created_at;
-    const leftTime = leftRaw ? new Date(leftRaw).getTime() : 0;
-    const rightTime = rightRaw ? new Date(rightRaw).getTime() : 0;
-    return rightTime - leftTime;
-  });
-}
-
-router.use(adminAuth);
-
-// Dashboard Stats
-router.get('/stats', async (req, res) => {
-  try {
-    const sellerDb = getSellerDb();
-    const workforceDb = getWorkforceDb();
-
-    let directSellers = 0;
-    let directAgents = 0;
-    let directProviders = 0;
-
-    if (sellerDb) {
-      try {
-        directSellers = await sellerDb.collection('shops').countDocuments();
-      } catch {}
-    }
-
-    if (workforceDb) {
-      try {
-        directAgents = await workforceDb.collection('delivery_agents').countDocuments({ status: 'active' });
-        directProviders = await workforceDb.collection('service_executors').countDocuments({ status: 'active' });
-      } catch {}
-    }
-
-    const [buyerStats, sellerFallback, workforceFallback] = await Promise.all([
-      buyerApiClient.getStats(),
-      directSellers === 0 ? sellerApiClient.getSellers() : Promise.resolve({ sellers: [] }),
-      directAgents === 0 && directProviders === 0 ? workforceApiClient.getStats() : Promise.resolve({ activeDeliveryAgents: 0, activeServiceOperators: 0 }),
-    ]);
-
-    const totalBuyers = buyerStats.totalBuyers || 0;
-    const totalSellers = directSellers || sellerFallback.sellers?.length || 0;
-    const activeDeliveryAgents = directAgents || workforceFallback.activeDeliveryAgents || 0;
-    const activeProviders = directProviders || workforceFallback.activeServiceOperators || 0;
-
-    res.json({
-      totalUsers: totalBuyers + totalSellers,
-      totalBuyers,
-      totalSellers,
-      totalOrders: buyerStats.totalOrders || 0,
-      totalBookings: buyerStats.totalBookings || 0,
-      totalRevenue: buyerStats.totalRevenue || 0,
-      activeDeliveryAgents,
-      activeProviders,
-    });
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
-});
-
 function mapDeliveryUser(worker: any) {
   const deliver_agent_id = String(worker.deliver_agent_id ?? worker.delivery_id ?? worker.agent_id ?? worker.employeeId ?? worker.id ?? '');
   const deliver_agent_full_name = String(worker.deliver_agent_full_name ?? worker.delivery_full_name ?? worker.fullName ?? worker.name ?? 'Delivery Agent');
@@ -199,8 +201,8 @@ function mapDeliveryUser(worker: any) {
   const deliver_agent_status = String(worker.deliver_agent_status ?? worker.delivery_status ?? worker.status ?? 'active');
   const deliver_agent_vehicle_type = String(worker.deliver_agent_vehicle_type ?? worker.delivery_vehicle_type ?? worker.vehicle_type ?? '');
   const deliver_agent_vehicle_number = String(worker.deliver_agent_vehicle_number ?? worker.delivery_vehicle_number ?? worker.vehicle_number ?? '');
-  const created_at = worker.created_at ?? worker.delivery_created_at ?? null;
-  const updated_at = worker.updated_at ?? worker.delivery_updated_at ?? null;
+  const created_at = worker.created_at ?? worker.delivery_created_at ?? worker.createdAt ?? null;
+  const updated_at = worker.updated_at ?? worker.delivery_updated_at ?? worker.updatedAt ?? null;
 
   return {
     record_type: 'delivery',
@@ -274,12 +276,12 @@ function mapShopRecord(shop: any) {
   const shop_id = String(shop.shop_id || '');
   const seller_id = String(shop.seller_id || '');
   const shop_name = String(shop.shop_name || 'Shop');
-  const rawType = String(shop.shop_type || 'goods');
+  const rawType = String(shop.shop_type || shop.space_type || shop.spaceType || 'goods');
   const shop_type = normalizeSellerSpaceType(rawType);
-  const seller_type_label = SELLER_TYPE_DISPLAY_LABELS[shop_type] || 'Goods Seller';
+  const seller_type_label = SELLER_TYPE_DISPLAY_LABELS[shop_type] || 'Goods seller';
   const shop_status = String(shop.shop_status || 'active');
-  const shop_created_at = shop.shop_created_at || null;
-  const shop_updated_at = shop.shop_updated_at || null;
+  const shop_created_at = shop.shop_created_at || shop.createdAt || null;
+  const shop_updated_at = shop.shop_updated_at || shop.updatedAt || null;
   const seller_space_categories = Array.isArray(shop.seller_space_categories)
     ? shop.seller_space_categories
     : [];
@@ -296,223 +298,415 @@ function mapShopRecord(shop: any) {
     shop_created_at,
     shop_updated_at,
     seller_type_label,
+    seller_full_name: shop.seller_full_name ? String(shop.seller_full_name) : undefined,
+    shop_description: shop.shop_description ? String(shop.shop_description) : undefined,
+    shop_logo_url: shop.shop_logo_url ? String(shop.shop_logo_url) : undefined,
     seller_space_categories,
     seller_space_subcategories,
   };
 }
 
 function mapProductRecord(product: any) {
-  const product_id = String(product.product_id || '');
-  const shop_id = String(product.shop_id || '');
-  const seller_id = String(product.seller_id || '');
-  const product_name = String(product.product_name || '');
-  const product_price = Number(product.product_price || 0);
-  const product_stock_quantity = Number(product.product_stock_quantity || 0);
-  const product_status = String(product.product_status || 'active');
-  const product_created_at = product.product_created_at || null;
-  const product_updated_at = product.product_updated_at || null;
-
   return {
-    product_id,
-    shop_id,
-    seller_id,
-    product_name,
-    product_price,
-    product_stock_quantity,
-    product_status,
-    product_created_at,
-    product_updated_at,
+    product_id: String(product.product_id || ''),
+    shop_id: String(product.shop_id || ''),
+    seller_id: String(product.seller_id || ''),
+    product_name: String(product.product_name || ''),
+    product_price: Number(product.product_price || 0),
+    product_stock_quantity: Number(product.product_stock_quantity || 0),
+    product_status: String(product.product_status || 'active'),
+    product_category: product.product_category ? String(product.product_category) : undefined,
+    product_subcategory: product.product_subcategory ? String(product.product_subcategory) : undefined,
+    product_image_url: product.product_image_url ? String(product.product_image_url) : undefined,
+    product_images: Array.isArray(product.product_images) ? product.product_images : undefined,
+    product_created_at: product.product_created_at || product.createdAt || null,
+    product_updated_at: product.product_updated_at || product.updatedAt || null,
   };
 }
 
 function mapServiceRecord(service: any) {
-  const service_id = String(service.service_id || '');
-  const provider_id = String(service.provider_id || '');
-  const seller_id = String(service.seller_id || '');
-  const service_name = String(service.service_name || '');
-  const service_price = Number(service.service_price || 0);
-  const service_status = String(service.service_status || 'active');
-  const service_created_at = service.service_created_at || null;
-  const service_updated_at = service.service_updated_at || null;
-
   return {
-    service_id,
-    provider_id,
-    seller_id,
-    service_name,
-    service_price,
-    service_status,
-    service_created_at,
-    service_updated_at,
+    service_id: String(service.service_id || ''),
+    provider_id: String(service.provider_id || ''),
+    seller_id: String(service.seller_id || ''),
+    shop_id: service.shop_id ? String(service.shop_id) : undefined,
+    service_name: String(service.service_name || ''),
+    service_price: Number(service.service_price || 0),
+    service_status: String(service.service_status || 'active'),
+    service_category: service.service_category ? String(service.service_category) : undefined,
+    service_subcategory: service.service_subcategory ? String(service.service_subcategory) : undefined,
+    service_image_url: service.service_image_url ? String(service.service_image_url) : undefined,
+    service_images: Array.isArray(service.service_images) ? service.service_images : undefined,
+    service_created_at: service.service_created_at || service.createdAt || null,
+    service_updated_at: service.service_updated_at || service.updatedAt || null,
   };
 }
 
 function mapOrderRecord(order: any) {
-  const order_id = String(order.order_id || '');
-  const buyer_id = String(order.buyer_id || '');
-  const seller_id = String(order.seller_id || '');
-  const shop_id = String(order.shop_id || '');
-  const delivery_id = String(order.delivery_id || '');
-  const order_status = String(order.order_status || 'pending');
-  const order_total_amount = Number(order.order_total_amount || 0);
-  const order_payment_status = String(order.order_payment_status || 'pending');
-  const order_created_at = order.order_created_at || null;
-  const order_updated_at = order.order_updated_at || null;
-
   return {
-    order_id,
-    buyer_id,
-    seller_id,
-    shop_id,
-    delivery_id,
-    order_status,
-    order_total_amount,
-    order_payment_status,
-    order_created_at,
-    order_updated_at,
+    order_id: String(order.order_id || ''),
+    buyer_id: String(order.buyer_id || ''),
+    seller_id: String(order.seller_id || ''),
+    shop_id: String(order.shop_id || ''),
+    delivery_id: String(order.delivery_id || ''),
+    order_status: String(order.order_status || 'pending'),
+    order_total_amount: Number(order.order_total_amount || 0),
+    order_payment_status: String(order.order_payment_status || 'pending'),
+    order_created_at: order.order_created_at || null,
+    order_updated_at: order.order_updated_at || null,
   };
 }
 
 function mapBookingRecord(booking: any) {
-  const booking_id = String(booking.booking_id || '');
-  const buyer_id = String(booking.buyer_id || '');
-  const provider_id = String(booking.provider_id || '');
-  const service_id = String(booking.service_id || '');
-  const booking_status = String(booking.booking_status || 'pending');
-  const service_price = Number(booking.service_price || 0);
-  const booking_created_at = booking.booking_created_at || null;
-  const booking_updated_at = booking.booking_updated_at || null;
-
   return {
-    booking_id,
-    buyer_id,
-    provider_id,
-    service_id,
-    booking_status,
-    service_price,
-    booking_created_at,
-    booking_updated_at,
+    booking_id: String(booking.booking_id || ''),
+    buyer_id: String(booking.buyer_id || ''),
+    provider_id: String(booking.provider_id || ''),
+    service_id: String(booking.service_id || ''),
+    service_name: booking.service_name ? String(booking.service_name) : undefined,
+    booking_status: String(booking.booking_status || booking.status || 'pending'),
+    service_price: Number(booking.service_price ?? booking.price ?? 0),
+    booking_created_at: booking.booking_created_at || null,
+    booking_updated_at: booking.booking_updated_at || null,
   };
 }
 
 function mapReviewRecord(review: any) {
-  const review_id = String(review.review_id || '');
-  const buyer_id = String(review.buyer_id || '');
   const shop_id = String(review.shop_id || '');
   const product_id = String(review.product_id || '');
   const service_id = String(review.service_id || '');
-  const review_rating = Number(review.review_rating || 5);
-  const review_title = String(review.review_title || '');
-  const review_description = String(review.review_description || '');
-  const review_status = String(review.review_status || 'published');
-  const review_created_at = review.review_created_at || null;
-  const review_updated_at = review.review_updated_at || null;
+  const review_target_type = String(
+    review.review_target_type ||
+    review.review_entity_type ||
+    (product_id ? 'product' : service_id ? 'service' : shop_id ? 'shop' : ''),
+  );
+  const review_target_id = String(
+    review.review_target_id ||
+    review.review_entity_id ||
+    product_id ||
+    service_id ||
+    shop_id ||
+    '',
+  );
 
   return {
-    review_id,
-    buyer_id,
+    review_id: String(review.review_id || ''),
+    buyer_id: String(review.buyer_id || ''),
     shop_id,
     product_id,
     service_id,
-    review_rating,
-    review_title,
-    review_description,
-    review_status,
-    review_created_at,
-    review_updated_at,
+    review_target_type,
+    review_target_id,
+    review_rating: Number(review.review_rating || 5),
+    review_title: String(review.review_title || ''),
+    review_description: String(review.review_description || ''),
+    review_status: String(review.review_status || 'published'),
+    review_created_at: review.review_created_at || review.createdAt || null,
+    review_updated_at: review.review_updated_at || review.updatedAt || null,
   };
 }
+
+function extractTimestamp(item: Record<string, any>): number {
+  const raw =
+    item.order_created_at ||
+    item.booking_created_at ||
+    item.product_created_at ||
+    item.service_created_at ||
+    item.shop_created_at ||
+    item.review_created_at ||
+    item.delivery_created_at ||
+    item.provider_created_at ||
+    item.buyer_created_at ||
+    item.seller_created_at ||
+    item.createdAt ||
+    item.created_at;
+  if (!raw) return 0;
+  const ms = new Date(raw).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function sortByCreatedAtDesc<T extends Record<string, any>>(items: T[]): T[] {
+  return items
+    .map((item) => ({ item, ts: extractTimestamp(item) }))
+    .sort((left, right) => right.ts - left.ts)
+    .map((entry) => entry.item);
+}
+
+function getUserStatus(user: any): string {
+  return String(
+    user.seller_account_status ||
+    user.buyer_account_status ||
+    user.delivery_status ||
+    user.provider_status ||
+    user.status ||
+    'active',
+  ).toLowerCase();
+}
+
+function buildSellerRows(sellers: any[], sellerShops: any[]) {
+  const sellerShopsBySellerId = new Map<string, any>();
+  for (const shop of sellerShops) {
+    const sId = String(shop.seller_id || '').trim();
+    if (sId) {
+      sellerShopsBySellerId.set(sId, shop);
+    }
+  }
+
+  const matchedSellerIds = new Set<string>();
+  const sellerRows = sellers.map((seller: any) => {
+    const sId = String(seller.seller_id || seller.user_id || '').trim();
+    if (sId) matchedSellerIds.add(sId);
+    const shop = sellerShopsBySellerId.get(sId) || null;
+    return mapSellerUser(seller, shop);
+  });
+
+  for (const shop of sellerShops) {
+    const sId = String(shop.seller_id || '').trim();
+    if (sId && !matchedSellerIds.has(sId)) {
+      sellerRows.push(mapSellerUser({}, shop));
+      matchedSellerIds.add(sId);
+    }
+  }
+
+  return sellerRows;
+}
+
+async function fetchShopsFallback(): Promise<any[]> {
+  const sellerDb = getSellerDb();
+  if (!sellerDb) return [];
+  try {
+    return await sellerDb.collection('shops').find({}, { projection: SHOP_PROJECTION }).toArray();
+  } catch {
+    return [];
+  }
+}
+
+async function resolveSellerIdentifiers(): Promise<string[]> {
+  const identifiers = new Set<string>();
+  const sellerDb = getSellerDb();
+
+  if (sellerDb) {
+    try {
+      const shops = await sellerDb
+        .collection('shops')
+        .find({}, { projection: { _id: 0, seller_id: 1, shop_id: 1 } })
+        .limit(1000)
+        .toArray();
+      for (const shop of shops) {
+        const sId = String(shop.seller_id || '').trim();
+        const shId = String(shop.shop_id || '').trim();
+        if (sId) identifiers.add(sId);
+        if (shId) identifiers.add(shId);
+      }
+    } catch {}
+  }
+
+  if (identifiers.size === 0) {
+    const sellerData = await sellerApiClient.getSellers();
+    for (const seller of sellerData?.sellers || []) {
+      const sId = String(seller.seller_id || seller.user_id || '').trim();
+      if (sId) identifiers.add(sId);
+    }
+    for (const shop of sellerData?.shops || []) {
+      const sId = String(shop.seller_id || '').trim();
+      const shId = String(shop.shop_id || '').trim();
+      if (sId) identifiers.add(sId);
+      if (shId) identifiers.add(shId);
+    }
+  }
+
+  return Array.from(identifiers);
+}
+
+router.use(adminAuth);
+
+// Dashboard Stats
+router.get('/stats', async (_req, res) => {
+  try {
+    const cached = adminSummaryCache.get<Record<string, unknown>>(CACHE_KEYS.ADMIN_STATS);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
+    const sellerDb = getSellerDb();
+    const workforceDb = getWorkforceDb();
+
+    const [buyerStats, directSellers, directAgents, directProviders] = await Promise.all([
+      buyerApiClient.getStats(),
+      sellerDb
+        ? sellerDb.collection('shops').countDocuments().catch(() => 0)
+        : Promise.resolve(0),
+      workforceDb
+        ? workforceDb.collection('delivery_agents').countDocuments({ status: 'active' }).catch(() => 0)
+        : Promise.resolve(0),
+      workforceDb
+        ? workforceDb.collection('service_executors').countDocuments({ status: 'active' }).catch(() => 0)
+        : Promise.resolve(0),
+    ]);
+
+    const [sellerFallback, workforceFallback] = await Promise.all([
+      directSellers === 0 ? sellerApiClient.getSellers() : Promise.resolve({ sellers: [] }),
+      directAgents === 0 && directProviders === 0
+        ? workforceApiClient.getStats()
+        : Promise.resolve({ activeDeliveryAgents: 0, activeServiceOperators: 0 }),
+    ]);
+
+    const totalBuyers = buyerStats.totalBuyers || 0;
+    const totalSellers = directSellers || sellerFallback.sellers?.length || 0;
+    const activeDeliveryAgents = directAgents || workforceFallback.activeDeliveryAgents || 0;
+    const activeProviders = directProviders || workforceFallback.activeServiceOperators || 0;
+
+    const payload = {
+      totalUsers: totalBuyers + totalSellers,
+      totalBuyers,
+      totalSellers,
+      totalOrders: buyerStats.totalOrders || 0,
+      totalBookings: buyerStats.totalBookings || 0,
+      totalRevenue: buyerStats.totalRevenue || 0,
+      activeDeliveryAgents,
+      activeProviders,
+    };
+
+    adminSummaryCache.set(CACHE_KEYS.ADMIN_STATS, payload, 20_000);
+    res.json(payload);
+  } catch {
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
 
 // Users (All accounts: buyers, sellers, delivery agents, service executors)
 router.get('/users', async (req, res) => {
   try {
+    const roleParam = cleanQueryString(req.query.role).toLowerCase();
+    const sellerTypeFilter = cleanQueryString(req.query.sellerType || req.query.seller_type).toLowerCase();
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+
+    const wantsBuyers = !roleParam || roleParam === 'all' || roleParam === 'buyers' || roleParam === 'buyer';
+    const wantsSellers = !roleParam || roleParam === 'all' || roleParam === 'sellers' || roleParam === 'seller';
+    const wantsDelivery = !roleParam || roleParam === 'all' || roleParam === 'delivery' || roleParam === 'delivery_agent';
+    const wantsService = !roleParam || roleParam === 'all' || roleParam === 'service' || roleParam === 'service_executor';
+
     const [buyers, sellerData, workforceData] = await Promise.all([
-      buyerApiClient.getBuyers(),
-      sellerApiClient.getSellers(),
-      workforceApiClient.getWorkers('all'),
+      wantsBuyers ? buyerApiClient.getBuyers() : Promise.resolve([]),
+      wantsSellers ? sellerApiClient.getSellers() : Promise.resolve({ sellers: [], shops: [] }),
+      wantsDelivery || wantsService ? workforceApiClient.getWorkers('all') : Promise.resolve({ deliveryWorkers: [], serviceWorkers: [] }),
     ]);
 
     const sellers = Array.isArray(sellerData?.sellers) ? sellerData.sellers : [];
     let sellerShops = Array.isArray(sellerData?.shops) ? sellerData.shops : [];
-
-    // Fallback: If sellerData.shops is empty, query direct sellerDb
-    if (sellerShops.length === 0) {
-      const sellerDb = getSellerDb();
-      if (sellerDb) {
-        try {
-          sellerShops = await sellerDb.collection('shops').find({}).toArray();
-        } catch {}
-      }
+    if (wantsSellers && sellerShops.length === 0) {
+      sellerShops = await fetchShopsFallback();
     }
 
     let deliveryWorkers = Array.isArray(workforceData?.deliveryWorkers) ? workforceData.deliveryWorkers : [];
     let serviceWorkers = Array.isArray(workforceData?.serviceWorkers) ? workforceData.serviceWorkers : [];
 
-    // Fallback: If workforceApiClient returned empty, query direct workforceDb collections
     const workforceDb = getWorkforceDb();
     if (workforceDb) {
-      if (deliveryWorkers.length === 0) {
-        try {
-          deliveryWorkers = await workforceDb.collection('delivery_agents').find({}).toArray();
-        } catch {}
+      const fallbacks: Promise<void>[] = [];
+      if (wantsDelivery && deliveryWorkers.length === 0) {
+        fallbacks.push(
+          workforceDb
+            .collection('delivery_agents')
+            .find({}, { projection: WORKFORCE_LIST_PROJECTION })
+            .toArray()
+            .then((rows: any[]) => { deliveryWorkers = rows; })
+            .catch(() => {}),
+        );
       }
-      if (serviceWorkers.length === 0) {
-        try {
-          serviceWorkers = await workforceDb.collection('service_executors').find({}).toArray();
-        } catch {}
+      if (wantsService && serviceWorkers.length === 0) {
+        fallbacks.push(
+          workforceDb
+            .collection('service_executors')
+            .find({}, { projection: WORKFORCE_LIST_PROJECTION })
+            .toArray()
+            .then((rows: any[]) => { serviceWorkers = rows; })
+            .catch(() => {}),
+        );
       }
-    }
-
-    const sellerShopsBySellerId = new Map<string, any>();
-    for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || '').trim();
-      if (sId) {
-        sellerShopsBySellerId.set(sId, shop);
-      }
-    }
-
-    const matchedSellerIds = new Set<string>();
-    const sellerRows = sellers.map((seller: any) => {
-      const sId = String(seller.seller_id || seller.user_id || '').trim();
-      if (sId) matchedSellerIds.add(sId);
-      const shop = sellerShopsBySellerId.get(sId) || null;
-      return mapSellerUser(seller, shop);
-    });
-
-    // Also include any standalone registered shops if their seller wasn't already in the sellers list
-    for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || '').trim();
-      if (sId && !matchedSellerIds.has(sId)) {
-        sellerRows.push(mapSellerUser({}, shop));
-        matchedSellerIds.add(sId);
+      if (fallbacks.length > 0) {
+        await Promise.all(fallbacks);
       }
     }
 
-    const deliveryRows = deliveryWorkers.map(mapDeliveryUser);
-    const serviceRows = serviceWorkers.map(mapServiceUser);
+    const buyerRows = wantsBuyers ? buyers.map(mapBuyerUser) : [];
+    const sellerRows = wantsSellers ? buildSellerRows(sellers, sellerShops) : [];
+    const deliveryRows = wantsDelivery ? deliveryWorkers.map(mapDeliveryUser) : [];
+    const serviceRows = wantsService ? serviceWorkers.map(mapServiceUser) : [];
 
-    let users = sortByCreatedAtDesc([
-      ...buyers.map(mapBuyerUser),
+    const allCombined = sortByCreatedAtDesc([
+      ...buyerRows,
       ...sellerRows,
       ...deliveryRows,
       ...serviceRows,
     ]);
 
-    const roleFilter = String(req.query.role || '').toLowerCase().trim();
-    if (roleFilter && roleFilter !== 'all') {
-      if (roleFilter === 'sellers' || roleFilter === 'seller') {
-        users = users.filter((u: any) => u.record_type === 'seller');
-      } else if (roleFilter === 'buyers' || roleFilter === 'buyer') {
-        users = users.filter((u: any) => u.record_type === 'buyer');
-      } else if (roleFilter === 'delivery' || roleFilter === 'delivery_agent') {
-        users = users.filter((u: any) => u.record_type === 'delivery');
-      } else if (roleFilter === 'service' || roleFilter === 'service_executor') {
-        users = users.filter((u: any) => u.record_type === 'service');
-      }
+    const counts = {
+      all: allCombined.length,
+      buyers: buyerRows.length,
+      sellers: sellerRows.length,
+      delivery: deliveryRows.length,
+      service: serviceRows.length,
+      sellerTypes: {
+        all: sellerRows.length,
+        goods: sellerRows.filter((s) => s.shop_type === 'goods').length,
+        services: sellerRows.filter((s) => s.shop_type === 'services').length,
+        hybrid_seller: sellerRows.filter((s) => s.shop_type === 'hybrid_seller').length,
+      },
+      statuses: {
+        active: allCombined.filter((u) => getUserStatus(u) === 'active').length,
+        inactive: allCombined.filter((u) => getUserStatus(u) === 'inactive').length,
+        suspended: allCombined.filter((u) => ['suspended', 'banned', 'blocked'].includes(getUserStatus(u))).length,
+      },
+    };
+
+    let filtered = allCombined;
+    if (sellerTypeFilter && sellerTypeFilter !== 'all') {
+      filtered = filtered.filter((u: any) => u.record_type === 'seller' && u.shop_type === sellerTypeFilter);
+    }
+    if (statusFilter && statusFilter !== 'all') {
+      filtered = filtered.filter((u: any) => getUserStatus(u) === statusFilter);
+    }
+    if (search) {
+      filtered = filtered.filter((u: any) =>
+        matchesSearchTerms(
+          [
+            u.id,
+            u.user_id,
+            u.buyer_full_name,
+            u.buyer_email,
+            u.buyer_phone_number,
+            u.seller_full_name,
+            u.seller_email,
+            u.seller_phone_number,
+            u.shop_name,
+            u.shop_id,
+            u.deliver_agent_full_name,
+            u.deliver_agent_email,
+            u.deliver_agent_phone,
+            u.provider_name,
+            u.provider_email,
+            u.provider_phone_number,
+          ],
+          search,
+        ),
+      );
     }
 
-    res.json({ users, count: users.length });
-  } catch (error) {
+    const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : Math.max(pagination.limit, 200);
+    const paged = paginateArray(filtered, pagination.page, effectiveLimit);
+
+    res.json({
+      users: paged.items,
+      items: paged.items,
+      count: paged.meta.total,
+      ...paged.meta,
+      counts,
+    });
+  } catch {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
@@ -520,9 +714,41 @@ router.get('/users', async (req, res) => {
 // Buyers
 router.get('/buyers', async (req, res) => {
   try {
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+
     const buyers = await buyerApiClient.getBuyers();
-    res.json({ users: buyers.map(mapBuyerUser), count: buyers.length });
-  } catch (error) {
+    const mapped = sortByCreatedAtDesc(buyers.map(mapBuyerUser));
+
+    const counts = {
+      all: mapped.length,
+      active: mapped.filter((u) => getUserStatus(u) === 'active').length,
+      inactive: mapped.filter((u) => getUserStatus(u) === 'inactive').length,
+      suspended: mapped.filter((u) => ['suspended', 'banned', 'blocked'].includes(getUserStatus(u))).length,
+    };
+
+    let filtered = mapped;
+    if (statusFilter && statusFilter !== 'all') {
+      filtered = filtered.filter((u) => getUserStatus(u) === statusFilter);
+    }
+    if (search) {
+      filtered = filtered.filter((u) =>
+        matchesSearchTerms([u.buyer_id, u.user_id, u.buyer_full_name, u.buyer_email, u.buyer_phone_number], search),
+      );
+    }
+
+    const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : Math.max(pagination.limit, 200);
+    const paged = paginateArray(filtered, pagination.page, effectiveLimit);
+
+    res.json({
+      users: paged.items,
+      items: paged.items,
+      count: paged.meta.total,
+      ...paged.meta,
+      counts,
+    });
+  } catch {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
@@ -530,144 +756,181 @@ router.get('/buyers', async (req, res) => {
 // Sellers
 router.get('/sellers', async (req, res) => {
   try {
+    const sellerTypeFilter = cleanQueryString(req.query.sellerType || req.query.seller_type).toLowerCase();
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+
     const sellerData = await sellerApiClient.getSellers();
     const sellers = Array.isArray(sellerData?.sellers) ? sellerData.sellers : [];
     let sellerShops = Array.isArray(sellerData?.shops) ? sellerData.shops : [];
-
     if (sellerShops.length === 0) {
-      const sellerDb = getSellerDb();
-      if (sellerDb) {
-        try {
-          sellerShops = await sellerDb.collection('shops').find({}).toArray();
-        } catch {}
-      }
+      sellerShops = await fetchShopsFallback();
     }
 
-    const sellerShopsBySellerId = new Map<string, any>();
-    for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || '').trim();
-      if (sId) {
-        sellerShopsBySellerId.set(sId, shop);
-      }
+    const mapped = sortByCreatedAtDesc(buildSellerRows(sellers, sellerShops));
+
+    const counts = {
+      all: mapped.length,
+      active: mapped.filter((u) => getUserStatus(u) === 'active').length,
+      inactive: mapped.filter((u) => getUserStatus(u) === 'inactive').length,
+      suspended: mapped.filter((u) => ['suspended', 'banned', 'blocked'].includes(getUserStatus(u))).length,
+      sellerTypes: {
+        all: mapped.length,
+        goods: mapped.filter((s) => s.shop_type === 'goods').length,
+        services: mapped.filter((s) => s.shop_type === 'services').length,
+        hybrid_seller: mapped.filter((s) => s.shop_type === 'hybrid_seller').length,
+      },
+    };
+
+    let filtered = mapped;
+    if (sellerTypeFilter && sellerTypeFilter !== 'all') {
+      filtered = filtered.filter((s) => s.shop_type === sellerTypeFilter);
+    }
+    if (statusFilter && statusFilter !== 'all') {
+      filtered = filtered.filter((s) => getUserStatus(s) === statusFilter);
+    }
+    if (search) {
+      filtered = filtered.filter((s) =>
+        matchesSearchTerms(
+          [
+            s.seller_id,
+            s.user_id,
+            s.seller_full_name,
+            s.seller_email,
+            s.seller_phone_number,
+            s.shop_id,
+            s.shop_name,
+            s.seller_type_label,
+          ],
+          search,
+        ),
+      );
     }
 
-    const matchedSellerIds = new Set<string>();
-    const sellerRows = sellers.map((seller: any) => {
-      const sId = String(seller.seller_id || seller.user_id || '').trim();
-      if (sId) matchedSellerIds.add(sId);
-      const shop = sellerShopsBySellerId.get(sId) || null;
-      return mapSellerUser(seller, shop);
+    const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : Math.max(pagination.limit, 200);
+    const paged = paginateArray(filtered, pagination.page, effectiveLimit);
+
+    res.json({
+      users: paged.items,
+      items: paged.items,
+      count: paged.meta.total,
+      ...paged.meta,
+      counts,
     });
-
-    for (const shop of sellerShops) {
-      const sId = String(shop.seller_id || '').trim();
-      if (sId && !matchedSellerIds.has(sId)) {
-        sellerRows.push(mapSellerUser({}, shop));
-        matchedSellerIds.add(sId);
-      }
-    }
-
-    const users = sortByCreatedAtDesc(sellerRows);
-    res.json({ users, count: users.length });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
+
+async function findSellerById(id: string) {
+  const sellerData = await sellerApiClient.getSellerById(id);
+  if (sellerData?.seller || sellerData?.shop) {
+    return mapSellerUser(sellerData.seller || {}, sellerData.shop || null);
+  }
+  return null;
+}
+
+async function findBuyerById(id: string) {
+  const buyerData = await buyerApiClient.getBuyerById(id);
+  if (buyerData) {
+    const mapped = mapBuyerUser(buyerData) as Record<string, unknown>;
+    mapped.addresses = buyerData.addresses || [];
+    mapped.orders = buyerData.orders || [];
+    mapped.bookings = buyerData.bookings || [];
+    return mapped;
+  }
+  return null;
+}
+
+async function findDeliveryById(id: string) {
+  const workforceDb = getWorkforceDb();
+  const [mongoDel, pgDel] = await Promise.all([
+    workforceDb
+      ? workforceDb
+        .collection('delivery_agents')
+        .findOne(
+          { $or: [{ employeeId: id }, { delivery_id: id }, { email: id }] },
+          { projection: WORKFORCE_LIST_PROJECTION },
+        )
+        .catch(() => null)
+      : Promise.resolve(null),
+    prisma.deliveryAgent
+      .findFirst({
+        where: { OR: [{ id }, { delivery_id: id }, { agentId: id }, { email: id }] },
+      })
+      .catch(() => null),
+  ]);
+
+  const matched = mongoDel || pgDel;
+  return matched ? mapDeliveryUser(matched) : null;
+}
+
+async function findServiceById(id: string) {
+  const workforceDb = getWorkforceDb();
+  const [mongoSrv, pgSrv] = await Promise.all([
+    workforceDb
+      ? workforceDb
+        .collection('service_executors')
+        .findOne(
+          { $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }, { email: id }] },
+          { projection: WORKFORCE_LIST_PROJECTION },
+        )
+        .catch(() => null)
+      : Promise.resolve(null),
+    prisma.serviceOperator
+      .findFirst({
+        where: { OR: [{ id }, { provider_id: id }, { operatorId: id }, { email: id }] },
+      })
+      .catch(() => null),
+  ]);
+
+  const matched = mongoSrv || pgSrv;
+  return matched ? mapServiceUser(matched) : null;
+}
 
 // Single User Inspector (Sellers, Buyers, Delivery, Service)
 router.get('/users/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const requestedType = String(req.query.type || '').toLowerCase();
+    const requestedType = cleanQueryString(req.query.type).toLowerCase();
 
-    // 1. Try finding seller if requested or general search
-    if (requestedType === 'seller' || !requestedType || requestedType === 'all') {
-      const sellerData = await sellerApiClient.getSellerById(id);
-      if (sellerData?.seller || sellerData?.shop) {
-        const mapped = mapSellerUser(sellerData.seller || {}, sellerData.shop || null);
-        return res.json({ status: 'success', user: mapped });
-      }
+    if (requestedType === 'seller') {
+      const user = await findSellerById(id);
+      if (user) return res.json({ status: 'success', user });
+      return res.status(404).json({ error: 'User not found' });
+    }
+    if (requestedType === 'buyer') {
+      const user = await findBuyerById(id);
+      if (user) return res.json({ status: 'success', user });
+      return res.status(404).json({ error: 'User not found' });
+    }
+    if (requestedType === 'delivery') {
+      const user = await findDeliveryById(id);
+      if (user) return res.json({ status: 'success', user });
+      return res.status(404).json({ error: 'User not found' });
+    }
+    if (requestedType === 'service') {
+      const user = await findServiceById(id);
+      if (user) return res.json({ status: 'success', user });
+      return res.status(404).json({ error: 'User not found' });
     }
 
-    // 2. Try finding buyer if requested or general search
-    if (requestedType === 'buyer' || !requestedType || requestedType === 'all') {
-      const buyerData = await buyerApiClient.getBuyerById(id);
-      if (buyerData) {
-        const mapped = mapBuyerUser(buyerData);
-        (mapped as any).addresses = buyerData.addresses || [];
-        (mapped as any).orders = buyerData.orders || [];
-        (mapped as any).bookings = buyerData.bookings || [];
-        return res.json({ status: 'success', user: mapped });
-      }
-    }
-
-    // 3. Try finding in delivery agents (MongoDB + Postgres Prisma)
-    try {
-      const workforceDb = getWorkforceDb();
-      const mongoDel = await workforceDb.collection('delivery_agents').findOne({
-        $or: [{ employeeId: id }, { delivery_id: id }, { email: id }],
-      });
-      if (mongoDel) {
-        return res.json({ status: 'success', user: mapDeliveryUser(mongoDel) });
-      }
-      const deliveryAgent = await prisma.deliveryAgent.findFirst({
-        where: {
-          OR: [{ id }, { delivery_id: id }, { email: id }],
-        },
-      });
-      if (deliveryAgent) {
-        return res.json({ status: 'success', user: mapDeliveryUser(deliveryAgent) });
-      }
-    } catch {}
-
-    // 4. Try finding in service operators (MongoDB + Postgres Prisma)
-    try {
-      const workforceDb = getWorkforceDb();
-      const mongoSrv = await workforceDb.collection('service_executors').findOne({
-        $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }, { email: id }],
-      });
-      if (mongoSrv) {
-        return res.json({ status: 'success', user: mapServiceUser(mongoSrv) });
-      }
-      const serviceOp = await prisma.serviceOperator.findFirst({
-        where: {
-          OR: [{ id }, { operatorId: id }, { email: id }],
-        },
-      });
-      if (serviceOp) {
-        return res.json({ status: 'success', user: mapServiceUser(serviceOp) });
-      }
-    } catch {}
-
-    // 5. Fallback: Search all users list
-    const [buyers, sellerData] = await Promise.all([
-      buyerApiClient.getBuyers(),
-      sellerApiClient.getSellers(),
+    const [sellerUser, buyerUser, deliveryUser, serviceUser] = await Promise.all([
+      findSellerById(id),
+      findBuyerById(id),
+      findDeliveryById(id),
+      findServiceById(id),
     ]);
 
-    const matchingBuyer = (buyers || []).find((b: any) => 
-      b.buyer_id === id || b.user_id === id || b.buyer_email === id
-    );
-    if (matchingBuyer) {
-      return res.json({ status: 'success', user: mapBuyerUser(matchingBuyer) });
+    const user = sellerUser || buyerUser || deliveryUser || serviceUser;
+    if (user) {
+      return res.json({ status: 'success', user });
     }
 
-    const sellers = sellerData?.sellers || [];
-    const matchingSeller = (sellers || []).find((s: any) => 
-      s.seller_id === id || s.user_id === id || s.seller_email === id
-    );
-    const sellerShops = sellerData?.shops || [];
-    const matchingShop = (sellerShops || []).find((sh: any) => 
-      sh.seller_id === id || sh.shop_id === id || sh.seller_id === matchingSeller?.seller_id
-    );
-
-    if (matchingSeller || matchingShop) {
-      return res.json({ status: 'success', user: mapSellerUser(matchingSeller || {}, matchingShop || null) });
-    }
-
-    res.status(404).json({ error: 'User not found' });
+    return res.status(404).json({ error: 'User not found' });
   } catch (error: any) {
-    res.status(500).json({ error: error?.message || 'Internal Server Error' });
+    return res.status(500).json({ error: error?.message || 'Internal Server Error' });
   }
 });
 
@@ -678,8 +941,8 @@ async function handleUserUpdate(req: any, res: any) {
     const payload = req.body || {};
     const recordType = String(payload.record_type || payload.recordType || req.query.type || '').toLowerCase();
     const unifiedStatus = payload.status || payload.account_status;
+    const workforceDb = getWorkforceDb();
 
-    // If it's a seller or has seller fields
     if (
       recordType === 'seller' ||
       payload.seller_id ||
@@ -705,86 +968,124 @@ async function handleUserUpdate(req: any, res: any) {
       }
       const result = await sellerApiClient.updateSeller(id, sellerPayload);
       if (result) {
+        invalidateAdminSummaryCaches();
         const mapped = mapSellerUser(result.seller || {}, result.shop || null);
         return res.json({ status: 'success', message: 'Seller updated successfully', user: mapped });
       }
     }
 
-    // If it's a delivery worker or has delivery fields
     if (recordType === 'delivery' || payload.delivery_id || payload.delivery_vehicle_type || payload.delivery_status) {
       const delPayload = { ...payload };
       if (unifiedStatus) {
         delPayload.delivery_status = unifiedStatus;
         delPayload.status = unifiedStatus;
       }
-      try {
-        const delRes = await workforceApiClient.updateWorker('delivery', id, delPayload);
-        if (delRes) {
-          return res.json({ status: 'success', message: 'Delivery worker updated successfully', user: delRes });
-        }
-      } catch {}
-      try {
-        await prisma.deliveryAgent.updateMany({
-          where: { OR: [{ id }, { delivery_id: id }] },
-          data: {
-            name: payload.full_name || payload.delivery_full_name,
-            phone: payload.phone || payload.delivery_phone_number,
-            status: delPayload.delivery_status || payload.account_status,
-          },
-        });
-      } catch {}
-      const workforceDb = getWorkforceDb();
-      await workforceDb.collection('delivery_agents').updateOne(
-        { $or: [{ employeeId: id }, { delivery_id: id }] },
-        {
-          $set: {
-            ...delPayload,
-            ...(delPayload.delivery_status && delPayload.delivery_status !== 'active' ? { online: false } : {}),
-            updatedAt: new Date().toISOString(),
-          },
-        }
-      );
+      const delRes = await workforceApiClient.updateWorker('delivery', id, delPayload).catch(() => null);
+      if (delRes) {
+        invalidateAdminSummaryCaches();
+        return res.json({ status: 'success', message: 'Delivery worker updated successfully', user: delRes });
+      }
+
+      const nextName = payload.full_name || payload.delivery_full_name;
+      const nextPhone = payload.phone || payload.delivery_phone_number;
+      const nextStatus = delPayload.delivery_status || payload.account_status;
+      const pgData: Record<string, unknown> = {};
+      if (nextName) {
+        pgData.name = nextName;
+        pgData.delivery_full_name = nextName;
+      }
+      if (nextPhone) {
+        pgData.phone = nextPhone;
+        pgData.delivery_phone_number = nextPhone;
+      }
+      if (nextStatus) {
+        pgData.status = nextStatus;
+        pgData.delivery_status = nextStatus;
+      }
+
+      await Promise.all([
+        Object.keys(pgData).length > 0
+          ? prisma.deliveryAgent
+            .updateMany({
+              where: { OR: [{ id }, { delivery_id: id }, { agentId: id }] },
+              data: pgData,
+            })
+            .catch(() => null)
+          : Promise.resolve(null),
+        workforceDb
+          ? workforceDb.collection('delivery_agents').updateOne(
+            { $or: [{ employeeId: id }, { delivery_id: id }] },
+            {
+              $set: {
+                ...delPayload,
+                ...(delPayload.delivery_status && delPayload.delivery_status !== 'active' ? { online: false } : {}),
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          )
+          : Promise.resolve(null),
+      ]);
+
+      invalidateAdminSummaryCaches();
       return res.json({ status: 'success', message: 'Delivery agent updated successfully' });
     }
 
-    // If it's a service worker or has service fields
     if (recordType === 'service' || payload.provider_id || payload.provider_status) {
       const srvPayload = { ...payload };
       if (unifiedStatus) {
         srvPayload.provider_status = unifiedStatus;
         srvPayload.status = unifiedStatus;
       }
-      try {
-        const srvRes = await workforceApiClient.updateWorker('service', id, srvPayload);
-        if (srvRes) {
-          return res.json({ status: 'success', message: 'Service operator updated successfully', user: srvRes });
-        }
-      } catch {}
-      try {
-        await prisma.serviceOperator.updateMany({
-          where: { OR: [{ id }, { operatorId: id }] },
-          data: {
-            name: payload.full_name || payload.provider_name,
-            phone: payload.phone || payload.provider_phone_number,
-            status: srvPayload.provider_status || payload.account_status,
-          },
-        });
-      } catch {}
-      const workforceDb = getWorkforceDb();
-      await workforceDb.collection('service_executors').updateOne(
-        { $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }] },
-        {
-          $set: {
-            ...srvPayload,
-            ...(srvPayload.provider_status && srvPayload.provider_status !== 'active' ? { online: false } : {}),
-            updatedAt: new Date().toISOString(),
-          },
-        }
-      );
+      const srvRes = await workforceApiClient.updateWorker('service', id, srvPayload).catch(() => null);
+      if (srvRes) {
+        invalidateAdminSummaryCaches();
+        return res.json({ status: 'success', message: 'Service operator updated successfully', user: srvRes });
+      }
+
+      const nextName = payload.full_name || payload.provider_name;
+      const nextPhone = payload.phone || payload.provider_phone_number;
+      const nextStatus = srvPayload.provider_status || payload.account_status;
+      const pgData: Record<string, unknown> = {};
+      if (nextName) {
+        pgData.name = nextName;
+        pgData.provider_name = nextName;
+      }
+      if (nextPhone) {
+        pgData.phone = nextPhone;
+        pgData.provider_phone_number = nextPhone;
+      }
+      if (nextStatus) {
+        pgData.status = nextStatus;
+        pgData.provider_status = nextStatus;
+      }
+
+      await Promise.all([
+        Object.keys(pgData).length > 0
+          ? prisma.serviceOperator
+            .updateMany({
+              where: { OR: [{ id }, { provider_id: id }, { operatorId: id }] },
+              data: pgData,
+            })
+            .catch(() => null)
+          : Promise.resolve(null),
+        workforceDb
+          ? workforceDb.collection('service_executors').updateOne(
+            { $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }] },
+            {
+              $set: {
+                ...srvPayload,
+                ...(srvPayload.provider_status && srvPayload.provider_status !== 'active' ? { online: false } : {}),
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          )
+          : Promise.resolve(null),
+      ]);
+
+      invalidateAdminSummaryCaches();
       return res.json({ status: 'success', message: 'Service operator updated successfully' });
     }
 
-    // If it's a buyer or has buyer fields
     if (recordType === 'buyer' || payload.buyer_id || payload.buyer_email || payload.buyer_full_name || payload.buyer_account_status) {
       const buyerPayload = { ...payload };
       if (unifiedStatus) {
@@ -792,12 +1093,12 @@ async function handleUserUpdate(req: any, res: any) {
       }
       const result = await buyerApiClient.updateBuyer(id, buyerPayload);
       if (result) {
+        invalidateAdminSummaryCaches();
         const mapped = mapBuyerUser(result);
         return res.json({ status: 'success', message: 'Buyer updated successfully', user: mapped });
       }
     }
 
-    // Try seller update first, if fail try buyer
     const fallbackSellerPayload = { ...payload };
     if (unifiedStatus) {
       fallbackSellerPayload.seller_account_status = unifiedStatus;
@@ -807,6 +1108,7 @@ async function handleUserUpdate(req: any, res: any) {
     }
     const sellerResult = await sellerApiClient.updateSeller(id, fallbackSellerPayload);
     if (sellerResult?.seller || sellerResult?.shop) {
+      invalidateAdminSummaryCaches();
       const mapped = mapSellerUser(sellerResult.seller || {}, sellerResult.shop || null);
       return res.json({ status: 'success', message: 'Seller updated successfully', user: mapped });
     }
@@ -817,17 +1119,18 @@ async function handleUserUpdate(req: any, res: any) {
     }
     const buyerResult = await buyerApiClient.updateBuyer(id, fallbackBuyerPayload);
     if (buyerResult) {
+      invalidateAdminSummaryCaches();
       const mapped = mapBuyerUser(buyerResult);
       return res.json({ status: 'success', message: 'Buyer updated successfully', user: mapped });
     }
 
-    res.status(404).json({ error: 'User not found or update could not be applied' });
+    return res.status(404).json({ error: 'User not found or update could not be applied' });
   } catch (error: any) {
-    res.status(500).json({ error: error?.message || 'Internal Server Error' });
+    return res.status(500).json({ error: error?.message || 'Internal Server Error' });
   }
 }
 
-// Dedicated endpoint to update user active/inactive/suspended status across all 3 platforms
+// Dedicated endpoint to update user active/inactive/suspended status across all platforms
 router.patch('/users/:id/status', async (req, res) => {
   try {
     const { id } = req.params;
@@ -842,30 +1145,32 @@ router.patch('/users/:id/status', async (req, res) => {
 
     const workforceDb = getWorkforceDb();
 
-    // Auto-detect role if not passed
     if (!recordType) {
-      const delDoc = await workforceDb.collection('delivery_agents').findOne({
-        $or: [{ employeeId: id }, { delivery_id: id }],
-      });
+      const [delDoc, srvDoc, buyerDoc, sellerDoc] = await Promise.all([
+        workforceDb
+          ? workforceDb.collection('delivery_agents').findOne(
+            { $or: [{ employeeId: id }, { delivery_id: id }] },
+            { projection: { _id: 1 } },
+          ).catch(() => null)
+          : Promise.resolve(null),
+        workforceDb
+          ? workforceDb.collection('service_executors').findOne(
+            { $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }] },
+            { projection: { _id: 1 } },
+          ).catch(() => null)
+          : Promise.resolve(null),
+        buyerApiClient.getBuyerById(id),
+        sellerApiClient.getSellerById(id),
+      ]);
+
       if (delDoc) {
         recordType = 'delivery';
-      } else {
-        const srvDoc = await workforceDb.collection('service_executors').findOne({
-          $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }],
-        });
-        if (srvDoc) {
-          recordType = 'service';
-        } else {
-          const buyerDoc = await buyerApiClient.getBuyerById(id);
-          if (buyerDoc) {
-            recordType = 'buyer';
-          } else {
-            const sellerDoc = await sellerApiClient.getSellerById(id);
-            if (sellerDoc) {
-              recordType = 'seller';
-            }
-          }
-        }
+      } else if (srvDoc) {
+        recordType = 'service';
+      } else if (buyerDoc) {
+        recordType = 'buyer';
+      } else if (sellerDoc) {
+        recordType = 'seller';
       }
     }
 
@@ -876,6 +1181,7 @@ router.patch('/users/:id/status', async (req, res) => {
         reason,
       });
       if (result) {
+        invalidateAdminSummaryCaches();
         const mapped = mapSellerUser(result.seller || {}, result.shop || null);
         return res.json({
           status: 'success',
@@ -889,6 +1195,7 @@ router.patch('/users/:id/status', async (req, res) => {
         reason,
       });
       if (result) {
+        invalidateAdminSummaryCaches();
         const mapped = mapBuyerUser(result);
         return res.json({
           status: 'success',
@@ -897,64 +1204,76 @@ router.patch('/users/:id/status', async (req, res) => {
         });
       }
     } else if (recordType === 'delivery') {
-      await workforceApiClient.updateWorker('delivery', id, {
-        delivery_status: newStatus,
-        status: newStatus,
-        reason,
-      });
-      try {
-        await prisma.deliveryAgent.updateMany({
-          where: { OR: [{ id }, { delivery_id: id }] },
-          data: { status: newStatus },
-        });
-      } catch {}
-      await workforceDb.collection('delivery_agents').updateOne(
-        { $or: [{ employeeId: id }, { delivery_id: id }] },
-        {
-          $set: {
-            status: newStatus,
-            delivery_status: newStatus,
-            ...(newStatus !== 'active' ? { online: false } : {}),
-            updatedAt: new Date().toISOString(),
-          },
-        }
-      );
+      await Promise.all([
+        workforceApiClient.updateWorker('delivery', id, {
+          delivery_status: newStatus,
+          status: newStatus,
+          reason,
+        }),
+        prisma.deliveryAgent
+          .updateMany({
+            where: { OR: [{ id }, { delivery_id: id }, { agentId: id }] },
+            data: { status: newStatus, delivery_status: newStatus },
+          })
+          .catch(() => null),
+        workforceDb
+          ? workforceDb.collection('delivery_agents').updateOne(
+            { $or: [{ employeeId: id }, { delivery_id: id }] },
+            {
+              $set: {
+                status: newStatus,
+                delivery_status: newStatus,
+                ...(newStatus !== 'active' ? { online: false } : {}),
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          )
+          : Promise.resolve(null),
+      ]);
+
+      invalidateAdminSummaryCaches();
       return res.json({
         status: 'success',
         message: `Delivery agent status updated to ${newStatus}. Dispatch availability synchronized.`,
       });
     } else if (recordType === 'service') {
-      await workforceApiClient.updateWorker('service', id, {
-        provider_status: newStatus,
-        status: newStatus,
-        reason,
-      });
-      try {
-        await prisma.serviceOperator.updateMany({
-          where: { OR: [{ id }, { operatorId: id }] },
-          data: { status: newStatus },
-        });
-      } catch {}
-      await workforceDb.collection('service_executors').updateOne(
-        { $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }] },
-        {
-          $set: {
-            status: newStatus,
-            provider_status: newStatus,
-            ...(newStatus !== 'active' ? { online: false } : {}),
-            updatedAt: new Date().toISOString(),
-          },
-        }
-      );
+      await Promise.all([
+        workforceApiClient.updateWorker('service', id, {
+          provider_status: newStatus,
+          status: newStatus,
+          reason,
+        }),
+        prisma.serviceOperator
+          .updateMany({
+            where: { OR: [{ id }, { provider_id: id }, { operatorId: id }] },
+            data: { status: newStatus, provider_status: newStatus },
+          })
+          .catch(() => null),
+        workforceDb
+          ? workforceDb.collection('service_executors').updateOne(
+            { $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }] },
+            {
+              $set: {
+                status: newStatus,
+                provider_status: newStatus,
+                ...(newStatus !== 'active' ? { online: false } : {}),
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          )
+          : Promise.resolve(null),
+      ]);
+
+      invalidateAdminSummaryCaches();
       return res.json({
         status: 'success',
         message: `Service executor status updated to ${newStatus}. Dispatch availability synchronized.`,
       });
     }
 
-    res.status(404).json({ error: 'User not found or status could not be changed.' });
+    return res.status(404).json({ error: 'User not found or status could not be changed.' });
   } catch (error: any) {
-    res.status(500).json({ error: error?.message || 'Internal Server Error' });
+    return res.status(500).json({ error: error?.message || 'Internal Server Error' });
   }
 });
 
@@ -966,175 +1285,454 @@ router.delete('/users/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const recordType = String(req.query.type || '').toLowerCase();
+    const workforceDb = getWorkforceDb();
 
     let deleted = false;
+
+    const deleteDelivery = async (): Promise<boolean> => {
+      const [pgRes, mongoRes] = await Promise.all([
+        prisma.deliveryAgent
+          .deleteMany({ where: { OR: [{ id }, { delivery_id: id }, { agentId: id }] } })
+          .catch(() => ({ count: 0 })),
+        workforceDb
+          ? workforceDb.collection('delivery_agents').deleteMany({ $or: [{ employeeId: id }, { delivery_id: id }] }).catch(() => ({ deletedCount: 0 }))
+          : Promise.resolve({ deletedCount: 0 }),
+      ]);
+      return (pgRes?.count || 0) > 0 || (mongoRes?.deletedCount || 0) > 0;
+    };
+
+    const deleteService = async (): Promise<boolean> => {
+      const [pgRes, mongoRes] = await Promise.all([
+        prisma.serviceOperator
+          .deleteMany({ where: { OR: [{ id }, { operatorId: id }, { provider_id: id }] } })
+          .catch(() => ({ count: 0 })),
+        workforceDb
+          ? workforceDb.collection('service_executors').deleteMany({ $or: [{ employeeId: id }, { provider_id: id }, { operatorId: id }] }).catch(() => ({ deletedCount: 0 }))
+          : Promise.resolve({ deletedCount: 0 }),
+      ]);
+      return (pgRes?.count || 0) > 0 || (mongoRes?.deletedCount || 0) > 0;
+    };
 
     if (recordType === 'seller') {
       deleted = await sellerApiClient.deleteSeller(id);
     } else if (recordType === 'buyer') {
       deleted = await buyerApiClient.deleteBuyer(id);
     } else if (recordType === 'delivery') {
-      try {
-        await prisma.deliveryAgent.deleteMany({
-          where: { OR: [{ id }, { delivery_id: id }] },
-        });
-        deleted = true;
-      } catch {}
+      deleted = await deleteDelivery();
     } else if (recordType === 'service') {
-      try {
-        await prisma.serviceOperator.deleteMany({
-          where: { OR: [{ id }, { operatorId: id }, { provider_id: id }] },
-        });
-        deleted = true;
-      } catch {}
+      deleted = await deleteService();
     } else {
-      // Try seller delete
       deleted = await sellerApiClient.deleteSeller(id);
-      // Try buyer delete
       if (!deleted) {
         deleted = await buyerApiClient.deleteBuyer(id);
       }
-      // Try delivery / service
       if (!deleted) {
-        try {
-          const resDel = await prisma.deliveryAgent.deleteMany({
-            where: { OR: [{ id }, { delivery_id: id }] },
-          });
-          if (resDel.count > 0) deleted = true;
-        } catch {}
+        deleted = await deleteDelivery();
       }
       if (!deleted) {
-        try {
-          const resServ = await prisma.serviceOperator.deleteMany({
-            where: { OR: [{ id }, { operatorId: id }, { provider_id: id }] },
-          });
-          if (resServ.count > 0) deleted = true;
-        } catch {}
+        deleted = await deleteService();
       }
     }
 
     if (deleted) {
+      invalidateAdminSummaryCaches();
       return res.json({ status: 'success', message: `User ${id} has been permanently deleted.` });
     }
 
-    res.status(404).json({ error: 'User could not be found or deleted.' });
+    return res.status(404).json({ error: 'User could not be found or deleted.' });
   } catch (error: any) {
-    res.status(500).json({ error: error?.message || 'Internal Server Error' });
+    return res.status(500).json({ error: error?.message || 'Internal Server Error' });
   }
 });
 
 // Shops
 router.get('/shops', async (req, res) => {
   try {
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+    const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : Math.max(pagination.limit, 200);
+
     const sellerDb = getSellerDb();
     if (sellerDb) {
       try {
-        const shops = await sellerDb.collection('shops').find({}).toArray();
-        if (shops && shops.length > 0) {
+        const filter: Record<string, unknown> = {};
+        if (statusFilter && statusFilter !== 'all') {
+          filter.shop_status = statusFilter;
+        }
+        if (search) {
+          const escaped = escapeRegex(search);
+          const rx = new RegExp(escaped, 'i');
+          filter.$or = [
+            { shop_name: rx },
+            { shop_id: rx },
+            { seller_id: rx },
+            { seller_full_name: rx },
+            { shop_type: rx },
+            { seller_space_categories: rx },
+            { seller_space_subcategories: rx },
+          ];
+        }
+
+        const col = sellerDb.collection('shops');
+        const [total, shops] = await Promise.all([
+          col.countDocuments(filter),
+          col
+            .find(filter, { projection: SHOP_PROJECTION })
+            .sort({ shop_created_at: -1, createdAt: -1 })
+            .skip((pagination.page - 1) * effectiveLimit)
+            .limit(effectiveLimit)
+            .toArray(),
+        ]);
+
+        if (total > 0 || search || statusFilter) {
           const mapped = shops.map(mapShopRecord);
-          return res.json({ users: mapped, count: mapped.length });
+          const meta = buildPaginationMeta(total, pagination.page, effectiveLimit);
+          return res.json({ users: mapped, items: mapped, count: meta.total, ...meta });
         }
       } catch {}
     }
+
     const shopData = await sellerApiClient.getShops();
-    const shopDocs = (shopData.shops || []).map(mapShopRecord);
-    res.json({ users: shopDocs, count: shopDocs.length });
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+    let mapped = sortByCreatedAtDesc((shopData.shops || []).map(mapShopRecord));
+    if (statusFilter && statusFilter !== 'all') {
+      mapped = mapped.filter((s: any) => String(s.shop_status || '').toLowerCase() === statusFilter);
+    }
+    if (search) {
+      mapped = mapped.filter((s: any) =>
+        matchesSearchTerms(
+          [
+            s.shop_name,
+            s.shop_id,
+            s.seller_id,
+            s.seller_full_name,
+            s.shop_type,
+            s.seller_type_label,
+            s.seller_space_categories,
+            s.seller_space_subcategories,
+          ],
+          search,
+        ),
+      );
+    }
+
+    const paged = paginateArray(mapped, pagination.page, effectiveLimit);
+    return res.json({ users: paged.items, items: paged.items, count: paged.meta.total, ...paged.meta });
+  } catch {
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 // Service Providers
 router.get('/providers', async (req, res) => {
   try {
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+    const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : Math.max(pagination.limit, 200);
+
     const sellerDb = getSellerDb();
     if (sellerDb) {
       try {
-        const shops = await sellerDb.collection('shops').find({
+        const typeClause = {
           $or: [
             { shop_type: { $in: ['service', 'services', 'hybrid', 'hybrid_seller'] } },
             { spaceType: { $in: ['service', 'services', 'hybrid', 'hybrid_seller'] } },
-          ]
-        }).toArray();
-        if (shops && shops.length > 0) {
+          ],
+        };
+        const andConditions: Record<string, unknown>[] = [typeClause];
+
+        if (statusFilter && statusFilter !== 'all') {
+          andConditions.push({ shop_status: statusFilter });
+        }
+        if (search) {
+          const rx = new RegExp(escapeRegex(search), 'i');
+          andConditions.push({
+            $or: [
+              { shop_name: rx },
+              { shop_id: rx },
+              { seller_id: rx },
+              { seller_full_name: rx },
+            ],
+          });
+        }
+
+        const filter = andConditions.length === 1 ? typeClause : { $and: andConditions };
+        const col = sellerDb.collection('shops');
+        const [total, shops] = await Promise.all([
+          col.countDocuments(filter),
+          col
+            .find(filter, { projection: SHOP_PROJECTION })
+            .sort({ shop_created_at: -1, createdAt: -1 })
+            .skip((pagination.page - 1) * effectiveLimit)
+            .limit(effectiveLimit)
+            .toArray(),
+        ]);
+
+        if (total > 0 || search || statusFilter) {
           const mapped = shops.map(mapShopRecord);
-          return res.json({ users: mapped, count: mapped.length });
+          const meta = buildPaginationMeta(total, pagination.page, effectiveLimit);
+          return res.json({ users: mapped, items: mapped, count: meta.total, ...meta });
         }
       } catch {}
     }
+
     const shopData = await sellerApiClient.getShops();
-    const shopDocs = shopData.shops || [];
-    const providersPayload = shopDocs
+    let providersPayload = (shopData.shops || [])
       .filter((shop: any) => {
         const type = String(shop.shop_type || shop.spaceType || '').trim().toLowerCase();
         return ['services', 'service', 'hybrid', 'hybrid_seller'].includes(type);
       })
       .map(mapShopRecord);
-    res.json({ users: providersPayload, count: providersPayload.length });
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+
+    if (statusFilter && statusFilter !== 'all') {
+      providersPayload = providersPayload.filter((s: any) => String(s.shop_status || '').toLowerCase() === statusFilter);
+    }
+    if (search) {
+      providersPayload = providersPayload.filter((s: any) =>
+        matchesSearchTerms([s.shop_name, s.shop_id, s.seller_id, s.seller_full_name], search),
+      );
+    }
+
+    const paged = paginateArray(sortByCreatedAtDesc(providersPayload), pagination.page, effectiveLimit);
+    return res.json({ users: paged.items, items: paged.items, count: paged.meta.total, ...paged.meta });
+  } catch {
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 // Products
 router.get('/products', async (req, res) => {
   try {
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+    const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : 500;
+
     const sellerDb = getSellerDb();
     if (sellerDb) {
       try {
-        const prods = await sellerDb.collection('products').find({}).toArray();
-        if (prods && prods.length > 0) {
-          return res.json(sortByCreatedAtDesc(prods.map(mapProductRecord)));
+        const filter: Record<string, unknown> = {};
+        if (statusFilter && statusFilter !== 'all') {
+          filter.product_status = statusFilter;
+        }
+        if (search) {
+          const rx = new RegExp(escapeRegex(search), 'i');
+          filter.$or = [
+            { product_name: rx },
+            { product_id: rx },
+            { shop_id: rx },
+            { seller_id: rx },
+            { product_category: rx },
+            { product_subcategory: rx },
+          ];
+        }
+
+        const col = sellerDb.collection('products');
+        const [total, prods] = await Promise.all([
+          col.countDocuments(filter),
+          col
+            .find(filter, { projection: PRODUCT_PROJECTION })
+            .sort({ product_created_at: -1, createdAt: -1 })
+            .skip((pagination.page - 1) * effectiveLimit)
+            .limit(effectiveLimit)
+            .toArray(),
+        ]);
+
+        if (total > 0 || search || statusFilter) {
+          const mapped = prods.map(mapProductRecord);
+          if (pagination.hasPaginationParams) {
+            const meta = buildPaginationMeta(total, pagination.page, effectiveLimit);
+            return res.json({ items: mapped, products: mapped, count: meta.total, ...meta });
+          }
+          return res.json(mapped);
         }
       } catch {}
     }
+
     const products = await sellerApiClient.getProducts();
-    const mapped = (Array.isArray(products) ? products : []).map(mapProductRecord);
-    res.json(sortByCreatedAtDesc(mapped));
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+    let mapped = sortByCreatedAtDesc((Array.isArray(products) ? products : []).map(mapProductRecord));
+    if (statusFilter && statusFilter !== 'all') {
+      mapped = mapped.filter((p) => p.product_status.toLowerCase() === statusFilter);
+    }
+    if (search) {
+      mapped = mapped.filter((p) =>
+        matchesSearchTerms([p.product_name, p.product_id, p.shop_id, p.seller_id, p.product_category, p.product_subcategory], search),
+      );
+    }
+
+    if (pagination.hasPaginationParams) {
+      const paged = paginateArray(mapped, pagination.page, effectiveLimit);
+      return res.json({ items: paged.items, products: paged.items, count: paged.meta.total, ...paged.meta });
+    }
+    return res.json(mapped.slice(0, effectiveLimit));
+  } catch {
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 // Services
 router.get('/services', async (req, res) => {
   try {
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+    const effectiveLimit = pagination.hasPaginationParams ? pagination.limit : 500;
+
     const sellerDb = getSellerDb();
     if (sellerDb) {
       try {
-        const servs = await sellerDb.collection('services').find({}).toArray();
-        if (servs && servs.length > 0) {
-          return res.json(sortByCreatedAtDesc(servs.map(mapServiceRecord)));
+        const filter: Record<string, unknown> = {};
+        if (statusFilter && statusFilter !== 'all') {
+          filter.service_status = statusFilter;
+        }
+        if (search) {
+          const rx = new RegExp(escapeRegex(search), 'i');
+          filter.$or = [
+            { service_name: rx },
+            { service_id: rx },
+            { provider_id: rx },
+            { seller_id: rx },
+            { shop_id: rx },
+            { service_category: rx },
+            { service_subcategory: rx },
+          ];
+        }
+
+        const col = sellerDb.collection('services');
+        const [total, servs] = await Promise.all([
+          col.countDocuments(filter),
+          col
+            .find(filter, { projection: SERVICE_PROJECTION })
+            .sort({ service_created_at: -1, createdAt: -1 })
+            .skip((pagination.page - 1) * effectiveLimit)
+            .limit(effectiveLimit)
+            .toArray(),
+        ]);
+
+        if (total > 0 || search || statusFilter) {
+          const mapped = servs.map(mapServiceRecord);
+          if (pagination.hasPaginationParams) {
+            const meta = buildPaginationMeta(total, pagination.page, effectiveLimit);
+            return res.json({ items: mapped, services: mapped, count: meta.total, ...meta });
+          }
+          return res.json(mapped);
         }
       } catch {}
     }
+
     const services = await sellerApiClient.getServices();
-    const mapped = (Array.isArray(services) ? services : []).map(mapServiceRecord);
-    res.json(sortByCreatedAtDesc(mapped));
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+    let mapped = sortByCreatedAtDesc((Array.isArray(services) ? services : []).map(mapServiceRecord));
+    if (statusFilter && statusFilter !== 'all') {
+      mapped = mapped.filter((s) => s.service_status.toLowerCase() === statusFilter);
+    }
+    if (search) {
+      mapped = mapped.filter((s) =>
+        matchesSearchTerms([s.service_name, s.service_id, s.provider_id, s.seller_id, s.shop_id, s.service_category, s.service_subcategory], search),
+      );
+    }
+
+    if (pagination.hasPaginationParams) {
+      const paged = paginateArray(mapped, pagination.page, effectiveLimit);
+      return res.json({ items: paged.items, services: paged.items, count: paged.meta.total, ...paged.meta });
+    }
+    return res.json(mapped.slice(0, effectiveLimit));
+  } catch {
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 // Orders
 router.get('/orders', async (req, res) => {
   try {
-    const orders = await buyerApiClient.getOrders();
-    const mapped = (Array.isArray(orders) ? orders : []).map(mapOrderRecord);
-    res.json(mapped);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 100 });
+    const sellerIdentifiers = await resolveSellerIdentifiers();
+
+    if (sellerIdentifiers.length === 0) {
+      if (pagination.hasPaginationParams) {
+        const meta = buildPaginationMeta(0, pagination.page, pagination.limit);
+        return res.json({ items: [], orders: [], count: 0, ...meta, summary: { totalRevenue: 0 } });
+      }
+      return res.json([]);
+    }
+
+    const requestedLimit = pagination.hasPaginationParams ? pagination.limit : 100;
+    const { orders, pagination: upstreamPagination, stats } = await buyerApiClient.getOrdersWithMeta({
+      seller_identifiers: sellerIdentifiers,
+      status: statusFilter && statusFilter !== 'all' ? statusFilter : undefined,
+      search: search || undefined,
+      page: pagination.page,
+      limit: requestedLimit,
+    });
+
+    const mapped = orders.map(mapOrderRecord);
+    const pageRevenue = mapped.reduce((sum: number, o: any) => sum + (Number(o.order_total_amount) || 0), 0);
+    const totalRevenue = Number(stats?.totalRevenue ?? stats?.revenue ?? pageRevenue);
+
+    if (pagination.hasPaginationParams) {
+      const total = Number(upstreamPagination?.total ?? mapped.length);
+      const meta = buildPaginationMeta(total, pagination.page, requestedLimit);
+      return res.json({
+        items: mapped,
+        orders: mapped,
+        count: meta.total,
+        ...meta,
+        summary: { totalRevenue },
+      });
+    }
+
+    return res.json(mapped);
+  } catch {
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 // Bookings
 router.get('/bookings', async (req, res) => {
   try {
-    const bookings = await buyerApiClient.getBookings();
-    const mapped = (Array.isArray(bookings) ? bookings : []).map(mapBookingRecord);
-    res.json(mapped);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+    const search = cleanQueryString(req.query.search || req.query.q);
+    const statusFilter = cleanQueryString(req.query.status).toLowerCase();
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 100 });
+    const sellerIdentifiers = await resolveSellerIdentifiers();
+
+    if (sellerIdentifiers.length === 0) {
+      if (pagination.hasPaginationParams) {
+        const meta = buildPaginationMeta(0, pagination.page, pagination.limit);
+        return res.json({ items: [], bookings: [], count: 0, ...meta, summary: { totalValue: 0 } });
+      }
+      return res.json([]);
+    }
+
+    const requestedLimit = pagination.hasPaginationParams ? pagination.limit : 100;
+    const { bookings, pagination: upstreamPagination, stats } = await buyerApiClient.getBookingsWithMeta({
+      seller_identifiers: sellerIdentifiers,
+      status: statusFilter && statusFilter !== 'all' ? statusFilter : undefined,
+      search: search || undefined,
+      page: pagination.page,
+      limit: requestedLimit,
+    });
+
+    const mapped = bookings.map(mapBookingRecord);
+    const pageValue = mapped.reduce((sum: number, b: any) => sum + (Number(b.service_price) || 0), 0);
+    const totalValue = Number(stats?.totalValue ?? stats?.totalRevenue ?? pageValue);
+
+    if (pagination.hasPaginationParams) {
+      const total = Number(upstreamPagination?.total ?? mapped.length);
+      const meta = buildPaginationMeta(total, pagination.page, requestedLimit);
+      return res.json({
+        items: mapped,
+        bookings: mapped,
+        count: meta.total,
+        ...meta,
+        summary: { totalValue },
+      });
+    }
+
+    return res.json(mapped);
+  } catch {
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -1158,8 +1756,9 @@ router.post('/create-delivery-agent', async (req, res) => {
       passwordHash: delivery_password,
       status: 'active',
     });
+    invalidateAdminSummaryCaches();
     res.json(worker || { delivery_id, delivery_full_name, delivery_email, delivery_phone_number, delivery_status: 'active', fullName: delivery_full_name, email: delivery_email, phone: delivery_phone_number, status: 'active' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
@@ -1184,14 +1783,15 @@ router.post('/create-operator', async (req, res) => {
       passwordHash: provider_password,
       status: 'active',
     });
+    invalidateAdminSummaryCaches();
     res.json(worker || { provider_id, provider_name, provider_email, provider_phone_number, provider_status: 'active', operatorId: provider_id, fullName: provider_name, email: provider_email, phone: provider_phone_number, status: 'active' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 // CMS Pages Management
-router.get('/cms/pages', async (req, res) => {
+router.get('/cms/pages', async (_req, res) => {
   try {
     const pages = await buyerApiClient.getCmsPages();
     res.json(pages);
@@ -1208,10 +1808,10 @@ router.get('/cms/pages/:key', async (req, res) => {
     if (!page) {
       return res.status(404).json({ error: 'CMS page not found.' });
     }
-    res.json(page);
+    return res.json(page);
   } catch (error) {
     console.error('[AdminRoutes] GET /cms/pages/:key failed:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
@@ -1231,22 +1831,53 @@ router.put('/cms/pages/:key', async (req, res) => {
 router.get('/reviews', async (req, res) => {
   try {
     const queryParams: Record<string, string> = {};
-    if (typeof req.query.page === 'string') queryParams.page = req.query.page;
-    if (typeof req.query.limit === 'string') queryParams.limit = req.query.limit;
-    if (typeof req.query.status === 'string') queryParams.status = req.query.status;
-    if (typeof req.query.targetType === 'string') queryParams.targetType = req.query.targetType;
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 100 });
+    queryParams.page = String(pagination.page);
+    queryParams.limit = String(pagination.limit);
+
+    const status = cleanQueryString(req.query.status);
+    if (status && status !== 'all') queryParams.status = status;
+
+    const targetType = cleanQueryString(req.query.targetType || req.query.target_type);
+    if (targetType && targetType !== 'all') queryParams.target_type = targetType;
+
+    const search = cleanQueryString(req.query.search || req.query.q);
+    if (search) queryParams.search = search;
 
     const data = await buyerApiClient.getReviews(queryParams);
     const mapped = (data.items || []).map(mapReviewRecord);
-    res.json({ reviews: mapped, count: data.pagination?.total || 0, pagination: data.pagination });
-  } catch (error) {
-    res.json({ reviews: [], count: 0 });
+    const total = Number(data.pagination?.total ?? mapped.length);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    const avgRating = mapped.length > 0
+      ? Number((mapped.reduce((sum: number, r: any) => sum + (Number(r.review_rating) || 0), 0) / mapped.length).toFixed(1))
+      : 0;
+
+    res.json({
+      reviews: mapped,
+      items: mapped,
+      count: meta.total,
+      ...meta,
+      pagination: { ...meta, ...(data.pagination || {}) },
+      summary: { avgRating },
+    });
+  } catch {
+    res.json({
+      reviews: [],
+      items: [],
+      count: 0,
+      total: 0,
+      page: 1,
+      limit: 25,
+      totalPages: 1,
+      pages: 1,
+      summary: { avgRating: 0 },
+    });
   }
 });
 
 router.patch('/reviews/:id/status', async (req, res) => {
   try {
-    const { status } = req.body;
+    const status = cleanQueryString(req.body?.review_status || req.body?.status).toLowerCase();
     if (!status || !['published', 'hidden', 'flagged', 'deleted'].includes(status)) {
       return res.status(400).json({ error: 'Valid status is required (published, hidden, flagged, deleted).' });
     }
@@ -1254,14 +1885,14 @@ router.patch('/reviews/:id/status', async (req, res) => {
     if (!updated) {
       return res.status(404).json({ error: 'Review not found or moderation failed.' });
     }
-    res.json({ success: true, review: updated });
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+    return res.json({ success: true, review: updated });
+  } catch {
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 // System Analytics
-router.get('/analytics', async (req, res) => {
+router.get('/analytics', async (_req, res) => {
   try {
     const [buyerStats, sellerData, workforceStats] = await Promise.all([
       buyerApiClient.getStats(),
@@ -1296,12 +1927,11 @@ router.get('/analytics', async (req, res) => {
         { name: 'Sellers', count: totalSellers || 843 },
         { name: 'Service Operators', count: workforceStats.activeServiceOperators || 320 },
         { name: 'Delivery Agents', count: workforceStats.activeDeliveryAgents || 145 },
-      ]
+      ],
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
 export default router;
-

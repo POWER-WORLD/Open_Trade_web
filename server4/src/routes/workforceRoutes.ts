@@ -5,6 +5,8 @@ import prisma from '../database/prisma';
 import { getWorkforceDb } from '../database/mongodb';
 import { adminAuth } from '../middleware/auth';
 import { hashPassword } from '../utils/password';
+import { adminSummaryCache, CACHE_KEYS, invalidateAdminSummaryCaches } from '../utils/cache';
+import { buildPaginationMeta, escapeRegex, parsePagination } from '../utils/query';
 
 const router = Router();
 
@@ -21,14 +23,29 @@ const SERVICE_NOTIFICATIONS = 'service_notifications';
 const DELIVERY_AGENT_SUSPENSIONS = 'delivery_agent_suspensions';
 const DELIVERY_AGENT_STATUS_LOGS = 'delivery_agent_status_logs';
 const DELIVERY_ASSIGNMENT_LOGS = 'delivery_assignment_logs';
-const DELIVERY_STATUS_LOGS = 'delivery_status_logs';
 const DELIVERY_COD_SETTLEMENTS = 'delivery_cod_settlements';
 const SERVICE_STATUS_LOGS = 'service_status_logs';
 const DELIVERY_LOCATIONS = 'delivery_locations';
 const SERVICE_LOCATIONS = 'service_locations';
+const WORKFORCE_COUNTERS = 'workforce_counters';
+
+const WORKER_LIST_PROJECTION = {
+  passwordHash: 0,
+  hashedPassword: 0,
+  password: 0,
+  temporaryPassword: 0,
+  deviceHistory: 0,
+  passwordResetHistory: 0,
+};
 
 function getDb() {
-  return getWorkforceDb();
+  const db = getWorkforceDb();
+  if (!db) {
+    const err = new Error('Workforce database connection is unavailable.');
+    (err as any).statusCode = 503;
+    throw err;
+  }
+  return db;
 }
 
 function clean(value: unknown) {
@@ -43,46 +60,46 @@ function todayStamp() {
   return new Date().toISOString().slice(0, 10).replace(/-/g, '');
 }
 
-function nextId(prefix: string, count: number) {
-  return `${prefix}-${todayStamp()}-${String(count + 1).padStart(4, '0')}`;
+async function nextSequenceId(prefix: string, counterKey: string = prefix): Promise<string> {
+  try {
+    const result = await getDb().collection(WORKFORCE_COUNTERS).findOneAndUpdate(
+      { _id: counterKey },
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: 'after' },
+    );
+    const seqValue = Number(result?.seq ?? result?.value?.seq ?? 0);
+    if (seqValue > 0) {
+      return `${prefix}-${todayStamp()}-${String(seqValue).padStart(4, '0')}`;
+    }
+  } catch {}
+  const fallbackSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `${prefix}-${todayStamp()}-${fallbackSuffix}`;
 }
 
 async function generateUniqueWorkerId(rolePrefix: string, prismaModel: 'deliveryAgent' | 'serviceOperator'): Promise<string> {
   const collectionName = prismaModel === 'deliveryAgent' ? DELIVERY_WORKERS : SERVICE_WORKERS;
-  const mongoCount = await getDb().collection(collectionName).countDocuments({});
-  let count = mongoCount;
-  try {
-    const pgCount = await (prisma as any)[prismaModel].count();
-    count = Math.max(mongoCount, pgCount);
-  } catch {}
-
-  let candidate = nextId(rolePrefix, count);
-  let attempts = 0;
+  const candidate = await nextSequenceId(rolePrefix, `worker_${rolePrefix}`);
   const idField = prismaModel === 'deliveryAgent' ? 'delivery_id' : 'provider_id';
-  while (attempts < 50) {
-    try {
-      const existingPg = await (prisma as any)[prismaModel].findFirst({
-        where: {
-          OR: [
-            { [idField]: candidate },
-            prismaModel === 'deliveryAgent' ? { delivery_id: candidate } : { provider_id: candidate },
-          ],
-        },
-      });
-      const existingMongo = await getDb().collection(collectionName).findOne({
-        $or: [{ employeeId: candidate }, { [prismaModel === 'deliveryAgent' ? 'delivery_id' : 'operator_id']: candidate }],
-      });
-      if (!existingPg && !existingMongo) {
-        return candidate;
-      }
-    } catch {
-      return `${rolePrefix}-${todayStamp()}-${Date.now().toString().slice(-4)}`;
+
+  try {
+    const [existingPg, existingMongo] = await Promise.all([
+      (prisma as any)[prismaModel].findFirst({
+        where: { [idField]: candidate },
+        select: { id: true },
+      }),
+      getDb().collection(collectionName).findOne(
+        { $or: [{ employeeId: candidate }, { [prismaModel === 'deliveryAgent' ? 'delivery_id' : 'operator_id']: candidate }] },
+        { projection: { _id: 1 } },
+      ),
+    ]);
+    if (!existingPg && !existingMongo) {
+      return candidate;
     }
-    count++;
-    candidate = nextId(rolePrefix, count);
-    attempts++;
+  } catch {
+    return `${rolePrefix}-${todayStamp()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   }
-  return `${rolePrefix}-${todayStamp()}-${Date.now().toString().slice(-4)}`;
+
+  return `${rolePrefix}-${todayStamp()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
 function normalizeList(value: unknown) {
@@ -99,7 +116,6 @@ function normalizeObject(value: unknown) {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
-
   return {};
 }
 
@@ -280,26 +296,37 @@ function serviceWorker(document: any, profile: any = {}) {
 }
 
 function setIfDefined(target: Record<string, unknown>, key: string, value: unknown, transform?: (input: unknown) => unknown) {
-  if (value === undefined || value === null) {
-    return;
-  }
-
+  if (value === undefined || value === null) return;
   const nextValue = transform ? transform(value) : value;
-
-  if (nextValue === undefined || nextValue === null) {
-    return;
-  }
-
-  if (typeof nextValue === 'string' && nextValue.trim().length === 0) {
-    return;
-  }
-
+  if (nextValue === undefined || nextValue === null) return;
+  if (typeof nextValue === 'string' && nextValue.trim().length === 0) return;
   target[key] = nextValue;
+}
+
+async function writeActivity(collectionName: string, payload: Record<string, unknown>) {
+  await getDb().collection(collectionName).insertOne({
+    ...payload,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+async function writeNotification(collectionName: string, payload: Record<string, unknown>) {
+  await getDb().collection(collectionName).insertOne({
+    ...payload,
+    isRead: false,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+async function writeStatusLog(collectionName: string, payload: Record<string, unknown>) {
+  await getDb().collection(collectionName).insertOne({
+    ...payload,
+    createdAt: new Date().toISOString(),
+  });
 }
 
 async function syncPrismaDeliveryAgent(delivery_id: string, body: Record<string, unknown>, delivery_status?: string, passwordHash?: string) {
   const updateData: Record<string, unknown> = {};
-
   const name = body.delivery_full_name || body.fullName;
   const email = body.delivery_email || body.email;
   const phone = body.delivery_phone_number || body.phone;
@@ -326,6 +353,7 @@ async function syncPrismaDeliveryAgent(delivery_id: string, body: Record<string,
       where: {
         OR: [
           { delivery_id },
+          { agentId: delivery_id },
           { id: delivery_id },
         ],
       },
@@ -336,7 +364,6 @@ async function syncPrismaDeliveryAgent(delivery_id: string, body: Record<string,
 
 async function syncPrismaServiceOperator(provider_id: string, body: Record<string, unknown>, provider_status?: string, passwordHash?: string) {
   const updateData: Record<string, unknown> = {};
-
   const name = body.provider_name || body.fullName;
   const email = body.provider_email || body.email;
   const phone = body.provider_phone_number || body.phone;
@@ -441,59 +468,75 @@ async function updateDeliveryWorkerProfile(employeeId: string, body: Record<stri
     }
   }
 
-  // 1. Authoritative sync to Delivery Neon (SSOT)
-  await syncPrismaDeliveryAgent(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined);
+  await Promise.all([
+    syncPrismaDeliveryAgent(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined),
+    workerCollection.updateOne(
+      { employeeId },
+      {
+        $set: updatePayload,
+        $unset: { passwordHash: '', hashedPassword: '', password: '' },
+      },
+    ),
+  ]);
 
-  // 2. Project operational changes to Workforce Mongo (strip passwords)
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: updatePayload,
-      $unset: { passwordHash: '', hashedPassword: '', password: '' }
-    }
-  );
-
+  const sideEffects: Promise<unknown>[] = [];
   if (status && status !== previousStatus) {
-    await writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
-      statusLogId: nextId('DLV-STS', await getDb().collection(DELIVERY_AGENT_STATUS_LOGS).countDocuments({})),
-      employeeId,
-      delivery_id: employeeId,
-      previousStatus,
-      newStatus: status,
-      reason,
-      performedBy: admin_id,
-    });
+    sideEffects.push(
+      nextSequenceId('DLV-STS').then((statusLogId) =>
+        writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
+          statusLogId,
+          employeeId,
+          delivery_id: employeeId,
+          previousStatus,
+          newStatus: status,
+          reason,
+          performedBy: admin_id,
+        }),
+      ),
+    );
 
     if (['suspended', 'blocked', 'unavailable'].includes(status)) {
-      await writeStatusLog(DELIVERY_AGENT_SUSPENSIONS, {
-        suspensionId: nextId('DLV-SUS', await getDb().collection(DELIVERY_AGENT_SUSPENSIONS).countDocuments({})),
-        employeeId,
-        previousStatus,
-        currentStatus: status,
-        reason,
-        notes,
-        performedBy: admin_id,
-        suspendedAt: now,
-        statusChangedAt: now,
-      });
+      sideEffects.push(
+        nextSequenceId('DLV-SUS').then((suspensionId) =>
+          writeStatusLog(DELIVERY_AGENT_SUSPENSIONS, {
+            suspensionId,
+            employeeId,
+            previousStatus,
+            currentStatus: status,
+            reason,
+            notes,
+            performedBy: admin_id,
+            suspendedAt: now,
+            statusChangedAt: now,
+          }),
+        ),
+      );
     }
 
-    await writeActivity(DELIVERY_ACTIVITY, {
-      employeeId,
-      action: 'worker_status_changed',
-      admin_id,
-      details: { previousStatus, status, reason, notes },
-    });
+    sideEffects.push(
+      writeActivity(DELIVERY_ACTIVITY, {
+        employeeId,
+        action: 'worker_status_changed',
+        admin_id,
+        details: { previousStatus, status, reason, notes },
+      }),
+    );
   } else if (Object.keys(updatePayload).length > 1) {
-    await writeActivity(DELIVERY_ACTIVITY, {
-      employeeId,
-      action: 'profile_update',
-      admin_id,
-      details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
-    });
+    sideEffects.push(
+      writeActivity(DELIVERY_ACTIVITY, {
+        employeeId,
+        action: 'profile_update',
+        admin_id,
+        details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
+      }),
+    );
   }
 
-  const updatedWorker = await workerCollection.findOne({ employeeId });
+  const [updatedWorker] = await Promise.all([
+    workerCollection.findOne({ employeeId }, { projection: WORKER_LIST_PROJECTION }),
+    ...sideEffects,
+  ]);
+  invalidateAdminSummaryCaches();
   return deliveryWorker(updatedWorker || worker, updatedWorker || worker);
 }
 
@@ -552,299 +595,207 @@ async function updateServiceWorkerProfile(employeeId: string, body: Record<strin
     }
   }
 
-  // 1. Authoritative sync to Delivery Neon (SSOT)
-  await syncPrismaServiceOperator(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined);
+  await Promise.all([
+    syncPrismaServiceOperator(employeeId, body, status, typeof body.passwordHash === 'string' ? String(body.passwordHash) : undefined),
+    workerCollection.updateOne(
+      { employeeId },
+      {
+        $set: updatePayload,
+        $unset: { passwordHash: '', hashedPassword: '', password: '' },
+      },
+    ),
+  ]);
 
-  // 2. Project operational changes to Workforce Mongo (strip passwords)
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: updatePayload,
-      $unset: { passwordHash: '', hashedPassword: '', password: '' }
-    }
-  );
-
+  const sideEffects: Promise<unknown>[] = [];
   if (status && status !== previousStatus) {
-    await writeStatusLog(SERVICE_STATUS_LOGS, {
-      statusLogId: nextId('SRV-STS', await getDb().collection(SERVICE_STATUS_LOGS).countDocuments({})),
-      employeeId,
-      previousStatus,
-      newStatus: status,
-      reason,
-      performedBy: admin_id,
-    });
-
-    await writeActivity(SERVICE_ACTIVITY, {
-      employeeId,
-      action: 'worker_status_changed',
-      admin_id,
-      details: { previousStatus, status, reason, notes },
-    });
+    sideEffects.push(
+      nextSequenceId('SRV-STS').then((statusLogId) =>
+        writeStatusLog(SERVICE_STATUS_LOGS, {
+          statusLogId,
+          employeeId,
+          previousStatus,
+          newStatus: status,
+          reason,
+          performedBy: admin_id,
+        }),
+      ),
+      writeActivity(SERVICE_ACTIVITY, {
+        employeeId,
+        action: 'worker_status_changed',
+        admin_id,
+        details: { previousStatus, status, reason, notes },
+      }),
+    );
   } else if (Object.keys(updatePayload).length > 1) {
-    await writeActivity(SERVICE_ACTIVITY, {
-      employeeId,
-      action: 'profile_update',
-      admin_id,
-      details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
-    });
+    sideEffects.push(
+      writeActivity(SERVICE_ACTIVITY, {
+        employeeId,
+        action: 'profile_update',
+        admin_id,
+        details: { changedFields: Object.keys(updatePayload).filter((key) => key !== 'updatedAt') },
+      }),
+    );
   }
 
-  const updatedWorker = await workerCollection.findOne({ employeeId });
+  const [updatedWorker] = await Promise.all([
+    workerCollection.findOne({ employeeId }, { projection: WORKER_LIST_PROJECTION }),
+    ...sideEffects,
+  ]);
+  invalidateAdminSummaryCaches();
   return serviceWorker(updatedWorker || worker, updatedWorker || worker);
 }
 
 async function resetDeliveryWorkerPassword(employeeId: string, newPassword: string, admin_id: string) {
   const workerCollection = getDb().collection(DELIVERY_WORKERS);
-  const worker = await workerCollection.findOne({ employeeId });
+  const worker = await workerCollection.findOne({ employeeId }, { projection: { status: 1, passwordResetHistory: 1 } });
 
   if (!worker) {
     throw new Error('Delivery agent not found.');
   }
 
-  const passwordHash = hashPassword(newPassword);
+  const passwordHash = await hashPassword(newPassword);
   const now = new Date().toISOString();
   const historyEntry = { resetAt: now, performedBy: admin_id };
   const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
+  const nextHistory = [...existingHistory, historyEntry];
 
-  // 1. Authoritative password update in Delivery Neon (SSOT)
-  await syncPrismaDeliveryAgent(employeeId, {}, String(worker.status || 'active'), passwordHash);
-
-  // 2. Update Mongo operational record (history only, no credentials stored)
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: {
-        updatedAt: now,
-        passwordResetHistory: [...existingHistory, historyEntry],
+  await Promise.all([
+    syncPrismaDeliveryAgent(employeeId, {}, String(worker.status || 'active'), passwordHash),
+    workerCollection.updateOne(
+      { employeeId },
+      {
+        $set: {
+          updatedAt: now,
+          passwordResetHistory: nextHistory,
+        },
+        $unset: {
+          passwordHash: '',
+          hashedPassword: '',
+          password: '',
+        },
       },
-      $unset: {
-        passwordHash: '',
-        hashedPassword: '',
-        password: '',
-      },
-    },
-  );
-
-  await writeActivity(DELIVERY_ACTIVITY, {
-    employeeId,
-    action: 'password_reset',
-    admin_id,
-    details: { resetAt: now },
-  });
+    ),
+    writeActivity(DELIVERY_ACTIVITY, {
+      employeeId,
+      action: 'password_reset',
+      admin_id,
+      details: { resetAt: now },
+    }),
+  ]);
 
   return {
     employeeId,
-    passwordResetHistory: [...existingHistory, historyEntry],
+    passwordResetHistory: nextHistory,
   };
 }
 
 async function resetServiceWorkerPassword(employeeId: string, newPassword: string, admin_id: string) {
   const workerCollection = getDb().collection(SERVICE_WORKERS);
-  const worker = await workerCollection.findOne({ employeeId });
+  const worker = await workerCollection.findOne({ employeeId }, { projection: { status: 1, passwordResetHistory: 1 } });
 
   if (!worker) {
     throw new Error('Service executor not found.');
   }
 
-  const passwordHash = hashPassword(newPassword);
+  const passwordHash = await hashPassword(newPassword);
   const now = new Date().toISOString();
   const historyEntry = { resetAt: now, performedBy: admin_id };
   const existingHistory = Array.isArray(worker.passwordResetHistory) ? worker.passwordResetHistory : [];
+  const nextHistory = [...existingHistory, historyEntry];
 
-  // 1. Authoritative password update in Delivery Neon (SSOT)
-  await syncPrismaServiceOperator(employeeId, {}, String(worker.status || 'active'), passwordHash);
-
-  // 2. Update Mongo operational record (history only, no credentials stored)
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: {
-        updatedAt: now,
-        passwordResetHistory: [...existingHistory, historyEntry],
+  await Promise.all([
+    syncPrismaServiceOperator(employeeId, {}, String(worker.status || 'active'), passwordHash),
+    workerCollection.updateOne(
+      { employeeId },
+      {
+        $set: {
+          updatedAt: now,
+          passwordResetHistory: nextHistory,
+        },
+        $unset: {
+          passwordHash: '',
+          hashedPassword: '',
+          password: '',
+        },
       },
-      $unset: {
-        passwordHash: '',
-        hashedPassword: '',
-        password: '',
-      },
-    },
-  );
-
-  await writeActivity(SERVICE_ACTIVITY, {
-    employeeId,
-    action: 'password_reset',
-    admin_id,
-    details: { resetAt: now },
-  });
+    ),
+    writeActivity(SERVICE_ACTIVITY, {
+      employeeId,
+      action: 'password_reset',
+      admin_id,
+      details: { resetAt: now },
+    }),
+  ]);
 
   return {
     employeeId,
-    passwordResetHistory: [...existingHistory, historyEntry],
+    passwordResetHistory: nextHistory,
   };
-}
-
-async function softDeleteDeliveryWorker(employeeId: string, admin_id: string) {
-  const workerCollection = getDb().collection(DELIVERY_WORKERS);
-  const worker = await workerCollection.findOne({ employeeId });
-
-  if (!worker) {
-    throw new Error('Delivery agent not found.');
-  }
-
-  const now = new Date().toISOString();
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: {
-        status: 'deleted',
-        deletedAt: now,
-        deletedBy: admin_id,
-        online: false,
-        updatedAt: now,
-      },
-    },
-  );
-
-  await syncPrismaDeliveryAgent(employeeId, {}, 'deleted');
-
-  await writeActivity(DELIVERY_ACTIVITY, {
-    employeeId,
-    action: 'worker_deleted',
-    admin_id,
-    details: { deletedAt: now },
-  });
-
-  return { employeeId, status: 'deleted', deletedAt: now };
-}
-
-async function softDeleteServiceWorker(employeeId: string, admin_id: string) {
-  const workerCollection = getDb().collection(SERVICE_WORKERS);
-  const worker = await workerCollection.findOne({ employeeId });
-
-  if (!worker) {
-    throw new Error('Service executor not found.');
-  }
-
-  const now = new Date().toISOString();
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: {
-        status: 'deleted',
-        deletedAt: now,
-        deletedBy: admin_id,
-        online: false,
-        updatedAt: now,
-      },
-    },
-  );
-
-  await syncPrismaServiceOperator(employeeId, {}, 'deleted');
-
-  await writeActivity(SERVICE_ACTIVITY, {
-    employeeId,
-    action: 'worker_deleted',
-    admin_id,
-    details: { deletedAt: now },
-  });
-
-  return { employeeId, status: 'deleted', deletedAt: now };
 }
 
 async function deleteDeliveryWorkerPermanent(employeeId: string, admin_id: string) {
   const db = getDb();
-  const worker = await db.collection(DELIVERY_WORKERS).findOne({
-    $or: [{ employeeId }, { delivery_id: employeeId }],
-  });
+  const worker = await db.collection(DELIVERY_WORKERS).findOne(
+    { $or: [{ employeeId }, { delivery_id: employeeId }] },
+    { projection: { email: 1, delivery_email: 1, phone: 1, delivery_phone_number: 1 } },
+  );
 
   const email = String(worker?.email || worker?.delivery_email || '').toLowerCase().trim();
   const phone = String(worker?.phone || worker?.delivery_phone_number || '').trim();
 
-  // 1. Delete from PostgreSQL Neon canonical table (DeliveryAgent)
-  try {
-    const orConditions: any[] = [
-      { delivery_id: employeeId },
-    ];
-    if (email) {
-      orConditions.push({ email }, { delivery_email: email });
-    }
-    await (prisma as any).deliveryAgent.deleteMany({
-      where: { OR: orConditions },
-    });
-  } catch (pgError) {
-    console.warn(`[deleteDeliveryWorkerPermanent] Warning deleting from Postgres for ${employeeId}:`, pgError);
-  }
+  const orConditions: any[] = [{ delivery_id: employeeId }, { agentId: employeeId }];
+  if (email) orConditions.push({ email }, { delivery_email: email });
 
-  // 2. Delete all records from MongoDB across collections
-  const mongoIdQueries: any[] = [
-    { employeeId },
-    { delivery_id: employeeId },
-  ];
+  const mongoIdQueries: any[] = [{ employeeId }, { delivery_id: employeeId }];
   if (email) mongoIdQueries.push({ email }, { delivery_email: email });
   if (phone) mongoIdQueries.push({ phone }, { delivery_phone_number: phone });
 
-  await db.collection(DELIVERY_WORKERS).deleteMany({ $or: mongoIdQueries });
-  await db.collection(DELIVERY_APPLICATIONS).deleteMany({ $or: mongoIdQueries });
-  await db.collection(DELIVERY_ASSIGNMENTS).deleteMany({
-    $or: [
-      { employeeId },
-      { delivery_id: employeeId },
-    ],
-  });
-  await db.collection(DELIVERY_ACTIVITY).deleteMany({ employeeId });
-  await db.collection(DELIVERY_AGENT_STATUS_LOGS).deleteMany({ employeeId });
-  await db.collection(DELIVERY_AGENT_SUSPENSIONS).deleteMany({ employeeId });
-  await db.collection(DELIVERY_ASSIGNMENT_LOGS).deleteMany({ employeeId });
+  await Promise.all([
+    (prisma as any).deliveryAgent.deleteMany({ where: { OR: orConditions } }).catch((pgError: unknown) => {
+      console.warn(`[deleteDeliveryWorkerPermanent] Warning deleting from Postgres for ${employeeId}:`, pgError);
+    }),
+    db.collection(DELIVERY_WORKERS).deleteMany({ $or: mongoIdQueries }),
+    db.collection(DELIVERY_APPLICATIONS).deleteMany({ $or: mongoIdQueries }),
+    db.collection(DELIVERY_ASSIGNMENTS).deleteMany({ $or: [{ employeeId }, { delivery_id: employeeId }] }),
+    db.collection(DELIVERY_ACTIVITY).deleteMany({ employeeId }),
+    db.collection(DELIVERY_AGENT_STATUS_LOGS).deleteMany({ employeeId }),
+    db.collection(DELIVERY_AGENT_SUSPENSIONS).deleteMany({ employeeId }),
+    db.collection(DELIVERY_ASSIGNMENT_LOGS).deleteMany({ employeeId }),
+  ]);
 
+  invalidateAdminSummaryCaches();
   return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: admin_id };
 }
 
 async function deleteServiceWorkerPermanent(employeeId: string, admin_id: string) {
   const db = getDb();
-  const worker = await db.collection(SERVICE_WORKERS).findOne({
-    $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }],
-  });
+  const worker = await db.collection(SERVICE_WORKERS).findOne(
+    { $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }] },
+    { projection: { email: 1, provider_email: 1, phone: 1, provider_phone_number: 1 } },
+  );
 
   const email = String(worker?.email || worker?.provider_email || '').toLowerCase().trim();
   const phone = String(worker?.phone || worker?.provider_phone_number || '').trim();
 
-  // 1. Delete from PostgreSQL Neon canonical table (ServiceOperator)
-  try {
-    const orConditions: any[] = [
-      { operatorId: employeeId },
-      { provider_id: employeeId },
-    ];
-    if (email) {
-      orConditions.push({ email }, { provider_email: email });
-    }
-    await (prisma as any).serviceOperator.deleteMany({
-      where: { OR: orConditions },
-    });
-  } catch (pgError) {
-    console.warn(`[deleteServiceWorkerPermanent] Warning deleting from Postgres for ${employeeId}:`, pgError);
-  }
+  const orConditions: any[] = [{ operatorId: employeeId }, { provider_id: employeeId }];
+  if (email) orConditions.push({ email }, { provider_email: email });
 
-  // 2. Delete all records from MongoDB across collections
-  const mongoIdQueries: any[] = [
-    { employeeId },
-    { provider_id: employeeId },
-    { operatorId: employeeId },
-  ];
+  const mongoIdQueries: any[] = [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }];
   if (email) mongoIdQueries.push({ email }, { provider_email: email });
   if (phone) mongoIdQueries.push({ phone }, { provider_phone_number: phone });
 
-  await db.collection(SERVICE_WORKERS).deleteMany({ $or: mongoIdQueries });
-  await db.collection(SERVICE_APPLICATIONS).deleteMany({ $or: mongoIdQueries });
-  await db.collection(SERVICE_ASSIGNMENTS).deleteMany({
-    $or: [
-      { employeeId },
-      { provider_id: employeeId },
-      { operatorId: employeeId },
-    ],
-  });
-  await db.collection(SERVICE_ACTIVITY).deleteMany({ employeeId });
-  await db.collection(SERVICE_STATUS_LOGS).deleteMany({ employeeId });
+  await Promise.all([
+    (prisma as any).serviceOperator.deleteMany({ where: { OR: orConditions } }).catch((pgError: unknown) => {
+      console.warn(`[deleteServiceWorkerPermanent] Warning deleting from Postgres for ${employeeId}:`, pgError);
+    }),
+    db.collection(SERVICE_WORKERS).deleteMany({ $or: mongoIdQueries }),
+    db.collection(SERVICE_APPLICATIONS).deleteMany({ $or: mongoIdQueries }),
+    db.collection(SERVICE_ASSIGNMENTS).deleteMany({ $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }] }),
+    db.collection(SERVICE_ACTIVITY).deleteMany({ employeeId }),
+    db.collection(SERVICE_STATUS_LOGS).deleteMany({ employeeId }),
+  ]);
 
+  invalidateAdminSummaryCaches();
   return { employeeId, purged: true, deletedAt: new Date().toISOString(), deletedBy: admin_id };
 }
 
@@ -858,19 +809,19 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, admin_id
   if (!email) throw new Error('Email is required.');
   if (!phone) throw new Error('Phone number is required.');
 
-  // Check if agent already exists in MongoDB
-  const existingMongo = await db.collection(DELIVERY_WORKERS).findOne({
-    $or: [{ email }, { delivery_email: email }, { phone }, { delivery_phone_number: phone }],
-  });
+  const existingMongo = await db.collection(DELIVERY_WORKERS).findOne(
+    { $or: [{ email }, { delivery_email: email }, { phone }, { delivery_phone_number: phone }] },
+    { projection: { _id: 1 } },
+  );
   if (existingMongo) {
     throw new Error('A delivery agent with this email or phone number already exists.');
   }
 
-  const employeeId = String(body.employeeId || await generateUniqueWorkerId('DLV', 'deliveryAgent'));
-
-  // Temporary password (custom or secure random generated)
   const rawPassword = String(body.password || body.tempPassword || '').trim() || `OPENTRADE@${Math.floor(100000 + Math.random() * 900000)}`;
-  const hashedPassword = hashPassword(rawPassword);
+  const [employeeId, hashedPassword] = await Promise.all([
+    body.employeeId ? Promise.resolve(String(body.employeeId)) : generateUniqueWorkerId('DLV', 'deliveryAgent'),
+    hashPassword(rawPassword),
+  ]);
 
   const delivery_vehicle_type = clean(body.delivery_vehicle_type || 'motorcycle');
   const delivery_vehicle_number = clean(body.delivery_vehicle_number || '');
@@ -884,30 +835,6 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, admin_id
   const now = new Date().toISOString();
   const agentUuid = crypto.randomUUID();
 
-  // 1. Neon PostgreSQL Canonical Credentials
-  try {
-    await (prisma as any).deliveryAgent.create({
-      data: {
-        id: agentUuid,
-        agentId: employeeId,
-        delivery_id: employeeId,
-        delivery_full_name: fullName,
-        name: fullName,
-        delivery_email: email,
-        email,
-        delivery_phone_number: phone,
-        phone,
-        delivery_password_hash: hashedPassword,
-        passwordHash: hashedPassword,
-        delivery_status: 'active',
-        status: 'active',
-      },
-    });
-  } catch (err: any) {
-    console.error('[createDeliveryAgentDirect] Error writing to Prisma deliveryAgent:', err);
-  }
-
-  // 2. MongoDB Operational Profile
   const agentProfile = {
     employeeId,
     delivery_id: employeeId,
@@ -938,22 +865,45 @@ async function createDeliveryAgentDirect(body: Record<string, unknown>, admin_id
     isTemporaryPassword: mustChange,
     temporaryPassword: rawPassword,
     passwordHash: hashedPassword,
-    hashedPassword: hashedPassword,
+    hashedPassword,
     tempPasswordUsedCount: 0,
     accountActivatedAt: now,
     createdAt: now,
     updatedAt: now,
   };
 
-  await db.collection(DELIVERY_WORKERS).insertOne(agentProfile);
+  await Promise.all([
+    (prisma as any).deliveryAgent
+      .create({
+        data: {
+          id: agentUuid,
+          agentId: employeeId,
+          delivery_id: employeeId,
+          delivery_full_name: fullName,
+          name: fullName,
+          delivery_email: email,
+          email,
+          delivery_phone_number: phone,
+          phone,
+          delivery_password_hash: hashedPassword,
+          passwordHash: hashedPassword,
+          delivery_status: 'active',
+          status: 'active',
+        },
+      })
+      .catch((err: any) => {
+        console.error('[createDeliveryAgentDirect] Error writing to Prisma deliveryAgent:', err);
+      }),
+    db.collection(DELIVERY_WORKERS).insertOne(agentProfile),
+    writeActivity(DELIVERY_ACTIVITY, {
+      employeeId,
+      action: 'worker_created',
+      admin_id,
+      details: { fullName, email, createdBy: admin_id },
+    }),
+  ]);
 
-  await writeActivity(DELIVERY_ACTIVITY, {
-    employeeId,
-    action: 'worker_created',
-    admin_id,
-    details: { fullName, email, createdBy: admin_id },
-  });
-
+  invalidateAdminSummaryCaches();
   return {
     employeeId,
     fullName,
@@ -979,18 +929,19 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
   if (!email) throw new Error('Email is required.');
   if (!phone) throw new Error('Phone number is required.');
 
-  // Check if executor already exists
-  const existingMongo = await db.collection(SERVICE_WORKERS).findOne({
-    $or: [{ email }, { provider_email: email }, { phone }, { provider_phone_number: phone }],
-  });
+  const existingMongo = await db.collection(SERVICE_WORKERS).findOne(
+    { $or: [{ email }, { provider_email: email }, { phone }, { provider_phone_number: phone }] },
+    { projection: { _id: 1 } },
+  );
   if (existingMongo) {
     throw new Error('A service executor with this email or phone number already exists.');
   }
 
-  const employeeId = String(body.employeeId || await generateUniqueWorkerId('EXE', 'serviceOperator'));
-
   const rawPassword = String(body.password || body.tempPassword || '').trim() || `OPENTRADE@${Math.floor(100000 + Math.random() * 900000)}`;
-  const hashedPassword = hashPassword(rawPassword);
+  const [employeeId, hashedPassword] = await Promise.all([
+    body.employeeId ? Promise.resolve(String(body.employeeId)) : generateUniqueWorkerId('EXE', 'serviceOperator'),
+    hashPassword(rawPassword),
+  ]);
 
   const skills = clean(body.skills || '');
   const experienceYears = Number(body.yearsOfExperience || body.provider_experience || 0);
@@ -1005,29 +956,6 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
   const now = new Date().toISOString();
   const opUuid = crypto.randomUUID();
 
-  // 1. Neon PostgreSQL Canonical Credentials
-  try {
-    await (prisma as any).serviceOperator.create({
-      data: {
-        id: opUuid,
-        provider_id: employeeId,
-        operatorId: employeeId,
-        provider_name: fullName,
-        name: fullName,
-        provider_email: email,
-        email,
-        provider_phone_number: phone,
-        phone,
-        passwordHash: hashedPassword,
-        provider_status: 'active',
-        status: 'active',
-      },
-    });
-  } catch (err: any) {
-    console.error('[createServiceExecutorDirect] Error writing to Prisma serviceOperator:', err);
-  }
-
-  // 2. MongoDB Operational Profile
   const executorProfile = {
     employeeId,
     provider_id: employeeId,
@@ -1061,22 +989,44 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
     isTemporaryPassword: mustChange,
     temporaryPassword: rawPassword,
     passwordHash: hashedPassword,
-    hashedPassword: hashedPassword,
+    hashedPassword,
     tempPasswordUsedCount: 0,
     accountActivatedAt: now,
     createdAt: now,
     updatedAt: now,
   };
 
-  await db.collection(SERVICE_WORKERS).insertOne(executorProfile);
+  await Promise.all([
+    (prisma as any).serviceOperator
+      .create({
+        data: {
+          id: opUuid,
+          provider_id: employeeId,
+          operatorId: employeeId,
+          provider_name: fullName,
+          name: fullName,
+          provider_email: email,
+          email,
+          provider_phone_number: phone,
+          phone,
+          passwordHash: hashedPassword,
+          provider_status: 'active',
+          status: 'active',
+        },
+      })
+      .catch((err: any) => {
+        console.error('[createServiceExecutorDirect] Error writing to Prisma serviceOperator:', err);
+      }),
+    db.collection(SERVICE_WORKERS).insertOne(executorProfile),
+    writeActivity(SERVICE_ACTIVITY, {
+      employeeId,
+      action: 'worker_created',
+      admin_id,
+      details: { fullName, email, createdBy: admin_id },
+    }),
+  ]);
 
-  await writeActivity(SERVICE_ACTIVITY, {
-    employeeId,
-    action: 'worker_created',
-    admin_id,
-    details: { fullName, email, createdBy: admin_id },
-  });
-
+  invalidateAdminSummaryCaches();
   return {
     employeeId,
     fullName,
@@ -1094,69 +1044,58 @@ async function createServiceExecutorDirect(body: Record<string, unknown>, admin_
 }
 
 async function forceLogoutDeliveryWorker(employeeId: string, admin_id: string) {
-  const workerCollection = getDb().collection(DELIVERY_WORKERS);
   const now = new Date().toISOString();
-
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: {
-        online: false,
-        lastLogoutAt: now,
-        updatedAt: now,
-      },
-    },
-  );
-
-  await writeActivity(DELIVERY_ACTIVITY, {
-    employeeId,
-    action: 'force_logout',
-    admin_id,
-    details: { forcedAt: now },
-  });
-
+  await Promise.all([
+    getDb().collection(DELIVERY_WORKERS).updateOne(
+      { employeeId },
+      { $set: { online: false, lastLogoutAt: now, updatedAt: now } },
+    ),
+    writeActivity(DELIVERY_ACTIVITY, {
+      employeeId,
+      action: 'force_logout',
+      admin_id,
+      details: { forcedAt: now },
+    }),
+  ]);
   return { employeeId, lastLogoutAt: now };
 }
 
 async function forceLogoutServiceWorker(employeeId: string, admin_id: string) {
-  const workerCollection = getDb().collection(SERVICE_WORKERS);
   const now = new Date().toISOString();
-
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: {
-        online: false,
-        lastLogoutAt: now,
-        updatedAt: now,
-      },
-    },
-  );
-
-  await writeActivity(SERVICE_ACTIVITY, {
-    employeeId,
-    action: 'force_logout',
-    admin_id,
-    details: { forcedAt: now },
-  });
-
+  await Promise.all([
+    getDb().collection(SERVICE_WORKERS).updateOne(
+      { employeeId },
+      { $set: { online: false, lastLogoutAt: now, updatedAt: now } },
+    ),
+    writeActivity(SERVICE_ACTIVITY, {
+      employeeId,
+      action: 'force_logout',
+      admin_id,
+      details: { forcedAt: now },
+    }),
+  ]);
   return { employeeId, lastLogoutAt: now };
 }
 
 async function createDeliveryAssignment(body: Record<string, unknown>, employeeIdOverride?: string) {
-  const assignmentId = nextId('DLV-ASG', await getDb().collection(DELIVERY_ASSIGNMENTS).countDocuments({}));
   const now = new Date().toISOString();
   const employeeId = clean(employeeIdOverride || body.employeeId);
 
-  if (employeeId) {
-    const worker = await getDb().collection(DELIVERY_WORKERS).findOne({
-      $or: [{ employeeId }, { delivery_id: employeeId }],
-    });
-    if (worker) {
-      const workerStatus = String(worker.delivery_status || worker.status || 'active').toLowerCase();
-      if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
-        throw new Error(`Cannot assign order: Delivery agent ${employeeId} is currently ${workerStatus}.`);
-      }
+  const [assignmentId, assignmentLogId, worker] = await Promise.all([
+    nextSequenceId('DLV-ASG'),
+    nextSequenceId('DLV-ASG-LOG'),
+    employeeId
+      ? getDb().collection(DELIVERY_WORKERS).findOne(
+        { $or: [{ employeeId }, { delivery_id: employeeId }] },
+        { projection: { delivery_status: 1, status: 1 } },
+      )
+      : Promise.resolve(null),
+  ]);
+
+  if (worker) {
+    const workerStatus = String(worker.delivery_status || worker.status || 'active').toLowerCase();
+    if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
+      throw new Error(`Cannot assign order: Delivery agent ${employeeId} is currently ${workerStatus}.`);
     }
   }
 
@@ -1180,38 +1119,58 @@ async function createDeliveryAssignment(body: Record<string, unknown>, employeeI
     updatedAt: now,
   };
 
-  await getDb().collection(DELIVERY_ASSIGNMENTS).insertOne(document);
-  await writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
-    assignmentLogId: nextId('DLV-ASG-LOG', await getDb().collection(DELIVERY_ASSIGNMENT_LOGS).countDocuments({})),
-    assignmentId,
-    employeeId: document.employeeId,
-    previousStatus: 'pending',
-    newStatus: 'assigned',
-    action: 'assignment_created',
-    reason: 'New assignment created by admin',
-    performedBy: String(body.admin_id || body.performedBy || 'admin'),
-    createdAt: now,
-  });
-  await writeActivity(DELIVERY_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', admin_id: String(body.admin_id || body.performedBy || 'admin'), details: document });
-  await writeNotification(DELIVERY_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Order ${document.order_id} is ready.`, category: 'assignment', severity: 'info', meta: document });
+  const performedBy = String(body.admin_id || body.performedBy || 'admin');
+  await Promise.all([
+    getDb().collection(DELIVERY_ASSIGNMENTS).insertOne(document),
+    writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
+      assignmentLogId,
+      assignmentId,
+      employeeId: document.employeeId,
+      previousStatus: 'pending',
+      newStatus: 'assigned',
+      action: 'assignment_created',
+      reason: 'New assignment created by admin',
+      performedBy,
+      createdAt: now,
+    }),
+    writeActivity(DELIVERY_ACTIVITY, {
+      employeeId: document.employeeId,
+      action: 'assignment_created',
+      admin_id: performedBy,
+      details: document,
+    }),
+    writeNotification(DELIVERY_NOTIFICATIONS, {
+      employeeId: document.employeeId,
+      title: 'New assignment received',
+      body: `Order ${document.order_id} is ready.`,
+      category: 'assignment',
+      severity: 'info',
+      meta: document,
+    }),
+  ]);
 
+  invalidateAdminSummaryCaches();
   return document;
 }
 
 async function createServiceAssignment(body: Record<string, unknown>, employeeIdOverride?: string) {
-  const assignmentId = nextId('SRV-ASG', await getDb().collection(SERVICE_ASSIGNMENTS).countDocuments({}));
   const now = new Date().toISOString();
   const employeeId = clean(employeeIdOverride || body.employeeId);
 
-  if (employeeId) {
-    const worker = await getDb().collection(SERVICE_WORKERS).findOne({
-      $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }],
-    });
-    if (worker) {
-      const workerStatus = String(worker.provider_status || worker.status || 'active').toLowerCase();
-      if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
-        throw new Error(`Cannot assign request: Service executor ${employeeId} is currently ${workerStatus}.`);
-      }
+  const [assignmentId, worker] = await Promise.all([
+    nextSequenceId('SRV-ASG'),
+    employeeId
+      ? getDb().collection(SERVICE_WORKERS).findOne(
+        { $or: [{ employeeId }, { provider_id: employeeId }, { operatorId: employeeId }] },
+        { projection: { provider_status: 1, status: 1 } },
+      )
+      : Promise.resolve(null),
+  ]);
+
+  if (worker) {
+    const workerStatus = String(worker.provider_status || worker.status || 'active').toLowerCase();
+    if (['inactive', 'suspended', 'banned', 'blocked'].includes(workerStatus)) {
+      throw new Error(`Cannot assign request: Service executor ${employeeId} is currently ${workerStatus}.`);
     }
   }
 
@@ -1232,10 +1191,26 @@ async function createServiceAssignment(body: Record<string, unknown>, employeeId
     updatedAt: now,
   };
 
-  await getDb().collection(SERVICE_ASSIGNMENTS).insertOne(document);
-  await writeActivity(SERVICE_ACTIVITY, { employeeId: document.employeeId, action: 'assignment_created', admin_id: String(body.admin_id || body.performedBy || 'admin'), details: document });
-  await writeNotification(SERVICE_NOTIFICATIONS, { employeeId: document.employeeId, title: 'New assignment received', body: `Service request ${document.requestId} is ready.`, category: 'assignment', severity: 'info', meta: document });
+  const performedBy = String(body.admin_id || body.performedBy || 'admin');
+  await Promise.all([
+    getDb().collection(SERVICE_ASSIGNMENTS).insertOne(document),
+    writeActivity(SERVICE_ACTIVITY, {
+      employeeId: document.employeeId,
+      action: 'assignment_created',
+      admin_id: performedBy,
+      details: document,
+    }),
+    writeNotification(SERVICE_NOTIFICATIONS, {
+      employeeId: document.employeeId,
+      title: 'New assignment received',
+      body: `Service request ${document.requestId} is ready.`,
+      category: 'assignment',
+      severity: 'info',
+      meta: document,
+    }),
+  ]);
 
+  invalidateAdminSummaryCaches();
   return document;
 }
 
@@ -1253,32 +1228,34 @@ async function updateServiceAssignment(assignmentId: string, body: Record<string
   const nextEmployeeId = clean(newEmployeeId || body.newEmployeeId || body.employeeId || body.targetEmployeeId || assignment.employeeId);
   const nextStatus = clean(status || body.status || body.newStatus || previousStatus) || previousStatus;
 
-  await assignmentCollection.updateOne(
-    { assignmentId },
-    {
-      $set: {
-        ...(nextEmployeeId ? { employeeId: nextEmployeeId } : {}),
-        status: nextStatus,
-        priority: clean(body.priority || assignment.priority || 'normal'),
-        updatedAt: now,
+  await Promise.all([
+    assignmentCollection.updateOne(
+      { assignmentId },
+      {
+        $set: {
+          ...(nextEmployeeId ? { employeeId: nextEmployeeId } : {}),
+          status: nextStatus,
+          priority: clean(body.priority || assignment.priority || 'normal'),
+          updatedAt: now,
+        },
       },
-    },
-  );
+    ),
+    writeActivity(SERVICE_ACTIVITY, {
+      employeeId: nextEmployeeId || previousEmployeeId,
+      action,
+      admin_id: String(body.admin_id || body.performedBy || 'admin'),
+      details: {
+        assignmentId,
+        previousStatus,
+        newStatus: nextStatus,
+        previousEmployeeId,
+        nextEmployeeId,
+        reason: clean(body.reason || body.notes || body.comment || 'Manual assignment update'),
+      },
+    }),
+  ]);
 
-  await writeActivity(SERVICE_ACTIVITY, {
-    employeeId: nextEmployeeId || previousEmployeeId,
-    action,
-    admin_id: String(body.admin_id || body.performedBy || 'admin'),
-    details: {
-      assignmentId,
-      previousStatus,
-      newStatus: nextStatus,
-      previousEmployeeId,
-      nextEmployeeId,
-      reason: clean(body.reason || body.notes || body.comment || 'Manual assignment update'),
-    },
-  });
-
+  invalidateAdminSummaryCaches();
   return {
     assignmentId,
     employeeId: nextEmployeeId,
@@ -1288,87 +1265,78 @@ async function updateServiceAssignment(assignmentId: string, body: Record<string
   };
 }
 
-async function writeActivity(collectionName: string, payload: Record<string, unknown>) {
-  await getDb().collection(collectionName).insertOne({
-    ...payload,
-    createdAt: new Date().toISOString(),
-  });
-}
-
-async function writeNotification(collectionName: string, payload: Record<string, unknown>) {
-  await getDb().collection(collectionName).insertOne({
-    ...payload,
-    isRead: false,
-    createdAt: new Date().toISOString(),
-  });
-}
-
-async function writeStatusLog(collectionName: string, payload: Record<string, unknown>) {
-  await getDb().collection(collectionName).insertOne({
-    ...payload,
-    createdAt: new Date().toISOString(),
-  });
-}
-
 async function updateDeliveryWorkerStatus(employeeId: string, status: string, body: Record<string, unknown>) {
   const workerCollection = getDb().collection(DELIVERY_WORKERS);
-  const worker = await workerCollection.findOne({ employeeId });
+  const worker = await workerCollection.findOne({ employeeId }, { projection: { status: 1, delivery_status: 1 } });
 
   if (!worker) {
     throw new Error('Delivery agent not found.');
   }
 
-  const previousStatus = String(worker.status || 'active');
+  const previousStatus = String(worker.delivery_status || worker.status || 'active');
   const admin_id = String(body.admin_id || body.performedBy || 'admin');
   const reason = clean(body.reason || body.statusReason || body.reviewNotes || body.notes || `Status changed to ${status}`);
   const notes = clean(body.notes || body.reviewNotes);
   const now = new Date().toISOString();
 
-  await workerCollection.updateOne(
-    { employeeId },
-    {
-      $set: {
-        status,
-        statusReason: reason,
-        statusNotes: notes,
-        previousStatus,
-        statusChangedAt: now,
-        suspendedBy: admin_id,
-        updatedAt: now,
+  const [statusLogId, suspensionId] = await Promise.all([
+    nextSequenceId('DLV-STS'),
+    ['suspended', 'blocked', 'unavailable'].includes(status) ? nextSequenceId('DLV-SUS') : Promise.resolve(null),
+  ]);
+
+  const ops: Promise<unknown>[] = [
+    syncPrismaDeliveryAgent(employeeId, {}, status),
+    workerCollection.updateOne(
+      { employeeId },
+      {
+        $set: {
+          status,
+          delivery_status: status,
+          ...(status !== 'active' ? { online: false } : {}),
+          statusReason: reason,
+          statusNotes: notes,
+          previousStatus,
+          statusChangedAt: now,
+          suspendedBy: admin_id,
+          updatedAt: now,
+        },
       },
-    },
-  );
-
-  await writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
-    statusLogId: nextId('DLV-STS', await getDb().collection(DELIVERY_AGENT_STATUS_LOGS).countDocuments({})),
-    employeeId,
-    delivery_id: employeeId,
-    previousStatus,
-    newStatus: status,
-    reason,
-    performedBy: admin_id,
-  });
-
-  if (['suspended', 'blocked', 'unavailable'].includes(status)) {
-    await writeStatusLog(DELIVERY_AGENT_SUSPENSIONS, {
-      suspensionId: nextId('DLV-SUS', await getDb().collection(DELIVERY_AGENT_SUSPENSIONS).countDocuments({})),
+    ),
+    writeStatusLog(DELIVERY_AGENT_STATUS_LOGS, {
+      statusLogId,
       employeeId,
+      delivery_id: employeeId,
       previousStatus,
-      currentStatus: status,
+      newStatus: status,
       reason,
-      notes,
       performedBy: admin_id,
-      suspendedAt: now,
-      statusChangedAt: now,
-    });
+    }),
+    writeActivity(DELIVERY_ACTIVITY, {
+      employeeId,
+      action: 'worker_status_changed',
+      admin_id,
+      details: { previousStatus, status, reason, notes },
+    }),
+  ];
+
+  if (suspensionId) {
+    ops.push(
+      writeStatusLog(DELIVERY_AGENT_SUSPENSIONS, {
+        suspensionId,
+        employeeId,
+        previousStatus,
+        currentStatus: status,
+        reason,
+        notes,
+        performedBy: admin_id,
+        suspendedAt: now,
+        statusChangedAt: now,
+      }),
+    );
   }
 
-  await writeActivity(DELIVERY_ACTIVITY, {
-    employeeId,
-    action: 'worker_status_changed',
-    admin_id,
-    details: { previousStatus, status, reason, notes },
-  });
+  await Promise.all(ops);
+  invalidateAdminSummaryCaches();
 
   return {
     employeeId,
@@ -1392,38 +1360,40 @@ async function updateDeliveryAssignmentStatus(assignmentId: string, body: Record
   const admin_id = String(body.admin_id || body.performedBy || 'admin');
   const reason = clean(body.reason || body.notes || body.comment || `Assignment ${action}`);
   const now = new Date().toISOString();
+  const assignmentLogId = await nextSequenceId('DLV-ASG-LOG');
 
-  await assignmentCollection.updateOne(
-    { assignmentId },
-    {
-      $set: {
-        status,
-        updatedAt: now,
-        ...(status === 'failed' ? { failedAt: now, failureReason: reason } : {}),
-        ...(status === 'cancelled' ? { cancelledAt: now, cancelledReason: reason } : {}),
+  await Promise.all([
+    assignmentCollection.updateOne(
+      { assignmentId },
+      {
+        $set: {
+          status,
+          updatedAt: now,
+          ...(status === 'failed' ? { failedAt: now, failureReason: reason } : {}),
+          ...(status === 'cancelled' ? { cancelledAt: now, cancelledReason: reason } : {}),
+        },
       },
-    },
-  );
+    ),
+    writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
+      assignmentLogId,
+      assignmentId,
+      employeeId: String(assignment.employeeId || ''),
+      previousStatus,
+      newStatus: status,
+      action,
+      reason,
+      performedBy: admin_id,
+      createdAt: now,
+    }),
+    writeActivity(DELIVERY_ACTIVITY, {
+      employeeId: String(assignment.employeeId || ''),
+      action,
+      admin_id,
+      details: { assignmentId, previousStatus, newStatus: status, reason },
+    }),
+  ]);
 
-  await writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
-    assignmentLogId: nextId('DLV-ASG-LOG', await getDb().collection(DELIVERY_ASSIGNMENT_LOGS).countDocuments({})),
-    assignmentId,
-    employeeId: String(assignment.employeeId || ''),
-    previousStatus,
-    newStatus: status,
-    action,
-    reason,
-    performedBy: admin_id,
-    createdAt: now,
-  });
-
-  await writeActivity(DELIVERY_ACTIVITY, {
-    employeeId: String(assignment.employeeId || ''),
-    action,
-    admin_id,
-    details: { assignmentId, previousStatus, newStatus: status, reason },
-  });
-
+  invalidateAdminSummaryCaches();
   return {
     assignmentId,
     employeeId: String(assignment.employeeId || ''),
@@ -1434,7 +1404,11 @@ async function updateDeliveryAssignmentStatus(assignmentId: string, body: Record
 }
 
 async function upsertWorkerProfile(collectionName: string, employeeId: string, payload: Record<string, unknown>) {
-  await getDb().collection(collectionName).updateOne({ employeeId }, { $set: payload, $setOnInsert: { createdAt: new Date().toISOString() } }, { upsert: true });
+  await getDb().collection(collectionName).updateOne(
+    { employeeId },
+    { $set: payload, $setOnInsert: { createdAt: new Date().toISOString() } },
+    { upsert: true },
+  );
 }
 
 async function createApplication(collectionName: string, role: 'delivery-agent' | 'service-executor', body: Record<string, unknown>) {
@@ -1466,21 +1440,30 @@ async function createApplication(collectionName: string, role: 'delivery-agent' 
   return document;
 }
 
-async function approveApplication(collectionName: string, workerCollectionName: string, prismaModel: 'deliveryAgent' | 'serviceOperator', rolePrefix: string, profilePayload: Record<string, unknown>, body: Record<string, unknown>) {
+async function approveApplication(
+  collectionName: string,
+  workerCollectionName: string,
+  prismaModel: 'deliveryAgent' | 'serviceOperator',
+  rolePrefix: string,
+  profilePayload: Record<string, unknown>,
+  body: Record<string, unknown>,
+) {
   const targetAppId = clean(profilePayload.applicationId || profilePayload.applicationNumber || body.applicationId || '');
   const application = await getDb().collection(collectionName).findOne({
-    $or: [{ applicationId: targetAppId }, { applicationNumber: targetAppId }]
+    $or: [{ applicationId: targetAppId }, { applicationNumber: targetAppId }],
   });
   if (!application) {
     throw new Error('Application not found.');
   }
 
-  const employeeId = await generateUniqueWorkerId(rolePrefix, prismaModel);
   const tempPassword = String(body.password || body.tempPassword || 'openedtrade@123');
-  const hashedPassword = hashPassword(tempPassword);
+  const [employeeId, hashedPassword] = await Promise.all([
+    generateUniqueWorkerId(rolePrefix, prismaModel),
+    hashPassword(tempPassword),
+  ]);
   const agentUuid = crypto.randomUUID();
 
-  // 1. Authoritative provisioning in Delivery Neon (SSOT)
+  let prismaOp: Promise<unknown>;
   if (prismaModel === 'deliveryAgent') {
     const agentEmail = String(application.delivery_email || application.email || '').toLowerCase().trim();
     const existingAgent = agentEmail
@@ -1488,7 +1471,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
       : null;
 
     if (existingAgent) {
-      await (prisma as any).deliveryAgent.update({
+      prismaOp = (prisma as any).deliveryAgent.update({
         where: { id: existingAgent.id },
         data: {
           delivery_id: existingAgent.delivery_id || employeeId,
@@ -1503,7 +1486,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
         },
       });
     } else {
-      await (prisma as any).deliveryAgent.create({
+      prismaOp = (prisma as any).deliveryAgent.create({
         data: {
           id: agentUuid,
           agentId: employeeId,
@@ -1528,7 +1511,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
       : null;
 
     if (existingOperator) {
-      await (prisma as any).serviceOperator.update({
+      prismaOp = (prisma as any).serviceOperator.update({
         where: { id: existingOperator.id },
         data: {
           provider_id: existingOperator.provider_id || employeeId,
@@ -1542,7 +1525,7 @@ async function approveApplication(collectionName: string, workerCollectionName: 
         },
       });
     } else {
-      await (prisma as any).serviceOperator.create({
+      prismaOp = (prisma as any).serviceOperator.create({
         data: {
           id: agentUuid,
           provider_id: employeeId,
@@ -1568,100 +1551,100 @@ async function approveApplication(collectionName: string, workerCollectionName: 
   const resolvedVehicleType = (application.delivery_vehicle_type || application.draft?.delivery_vehicle_type) ?? null;
   const resolvedVehicleNumber = (application.delivery_vehicle_number || application.draft?.delivery_vehicle_number) ?? null;
 
-  // 2. Operational profile in Workforce Mongo (credentials excluded)
-  await upsertWorkerProfile(workerCollectionName, employeeId, {
-    ...(isDelivery
-      ? {
-        delivery_id: employeeId,
-        delivery_full_name: application.delivery_full_name || application.fullName,
-        delivery_email: application.delivery_email || application.email,
-        delivery_phone_number: application.delivery_phone_number || application.phone,
-        delivery_vehicle_type: resolvedVehicleType,
-        delivery_vehicle_number: resolvedVehicleNumber,
-        delivery_status: 'active',
-        delivery_rating: 0,
-      }
-      : {
-        provider_id: employeeId,
-        provider_name: application.provider_name || application.fullName,
-        provider_email: application.provider_email || application.email,
-        provider_phone_number: application.provider_phone_number || application.phone,
-        provider_status: 'active',
-        provider_rating: 0,
-      }),
-    employeeId,
-    fullName: application.delivery_full_name || application.provider_name || application.fullName,
-    email: application.delivery_email || application.provider_email || application.email,
-    phone: application.delivery_phone_number || application.provider_phone_number || application.phone,
-    shop_id: clean(application.shop_id || application.draft?.shop_id || body.shop_id),
-    shop_name: clean(application.shop_name || application.draft?.shop_name || body.shop_name),
-    seller_id: clean(application.seller_id || application.draft?.seller_id || body.seller_id),
-    city: application.city,
-    state: application.state,
-    status: 'active',
-    accountActivatedAt: now,
-    lastLoginAt: null,
-    online: false,
-    mustChangePassword: true,
-    isTemporaryPassword: true,
-    tempPasswordUsedCount: 0,
-    assignedRegions: regions,
-    serviceCategories: categories,
-    completedDeliveries: 0,
-    failedDeliveries: 0,
-    customerRating: 0,
-    deliveryCompletionRate: 0,
-    totalCODCollected: 0,
-    totalEarnings: 0,
-    completedServices: 0,
-    earnings: 0,
-    rating: 0,
-    updatedAt: now,
-  });
-
-  await getDb().collection(collectionName).updateOne({ applicationId: application.applicationId }, {
-    $set: {
-      status: 'approved',
-      delivery_status: 'approved',
+  await Promise.all([
+    prismaOp,
+    upsertWorkerProfile(workerCollectionName, employeeId, {
+      ...(isDelivery
+        ? {
+          delivery_id: employeeId,
+          delivery_full_name: application.delivery_full_name || application.fullName,
+          delivery_email: application.delivery_email || application.email,
+          delivery_phone_number: application.delivery_phone_number || application.phone,
+          delivery_vehicle_type: resolvedVehicleType,
+          delivery_vehicle_number: resolvedVehicleNumber,
+          delivery_status: 'active',
+          delivery_rating: 0,
+        }
+        : {
+          provider_id: employeeId,
+          provider_name: application.provider_name || application.fullName,
+          provider_email: application.provider_email || application.email,
+          provider_phone_number: application.provider_phone_number || application.phone,
+          provider_status: 'active',
+          provider_rating: 0,
+        }),
       employeeId,
-      activatedAt: now,
-      temporaryPassword: tempPassword,
+      fullName: application.delivery_full_name || application.provider_name || application.fullName,
+      email: application.delivery_email || application.provider_email || application.email,
+      phone: application.delivery_phone_number || application.provider_phone_number || application.phone,
+      shop_id: clean(application.shop_id || application.draft?.shop_id || body.shop_id),
+      shop_name: clean(application.shop_name || application.draft?.shop_name || body.shop_name),
+      seller_id: clean(application.seller_id || application.draft?.seller_id || body.seller_id),
+      city: application.city,
+      state: application.state,
+      status: 'active',
+      accountActivatedAt: now,
+      lastLoginAt: null,
+      online: false,
       mustChangePassword: true,
       isTemporaryPassword: true,
       tempPasswordUsedCount: 0,
-      reviewNotes: String(body.reviewNotes || body.notes || ''),
-      verificationChecklist: body.verificationChecklist || null,
-      trustScore: Number(body.trustScore ?? 100),
-      compensationRate: body.compensationRate || null,
-      verifiedBy: clean(body.seller_id || body.admin_id || 'seller'),
+      assignedRegions: regions,
+      serviceCategories: categories,
+      completedDeliveries: 0,
+      failedDeliveries: 0,
+      customerRating: 0,
+      deliveryCompletionRate: 0,
+      totalCODCollected: 0,
+      totalEarnings: 0,
+      completedServices: 0,
+      earnings: 0,
+      rating: 0,
       updatedAt: now,
-    },
-  });
+    }),
+    getDb().collection(collectionName).updateOne({ applicationId: application.applicationId }, {
+      $set: {
+        status: 'approved',
+        delivery_status: 'approved',
+        employeeId,
+        activatedAt: now,
+        temporaryPassword: tempPassword,
+        mustChangePassword: true,
+        isTemporaryPassword: true,
+        tempPasswordUsedCount: 0,
+        reviewNotes: String(body.reviewNotes || body.notes || ''),
+        verificationChecklist: body.verificationChecklist || null,
+        trustScore: Number(body.trustScore ?? 100),
+        compensationRate: body.compensationRate || null,
+        verifiedBy: clean(body.seller_id || body.admin_id || 'seller'),
+        updatedAt: now,
+      },
+    }),
+    writeActivity(rolePrefix === 'DLV' ? DELIVERY_ACTIVITY : SERVICE_ACTIVITY, {
+      applicationId: application.applicationId,
+      employeeId,
+      action: 'application_approved',
+      admin_id: String(body.admin_id || body.seller_id || 'admin'),
+      details: { assignedRegions: regions, serviceCategories: categories, compensationRate: body.compensationRate },
+    }),
+    writeNotification(rolePrefix === 'DLV' ? DELIVERY_NOTIFICATIONS : SERVICE_NOTIFICATIONS, {
+      employeeId,
+      title: 'Account approved',
+      body: `Your workforce account has been activated. Employee ID: ${employeeId}`,
+      category: 'approval',
+      severity: 'info',
+      meta: { applicationId: application.applicationId },
+    }),
+  ]);
 
-  await writeActivity(rolePrefix === 'DLV' ? DELIVERY_ACTIVITY : SERVICE_ACTIVITY, {
-    applicationId: application.applicationId,
-    employeeId,
-    action: 'application_approved',
-    admin_id: String(body.admin_id || body.seller_id || 'admin'),
-    details: { assignedRegions: regions, serviceCategories: categories, compensationRate: body.compensationRate },
-  });
-
-  await writeNotification(rolePrefix === 'DLV' ? DELIVERY_NOTIFICATIONS : SERVICE_NOTIFICATIONS, {
-    employeeId,
-    title: 'Account approved',
-    body: `Your workforce account has been activated. Employee ID: ${employeeId}`,
-    category: 'approval',
-    severity: 'info',
-    meta: { applicationId: application.applicationId },
-  });
-
+  invalidateAdminSummaryCaches();
   return { applicationId: application.applicationId, employeeId, status: 'approved', temporaryPassword: tempPassword };
 }
 
 async function rejectApplication(collectionName: string, body: Record<string, unknown>) {
   const applicationId = String(body.applicationId || body.applicationNumber || body.id || '');
   const collection = getDb().collection(collectionName);
-  const application = await collection.findOne({ applicationId });
+  const application = await collection.findOne({ applicationId }, { projection: { _id: 1 } });
   if (!application) {
     throw new Error('Application not found.');
   }
@@ -1720,37 +1703,35 @@ router.get('/applications/status', async (req, res) => {
       return res.status(400).json({ success: false, message: 'applicationId or identifier is required.', data: null, error: null });
     }
 
-    const delivery = await getDb().collection(DELIVERY_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] });
-    const service = await getDb().collection(SERVICE_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] });
+    const [delivery, service] = await Promise.all([
+      getDb().collection(DELIVERY_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] }),
+      getDb().collection(SERVICE_APPLICATIONS).findOne({ $or: [{ applicationId: identifier }, { email: identifier }, { phone: identifier }] }),
+    ]);
     const application = delivery || service;
 
     if (!application) {
       return response404(res, 'Application not found.');
     }
 
-    res.json(toSuccess('Application status fetched.', { application: publicApplication(application) }));
+    return res.json(toSuccess('Application status fetched.', { application: publicApplication(application) }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch application status.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to fetch application status.', data: null, error: String(error) });
   }
 });
 
 router.get(['/delivery/applications', '/delivery/applications/pending'], async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 20));
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 200 });
     const city = clean(req.query.city);
     const delivery_vehicle_type = clean(req.query.delivery_vehicle_type);
     const shop_id = clean(req.query.shop_id);
     const status = clean(req.query.status).toLowerCase();
-    const q = clean(req.query.q);
+    const q = clean(req.query.q || req.query.search);
 
     const filter: Record<string, unknown> = {};
 
     if (status && status !== 'all') {
-      filter.$or = [
-        { delivery_status: status },
-        { status: status },
-      ];
+      filter.$or = [{ delivery_status: status }, { status }];
     } else if (req.path.includes('/pending') && !status) {
       filter.$or = [
         { delivery_status: { $in: ['pending', 'under_review', 'resubmission_required'] } },
@@ -1759,7 +1740,7 @@ router.get(['/delivery/applications', '/delivery/applications/pending'], async (
     }
 
     if (q) {
-      const qRegex = new RegExp(q, 'i');
+      const qRegex = new RegExp(escapeRegex(q), 'i');
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
         {
@@ -1776,14 +1757,15 @@ router.get(['/delivery/applications', '/delivery/applications/pending'], async (
       ];
     }
 
-    if (city) filter.city = new RegExp(city, 'i');
+    if (city) filter.city = new RegExp(escapeRegex(city), 'i');
     if (delivery_vehicle_type) {
+      const vehicleRegex = new RegExp(escapeRegex(delivery_vehicle_type), 'i');
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
         {
           $or: [
-            { delivery_vehicle_type: new RegExp(delivery_vehicle_type, 'i') },
-            { 'draft.delivery_vehicle_type': new RegExp(delivery_vehicle_type, 'i') },
+            { delivery_vehicle_type: vehicleRegex },
+            { 'draft.delivery_vehicle_type': vehicleRegex },
           ],
         },
       ];
@@ -1791,18 +1773,17 @@ router.get(['/delivery/applications', '/delivery/applications/pending'], async (
     if (shop_id) {
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
-        {
-          $or: [
-            { shop_id }, { 'draft.shop_id': shop_id },
-          ],
-        },
+        { $or: [{ shop_id }, { 'draft.shop_id': shop_id }] },
       ];
     }
 
     const collection = getDb().collection(DELIVERY_APPLICATIONS);
-    const total = await collection.countDocuments(filter);
-    const applications = await collection.find(filter).sort({ submittedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Delivery applications fetched.', { applications: applications.map(publicApplication), total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const [total, applications] = await Promise.all([
+      collection.countDocuments(filter),
+      collection.find(filter).sort({ submittedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Delivery applications fetched.', { applications: applications.map(publicApplication), ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch delivery applications.', data: null, error: String(error) });
   }
@@ -1814,9 +1795,9 @@ router.get('/delivery/applications/:applicationId', async (req, res) => {
     if (!application) {
       return response404(res, 'Application not found.');
     }
-    res.json(toSuccess('Delivery application fetched.', { application: publicApplication(application) }));
+    return res.json(toSuccess('Delivery application fetched.', { application: publicApplication(application) }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch delivery application.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to fetch delivery application.', data: null, error: String(error) });
   }
 });
 
@@ -1866,18 +1847,14 @@ router.patch('/delivery/applications/:applicationId/resubmission', async (req, r
 
 router.get('/service-applications', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 20));
-    const q = clean(req.query.q);
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 200 });
+    const q = clean(req.query.q || req.query.search);
     const shop_id = clean(req.query.shop_id);
     const status = clean(req.query.status).toLowerCase();
     const filter: Record<string, unknown> = {};
 
     if (status && status !== 'all') {
-      filter.$or = [
-        { provider_status: status },
-        { status: status },
-      ];
+      filter.$or = [{ provider_status: status }, { status }];
     } else if (!status) {
       filter.$or = [
         { provider_status: { $in: ['pending', 'under_review', 'resubmission_required'] } },
@@ -1886,7 +1863,7 @@ router.get('/service-applications', async (req, res) => {
     }
 
     if (q) {
-      const qRegex = new RegExp(q, 'i');
+      const qRegex = new RegExp(escapeRegex(q), 'i');
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
         {
@@ -1905,18 +1882,17 @@ router.get('/service-applications', async (req, res) => {
     if (shop_id) {
       filter.$and = [
         ...(Array.isArray(filter.$and) ? filter.$and : []),
-        {
-          $or: [
-            { shop_id }, { 'draft.shop_id': shop_id },
-          ],
-        },
+        { $or: [{ shop_id }, { 'draft.shop_id': shop_id }] },
       ];
     }
 
     const collection = getDb().collection(SERVICE_APPLICATIONS);
-    const total = await collection.countDocuments(filter);
-    const applications = await collection.find(filter).sort({ submittedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Service applications fetched.', { applications: applications.map(publicApplication), total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const [total, applications] = await Promise.all([
+      collection.countDocuments(filter),
+      collection.find(filter).sort({ submittedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Service applications fetched.', { applications: applications.map(publicApplication), ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch service applications.', data: null, error: String(error) });
   }
@@ -1928,9 +1904,9 @@ router.get('/service-applications/:applicationId', async (req, res) => {
     if (!application) {
       return response404(res, 'Application not found.');
     }
-    res.json(toSuccess('Service application fetched.', { application: publicApplication(application) }));
+    return res.json(toSuccess('Service application fetched.', { application: publicApplication(application) }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch service application.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to fetch service application.', data: null, error: String(error) });
   }
 });
 
@@ -1980,23 +1956,57 @@ router.patch('/service-applications/:applicationId/resubmission', async (req, re
 
 router.get('/delivery/agents', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 20));
-    const q = clean(req.query.q);
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 200 });
+    const q = clean(req.query.q || req.query.search);
     const status = clean(req.query.status);
     const region = clean(req.query.region);
     const shop_id = clean(req.query.shop_id);
-    const profiles = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
-    const workers = profiles.map((profile: any) => deliveryWorker(profile, profile));
-    const filtered = workers.filter((worker: any) => {
-      const workerShopId = clean(worker.shop_id);
-      if (shop_id && workerShopId && workerShopId !== shop_id) return false;
-      if (status && worker.status !== status) return false;
-      if (region && !worker.assignedRegions.some((value: any) => value.toLowerCase() === region.toLowerCase())) return false;
-      if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
-      return true;
-    });
-    res.json(toSuccess('Delivery agents fetched.', { agents: filtered.slice((page - 1) * limit, (page - 1) * limit + limit), total: filtered.length, page, pages: Math.max(1, Math.ceil(filtered.length / limit)) }));
+
+    const andConditions: Record<string, unknown>[] = [];
+    if (shop_id) {
+      andConditions.push({
+        $or: [{ shop_id }, { shop_id: '' }, { shop_id: null }, { shop_id: { $exists: false } }],
+      });
+    }
+    if (status && status.toLowerCase() !== 'all') {
+      andConditions.push({ $or: [{ delivery_status: status }, { status }] });
+    }
+    if (region) {
+      andConditions.push({ assignedRegions: { $regex: `^${escapeRegex(region)}$`, $options: 'i' } });
+    }
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      andConditions.push({
+        $or: [
+          { employeeId: rx },
+          { delivery_id: rx },
+          { fullName: rx },
+          { delivery_full_name: rx },
+          { name: rx },
+          { email: rx },
+          { delivery_email: rx },
+          { phone: rx },
+          { delivery_phone_number: rx },
+          { city: rx },
+        ],
+      });
+    }
+
+    const filter = andConditions.length > 0 ? { $and: andConditions } : {};
+    const collection = getDb().collection(DELIVERY_WORKERS);
+    const [total, profiles] = await Promise.all([
+      collection.countDocuments(filter),
+      collection
+        .find(filter, { projection: WORKER_LIST_PROJECTION })
+        .sort({ createdAt: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit)
+        .toArray(),
+    ]);
+
+    const agents = profiles.map((profile: any) => deliveryWorker(profile, profile));
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Delivery agents fetched.', { agents, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch delivery agents.', data: null, error: String(error) });
   }
@@ -2004,11 +2014,13 @@ router.get('/delivery/agents', async (req, res) => {
 
 router.get('/delivery/agents/:employeeId', async (req, res) => {
   try {
-    const profile = await getDb().collection(DELIVERY_WORKERS).findOne({ employeeId: req.params.employeeId });
+    const profile = await getDb()
+      .collection(DELIVERY_WORKERS)
+      .findOne({ employeeId: req.params.employeeId }, { projection: { passwordHash: 0, hashedPassword: 0, password: 0 } });
     if (!profile) return response404(res, 'Delivery agent not found.');
-    res.json(toSuccess('Delivery agent fetched.', { agent: deliveryWorker(profile, profile) }));
+    return res.json(toSuccess('Delivery agent fetched.', { agent: deliveryWorker(profile, profile) }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch delivery agent.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to fetch delivery agent.', data: null, error: String(error) });
   }
 });
 
@@ -2038,9 +2050,9 @@ router.post('/delivery/agents/:employeeId/reset-password', async (req, res) => {
     }
 
     const result = await resetDeliveryWorkerPassword(req.params.employeeId, newPassword, String(req.body.admin_id || req.body.performedBy || 'admin'));
-    res.json(toSuccess('Delivery agent password reset.', result));
+    return res.json(toSuccess('Delivery agent password reset.', result));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to reset delivery agent password.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to reset delivery agent password.', data: null, error: String(error) });
   }
 });
 
@@ -2111,23 +2123,64 @@ router.patch('/delivery/agents/:employeeId/block', async (req, res) => {
 
 router.get('/service/executors', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 20));
-    const q = clean(req.query.q);
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 200 });
+    const q = clean(req.query.q || req.query.search);
     const status = clean(req.query.status);
     const category = clean(req.query.category);
     const shop_id = clean(req.query.shop_id);
-    const profiles = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
-    const workers = profiles.map((profile: any) => serviceWorker(profile, profile));
-    const filtered = workers.filter((worker: any) => {
-      const workerShopId = clean(worker.shop_id);
-      if (shop_id && workerShopId && workerShopId !== shop_id) return false;
-      if (status && worker.status !== status) return false;
-      if (category && !worker.serviceCategories.some((value: any) => value.toLowerCase() === category.toLowerCase())) return false;
-      if (q && !`${worker.employeeId} ${worker.fullName} ${worker.email} ${worker.phone} ${worker.city}`.toLowerCase().includes(q.toLowerCase())) return false;
-      return true;
-    });
-    res.json(toSuccess('Service executors fetched.', { executors: filtered.slice((page - 1) * limit, (page - 1) * limit + limit), total: filtered.length, page, pages: Math.max(1, Math.ceil(filtered.length / limit)) }));
+
+    const andConditions: Record<string, unknown>[] = [];
+    if (shop_id) {
+      andConditions.push({
+        $or: [{ shop_id }, { shop_id: '' }, { shop_id: null }, { shop_id: { $exists: false } }],
+      });
+    }
+    if (status && status.toLowerCase() !== 'all') {
+      andConditions.push({ $or: [{ provider_status: status }, { status }] });
+    }
+    if (category) {
+      const catPattern = `^${escapeRegex(category)}$`;
+      andConditions.push({
+        $or: [
+          { serviceCategories: { $regex: catPattern, $options: 'i' } },
+          { assignedCategories: { $regex: catPattern, $options: 'i' } },
+        ],
+      });
+    }
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      andConditions.push({
+        $or: [
+          { employeeId: rx },
+          { provider_id: rx },
+          { operatorId: rx },
+          { fullName: rx },
+          { provider_name: rx },
+          { name: rx },
+          { email: rx },
+          { provider_email: rx },
+          { phone: rx },
+          { provider_phone_number: rx },
+          { city: rx },
+        ],
+      });
+    }
+
+    const filter = andConditions.length > 0 ? { $and: andConditions } : {};
+    const collection = getDb().collection(SERVICE_WORKERS);
+    const [total, profiles] = await Promise.all([
+      collection.countDocuments(filter),
+      collection
+        .find(filter, { projection: WORKER_LIST_PROJECTION })
+        .sort({ createdAt: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit)
+        .toArray(),
+    ]);
+
+    const executors = profiles.map((profile: any) => serviceWorker(profile, profile));
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Service executors fetched.', { executors, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch service executors.', data: null, error: String(error) });
   }
@@ -2135,11 +2188,13 @@ router.get('/service/executors', async (req, res) => {
 
 router.get('/service/executors/:employeeId', async (req, res) => {
   try {
-    const profile = await getDb().collection(SERVICE_WORKERS).findOne({ employeeId: req.params.employeeId });
+    const profile = await getDb()
+      .collection(SERVICE_WORKERS)
+      .findOne({ employeeId: req.params.employeeId }, { projection: { passwordHash: 0, hashedPassword: 0, password: 0 } });
     if (!profile) return response404(res, 'Service executor not found.');
-    res.json(toSuccess('Service executor fetched.', { executor: serviceWorker(profile, profile) }));
+    return res.json(toSuccess('Service executor fetched.', { executor: serviceWorker(profile, profile) }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to fetch service executor.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to fetch service executor.', data: null, error: String(error) });
   }
 });
 
@@ -2169,9 +2224,9 @@ router.post('/service/executors/:employeeId/reset-password', async (req, res) =>
     }
 
     const result = await resetServiceWorkerPassword(req.params.employeeId, newPassword, String(req.body.admin_id || req.body.performedBy || 'admin'));
-    res.json(toSuccess('Service executor password reset.', result));
+    return res.json(toSuccess('Service executor password reset.', result));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to reset service executor password.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to reset service executor password.', data: null, error: String(error) });
   }
 });
 
@@ -2222,15 +2277,6 @@ router.post('/delivery/assignments', async (req, res) => {
   }
 });
 
-router.post('/delivery/agents/:employeeId/assignments', async (req, res) => {
-  try {
-    const document = await createDeliveryAssignment(req.body as Record<string, unknown>, req.params.employeeId);
-    res.status(201).json(toSuccess('Delivery assignment created.', document));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to create delivery assignment.', data: null, error: String(error) });
-  }
-});
-
 router.post('/service/assignments', async (req, res) => {
   try {
     const document = await createServiceAssignment(req.body as Record<string, unknown>);
@@ -2240,48 +2286,34 @@ router.post('/service/assignments', async (req, res) => {
   }
 });
 
-router.post('/service/executors/:employeeId/assignments', async (req, res) => {
-  try {
-    const document = await createServiceAssignment(req.body as Record<string, unknown>, req.params.employeeId);
-    res.status(201).json(toSuccess('Service assignment created.', document));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to create service assignment.', data: null, error: String(error) });
-  }
-});
-
 router.get('/delivery/assignments', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const status = clean(req.query.status);
-    const q = clean(req.query.q);
+    const q = clean(req.query.q || req.query.search);
     const shop_id = clean(req.query.shop_id);
     const filter: Record<string, unknown> = {};
     if (employeeId) filter.employeeId = employeeId;
     if (status) filter.status = status;
-    if (shop_id) {
-      filter.shop_id = shop_id;
-    }
+    if (shop_id) filter.shop_id = shop_id;
     if (q) {
-      const qCondition = [
-        { assignmentId: new RegExp(q, 'i') },
-        { order_id: new RegExp(q, 'i') },
-        { employeeId: new RegExp(q, 'i') },
-        { customerName: new RegExp(q, 'i') },
-        { customerPhone: new RegExp(q, 'i') },
+      const rx = new RegExp(escapeRegex(q), 'i');
+      filter.$or = [
+        { assignmentId: rx },
+        { order_id: rx },
+        { employeeId: rx },
+        { customerName: rx },
+        { customerPhone: rx },
       ];
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, { $or: qCondition }];
-        delete filter.$or;
-      } else {
-        filter.$or = qCondition;
-      }
     }
     const collection = getDb().collection(DELIVERY_ASSIGNMENTS);
-    const total = await collection.countDocuments(filter);
-    const assignments = await collection.find(filter).sort({ assignedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Delivery assignments fetched.', { assignments, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const [total, assignments] = await Promise.all([
+      collection.countDocuments(filter),
+      collection.find(filter).sort({ assignedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Delivery assignments fetched.', { assignments, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load delivery assignments.', data: null, error: String(error) });
   }
@@ -2289,21 +2321,22 @@ router.get('/delivery/assignments', async (req, res) => {
 
 router.get('/delivery/assignments/:assignmentId', async (req, res) => {
   try {
-    const assignment = await getDb().collection(DELIVERY_ASSIGNMENTS).findOne({ assignmentId: req.params.assignmentId });
+    const [assignment, logs] = await Promise.all([
+      getDb().collection(DELIVERY_ASSIGNMENTS).findOne({ assignmentId: req.params.assignmentId }),
+      getDb()
+        .collection(DELIVERY_ASSIGNMENT_LOGS)
+        .find({ assignmentId: req.params.assignmentId })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .toArray(),
+    ]);
     if (!assignment) {
       return response404(res, 'Delivery assignment not found.');
     }
 
-    const logs = await getDb()
-      .collection(DELIVERY_ASSIGNMENT_LOGS)
-      .find({ assignmentId: req.params.assignmentId })
-      .sort({ createdAt: -1 })
-      .limit(50)
-      .toArray();
-
-    res.json(toSuccess('Delivery assignment fetched.', { assignment, logs }));
+    return res.json(toSuccess('Delivery assignment fetched.', { assignment, logs }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to load delivery assignment.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to load delivery assignment.', data: null, error: String(error) });
   }
 });
 
@@ -2315,12 +2348,14 @@ router.patch('/delivery/assignments/:assignmentId/reassign', async (req, res) =>
     }
 
     const assignmentCollection = getDb().collection(DELIVERY_ASSIGNMENTS);
-    const assignment = await assignmentCollection.findOne({ assignmentId: req.params.assignmentId });
+    const [assignment, targetWorker] = await Promise.all([
+      assignmentCollection.findOne({ assignmentId: req.params.assignmentId }),
+      getDb().collection(DELIVERY_WORKERS).findOne({ employeeId: newEmployeeId }, { projection: { _id: 1 } }),
+    ]);
+
     if (!assignment) {
       return response404(res, 'Delivery assignment not found.');
     }
-
-    const targetWorker = await getDb().collection(DELIVERY_WORKERS).findOne({ employeeId: newEmployeeId });
     if (!targetWorker) {
       return response404(res, 'Target delivery agent not found.');
     }
@@ -2328,57 +2363,58 @@ router.patch('/delivery/assignments/:assignmentId/reassign', async (req, res) =>
     const admin_id = String(req.body.admin_id || req.body.performedBy || 'admin');
     const reason = clean(req.body.reason || req.body.notes || 'Manual reassignment');
     const now = new Date().toISOString();
+    const assignmentLogId = await nextSequenceId('DLV-ASG-LOG');
 
-    await assignmentCollection.updateOne(
-      { assignmentId: req.params.assignmentId },
-      {
-        $set: {
-          employeeId: newEmployeeId,
-          status: 'assigned',
-          reassignedFromEmployeeId: String(assignment.employeeId || ''),
-          reassignedAt: now,
-          updatedAt: now,
+    await Promise.all([
+      assignmentCollection.updateOne(
+        { assignmentId: req.params.assignmentId },
+        {
+          $set: {
+            employeeId: newEmployeeId,
+            status: 'assigned',
+            reassignedFromEmployeeId: String(assignment.employeeId || ''),
+            reassignedAt: now,
+            updatedAt: now,
+          },
         },
-      },
-    );
+      ),
+      writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
+        assignmentLogId,
+        assignmentId: req.params.assignmentId,
+        employeeId: newEmployeeId,
+        previousEmployeeId: String(assignment.employeeId || ''),
+        previousStatus: String(assignment.status || 'assigned'),
+        newStatus: 'assigned',
+        action: 'assignment_reassigned',
+        reason,
+        performedBy: admin_id,
+        createdAt: now,
+      }),
+      writeActivity(DELIVERY_ACTIVITY, {
+        employeeId: newEmployeeId,
+        action: 'assignment_reassigned',
+        admin_id,
+        details: { assignmentId: req.params.assignmentId, previousEmployeeId: String(assignment.employeeId || ''), reason },
+      }),
+      writeNotification(DELIVERY_NOTIFICATIONS, {
+        employeeId: newEmployeeId,
+        title: 'Delivery reassigned',
+        body: `Order ${String(assignment.order_id || '')} was reassigned to you.`,
+        category: 'assignment',
+        severity: 'info',
+        meta: { assignmentId: req.params.assignmentId, previousEmployeeId: String(assignment.employeeId || '') },
+      }),
+    ]);
 
-    await writeStatusLog(DELIVERY_ASSIGNMENT_LOGS, {
-      assignmentLogId: nextId('DLV-ASG-LOG', await getDb().collection(DELIVERY_ASSIGNMENT_LOGS).countDocuments({})),
-      assignmentId: req.params.assignmentId,
-      employeeId: newEmployeeId,
-      previousEmployeeId: String(assignment.employeeId || ''),
-      previousStatus: String(assignment.status || 'assigned'),
-      newStatus: 'assigned',
-      action: 'assignment_reassigned',
-      reason,
-      performedBy: admin_id,
-      createdAt: now,
-    });
-
-    await writeActivity(DELIVERY_ACTIVITY, {
-      employeeId: newEmployeeId,
-      action: 'assignment_reassigned',
-      admin_id,
-      details: { assignmentId: req.params.assignmentId, previousEmployeeId: String(assignment.employeeId || ''), reason },
-    });
-
-    await writeNotification(DELIVERY_NOTIFICATIONS, {
-      employeeId: newEmployeeId,
-      title: 'Delivery reassigned',
-      body: `Order ${String(assignment.order_id || '')} was reassigned to you.`,
-      category: 'assignment',
-      severity: 'info',
-      meta: { assignmentId: req.params.assignmentId, previousEmployeeId: String(assignment.employeeId || '') },
-    });
-
-    res.json(toSuccess('Delivery assignment reassigned.', {
+    invalidateAdminSummaryCaches();
+    return res.json(toSuccess('Delivery assignment reassigned.', {
       assignmentId: req.params.assignmentId,
       previousEmployeeId: String(assignment.employeeId || ''),
       employeeId: newEmployeeId,
       status: 'assigned',
     }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to reassign delivery.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to reassign delivery.', data: null, error: String(error) });
   }
 });
 
@@ -2390,9 +2426,9 @@ router.patch('/delivery/assignments/:assignmentId/status', async (req, res) => {
     }
 
     const result = await updateDeliveryAssignmentStatus(req.params.assignmentId, req.body as Record<string, unknown>, status, 'assignment_status_updated');
-    res.json(toSuccess('Delivery assignment status updated.', result));
+    return res.json(toSuccess('Delivery assignment status updated.', result));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to update assignment status.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to update assignment status.', data: null, error: String(error) });
   }
 });
 
@@ -2407,31 +2443,32 @@ router.delete('/delivery/assignments/:assignmentId', async (req, res) => {
 
 router.get('/delivery/deliveries/active', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const status = clean(req.query.status);
-    const q = clean(req.query.q);
+    const q = clean(req.query.q || req.query.search);
     const collection = getDb().collection(DELIVERY_ASSIGNMENTS);
     const filter: Record<string, unknown> = { status: { $in: ['assigned', 'accepted', 'picked_up', 'in_transit', 'near_destination', 'delayed', 'delivered', 'failed'] } };
     if (employeeId) filter.employeeId = employeeId;
-    if (status) {
-      filter.status = status;
-    }
+    if (status) filter.status = status;
     if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
       filter.$or = [
-        { assignmentId: new RegExp(q, 'i') },
-        { order_id: new RegExp(q, 'i') },
-        { employeeId: new RegExp(q, 'i') },
-        { customerName: new RegExp(q, 'i') },
-        { customerPhone: new RegExp(q, 'i') },
-        { pickupAddress: new RegExp(q, 'i') },
-        { deliveryAddress: new RegExp(q, 'i') },
+        { assignmentId: rx },
+        { order_id: rx },
+        { employeeId: rx },
+        { customerName: rx },
+        { customerPhone: rx },
+        { pickupAddress: rx },
+        { deliveryAddress: rx },
       ];
     }
-    const total = await collection.countDocuments(filter);
-    const assignments = await collection.find(filter).sort({ assignedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Active deliveries fetched.', { assignments, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const [total, assignments] = await Promise.all([
+      collection.countDocuments(filter),
+      collection.find(filter).sort({ assignedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Active deliveries fetched.', { assignments, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load active deliveries.', data: null, error: String(error) });
   }
@@ -2439,23 +2476,43 @@ router.get('/delivery/deliveries/active', async (req, res) => {
 
 router.get('/service/assignments', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const status = clean(req.query.status);
     const shop_id = clean(req.query.shop_id);
     const filter: Record<string, unknown> = {};
     if (employeeId) filter.employeeId = employeeId;
     if (status) filter.status = status;
-    if (shop_id) {
-      filter.shop_id = shop_id;
-    }
+    if (shop_id) filter.shop_id = shop_id;
+
     const collection = getDb().collection(SERVICE_ASSIGNMENTS);
-    const total = await collection.countDocuments(filter);
-    const assignments = await collection.find(filter).sort({ assignedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Service assignments fetched.', { assignments, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const [total, assignments] = await Promise.all([
+      collection.countDocuments(filter),
+      collection.find(filter).sort({ assignedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Service assignments fetched.', { assignments, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service assignments.', data: null, error: String(error) });
+  }
+});
+
+// Registered before /:assignmentId so "active" is never shadowed as an assignmentId
+router.get('/service/assignments/active', async (req, res) => {
+  try {
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
+    const employeeId = clean(req.query.employeeId);
+    const collection = getDb().collection(SERVICE_ASSIGNMENTS);
+    const filter: Record<string, unknown> = { status: { $in: ['assigned', 'accepted', 'in_progress', 'paused', 'completed', 'failed'] } };
+    if (employeeId) filter.employeeId = employeeId;
+    const [total, assignments] = await Promise.all([
+      collection.countDocuments(filter),
+      collection.find(filter).sort({ assignedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Active service assignments fetched.', { assignments, ...meta }));
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to load active service assignments.', data: null, error: String(error) });
   }
 });
 
@@ -2466,9 +2523,9 @@ router.get('/service/assignments/:assignmentId', async (req, res) => {
       return response404(res, 'Service assignment not found.');
     }
 
-    res.json(toSuccess('Service assignment fetched.', { assignment }));
+    return res.json(toSuccess('Service assignment fetched.', { assignment }));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to load service assignment.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to load service assignment.', data: null, error: String(error) });
   }
 });
 
@@ -2499,53 +2556,35 @@ router.delete('/service/assignments/:assignmentId', async (req, res) => {
   }
 });
 
-router.get('/service/assignments/active', async (req, res) => {
-  try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
-    const employeeId = clean(req.query.employeeId);
-    const collection = getDb().collection(SERVICE_ASSIGNMENTS);
-    const filter: Record<string, unknown> = { status: { $in: ['assigned', 'accepted', 'in_progress', 'paused', 'completed', 'failed'] } };
-    if (employeeId) filter.employeeId = employeeId;
-    const total = await collection.countDocuments(filter);
-    const assignments = await collection.find(filter).sort({ assignedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Active service assignments fetched.', { assignments, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to load active service assignments.', data: null, error: String(error) });
-  }
-});
-
 router.get('/delivery/activity-monitoring', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const activityType = clean(req.query.activityType || req.query.action);
-    const q = clean(req.query.q);
+    const q = clean(req.query.q || req.query.search);
     const filter: Record<string, unknown> = {};
 
-    if (employeeId) {
-      filter.employeeId = employeeId;
-    }
-
-    if (activityType) {
-      filter.action = activityType;
-    }
-
+    if (employeeId) filter.employeeId = employeeId;
+    if (activityType) filter.action = activityType;
     if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
       filter.$or = [
-        { action: new RegExp(q, 'i') },
-        { employeeId: new RegExp(q, 'i') },
-        { admin_id: new RegExp(q, 'i') },
-        { 'details.reason': new RegExp(q, 'i') },
-        { 'details.status': new RegExp(q, 'i') },
-        { 'details.assignmentId': new RegExp(q, 'i') },
+        { action: rx },
+        { employeeId: rx },
+        { admin_id: rx },
+        { 'details.reason': rx },
+        { 'details.status': rx },
+        { 'details.assignmentId': rx },
       ];
     }
 
-    const total = await getDb().collection(DELIVERY_ACTIVITY).countDocuments(filter);
-    const logs = await getDb().collection(DELIVERY_ACTIVITY).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Delivery activity fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const col = getDb().collection(DELIVERY_ACTIVITY);
+    const [total, logs] = await Promise.all([
+      col.countDocuments(filter),
+      col.find(filter).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Delivery activity fetched.', { logs, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load delivery activity.', data: null, error: String(error) });
   }
@@ -2553,35 +2592,33 @@ router.get('/delivery/activity-monitoring', async (req, res) => {
 
 router.get('/service/activity-monitoring', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const activityType = clean(req.query.activityType || req.query.action);
-    const q = clean(req.query.q);
+    const q = clean(req.query.q || req.query.search);
     const filter: Record<string, unknown> = {};
 
-    if (employeeId) {
-      filter.employeeId = employeeId;
-    }
-
-    if (activityType) {
-      filter.action = activityType;
-    }
-
+    if (employeeId) filter.employeeId = employeeId;
+    if (activityType) filter.action = activityType;
     if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
       filter.$or = [
-        { action: new RegExp(q, 'i') },
-        { employeeId: new RegExp(q, 'i') },
-        { admin_id: new RegExp(q, 'i') },
-        { 'details.reason': new RegExp(q, 'i') },
-        { 'details.status': new RegExp(q, 'i') },
-        { 'details.assignmentId': new RegExp(q, 'i') },
+        { action: rx },
+        { employeeId: rx },
+        { admin_id: rx },
+        { 'details.reason': rx },
+        { 'details.status': rx },
+        { 'details.assignmentId': rx },
       ];
     }
 
-    const total = await getDb().collection(SERVICE_ACTIVITY).countDocuments(filter);
-    const logs = await getDb().collection(SERVICE_ACTIVITY).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Service activity fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const col = getDb().collection(SERVICE_ACTIVITY);
+    const [total, logs] = await Promise.all([
+      col.countDocuments(filter),
+      col.find(filter).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Service activity fetched.', { logs, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service activity.', data: null, error: String(error) });
   }
@@ -2590,21 +2627,68 @@ router.get('/service/activity-monitoring', async (req, res) => {
 router.get('/delivery/analytics', async (req, res) => {
   try {
     const shop_id = clean(req.query.shop_id);
-    let workers = await getDb().collection(DELIVERY_WORKERS).find({}).toArray();
-    let assignments = await getDb().collection(DELIVERY_ASSIGNMENTS).find({}).toArray();
-    if (shop_id) {
-      workers = workers.filter((worker: any) => clean(worker.shop_id) === shop_id);
-      assignments = assignments.filter((assignment: any) => clean(assignment.shop_id) === shop_id);
+    const cacheKey = `${CACHE_KEYS.DELIVERY_ANALYTICS_PREFIX}${shop_id || 'all'}`;
+    const cached = adminSummaryCache.get<Record<string, unknown>>(cacheKey);
+    if (cached) {
+      res.json(toSuccess('Delivery analytics fetched.', { stats: cached }));
+      return;
     }
-    res.json(toSuccess('Delivery analytics fetched.', {
-      stats: {
-        totalWorkers: workers.length,
-        activeWorkers: workers.filter((worker: any) => ['active', 'online', 'busy'].includes(String(worker.status || '').toLowerCase())).length,
-        suspendedWorkers: workers.filter((worker: any) => ['suspended', 'blocked'].includes(String(worker.status || '').toLowerCase())).length,
-        activeAssignments: assignments.filter((assignment: any) => ['assigned', 'accepted', 'picked_up', 'in_transit'].includes(String(assignment.status || '').toLowerCase())).length,
-        completedAssignments: assignments.filter((assignment: any) => ['delivered', 'completed'].includes(String(assignment.status || '').toLowerCase())).length,
-      },
-    }));
+
+    const matchStage = shop_id ? [{ $match: { shop_id } }] : [];
+    const db = getDb();
+
+    const [workerAgg, assignmentAgg] = await Promise.all([
+      db.collection(DELIVERY_WORKERS).aggregate([
+        ...matchStage,
+        {
+          $group: {
+            _id: null,
+            totalWorkers: { $sum: 1 },
+            activeWorkers: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['active', 'online', 'busy']] }, 1, 0],
+              },
+            },
+            suspendedWorkers: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['suspended', 'blocked']] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]).toArray(),
+      db.collection(DELIVERY_ASSIGNMENTS).aggregate([
+        ...matchStage,
+        {
+          $group: {
+            _id: null,
+            activeAssignments: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['assigned', 'accepted', 'picked_up', 'in_transit']] }, 1, 0],
+              },
+            },
+            completedAssignments: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['delivered', 'completed']] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]).toArray(),
+    ]);
+
+    const wRow = workerAgg[0] || {};
+    const aRow = assignmentAgg[0] || {};
+    const stats = {
+      totalWorkers: Number(wRow.totalWorkers || 0),
+      activeWorkers: Number(wRow.activeWorkers || 0),
+      suspendedWorkers: Number(wRow.suspendedWorkers || 0),
+      activeAssignments: Number(aRow.activeAssignments || 0),
+      completedAssignments: Number(aRow.completedAssignments || 0),
+    };
+
+    adminSummaryCache.set(cacheKey, stats, 20_000);
+    res.json(toSuccess('Delivery analytics fetched.', { stats }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load delivery analytics.', data: null, error: String(error) });
   }
@@ -2613,21 +2697,68 @@ router.get('/delivery/analytics', async (req, res) => {
 router.get('/service/analytics', async (req, res) => {
   try {
     const shop_id = clean(req.query.shop_id);
-    let workers = await getDb().collection(SERVICE_WORKERS).find({}).toArray();
-    let assignments = await getDb().collection(SERVICE_ASSIGNMENTS).find({}).toArray();
-    if (shop_id) {
-      workers = workers.filter((worker: any) => clean(worker.shop_id) === shop_id);
-      assignments = assignments.filter((assignment: any) => clean(assignment.shop_id) === shop_id);
+    const cacheKey = `${CACHE_KEYS.SERVICE_ANALYTICS_PREFIX}${shop_id || 'all'}`;
+    const cached = adminSummaryCache.get<Record<string, unknown>>(cacheKey);
+    if (cached) {
+      res.json(toSuccess('Service analytics fetched.', { stats: cached }));
+      return;
     }
-    res.json(toSuccess('Service analytics fetched.', {
-      stats: {
-        totalWorkers: workers.length,
-        activeWorkers: workers.filter((worker: any) => ['active', 'online', 'busy'].includes(String(worker.status || '').toLowerCase())).length,
-        suspendedWorkers: workers.filter((worker: any) => ['suspended', 'blocked'].includes(String(worker.status || '').toLowerCase())).length,
-        activeAssignments: assignments.filter((assignment: any) => ['assigned', 'accepted', 'in_progress', 'paused'].includes(String(assignment.status || '').toLowerCase())).length,
-        completedAssignments: assignments.filter((assignment: any) => ['completed'].includes(String(assignment.status || '').toLowerCase())).length,
-      },
-    }));
+
+    const matchStage = shop_id ? [{ $match: { shop_id } }] : [];
+    const db = getDb();
+
+    const [workerAgg, assignmentAgg] = await Promise.all([
+      db.collection(SERVICE_WORKERS).aggregate([
+        ...matchStage,
+        {
+          $group: {
+            _id: null,
+            totalWorkers: { $sum: 1 },
+            activeWorkers: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['active', 'online', 'busy']] }, 1, 0],
+              },
+            },
+            suspendedWorkers: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['suspended', 'blocked']] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]).toArray(),
+      db.collection(SERVICE_ASSIGNMENTS).aggregate([
+        ...matchStage,
+        {
+          $group: {
+            _id: null,
+            activeAssignments: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$status', ''] } }, ['assigned', 'accepted', 'in_progress', 'paused']] }, 1, 0],
+              },
+            },
+            completedAssignments: {
+              $sum: {
+                $cond: [{ $eq: [{ $toLower: { $ifNull: ['$status', ''] } }, 'completed'] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]).toArray(),
+    ]);
+
+    const wRow = workerAgg[0] || {};
+    const aRow = assignmentAgg[0] || {};
+    const stats = {
+      totalWorkers: Number(wRow.totalWorkers || 0),
+      activeWorkers: Number(wRow.activeWorkers || 0),
+      suspendedWorkers: Number(wRow.suspendedWorkers || 0),
+      activeAssignments: Number(aRow.activeAssignments || 0),
+      completedAssignments: Number(aRow.completedAssignments || 0),
+    };
+
+    adminSummaryCache.set(cacheKey, stats, 20_000);
+    res.json(toSuccess('Service analytics fetched.', { stats }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service analytics.', data: null, error: String(error) });
   }
@@ -2635,16 +2766,54 @@ router.get('/service/analytics', async (req, res) => {
 
 router.get('/delivery/cod/status', async (_req, res) => {
   try {
-    const assignments = await getDb().collection(DELIVERY_ASSIGNMENTS).find({ isCOD: true }).toArray();
-    const totalDue = assignments.reduce((sum: number, assignment: any) => sum + Number(assignment.codAmount || 0), 0);
-    const settledAssignments = assignments.filter((assignment: any) => String(assignment.codSettlementStatus || 'pending') === 'settled');
-    const totalCollected = settledAssignments.reduce((sum: number, assignment: any) => sum + Number(assignment.codAmount || 0), 0);
+    const aggResult = await getDb()
+      .collection(DELIVERY_ASSIGNMENTS)
+      .aggregate([
+        { $match: { isCOD: true } },
+        {
+          $group: {
+            _id: null,
+            totalCount: { $sum: 1 },
+            totalDue: { $sum: { $toDouble: { $ifNull: ['$codAmount', 0] } } },
+            totalCollected: {
+              $sum: {
+                $cond: [
+                  { $eq: [{ $ifNull: ['$codSettlementStatus', 'pending'] }, 'settled'] },
+                  { $toDouble: { $ifNull: ['$codAmount', 0] } },
+                  0,
+                ],
+              },
+            },
+            settledCount: {
+              $sum: {
+                $cond: [{ $eq: [{ $ifNull: ['$codSettlementStatus', 'pending'] }, 'settled'] }, 1, 0],
+              },
+            },
+            pendingCount: {
+              $sum: {
+                $cond: [{ $ne: [{ $ifNull: ['$codSettlementStatus', 'pending'] }, 'settled'] }, 1, 0],
+              },
+            },
+            flaggedCount: {
+              $sum: {
+                $cond: [{ $in: [{ $toLower: { $ifNull: ['$codSettlementStatus', ''] } }, ['flagged', 'disputed']] }, 1, 0],
+              },
+            },
+          },
+        },
+      ])
+      .toArray();
+
+    const row = aggResult[0] || {};
+    const totalCount = Number(row.totalCount || 0);
+    const totalDue = Number(row.totalDue || 0);
+    const totalCollected = Number(row.totalCollected || 0);
+    const settledCount = Number(row.settledCount || 0);
+    const pendingCount = Number(row.pendingCount || 0);
+    const flaggedCount = Number(row.flaggedCount || 0);
     const pending = Math.max(0, totalDue - totalCollected);
-    const pendingCount = assignments.filter((assignment: any) => String(assignment.codSettlementStatus || 'pending') !== 'settled').length;
-    const settledCount = settledAssignments.length;
-    const flaggedCount = assignments.filter((assignment: any) => ['flagged', 'disputed'].includes(String(assignment.codSettlementStatus || '').toLowerCase())).length;
-    const averageTicket = assignments.length > 0 ? totalDue / assignments.length : 0;
-    const settlementRate = assignments.length > 0 ? (settledCount / assignments.length) * 100 : 0;
+    const averageTicket = totalCount > 0 ? totalDue / totalCount : 0;
+    const settlementRate = totalCount > 0 ? (settledCount / totalCount) * 100 : 0;
 
     res.json(toSuccess('COD summary fetched.', {
       summary: {
@@ -2666,34 +2835,31 @@ router.get('/delivery/cod/status', async (_req, res) => {
 
 router.get('/delivery/cod/settlements', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const status = clean(req.query.status);
     const employeeId = clean(req.query.employeeId);
-    const q = clean(req.query.q);
+    const q = clean(req.query.q || req.query.search);
     const filter: Record<string, unknown> = {};
 
-    if (status) {
-      filter.status = status;
-    }
-
-    if (employeeId) {
-      filter.employeeId = employeeId;
-    }
-
+    if (status) filter.status = status;
+    if (employeeId) filter.employeeId = employeeId;
     if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
       filter.$or = [
-        { settlementBatchId: new RegExp(q, 'i') },
-        { employeeId: new RegExp(q, 'i') },
-        { notes: new RegExp(q, 'i') },
-        { processedBy: new RegExp(q, 'i') },
+        { settlementBatchId: rx },
+        { employeeId: rx },
+        { notes: rx },
+        { processedBy: rx },
       ];
     }
 
     const collection = getDb().collection(DELIVERY_COD_SETTLEMENTS);
-    const total = await collection.countDocuments(filter);
-    const settlements = await collection.find(filter).sort({ processedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('COD settlements fetched.', { settlements, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const [total, settlements] = await Promise.all([
+      collection.countDocuments(filter),
+      collection.find(filter).sort({ processedAt: -1, createdAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('COD settlements fetched.', { settlements, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load COD settlements.', data: null, error: String(error) });
   }
@@ -2720,33 +2886,22 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
       filter.codSettlementStatus = { $ne: 'settled' };
     }
 
-    const assignments = await assignmentCollection.find(filter).toArray();
+    const assignments = await assignmentCollection
+      .find(filter, { projection: { assignmentId: 1, codAmount: 1 } })
+      .toArray();
 
     if (assignments.length === 0) {
       return res.status(404).json({ success: false, message: 'No COD assignments matched the settlement request.', data: null, error: null });
     }
 
-    const settlementBatchId = nextId('DLV-COD-BATCH', await getDb().collection(DELIVERY_COD_SETTLEMENTS).countDocuments({}));
+    const settlementBatchId = await nextSequenceId('DLV-COD-BATCH');
     const now = new Date().toISOString();
     const totalAmount = assignments.reduce((sum: number, assignment: any) => sum + Number(assignment.codAmount || 0), 0);
-
-    await assignmentCollection.updateMany(
-      { assignmentId: { $in: assignments.map((assignment: any) => String(assignment.assignmentId)) } },
-      {
-        $set: {
-          codSettlementStatus: status,
-          codSettledAt: now,
-          codSettlementBatchId: settlementBatchId,
-          codSettlementNotes: notes,
-          codCollectedBy: employeeId || null,
-          updatedAt: now,
-        },
-      },
-    );
+    const matchedIds = assignments.map((assignment: any) => String(assignment.assignmentId));
 
     const settlementDocument = {
       settlementBatchId,
-      assignmentIds: assignments.map((assignment: any) => String(assignment.assignmentId)),
+      assignmentIds: matchedIds,
       employeeId: employeeId || null,
       status,
       totalAmount,
@@ -2758,18 +2913,33 @@ router.post('/delivery/cod/settlements/process', async (req, res) => {
       updatedAt: now,
     };
 
-    await getDb().collection(DELIVERY_COD_SETTLEMENTS).insertOne(settlementDocument);
+    await Promise.all([
+      assignmentCollection.updateMany(
+        { assignmentId: { $in: matchedIds } },
+        {
+          $set: {
+            codSettlementStatus: status,
+            codSettledAt: now,
+            codSettlementBatchId: settlementBatchId,
+            codSettlementNotes: notes,
+            codCollectedBy: employeeId || null,
+            updatedAt: now,
+          },
+        },
+      ),
+      getDb().collection(DELIVERY_COD_SETTLEMENTS).insertOne(settlementDocument),
+      writeActivity(DELIVERY_ACTIVITY, {
+        employeeId: employeeId || admin_id,
+        action: 'cod_settlement_processed',
+        admin_id,
+        details: settlementDocument,
+      }),
+    ]);
 
-    await writeActivity(DELIVERY_ACTIVITY, {
-      employeeId: employeeId || admin_id,
-      action: 'cod_settlement_processed',
-      admin_id,
-      details: settlementDocument,
-    });
-
-    res.json(toSuccess('COD settlement processed.', settlementDocument));
+    invalidateAdminSummaryCaches();
+    return res.json(toSuccess('COD settlement processed.', settlementDocument));
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to process COD settlement.', data: null, error: String(error) });
+    return res.status(500).json({ success: false, message: 'Failed to process COD settlement.', data: null, error: String(error) });
   }
 });
 
@@ -2793,18 +2963,18 @@ router.get('/service/notifications', async (_req, res) => {
 
 router.get('/service/work-sessions', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const filter: Record<string, unknown> = {};
+    if (employeeId) filter.employeeId = employeeId;
 
-    if (employeeId) {
-      filter.employeeId = employeeId;
-    }
-
-    const total = await getDb().collection(SERVICE_STATUS_LOGS).countDocuments(filter);
-    const logs = await getDb().collection(SERVICE_STATUS_LOGS).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Service work sessions fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const col = getDb().collection(SERVICE_STATUS_LOGS);
+    const [total, logs] = await Promise.all([
+      col.countDocuments(filter),
+      col.find(filter).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Service work sessions fetched.', { logs, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load work sessions.', data: null, error: String(error) });
   }
@@ -2812,17 +2982,18 @@ router.get('/service/work-sessions', async (req, res) => {
 
 router.get('/delivery/status-logs', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const filter: Record<string, unknown> = {};
-    if (employeeId) {
-      filter.employeeId = employeeId;
-    }
+    if (employeeId) filter.employeeId = employeeId;
 
-    const total = await getDb().collection(DELIVERY_AGENT_STATUS_LOGS).countDocuments(filter);
-    const logs = await getDb().collection(DELIVERY_AGENT_STATUS_LOGS).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Delivery status logs fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const col = getDb().collection(DELIVERY_AGENT_STATUS_LOGS);
+    const [total, logs] = await Promise.all([
+      col.countDocuments(filter),
+      col.find(filter).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Delivery status logs fetched.', { logs, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load delivery status logs.', data: null, error: String(error) });
   }
@@ -2830,18 +3001,18 @@ router.get('/delivery/status-logs', async (req, res) => {
 
 router.get('/service/status-logs', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
     const employeeId = clean(req.query.employeeId);
     const filter: Record<string, unknown> = {};
+    if (employeeId) filter.employeeId = employeeId;
 
-    if (employeeId) {
-      filter.employeeId = employeeId;
-    }
-
-    const total = await getDb().collection(SERVICE_STATUS_LOGS).countDocuments(filter);
-    const logs = await getDb().collection(SERVICE_STATUS_LOGS).find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Service status logs fetched.', { logs, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const col = getDb().collection(SERVICE_STATUS_LOGS);
+    const [total, logs] = await Promise.all([
+      col.countDocuments(filter),
+      col.find(filter).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Service status logs fetched.', { logs, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service status logs.', data: null, error: String(error) });
   }
@@ -2849,11 +3020,14 @@ router.get('/service/status-logs', async (req, res) => {
 
 router.get('/delivery/locations', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
-    const total = await getDb().collection(DELIVERY_LOCATIONS).countDocuments({});
-    const locations = await getDb().collection(DELIVERY_LOCATIONS).find({}).sort({ recordedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Delivery locations fetched.', { locations, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
+    const col = getDb().collection(DELIVERY_LOCATIONS);
+    const [total, locations] = await Promise.all([
+      col.countDocuments({}),
+      col.find({}).sort({ recordedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Delivery locations fetched.', { locations, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load delivery locations.', data: null, error: String(error) });
   }
@@ -2861,11 +3035,14 @@ router.get('/delivery/locations', async (req, res) => {
 
 router.get('/service/locations', async (req, res) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.max(1, Number(req.query.limit || 25));
-    const total = await getDb().collection(SERVICE_LOCATIONS).countDocuments({});
-    const locations = await getDb().collection(SERVICE_LOCATIONS).find({}).sort({ recordedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray();
-    res.json(toSuccess('Service locations fetched.', { locations, total, page, pages: Math.max(1, Math.ceil(total / limit)) }));
+    const pagination = parsePagination(req.query, { defaultLimit: 25, maxLimit: 200 });
+    const col = getDb().collection(SERVICE_LOCATIONS);
+    const [total, locations] = await Promise.all([
+      col.countDocuments({}),
+      col.find({}).sort({ recordedAt: -1 }).skip(pagination.skip).limit(pagination.limit).toArray(),
+    ]);
+    const meta = buildPaginationMeta(total, pagination.page, pagination.limit);
+    res.json(toSuccess('Service locations fetched.', { locations, ...meta }));
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to load service locations.', data: null, error: String(error) });
   }

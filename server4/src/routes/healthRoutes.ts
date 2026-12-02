@@ -1,9 +1,17 @@
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import prisma from '../database/prisma';
+import { getSellerConnectionState, getWorkforceConnectionState } from '../database/mongodb';
 import { envValidation } from '../config/env';
 
 const router = Router();
+
+const MONGO_STATE_MAP: Record<number, string> = {
+  0: 'disconnected',
+  1: 'connected',
+  2: 'connecting',
+  3: 'disconnecting',
+};
 
 /**
  * GET /api/health
@@ -12,12 +20,8 @@ const router = Router();
  */
 router.get('/health', async (_req: Request, res: Response) => {
   const mongoState = mongoose.connection.readyState;
-  const mongoStateMap: Record<number, string> = {
-    0: 'disconnected',
-    1: 'connected',
-    2: 'connecting',
-    3: 'disconnecting',
-  };
+  const workforceState = getWorkforceConnectionState();
+  const sellerState = getSellerConnectionState();
   const mongoOk = mongoState === 1;
 
   let postgresOk = false;
@@ -35,7 +39,7 @@ router.get('/health', async (_req: Request, res: Response) => {
     uptime_seconds: Math.floor(process.uptime()),
     databases: {
       admin_mongodb: {
-        status: mongoStateMap[mongoState] ?? 'unknown',
+        status: MONGO_STATE_MAP[mongoState] ?? 'unknown',
         healthy: mongoOk,
         cluster: 'opentrade-admin',
         database: 'opentrade_admin_db',
@@ -45,8 +49,16 @@ router.get('/health', async (_req: Request, res: Response) => {
         healthy: postgresOk,
         note: 'Prisma pool query verification',
       },
-      workforce_mongodb: { status: 'secondary_connection', cluster: 'opentrade-workforce' },
-      seller_mongodb: { status: 'secondary_connection', cluster: 'opentrade-seller' },
+      workforce_mongodb: {
+        status: MONGO_STATE_MAP[workforceState] ?? 'unknown',
+        healthy: workforceState === 1,
+        cluster: 'opentrade-workforce',
+      },
+      seller_mongodb: {
+        status: MONGO_STATE_MAP[sellerState] ?? 'unknown',
+        healthy: sellerState === 1,
+        cluster: 'opentrade-seller',
+      },
     },
     environment: {
       valid: envValidation.isValid,
