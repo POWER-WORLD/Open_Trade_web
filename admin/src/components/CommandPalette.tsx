@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -57,14 +57,21 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
     }
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(focusTimer);
   }, [isOpen]);
 
   const filteredItems = useMemo(() => {
@@ -78,14 +85,10 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     });
   }, [query]);
 
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [filteredItems]);
-
-  const handleSelect = (item: PaletteItem) => {
+  const handleSelect = useCallback((item: PaletteItem) => {
     onClose();
     router.push(item.href);
-  };
+  }, [onClose, router]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -110,7 +113,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, filteredItems, selectedIndex]);
+  }, [isOpen, filteredItems, selectedIndex, handleSelect, onClose]);
 
   if (!isOpen) return null;
 
@@ -133,7 +136,10 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
             placeholder="Type a command, page, or search query... (e.g. Orders, Sellers)"
             className="w-full bg-transparent text-sm sm:text-base text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
           />
@@ -147,7 +153,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           {filteredItems.length === 0 ? (
             <div className="py-12 text-center text-zinc-500 text-sm">
               <p className="font-medium text-zinc-700">No matching results found</p>
-              <p className="text-xs text-zinc-400 mt-1">Try searching for keywords like "orders", "sellers", "settings", or "users".</p>
+              <p className="text-xs text-zinc-400 mt-1">Try searching for keywords like &quot;orders&quot;, &quot;sellers&quot;, &quot;settings&quot;, or &quot;users&quot;.</p>
             </div>
           ) : (
             <div className="space-y-1">

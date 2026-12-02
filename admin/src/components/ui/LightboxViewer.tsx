@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 
 interface LightboxProps {
   images: string[];
@@ -43,10 +44,13 @@ export default function LightboxViewer({ images, initialIndex = 0, open, onClose
             ✕
           </button>
           <div className="w-full h-full flex items-center justify-center p-4">
-            <img
+            <Image
               src={images[initialIndex]}
               alt={`Preview ${initialIndex + 1}`}
-              className="max-w-full max-h-[80vh] object-contain rounded-xl"
+              width={1200}
+              height={900}
+              unoptimized
+              className="max-w-full max-h-[80vh] w-auto h-auto object-contain rounded-xl"
             />
           </div>
         </div>

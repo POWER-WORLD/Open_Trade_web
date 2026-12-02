@@ -5,6 +5,9 @@ import { CalendarCheck, Search, RefreshCw, AlertCircle } from 'lucide-react';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { TableSkeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PaginationBar } from '@/components/ui/PaginationBar';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { adminFetchJson, buildAdminQueryUrl, extractPaginatedList } from '@/lib/adminClient';
 
 interface BookingRecord {
   booking_id?: string;
@@ -18,37 +21,78 @@ interface BookingRecord {
   booking_updated_at?: string;
 }
 
+const PAGE_SIZE = 25;
+
 export default function BookingsPage() {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isServerPaginated, setIsServerPaginated] = useState(false);
+  const [serverSummary, setServerSummary] = useState<{ totalValue?: number } | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadBookings = async () => {
       setIsLoading(true);
       setError('');
       try {
-        const response = await fetch('/api/admin/bookings', { cache: 'no-store' });
-        const payload = await response.json().catch(() => null);
-        if (!response.ok) {
-          throw new Error(payload?.error || 'Unable to load bookings.');
-        }
-        setBookings(Array.isArray(payload) ? payload : Array.isArray(payload?.bookings) ? payload.bookings : []);
-      } catch (err) {
+        const url = buildAdminQueryUrl('/api/admin/bookings', {
+          page,
+          limit: PAGE_SIZE,
+          search: debouncedSearch,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+        });
+
+        const payload = await adminFetchJson<unknown>(url, {
+          signal: controller.signal,
+          bypassCache: reloadToken > 0,
+        });
+
+        if (controller.signal.aborted) return;
+
+        const parsed = extractPaginatedList<BookingRecord>(
+          payload,
+          ['bookings', 'items'],
+          page,
+          PAGE_SIZE
+        );
+
+        setBookings(parsed.items);
+        setTotalItems(parsed.total);
+        setTotalPages(parsed.totalPages);
+        setIsServerPaginated(parsed.isPaginated);
+        setServerSummary((parsed.summary as { totalValue?: number } | undefined) ?? null);
+      } catch (err: unknown) {
+        if (controller.signal.aborted) return;
         setBookings([]);
+        setTotalItems(0);
+        setTotalPages(1);
+        setServerSummary(null);
         setError(err instanceof Error ? err.message : 'Unable to load bookings.');
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
 
     void loadBookings();
-  }, [reloadToken]);
+    return () => controller.abort();
+  }, [page, debouncedSearch, statusFilter, reloadToken]);
 
   const filteredBookings = useMemo(() => {
+    if (isServerPaginated) {
+      return bookings;
+    }
+
     let result = bookings;
     if (statusFilter !== 'all') {
       result = result.filter((b) => {
@@ -56,29 +100,43 @@ export default function BookingsPage() {
         return status === statusFilter.toLowerCase();
       });
     }
-    const query = searchTerm.trim().toLowerCase();
+    const query = debouncedSearch.trim().toLowerCase();
     if (query) {
-      result = result.filter(
-        (b) => {
-          const booking_id = (b.booking_id || '').toLowerCase();
-          const buyer_id = (b.buyer_id || '').toLowerCase();
-          const provider_id = (b.provider_id || '').toLowerCase();
-          const service_id = (b.service_id || '').toLowerCase();
-          return (
-            booking_id.includes(query) ||
-            buyer_id.includes(query) ||
-            provider_id.includes(query) ||
-            service_id.includes(query)
-          );
-        }
-      );
+      result = result.filter((b) => {
+        const booking_id = (b.booking_id || '').toLowerCase();
+        const buyer_id = (b.buyer_id || '').toLowerCase();
+        const provider_id = (b.provider_id || '').toLowerCase();
+        const service_id = (b.service_id || '').toLowerCase();
+        return (
+          booking_id.includes(query) ||
+          buyer_id.includes(query) ||
+          provider_id.includes(query) ||
+          service_id.includes(query)
+        );
+      });
     }
     return result;
-  }, [bookings, statusFilter, searchTerm]);
+  }, [bookings, isServerPaginated, statusFilter, debouncedSearch]);
+
+  const visibleBookings = useMemo(() => {
+    if (isServerPaginated) {
+      return filteredBookings;
+    }
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredBookings.slice(start, start + PAGE_SIZE);
+  }, [filteredBookings, isServerPaginated, page]);
+
+  const effectiveTotalItems = isServerPaginated ? totalItems : filteredBookings.length;
+  const effectiveTotalPages = isServerPaginated
+    ? totalPages
+    : Math.max(1, Math.ceil(filteredBookings.length / PAGE_SIZE));
 
   const totalValue = useMemo(() => {
+    if (typeof serverSummary?.totalValue === 'number') {
+      return serverSummary.totalValue;
+    }
     return bookings.reduce((sum, b) => sum + (Number(b.service_price) || 0), 0);
-  }, [bookings]);
+  }, [bookings, serverSummary]);
 
   const getStatusBadgeClass = (status?: string) => {
     const s = status?.toLowerCase() || '';
@@ -100,7 +158,7 @@ export default function BookingsPage() {
         subtitle="Monitor and manage service bookings across buyers and registered service providers."
         badge={
           <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
-            {bookings.length} total
+            {effectiveTotalItems.toLocaleString()} total
           </span>
         }
         actions={
@@ -110,7 +168,10 @@ export default function BookingsPage() {
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search booking ID, buyer, provider..."
                 className="w-full sm:w-64 rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-xs transition-all focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
               />
@@ -131,21 +192,24 @@ export default function BookingsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Bookings</p>
-          <h3 className="text-2xl font-bold text-zinc-900 mt-1">{bookings.length.toLocaleString()}</h3>
+          <h3 className="text-2xl font-bold text-zinc-900 mt-1">{effectiveTotalItems.toLocaleString()}</h3>
         </div>
         <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Booking Value</p>
           <h3 className="text-2xl font-bold text-zinc-900 mt-1">${totalValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
         </div>
         <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
-          <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Filtered Count</p>
-          <h3 className="text-2xl font-bold text-zinc-900 mt-1">{filteredBookings.length.toLocaleString()}</h3>
+          <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Page Count</p>
+          <h3 className="text-2xl font-bold text-zinc-900 mt-1">{visibleBookings.length.toLocaleString()}</h3>
         </div>
         <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs">
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Status Filter</p>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="mt-1 w-full bg-white border border-zinc-200 rounded-lg py-1.5 px-2.5 text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
           >
             <option value="all">All Statuses</option>
@@ -167,7 +231,7 @@ export default function BookingsPage() {
 
       {isLoading ? (
         <TableSkeleton columns={7} rows={6} />
-      ) : filteredBookings.length > 0 ? (
+      ) : visibleBookings.length > 0 ? (
         <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs sm:text-sm whitespace-nowrap sm:whitespace-normal">
@@ -183,7 +247,7 @@ export default function BookingsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200">
-                {filteredBookings.map((b) => {
+                {visibleBookings.map((b) => {
                   const booking_id = b.booking_id || 'n/a';
                   const buyer_id = b.buyer_id || 'N/A';
                   const provider_id = b.provider_id || 'N/A';
@@ -215,6 +279,17 @@ export default function BookingsPage() {
               </tbody>
             </table>
           </div>
+
+          <PaginationBar
+            page={page}
+            totalPages={effectiveTotalPages}
+            totalItems={effectiveTotalItems}
+            pageSize={PAGE_SIZE}
+            currentCount={visibleBookings.length}
+            itemLabel="bookings"
+            isLoading={isLoading}
+            onPageChange={setPage}
+          />
         </div>
       ) : (
         <EmptyState

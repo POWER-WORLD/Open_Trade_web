@@ -18,6 +18,9 @@ import {
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PaginationBar } from '@/components/ui/PaginationBar';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { adminFetchJson, buildAdminQueryUrl, extractPaginatedList } from '@/lib/adminClient';
 
 export type DirectoryScope = 'users' | 'buyers' | 'sellers';
 
@@ -30,6 +33,8 @@ export const SELLER_TYPE_DISPLAY: Record<SellerTypeKey, string> = {
   services: 'Services seller',
   hybrid_seller: 'Hybrid seller',
 };
+
+const PAGE_SIZE = 25;
 
 export type DirectoryRecord = {
   record_type?: 'buyer' | 'seller' | 'user';
@@ -72,6 +77,14 @@ export type DirectoryRecord = {
   created_at?: string;
   updated_at?: string;
 };
+
+interface DirectoryServerCounts {
+  all?: number;
+  sellers?: number;
+  buyers?: number;
+  sellerTypes?: Partial<Record<'all' | SellerTypeKey, number>>;
+  statuses?: Partial<Record<StatusFilterKey, number>>;
+}
 
 const SCOPE_META: Record<DirectoryScope, { title: string; subtitle: string; endpoint: string }> = {
   users: {
@@ -152,15 +165,25 @@ function summarizeCategories(categories?: string[]) {
   return categories.slice(0, 2).join(', ') + (categories.length > 2 ? ` +${categories.length - 2}` : '');
 }
 
+function readNum(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
 export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
   const meta = SCOPE_META[scope];
   const [items, setItems] = useState<DirectoryRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [userRoleFilter, setUserRoleFilter] = useState<UserRoleFilterKey>('all');
   const [sellerTypeFilter, setSellerTypeFilter] = useState<'all' | SellerTypeKey>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('all');
+  const [page, setPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isServerPaginated, setIsServerPaginated] = useState(false);
+  const [serverCounts, setServerCounts] = useState<DirectoryServerCounts | null>(null);
   const router = useRouter();
   const [reloadToken, setReloadToken] = useState(0);
   const [actionNotification, setActionNotification] = useState<string | null>(() => {
@@ -192,62 +215,118 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadItems = async () => {
       setIsLoading(true);
       setError('');
 
       try {
-        const response = await fetch(`/api/admin/${meta.endpoint}`, {
-          cache: 'no-store',
+        const url = buildAdminQueryUrl(`/api/admin/${meta.endpoint}`, {
+          page,
+          limit: PAGE_SIZE,
+          search: debouncedSearch,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+          role: isUsersScope && userRoleFilter !== 'all' ? userRoleFilter : undefined,
+          sellerType:
+            (isSellerScope || (isUsersScope && userRoleFilter === 'sellers')) && sellerTypeFilter !== 'all'
+              ? sellerTypeFilter
+              : undefined,
         });
 
-        const payload = await response.json().catch(() => null);
+        const payload = await adminFetchJson<unknown>(url, {
+          signal: controller.signal,
+          bypassCache: reloadToken > 0,
+        });
 
-        if (!response.ok) {
-          throw new Error(payload?.error || `Unable to load ${meta.title.toLowerCase()}.`);
-        }
+        if (controller.signal.aborted) return;
 
-        setItems(Array.isArray(payload?.users) ? payload.users : []);
-      } catch (requestError) {
+        const parsed = extractPaginatedList<DirectoryRecord>(
+          payload,
+          ['users', 'items', meta.endpoint],
+          page,
+          PAGE_SIZE
+        );
+
+        setItems(parsed.items);
+        setTotalItems(parsed.total);
+        setTotalPages(parsed.totalPages);
+        setIsServerPaginated(parsed.isPaginated);
+        setServerCounts((parsed.counts as DirectoryServerCounts | undefined) ?? null);
+      } catch (requestError: unknown) {
+        if (controller.signal.aborted) return;
         setItems([]);
+        setTotalItems(0);
+        setTotalPages(1);
+        setServerCounts(null);
         setError(requestError instanceof Error ? requestError.message : `Unable to load ${meta.title.toLowerCase()}.`);
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
 
     void loadItems();
-  }, [meta.endpoint, meta.title, reloadToken]);
+    return () => controller.abort();
+  }, [
+    meta.endpoint,
+    meta.title,
+    page,
+    debouncedSearch,
+    statusFilter,
+    userRoleFilter,
+    sellerTypeFilter,
+    isUsersScope,
+    isSellerScope,
+    reloadToken,
+  ]);
 
   const userRoleCounts = useMemo(() => {
-    const counts = {
-      all: items.length,
-      sellers: 0,
-      buyers: 0,
-    };
-
+    let sellers = 0;
+    let buyers = 0;
     items.forEach((item) => {
-      if (isSellerItem(item)) {
-        counts.sellers += 1;
-      } else {
-        counts.buyers += 1;
-      }
+      if (isSellerItem(item)) sellers += 1;
+      else buyers += 1;
     });
 
-    return counts;
-  }, [items]);
+    if (serverCounts) {
+      return {
+        all: readNum(serverCounts.all) ?? totalItems,
+        sellers: readNum(serverCounts.sellers) ?? sellers,
+        buyers: readNum(serverCounts.buyers) ?? buyers,
+      };
+    }
+
+    return {
+      all: items.length,
+      sellers,
+      buyers,
+    };
+  }, [items, serverCounts, totalItems]);
 
   const sellerTypeCounts = useMemo(() => {
-    const counts = { all: 0, goods: 0, services: 0, hybrid_seller: 0 };
+    const localCounts = { all: 0, goods: 0, services: 0, hybrid_seller: 0 };
     items.forEach((item) => {
       if (isSellerItem(item)) {
-        counts.all += 1;
+        localCounts.all += 1;
         const typeInfo = normalizeSellerType(item);
-        counts[typeInfo.key] += 1;
+        localCounts[typeInfo.key] += 1;
       }
     });
-    return counts;
-  }, [items]);
+
+    const remote = serverCounts?.sellerTypes;
+    if (remote) {
+      return {
+        all: readNum(remote.all) ?? readNum(serverCounts?.sellers) ?? localCounts.all,
+        goods: readNum(remote.goods) ?? localCounts.goods,
+        services: readNum(remote.services) ?? localCounts.services,
+        hybrid_seller: readNum(remote.hybrid_seller) ?? localCounts.hybrid_seller,
+      };
+    }
+
+    return localCounts;
+  }, [items, serverCounts]);
 
   const statusCounts = useMemo(() => {
     let active = 0;
@@ -269,18 +348,31 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
       else inactive += 1;
     });
 
+    const remote = serverCounts?.statuses;
+    if (remote) {
+      return {
+        all: readNum(remote.all) ?? readNum(serverCounts?.all) ?? totalItems,
+        active: readNum(remote.active) ?? active,
+        inactive: readNum(remote.inactive) ?? inactive,
+        suspended: readNum(remote.suspended) ?? suspended,
+      };
+    }
+
     return {
       all: items.length,
       active,
       inactive,
       suspended,
     };
-  }, [items]);
+  }, [items, serverCounts, totalItems]);
 
-  const visibleItems = useMemo(() => {
+  const filteredItems = useMemo(() => {
+    if (isServerPaginated) {
+      return items;
+    }
+
     let result = items;
 
-    // Filter by role when in All Users scope
     if (isUsersScope && userRoleFilter !== 'all') {
       if (userRoleFilter === 'sellers') {
         result = result.filter(isSellerItem);
@@ -289,12 +381,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
       }
     }
 
-    // Filter by seller type (goods/services/hybrid)
     if ((isSellerScope || (isUsersScope && userRoleFilter === 'sellers')) && sellerTypeFilter !== 'all') {
       result = result.filter((item) => normalizeSellerType(item).key === sellerTypeFilter);
     }
 
-    // Filter by account status
     if (statusFilter !== 'all') {
       result = result.filter((item) => {
         const itemStatus = String(
@@ -318,7 +408,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
       });
     }
 
-    const normalizedSearch = searchTerm.trim().toLowerCase();
+    const normalizedSearch = debouncedSearch.trim().toLowerCase();
     if (!normalizedSearch) {
       return result;
     }
@@ -352,7 +442,20 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
       return searchableText.includes(normalizedSearch);
     });
-  }, [items, isUsersScope, isSellerScope, userRoleFilter, sellerTypeFilter, statusFilter, searchTerm]);
+  }, [items, isServerPaginated, isUsersScope, isSellerScope, userRoleFilter, sellerTypeFilter, statusFilter, debouncedSearch]);
+
+  const visibleItems = useMemo(() => {
+    if (isServerPaginated) {
+      return filteredItems;
+    }
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredItems.slice(start, start + PAGE_SIZE);
+  }, [filteredItems, isServerPaginated, page]);
+
+  const effectiveTotalItems = isServerPaginated ? totalItems : filteredItems.length;
+  const effectiveTotalPages = isServerPaginated
+    ? totalPages
+    : Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
@@ -362,7 +465,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
         subtitle={meta.subtitle}
         badge={
           <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
-            {items.length} accounts
+            {effectiveTotalItems.toLocaleString()} accounts
           </span>
         }
         actions={
@@ -372,7 +475,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPage(1);
+                }}
                 placeholder={`Search ${scope}...`}
                 className="w-full sm:w-64 rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-4 text-[13px] sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 shadow-xs"
               />
@@ -381,7 +487,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
             {(isSellerScope || (isUsersScope && userRoleFilter === 'sellers')) ? (
               <select
                 value={sellerTypeFilter}
-                onChange={(event) => setSellerTypeFilter(event.target.value as 'all' | SellerTypeKey)}
+                onChange={(event) => {
+                  setSellerTypeFilter(event.target.value as 'all' | SellerTypeKey);
+                  setPage(1);
+                }}
                 className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 shadow-xs focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 cursor-pointer"
               >
                 <option value="all">All Seller Types</option>
@@ -407,6 +516,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                 setUserRoleFilter('all');
                 setSellerTypeFilter('all');
                 setStatusFilter('all');
+                setPage(1);
               }}
               className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
             >
@@ -432,7 +542,6 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
       {/* Unified Filter Pills Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3.5">
-        {/* Left Filter Group: Role / Specialization */}
         {(isUsersScope || isSellerScope) && (
           <div className="flex flex-wrap items-center gap-2">
             {isUsersScope ? (
@@ -442,6 +551,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                   onClick={() => {
                     setUserRoleFilter('all');
                     setSellerTypeFilter('all');
+                    setPage(1);
                   }}
                   className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     userRoleFilter === 'all'
@@ -465,6 +575,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                   onClick={() => {
                     setUserRoleFilter('sellers');
                     setSellerTypeFilter('all');
+                    setPage(1);
                   }}
                   className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     userRoleFilter === 'sellers'
@@ -488,6 +599,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                   onClick={() => {
                     setUserRoleFilter('buyers');
                     setSellerTypeFilter('all');
+                    setPage(1);
                   }}
                   className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     userRoleFilter === 'buyers'
@@ -510,130 +622,73 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                   <>
                     <div className="hidden sm:block h-4 w-px bg-zinc-200 shrink-0 mx-0.5" aria-hidden="true" />
                     <span className="text-xs font-medium text-zinc-500 mr-0.5">Type:</span>
-                    <button
-                      type="button"
-                      onClick={() => setSellerTypeFilter('all')}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                        sellerTypeFilter === 'all'
-                          ? 'bg-zinc-900 text-white shadow-xs'
-                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <span>All</span>
-                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                        {sellerTypeCounts.all}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSellerTypeFilter('goods')}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                        sellerTypeFilter === 'goods'
-                          ? 'bg-zinc-900 text-white shadow-xs'
-                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <span>Goods</span>
-                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'goods' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                        {sellerTypeCounts.goods}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSellerTypeFilter('services')}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                        sellerTypeFilter === 'services'
-                          ? 'bg-zinc-900 text-white shadow-xs'
-                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <span>Services</span>
-                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'services' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                        {sellerTypeCounts.services}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSellerTypeFilter('hybrid_seller')}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                        sellerTypeFilter === 'hybrid_seller'
-                          ? 'bg-zinc-900 text-white shadow-xs'
-                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <span>Hybrid</span>
-                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'hybrid_seller' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                        {sellerTypeCounts.hybrid_seller}
-                      </span>
-                    </button>
+                    {(['all', 'goods', 'services', 'hybrid_seller'] as const).map((typeKey) => {
+                      const labelMap: Record<typeof typeKey, string> = {
+                        all: 'All',
+                        goods: 'Goods',
+                        services: 'Services',
+                        hybrid_seller: 'Hybrid',
+                      };
+                      return (
+                        <button
+                          key={typeKey}
+                          type="button"
+                          onClick={() => {
+                            setSellerTypeFilter(typeKey);
+                            setPage(1);
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                            sellerTypeFilter === typeKey
+                              ? 'bg-zinc-900 text-white shadow-xs'
+                              : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                          }`}
+                        >
+                          <span>{labelMap[typeKey]}</span>
+                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === typeKey ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                            {sellerTypeCounts[typeKey]}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </>
                 )}
               </>
             ) : (
               <>
                 <span className="text-xs font-medium text-zinc-500 mr-1">Specialization:</span>
-                <button
-                  type="button"
-                  onClick={() => setSellerTypeFilter('all')}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                    sellerTypeFilter === 'all'
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                  }`}
-                >
-                  <span>All Types</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'all' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                    {sellerTypeCounts.all}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSellerTypeFilter('goods')}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                    sellerTypeFilter === 'goods'
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                  }`}
-                >
-                  <span>Goods seller</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'goods' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                    {sellerTypeCounts.goods}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSellerTypeFilter('services')}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                    sellerTypeFilter === 'services'
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                  }`}
-                >
-                  <span>Services seller</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'services' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                    {sellerTypeCounts.services}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSellerTypeFilter('hybrid_seller')}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                    sellerTypeFilter === 'hybrid_seller'
-                      ? 'bg-zinc-900 text-white shadow-xs'
-                      : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                  }`}
-                >
-                  <span>Hybrid seller</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === 'hybrid_seller' ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
-                    {sellerTypeCounts.hybrid_seller}
-                  </span>
-                </button>
+                {(['all', 'goods', 'services', 'hybrid_seller'] as const).map((typeKey) => {
+                  const labelMap: Record<typeof typeKey, string> = {
+                    all: 'All Types',
+                    goods: 'Goods seller',
+                    services: 'Services seller',
+                    hybrid_seller: 'Hybrid seller',
+                  };
+                  return (
+                    <button
+                      key={typeKey}
+                      type="button"
+                      onClick={() => {
+                        setSellerTypeFilter(typeKey);
+                        setPage(1);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                        sellerTypeFilter === typeKey
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <span>{labelMap[typeKey]}</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${sellerTypeFilter === typeKey ? 'bg-zinc-800 text-zinc-200' : 'bg-zinc-100 text-zinc-600'}`}>
+                        {sellerTypeCounts[typeKey]}
+                      </span>
+                    </button>
+                  );
+                })}
               </>
             )}
           </div>
         )}
 
-        {/* Right Filter Group: Account Status Pills */}
         <div className={`flex flex-wrap items-center gap-1.5 sm:gap-2 ${!isUsersScope && !isSellerScope ? 'w-full' : ''}`}>
           <span className="text-xs font-medium text-zinc-500 mr-1 flex items-center gap-1.5">
             <Filter className="h-3.5 w-3.5 text-zinc-400" />
@@ -642,7 +697,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
           <button
             type="button"
-            onClick={() => setStatusFilter('all')}
+            onClick={() => {
+              setStatusFilter('all');
+              setPage(1);
+            }}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
               statusFilter === 'all'
                 ? 'bg-zinc-900 text-white shadow-xs'
@@ -661,7 +719,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
           <button
             type="button"
-            onClick={() => setStatusFilter('active')}
+            onClick={() => {
+              setStatusFilter('active');
+              setPage(1);
+            }}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
               statusFilter === 'active'
                 ? 'bg-emerald-700 text-white shadow-xs'
@@ -681,7 +742,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
           <button
             type="button"
-            onClick={() => setStatusFilter('inactive')}
+            onClick={() => {
+              setStatusFilter('inactive');
+              setPage(1);
+            }}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
               statusFilter === 'inactive'
                 ? 'bg-zinc-700 text-white shadow-xs'
@@ -701,7 +765,10 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
           <button
             type="button"
-            onClick={() => setStatusFilter('suspended')}
+            onClick={() => {
+              setStatusFilter('suspended');
+              setPage(1);
+            }}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
               statusFilter === 'suspended'
                 ? 'bg-amber-700 text-white shadow-xs'
@@ -816,24 +883,18 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
 
                   const initials = displayName.charAt(0)?.toUpperCase() || (isSeller ? 'S' : 'B');
                   const sellerTypeInfo = normalizeSellerType(item);
-
-                  const typeLabel = isSeller
-                    ? sellerTypeInfo.label
-                    : 'Buyer';
-
-                  const isEmailVerified = Boolean(
-                    item.seller_email_verified ??
-                    item.buyer_email_verified
-                  );
-
-                  const isPhoneVerified = Boolean(
-                    item.seller_phone_verified ??
-                    item.buyer_phone_verified
-                  );
-
-                  const seller_space_categories = item.seller_space_categories || [];
-                  const categoriesText = summarizeCategories(seller_space_categories);
+                  const typeLabel = isSeller ? sellerTypeInfo.label : 'Buyer';
+                  const isEmailVerified = Boolean(item.seller_email_verified ?? item.buyer_email_verified);
+                  const isPhoneVerified = Boolean(item.seller_phone_verified ?? item.buyer_phone_verified);
+                  const categoriesText = summarizeCategories(item.seller_space_categories || []);
                   const joined = formatJoinedDate(item);
+                  const rawStatus = String(
+                    item.seller_account_status ||
+                    item.buyer_account_status ||
+                    item.account_status ||
+                    item.shop_status ||
+                    'active'
+                  ).toLowerCase();
 
                   return (
                     <tr
@@ -863,7 +924,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
                                 <p className="truncate text-sm font-semibold text-zinc-900">{displayName}</p>
                                 <p className="truncate text-xs text-zinc-400">{displayEmail}</p>
-                                {isSeller && (item.shop_name) && (
+                                {isSeller && item.shop_name && (
                                   <div className="flex items-center gap-1 mt-0.5 text-[11px] font-medium text-zinc-600 truncate">
                                     <Store className="h-3 w-3 shrink-0 text-zinc-500" />
                                     <span className="truncate">{item.shop_name}</span>
@@ -897,28 +958,26 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                             <div className="mt-0.5 text-xs text-zinc-400">{displayEmail}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
-                            {(() => {
-                              const rawStatus = String(
-                                item.seller_account_status ||
-                                item.buyer_account_status ||
-                                item.shop_status ||
-                                'active'
-                              ).toLowerCase();
-                              return (
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                                    rawStatus === 'active'
-                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                      : rawStatus === 'suspended'
-                                      ? 'border-amber-200 bg-amber-50 text-amber-700'
-                                      : 'border-zinc-200 bg-zinc-100 text-zinc-600'
-                                  }`}
-                                >
-                                  <span className={`h-1.5 w-1.5 rounded-full ${rawStatus === 'active' ? 'bg-emerald-500' : rawStatus === 'suspended' ? 'bg-amber-500' : 'bg-zinc-400'}`} />
-                                  {rawStatus}
-                                </span>
-                              );
-                            })()}
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                                rawStatus === 'active'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : rawStatus === 'suspended'
+                                  ? 'border-amber-200 bg-amber-50 text-amber-700'
+                                  : 'border-zinc-200 bg-zinc-100 text-zinc-600'
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  rawStatus === 'active'
+                                    ? 'bg-emerald-500'
+                                    : rawStatus === 'suspended'
+                                    ? 'bg-amber-500'
+                                    : 'bg-zinc-400'
+                                }`}
+                              />
+                              {rawStatus}
+                            </span>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex flex-wrap gap-1.5">
@@ -929,11 +988,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                     : 'border-zinc-200 bg-zinc-100 text-zinc-500'
                                 }`}
                               >
-                                {isEmailVerified ? (
-                                  <CheckCircle className="h-3 w-3 text-emerald-600" />
-                                ) : (
-                                  <XCircle className="h-3 w-3 text-zinc-400" />
-                                )}
+                                {isEmailVerified ? <CheckCircle className="h-3 w-3 text-emerald-600" /> : <XCircle className="h-3 w-3 text-zinc-400" />}
                                 Email
                               </span>
                               <span
@@ -943,25 +998,16 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                     : 'border-zinc-200 bg-zinc-100 text-zinc-500'
                                 }`}
                               >
-                                {isPhoneVerified ? (
-                                  <CheckCircle className="h-3 w-3 text-emerald-600" />
-                                ) : (
-                                  <XCircle className="h-3 w-3 text-zinc-400" />
-                                )}
+                                {isPhoneVerified ? <CheckCircle className="h-3 w-3 text-emerald-600" /> : <XCircle className="h-3 w-3 text-zinc-400" />}
                                 Phone
                               </span>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-700 whitespace-nowrap">
                             <div className="font-medium text-zinc-900">{joined.dateStr}</div>
-                            {joined.timeStr ? (
-                              <div className="mt-0.5 text-[11px] text-zinc-400">{joined.timeStr}</div>
-                            ) : null}
+                            {joined.timeStr ? <div className="mt-0.5 text-[11px] text-zinc-400">{joined.timeStr}</div> : null}
                           </td>
-                          <td
-                            className="px-4 sm:px-6 py-3 sm:py-4 text-right"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end">
                               <button
                                 type="button"
@@ -983,12 +1029,8 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                 <ShoppingBag className="h-4 w-4" />
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
-                                <p className="truncate text-sm font-semibold text-zinc-900">
-                                  {item.buyer_full_name || 'Buyer'}
-                                </p>
-                                <p className="truncate text-xs text-zinc-400">
-                                  {item.buyer_email || ''}
-                                </p>
+                                <p className="truncate text-sm font-semibold text-zinc-900">{item.buyer_full_name || 'Buyer'}</p>
+                                <p className="truncate text-xs text-zinc-400">{item.buyer_email || ''}</p>
                               </div>
                             </div>
                           </td>
@@ -997,9 +1039,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-600">
                             <div>{item.buyer_phone_number || '—'}</div>
-                            <div className="mt-0.5 text-xs text-zinc-400">
-                              {item.buyer_email || ''}
-                            </div>
+                            <div className="mt-0.5 text-xs text-zinc-400">{item.buyer_email || ''}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex flex-wrap gap-2">
@@ -1010,11 +1050,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                     : 'border-zinc-200 bg-zinc-100 text-zinc-500'
                                 }`}
                               >
-                                {isEmailVerified ? (
-                                  <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                                ) : (
-                                  <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                                )}
+                                {isEmailVerified ? <CheckCircle className="h-3.5 w-3.5 text-emerald-600" /> : <XCircle className="h-3.5 w-3.5 text-zinc-400" />}
                                 Email {isEmailVerified ? 'Verified' : 'Pending'}
                               </span>
                               <span
@@ -1024,25 +1060,16 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                     : 'border-zinc-200 bg-zinc-100 text-zinc-500'
                                 }`}
                               >
-                                {isPhoneVerified ? (
-                                  <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                                ) : (
-                                  <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                                )}
+                                {isPhoneVerified ? <CheckCircle className="h-3.5 w-3.5 text-emerald-600" /> : <XCircle className="h-3.5 w-3.5 text-zinc-400" />}
                                 Phone {isPhoneVerified ? 'Verified' : 'Pending'}
                               </span>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-700 whitespace-nowrap">
                             <div className="font-medium text-zinc-900">{joined.dateStr}</div>
-                            {joined.timeStr ? (
-                              <div className="mt-0.5 text-[11px] text-zinc-400">{joined.timeStr}</div>
-                            ) : null}
+                            {joined.timeStr ? <div className="mt-0.5 text-[11px] text-zinc-400">{joined.timeStr}</div> : null}
                           </td>
-                          <td
-                            className="px-4 sm:px-6 py-3 sm:py-4 text-right"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end">
                               <button
                                 type="button"
@@ -1064,12 +1091,8 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                 <Store className="h-4 w-4 text-white" />
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
-                                <p className="truncate text-sm font-semibold text-zinc-900">
-                                  {item.seller_full_name || 'Seller'}
-                                </p>
-                                <p className="truncate text-xs text-zinc-400">
-                                  {item.seller_email || ''}
-                                </p>
+                                <p className="truncate text-sm font-semibold text-zinc-900">{item.seller_full_name || 'Seller'}</p>
+                                <p className="truncate text-xs text-zinc-400">{item.seller_email || ''}</p>
                               </div>
                             </div>
                           </td>
@@ -1087,18 +1110,12 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                             </span>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-700">
-                            <div className="font-semibold text-zinc-900">
-                              {item.shop_name || 'Registered Storefront'}
-                            </div>
-                            <div className="mt-0.5 text-xs font-mono text-zinc-400">
-                              {item.seller_id || item.shop_id || ''}
-                            </div>
+                            <div className="font-semibold text-zinc-900">{item.shop_name || 'Registered Storefront'}</div>
+                            <div className="mt-0.5 text-xs font-mono text-zinc-400">{item.seller_id || item.shop_id || ''}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-600">
                             <div>{categoriesText}</div>
-                            <div className="mt-0.5 text-xs text-zinc-400 capitalize">
-                              {sellerTypeInfo.label}
-                            </div>
+                            <div className="mt-0.5 text-xs text-zinc-400 capitalize">{sellerTypeInfo.label}</div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex flex-wrap gap-2">
@@ -1109,11 +1126,7 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                     : 'border-zinc-200 bg-zinc-100 text-zinc-500'
                                 }`}
                               >
-                                {isEmailVerified ? (
-                                  <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                                ) : (
-                                  <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                                )}
+                                {isEmailVerified ? <CheckCircle className="h-3.5 w-3.5 text-emerald-600" /> : <XCircle className="h-3.5 w-3.5 text-zinc-400" />}
                                 Email {isEmailVerified ? 'Verified' : 'Pending'}
                               </span>
                               <span
@@ -1123,25 +1136,16 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
                                     : 'border-zinc-200 bg-zinc-100 text-zinc-500'
                                 }`}
                               >
-                                {isPhoneVerified ? (
-                                  <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                                ) : (
-                                  <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                                )}
+                                {isPhoneVerified ? <CheckCircle className="h-3.5 w-3.5 text-emerald-600" /> : <XCircle className="h-3.5 w-3.5 text-zinc-400" />}
                                 Phone {isPhoneVerified ? 'Verified' : 'Pending'}
                               </span>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm text-zinc-700 whitespace-nowrap">
                             <div className="font-medium text-zinc-900">{joined.dateStr}</div>
-                            {joined.timeStr ? (
-                              <div className="mt-0.5 text-[11px] text-zinc-400">{joined.timeStr}</div>
-                            ) : null}
+                            {joined.timeStr ? <div className="mt-0.5 text-[11px] text-zinc-400">{joined.timeStr}</div> : null}
                           </td>
-                          <td
-                            className="px-4 sm:px-6 py-3 sm:py-4 text-right"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                          <td className="px-4 sm:px-6 py-3 sm:py-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end">
                               <button
                                 type="button"
@@ -1174,33 +1178,16 @@ export function AdminDirectoryPage({ scope }: { scope: DirectoryScope }) {
           </table>
         </div>
 
-        {/* Footer Statistics */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-zinc-200 bg-zinc-50/50 px-4 sm:px-6 py-3.5">
-          <p className="text-[11px] sm:text-xs text-zinc-500">
-            Showing {visibleItems.length} of {items.length} {scope}
-          </p>
-          <div className="flex items-center gap-4 text-[11px] sm:text-xs text-zinc-500">
-            {isUsersScope && (
-              <>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-zinc-900" />
-                  Sellers: {userRoleCounts.sellers}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-blue-600" />
-                  Buyers: {userRoleCounts.buyers}
-                </span>
-              </>
-            )}
-            <span>
-              {scope === 'users'
-                ? 'All registered buyer and seller accounts'
-                : scope === 'buyers'
-                ? 'Buyer registrations'
-                : 'Seller registrations'}
-            </span>
-          </div>
-        </div>
+        <PaginationBar
+          page={page}
+          totalPages={effectiveTotalPages}
+          totalItems={effectiveTotalItems}
+          pageSize={PAGE_SIZE}
+          currentCount={visibleItems.length}
+          itemLabel={scope}
+          isLoading={isLoading}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

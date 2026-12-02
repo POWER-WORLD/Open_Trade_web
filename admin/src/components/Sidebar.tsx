@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -97,12 +97,14 @@ function CollapsibleNavSection({
     (child) => pathname === child.href || pathname.startsWith(`${child.href}/`)
   );
   const [isExpanded, setIsExpanded] = useState<boolean>(hasActiveChild);
+  const [prevHasActiveChild, setPrevHasActiveChild] = useState<boolean>(hasActiveChild);
 
-  useEffect(() => {
+  if (hasActiveChild !== prevHasActiveChild) {
+    setPrevHasActiveChild(hasActiveChild);
     if (hasActiveChild) {
       setIsExpanded(true);
     }
-  }, [hasActiveChild]);
+  }
 
   const Icon = item.icon;
 

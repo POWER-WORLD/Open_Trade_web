@@ -4,9 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Bell,
-  Check,
   CheckCheck,
-  AlertTriangle,
   Clock,
   Store,
   ShoppingBag,
@@ -103,7 +101,7 @@ export function NotificationDropdown() {
     return true;
   });
 
-  const getCategoryIcon = (category: string, _tone: string) => {
+  const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'sellers':
         return <Store className="h-4 w-4" />;
@@ -214,7 +212,7 @@ export function NotificationDropdown() {
                         : 'border-zinc-200 bg-zinc-100 text-zinc-700'
                     }`}
                   >
-                    {getCategoryIcon(notif.category, notif.tone)}
+                    {getCategoryIcon(notif.category)}
                   </div>
 
                   <div className="flex-1 min-w-0">

@@ -398,8 +398,26 @@ export function formatCloudinaryUrl(source: string): string {
   return source;
 }
 
+function buildTransformationSegments(options?: CloudinaryTransformationOptions): string[] {
+  const transformations: string[] = [];
+
+  if (options) {
+    if (options.width) transformations.push(`w_${options.width}`);
+    if (options.height) transformations.push(`h_${options.height}`);
+    if (options.crop) transformations.push(`c_${options.crop}`);
+    if (options.gravity) transformations.push(`g_${options.gravity}`);
+    if (options.rawTransformations) transformations.push(options.rawTransformations);
+  }
+
+  transformations.push(options?.format && options.format !== 'auto' ? `f_${options.format}` : 'f_auto');
+  transformations.push(options?.quality && options.quality !== 'auto' ? `q_${options.quality}` : 'q_auto');
+
+  return transformations;
+}
+
 /**
  * Dynamically constructs transformed delivery URL with auto-optimization (f_auto, q_auto).
+ * Injects transformations into existing Cloudinary upload URLs when options are supplied.
  */
 export function buildCloudinaryUrl(
   publicIdOrUrl: string,
@@ -407,35 +425,40 @@ export function buildCloudinaryUrl(
 ): string {
   if (!publicIdOrUrl) return '';
 
+  const trimmed = publicIdOrUrl.trim();
+  if (!trimmed) return '';
+
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('/')) {
+    return trimmed;
+  }
+
+  const transformString = buildTransformationSegments(options).join(',');
+
+  if (trimmed.includes(CLOUDINARY_HOST)) {
+    const httpsUrl = formatCloudinaryUrl(trimmed);
+    const uploadMarker = '/image/upload/';
+    const markerIndex = httpsUrl.indexOf(uploadMarker);
+    if (markerIndex !== -1 && options) {
+      const prefix = httpsUrl.slice(0, markerIndex + uploadMarker.length);
+      const rest = httpsUrl.slice(markerIndex + uploadMarker.length);
+      if (/^(v\d+\/|[^/]+\.(?:png|jpe?g|webp|gif|avif|svg))/i.test(rest) || !rest.includes('f_auto')) {
+        return `${prefix}${transformString}/${rest}`;
+      }
+    }
+    return httpsUrl;
+  }
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+
   const { cloud_name } = resolveCloudinaryConfig();
-
-  if (publicIdOrUrl.includes(CLOUDINARY_HOST)) {
-    return formatCloudinaryUrl(publicIdOrUrl);
-  }
-
-  if (publicIdOrUrl.startsWith('http://') || publicIdOrUrl.startsWith('https://')) {
-    return publicIdOrUrl;
-  }
-
-  const transformations: string[] = ['f_auto', 'q_auto'];
-
-  if (options) {
-    if (options.crop) transformations.push(`c_${options.crop}`);
-    if (options.width) transformations.push(`w_${options.width}`);
-    if (options.height) transformations.push(`h_${options.height}`);
-    if (options.gravity) transformations.push(`g_${options.gravity}`);
-    if (options.quality && options.quality !== 'auto') transformations.push(`q_${options.quality}`);
-    if (options.format && options.format !== 'auto') transformations.push(`f_${options.format}`);
-    if (options.rawTransformations) transformations.push(options.rawTransformations);
-  }
-
-  const cleanPublicId = publicIdOrUrl.replace(/^\/+/, '');
-  const transformString = transformations.join(',');
+  const cleanPublicId = trimmed.replace(/^\/+/, '');
 
   return `https://${CLOUDINARY_HOST}/${cloud_name}/image/upload/${transformString}/${cleanPublicId}`;
 }
 
-export default {
+const cloudinaryService = {
   uploadFileToCloudinary,
   uploadFilesToCloudinary,
   uploadImageToCloudinary,
@@ -449,4 +472,6 @@ export default {
   DEFAULT_CLOUDINARY_CLOUD_NAME,
   DEFAULT_CLOUDINARY_UPLOAD_PRESET,
 };
+
+export default cloudinaryService;
 

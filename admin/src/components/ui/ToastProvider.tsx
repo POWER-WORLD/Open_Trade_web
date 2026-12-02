@@ -4,6 +4,12 @@ import { createContext, useContext, useState, ReactNode, useEffect } from 'react
 
 type Toast = { id: string; title: string; description?: string; kind?: 'info'|'success'|'error' };
 
+declare global {
+  interface Window {
+    __PUSH_TOAST?: (toast: Toast) => void;
+  }
+}
+
 const ToastContext = createContext<{ push: (t: Toast) => void }>({ push: () => {} });
 
 export function useToast() {
@@ -20,8 +26,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // expose a lightweight global push for pages not wrapped by the provider at higher level
-    (window as any).__PUSH_TOAST = push;
-    return () => { (window as any).__PUSH_TOAST = undefined; };
+    window.__PUSH_TOAST = push;
+    return () => {
+      window.__PUSH_TOAST = undefined;
+    };
   }, []);
 
   return (

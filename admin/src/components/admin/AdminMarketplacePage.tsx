@@ -1,14 +1,69 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, CheckCircle, Eye, Filter, RefreshCw, Search, Store, UserCog, XCircle } from 'lucide-react';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PaginationBar } from '@/components/ui/PaginationBar';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { adminFetchJson, buildAdminQueryUrl, extractPaginatedList } from '@/lib/adminClient';
+import { buildCloudinaryUrl } from '@/services/cloudinary';
+import { resolveImageSource } from '@/utils/imageSource';
 
 type MarketplaceScope = 'shops' | 'providers';
-type MarketplaceRecord = Record<string, any>;
+
+interface MarketplaceStats {
+  productsCount?: number | string;
+  servicesCount?: number | string;
+  bookingsCount?: number | string;
+}
+
+interface MarketplaceRecord {
+  shop_id?: string;
+  shop_name?: string;
+  shop_logo_url?: unknown;
+  shop_status?: string;
+  shop_type?: string;
+  shop_description?: string;
+  shop_created_at?: string;
+  provider_id?: string;
+  provider_name?: string;
+  provider_logo_url?: unknown;
+  provider_status?: string;
+  provider_email?: string;
+  provider_phone_number?: string;
+  provider_created_at?: string;
+  seller_id?: string;
+  user_id?: string;
+  seller_full_name?: string;
+  seller_email?: string;
+  seller_phone_number?: string;
+  seller_type_label?: string;
+  seller_space_categories?: unknown;
+  seller_space_subcategories?: unknown;
+  tagline?: string;
+  description?: string;
+  status?: string;
+  rating?: number | string;
+  reviewsCount?: number | string;
+  followersCount?: number | string;
+  wishlistCount?: number | string;
+  productsCount?: number | string;
+  servicesCount?: number | string;
+  bookingCount?: number | string;
+  stats?: MarketplaceStats;
+  isVerified?: boolean;
+  verificationLevel?: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+  serviceAreas?: unknown;
+  pricing?: { pricingType?: string };
+}
+
+const PAGE_SIZE = 25;
 
 const SCOPE_META: Record<MarketplaceScope, { title: string; subtitle: string; endpoint: string }> = {
   shops: {
@@ -77,8 +132,16 @@ function getStatusClass(status?: string) {
   return STATUS_CLASSES[String(status).toLowerCase()] || STATUS_CLASSES.active;
 }
 
-function getImageSource(item: MarketplaceRecord) {
-  return item?.shop_logo_url || item?.provider_logo_url || '';
+function getThumbnailUrl(item: MarketplaceRecord) {
+  const rawImage = resolveImageSource(item.shop_logo_url || item.provider_logo_url);
+  if (!rawImage) return '';
+  return buildCloudinaryUrl(rawImage, {
+    width: 72,
+    height: 72,
+    crop: 'fill',
+    format: 'auto',
+    quality: 'auto',
+  });
 }
 
 function getRecordId(item: MarketplaceRecord) {
@@ -162,39 +225,68 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
+  const [page, setPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isServerPaginated, setIsServerPaginated] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadItems = async () => {
       setIsLoading(true);
       setError('');
 
       try {
-        const response = await fetch(`/api/admin/${meta.endpoint}`, {
-          cache: 'no-store',
+        const url = buildAdminQueryUrl(`/api/admin/${meta.endpoint}`, {
+          page,
+          limit: PAGE_SIZE,
+          search: debouncedSearch,
         });
 
-        const payload = await response.json().catch(() => null);
+        const payload = await adminFetchJson<unknown>(url, {
+          signal: controller.signal,
+          bypassCache: reloadToken > 0,
+        });
 
-        if (!response.ok) {
-          throw new Error(payload?.error || `Unable to load ${meta.title.toLowerCase()}.`);
-        }
+        if (controller.signal.aborted) return;
 
-        setItems(Array.isArray(payload?.users) ? payload.users : []);
-      } catch (requestError) {
+        const parsed = extractPaginatedList<MarketplaceRecord>(
+          payload,
+          ['users', 'items', meta.endpoint],
+          page,
+          PAGE_SIZE
+        );
+
+        setItems(parsed.items);
+        setTotalItems(parsed.total);
+        setTotalPages(parsed.totalPages);
+        setIsServerPaginated(parsed.isPaginated);
+      } catch (requestError: unknown) {
+        if (controller.signal.aborted) return;
         setItems([]);
+        setTotalItems(0);
+        setTotalPages(1);
         setError(requestError instanceof Error ? requestError.message : `Unable to load ${meta.title.toLowerCase()}.`);
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
 
     void loadItems();
-  }, [meta.endpoint, meta.title, reloadToken]);
+    return () => controller.abort();
+  }, [meta.endpoint, meta.title, page, debouncedSearch, reloadToken]);
 
-  const visibleItems = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase();
+  const filteredItems = useMemo(() => {
+    if (isServerPaginated) {
+      return items;
+    }
 
+    const normalizedSearch = debouncedSearch.trim().toLowerCase();
     if (!normalizedSearch) {
       return items;
     }
@@ -209,8 +301,8 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
         item.shop_type,
         item.seller_type_label,
         item.shop_description,
-        ...(getCategories(item)),
-        ...(getSubcategories(item)),
+        ...getCategories(item),
+        ...getSubcategories(item),
       ]
         .filter(Boolean)
         .join(' ')
@@ -218,7 +310,20 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
 
       return searchableText.includes(normalizedSearch);
     });
-  }, [items, searchTerm]);
+  }, [items, isServerPaginated, debouncedSearch]);
+
+  const visibleItems = useMemo(() => {
+    if (isServerPaginated) {
+      return filteredItems;
+    }
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredItems.slice(start, start + PAGE_SIZE);
+  }, [filteredItems, isServerPaginated, page]);
+
+  const effectiveTotalItems = isServerPaginated ? totalItems : filteredItems.length;
+  const effectiveTotalPages = isServerPaginated
+    ? totalPages
+    : Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -228,7 +333,7 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
         subtitle={meta.subtitle}
         badge={
           <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
-            {items.length} records
+            {effectiveTotalItems.toLocaleString()} records
           </span>
         }
         actions={
@@ -238,7 +343,10 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPage(1);
+                }}
                 placeholder={`Search ${scope}...`}
                 className="w-full sm:w-64 rounded-lg border border-zinc-200 bg-white py-2 pl-9 pr-4 text-xs sm:text-sm text-zinc-900 shadow-xs transition-all focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 placeholder:text-zinc-400"
               />
@@ -254,7 +362,10 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
             </button>
             <button
               type="button"
-              onClick={() => setSearchTerm('')}
+              onClick={() => {
+                setSearchTerm('');
+                setPage(1);
+              }}
               className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 cursor-pointer"
             >
               <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -266,7 +377,7 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {[
-          { label: 'Total', value: items.length.toLocaleString() },
+          { label: 'Total', value: effectiveTotalItems.toLocaleString() },
           { label: 'Visible', value: visibleItems.length.toLocaleString() },
           { label: 'Source', value: `server2 /api/${meta.endpoint}`, isText: true },
           { label: 'Mode', value: 'Buyer API mirror', isText: true },
@@ -352,9 +463,9 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                   const contactEmail = getContactEmail(item);
                   const contactPhone = getContactPhone(item);
                   const createdAt = getCreatedAt(item);
-                  const statusClass = getStatusClass(item.status);
+                  const statusClass = getStatusClass(item.status || item.shop_status || item.provider_status);
                   const verification = Boolean(item.isVerified || item.verificationLevel || item.emailVerified || item.phoneVerified);
-                  const imageSource = getImageSource(item);
+                  const imageSource = getThumbnailUrl(item);
 
                   return (
                     <tr key={`${scope}-${getRecordId(item)}`} className="transition-colors hover:bg-zinc-50/80 group">
@@ -362,9 +473,18 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                         <>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 border border-zinc-200 font-bold text-zinc-700 shadow-sm">
+                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 border border-zinc-200 font-bold text-zinc-700 shadow-sm shrink-0">
                                 {imageSource ? (
-                                  <img src={imageSource} alt={displayName} className="h-full w-full object-cover" />
+                                  <Image
+                                    src={imageSource}
+                                    alt={displayName}
+                                    width={36}
+                                    height={36}
+                                    loading="lazy"
+                                    decoding="async"
+                                    unoptimized
+                                    className="h-full w-full object-cover"
+                                  />
                                 ) : (
                                   <Store className="h-4 w-4" />
                                 )}
@@ -396,7 +516,7 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${statusClass}`}>
-                              {toText(item.status, 'active')}
+                              {toText(item.status || item.shop_status, 'active')}
                             </span>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
@@ -429,9 +549,18 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                         <>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 border border-zinc-200 font-bold text-zinc-700 shadow-sm">
+                              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 border border-zinc-200 font-bold text-zinc-700 shadow-sm shrink-0">
                                 {imageSource ? (
-                                  <img src={imageSource} alt={displayName} className="h-full w-full object-cover" />
+                                  <Image
+                                    src={imageSource}
+                                    alt={displayName}
+                                    width={36}
+                                    height={36}
+                                    loading="lazy"
+                                    decoding="async"
+                                    unoptimized
+                                    className="h-full w-full object-cover"
+                                  />
                                 ) : (
                                   <UserCog className="h-4 w-4" />
                                 )}
@@ -460,7 +589,9 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
                                 </span>
                               ))}
                             </div>
-                            <div className="mt-1.5 text-[10px] text-zinc-500">{item.serviceAreas?.length ? `Areas: ${summarizeList(toArray(item.serviceAreas))}` : item.pricing?.pricingType || 'Service provider'}</div>
+                            <div className="mt-1.5 text-[10px] text-zinc-500">
+                              {toArray(item.serviceAreas).length ? `Areas: ${summarizeList(toArray(item.serviceAreas))}` : item.pricing?.pricingType || 'Service provider'}
+                            </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${verification ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-200 bg-zinc-100 text-zinc-700'}`}>
@@ -513,16 +644,16 @@ export function AdminMarketplacePage({ scope }: { scope: MarketplaceScope }) {
           </table>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-t border-zinc-200 bg-zinc-50/75 px-4 sm:px-6 py-3 sm:py-4 gap-2">
-          <p className="text-[11px] sm:text-xs font-medium text-zinc-500">
-            Showing <span className="text-zinc-900 font-semibold">{visibleItems.length}</span> of <span className="text-zinc-900 font-semibold">{items.length}</span> {scope}
-          </p>
-          <p className="text-[10px] sm:text-[11px] text-zinc-400">
-            {scope === 'shops'
-              ? 'Live shop records from buyer2 marketplace API'
-              : 'Live provider records from buyer2 marketplace API'}
-          </p>
-        </div>
+        <PaginationBar
+          page={page}
+          totalPages={effectiveTotalPages}
+          totalItems={effectiveTotalItems}
+          pageSize={PAGE_SIZE}
+          currentCount={visibleItems.length}
+          itemLabel={scope}
+          isLoading={isLoading}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

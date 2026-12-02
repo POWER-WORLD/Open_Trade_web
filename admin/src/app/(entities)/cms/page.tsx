@@ -1,8 +1,40 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { FileText, Save, Eye, Edit2, RotateCcw, AlertCircle, CheckCircle, Search, RefreshCw, Layers } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+  Accessibility,
+  AlertCircle,
+  BookOpen,
+  Briefcase,
+  CheckCircle,
+  Cookie,
+  Copyright,
+  CreditCard,
+  Edit2,
+  Eye,
+  FileText,
+  GraduationCap,
+  Headphones,
+  Info,
+  Layers,
+  Lock,
+  Network,
+  Newspaper,
+  Package,
+  Percent,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Scale,
+  Search,
+  Shield,
+  Store,
+  TrendingUp,
+  Truck,
+} from "lucide-react";
 import { SectionHeader } from "@/components/ui/SectionHeader";
+import { adminFetchJson } from "@/lib/adminClient";
 
 interface CmsPage {
   key: string;
@@ -11,27 +43,40 @@ interface CmsPage {
   updatedAt?: string;
 }
 
-const DEFAULT_PAGES_META = [
-  { key: "about-us", title: "About Us", group: "Get to Know Us", icon: "fa-solid fa-circle-info" },
-  { key: "careers", title: "Careers", group: "Get to Know Us", icon: "fa-solid fa-briefcase" },
-  { key: "press-releases", title: "Press Releases", group: "Get to Know Us", icon: "fa-solid fa-newspaper" },
-  { key: "company-blog", title: "Company Blog", group: "Get to Know Us", icon: "fa-solid fa-blog" },
-  { key: "investor-relations", title: "Investor Relations", group: "Get to Know Us", icon: "fa-solid fa-chart-line" },
-  { key: "sell-on-shophub", title: "Sell on ShopHub", group: "For Sellers", icon: "fa-solid fa-shop" },
-  { key: "seller-resources-&-training", title: "Seller Resources & Training", group: "For Sellers", icon: "fa-solid fa-graduation-cap" },
-  { key: "seller-support", title: "Seller Support", group: "For Sellers", icon: "fa-solid fa-headset" },
-  { key: "commission-structure", title: "Commission Structure", group: "For Sellers", icon: "fa-solid fa-percent" },
-  { key: "seller-policies", title: "Seller Policies", group: "For Sellers", icon: "fa-solid fa-shield-halved" },
-  { key: "payment-methods", title: "Payment Methods", group: "Payment & Shipping", icon: "fa-solid fa-credit-card" },
-  { key: "shipping-rates-&-policies", title: "Shipping Rates & Policies", group: "Payment & Shipping", icon: "fa-solid fa-truck" },
-  { key: "return-&-refund-policy", title: "Return & Refund Policy", group: "Payment & Shipping", icon: "fa-solid fa-rotate-left" },
-  { key: "delivery-information", title: "Delivery Information", group: "Payment & Shipping", icon: "fa-solid fa-box" },
-  { key: "terms-of-service", title: "Terms of Service", group: "Legal", icon: "fa-solid fa-gavel" },
-  { key: "privacy-policy", title: "Privacy Policy", group: "Legal", icon: "fa-solid fa-user-lock" },
-  { key: "cookie-policy", title: "Cookie Policy", group: "Legal", icon: "fa-solid fa-cookie-bite" },
-  { key: "intellectual-property", title: "Intellectual Property", group: "Legal", icon: "fa-solid fa-copyright" },
-  { key: "accessibility", title: "Accessibility", group: "Legal", icon: "fa-solid fa-universal-access" },
-  { key: "sitemap", title: "Sitemap", group: "Legal", icon: "fa-solid fa-sitemap" },
+interface CmsPagesResponse {
+  pages?: CmsPage[];
+  users?: CmsPage[];
+  error?: string;
+}
+
+interface CmsPageMeta {
+  key: string;
+  title: string;
+  group: "Get to Know Us" | "For Sellers" | "Payment & Shipping" | "Legal";
+  icon: LucideIcon;
+}
+
+const DEFAULT_PAGES_META: CmsPageMeta[] = [
+  { key: "about-us", title: "About Us", group: "Get to Know Us", icon: Info },
+  { key: "careers", title: "Careers", group: "Get to Know Us", icon: Briefcase },
+  { key: "press-releases", title: "Press Releases", group: "Get to Know Us", icon: Newspaper },
+  { key: "company-blog", title: "Company Blog", group: "Get to Know Us", icon: BookOpen },
+  { key: "investor-relations", title: "Investor Relations", group: "Get to Know Us", icon: TrendingUp },
+  { key: "sell-on-shophub", title: "Sell on ShopHub", group: "For Sellers", icon: Store },
+  { key: "seller-resources-&-training", title: "Seller Resources & Training", group: "For Sellers", icon: GraduationCap },
+  { key: "seller-support", title: "Seller Support", group: "For Sellers", icon: Headphones },
+  { key: "commission-structure", title: "Commission Structure", group: "For Sellers", icon: Percent },
+  { key: "seller-policies", title: "Seller Policies", group: "For Sellers", icon: Shield },
+  { key: "payment-methods", title: "Payment Methods", group: "Payment & Shipping", icon: CreditCard },
+  { key: "shipping-rates-&-policies", title: "Shipping Rates & Policies", group: "Payment & Shipping", icon: Truck },
+  { key: "return-&-refund-policy", title: "Return & Refund Policy", group: "Payment & Shipping", icon: RotateCcw },
+  { key: "delivery-information", title: "Delivery Information", group: "Payment & Shipping", icon: Package },
+  { key: "terms-of-service", title: "Terms of Service", group: "Legal", icon: Scale },
+  { key: "privacy-policy", title: "Privacy Policy", group: "Legal", icon: Lock },
+  { key: "cookie-policy", title: "Cookie Policy", group: "Legal", icon: Cookie },
+  { key: "intellectual-property", title: "Intellectual Property", group: "Legal", icon: Copyright },
+  { key: "accessibility", title: "Accessibility", group: "Legal", icon: Accessibility },
+  { key: "sitemap", title: "Sitemap", group: "Legal", icon: Network },
 ];
 
 const SEED_TEMPLATES: Record<string, { title: string; content: string }> = {
@@ -90,6 +135,28 @@ const getSeedContent = (key: string, title: string) => {
   return `# ${title}\n\nThis page is currently under development. Detailed policies and terms for **${title}** will be published soon by the ShopHub administration team.\n\nFor urgent inquiries, please contact our support desk.`;
 };
 
+function extractCmsPages(payload: CmsPagesResponse | CmsPage[] | null): CmsPage[] {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (payload && Array.isArray(payload.pages)) {
+    return payload.pages;
+  }
+  if (payload && Array.isArray(payload.users)) {
+    return payload.users;
+  }
+  return [];
+}
+
+function resolveEditorState(list: CmsPage[], key: string): { title: string; content: string } {
+  const activePage = list.find((p) => p.key === key);
+  if (activePage) {
+    return { title: activePage.title, content: activePage.content };
+  }
+  const meta = DEFAULT_PAGES_META.find((m) => m.key === key);
+  return { title: meta?.title || "", content: "" };
+}
+
 export default function AdminCmsPage() {
   const [pages, setPages] = useState<CmsPage[]>([]);
   const [selectedKey, setSelectedKey] = useState<string>("about-us");
@@ -102,44 +169,73 @@ export default function AdminCmsPage() {
   const [successMsg, setSuccessMsg] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [viewMode, setViewMode] = useState<"edit" | "preview">("edit");
+  const selectedKeyRef = useRef(selectedKey);
 
-  // Load all pages
-  const loadPages = async (showLoading = true) => {
+  useEffect(() => {
+    selectedKeyRef.current = selectedKey;
+  }, [selectedKey]);
+
+  const fetchAndSyncPages = useCallback(async (showLoading = true, bypassCache = false, signal?: AbortSignal) => {
     if (showLoading) setIsLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/cms/pages", { cache: "no-store" });
-      const payload = await response.json().catch(() => null);
+      const payload = await adminFetchJson<CmsPagesResponse | CmsPage[]>("/api/admin/cms/pages", {
+        bypassCache,
+        signal,
+      });
 
-      if (!response.ok) {
-        throw new Error(payload?.error || "Failed to load pages.");
-      }
+      if (signal?.aborted) return;
 
-      const loadedList = Array.isArray(payload?.users) ? payload.users : [];
+      const loadedList = extractCmsPages(payload);
       setPages(loadedList);
 
-      const activePage = loadedList.find((p: any) => p.key === selectedKey);
-      if (activePage) {
-        setEditorTitle(activePage.title);
-        setEditorContent(activePage.content);
-      } else {
-        const meta = DEFAULT_PAGES_META.find(m => m.key === selectedKey);
-        setEditorTitle(meta?.title || "");
-        setEditorContent("");
-      }
-    } catch (err: any) {
-      setError(err.message || "Failed to connect to backend server.");
+      const resolved = resolveEditorState(loadedList, selectedKeyRef.current);
+      setEditorTitle(resolved.title);
+      setEditorContent(resolved.content);
+    } catch (err: unknown) {
+      if (signal?.aborted) return;
+      setError(err instanceof Error ? err.message : "Failed to connect to backend server.");
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    void loadPages();
-  }, [selectedKey]);
+    const controller = new AbortController();
+
+    async function loadInitialPages() {
+      try {
+        const payload = await adminFetchJson<CmsPagesResponse | CmsPage[]>("/api/admin/cms/pages", {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        const loadedList = extractCmsPages(payload);
+        setPages(loadedList);
+        const resolved = resolveEditorState(loadedList, selectedKeyRef.current);
+        setEditorTitle(resolved.title);
+        setEditorContent(resolved.content);
+      } catch (err: unknown) {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "Failed to connect to backend server.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadInitialPages();
+    return () => controller.abort();
+  }, []);
 
   const handleSelectPage = (key: string) => {
     setSelectedKey(key);
+    selectedKeyRef.current = key;
+    const resolved = resolveEditorState(pages, key);
+    setEditorTitle(resolved.title);
+    setEditorContent(resolved.content);
     setViewMode("edit");
     setSuccessMsg("");
     setError("");
@@ -150,26 +246,28 @@ export default function AdminCmsPage() {
     setError("");
     setSuccessMsg("");
     try {
-      let count = 0;
-      for (const meta of DEFAULT_PAGES_META) {
-        const alreadyExists = pages.some(p => p.key === meta.key && p.content.trim().length > 0);
-        if (!alreadyExists) {
-          const payload = {
-            title: meta.title,
-            content: getSeedContent(meta.key, meta.title)
-          };
-          await fetch(`/api/admin/cms/pages/${meta.key}`, {
+      const missingPages = DEFAULT_PAGES_META.filter(
+        (meta) => !pages.some((p) => p.key === meta.key && p.content.trim().length > 0)
+      );
+
+      await Promise.all(
+        missingPages.map((meta) =>
+          adminFetchJson(`/api/admin/cms/pages/${encodeURIComponent(meta.key)}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          });
-          count++;
-        }
-      }
-      setSuccessMsg(`Seeded ${count} pages successfully!`);
-      await loadPages(false);
-    } catch (err: any) {
-      setError("Error seeding default pages: " + err.message);
+            body: JSON.stringify({
+              title: meta.title,
+              content: getSeedContent(meta.key, meta.title),
+            }),
+          })
+        )
+      );
+
+      setSuccessMsg(`Seeded ${missingPages.length} pages successfully!`);
+      await fetchAndSyncPages(false, true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      setError(`Error seeding default pages: ${msg}`);
     } finally {
       setSeeding(false);
     }
@@ -186,32 +284,27 @@ export default function AdminCmsPage() {
     setSuccessMsg("");
 
     try {
-      const response = await fetch(`/api/admin/cms/pages/${selectedKey}`, {
+      await adminFetchJson(`/api/admin/cms/pages/${encodeURIComponent(selectedKey)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: editorTitle,
-          content: editorContent
-        })
+          content: editorContent,
+        }),
       });
-
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(payload?.error || "Failed to save CMS page.");
-      }
 
       setSuccessMsg(`"${editorTitle}" updated successfully!`);
       setTimeout(() => setSuccessMsg(""), 3500);
-      await loadPages(false);
-    } catch (err: any) {
-      setError(err.message || "Failed to save data.");
+      await fetchAndSyncPages(false, true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to save data.");
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleResetToDefault = () => {
-    const meta = DEFAULT_PAGES_META.find(p => p.key === selectedKey);
+    const meta = DEFAULT_PAGES_META.find((p) => p.key === selectedKey);
     if (meta) {
       setEditorTitle(meta.title);
       setEditorContent(getSeedContent(meta.key, meta.title));
@@ -219,22 +312,27 @@ export default function AdminCmsPage() {
     }
   };
 
-  const filteredMeta = DEFAULT_PAGES_META.filter(p => {
+  const filteredMeta = useMemo(() => {
     const term = searchTerm.toLowerCase();
-    return p.title.toLowerCase().includes(term) || p.key.toLowerCase().includes(term) || p.group.toLowerCase().includes(term);
-  });
+    return DEFAULT_PAGES_META.filter(
+      (p) =>
+        p.title.toLowerCase().includes(term) ||
+        p.key.toLowerCase().includes(term) ||
+        p.group.toLowerCase().includes(term)
+    );
+  }, [searchTerm]);
 
   return (
     <div className="space-y-6">
       <SectionHeader
-        breadcrumbs={[{ label: 'Content Management' }]}
+        breadcrumbs={[{ label: "Content Management" }]}
         icon={FileText}
         title="Footer Pages & CMS"
         subtitle="Publish, edit, and organize content pages dynamically rendered on the buyer frontend."
         actions={
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
-              onClick={handleSeedAll}
+              onClick={() => void handleSeedAll()}
               disabled={seeding || isLoading}
               className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
             >
@@ -242,7 +340,7 @@ export default function AdminCmsPage() {
               {seeding ? "Seeding..." : "Seed Default Templates"}
             </button>
             <button
-              onClick={() => void loadPages()}
+              onClick={() => void fetchAndSyncPages(true, true)}
               disabled={isLoading}
               className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 shadow-xs transition-colors hover:bg-zinc-50 hover:text-zinc-900 cursor-pointer"
             >
@@ -284,8 +382,8 @@ export default function AdminCmsPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-2 space-y-3">
-            {["Get to Know Us", "For Sellers", "Payment & Shipping", "Legal"].map((grp) => {
-              const grpItems = filteredMeta.filter(item => item.group === grp);
+            {(["Get to Know Us", "For Sellers", "Payment & Shipping", "Legal"] as const).map((grp) => {
+              const grpItems = filteredMeta.filter((item) => item.group === grp);
               if (grpItems.length === 0) return null;
 
               return (
@@ -296,7 +394,8 @@ export default function AdminCmsPage() {
                   <div className="space-y-0.5">
                     {grpItems.map((meta) => {
                       const isActive = selectedKey === meta.key;
-                      const hasData = pages.some(p => p.key === meta.key && p.content.trim().length > 0);
+                      const hasData = pages.some((p) => p.key === meta.key && p.content.trim().length > 0);
+                      const IconComponent = meta.icon;
 
                       return (
                         <button
@@ -309,17 +408,17 @@ export default function AdminCmsPage() {
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="text-xs shrink-0 text-zinc-400">
-                              <i className={meta.icon} />
-                            </span>
+                            <IconComponent className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-zinc-300" : "text-zinc-400"}`} />
                             <span className="truncate">{meta.title}</span>
                           </div>
                           {hasData && (
-                            <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold border uppercase tracking-wider ${
-                              isActive 
-                                ? "bg-white/20 border-white/30 text-white" 
-                                : "bg-zinc-100 border-zinc-200 text-zinc-700"
-                            }`}>
+                            <span
+                              className={`text-[9px] px-1.5 py-0.5 rounded font-bold border uppercase tracking-wider ${
+                                isActive
+                                  ? "bg-white/20 border-white/30 text-white"
+                                  : "bg-zinc-100 border-zinc-200 text-zinc-700"
+                              }`}
+                            >
                               Live
                             </span>
                           )}
@@ -375,7 +474,7 @@ export default function AdminCmsPage() {
               </button>
 
               <button
-                onClick={handleSave}
+                onClick={() => void handleSave()}
                 disabled={isSaving || isLoading}
                 className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors hover:bg-black disabled:opacity-50 cursor-pointer"
               >

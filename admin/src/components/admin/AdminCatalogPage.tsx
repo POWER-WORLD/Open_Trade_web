@@ -1,14 +1,59 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Eye, Filter, Package, RefreshCw, Search, Wrench } from 'lucide-react';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Skeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PaginationBar } from '@/components/ui/PaginationBar';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { adminFetchJson, buildAdminQueryUrl, extractPaginatedList } from '@/lib/adminClient';
+import { buildCloudinaryUrl } from '@/services/cloudinary';
+import { resolveImageSource } from '@/utils/imageSource';
 
 type CatalogScope = 'products' | 'services';
-type CatalogRecord = Record<string, any>;
+
+interface CatalogPricing {
+  discountPrice?: number | string;
+  currency?: string;
+}
+
+interface CatalogRecord {
+  product_id?: string;
+  product_name?: string;
+  product_description?: string;
+  product_category_id?: string;
+  product_subcategory_id?: string;
+  product_images?: unknown[];
+  product_price?: number | string;
+  product_stock_quantity?: number | string;
+  product_status?: string;
+  product_created_at?: string;
+  service_id?: string;
+  service_name?: string;
+  service_description?: string;
+  service_category_id?: string;
+  service_subcategory_id?: string;
+  service_images?: unknown[];
+  service_price?: number | string;
+  service_duration_minutes?: number | string;
+  service_days?: unknown;
+  service_time_slots?: unknown;
+  service_areas?: unknown;
+  service_status?: string;
+  service_created_at?: string;
+  seller_id?: string;
+  provider_id?: string;
+  user_id?: string;
+  shop_id?: string;
+  status?: string;
+  tags?: unknown;
+  pricing?: CatalogPricing;
+}
+
+const PAGE_SIZE = 25;
 
 const SCOPE_META: Record<CatalogScope, { title: string; subtitle: string; endpoint: string }> = {
   products: {
@@ -94,7 +139,7 @@ function getProductSubCategory(item: CatalogRecord) {
 }
 
 function getProductImage(item: CatalogRecord) {
-  return item.product_images?.[0] || '';
+  return resolveImageSource(item.product_images?.[0]);
 }
 
 function getProductPrice(item: CatalogRecord) {
@@ -106,10 +151,6 @@ function getProductStock(item: CatalogRecord) {
   const quantity = Number(item.product_stock_quantity || 0);
   const soldCount = 0;
   return { quantity, soldCount };
-}
-
-function getProductStatus(item: CatalogRecord) {
-  return toText(item.product_status, 'active');
 }
 
 function getServiceId(item: CatalogRecord) {
@@ -133,7 +174,7 @@ function getServiceSubCategory(item: CatalogRecord) {
 }
 
 function getServiceImage(item: CatalogRecord) {
-  return item.service_images?.[0] || '';
+  return resolveImageSource(item.service_images?.[0]);
 }
 
 function getServicePriceSummary(item: CatalogRecord) {
@@ -158,8 +199,16 @@ function getServiceDuration(item: CatalogRecord) {
   return Number(item.service_duration_minutes || 0);
 }
 
-function getCatalogImage(item: CatalogRecord, scope: CatalogScope) {
-  return scope === 'products' ? getProductImage(item) : getServiceImage(item);
+function getCatalogThumbnailUrl(item: CatalogRecord, scope: CatalogScope): string {
+  const rawImage = scope === 'products' ? getProductImage(item) : getServiceImage(item);
+  if (!rawImage) return '';
+  return buildCloudinaryUrl(rawImage, {
+    width: 72,
+    height: 72,
+    crop: 'fill',
+    format: 'auto',
+    quality: 'auto',
+  });
 }
 
 function getCatalogTitle(item: CatalogRecord, scope: CatalogScope) {
@@ -197,39 +246,68 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
+  const [page, setPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isServerPaginated, setIsServerPaginated] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadItems = async () => {
       setIsLoading(true);
       setError('');
 
       try {
-        const response = await fetch(`/api/admin/${meta.endpoint}`, {
-          cache: 'no-store',
+        const url = buildAdminQueryUrl(`/api/admin/${meta.endpoint}`, {
+          page,
+          limit: PAGE_SIZE,
+          search: debouncedSearch,
         });
 
-        const payload = await response.json().catch(() => null);
+        const payload = await adminFetchJson<unknown>(url, {
+          signal: controller.signal,
+          bypassCache: reloadToken > 0,
+        });
 
-        if (!response.ok) {
-          throw new Error(payload?.error || `Unable to load ${meta.title.toLowerCase()}.`);
-        }
+        if (controller.signal.aborted) return;
 
-        setItems(Array.isArray(payload?.users) ? payload.users : Array.isArray(payload?.items) ? payload.items : Array.isArray(payload) ? payload : []);
-      } catch (requestError) {
+        const parsed = extractPaginatedList<CatalogRecord>(
+          payload,
+          [meta.endpoint, 'items', 'users'],
+          page,
+          PAGE_SIZE
+        );
+
+        setItems(parsed.items);
+        setTotalItems(parsed.total);
+        setTotalPages(parsed.totalPages);
+        setIsServerPaginated(parsed.isPaginated);
+      } catch (requestError: unknown) {
+        if (controller.signal.aborted) return;
         setItems([]);
+        setTotalItems(0);
+        setTotalPages(1);
         setError(requestError instanceof Error ? requestError.message : `Unable to load ${meta.title.toLowerCase()}.`);
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
 
     void loadItems();
-  }, [meta.endpoint, meta.title, reloadToken]);
+    return () => controller.abort();
+  }, [meta.endpoint, meta.title, page, debouncedSearch, reloadToken]);
 
-  const visibleItems = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase();
+  const filteredItems = useMemo(() => {
+    if (isServerPaginated) {
+      return items;
+    }
 
+    const normalizedSearch = debouncedSearch.trim().toLowerCase();
     if (!normalizedSearch) {
       return items;
     }
@@ -256,7 +334,20 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
 
       return searchableText.includes(normalizedSearch);
     });
-  }, [items, scope, searchTerm]);
+  }, [items, isServerPaginated, scope, debouncedSearch]);
+
+  const visibleItems = useMemo(() => {
+    if (isServerPaginated) {
+      return filteredItems;
+    }
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredItems.slice(start, start + PAGE_SIZE);
+  }, [filteredItems, isServerPaginated, page]);
+
+  const effectiveTotalItems = isServerPaginated ? totalItems : filteredItems.length;
+  const effectiveTotalPages = isServerPaginated
+    ? totalPages
+    : Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
@@ -267,7 +358,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
         subtitle={meta.subtitle}
         badge={
           <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-xs font-semibold text-zinc-700">
-            {items.length} {scope}
+            {effectiveTotalItems.toLocaleString()} {scope}
           </span>
         }
         actions={
@@ -277,7 +368,10 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPage(1);
+                }}
                 placeholder={`Search ${scope}...`}
                 className="w-full sm:w-64 rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-4 text-[13px] sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 shadow-xs"
               />
@@ -293,7 +387,10 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
             </button>
             <button
               type="button"
-              onClick={() => setSearchTerm('')}
+              onClick={() => {
+                setSearchTerm('');
+                setPage(1);
+              }}
               className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-zinc-200 bg-white px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-medium text-zinc-700 transition-all hover:bg-zinc-100 hover:text-zinc-900 shadow-xs cursor-pointer"
             >
               <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -305,7 +402,7 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {[
-          { label: 'Total', value: items.length.toLocaleString() },
+          { label: 'Total', value: effectiveTotalItems.toLocaleString() },
           { label: 'Visible', value: visibleItems.length.toLocaleString() },
           { label: 'Source', value: `server2 /api/${meta.endpoint}`, isText: true },
           { label: 'Mode', value: 'Buyer API mirror', isText: true },
@@ -385,16 +482,17 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                   const isProduct = scope === 'products';
                   const title = getCatalogTitle(item, scope);
                   const owner = getCatalogOwner(item, scope);
-                  const imageSource = getCatalogImage(item, scope);
+                  const imageSource = getCatalogThumbnailUrl(item, scope);
                   const category = getCatalogCategory(item, scope);
                   const subCategory = getCatalogSubCategory(item, scope);
                   const createdAt = getCatalogCreatedAt(item);
                   const description = getCatalogDescription(item);
                   const tags = getCatalogTags(item);
-                  const status = toText(item.status, 'active');
-                  const statusClass = status.toLowerCase() === 'active'
-                    ? 'border-zinc-900 bg-zinc-900 text-white font-medium'
-                    : 'border-zinc-200 bg-zinc-100 text-zinc-700 font-normal';
+                  const status = toText(item.status || item.product_status || item.service_status, 'active');
+                  const statusClass =
+                    status.toLowerCase() === 'active'
+                      ? 'border-zinc-900 bg-zinc-900 text-white font-medium'
+                      : 'border-zinc-200 bg-zinc-100 text-zinc-700 font-normal';
 
                   return (
                     <tr key={`${scope}-${isProduct ? getProductId(item) : getServiceId(item)}`} className="transition-colors hover:bg-zinc-50/80 group">
@@ -403,7 +501,20 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex items-center gap-3">
                               <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 text-zinc-800 font-bold border border-zinc-200 shrink-0">
-                                {imageSource ? <img src={imageSource} alt={title} className="h-full w-full object-cover" /> : <Package className="h-4 w-4 text-zinc-600" />}
+                                {imageSource ? (
+                                  <Image
+                                    src={imageSource}
+                                    alt={title}
+                                    width={36}
+                                    height={36}
+                                    loading="lazy"
+                                    decoding="async"
+                                    unoptimized
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <Package className="h-4 w-4 text-zinc-600" />
+                                )}
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
                                 <p className="truncate text-[13px] font-semibold text-zinc-900">{title}</p>
@@ -424,7 +535,11 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
                             <div className="font-semibold text-zinc-900">{getProductPrice(item)}</div>
-                            <div className="mt-0.5 text-[11px] text-zinc-400">{item.pricing?.discountPrice ? `Discounted: ${formatCurrency(Number(item.pricing.discountPrice), String(item.pricing?.currency ?? 'USD'))}` : 'Regular'}</div>
+                            <div className="mt-0.5 text-[11px] text-zinc-400">
+                              {item.pricing?.discountPrice
+                                ? `Discounted: ${formatCurrency(Number(item.pricing.discountPrice), String(item.pricing?.currency ?? 'USD'))}`
+                                : 'Regular'}
+                            </div>
                           </td>
                           <td className="px-4 sm:px-6 py-3 sm:py-4 text-[12px] sm:text-[13px] text-zinc-700">
                             <div>Stock: {getProductStock(item).quantity.toLocaleString()}</div>
@@ -460,7 +575,20 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
                           <td className="px-4 sm:px-6 py-3 sm:py-4">
                             <div className="flex items-center gap-3">
                               <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 text-zinc-800 font-bold border border-zinc-200 shrink-0">
-                                {imageSource ? <img src={imageSource} alt={title} className="h-full w-full object-cover" /> : <Wrench className="h-4 w-4 text-zinc-600" />}
+                                {imageSource ? (
+                                  <Image
+                                    src={imageSource}
+                                    alt={title}
+                                    width={36}
+                                    height={36}
+                                    loading="lazy"
+                                    decoding="async"
+                                    unoptimized
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <Wrench className="h-4 w-4 text-zinc-600" />
+                                )}
                               </div>
                               <div className="min-w-0 max-w-[170px] sm:max-w-[220px]">
                                 <p className="truncate text-[13px] font-semibold text-zinc-900">{title}</p>
@@ -533,14 +661,16 @@ export function AdminCatalogPage({ scope }: { scope: CatalogScope }) {
           </table>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-zinc-200 bg-zinc-50/50 px-4 sm:px-6 py-3.5">
-          <p className="text-[11px] sm:text-xs text-zinc-500">
-            Showing {visibleItems.length} of {items.length} {scope}
-          </p>
-          <p className="text-[11px] sm:text-xs text-zinc-400">
-            {scope === 'products' ? 'Live product records' : 'Live service records'}
-          </p>
-        </div>
+        <PaginationBar
+          page={page}
+          totalPages={effectiveTotalPages}
+          totalItems={effectiveTotalItems}
+          pageSize={PAGE_SIZE}
+          currentCount={visibleItems.length}
+          itemLabel={scope}
+          isLoading={isLoading}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

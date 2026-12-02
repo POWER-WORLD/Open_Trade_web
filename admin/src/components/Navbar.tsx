@@ -7,7 +7,6 @@ import {
   Search,
   PanelLeftClose,
   PanelLeft,
-  Activity,
   Layers,
 } from 'lucide-react';
 import NotificationDropdown from './NotificationDropdown';
@@ -39,7 +38,6 @@ function getRouteLabel(pathname: string): { title: string; subtitle?: string } {
 }
 
 export function Navbar({
-  sidebarOpen,
   setSidebarOpen,
   sidebarCollapsed = false,
   setSidebarCollapsed,
