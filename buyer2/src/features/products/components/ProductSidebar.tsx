@@ -19,17 +19,11 @@ type ProductSidebarProps = {
 };
 
 const CATEGORIES = ["Mobiles", "Laptops", "T-shirts", "Sofas", "Luxury Watches", "Designer Bags"];
-const BRANDS = ["Apple", "Samsung", "Sony", "LG", "Nike", "Adidas"];
-const DELIVERY = ["Free Shipping", "Express Delivery"];
-const CONDITIONS = ["New", "Refurbished", "Used"];
 
 export function ProductSidebar({
   isOpen,
   onClose,
   categories = CATEGORIES,
-  brands: brandOptions = BRANDS,
-  deliveryOptions = DELIVERY,
-  conditions = CONDITIONS,
   embedded = false,
 }: ProductSidebarProps) {
   const router = useRouter();
@@ -40,9 +34,6 @@ export function ProductSidebar({
     const cat = new URLSearchParams(window.location.search).get("category");
     return cat ? [cat] : [];
   });
-  const [brands, setBrands] = useState<string[]>([]);
-  const [delivery, setDelivery] = useState<string[]>([]);
-  const [condition, setCondition] = useState<string[]>([]);
   const [rating, setRating] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
     const r = Number(new URLSearchParams(window.location.search).get("rating"));
@@ -59,8 +50,8 @@ export function ProductSidebar({
   const [sliderMax, setSliderMax] = useState(10000);
 
   const hasFilters = useMemo(
-    () => cats.length > 0 || brands.length > 0 || delivery.length > 0 || condition.length > 0 || rating !== null || Boolean(minPrice) || Boolean(maxPrice),
-    [cats, brands, delivery, condition, rating, minPrice, maxPrice],
+    () => cats.length > 0 || rating !== null || Boolean(minPrice) || Boolean(maxPrice),
+    [cats, rating, minPrice, maxPrice],
   );
 
   const toggle = (list: string[], setter: (next: string[]) => void, value: string) => {
@@ -103,9 +94,6 @@ export function ProductSidebar({
 
   const clearAll = () => {
     setCats([]);
-    setBrands([]);
-    setDelivery([]);
-    setCondition([]);
     setRating(null);
     setMinPrice("");
     setMaxPrice("");
@@ -127,19 +115,13 @@ export function ProductSidebar({
           {cats.map((c) => (
             <span key={c} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {c}
-              <button onClick={() => toggle(cats, setCats, c)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
-            </span>
-          ))}
-          {brands.map((b) => (
-            <span key={b} className="flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-200 text-xs px-2.5 py-1 rounded-full font-medium">
-              {b}
-              <button onClick={() => toggle(brands, setBrands, b)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
+              <button onClick={() => toggle(cats, setCats, c)} className="hover:text-red-500 transition-colors" type="button" aria-label={`Remove ${c} filter`}><AppIcon name="times" className="text-[10px]" aria-hidden="true" /></button>
             </span>
           ))}
           {rating && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300 text-xs px-2.5 py-1 rounded-full font-medium">
               {"★".repeat(rating)} & Up
-              <button onClick={() => setRating(null)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
+              <button onClick={() => setRating(null)} className="hover:text-red-500 transition-colors" type="button" aria-label="Clear rating filter"><AppIcon name="times" className="text-[10px]" aria-hidden="true" /></button>
             </span>
           )}
         </div>
@@ -158,14 +140,15 @@ export function ProductSidebar({
         </div>
       </SidebarSection>
 
-      <SidebarSection title="Price Range" icon="fa-solid fa-dollar-sign">
+      <SidebarSection title="Price Range" icon="fa-solid fa-indian-rupee-sign">
         <div className="px-1">
           <div className="flex justify-between text-xs text-gray-500 mb-2">
             <span>Up to</span>
-            <span className="font-bold text-amber-600">${sliderMax.toLocaleString()}</span>
+            <span className="font-bold text-amber-600">₹{sliderMax.toLocaleString("en-IN")}</span>
           </div>
           <input
             type="range"
+            aria-label="Maximum product price"
             min="0"
             max="10000"
             step="100"
@@ -178,12 +161,12 @@ export function ProductSidebar({
           />
           <div className="flex gap-2 mt-3">
             <div className="relative w-1/2">
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
-              <input type="number" placeholder="Min" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="w-full pl-6 pr-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
+              <input type="number" aria-label="Minimum price" placeholder="Min" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="w-full pl-6 pr-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
             </div>
             <div className="relative w-1/2">
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
-              <input type="number" placeholder="Max" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="w-full pl-6 pr-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
+              <input type="number" aria-label="Maximum price" placeholder="Max" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="w-full pl-6 pr-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
             </div>
           </div>
         </div>
@@ -203,47 +186,6 @@ export function ProductSidebar({
                 </span>
               </label>
             </SidebarItem>
-          ))}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Brand" icon="fa-solid fa-building" defaultOpen={false}>
-        <div className="space-y-0.5">
-          {brandOptions.map((brand) => (
-            <SidebarItem key={brand} className="group hover:bg-amber-50/60">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="checkbox" checked={brands.includes(brand)} onChange={() => toggle(brands, setBrands, brand)} className="w-4 h-4 accent-amber-500 rounded" />
-                <span className="text-xs text-gray-700 group-hover:text-amber-800 transition-colors">{brand}</span>
-              </label>
-            </SidebarItem>
-          ))}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Delivery" icon="fa-solid fa-truck" defaultOpen={false}>
-        <div className="space-y-0.5">
-          {deliveryOptions.map((opt) => (
-            <SidebarItem key={opt} className="group hover:bg-amber-50/60">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="checkbox" checked={delivery.includes(opt)} onChange={() => toggle(delivery, setDelivery, opt)} className="w-4 h-4 accent-amber-500 rounded" />
-                <span className="text-xs text-gray-700 group-hover:text-amber-800 transition-colors">{opt}</span>
-              </label>
-            </SidebarItem>
-          ))}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Condition" icon="fa-solid fa-box" defaultOpen={false}>
-        <div className="flex flex-wrap gap-2">
-          {conditions.map((opt) => (
-            <button
-              key={opt}
-              onClick={() => toggle(condition, setCondition, opt)}
-              className={`px-3 py-1 rounded-full text-xs border font-medium transition-all ${condition.includes(opt) ? "bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 border-transparent shadow-xs font-bold" : "bg-white text-gray-600 border-gray-200 hover:border-amber-400 hover:text-amber-800"}`}
-              type="button"
-            >
-              {opt}
-            </button>
           ))}
         </div>
       </SidebarSection>

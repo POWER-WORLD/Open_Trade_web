@@ -107,16 +107,35 @@ All database fields, API payloads, and internal models strictly use canonical `s
 
 ---
 
-## 7. Error Handling & Boundaries
+## 7. Design System, Core UI & Accessibility
+
+- **Typography (`next/font/google`)**: [`src/app/layout.tsx`](file:///d:/Working/work3/buyer2/src/app/layout.tsx) loads `Plus_Jakarta_Sans` (`--font-jakarta`) and `Inter` (`--font-inter`), bound to `--font-sans` in [`src/styles/globals.css`](file:///d:/Working/work3/buyer2/src/styles/globals.css).
+- **Design Tokens & Styles**:
+  - [`src/styles/globals.css`](file:///d:/Working/work3/buyer2/src/styles/globals.css): Defines Tailwind CSS v4 `@theme` tokens (`--color-primary`, `--color-primary-dark`, `--color-primary-light`, `--brand-yellow`, `--brand-gold`, `--brand-amber`, `--brand-orange`, `--brand-orange-deep`, `--color-dark-bg`, `--color-dark-secondary`), sticky navbar offset vars (`--navbar-row2-height`, `--navbar-row3-height`, `--navbar-row3-top`, `--navbar-row4-top`), `.shimmer-effect`, `.hide-scrollbar`, `.scrollbar-thin`, `:focus-visible` outlines, and `prefers-reduced-motion` overrides (with unused utility classes pruned).
+  - [`src/styles/reviews.css`](file:///d:/Working/work3/buyer2/src/styles/reviews.css): Tokenized `--rv-*` variables mapped to global brand/ink tokens with `:focus-visible` indicators across inputs, rating buttons, filter chips, and pagination controls.
+- **Core UI & Layout Primitives**:
+  - [`src/components/ui/Modal.tsx`](file:///d:/Working/work3/buyer2/src/components/ui/Modal.tsx): Accessible portal dialog primitive (`isOpen`, `onClose`, `title`, `description?`, `maxWidthClass?`, `footer?`) integrating [`src/hooks/useFocusTrap.ts`](file:///d:/Working/work3/buyer2/src/hooks/useFocusTrap.ts), `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, Escape-key dismissal, body scroll lock, and `aria-hidden="true"` backdrop.
+  - [`src/components/shared/FilterBar.tsx`](file:///d:/Working/work3/buyer2/src/components/shared/FilterBar.tsx): Marketplace discovery filter bar supporting `currencySymbol` (defaulting to `"₹"`), active filter pills, and responsive controls.
+  - [`src/components/ui/SkeletonLoader.tsx`](file:///d:/Working/work3/buyer2/src/components/ui/SkeletonLoader.tsx) & [`src/components/layout/main/CatalogSkeletonScreens.tsx`](file:///d:/Working/work3/buyer2/src/components/layout/main/CatalogSkeletonScreens.tsx): Unified `.shimmer-effect` loading skeletons (`AccountListSkeleton`, `CardGridSkeleton` aligned with [`src/constants/cardLayout.ts`](file:///d:/Working/work3/buyer2/src/constants/cardLayout.ts), `ProductDetailsSkeleton`, `ServiceDetailsSkeleton`, `CartItemRowSkeleton`, `CheckoutSkeleton`, `OrderRowSkeleton`, `NotificationRowSkeleton`, `ListingPageSkeleton`, and route skeletons).
+  - [`src/components/layout/sidebar/SidebarProfileCards.tsx`](file:///d:/Working/work3/buyer2/src/components/layout/sidebar/SidebarProfileCards.tsx): Shared storefront/provider overview cards (`SidebarInfoCard`, `SidebarIdentityCard`, `SidebarPoliciesCard`, `SidebarSocialLinksCard`, `SidebarPartnerExpertiseCard`) used by `IndividualShopSidebar` and `IndividualServiceProviderSidebar`.
+- **Accessibility & Shell Standards**:
+  - Single top-level Skip Link (`<a href="#main-content">Skip to main content</a>`) and `#main-content` landmark target in [`src/app/(main)/layout.tsx`](file:///d:/Working/work3/buyer2/src/app/(main)/layout.tsx).
+  - Keyboard focus trapping via `useFocusTrap` across modals and mobile drawers (`Modal`, `NavbarAsSidebar`, `SidebarShell`), keyboard listbox navigation in `FooterBottom`, native `<button>` semantics in `SidebarItem`, and explicit `htmlFor`/`id` or `aria-label` bindings across forms (`CmsLayouts`, auth, checkout, inquiries, settings).
+- **Removed Dead Components & Assets**:
+  - Removed unused `src/components/layout/footer/FeaturePreviewModal.tsx`, `src/components/layout/sidebar/SidebarToggle.tsx`, `src/components/layout/dashboard/DashboardLayout.tsx`, `src/features/home/index.ts`, `src/features/reviews/index.ts`, `src/constants/images.ts`, and unreferenced `public/images/{image-not-available.svg,image_not_available.png,placeholder-avatar.svg}`.
+
+---
+
+## 8. Error Handling & Boundaries
 
 - **Frontend Error Boundaries**: [`src/app/error.tsx`](file:///d:/Working/work3/buyer2/src/app/error.tsx) catches SSR and client rendering errors with clear explanations and retry actions.
 - **API Error Normalization**: Safe user-facing error messages without exposing database internals or SQL queries.
 
 ---
 
-## 8. Verification & Testing
+## 9. Verification & Testing
 
 - **Frontend Type Safety**: `npx tsc --noEmit` -> 0 errors.
 - **Frontend Code Quality**: `npm run lint` -> 0 errors, 0 warnings.
-- **Frontend Build**: `npm run build` -> 31/31 static & dynamic routes compiled cleanly in `3.0s` (static generation `704.3ms`; CSS reduced `-30.6%` to `165,508 B`; `.woff2` font files reduced `-100%` to `0 B`).
+- **Frontend Build**: `npm run build` (Next.js 16.1.7 Turbopack, with network access for `next/font/google`) -> 31/31 static pages generated across 34 app routes.
 - **Route Cache & API Headers**: `/api/categories` serves `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`; catalog routes serve ISR `s-maxage=60`.

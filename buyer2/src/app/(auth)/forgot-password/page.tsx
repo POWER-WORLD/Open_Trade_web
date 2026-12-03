@@ -40,10 +40,10 @@ export default function ForgotPasswordPage() {
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 font-bold sm:p-5 shadow-xs">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">Forgot Password</p>
-        <h1 className="mt-2 text-2xl font-bold font-sans">Reset Your Password</h1>
-        <p className="mt-1 text-sm text-slate-200">Enter your email and we&apos;ll send you a 6-digit OTP code to verify your identity.</p>
+      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 sm:p-5 shadow-xs">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-900">Forgot Password</p>
+        <h1 className="mt-2 text-2xl font-bold font-sans text-slate-950">Reset Your Password</h1>
+        <p className="mt-1 text-sm font-medium text-slate-900">Enter your email and we&apos;ll send you a 6-digit OTP code to verify your identity.</p>
       </div>
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>

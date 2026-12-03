@@ -428,7 +428,7 @@ const NavbarSearch = memo(function NavbarSearch() {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="hidden min-w-[125px] cursor-pointer border-r border-slate-200 bg-slate-50/90 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50/50 hover:text-slate-900 focus:outline-none focus:bg-amber-50/30 sm:block transition-colors"
+          className="hidden min-w-[125px] cursor-pointer border-r border-slate-200 bg-slate-50/90 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50/50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 focus:bg-amber-50/30 sm:block transition-colors"
           aria-label="Search category filter"
         >
           <option value="all">All Categories</option>
@@ -639,9 +639,9 @@ const NavbarActions = memo(function NavbarActions({
                     My Profile
                   </Link>
                 </li>
-                <li>
+                <li role="none">
                   <Link
-                    href="/shops"
+                    href="/dashboard"
                     role="menuitem"
                     onClick={() => setAccountMenuOpen(false)}
                     className="text-slate-700 hover:text-amber-600 font-medium block py-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"

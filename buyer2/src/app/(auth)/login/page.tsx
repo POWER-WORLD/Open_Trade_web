@@ -69,10 +69,10 @@ function LoginPageContent() {
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 font-bold sm:p-5 shadow-xs">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">Buyer Login</p>
-        <h1 className="mt-2 text-2xl font-bold">Welcome Back</h1>
-        <p className="mt-1 text-sm text-slate-200">Sign in to continue shopping, tracking orders, and saving favorites.</p>
+      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 sm:p-5 shadow-xs">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-900">Buyer Login</p>
+        <h1 className="mt-2 text-2xl font-bold text-slate-950">Welcome Back</h1>
+        <p className="mt-1 text-sm font-medium text-slate-900">Sign in to continue shopping, tracking orders, and saving favorites.</p>
       </div>
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
@@ -131,20 +131,9 @@ function LoginPageContent() {
           className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-95 shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
         >
           {isLoading && <CircularSpinner sizeClass="h-4 w-4" colorClass="border-slate-950" />}
-          <span>{isLoading ? "Signing in..." : "Sign in to openedtrade"}</span>
+          <span>{isLoading ? "Signing in..." : "Sign in to OpenedTrade"}</span>
         </button>
       </form>
-
-      <div className="mt-5 grid grid-cols-2 gap-2.5">
-        <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-          <AppIcon name="google" className="text-red-500" />
-          Google
-        </button>
-        <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-          <AppIcon name="apple" />
-          Apple
-        </button>
-      </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-sm">
         <p className="text-slate-600">

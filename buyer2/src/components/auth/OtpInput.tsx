@@ -93,6 +93,7 @@ export const OtpInput = memo(function OtpInput({ length = 6, value, onChange, di
             inputMode="numeric"
             pattern="[0-9]*"
             maxLength={1}
+            aria-label={`Verification digit ${index + 1} of ${length}`}
             value={digits[index]}
             disabled={disabled}
             onChange={(e) => handleChange(e.target.value, index)}

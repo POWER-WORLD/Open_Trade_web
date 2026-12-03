@@ -12,6 +12,7 @@ import { CircularSpinner } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
 import { isAuthenticated, setAuthNotice, setRedirectAfterLogin } from "@/services/auth";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { formatMoney } from "@/utils/formatters";
 
 type ProductCardProps = {
   image?: string;
@@ -64,19 +65,15 @@ const parseItemIdFromHref = (href?: string) => {
 
 export const ProductCard = memo(function ProductCard({
   image,
-  logoImage,
   discountBadge,
   storeName,
   title,
   rating = 0,
   reviewsCount = 0,
-  soldCount,
   price,
   oldPrice,
-  currency = "$",
+  currency = "INR",
   unitPrice,
-  shippingText = "Free shipping",
-  stockText = "In Stock",
   isVerified,
   verificationLevel,
   href,
@@ -92,13 +89,12 @@ export const ProductCard = memo(function ProductCard({
   product_discount_price,
   product_images,
   shop_name,
-  shop_logo_url,
   item_id,
 }: ProductCardProps) {
   const resolvedItemId = item_id || itemId || product_id || parseItemIdFromHref(href);
   const resolvedTitle = product_name || title || "";
   const resolvedImage = (product_images && product_images[0]) || image || "/images/placeholder-product.svg";
-  const resolvedStoreName = shop_name || storeName || "";
+  const resolvedStoreName = (shop_name || storeName || "").trim();
   const effectiveBasePrice = product_price ?? unitPrice;
   const hasValidDiscount = Boolean(
     product_discount_price != null &&
@@ -112,9 +108,9 @@ export const ProductCard = memo(function ProductCard({
   const resolvedDiscountBadge =
     discountBadge ??
     (calculatedDiscountPercent > 0 ? `${calculatedDiscountPercent}% OFF` : undefined);
-  const resolvedOldPrice = oldPrice ?? (hasValidDiscount && effectiveBasePrice ? `${currency}${effectiveBasePrice.toFixed(2)}` : undefined);
-  const resolvedPrice = price ?? (product_discount_price ? `${currency}${product_discount_price.toFixed(2)}` : effectiveBasePrice ? `${currency}${effectiveBasePrice.toFixed(2)}` : `${currency}0.00`);
-  const resolvedLogoImage = (shop_logo_url || logoImage)?.trim() || resolvedImage;
+  const singleTopBadge = resolvedDiscountBadge || (isVerified ? (verificationLevel || "Verified") : undefined);
+  const resolvedOldPrice = oldPrice ?? (hasValidDiscount && effectiveBasePrice ? formatMoney(effectiveBasePrice, currency) : undefined);
+  const resolvedPrice = price ?? formatMoney(product_discount_price || effectiveBasePrice || 0, currency);
 
   const numericRating = typeof rating === "number" ? rating : Number.parseFloat(String(rating ?? 0));
   const safeRating = Number.isFinite(numericRating) ? Math.max(0, numericRating) : 0;
@@ -131,8 +127,6 @@ export const ProductCard = memo(function ProductCard({
   const [isWatchlistBusy, setIsWatchlistBusy] = useState(false);
   const [actionFeedback, setActionFeedback] = useState("");
   const [actionFeedbackVariant, setActionFeedbackVariant] = useState<"success" | "error">("success");
-
-  const isInStock = !stockText?.toLowerCase().includes("out of stock");
 
   const handleActionButtonClick = () => {
     onActionClick?.();
@@ -195,8 +189,8 @@ export const ProductCard = memo(function ProductCard({
 
   return (
     <CardWrapper className={`group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg hover:shadow-amber-500/10 ${className}`}>
-      {/* ── Product image ── */}
-      <div className="relative aspect-4/3 w-full overflow-hidden">
+      {/* ── 1. Product Image + Max 1 Clean Badge ── */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {href ? (
           <Link href={href} aria-label={`View ${resolvedTitle}`} className="block h-full">
             <EcomImage className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} />
@@ -204,45 +198,39 @@ export const ProductCard = memo(function ProductCard({
         ) : (
           <EcomImage className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" src={resolvedImage} alt={resolvedTitle} width={800} height={600} />
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
 
-        {/* top-left badges */}
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1.5">
-          {isVerified && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white shadow-md backdrop-blur-sm">
-              <AppIcon name="check-circle" />
-              {verificationLevel || "Verified"}
+        {singleTopBadge && (
+          <div className="pointer-events-none absolute left-3 top-3">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide text-white shadow-sm backdrop-blur-sm ${
+                resolvedDiscountBadge === "NEW"
+                  ? "bg-emerald-600/95"
+                  : resolvedDiscountBadge
+                  ? "bg-rose-600/95"
+                  : "bg-slate-900/85"
+              }`}
+            >
+              {!resolvedDiscountBadge && isVerified && <AppIcon name="check-circle" aria-hidden="true" />}
+              {singleTopBadge}
             </span>
-          )}
-          {resolvedDiscountBadge && (
-            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold text-white shadow-md backdrop-blur-sm ${resolvedDiscountBadge === "NEW" ? "bg-emerald-500/90" : "bg-rose-500/90"}`}>
-              {resolvedDiscountBadge}
-            </span>
-          )}
-        </div>
-
-        {/* top-right stock badge */}
-        <div className="pointer-events-none absolute right-3 top-3">
-          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold text-white shadow-md backdrop-blur-sm ${isInStock ? "bg-emerald-500/90" : "bg-red-500/90"}`}>
-            <span className={`inline-block h-1.5 w-1.5 rounded-full ${isInStock ? "bg-white animate-pulse" : "bg-red-200"}`} />
-            {isInStock ? "In Stock" : "Out of Stock"}
-          </span>
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* ── Content area ── */}
-      <div className="relative flex flex-1 flex-col gap-3 px-4 pb-4 pt-7">
-        {/* offset store logo */}
-        <div className="absolute -top-5 left-4">
-          <div className="relative h-10 w-10 overflow-hidden rounded-full border-2 border-white bg-slate-100 shadow-md">
-            <EcomImage src={resolvedLogoImage} alt={`${resolvedStoreName} logo`} fill sizes="40px" className="object-cover" />
-          </div>
-        </div>
+      {/* ── Content Area (5–6 Key Points) ── */}
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        {/* 2. Store Name (1 concise line) */}
+        {resolvedStoreName && (
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            {resolvedStoreName}
+          </p>
+        )}
 
-        {/* title */}
+        {/* 3. Product Title */}
         <div className="min-w-0">
           {href ? (
-            <Link href={href} className="line-clamp-2 text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-amber-600">
+            <Link href={href} className="line-clamp-2 text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded">
               {resolvedTitle}
             </Link>
           ) : (
@@ -250,41 +238,23 @@ export const ProductCard = memo(function ProductCard({
           )}
         </div>
 
-        {/* rating */}
+        {/* 4. Rating */}
         <div className="flex items-center gap-1.5">
           <RatingStars rating={safeRating} sizeClass="text-xs" activeColorClass="text-amber-500" />
           <span className="text-xs font-semibold text-slate-800">{safeRating.toFixed(1)}</span>
-          <span className="text-[11px] text-slate-500">
-            ({safeReviewsCount.toLocaleString()} {safeReviewsCount === 1 ? "review" : "reviews"})
-          </span>
-          {soldCount != null && (
-            <span className="text-[11px] text-slate-400">
-              · {typeof soldCount === "number" ? soldCount.toLocaleString() : soldCount} sold
-            </span>
-          )}
+          <span className="text-[11px] text-slate-500">({safeReviewsCount.toLocaleString()})</span>
         </div>
 
-        {/* price row */}
+        {/* 5. Price (+ optional strikethrough MRP) */}
         <div className="flex items-baseline gap-2">
           <span className="text-base font-bold text-slate-900">{resolvedPrice}</span>
           {resolvedOldPrice && <span className="text-xs text-slate-400 line-through">{resolvedOldPrice}</span>}
-          {resolvedDiscountBadge && resolvedDiscountBadge !== "NEW" && (
-            <span className="ml-auto rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
-              {resolvedDiscountBadge}
-            </span>
-          )}
         </div>
 
-        {/* shipping */}
-        <div className="flex items-center gap-1.5 text-xs text-slate-500">
-          <AppIcon name="truck-fast" className="text-amber-500" />
-          <span className="line-clamp-1">{shippingText}</span>
-        </div>
-
-        {/* actions */}
-        <div className="mt-auto flex gap-2 pt-1">
+        {/* 6. Primary Action + Wishlist */}
+        <div className="mt-auto flex gap-2 pt-1.5">
           <button
-            className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 text-xs sm:text-sm font-bold text-slate-950 shadow-xs transition-all duration-200 hover:brightness-105 active:scale-95 disabled:cursor-wait disabled:opacity-80"
+            className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 text-xs sm:text-sm font-bold text-slate-950 shadow-xs transition-all duration-200 hover:brightness-105 active:scale-95 disabled:cursor-wait disabled:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             type="button"
             onClick={handleActionButtonClick}
             disabled={isNavigating}
@@ -294,7 +264,7 @@ export const ProductCard = memo(function ProductCard({
             <span>{isNavigating ? "Opening..." : actionLabel}</span>
           </button>
           <button
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-all duration-200 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-600 disabled:cursor-not-allowed disabled:opacity-70 active:scale-95"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-all duration-200 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-600 disabled:cursor-not-allowed disabled:opacity-70 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             type="button"
             aria-label="Add product to watchlist"
             onClick={() => void handleAddToWishlist()}
@@ -304,7 +274,7 @@ export const ProductCard = memo(function ProductCard({
             {isWatchlistBusy ? (
               <CircularSpinner sizeClass="h-4 w-4" colorClass="border-amber-500" />
             ) : (
-              <AppIcon name="heart" className="text-sm" />
+              <AppIcon name="heart" className="text-sm" aria-hidden="true" />
             )}
           </button>
         </div>

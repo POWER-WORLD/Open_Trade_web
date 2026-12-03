@@ -97,7 +97,6 @@ export default function MyReviewsPage() {
 
   const handleDelete = useCallback(
     async (review_id: string) => {
-      if (!confirm("Are you sure you want to delete this review?")) return;
       try {
         await deleteReview(review_id);
         setRefreshTrigger((prev) => prev + 1);

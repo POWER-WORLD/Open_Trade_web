@@ -172,6 +172,10 @@ export const MainSiteShell = memo(function MainSiteShell({
   const [servicesAvailableOnly, setServicesAvailableOnly] = useState(false);
   const [servicesPopularOnly, setServicesPopularOnly] = useState(false);
   const [servicesSelectedLocations, setServicesSelectedLocations] = useState<string[]>([]);
+  const [spActiveType, setSpActiveType] = useState("all");
+  const [spActiveCategory, setSpActiveCategory] = useState("all");
+  const [spSearchQuery, setSpSearchQuery] = useState("");
+  const [spMinRating, setSpMinRating] = useState(0);
   const {
     selectedCategory,
     selectedNavbarCategories,
@@ -349,23 +353,32 @@ export const MainSiteShell = memo(function MainSiteShell({
     router.push("/");
   }, [is_shop_product_route, is_standalone_product_route, is_standalone_service_route, resetViewMode, routeShopSlug, router]);
 
+  const heroBanner = (
+    <HeroBannerShell
+      storesCount={bannerMetrics.storesCount}
+      productsCount={bannerMetrics.productsCount}
+      servicesCount={bannerMetrics.servicesCount}
+      averageRating={bannerMetrics.averageRating}
+    />
+  );
+
+  const trendingSection = (
+    <TrendingShell
+      shopsData={shopsData}
+      productsData={productsData}
+      servicesData={servicesData}
+      providersData={providersData}
+    >
+      {trending}
+    </TrendingShell>
+  );
+
   if (shouldRenderShopListLayout) {
     const shopCategories = Array.from(new Set(navbarFilteredShops.flatMap((shop) => shop.seller_space_categories ?? []).filter((c): c is string => Boolean(c)))).slice(0, 10);
 
     return (
-      <div id="main-content" className="space-y-4 lg:space-y-5">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
-        >
-          Skip to main content
-        </a>
-        <HeroBannerShell
-          storesCount={bannerMetrics.storesCount}
-          productsCount={bannerMetrics.productsCount}
-          servicesCount={bannerMetrics.servicesCount}
-          averageRating={bannerMetrics.averageRating}
-        />
+      <div className="space-y-4 lg:space-y-5">
+        {heroBanner}
 
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Shop Filters" icon="fa-solid fa-store">
@@ -391,16 +404,13 @@ export const MainSiteShell = memo(function MainSiteShell({
                 shop_slug={shop.shop_slug}
                 shop_logo_url={shop.shop_logo_url}
                 shop_banner_url={shop.shop_banner_url}
-                shop_description={shop.shop_description}
                 slug={shop.shop_slug || shop.shop_id}
                 bannerImage={shop.shop_banner_url || shop.media?.bannerImage}
                 logoImage={shop.shop_logo_url || shop.media?.logoImage}
                 logoBg={logoBgPalette[idx % logoBgPalette.length]}
                 logoText={shop.shop_name.slice(0, 2).toUpperCase()}
                 name={shop.shop_name}
-                description={shop.shop_description || shop.description}
-                tagline={shop.tagline}
-                status={shop.status}
+                sellerCategory={shop.seller_space_categories?.[0]}
                 rating={shop.rating ?? 0}
                 reviewsCount={shop.reviewsCount ?? 0}
                 productsCount={
@@ -409,18 +419,9 @@ export const MainSiteShell = memo(function MainSiteShell({
                   shop.stats?.productsCount ??
                   0
                 }
-                followersCount={shop.followersCount ?? 0}
-                seller_full_name={shop.seller_full_name || shop.seller?.name || shop.seller?.fullName || shop.ownerName}
-                seller_category={shop.seller?.role || "Individual Seller"}
-                shop_address={shop.shop_address || shop.contact?.address}
                 shop_city={shop.shop_city || shop.contact?.city}
                 shop_state={shop.shop_state || shop.contact?.state}
                 shop_country={shop.shop_country || shop.contact?.country}
-                shop_pin_code={shop.shop_pin_code}
-                space_name={shop.shop_name}
-                years_on_platform={shop.stats?.yearsInBusiness}
-                distance={shop.distance}
-                tags={shop.tags}
                 isVerified={shop.isVerified}
                 verificationLevel={shop.verificationLevel}
                 onVisitShop={() => router.push(getShopDetailHref(shop.shop_slug || shop.shop_id))}
@@ -429,7 +430,7 @@ export const MainSiteShell = memo(function MainSiteShell({
           />
         </MainAreaShell>
 
-        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+        {trendingSection}
       </div>
     );
   }
@@ -438,19 +439,8 @@ export const MainSiteShell = memo(function MainSiteShell({
     const productCategories = Array.from(new Set(navbarFilteredProducts.map((product) => product.category).filter((c): c is string => Boolean(c)))).slice(0, 12);
 
     return (
-      <div id="main-content" className="space-y-4 lg:space-y-5">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
-        >
-          Skip to main content
-        </a>
-        <HeroBannerShell
-          storesCount={bannerMetrics.storesCount}
-          productsCount={bannerMetrics.productsCount}
-          servicesCount={bannerMetrics.servicesCount}
-          averageRating={bannerMetrics.averageRating}
-        />
+      <div className="space-y-4 lg:space-y-5">
+        {heroBanner}
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Product Filters" icon="fa-solid fa-boxes-stacked">
             <ProductSidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} categories={productCategories} embedded />
@@ -471,13 +461,6 @@ export const MainSiteShell = memo(function MainSiteShell({
             renderCard={(product, idx) => {
               const hasDiscount = product.product_discount_price > 0 && product.product_discount_price < product.product_price;
               const discountPercent = product.pricing?.discountPercent ?? (hasDiscount && product.product_price > 0 ? Math.round(((product.product_price - product.product_discount_price) / product.product_price) * 100) : 0);
-              const shippingDays = product.shipping?.estimatedDays || "3-5";
-              const shippingText = product.shipping?.freeShipping
-                ? `Free shipping · ${shippingDays} days`
-                : `$4.99 shipping · ${shippingDays} days`;
-              const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
-              const isInStock = product.stock?.inStock ?? (stockQuantity > 0);
-              const stockText = isInStock ? `${stockQuantity} left` : "Out of stock";
               const productShop =
                 (product.shop_id ? (shopById.get(product.shop_id) ?? shopById.get(product.shop_id.toLowerCase())) : undefined) ??
                 (product.seller_id ? shopById.get(`seller:${product.seller_id.toLowerCase()}`) : undefined);
@@ -501,11 +484,9 @@ export const MainSiteShell = memo(function MainSiteShell({
                   title={product.product_name}
                   rating={product.rating ?? 0}
                   reviewsCount={product.reviewsCount ?? 0}
-                  soldCount={product.soldCount ?? 0}
+                  currency={currency}
                   price={formatMoney(hasDiscount ? product.product_discount_price : product.product_price, currency)}
                   oldPrice={hasDiscount ? formatMoney(product.product_price, currency) : undefined}
-                  shippingText={shippingText}
-                  stockText={stockText}
                   isVerified={productShop?.isVerified}
                   verificationLevel={productShop?.verificationLevel}
                   actionLabel="View Product"
@@ -581,19 +562,8 @@ export const MainSiteShell = memo(function MainSiteShell({
     });
 
     return (
-      <div id="main-content" className="space-y-4 lg:space-y-5">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
-        >
-          Skip to main content
-        </a>
-        <HeroBannerShell
-          storesCount={bannerMetrics.storesCount}
-          productsCount={bannerMetrics.productsCount}
-          servicesCount={bannerMetrics.servicesCount}
-          averageRating={bannerMetrics.averageRating}
-        />
+      <div className="space-y-4 lg:space-y-5">
+        {heroBanner}
 
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Service Filters" icon="fa-solid fa-list-check">
@@ -647,8 +617,6 @@ export const MainSiteShell = memo(function MainSiteShell({
               const serviceImg = service.service_images?.[0] || service.media?.thumbnail || "";
               const providerAvatar = serviceProvider?.provider_logo_url || serviceProvider?.media?.logoImage || serviceProvider?.provider?.avatar;
               const serviceCategoryVal = categoryKey(service.category || service.service_category_id);
-              const serviceTags = (service.tags ?? []).slice(0, 3).map((tag) => ({ name: tag, color: "amber" }));
-              const isPopular = (service.bookingCount ?? 0) >= 2000;
               const isAvailable = (service.status === "active" || service.status === "published");
               const resolvedProviderName = serviceProvider?.provider_name ?? serviceProvider?.name ?? fallbackShop?.shop_name ?? (service.provider_id ? `Provider ${service.provider_id.replace("provider_", "#")}` : "Service Partner");
 
@@ -659,7 +627,6 @@ export const MainSiteShell = memo(function MainSiteShell({
                   provider_id={service.provider_id}
                   seller_id={service.seller_id}
                   service_name={service.service_name}
-                  service_description={service.service_description}
                   service_price={basePrice}
                   service_images={service.service_images}
                   provider_name={resolvedProviderName}
@@ -668,7 +635,6 @@ export const MainSiteShell = memo(function MainSiteShell({
                   actionLabel="View Service"
                   serviceTitle={service.service_name}
                   serviceCategory={serviceCategoryVal}
-                  description={service.service_description}
                   price={basePrice}
                   currency={currency}
                   priceUnit={priceUnit}
@@ -678,8 +644,6 @@ export const MainSiteShell = memo(function MainSiteShell({
                   image={serviceImg}
                   providerName={resolvedProviderName}
                   providerAvatarImage={providerAvatar}
-                  tags={serviceTags}
-                  isPopular={isPopular}
                   availableNow={isAvailable}
                 />
               );
@@ -687,20 +651,14 @@ export const MainSiteShell = memo(function MainSiteShell({
           />
         </MainAreaShell>
 
-        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+        {trendingSection}
       </div>
     );
   }
 
   if (isServiceDetailView) {
     return (
-      <div id="main-content" className="space-y-4 lg:space-y-5">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
-        >
-          Skip to main content
-        </a>
+      <div className="space-y-4 lg:space-y-5">
         <IndividualServiceShell
           selected_service_id={(resolvedService as ServiceData | undefined)?.service_id ?? (resolvedService as ServiceData | undefined)?.id ?? selected_service_id}
           servicesData={servicesData}
@@ -709,8 +667,6 @@ export const MainSiteShell = memo(function MainSiteShell({
           onSelectService={(service) => router.push(getServiceDetailHref(service.service_id))}
           onViewProvider={(provider) => router.push(getProviderDetailHref(provider.slug || provider.provider_id))}
         />
-
-        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
       </div>
     );
   }
@@ -727,30 +683,67 @@ export const MainSiteShell = memo(function MainSiteShell({
       .filter(Boolean)
       .slice(0, 16);
 
+    const filteredProviders = navbarFilteredProviders.filter((provider) => {
+      if (spActiveType !== "all") {
+        const typeText = `${provider.business?.type || ""} ${provider.seller_type || ""} ${provider.shop_type || ""}`.toLowerCase();
+        if (spActiveType === "freelancer" && !typeText.includes("freelanc") && !typeText.includes("individual")) {
+          return false;
+        }
+        if (spActiveType === "agency" && !typeText.includes("agency") && !typeText.includes("company") && !typeText.includes("firm")) {
+          return false;
+        }
+        if (spActiveType === "independent" && !typeText.includes("independent") && !typeText.includes("pro") && !typeText.includes("freelanc")) {
+          return false;
+        }
+      }
+
+      if (spActiveCategory !== "all") {
+        const providerCats = (provider.seller_space_categories ?? []).map((cat) => categoryKey(cat));
+        if (!providerCats.includes(spActiveCategory)) {
+          return false;
+        }
+      }
+
+      if (spSearchQuery.trim()) {
+        const q = spSearchQuery.trim().toLowerCase();
+        if (!getProviderSearchText(provider).toLowerCase().includes(q)) {
+          return false;
+        }
+      }
+
+      if (spMinRating > 0 && getProviderRating(provider) < spMinRating) {
+        return false;
+      }
+
+      return true;
+    });
+
     return (
-      <div id="main-content" className="space-y-4 lg:space-y-5">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
-        >
-          Skip to main content
-        </a>
-        <HeroBannerShell
-          storesCount={bannerMetrics.storesCount}
-          productsCount={bannerMetrics.productsCount}
-          servicesCount={bannerMetrics.servicesCount}
-          averageRating={bannerMetrics.averageRating}
-        />
+      <div className="space-y-4 lg:space-y-5">
+        {heroBanner}
 
         <MainAreaShell>
           <SidebarShell variant="panel" mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} title="Provider Filters" icon="fa-solid fa-briefcase">
-            <ServiceProvidersSidebar isOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} serviceGroups={[{ group: "All Categories", categories: providerCategories }]} embedded />
+            <ServiceProvidersSidebar
+              isOpen={mobileSidebarOpen}
+              onClose={() => setMobileSidebarOpen(false)}
+              serviceGroups={[{ group: "All Categories", categories: providerCategories }]}
+              embedded
+              spActiveType={spActiveType}
+              setSpActiveType={setSpActiveType}
+              spActiveCategory={spActiveCategory}
+              setSpActiveCategory={setSpActiveCategory}
+              spSearchQuery={spSearchQuery}
+              setSpSearchQuery={setSpSearchQuery}
+              minRating={spMinRating}
+              setMinRating={setSpMinRating}
+            />
           </SidebarShell>
 
           <MainSectionShell
             enableUniversal
             activeType="providers"
-            dataList={navbarFilteredProviders}
+            dataList={filteredProviders}
             cardsClassName={PROVIDER_CARD_GRID_CLASS}
             sidebarToggleLabel="Provider Filters"
             onToggleSidebar={() => setMobileSidebarOpen(true)}
@@ -771,8 +764,6 @@ export const MainSiteShell = memo(function MainSiteShell({
                   provider_name={provider.provider_name}
                   provider_logo_url={provider.provider_logo_url}
                   provider_banner_url={provider.provider_banner_url}
-                  provider_description={provider.provider_description}
-                  provider_experience={provider.provider_experience}
                   provider_rating={provider.provider_rating}
                   slug={provider.slug || provider.provider_id}
                   bannerImage={provider.provider_banner_url || provider.media?.bannerImage}
@@ -785,25 +776,14 @@ export const MainSiteShell = memo(function MainSiteShell({
                   seller_type={resolvedSellerType}
                   isHybrid={isHybrid}
                   serviceCategory={provider.seller_space_categories?.[0]?.toLowerCase().replace(/[^a-z0-9]+/g, "_")}
-                  specialty={provider.tagline || provider.provider_description || provider.description}
                   rating={provider.provider_rating ?? provider.rating}
                   reviewsCount={provider.reviewsCount}
-                  experience={provider.provider_experience ? `${provider.provider_experience} yrs` : (provider.stats?.yearsOfExperience ? `${provider.stats.yearsOfExperience} yrs` : undefined)}
-                  years_on_platform={provider.provider_experience || provider.stats?.yearsOfExperience}
-                  servicesList={providerServices}
                   servicesCount={providerServices.length}
                   services_count={providerServices.length}
                   categories={provider.seller_space_categories}
-                  jobsCompleted={provider.stats?.jobsCompleted}
-                  followers_count={provider.followersCount}
-                  distance={provider.distance}
-                  responseTime={provider.responseTime || provider.response_time || (provider.stats?.avgResponseTimeHours ? `< ${provider.stats.avgResponseTimeHours} hrs` : undefined)}
-                  rateLabel={provider.pricing?.pricingType === "fixed" ? "Project" : "From"}
-                  address={provider.contact?.address}
                   city={provider.contact?.city}
                   state={provider.contact?.state}
                   country={provider.contact?.country}
-                  tags={provider.tags}
                   isVerified={provider.isVerified}
                   verificationLevel={provider.verificationLevel}
                   actionLabel="Visit Provider"
@@ -813,19 +793,13 @@ export const MainSiteShell = memo(function MainSiteShell({
           />
         </MainAreaShell>
 
-        <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData} />
+        {trendingSection}
       </div>
     );
   }
 
   return (
-    <div id="main-content" className="space-y-4 lg:space-y-5">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-gradient-to-r focus:from-amber-400 focus:to-orange-500 focus:text-slate-950 focus:font-extrabold focus:rounded-xl focus:shadow-xl focus:ring-2 focus:ring-slate-950"
-      >
-        Skip to main content
-      </a>
+    <div className="space-y-4 lg:space-y-5">
       {isProductDetailView ? (
         <IndividualProductShell
           selected_product_id={(resolvedProduct as ProductData).product_id || (resolvedProduct as ProductData).id || null}
@@ -872,12 +846,7 @@ export const MainSiteShell = memo(function MainSiteShell({
           />
         ) : (
           <>
-            <HeroBannerShell
-              storesCount={bannerMetrics.storesCount}
-              productsCount={bannerMetrics.productsCount}
-              servicesCount={bannerMetrics.servicesCount}
-              averageRating={bannerMetrics.averageRating}
-            />
+            {heroBanner}
 
             <MainAreaShell>
               {sidebar ? (
@@ -897,7 +866,7 @@ export const MainSiteShell = memo(function MainSiteShell({
         )
       )}
 
-      <TrendingShell shopsData={shopsData} productsData={productsData} servicesData={servicesData} providersData={providersData}>{trending}</TrendingShell>
+      {!isProductDetailView ? trendingSection : null}
     </div>
   );
 });

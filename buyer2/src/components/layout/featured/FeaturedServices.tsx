@@ -21,6 +21,7 @@ export const FeaturedServices = memo(function FeaturedServices({ servicesData }:
       title="Featured Services"
       subtitle="Trending service experiences selected from top booking completion and client satisfaction performance."
       badgeLabel="Top Services"
+      wideCards
     >
       {featuredServices.map((service) => (
         <div

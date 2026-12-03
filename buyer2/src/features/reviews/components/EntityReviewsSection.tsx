@@ -208,7 +208,6 @@ export function EntityReviewsSection({
   };
 
   const handleDelete = async (review_id: string) => {
-    if (!confirm("Are you sure you want to delete this review?")) return;
     try {
       await deleteReview(review_id);
       loadReviews(page, sort, ratingFilter);

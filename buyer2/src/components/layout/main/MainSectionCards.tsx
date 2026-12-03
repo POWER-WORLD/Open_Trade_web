@@ -17,7 +17,6 @@ export const MainSectionCards = memo(function MainSectionCards({
 
   return (
     <section
-      role="region"
       aria-label={ariaLabel}
       className={`${DENSE_CARD_CONTAINER_CLASS} ${layoutClassName} ${className}`.trim()}
     >

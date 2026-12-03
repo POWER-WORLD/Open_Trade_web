@@ -9,10 +9,6 @@ export default function LoginLoading() {
         <SkeletonBlock className="h-12 w-full" rounded="xl" />
         <SkeletonBlock className="h-12 w-full" rounded="xl" />
       </div>
-      <div className="grid grid-cols-2 gap-2.5 pt-2">
-        <SkeletonBlock className="h-10 w-full" rounded="xl" />
-        <SkeletonBlock className="h-10 w-full" rounded="xl" />
-      </div>
     </section>
   );
 }

@@ -26,7 +26,7 @@ export const FeaturedProducts = memo(function FeaturedProducts({ productsData }:
         const shippingDays = product.shipping?.estimatedDays || "3-5";
         const shippingText = product.shipping?.freeShipping
           ? `Free shipping · ${shippingDays} days`
-          : `$4.99 shipping · ${shippingDays} days`;
+          : `Standard shipping · ${shippingDays} days`;
         const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
         const stockText =
           (product.stock?.inStock ?? stockQuantity > 0) ? `${stockQuantity} in stock` : "Out of stock";

@@ -1,7 +1,6 @@
 "use client";
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, {
   useCallback,
@@ -475,7 +474,7 @@ function MessagesPageContent() {
         item_id: itemContext.entityId,
         title: itemContext.title || 'Inquired Item',
         price: parsedPrice || 1,
-        currency: 'USD',
+        currency: 'INR',
         quantity: 1,
         thumbnail: itemContext.imageUrl || '',
       });
@@ -1413,33 +1412,6 @@ function MessagesPageContent() {
         <ResponseAlert message={error} variant="error" />
         <ResponseAlert message={success} variant="success" />
 
-        {/* Smart Communication Tri-Pillar Switcher */}
-        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
-          <Link
-            href="/messages"
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition"
-          >
-            <AppIcon name="comments" className="text-sm" />
-            <span>Live Chat</span>
-          </Link>
-
-          <Link
-            href="/notifications"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-          >
-            <AppIcon name="bell" className="text-sm" />
-            <span>Notifications</span>
-          </Link>
-
-          <Link
-            href="/inquiries"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-          >
-            <AppIcon name="circle-question" className="text-amber-500 text-sm" />
-            <span>Customer Queries</span>
-          </Link>
-        </div>
-
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col lg:flex-row">
             <aside
@@ -1451,6 +1423,7 @@ function MessagesPageContent() {
                 <div className="relative">
                   <AppIcon name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                   <input
+                    aria-label="Search conversations"
                     value={conversationSearch}
                     onChange={(event) => setConversationSearch(event.target.value)}
                     placeholder="Search conversations"
@@ -1572,6 +1545,7 @@ function MessagesPageContent() {
                     <div className="relative">
                       <AppIcon name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                       <input
+                        aria-label="Search messages in this conversation"
                         value={messageSearch}
                         onChange={(event) => setMessageSearch(event.target.value)}
                         placeholder="Search messages in this conversation"
@@ -1690,7 +1664,7 @@ function MessagesPageContent() {
                                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/15 dark:border-slate-200">
                                       {message.context.entityType === 'service' ? (
                                         <a
-                                          href={`/services/${message.context.entityId}`}
+                                          href={`/service/${message.context.entityId}`}
                                           target="_blank"
                                           rel="noreferrer"
                                           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -1704,7 +1678,7 @@ function MessagesPageContent() {
                                         </a>
                                       ) : message.context.entityType === 'inquiry' ? (
                                         <a
-                                          href={`/inquiries?id=${message.context.entityId}`}
+                                          href={`/inquiries?inquiry_id=${message.context.entityId}`}
                                           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                                             mine
                                               ? 'bg-white/20 text-white hover:bg-white/30'
@@ -1717,7 +1691,7 @@ function MessagesPageContent() {
                                       ) : (
                                         <>
                                           <a
-                                            href={`/products/${message.context.entityId}`}
+                                            href={`/product/${message.context.entityId}`}
                                             target="_blank"
                                             rel="noreferrer"
                                             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
@@ -1917,12 +1891,13 @@ function MessagesPageContent() {
                     ) : null}
 
                     <div className="flex items-end gap-2">
-                      <label className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-300 text-slate-600">
-                        <AppIcon name="paperclip" className="text-xs" />
-                        <input type="file" className="hidden" onChange={handleAttachmentSelect} />
+                      <label className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-300 text-slate-600" aria-label="Attach file">
+                        <AppIcon name="paperclip" className="text-xs" aria-hidden="true" />
+                        <input type="file" aria-label="Attach file" className="hidden" onChange={handleAttachmentSelect} />
                       </label>
 
                       <textarea
+                        aria-label="Message text"
                         rows={2}
                         value={draftMessage}
                         onChange={handleDraftInput}

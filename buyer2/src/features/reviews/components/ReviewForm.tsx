@@ -67,8 +67,8 @@ export function ReviewForm({
         </div>
       )}
 
-      <div className="rv-form-field">
-        <label className="rv-form-label">Your Rating</label>
+      <div className="rv-form-field" role="group" aria-labelledby="review-rating-label">
+        <span id="review-rating-label" className="rv-form-label">Your Rating</span>
         <StarRatingInput value={rating} onChange={setRating} size="lg" disabled={submitting} />
       </div>
 

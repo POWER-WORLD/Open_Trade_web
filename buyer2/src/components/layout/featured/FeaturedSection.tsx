@@ -10,6 +10,7 @@ export interface FeaturedSectionProps {
   badgeLabel?: string;
   children: ReactNode;
   isShopSection?: boolean;
+  wideCards?: boolean;
   className?: string;
 }
 
@@ -18,6 +19,8 @@ export const FeaturedSection = memo(function FeaturedSection({
   subtitle,
   badgeLabel = "Curated Highlight",
   children,
+  isShopSection = false,
+  wideCards = false,
   className = "",
 }: FeaturedSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -148,7 +151,11 @@ export const FeaturedSection = memo(function FeaturedSection({
           {cardNodes.map((card, index) => (
             <div
               key={`featured-card-wrapper-${index}`}
-              className="w-[82vw] max-w-[320px] sm:w-[calc(50%-10px)] md:w-[calc(33.333%-14px)] lg:w-[calc(25%-15px)] xl:w-[calc(20%-16px)] shrink-0 snap-start h-full flex flex-col animate-fadeInUp"
+              className={`${
+                isShopSection || wideCards
+                  ? "w-[84vw] min-w-[280px] max-w-[360px] sm:w-[calc(50%-10px)] sm:min-w-[300px] lg:w-[calc(33.333%-14px)] xl:w-[calc(25%-15px)]"
+                  : "w-[82vw] max-w-[320px] sm:w-[calc(50%-10px)] md:w-[calc(33.333%-14px)] lg:w-[calc(25%-15px)] xl:w-[calc(20%-16px)]"
+              } shrink-0 snap-start h-full flex flex-col animate-fadeInUp`}
               style={{
                 animationDelay: `${Math.min(index * 40, 400)}ms`,
                 animationFillMode: "both",

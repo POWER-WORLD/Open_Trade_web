@@ -253,7 +253,6 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
   return (
     <nav
       id={`navbar-row-4-${labelSuffix.toLowerCase()}`}
-      role="region"
       aria-label={`${labelSuffix} categories`}
       className="group sticky top-[var(--navbar-row4-top)] z-30 overflow-hidden border-b border-gray-200/80 bg-white/95 backdrop-blur-md py-1.5 shadow-2xs"
     >

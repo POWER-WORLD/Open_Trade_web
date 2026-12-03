@@ -46,7 +46,7 @@ const FOOTER_SECTIONS: FooterSection[] = [
     id: "for-sellers",
     title: "For Sellers",
     links: [
-      { href: "/info/sell-on-shophub", label: "Sell on ShopHub" },
+      { href: "/info/sell-on-openedtrade", label: "Sell on OpenedTrade" },
       { href: "/signup", label: "Seller Registration" },
       { href: "/login", label: "Seller Dashboard Login" },
       { href: "/info/seller-resources-&-training", label: "Seller Resources & Training" },
@@ -214,53 +214,63 @@ export const FooterLinks = memo(function FooterLinks() {
           </h4>
 
           {/* Social Icons */}
-          <div className="mb-5 flex flex-wrap gap-2.5 sm:gap-3" role="list" aria-label="Social media channels">
-            <a
-              href="https://www.facebook.com/openedtrade/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-              aria-label="Visit OpenedTrade on Facebook"
-            >
-              <AppIcon name="facebook-f" aria-hidden="true" />
-            </a>
-            <a
-              href="https://www.instagram.com/openedtrade/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-              aria-label="Visit OpenedTrade on Instagram"
-            >
-              <AppIcon name="instagram" aria-hidden="true" />
-            </a>
-            <a
-              href="https://x.com/Openedtradein/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-              aria-label="Visit OpenedTrade on Twitter / X"
-            >
-              <AppIcon name="x-twitter" aria-hidden="true" />
-            </a>
-            <a
-              href="https://www.linkedin.com/company/openedtrade/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-              aria-label="Visit OpenedTrade on LinkedIn"
-            >
-              <AppIcon name="linkedin-in" aria-hidden="true" />
-            </a>
-            <a
-              href="https://www.youtube.com/@Openedtrade"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-              aria-label="Visit OpenedTrade on YouTube"
-            >
-              <AppIcon name="youtube" aria-hidden="true" />
-            </a>
-          </div>
+          <ul className="mb-5 flex flex-wrap gap-2.5 sm:gap-3" aria-label="Social media channels">
+            <li>
+              <a
+                href="https://www.facebook.com/openedtrade/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                aria-label="Visit OpenedTrade on Facebook"
+              >
+                <AppIcon name="facebook-f" aria-hidden="true" />
+              </a>
+            </li>
+            <li>
+              <a
+                href="https://www.instagram.com/openedtrade/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                aria-label="Visit OpenedTrade on Instagram"
+              >
+                <AppIcon name="instagram" aria-hidden="true" />
+              </a>
+            </li>
+            <li>
+              <a
+                href="https://x.com/Openedtradein/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                aria-label="Visit OpenedTrade on Twitter / X"
+              >
+                <AppIcon name="x-twitter" aria-hidden="true" />
+              </a>
+            </li>
+            <li>
+              <a
+                href="https://www.linkedin.com/company/openedtrade/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                aria-label="Visit OpenedTrade on LinkedIn"
+              >
+                <AppIcon name="linkedin-in" aria-hidden="true" />
+              </a>
+            </li>
+            <li>
+              <a
+                href="https://www.youtube.com/@Openedtrade"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 transition-all duration-250 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-400 hover:scale-110 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                aria-label="Visit OpenedTrade on YouTube"
+              >
+                <AppIcon name="youtube" aria-hidden="true" />
+              </a>
+            </li>
+          </ul>
 
           {/* Newsletter Box */}
           <div className="mb-5 rounded-2xl bg-white p-3.5 border border-slate-200 shadow-2xs">

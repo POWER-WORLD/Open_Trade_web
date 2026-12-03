@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { ReviewCard } from "./ReviewCard";
 import { ReviewSkeleton } from "@/components/ui/SkeletonLoader";
 import type { ReviewData } from "@/types/review";
@@ -46,6 +47,7 @@ export function ReviewsList({
   onDelete,
   loading = false,
 }: ReviewsListProps) {
+  const sortSelectId = useId();
   const safeTotal =
     typeof totalReviews === "number" && Number.isFinite(totalReviews) ? Math.max(0, totalReviews) : reviews.length;
 
@@ -53,8 +55,9 @@ export function ReviewsList({
     <div className="rv-list" id="reviews-list">
       <div className="rv-list-controls">
         <div className="rv-list-sort">
-          <label className="rv-list-sort-label">Sort by:</label>
+          <label htmlFor={sortSelectId} className="rv-list-sort-label">Sort by:</label>
           <select
+            id={sortSelectId}
             className="rv-list-select"
             value={sort}
             onChange={(e) => onSortChange(e.target.value)}

@@ -33,15 +33,9 @@ interface NavLinkItem {
 
 const accountLinks: NavLinkItem[] = [
   { href: "/profile", icon: "fa-regular fa-user", label: "My Profile" },
-  { href: "/shops", icon: "fa-solid fa-table-columns", label: "Buyer Dashboard" },
+  { href: "/dashboard", icon: "fa-solid fa-table-columns", label: "Buyer Dashboard" },
   { href: "/addresses", icon: "fa-solid fa-location-dot", label: "Address Management" },
   { href: "/settings", icon: "fa-solid fa-gear", label: "Account Settings" },
-];
-
-const sellerOptionsLinks: NavLinkItem[] = [
-  { href: "#", icon: "fa-solid fa-chart-line", label: "Seller Dashboard" },
-  { href: "#", icon: "fa-solid fa-repeat", label: "Switch to Seller" },
-  { href: "#", icon: "fa-solid fa-store", label: "Start Selling" },
 ];
 
 const quickAccessLinks: NavLinkItem[] = [
@@ -148,20 +142,14 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
       >
         {/* Top Header */}
         <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur-sm shadow-2xs">
-          <div
+          <Link
+            href="/"
             onClick={onClose}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                onClose();
-              }
-            }}
-            className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-lg p-0.5"
+            className="inline-flex items-center rounded-lg p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
             aria-label="OpenedTrade Home"
           >
-            <OpenedTradeLogo size="sm" />
-          </div>
+            <OpenedTradeLogo size="sm" href="" />
+          </Link>
           <button
             ref={closeButtonRef}
             type="button"
@@ -280,36 +268,12 @@ export const NavbarAsSidebar = memo(function NavbarAsSidebar({ isOpen, onClose, 
           </nav>
 
           {/* Your Account Section */}
-          <nav aria-label="Account navigation" className="border-b border-gray-100 pb-3">
+          <nav aria-label="Account navigation" className="pb-3">
             <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Your Account
             </p>
             <ul className="mt-2 space-y-1">
               {accountLinks.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    onClick={onClose}
-                    className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-                  >
-                    <div className="flex items-center gap-3">
-                      <AppIcon name={`${item.icon} w-4 text-xs text-amber-500`} />
-                      <span>{item.label}</span>
-                    </div>
-                    <AppIcon name="chevron-right" className="text-[10px] text-slate-300" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          {/* Seller Space Section */}
-          <nav aria-label="Seller options" className="pb-3">
-            <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Seller Options
-            </p>
-            <ul className="mt-2 space-y-1">
-              {sellerOptionsLinks.map((item) => (
                 <li key={item.label}>
                   <Link
                     href={item.href}

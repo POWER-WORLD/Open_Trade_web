@@ -37,6 +37,7 @@ export type FilterBarProps = {
   onToggleSidebar?: () => void;
   sidebarToggleLabel?: string;
   onResetFilters?: () => void;
+  currencySymbol?: string;
 };
 
 export const FilterBar = memo(function FilterBar({
@@ -65,6 +66,7 @@ export const FilterBar = memo(function FilterBar({
   onToggleSidebar,
   sidebarToggleLabel = "Filters",
   onResetFilters,
+  currencySymbol = "₹",
 }: FilterBarProps) {
   const hasActiveFilters = useMemo(() => {
     return Boolean(
@@ -115,8 +117,8 @@ export const FilterBar = memo(function FilterBar({
     }
 
     if ((priceMin && priceMin > 0) || (priceMax && priceMax > 0)) {
-      const minText = priceMin && priceMin > 0 ? `$${priceMin}` : "$0";
-      const maxText = priceMax && priceMax > 0 ? `$${priceMax}` : "Any";
+      const minText = priceMin && priceMin > 0 ? `${currencySymbol}${priceMin}` : `${currencySymbol}0`;
+      const maxText = priceMax && priceMax > 0 ? `${currencySymbol}${priceMax}` : "Any";
       pills.push({
         id: "price",
         label: `${minText} - ${maxText}`,
@@ -136,6 +138,7 @@ export const FilterBar = memo(function FilterBar({
     availableOnly,
     priceMin,
     priceMax,
+    currencySymbol,
     onSearchQueryChange,
     onActiveCategoryChange,
     onMinRatingChange,
@@ -325,7 +328,7 @@ export const FilterBar = memo(function FilterBar({
           <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Price Range:</span>
           <div className="flex items-center gap-1.5">
             <div className="relative">
-              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" aria-hidden="true">$</span>
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" aria-hidden="true">{currencySymbol}</span>
               <input
                 type="number"
                 min={0}
@@ -338,7 +341,7 @@ export const FilterBar = memo(function FilterBar({
             </div>
             <span className="text-xs text-slate-400" aria-hidden="true">to</span>
             <div className="relative">
-              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" aria-hidden="true">$</span>
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" aria-hidden="true">{currencySymbol}</span>
               <input
                 type="number"
                 min={0}

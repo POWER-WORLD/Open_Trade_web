@@ -95,6 +95,38 @@ export const FooterBottom = memo(function FooterBottom() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [openDropdown]);
 
+  const handleListboxKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      return;
+    }
+
+    const options = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'),
+    );
+    if (options.length === 0) return;
+
+    event.preventDefault();
+    const currentIndex = options.indexOf(document.activeElement as HTMLButtonElement);
+
+    if (event.key === "Home") {
+      options[0]?.focus();
+      return;
+    }
+    if (event.key === "End") {
+      options[options.length - 1]?.focus();
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      const next = currentIndex === -1 ? 0 : (currentIndex + 1) % options.length;
+      options[next]?.focus();
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      const prev = currentIndex === -1 ? options.length - 1 : (currentIndex - 1 + options.length) % options.length;
+      options[prev]?.focus();
+    }
+  }, []);
+
   const handleCountrySelect = useCallback((country: CountryOption) => {
     setSelectedCountry(country);
     if (typeof window !== "undefined") {
@@ -226,7 +258,6 @@ export const FooterBottom = memo(function FooterBottom() {
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === "country" ? null : "country")}
                 className="flex w-full sm:w-auto items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-amber-50 hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer select-none min-w-[130px] shadow-2xs"
-                role="combobox"
                 aria-haspopup="listbox"
                 aria-controls="country-listbox"
                 aria-expanded={openDropdown === "country"}
@@ -248,6 +279,7 @@ export const FooterBottom = memo(function FooterBottom() {
                   id="country-listbox"
                   role="listbox"
                   aria-label="Country or region options"
+                  onKeyDown={handleListboxKeyDown}
                   className="absolute bottom-full left-0 sm:right-0 sm:left-auto mb-2.5 z-50 w-52 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-fadeInUp select-none scrollbar-thin"
                 >
                   {COUNTRIES.map((country) => {
@@ -286,7 +318,6 @@ export const FooterBottom = memo(function FooterBottom() {
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === "language" ? null : "language")}
                 className="flex w-full sm:w-auto items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-amber-50 hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer select-none min-w-[110px] shadow-2xs"
-                role="combobox"
                 aria-haspopup="listbox"
                 aria-controls="language-listbox"
                 aria-expanded={openDropdown === "language"}
@@ -308,6 +339,7 @@ export const FooterBottom = memo(function FooterBottom() {
                   id="language-listbox"
                   role="listbox"
                   aria-label="Language options"
+                  onKeyDown={handleListboxKeyDown}
                   className="absolute bottom-full left-0 sm:right-0 sm:left-auto mb-2.5 z-50 w-44 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-fadeInUp select-none scrollbar-thin"
                 >
                   {LANGUAGES.map((lang) => {
@@ -343,7 +375,6 @@ export const FooterBottom = memo(function FooterBottom() {
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === "currency" ? null : "currency")}
                 className="flex w-full sm:w-auto items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 transition-all hover:bg-amber-50 hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer select-none min-w-[110px] shadow-2xs"
-                role="combobox"
                 aria-haspopup="listbox"
                 aria-controls="currency-listbox"
                 aria-expanded={openDropdown === "currency"}
@@ -365,6 +396,7 @@ export const FooterBottom = memo(function FooterBottom() {
                   id="currency-listbox"
                   role="listbox"
                   aria-label="Currency options"
+                  onKeyDown={handleListboxKeyDown}
                   className="absolute bottom-full left-0 sm:right-0 sm:left-auto mb-2.5 z-50 w-44 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-fadeInUp select-none scrollbar-thin"
                 >
                   {CURRENCIES.map((curr) => {
@@ -398,17 +430,16 @@ export const FooterBottom = memo(function FooterBottom() {
           </div>
 
           {/* Payment Card Badges */}
-          <div
+          <ul
             className="mt-3 flex items-center space-x-3.5 md:mt-0 text-slate-400"
-            role="list"
             aria-label="Accepted payment methods"
           >
-            <AppIcon name="cc-visa" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Visa" aria-label="Visa" />
-            <AppIcon name="cc-mastercard" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Mastercard" aria-label="Mastercard" />
-            <AppIcon name="cc-paypal" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="PayPal" aria-label="PayPal" />
-            <AppIcon name="cc-amex" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="American Express" aria-label="American Express" />
-            <AppIcon name="cc-discover" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Discover" aria-label="Discover" />
-          </div>
+            <li><AppIcon name="cc-visa" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Visa" aria-label="Visa" /></li>
+            <li><AppIcon name="cc-mastercard" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Mastercard" aria-label="Mastercard" /></li>
+            <li><AppIcon name="cc-paypal" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="PayPal" aria-label="PayPal" /></li>
+            <li><AppIcon name="cc-amex" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="American Express" aria-label="American Express" /></li>
+            <li><AppIcon name="cc-discover" className="text-2xl hover:text-amber-600 transition-colors duration-200 hover:scale-110" title="Discover" aria-label="Discover" /></li>
+          </ul>
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from "
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
+import { Modal } from "@/components/ui/Modal";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { SettingsSkeleton } from "@/components/ui/SkeletonLoader";
 import { buyerApi } from "@/services/api";
@@ -758,13 +759,15 @@ export default function SettingsPage() {
                     )}
                     <div className="flex items-center gap-2 pt-1">
                       <label
+                        htmlFor="settings-avatar-upload"
                         className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 ${
                           isUploadingAvatar ? "pointer-events-none opacity-50" : ""
                         }`}
                       >
-                        <AppIcon name="camera" className="text-primary" />
+                        <AppIcon name="camera" className="text-primary" aria-hidden="true" />
                         <span>{avatarUrl ? "Change Photo" : "Upload Photo"}</span>
                         <input
+                          id="settings-avatar-upload"
                           type="file"
                           accept="image/*"
                           className="hidden"
@@ -997,10 +1000,11 @@ export default function SettingsPage() {
               <form onSubmit={handleSavePreferences} className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <label htmlFor="settings-theme" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">
                       Interface Theme
                     </label>
                     <select
+                      id="settings-theme"
                       value={preferences.theme ?? "light"}
                       onChange={(e) =>
                         setPreferences((prev) => ({
@@ -1017,10 +1021,11 @@ export default function SettingsPage() {
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <label htmlFor="settings-language" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">
                       Preferred Language
                     </label>
                     <select
+                      id="settings-language"
                       value={preferences.language ?? "en"}
                       onChange={(e) =>
                         setPreferences((prev) => ({
@@ -1221,347 +1226,332 @@ export default function SettingsPage() {
       </AccountPageShell>
 
       {/* Email Update Modal */}
-      {isEmailModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300">
-          <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8 transform scale-100 transition-all duration-300">
-            <button
-              type="button"
-              onClick={() => setIsEmailModalOpen(false)}
-              disabled={isUpdatingEmail || isSendingEmailOtp}
-              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
-            >
-              <AppIcon name="xmark" className="text-sm" />
-            </button>
-
-            <div className="text-center mb-6">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-dark">
-                <AppIcon name="envelope" className="text-2xl" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900">Update Email Address</h3>
-              <p className="mt-2 text-sm text-slate-600">
-                {emailStep === 1
-                  ? "Enter your new email address to receive a verification code."
-                  : `We sent a 6-digit verification code to ${newEmailInput}`}
-              </p>
-            </div>
-
-            {emailStep === 1 ? (
-              <form onSubmit={handleSendEmailOtp} className="space-y-4">
-                <InputField
-                  id="new_email"
-                  label="New Email Address"
-                  type="email"
-                  value={newEmailInput}
-                  onChange={(e) => setNewEmailInput(e.target.value)}
-                  placeholder="you@example.com"
-                  error={emailModalError}
-                  disabled={isSendingEmailOtp}
-                />
-                <ResponseAlert message={emailModalSuccess} variant="success" />
-                <button
-                  type="submit"
-                  disabled={isSendingEmailOtp || !newEmailInput.trim()}
-                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isSendingEmailOtp ? (
-                    <>
-                      <AppIcon name="circle-notch" className="animate-spin" />
-                      Sending Code...
-                    </>
-                  ) : (
-                    "Send Verification Code"
-                  )}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyAndUpdateEmail} className="space-y-4">
-                <div>
-                  <label htmlFor="email-otp-input" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    Verification Code
-                  </label>
-                  <input
-                    id="email-otp-input"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    value={emailOtpInput}
-                    onChange={(e) => setEmailOtpInput(e.target.value.replace(/\D/g, ""))}
-                    placeholder="123456"
-                    required
-                    disabled={isUpdatingEmail}
-                    className="w-full text-center tracking-[0.5em] text-2xl font-bold rounded-2xl border border-slate-300 bg-slate-50 py-3 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
-                  />
-                </div>
-                <ResponseAlert message={emailModalError} variant="error" />
-                <ResponseAlert message={emailModalSuccess} variant="success" />
-
-                <button
-                  type="submit"
-                  disabled={isUpdatingEmail || emailOtpInput.length !== 6}
-                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isUpdatingEmail ? (
-                    <>
-                      <AppIcon name="circle-notch" className="animate-spin" />
-                      Verifying...
-                    </>
-                  ) : (
-                    "Verify & Update Email"
-                  )}
-                </button>
-
-                <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
-                  <OtpCountdownTimer
-                    key={`email-${emailStep}`}
-                    onResend={handleResendEmailOtp}
-                    isSending={isSendingEmailOtp}
-                  />
-                </div>
-              </form>
-            )}
+      <Modal
+        isOpen={isEmailModalOpen}
+        onClose={() => {
+          if (!isUpdatingEmail && !isSendingEmailOtp) {
+            setIsEmailModalOpen(false);
+          }
+        }}
+        title="Update Email Address"
+        description={
+          emailStep === 1
+            ? "Enter your new email address to receive a verification code."
+            : `We sent a 6-digit verification code to ${newEmailInput}`
+        }
+        maxWidthClass="max-w-md"
+        showCloseButton={!isUpdatingEmail && !isSendingEmailOtp}
+        bodyClassName="p-6 sm:p-7"
+      >
+        <div className="text-center mb-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-dark">
+            <AppIcon name="envelope" className="text-xl" aria-hidden="true" />
           </div>
         </div>
-      )}
+
+        {emailStep === 1 ? (
+          <form onSubmit={handleSendEmailOtp} className="space-y-4">
+            <InputField
+              id="new_email"
+              label="New Email Address"
+              type="email"
+              value={newEmailInput}
+              onChange={(e) => setNewEmailInput(e.target.value)}
+              placeholder="you@example.com"
+              error={emailModalError}
+              disabled={isSendingEmailOtp}
+            />
+            <ResponseAlert message={emailModalSuccess} variant="success" />
+            <button
+              type="submit"
+              disabled={isSendingEmailOtp || !newEmailInput.trim()}
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {isSendingEmailOtp ? (
+                <>
+                  <AppIcon name="circle-notch" className="animate-spin" aria-hidden="true" />
+                  Sending Code...
+                </>
+              ) : (
+                "Send Verification Code"
+              )}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyAndUpdateEmail} className="space-y-4">
+            <div>
+              <label htmlFor="email-otp-input" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Verification Code
+              </label>
+              <input
+                id="email-otp-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={emailOtpInput}
+                onChange={(e) => setEmailOtpInput(e.target.value.replace(/\D/g, ""))}
+                placeholder="123456"
+                required
+                disabled={isUpdatingEmail}
+                className="w-full text-center tracking-[0.5em] text-2xl font-bold rounded-2xl border border-slate-300 bg-slate-50 py-3 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
+              />
+            </div>
+            <ResponseAlert message={emailModalError} variant="error" />
+            <ResponseAlert message={emailModalSuccess} variant="success" />
+
+            <button
+              type="submit"
+              disabled={isUpdatingEmail || emailOtpInput.length !== 6}
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {isUpdatingEmail ? (
+                <>
+                  <AppIcon name="circle-notch" className="animate-spin" aria-hidden="true" />
+                  Verifying...
+                </>
+              ) : (
+                "Verify & Update Email"
+              )}
+            </button>
+
+            <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
+              <OtpCountdownTimer
+                key={`email-${emailStep}`}
+                onResend={handleResendEmailOtp}
+                isSending={isSendingEmailOtp}
+              />
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Phone Update Modal */}
-      {isPhoneModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300">
-          <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-2xl backdrop-blur-xl sm:p-8 transform scale-100 transition-all duration-300">
-            <button
-              type="button"
-              onClick={() => setIsPhoneModalOpen(false)}
-              disabled={isUpdatingPhone || isSendingPhoneOtp}
-              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
-            >
-              <AppIcon name="xmark" className="text-sm" />
-            </button>
-
-            <div className="text-center mb-6">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
-                <AppIcon name="phone" className="text-2xl" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900">
-                {phoneStep === 1 ? "Update Mobile Number" : "Verify Mobile Number"}
-              </h3>
-              <p className="mt-2 text-sm text-slate-600">
-                {phoneStep === 1
-                  ? "Enter your new mobile number in international format (+15551234567)."
-                  : `We sent a 6-digit verification code to your email for phone: ${newPhoneInput}`}
-              </p>
-            </div>
-
-            {phoneStep === 1 ? (
-              <form onSubmit={handleUpdatePhone} className="space-y-4">
-                <InputField
-                  id="new_phone"
-                  label="New Mobile Number"
-                  type="tel"
-                  value={newPhoneInput}
-                  onChange={(e) => setNewPhoneInput(e.target.value)}
-                  placeholder="+15551234567"
-                  error={phoneModalError}
-                  disabled={isUpdatingPhone}
-                />
-                <ResponseAlert message={phoneModalSuccess} variant="success" />
-
-                <button
-                  type="submit"
-                  disabled={isUpdatingPhone || !newPhoneInput.trim()}
-                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-xs"
-                >
-                  {isUpdatingPhone ? (
-                    <>
-                      <AppIcon name="circle-notch" className="animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    "Save Phone Number"
-                  )}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleUpdatePhone} className="space-y-4">
-                <div>
-                  <label htmlFor="phone-otp-input" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    Verification Code
-                  </label>
-                  <input
-                    id="phone-otp-input"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    value={phoneOtpInput}
-                    onChange={(e) => setPhoneOtpInput(e.target.value.replace(/\D/g, ""))}
-                    placeholder="123456"
-                    required
-                    disabled={isUpdatingPhone}
-                    className="w-full text-center tracking-[0.5em] text-2xl font-bold rounded-2xl border border-slate-300 bg-slate-50 py-3 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
-                  />
-                </div>
-                <ResponseAlert message={phoneModalError} variant="error" />
-                <ResponseAlert message={phoneModalSuccess} variant="success" />
-
-                <button
-                  type="submit"
-                  disabled={isUpdatingPhone || phoneOtpInput.length !== 6}
-                  className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isUpdatingPhone ? (
-                    <>
-                      <AppIcon name="circle-notch" className="animate-spin" />
-                      Verifying...
-                    </>
-                  ) : (
-                    "Verify & Update Phone"
-                  )}
-                </button>
-
-                <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
-                  <OtpCountdownTimer
-                    key={`phone-${phoneStep}`}
-                    onResend={handleResendPhoneOtp}
-                    isSending={isSendingPhoneOtp}
-                  />
-                </div>
-              </form>
-            )}
+      <Modal
+        isOpen={isPhoneModalOpen}
+        onClose={() => {
+          if (!isUpdatingPhone && !isSendingPhoneOtp) {
+            setIsPhoneModalOpen(false);
+          }
+        }}
+        title={phoneStep === 1 ? "Update Mobile Number" : "Verify Mobile Number"}
+        description={
+          phoneStep === 1
+            ? "Enter your new mobile number in international format (+15551234567)."
+            : `We sent a 6-digit verification code to your email for phone: ${newPhoneInput}`
+        }
+        maxWidthClass="max-w-md"
+        showCloseButton={!isUpdatingPhone && !isSendingPhoneOtp}
+        bodyClassName="p-6 sm:p-7"
+      >
+        <div className="text-center mb-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+            <AppIcon name="phone" className="text-xl" aria-hidden="true" />
           </div>
         </div>
-      )}
+
+        {phoneStep === 1 ? (
+          <form onSubmit={handleUpdatePhone} className="space-y-4">
+            <InputField
+              id="new_phone"
+              label="New Mobile Number"
+              type="tel"
+              value={newPhoneInput}
+              onChange={(e) => setNewPhoneInput(e.target.value)}
+              placeholder="+15551234567"
+              error={phoneModalError}
+              disabled={isUpdatingPhone}
+            />
+            <ResponseAlert message={phoneModalSuccess} variant="success" />
+
+            <button
+              type="submit"
+              disabled={isUpdatingPhone || !newPhoneInput.trim()}
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 active:scale-98 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-xs"
+            >
+              {isUpdatingPhone ? (
+                <>
+                  <AppIcon name="circle-notch" className="animate-spin" aria-hidden="true" />
+                  Saving...
+                </>
+              ) : (
+                "Save Phone Number"
+              )}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleUpdatePhone} className="space-y-4">
+            <div>
+              <label htmlFor="phone-otp-input" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Verification Code
+              </label>
+              <input
+                id="phone-otp-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={phoneOtpInput}
+                onChange={(e) => setPhoneOtpInput(e.target.value.replace(/\D/g, ""))}
+                placeholder="123456"
+                required
+                disabled={isUpdatingPhone}
+                className="w-full text-center tracking-[0.5em] text-2xl font-bold rounded-2xl border border-slate-300 bg-slate-50 py-3 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/15"
+              />
+            </div>
+            <ResponseAlert message={phoneModalError} variant="error" />
+            <ResponseAlert message={phoneModalSuccess} variant="success" />
+
+            <button
+              type="submit"
+              disabled={isUpdatingPhone || phoneOtpInput.length !== 6}
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-sm font-bold text-slate-950 transition hover:brightness-105 shadow-xs disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {isUpdatingPhone ? (
+                <>
+                  <AppIcon name="circle-notch" className="animate-spin" aria-hidden="true" />
+                  Verifying...
+                </>
+              ) : (
+                "Verify & Update Phone"
+              )}
+            </button>
+
+            <div className="mt-4 text-center text-sm border-t border-slate-200 pt-3">
+              <OtpCountdownTimer
+                key={`phone-${phoneStep}`}
+                onResend={handleResendPhoneOtp}
+                isSending={isSendingPhoneOtp}
+              />
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Permanent Account Deletion Confirmation Modal */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300">
-          <div className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-rose-200 bg-white p-6 shadow-2xl sm:p-8">
+      <Modal
+        isOpen={isDeleteModalOpen}
+        onClose={() => {
+          if (!isDeletingAccount) {
+            setIsDeleteModalOpen(false);
+          }
+        }}
+        title="Permanently Delete Account"
+        description="Irreversible account and data removal"
+        maxWidthClass="max-w-lg"
+        showCloseButton={!isDeletingAccount}
+        bodyClassName="p-6 sm:p-7"
+        className="border-rose-200"
+      >
+        <div className="text-center mb-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+            <AppIcon name="triangle-exclamation" className="text-xl" aria-hidden="true" />
+          </div>
+        </div>
+
+        <p className="text-sm text-slate-600 mb-4">
+          You are about to permanently delete the account for{" "}
+          <strong className="text-slate-900">{profile?.buyer_email}</strong>. All associated records, orders,
+          bookings, addresses, carts, reviews, and messages will be permanently expunged from the database.
+        </p>
+
+        {deleteError && (
+          <ResponseAlert message={deleteError} variant="error" className="mb-4" />
+        )}
+
+        <form onSubmit={handleDeleteAccount} className="space-y-4">
+          <div>
+            <label
+              htmlFor="delete_password"
+              className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-700"
+            >
+              Enter Your Password
+            </label>
+            <input
+              id="delete_password"
+              type="password"
+              required
+              autoComplete="current-password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Enter current password to verify ownership"
+              disabled={isDeletingAccount}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="delete_confirmation"
+              className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-700"
+            >
+              Type <span className="text-rose-600 font-black">DELETE</span> to confirm
+            </label>
+            <input
+              id="delete_confirmation"
+              type="text"
+              required
+              value={deleteConfirmationPhrase}
+              onChange={(e) => setDeleteConfirmationPhrase(e.target.value)}
+              placeholder="Type DELETE"
+              disabled={isDeletingAccount}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="delete_reason" className="mb-1 block text-xs font-medium text-slate-600">
+              Reason for leaving (Optional)
+            </label>
+            <select
+              id="delete_reason"
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              disabled={isDeletingAccount}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition focus:border-slate-500"
+            >
+              <option value="">Select a reason...</option>
+              <option value="no_longer_needed">No longer need the service</option>
+              <option value="privacy_concerns">Privacy or data concerns</option>
+              <option value="switching_platform">Switching to another platform</option>
+              <option value="duplicate_account">Created duplicate account</option>
+              <option value="other">Other reason</option>
+            </select>
+          </div>
+
+          <div className="mt-6 flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setIsDeleteModalOpen(false)}
               disabled={isDeletingAccount}
-              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition"
+              className="w-full sm:w-auto rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
             >
-              <AppIcon name="xmark" className="text-sm" />
+              Cancel
             </button>
-
-            <div className="text-center mb-5">
-              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
-                <AppIcon name="triangle-exclamation" className="text-2xl" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900">Permanently Delete Account</h3>
-              <p className="mt-1 text-xs text-rose-600 font-bold uppercase tracking-wider">
-                Irreversible Database Wipe
-              </p>
-            </div>
-
-            <p className="text-sm text-slate-600 mb-4">
-              You are about to permanently delete the account for{" "}
-              <strong className="text-slate-900">{profile?.buyer_email}</strong>. All associated records, orders,
-              bookings, addresses, carts, reviews, and messages will be permanently expunged from the database.
-            </p>
-
-            {deleteError && (
-              <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
-                <AppIcon name="circle-exclamation" className="mr-1.5" />
-                {deleteError}
-              </div>
-            )}
-
-            <form onSubmit={handleDeleteAccount} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="delete_password"
-                  className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-700"
-                >
-                  Enter Your Password
-                </label>
-                <input
-                  id="delete_password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={deletePassword}
-                  onChange={(e) => setDeletePassword(e.target.value)}
-                  placeholder="Enter current password to verify ownership"
-                  disabled={isDeletingAccount}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="delete_confirmation"
-                  className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-700"
-                >
-                  Type <span className="text-rose-600 font-black">DELETE</span> to confirm
-                </label>
-                <input
-                  id="delete_confirmation"
-                  type="text"
-                  required
-                  value={deleteConfirmationPhrase}
-                  onChange={(e) => setDeleteConfirmationPhrase(e.target.value)}
-                  placeholder="Type DELETE"
-                  disabled={isDeletingAccount}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="delete_reason" className="mb-1 block text-xs font-medium text-slate-600">
-                  Reason for leaving (Optional)
-                </label>
-                <select
-                  id="delete_reason"
-                  value={deleteReason}
-                  onChange={(e) => setDeleteReason(e.target.value)}
-                  disabled={isDeletingAccount}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition focus:border-slate-500"
-                >
-                  <option value="">Select a reason...</option>
-                  <option value="no_longer_needed">No longer need the service</option>
-                  <option value="privacy_concerns">Privacy or data concerns</option>
-                  <option value="switching_platform">Switching to another platform</option>
-                  <option value="duplicate_account">Created duplicate account</option>
-                  <option value="other">Other reason</option>
-                </select>
-              </div>
-
-              <div className="mt-6 flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsDeleteModalOpen(false)}
-                  disabled={isDeletingAccount}
-                  className="w-full sm:w-auto rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    isDeletingAccount ||
-                    !deletePassword ||
-                    deleteConfirmationPhrase.trim().toUpperCase() !== "DELETE"
-                  }
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isDeletingAccount ? (
-                    <>
-                      <AppIcon name="circle-notch" className="animate-spin" />
-                      <span>Deleting Account...</span>
-                    </>
-                  ) : (
-                    <>
-                      <AppIcon name="trash-can" />
-                      <span>Permanently Delete My Account</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            <button
+              type="submit"
+              disabled={
+                isDeletingAccount ||
+                !deletePassword ||
+                deleteConfirmationPhrase.trim().toUpperCase() !== "DELETE"
+              }
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-rose-700 transition disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isDeletingAccount ? (
+                <>
+                  <AppIcon name="circle-notch" className="animate-spin" aria-hidden="true" />
+                  <span>Deleting Account...</span>
+                </>
+              ) : (
+                <>
+                  <AppIcon name="trash-can" aria-hidden="true" />
+                  <span>Permanently Delete My Account</span>
+                </>
+              )}
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
     </RequireAuth>
   );
 }

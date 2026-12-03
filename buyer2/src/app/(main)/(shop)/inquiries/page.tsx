@@ -1,6 +1,5 @@
 "use client";
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react';
 
@@ -399,33 +398,6 @@ function InquiriesPageContent() {
         <ResponseAlert message={error} variant="error" />
         <ResponseAlert message={success} variant="success" />
 
-        {/* Smart Communication Tri-Pillar Switcher */}
-        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
-          <Link
-            href="/messages"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-          >
-            <AppIcon name="comments" className="text-blue-600 text-sm" />
-            <span>Live Chat</span>
-          </Link>
-
-          <Link
-            href="/notifications"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-          >
-            <AppIcon name="bell" className="text-amber-500 text-sm" />
-            <span>Notifications</span>
-          </Link>
-
-          <Link
-            href="/inquiries"
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition"
-          >
-            <AppIcon name="circle-question" className="text-sm" />
-            <span>Customer Queries</span>
-          </Link>
-        </div>
-
         <div className="grid gap-5 lg:grid-cols-[380px,1fr]">
           <aside className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-base font-bold text-slate-900">Create New Query</h2>
@@ -453,6 +425,7 @@ function InquiriesPageContent() {
 
             <div className="space-y-2.5">
               <input
+                aria-label="Seller or shop ID"
                 value={seller_id}
                 onChange={(event) => set_seller_id(event.target.value)}
                 placeholder="Seller or shop ID (e.g. SELLER-123)"
@@ -462,6 +435,7 @@ function InquiriesPageContent() {
 
               <div className="grid grid-cols-2 gap-2">
                 <select
+                  aria-label="Inquiry category"
                   value={target_type}
                   onChange={(event) =>
                     set_target_type(
@@ -477,6 +451,7 @@ function InquiriesPageContent() {
                   <option value="shop">Shop Inquiry</option>
                 </select>
                 <input
+                  aria-label="Target item ID"
                   value={target_id}
                   onChange={(event) => set_target_id(event.target.value)}
                   placeholder="Target Item ID"
@@ -486,6 +461,7 @@ function InquiriesPageContent() {
               </div>
 
               <input
+                aria-label="Inquiry subject"
                 value={subject}
                 onChange={(event) => setSubject(event.target.value)}
                 placeholder="Subject of your query"
@@ -495,6 +471,7 @@ function InquiriesPageContent() {
               />
 
               <textarea
+                aria-label="Inquiry details"
                 rows={3}
                 value={message_content}
                 onChange={(event) => set_message_content(event.target.value)}
@@ -506,6 +483,7 @@ function InquiriesPageContent() {
 
               <div className="flex items-center gap-2">
                 <select
+                  aria-label="Inquiry priority"
                   value={priority}
                   onChange={(event) =>
                     setPriority(event.target.value as 'low' | 'medium' | 'high' | 'urgent')
@@ -534,6 +512,7 @@ function InquiriesPageContent() {
 
             <div className="mb-3 flex items-center gap-2">
               <select
+                aria-label="Filter inquiries by status"
                 value={statusFilter}
                 onChange={(event) => {
                   setStatusFilter(
@@ -552,6 +531,7 @@ function InquiriesPageContent() {
               </select>
 
               <input
+                aria-label="Search inquiries"
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
@@ -765,6 +745,7 @@ function InquiriesPageContent() {
 
                 <div className="mt-4 flex gap-2">
                   <textarea
+                    aria-label="Follow-up reply message"
                     rows={2}
                     value={replyMessage}
                     onChange={(event) => setReplyMessage(event.target.value)}

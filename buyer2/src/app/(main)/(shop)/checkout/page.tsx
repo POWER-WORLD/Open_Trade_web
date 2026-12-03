@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef, useId, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 
 import { AccountPageShell } from "@/components/account/AccountPageShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
+import { Modal } from "@/components/ui/Modal";
 import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { CheckoutSkeleton } from "@/components/ui/SkeletonLoader";
 import { EMPTY_ADDRESS_FORM, validateAddressFormInput } from "@/components/account/AddressManager";
@@ -15,6 +16,7 @@ import { buyerApi } from "@/services/api";
 import type { CreateOrderInput } from "@/services/api";
 import type { BuyerAddress, BuyerCartItem } from "@/types/account";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { formatMoney } from "@/utils/formatters";
 import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -70,6 +72,7 @@ async function resolve_cart_seller_id(items: BuyerCartItem[]): Promise<{ seller_
 function CheckoutPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const fieldIdPrefix = useId();
 
   // Buy-Now params
   const isBuyNow = searchParams?.get("buyNow") === "true";
@@ -77,7 +80,9 @@ function CheckoutPageContent() {
   const buyNowTitle = searchParams?.get("product_name") ?? searchParams?.get("title") ?? "";
   const buyNowThumbnail = searchParams?.get("thumbnail") ?? "";
   const buyNowPrice = parseFloat(searchParams?.get("product_price") ?? searchParams?.get("price") ?? "0");
-  const buyNowCurrency = searchParams?.get("currency") ?? "USD";
+  const parsedBuyNowQuantity = Number.parseInt(searchParams?.get("quantity") ?? "1", 10);
+  const buyNowQuantity = Number.isFinite(parsedBuyNowQuantity) && parsedBuyNowQuantity > 0 ? parsedBuyNowQuantity : 1;
+  const buyNowCurrency = searchParams?.get("currency") ?? "INR";
   const buy_now_seller_id = searchParams?.get("seller_id") ?? "";
 
   // Booking mode params (from Book Now modal or cart service checkout)
@@ -91,7 +96,7 @@ function CheckoutPageContent() {
   const bTitle = searchParams?.get("service_name") ?? searchParams?.get("title") ?? "";
   const bThumbnail = searchParams?.get("thumbnail") ?? "";
   const bPrice = parseFloat(searchParams?.get("service_price") ?? searchParams?.get("price") ?? "0");
-  const bCurrency = searchParams?.get("currency") ?? "USD";
+  const bCurrency = searchParams?.get("currency") ?? "INR";
   const bPlanName = searchParams?.get("planName") ?? "";
   const bBookingDate = searchParams?.get("booking_date") ?? searchParams?.get("bookingDate") ?? "";
   const bTimeSlot = searchParams?.get("time_slot") ?? searchParams?.get("timeSlot") ?? "";
@@ -105,7 +110,7 @@ function CheckoutPageContent() {
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [cartItems, setCartItems] = useState<BuyerCartItem[]>([]);
   const [cartTotal, setCartTotal] = useState(0);
-  const [cartCurrency, setCartCurrency] = useState("USD");
+  const [cartCurrency, setCartCurrency] = useState("INR");
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
   // Card fields
@@ -246,21 +251,21 @@ function CheckoutPageContent() {
       return [{ title: bTitle, thumbnail: bThumbnail, quantity: 1, unit_price: bPrice, currency: bCurrency, item_id: b_service_id }];
     }
     if (isBuyNow) {
-      return [{ title: buyNowTitle, thumbnail: buyNowThumbnail, quantity: 1, unit_price: buyNowPrice, currency: buyNowCurrency, item_id: buy_now_product_id }];
+      return [{ title: buyNowTitle, thumbnail: buyNowThumbnail, quantity: buyNowQuantity, unit_price: buyNowPrice, currency: buyNowCurrency, item_id: buy_now_product_id }];
     }
     return cartItems.map((i) => ({
       title: i.order_item_name,
       thumbnail: i.order_item_thumbnail ?? undefined,
       quantity: i.order_item_quantity,
       unit_price: i.order_item_price ?? 0,
-      currency: i.order_item_currency ?? "USD",
+      currency: i.order_item_currency ?? "INR",
       item_id: i.item_id,
     }));
-  }, [isBookingMode, bTitle, bThumbnail, bPrice, bCurrency, b_service_id, isBuyNow, buyNowTitle, buyNowThumbnail, buyNowPrice, buyNowCurrency, buy_now_product_id, cartItems]);
+  }, [isBookingMode, bTitle, bThumbnail, bPrice, bCurrency, b_service_id, isBuyNow, buyNowTitle, buyNowThumbnail, buyNowQuantity, buyNowPrice, buyNowCurrency, buy_now_product_id, cartItems]);
 
   const orderTotal = useMemo(
-    () => (isBookingMode ? bPrice : isBuyNow ? buyNowPrice : cartTotal),
-    [isBookingMode, bPrice, isBuyNow, buyNowPrice, cartTotal],
+    () => (isBookingMode ? bPrice : isBuyNow ? buyNowPrice * buyNowQuantity : cartTotal),
+    [isBookingMode, bPrice, isBuyNow, buyNowPrice, buyNowQuantity, cartTotal],
   );
 
   const orderCurrency = useMemo(
@@ -385,7 +390,7 @@ function CheckoutPageContent() {
           item_type: "product",
           order_item_name: buyNowTitle,
           order_item_thumbnail: buyNowThumbnail,
-          order_item_quantity: 1,
+          order_item_quantity: buyNowQuantity,
           order_item_price: buyNowPrice,
           order_item_currency: buyNowCurrency,
         };
@@ -599,8 +604,9 @@ function CheckoutPageContent() {
                       <div className="space-y-3">
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Card Details</p>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-slate-700">Card Number</label>
+                          <label htmlFor={`${fieldIdPrefix}-card-number`} className="mb-1 block text-xs font-medium text-slate-700">Card Number</label>
                           <input
+                            id={`${fieldIdPrefix}-card-number`}
                             type="text"
                             placeholder="1234 5678 9012 3456"
                             maxLength={19}
@@ -612,8 +618,9 @@ function CheckoutPageContent() {
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-700">Expiry (MM/YY)</label>
+                            <label htmlFor={`${fieldIdPrefix}-card-expiry`} className="mb-1 block text-xs font-medium text-slate-700">Expiry (MM/YY)</label>
                             <input
+                              id={`${fieldIdPrefix}-card-expiry`}
                               type="text"
                               placeholder="MM/YY"
                               maxLength={5}
@@ -624,8 +631,9 @@ function CheckoutPageContent() {
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-700">CVV</label>
+                            <label htmlFor={`${fieldIdPrefix}-card-cvv`} className="mb-1 block text-xs font-medium text-slate-700">CVV</label>
                             <input
+                              id={`${fieldIdPrefix}-card-cvv`}
                               type="password"
                               placeholder="•••"
                               maxLength={4}
@@ -637,8 +645,9 @@ function CheckoutPageContent() {
                           </div>
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-slate-700">Cardholder Name</label>
+                          <label htmlFor={`${fieldIdPrefix}-card-name`} className="mb-1 block text-xs font-medium text-slate-700">Cardholder Name</label>
                           <input
+                            id={`${fieldIdPrefix}-card-name`}
                             type="text"
                             placeholder="Name on card"
                             value={cardName}
@@ -648,7 +657,7 @@ function CheckoutPageContent() {
                           />
                         </div>
                         <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <AppIcon name="lock" className="text-emerald-500" />
+                          <AppIcon name="lock" className="text-emerald-500" aria-hidden="true" />
                           Your card data is encrypted and secure.
                         </div>
                       </div>
@@ -658,8 +667,9 @@ function CheckoutPageContent() {
                       <div className="space-y-3">
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-500">UPI Details</p>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-slate-700">UPI ID</label>
+                          <label htmlFor={`${fieldIdPrefix}-upi-id`} className="mb-1 block text-xs font-medium text-slate-700">UPI ID</label>
                           <input
+                            id={`${fieldIdPrefix}-upi-id`}
                             type="text"
                             placeholder="yourname@upi"
                             value={upiId}
@@ -680,8 +690,9 @@ function CheckoutPageContent() {
 
                     {paymentMethod === "net_banking" && (
                       <div className="space-y-3">
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Select Bank</p>
+                        <label htmlFor={`${fieldIdPrefix}-bank-select`} className="block text-xs font-bold uppercase tracking-wider text-slate-500">Select Bank</label>
                         <select
+                          id={`${fieldIdPrefix}-bank-select`}
                           value={selectedBank}
                           onChange={(e) => setSelectedBank(e.target.value)}
                           disabled={isLoading || isSubmitting}
@@ -734,7 +745,7 @@ function CheckoutPageContent() {
                             <p className="mt-1 text-xs text-slate-500">
                               Pay in cash when your order is delivered. A COD handling fee of{" "}
                               <span className="font-semibold text-slate-700">
-                                {orderCurrency} {codFee.toFixed(2)}
+                                {formatMoney(codFee, orderCurrency || "INR")}
                               </span>{" "}
                               will be added.
                             </p>
@@ -777,7 +788,7 @@ function CheckoutPageContent() {
                                <p className="text-xs text-slate-500">{isBookingMode ? "1 booking" : `Qty: ${item.quantity}`}</p>
                              </div>
                              <p className="flex-shrink-0 text-xs font-bold text-slate-900">
-                               {item.currency} {(item.unit_price * item.quantity).toFixed(2)}
+                               {formatMoney(item.unit_price * item.quantity, item.currency || "INR")}
                              </p>
                            </div>
                          ))}
@@ -824,7 +835,7 @@ function CheckoutPageContent() {
                      <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
                        <div className="flex justify-between text-xs text-slate-600">
                          <span>Subtotal</span>
-                         <span>{orderCurrency} {orderTotal.toFixed(2)}</span>
+                         <span>{formatMoney(orderTotal, orderCurrency || "INR")}</span>
                        </div>
                        <div className="flex justify-between text-xs text-slate-600">
                          <span>{isBookingMode ? "Service Fee" : "Shipping"}</span>
@@ -833,12 +844,12 @@ function CheckoutPageContent() {
                        {codFee > 0 && (
                          <div className="flex justify-between text-xs text-amber-700">
                            <span>COD Fee</span>
-                           <span>+ {orderCurrency} {codFee.toFixed(2)}</span>
+                           <span>+ {formatMoney(codFee, orderCurrency || "INR")}</span>
                          </div>
                        )}
                        <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
                          <span>Total</span>
-                         <span>{orderCurrency} {finalTotal.toFixed(2)}</span>
+                         <span>{formatMoney(finalTotal, orderCurrency || "INR")}</span>
                        </div>
                      </div>
 
@@ -846,7 +857,7 @@ function CheckoutPageContent() {
                     <button
                       type="button"
                       onClick={handlePlaceOrder}
-                      disabled={isLoading || isSubmitting || addresses.length === 0 || (!isBuyNow && !isBookingMode && cartItems.length === 0)}
+                      disabled={isLoading || isSubmitting || (!isBookingMode && addresses.length === 0) || (!isBuyNow && !isBookingMode && cartItems.length === 0)}
                       className="mt-5 w-full rounded-xl bg-primary py-3.5 text-sm font-bold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isLoading ? (
@@ -862,7 +873,7 @@ function CheckoutPageContent() {
                       ) : isBookingMode ? (
                         <>
                           <AppIcon name="calendar-check" className="mr-2" />
-                          Confirm Booking — {orderCurrency} {finalTotal.toFixed(2)}
+                          Confirm Booking — {formatMoney(finalTotal, orderCurrency || "INR")}
                         </>
                       ) : paymentMethod === "cod" ? (
                         <>
@@ -872,7 +883,7 @@ function CheckoutPageContent() {
                       ) : (
                         <>
                           <AppIcon name="lock" className="mr-2" />
-                          Pay {orderCurrency} {finalTotal.toFixed(2)}
+                          Pay {formatMoney(finalTotal, orderCurrency || "INR")}
                         </>
                       )}
                     </button>
@@ -888,172 +899,166 @@ function CheckoutPageContent() {
           </div>
 
         {/* Quick Add Address Modal */}
-        {isAddAddressModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <AppIcon name="location-dot" className="text-primary" />
-                  Add Delivery Address
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsAddAddressModalOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
-                >
-                  <AppIcon name="xmark" className="text-lg" />
-                </button>
+        <Modal
+          isOpen={isAddAddressModalOpen}
+          onClose={() => setIsAddAddressModalOpen(false)}
+          title="Add Delivery Address"
+          description="Save a shipping destination to complete your checkout."
+          maxWidthClass="max-w-lg"
+          bodyClassName="p-5 sm:p-6 space-y-4 overflow-y-auto"
+        >
+          {addressModalError && (
+            <ResponseAlert message={addressModalError} variant="error" />
+          )}
+
+          <form onSubmit={handleQuickAddAddress} className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={`${fieldIdPrefix}-addr-name`} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Recipient Name *
+                </label>
+                <input
+                  id={`${fieldIdPrefix}-addr-name`}
+                  type="text"
+                  required
+                  placeholder="e.g. John Doe"
+                  value={newAddressForm.address_recipient_name}
+                  onChange={(e) =>
+                    setNewAddressForm((p) => ({ ...p, address_recipient_name: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                />
               </div>
-
-              {addressModalError && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-semibold text-rose-700">
-                  {addressModalError}
-                </div>
-              )}
-
-              <form onSubmit={handleQuickAddAddress} className="space-y-3.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      Recipient Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. John Doe"
-                      value={newAddressForm.address_recipient_name}
-                      onChange={(e) =>
-                        setNewAddressForm((p) => ({ ...p, address_recipient_name: e.target.value }))
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      Phone Number *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="+919876543210"
-                      value={newAddressForm.address_phone_number}
-                      onChange={(e) =>
-                        setNewAddressForm((p) => ({ ...p, address_phone_number: e.target.value }))
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Street Address / Flat / Building *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="House / Flat no., Building, Street"
-                    value={newAddressForm.address_line_1}
-                    onChange={(e) =>
-                      setNewAddressForm((p) => ({ ...p, address_line_1: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Area / Landmark (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Near City Center / Sector 5"
-                    value={newAddressForm.address_line_2}
-                    onChange={(e) =>
-                      setNewAddressForm((p) => ({ ...p, address_line_2: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      City *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Mumbai"
-                      value={newAddressForm.address_city}
-                      onChange={(e) =>
-                        setNewAddressForm((p) => ({ ...p, address_city: e.target.value }))
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      State *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Maharashtra"
-                      value={newAddressForm.address_state}
-                      onChange={(e) =>
-                        setNewAddressForm((p) => ({ ...p, address_state: e.target.value }))
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                    />
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                      Postal Code *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. 400001"
-                      value={newAddressForm.address_pin_code}
-                      onChange={(e) =>
-                        setNewAddressForm((p) => ({ ...p, address_pin_code: e.target.value }))
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddAddressModalOpen(false)}
-                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSavingAddress}
-                    className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:brightness-105 shadow-xs transition disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    {isSavingAddress ? (
-                      <>
-                        <AppIcon name="circle-notch" className="animate-spin" />
-                        Saving Address...
-                      </>
-                    ) : (
-                      <>
-                        <AppIcon name="check" />
-                        Save & Use Address
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
+              <div>
+                <label htmlFor={`${fieldIdPrefix}-addr-phone`} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Phone Number *
+                </label>
+                <input
+                  id={`${fieldIdPrefix}-addr-phone`}
+                  type="tel"
+                  required
+                  placeholder="+919876543210"
+                  value={newAddressForm.address_phone_number}
+                  onChange={(e) =>
+                    setNewAddressForm((p) => ({ ...p, address_phone_number: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                />
+              </div>
             </div>
-          </div>
-        )}
+
+            <div>
+              <label htmlFor={`${fieldIdPrefix}-addr-line1`} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Street Address / Flat / Building *
+              </label>
+              <input
+                id={`${fieldIdPrefix}-addr-line1`}
+                type="text"
+                required
+                placeholder="House / Flat no., Building, Street"
+                value={newAddressForm.address_line_1}
+                onChange={(e) =>
+                  setNewAddressForm((p) => ({ ...p, address_line_1: e.target.value }))
+                }
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor={`${fieldIdPrefix}-addr-line2`} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Area / Landmark (Optional)
+              </label>
+              <input
+                id={`${fieldIdPrefix}-addr-line2`}
+                type="text"
+                placeholder="Near City Center / Sector 5"
+                value={newAddressForm.address_line_2}
+                onChange={(e) =>
+                  setNewAddressForm((p) => ({ ...p, address_line_2: e.target.value }))
+                }
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor={`${fieldIdPrefix}-addr-city`} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  City *
+                </label>
+                <input
+                  id={`${fieldIdPrefix}-addr-city`}
+                  type="text"
+                  required
+                  placeholder="e.g. Mumbai"
+                  value={newAddressForm.address_city}
+                  onChange={(e) =>
+                    setNewAddressForm((p) => ({ ...p, address_city: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor={`${fieldIdPrefix}-addr-state`} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  State *
+                </label>
+                <input
+                  id={`${fieldIdPrefix}-addr-state`}
+                  type="text"
+                  required
+                  placeholder="e.g. Maharashtra"
+                  value={newAddressForm.address_state}
+                  onChange={(e) =>
+                    setNewAddressForm((p) => ({ ...p, address_state: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                />
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor={`${fieldIdPrefix}-addr-pin`} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Postal Code *
+                </label>
+                <input
+                  id={`${fieldIdPrefix}-addr-pin`}
+                  type="text"
+                  required
+                  placeholder="e.g. 400001"
+                  value={newAddressForm.address_pin_code}
+                  onChange={(e) =>
+                    setNewAddressForm((p) => ({ ...p, address_pin_code: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsAddAddressModalOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingAddress}
+                className="rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:brightness-105 shadow-xs transition disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {isSavingAddress ? (
+                  <>
+                    <AppIcon name="circle-notch" className="animate-spin" aria-hidden="true" />
+                    Saving Address...
+                  </>
+                ) : (
+                  <>
+                    <AppIcon name="check" aria-hidden="true" />
+                    Save &amp; Use Address
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </Modal>
       </AccountPageShell>
     </RequireAuth>
   );

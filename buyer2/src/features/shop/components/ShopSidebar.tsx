@@ -17,9 +17,8 @@ type ShopSidebarProps = {
 };
 
 const CATEGORIES = ["Clothing Stores", "Electronic Shops", "Supermarkets", "Pharmacies", "Bookshops", "Furniture Stores"];
-const SERVICES = ["Click & Collect", "Local Delivery", "Same Day Dispatch", "Gift Wrapping"];
 
-export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services = SERVICES, embedded = false }: ShopSidebarProps) {
+export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, embedded = false }: ShopSidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -28,15 +27,13 @@ export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services
     const cat = new URLSearchParams(window.location.search).get("category");
     return cat ? [cat] : [];
   });
-  const [opts, setOpts] = useState<string[]>([]);
   const [rating, setRating] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
     const r = Number(new URLSearchParams(window.location.search).get("rating"));
     return Number.isFinite(r) && r > 0 ? r : null;
   });
-  const [distance, setDistance] = useState(25);
 
-  const hasFilters = useMemo(() => cats.length > 0 || opts.length > 0 || rating !== null || distance !== 25, [cats, opts, rating, distance]);
+  const hasFilters = useMemo(() => cats.length > 0 || rating !== null, [cats, rating]);
 
   const toggle = (list: string[], setter: (next: string[]) => void, val: string) => {
     setter(list.includes(val) ? list.filter((item) => item !== val) : [...list, val]);
@@ -66,9 +63,7 @@ export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services
 
   const clearAll = () => {
     setCats([]);
-    setOpts([]);
     setRating(null);
-    setDistance(25);
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       params.delete("category");
@@ -84,24 +79,16 @@ export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services
           {cats.map((c) => (
             <span key={c} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
               {c}
-              <button onClick={() => toggle(cats, setCats, c)} className="hover:text-red-500 transition-colors" type="button">
-                <AppIcon name="times" className="text-[10px]" />
-              </button>
-            </span>
-          ))}
-          {opts.map((o) => (
-            <span key={o} className="flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-200 text-xs px-2.5 py-1 rounded-full font-medium">
-              {o}
-              <button onClick={() => toggle(opts, setOpts, o)} className="hover:text-red-500 transition-colors" type="button">
-                <AppIcon name="times" className="text-[10px]" />
+              <button onClick={() => toggle(cats, setCats, c)} className="hover:text-red-500 transition-colors" type="button" aria-label={`Remove ${c} filter`}>
+                <AppIcon name="times" className="text-[10px]" aria-hidden="true" />
               </button>
             </span>
           ))}
           {rating && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300 text-xs px-2.5 py-1 rounded-full font-medium">
               {"★".repeat(rating)} & Up
-              <button onClick={() => setRating(null)} className="hover:text-red-500 transition-colors" type="button">
-                <AppIcon name="times" className="text-[10px]" />
+              <button onClick={() => setRating(null)} className="hover:text-red-500 transition-colors" type="button" aria-label="Clear rating filter">
+                <AppIcon name="times" className="text-[10px]" aria-hidden="true" />
               </button>
             </span>
           )}
@@ -133,33 +120,6 @@ export function ShopSidebar({ isOpen, onClose, categories = CATEGORIES, services
                   ))}
                   <span className="ml-1.5 text-gray-500 text-xs">& Up</span>
                 </span>
-              </label>
-            </SidebarItem>
-          ))}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Distance" icon="fa-solid fa-location-dot">
-        <div className="px-1">
-          <div className="flex justify-between text-xs text-gray-500 mb-2">
-            <span>Within</span>
-            <span className="font-bold text-amber-600">{distance} miles</span>
-          </div>
-          <input type="range" min="1" max="100" value={distance} onChange={(e) => setDistance(Number(e.target.value))} className="w-full accent-amber-500" />
-          <div className="flex justify-between text-xs text-gray-400 mt-1">
-            <span>1 mi</span>
-            <span>100 mi</span>
-          </div>
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Services Offered" icon="fa-solid fa-truck" defaultOpen={false}>
-        <div className="space-y-0.5">
-          {services.map((opt) => (
-            <SidebarItem key={opt} className="group hover:bg-amber-50/60">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="checkbox" checked={opts.includes(opt)} onChange={() => toggle(opts, setOpts, opt)} className="w-4 h-4 accent-amber-500 rounded" />
-                <span className="text-xs text-gray-700 group-hover:text-amber-800 transition-colors">{opt}</span>
               </label>
             </SidebarItem>
           ))}

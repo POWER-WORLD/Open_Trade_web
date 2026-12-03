@@ -144,7 +144,7 @@ function renderTrendingCard(category: TrendingCategory, item: TrendingItem, idx:
     const shippingDays = product.shipping?.estimatedDays || "3-5";
     const shippingText = product.shipping?.freeShipping
       ? `Free shipping · ${shippingDays} days`
-      : `$4.99 shipping · ${shippingDays} days`;
+      : `Standard shipping · ${shippingDays} days`;
     const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
     const isInStock = product.stock?.inStock ?? (stockQuantity > 0);
     const stockText = isInStock ? `${stockQuantity} left` : "Out of stock";

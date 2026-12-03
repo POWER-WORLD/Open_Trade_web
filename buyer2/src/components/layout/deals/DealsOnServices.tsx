@@ -38,7 +38,8 @@ const getServiceDiscountPercent = (service: ServiceData) => {
 };
 
 export const DealsOnServices = memo(function DealsOnServices({ servicesData, filters, onResetFilters }: DealsOnServicesProps) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const filterKey = JSON.stringify(filters);
+  const [pagination, setPagination] = useState({ key: filterKey, page: 1 });
 
   const dealServices = useMemo(() => {
     const minDiscount = Math.max(DEAL_DISCOUNT_THRESHOLD, filters.minDiscount);
@@ -97,19 +98,19 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
     });
   }, [servicesData, filters]);
 
+  const totalPages = Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE));
+  const currentPage = Math.min(pagination.key === filterKey ? pagination.page : 1, totalPages);
+
   return (
     <section className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div className="space-y-0.5">
-          <h2 className="text-lg sm:text-xl font-black text-slate-900">Best Deals on Services</h2>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Top discounted professional services verified at {filters.minDiscount}% off or higher.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <p className="text-xs sm:text-sm font-medium text-slate-600">
+          Showing service deals with <span className="font-bold text-slate-900">{filters.minDiscount}%+ off</span>
+        </p>
         <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
           {dealServices.length} {dealServices.length === 1 ? "offer" : "offers"}
         </span>
-      </header>
+      </div>
 
       {dealServices.length === 0 ? (
         <div
@@ -139,7 +140,7 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
         <>
           <div className={`grid ${SERVICE_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
             {dealServices
-              .slice((Math.min(currentPage, Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE))) - 1) * DEALS_PAGE_SIZE, Math.min(currentPage, Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE))) * DEALS_PAGE_SIZE)
+              .slice((currentPage - 1) * DEALS_PAGE_SIZE, currentPage * DEALS_PAGE_SIZE)
               .map((service, index) => {
             const discountPercent = getServiceDiscountPercent(service);
             const basePrice = service.service_price || service.pricing?.basePrice || 0;
@@ -188,9 +189,9 @@ export const DealsOnServices = memo(function DealsOnServices({ servicesData, fil
           })}
           </div>
           <Pagination
-            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE)))}
-            totalPages={Math.max(1, Math.ceil(dealServices.length / DEALS_PAGE_SIZE))}
-            onPageChange={setCurrentPage}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(page) => setPagination({ key: filterKey, page })}
             className="mt-4"
           />
         </>

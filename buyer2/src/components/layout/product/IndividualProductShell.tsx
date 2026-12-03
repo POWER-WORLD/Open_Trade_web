@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { ProductActions } from "@/components/product/ProductActions";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -18,6 +18,7 @@ import type { ProductData } from "@/types/product";
 import type { ShopData } from "@/types/shop";
 import { shouldUnoptimizeImage } from "@/utils/imageSource";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { formatMoney } from "@/utils/formatters";
 
 type IndividualProductShellProps = {
   selected_product_id: string | null;
@@ -54,6 +55,37 @@ const ProductDetailContent = memo(function ProductDetailContent({
   const [isBuyNowBusy, setIsBuyNowBusy] = useState(false);
   const [isWishlistBusy, setIsWishlistBusy] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
+
+  useEffect(() => {
+    let isSubscribed = true;
+    if (!isAuthenticated()) {
+      setIsWishlisted(false);
+      return;
+    }
+
+    const loadWishlistStatus = async () => {
+      try {
+        const response = await buyerApi.getWishlist();
+        const items = Array.isArray(response?.data?.items) ? response.data.items : [];
+        const targetId = String(product.product_id || "").toLowerCase();
+        const match = items.some((item: { item_id?: string; ref_id?: string }) => {
+          const itemId = String(item.item_id || item.ref_id || "").toLowerCase();
+          return Boolean(targetId && itemId === targetId);
+        });
+        if (isSubscribed) {
+          setIsWishlisted(match);
+        }
+      } catch {
+        // Non-critical initial wishlist state check
+      }
+    };
+
+    void loadWishlistStatus();
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [product.product_id]);
 
   const selectVariant = useCallback((name: string, option: string) => {
     setSelectedVariants((previous) => ({
@@ -201,15 +233,20 @@ const ProductDetailContent = memo(function ProductDetailContent({
 
       setIsWishlistBusy(true);
       try {
-        await buyerApi.addWishlistItem({
-          item_type: "product",
-          item_id: product.product_id,
-          title: product.product_name,
-          thumbnail: product.product_images?.[0] || product.media?.thumbnail,
-        });
-
-        setIsWishlisted((prev) => !prev);
-        setActionSuccess("Added to your wishlist.");
+        if (isWishlisted) {
+          await buyerApi.removeWishlistItem(product.product_id);
+          setIsWishlisted(false);
+          setActionSuccess("Removed from your wishlist.");
+        } else {
+          await buyerApi.addWishlistItem({
+            item_type: "product",
+            item_id: product.product_id,
+            title: product.product_name,
+            thumbnail: product.product_images?.[0] || product.media?.thumbnail,
+          });
+          setIsWishlisted(true);
+          setActionSuccess("Added to your wishlist.");
+        }
       } catch (requestError) {
         const message = requestError instanceof Error ? requestError.message : "Unable to update wishlist.";
         setActionError(message);
@@ -217,7 +254,7 @@ const ProductDetailContent = memo(function ProductDetailContent({
         setIsWishlistBusy(false);
       }
     })();
-  }, [ensureAuthenticated, product.media, product.product_id, product.product_images, product.product_name]);
+  }, [ensureAuthenticated, isWishlisted, product.media, product.product_id, product.product_images, product.product_name]);
 
   const handleContactSeller = useCallback(() => {
     setActionError("");
@@ -278,8 +315,8 @@ const ProductDetailContent = memo(function ProductDetailContent({
           </button>
 
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-              SKU: {product.id}
+            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+              SKU: {product.product_id}
             </span>
           </div>
         </div>
@@ -332,6 +369,7 @@ const ProductDetailContent = memo(function ProductDetailContent({
               shippingSummary={shippingSummary}
               deliveryEstimate={deliveryEstimate}
               returnPolicySummary={returnPolicySummary}
+              warrantyInfo={warrantyInfo}
               brand={product.brand}
               category={product.product_category_id}
             >
@@ -344,7 +382,7 @@ const ProductDetailContent = memo(function ProductDetailContent({
                     </span>
                     {variantDelta > 0 && (
                       <span className="text-xs font-semibold text-emerald-700">
-                        Adjusted price (+{variantDelta.toFixed(2)})
+                        Adjusted price (+{formatMoney(variantDelta, product.pricing?.currency || "INR")})
                       </span>
                     )}
                   </div>
@@ -425,33 +463,6 @@ const ProductDetailContent = memo(function ProductDetailContent({
             />
           </div>
 
-          {/* Detailed Shipping, Delivery, and Policies */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-            <h3 className="text-base font-bold text-slate-900 sm:text-lg">
-              Shipping & Store Policies
-            </h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Estimated Delivery</p>
-                <p className="mt-1 text-sm font-semibold text-slate-800">{deliveryEstimate}</p>
-              </article>
-              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Shipping Rates</p>
-                <p className="mt-1 text-sm font-semibold text-slate-800">
-                  {product.shipping?.freeShipping ? "Free Standard Shipping" : "Calculated at checkout"}
-                </p>
-              </article>
-              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Return Window</p>
-                <p className="mt-1 text-sm font-semibold text-slate-800">{returnPolicySummary}</p>
-              </article>
-              <article className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Warranty Coverage</p>
-                <p className="mt-1 text-sm font-semibold text-slate-800">{warrantyInfo}</p>
-              </article>
-            </div>
-          </section>
-
           {/* Related / Recommended Products */}
           {relatedProducts.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
@@ -486,9 +497,12 @@ const ProductDetailContent = memo(function ProductDetailContent({
                         {relatedProduct.product_name}
                       </p>
                       <p className="mt-1 text-xs font-extrabold text-slate-800">
-                        {relatedProduct.product_discount_price > 0
-                          ? `₹${relatedProduct.product_discount_price}`
-                          : `₹${relatedProduct.product_price}`}
+                        {formatMoney(
+                          relatedProduct.product_discount_price > 0
+                            ? relatedProduct.product_discount_price
+                            : relatedProduct.product_price,
+                          relatedProduct.pricing?.currency || "INR",
+                        )}
                       </p>
                     </div>
                   </button>

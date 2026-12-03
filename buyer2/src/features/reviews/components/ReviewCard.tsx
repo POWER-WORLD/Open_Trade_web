@@ -45,6 +45,7 @@ export function ReviewCard({
 }: ReviewCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [showReportConfirm, setShowReportConfirm] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const review_id = review.review_id;
   const description = review.review_description || "";
@@ -64,13 +65,13 @@ export function ReviewCard({
             {review.is_verified_purchase && (
               <span className="rv-badge rv-badge--verified">✓ Verified</span>
             )}
-            {review.is_edited && (
-              <span className="rv-badge rv-badge--edited">Edited</span>
-            )}
           </div>
           <div className="rv-card-rating-row">
             <StarRatingDisplay rating={review.review_rating} size="xs" showValue={false} />
-            <span className="rv-card-time">{timeAgo(review.createdAt)}</span>
+            <span className="rv-card-time">
+              {timeAgo(review.createdAt)}
+              {review.is_edited ? " · Edited" : ""}
+            </span>
           </div>
         </div>
       </div>
@@ -191,13 +192,36 @@ export function ReviewCard({
               </button>
             )}
             {onDelete && (
-              <button
-                type="button"
-                className="rv-btn rv-btn--small rv-btn--danger"
-                onClick={() => onDelete(review_id)}
-              >
-                Delete
-              </button>
+              showDeleteConfirm ? (
+                <span className="rv-report-confirm">
+                  Delete review?{" "}
+                  <button
+                    type="button"
+                    className="rv-report-yes"
+                    onClick={() => {
+                      onDelete(review_id);
+                      setShowDeleteConfirm(false);
+                    }}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    className="rv-report-no"
+                    onClick={() => setShowDeleteConfirm(false)}
+                  >
+                    No
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="rv-btn rv-btn--small rv-btn--danger"
+                  onClick={() => setShowDeleteConfirm(true)}
+                >
+                  Delete
+                </button>
+              )
             )}
           </div>
         )}

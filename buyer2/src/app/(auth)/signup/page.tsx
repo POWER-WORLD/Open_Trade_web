@@ -91,10 +91,10 @@ export default function SignupPage() {
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 font-bold sm:p-5 shadow-xs">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">New Buyer Account</p>
-        <h1 className="mt-2 text-2xl font-bold">Create Your openedtrade Profile</h1>
-        <p className="mt-1 text-sm text-slate-200">Set up your buyer account to track orders, save shops, and unlock personalized deals.</p>
+      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 sm:p-5 shadow-xs">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-900">New Buyer Account</p>
+        <h1 className="mt-2 text-2xl font-bold text-slate-950">Create Your OpenedTrade Profile</h1>
+        <p className="mt-1 text-sm font-medium text-slate-900">Set up your buyer account to track orders, save shops, and unlock personalized deals.</p>
       </div>
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
@@ -208,7 +208,7 @@ export default function SignupPage() {
             className="mt-0.5 h-4 w-4 rounded accent-primary"
           />
           <span>
-            I agree to openedtrade terms and privacy policy, and I want updates about new deals and marketplace offers.
+            I agree to OpenedTrade terms and privacy policy, and I want updates about new deals and marketplace offers.
           </span>
         </label>
 

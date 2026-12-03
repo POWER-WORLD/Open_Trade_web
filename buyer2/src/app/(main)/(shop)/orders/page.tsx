@@ -18,7 +18,9 @@ import { connectSocket, onSocketEvent } from "@/services/socketClient";
 import type { ProductData } from "@/types/product";
 import type { BuyerOrder, BuyerOrderItem, BuyerBooking, BuyerOrderEvent } from "@/types/account";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/shared/Pagination";
+import { formatMoney } from "@/utils/formatters";
 import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 // Dynamically import heavy on-demand modals to minimize initial bundle size
@@ -247,9 +249,11 @@ const OrderCard = React.memo(function OrderCard({
   reviewBusyKey,
 }: OrderCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelError, setCancelError] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const statusCfg = STATUS_CONFIG[order.order_status] ?? STATUS_CONFIG.pending;
-  const currency = order.order_items[0]?.order_item_currency ?? "USD";
+  const currency = order.order_items[0]?.order_item_currency ?? "INR";
   const canCancel = ["pending", "confirmed"].includes(order.order_status);
   const canReviewOrder = order.order_status === "delivered" || order.order_shipping_status === "delivered";
   const shopMeta = resolveShopMeta(order);
@@ -257,13 +261,14 @@ const OrderCard = React.memo(function OrderCard({
   const shopReviewed = Boolean(shopKey && reviewedTargets[shopKey]);
 
   const handleCancel = async () => {
-    if (!window.confirm("Are you sure you want to cancel this order?")) return;
+    setCancelError("");
     setCancelling(true);
     try {
       await buyerApi.cancelOrder(order.order_id);
+      setConfirmCancel(false);
       onCancel(order.order_id);
-    } catch {
-      alert("Failed to cancel order. Please try again.");
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : "Failed to cancel order. Please try again.");
     } finally {
       setCancelling(false);
     }
@@ -304,7 +309,7 @@ const OrderCard = React.memo(function OrderCard({
 
         {/* Items preview */}
         <div className="flex flex-wrap items-center gap-3">
-          {order.order_items.slice(0, 3).map((item) => (
+          {order.order_items.slice(0, 2).map((item) => (
             <div key={item.order_item_id} className="flex items-center gap-2">
               {item.order_item_thumbnail ? (
                 <div className="relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 flex-shrink-0">
@@ -315,33 +320,34 @@ const OrderCard = React.memo(function OrderCard({
                   <AppIcon name="box" className="text-slate-400 text-sm" />
                 </div>
               )}
-              <div className="max-w-[120px]">
+              <div className="max-w-[140px]">
                 <p className="line-clamp-1 text-xs font-semibold text-slate-800">{item.order_item_name ?? item.product_id}</p>
                 <p className="text-[10px] text-slate-500">Qty: {item.order_item_quantity}</p>
               </div>
             </div>
           ))}
-          {order.order_items.length > 3 && (
+          {order.order_items.length > 2 && (
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-              +{order.order_items.length - 3} more
+              +{order.order_items.length - 2} more
             </span>
           )}
         </div>
 
         {/* Footer row */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <div className="space-y-0.5">
-            <p className="text-xs text-slate-500">
-              <AppIcon name="credit-card" className="mr-1.5 text-slate-400" />
-              {PAYMENT_METHOD_LABELS[order.order_payment_method] ?? order.order_payment_method}
-              {" · "}
-              <span className={order.order_payment_status === "paid" ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
-                {order.order_payment_status === "paid" ? "Paid" : "Payment Pending"}
-              </span>
-            </p>
+          <div className="flex items-center gap-2">
             <p className="text-base font-bold text-slate-900">
-              {currency} {order.order_total_amount.toFixed(2)}
+              {formatMoney(order.order_total_amount, currency)}
             </p>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                order.order_payment_status === "paid"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-700"
+              }`}
+            >
+              {order.order_payment_status === "paid" ? "Paid" : "Payment Pending"}
+            </span>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -369,19 +375,41 @@ const OrderCard = React.memo(function OrderCard({
               <AppIcon name={`fa-solid ${expanded ? "fa-chevron-up" : "fa-chevron-down"} text-[10px]`} />
               {expanded ? "Hide Details" : "View Details"}
             </button>
-            {canCancel && (
+            {canCancel && !confirmCancel && (
               <button
                 type="button"
-                onClick={handleCancel}
+                onClick={() => setConfirmCancel(true)}
                 disabled={cancelling}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
               >
-                {cancelling ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-rose-500 border-t-transparent" /> : <AppIcon name="xmark" className="text-[10px]" />}
+                <AppIcon name="xmark" className="text-[10px]" aria-hidden="true" />
                 Cancel Order
               </button>
             )}
+            {canCancel && confirmCancel && (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1">
+                <span className="text-[11px] font-semibold text-rose-800">Cancel order?</span>
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  disabled={cancelling}
+                  className="rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {cancelling ? "Cancelling..." : "Yes"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmCancel(false)}
+                  disabled={cancelling}
+                  className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Keep
+                </button>
+              </div>
+            )}
           </div>
         </div>
+        {cancelError && <ResponseAlert message={cancelError} variant="error" className="mt-3" />}
 
         {/* Expanded details */}
         {expanded && (
@@ -404,11 +432,11 @@ const OrderCard = React.memo(function OrderCard({
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-slate-800 line-clamp-1">{item.order_item_name ?? item.product_id}</p>
                       <p className="text-xs text-slate-500">
-                        Qty {item.order_item_quantity} × {item.order_item_currency ?? currency} {item.order_item_price.toFixed(2)}
+                        Qty {item.order_item_quantity} × {formatMoney(item.order_item_price, item.order_item_currency ?? currency)}
                       </p>
                     </div>
                     <p className="flex-shrink-0 text-sm font-bold text-slate-900">
-                      {item.order_item_currency ?? currency} {item.order_item_total_amount.toFixed(2)}
+                      {formatMoney(item.order_item_total_amount, item.order_item_currency ?? currency)}
                     </p>
                   </div>
                 ))}
@@ -438,7 +466,7 @@ const OrderCard = React.memo(function OrderCard({
             </div>
 
             {/* Order meta */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Order ID</p>
                 <p className="mt-0.5 text-xs font-mono font-semibold text-slate-700 break-all">{order.order_id}</p>
@@ -446,6 +474,12 @@ const OrderCard = React.memo(function OrderCard({
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Placed On</p>
                 <p className="mt-0.5 text-xs font-semibold text-slate-700">{formatDate(order.order_created_at)}</p>
+              </div>
+              <div className="rounded-lg bg-white p-3 border border-slate-200">
+                <p className="text-[10px] uppercase tracking-wide text-slate-400">Payment</p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-700">
+                  {PAYMENT_METHOD_LABELS[order.order_payment_method] ?? order.order_payment_method}
+                </p>
               </div>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Delivery Status</p>
@@ -610,20 +644,14 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
           <div className={`flex h-7 w-7 items-center justify-center rounded-full ${cfg.bg} ${cfg.border} border`}>
             <AppIcon name={`${cfg.icon} text-xs ${cfg.color}`} />
           </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Booking #{booking.booking_id.slice(0, 8).toUpperCase()}
-            </p>
-            {parsedNotes["Package"] && (
-              <p className="text-[11px] font-semibold text-slate-600">{parsedNotes["Package"]}</p>
-            )}
-          </div>
-          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${cfg.bg} ${cfg.border} ${cfg.color}`}>
-            <AppIcon name={`${cfg.icon} text-[9px]`} />
-            {cfg.label}
-          </span>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            Booking #{booking.booking_id.slice(0, 8).toUpperCase()}
+          </p>
         </div>
-        <span className="text-xs text-slate-500">{formatDateTime(booking.booking_created_at)}</span>
+        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${cfg.bg} ${cfg.border} ${cfg.color}`}>
+          <AppIcon name={`${cfg.icon} text-[9px]`} />
+          {cfg.label}
+        </span>
       </div>
 
       <div className="p-5">
@@ -674,28 +702,20 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
               </span>
             </div>
           </div>
-          <p className="text-base font-bold text-slate-900">₹{booking.price.toFixed(2)}</p>
+          <p className="text-base font-bold text-slate-900">
+            {formatMoney(booking.price ?? 0, (booking as BuyerBooking & { currency?: string }).currency || "INR")}
+          </p>
         </div>
 
-        {/* ── Notes summary row ── */}
+        {/* ── Summary footer & toggle ── */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-          <div className="flex flex-wrap items-center gap-3">
+          <div>
             {parsedNotes["Type"] && (
-              <span className="inline-flex items-center gap-1">
-                <AppIcon name={`${parsedNotes["Type"] === "online" ? "fa-solid fa-video" : parsedNotes["Type"] === "on_site" ? "fa-solid fa-house" : "fa-solid fa-store"} text-slate-400`} />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                <AppIcon name={`${parsedNotes["Type"] === "online" ? "fa-solid fa-video" : parsedNotes["Type"] === "on_site" ? "fa-solid fa-house" : "fa-solid fa-store"} text-slate-500`} />
                 <span className="capitalize">{parsedNotes["Type"]?.replace(/_/g, " ")}</span>
               </span>
             )}
-            {parsedNotes["Location"] && parsedNotes["Location"] !== "Online" && (
-              <span className="inline-flex items-center gap-1">
-                <AppIcon name="location-dot" className="text-slate-400" />
-                <span className="max-w-[150px] truncate">{parsedNotes["Location"]}</span>
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1">
-              <AppIcon name="rotate" className="text-slate-400" />
-              <span className="capitalize">{booking.completion_status}</span>
-            </span>
           </div>
           <button
             type="button"
@@ -712,6 +732,12 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
           <div className="mt-4 space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
             {Object.keys(parsedNotes).length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
+                {parsedNotes["Package"] && (
+                  <div className="rounded-lg bg-white p-3 border border-slate-200">
+                    <p className="text-[10px] uppercase tracking-wide text-slate-400">Package</p>
+                    <p className="mt-0.5 text-xs font-semibold text-slate-700">{parsedNotes["Package"]}</p>
+                  </div>
+                )}
                 {parsedNotes["Contact"] && (
                   <div className="rounded-lg bg-white p-3 border border-slate-200">
                     <p className="text-[10px] uppercase tracking-wide text-slate-400">Contact</p>
@@ -738,10 +764,14 @@ const BookingCard = React.memo(function BookingCard({ booking }: BookingCardProp
                 <p className="mt-0.5 text-xs text-slate-700">{booking.notes}</p>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Booking ID</p>
                 <p className="mt-0.5 text-xs font-mono font-semibold text-slate-700 break-all">{booking.booking_id}</p>
+              </div>
+              <div className="rounded-lg bg-white p-3 border border-slate-200">
+                <p className="text-[10px] uppercase tracking-wide text-slate-400">Completion</p>
+                <p className="mt-0.5 text-xs font-semibold capitalize text-slate-700">{booking.completion_status}</p>
               </div>
               <div className="rounded-lg bg-white p-3 border border-slate-200">
                 <p className="text-[10px] uppercase tracking-wide text-slate-400">Booked On</p>
@@ -1261,6 +1291,7 @@ function OrdersPageContent() {
                 <AppIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                 <input
                   type="text"
+                  aria-label="Search orders or products"
                   placeholder="Search orders or products…"
                   value={searchQuery}
                   onChange={(e) => {
@@ -1395,73 +1426,57 @@ function OrdersPageContent() {
         )}
 
         {reviewState.open && reviewState.target && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
-            <button
-              type="button"
-              aria-label="Close review"
-              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
-              onClick={() => setReviewState({ open: false, loading: false, target: null, eligibility: null })}
-            />
-            <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Rate your order</p>
-                  <p className="text-xs text-slate-500">Share feedback for this purchase.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setReviewState({ open: false, loading: false, target: null, eligibility: null })}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50"
-                >
-                  <AppIcon name="xmark" />
-                </button>
-              </div>
-
-              <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                {reviewState.target.thumbnail ? (
-                  <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                    <Image src={reviewState.target.thumbnail} alt={reviewState.target.label} fill sizes="48px" className="object-cover" unoptimized={shouldUnoptimizeImage(reviewState.target.thumbnail)} />
-                  </div>
-                ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white">
-                    <AppIcon name="star" className="text-slate-400" />
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wide text-slate-400">{reviewState.target.entityType} review</p>
-                  <p className="line-clamp-1 text-sm font-semibold text-slate-900">{reviewState.target.label}</p>
-                  {reviewState.target.order_id ? (
-                    <p className="text-[11px] text-slate-500">Order #{reviewState.target.order_id.slice(0, 8).toUpperCase()}</p>
-                  ) : null}
-                </div>
-              </div>
-
-              {reviewState.loading ? (
-                <div className="flex items-center justify-center py-12">
-                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-                </div>
-              ) : reviewState.eligibility?.existingReviewId ? (
-                <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
-                  You have already reviewed this item. Visit My Reviews to edit or manage your feedback.
-                  <div className="mt-2">
-                    <Link href="/reviews" className="text-sm font-semibold text-emerald-800 hover:underline">
-                      Go to My Reviews
-                    </Link>
-                  </div>
-                </div>
-              ) : reviewState.eligibility && !reviewState.eligibility.canReview ? (
-                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
-                  {reviewState.eligibility.eligibilityReason === "not_completed"
-                    ? "Complete your order to unlock reviews for this item."
-                    : "Reviews are currently locked for this item."}
+          <Modal
+            isOpen={true}
+            onClose={() => setReviewState({ open: false, loading: false, target: null, eligibility: null })}
+            title="Rate your order"
+            description="Share feedback for this purchase."
+            maxWidthClass="max-w-2xl"
+          >
+            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              {reviewState.target.thumbnail ? (
+                <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <Image src={reviewState.target.thumbnail} alt={reviewState.target.label} fill sizes="48px" className="object-cover" unoptimized={shouldUnoptimizeImage(reviewState.target.thumbnail)} />
                 </div>
               ) : (
-                <div className="mt-4">
-                  <ReviewForm onSubmit={handleSubmitReview} onCancel={() => setReviewState({ open: false, loading: false, target: null, eligibility: null })} />
+                <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white">
+                  <AppIcon name="star" className="text-slate-400" aria-hidden="true" />
                 </div>
               )}
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-wide text-slate-500">{reviewState.target.entityType} review</p>
+                <p className="line-clamp-1 text-sm font-semibold text-slate-900">{reviewState.target.label}</p>
+                {reviewState.target.order_id ? (
+                  <p className="text-[11px] text-slate-500">Order #{reviewState.target.order_id.slice(0, 8).toUpperCase()}</p>
+                ) : null}
+              </div>
             </div>
-          </div>
+
+            {reviewState.loading ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              </div>
+            ) : reviewState.eligibility?.existingReviewId ? (
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+                You have already reviewed this item. Visit My Reviews to edit or manage your feedback.
+                <div className="mt-2">
+                  <Link href="/reviews" className="text-sm font-semibold text-emerald-800 hover:underline">
+                    Go to My Reviews
+                  </Link>
+                </div>
+              </div>
+            ) : reviewState.eligibility && !reviewState.eligibility.canReview ? (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
+                {reviewState.eligibility.eligibilityReason === "not_completed"
+                  ? "Complete your order to unlock reviews for this item."
+                  : "Reviews are currently locked for this item."}
+              </div>
+            ) : (
+              <div className="mt-4">
+                <ReviewForm onSubmit={handleSubmitReview} onCancel={() => setReviewState({ open: false, loading: false, target: null, eligibility: null })} />
+              </div>
+            )}
+          </Modal>
         )}
         {trackingOrder && (
           <TrackOrderModal

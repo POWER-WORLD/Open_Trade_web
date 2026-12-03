@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useCallback, useMemo, useState } from "react";
-import Image from "next/image";
 
 import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
 import { MainAreaShell } from "@/components/layout/main/MainAreaShell";
@@ -15,7 +14,6 @@ import { SERVICE_CARD_GRID_CLASS } from "@/constants/cardLayout";
 import type { ServiceData } from "@/lib/serviceData";
 import type { ServiceProviderData } from "@/types/provider";
 import { getServiceDetailHref } from "@/utils/detailRoutes";
-import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 type IndividualProviderShellProps = {
   provider: ServiceProviderData;
@@ -135,7 +133,7 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
           categoryOptions={providerServiceCategories}
           supportsPriceFilter
           supportsAvailabilityFilter
-          showCategoryFilter
+          showCategoryFilter={providerServiceCategories.length > 0}
           showRatingFilter
           showAvailabilityFilter
           titleOverride={`Services by ${provider.provider_name}`}
@@ -150,22 +148,6 @@ export const IndividualProviderShell = memo(function IndividualProviderShell({
           getPrice={getPrice}
           getAvailability={getAvailability}
           emptyState={<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 lg:p-7">No services available for this provider.</div>}
-          headerContext={
-            <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-              {provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar ? (
-                <div className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                  <Image src={provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar || ''} alt={provider.provider_name} fill sizes="28px" className="object-cover" unoptimized={shouldUnoptimizeImage(provider.provider_logo_url || provider.media?.logoImage || provider.provider?.avatar || '')} />
-                </div>
-              ) : (
-                <div className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-300 bg-gradient-to-br from-amber-400 to-orange-500 text-[10px] font-bold text-slate-950">
-                  {provider.provider_name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
-              <p className="text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">{(provider.provider_rating ?? provider.rating ?? 0).toFixed(1)}</span> rating · {provider.stats?.servicesCount ?? providerScopedServices.length} services{Number(provider.provider_experience || provider.stats?.yearsOfExperience || 0) > 0 ? ` · ${provider.provider_experience || provider.stats?.yearsOfExperience} yrs experience` : ""}
-              </p>
-            </div>
-          }
           renderCard={renderCard}
         />
       </MainAreaShell>

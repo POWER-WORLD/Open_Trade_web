@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,6 +11,7 @@ import { ResponseAlert } from "@/components/ui/ResponseAlert";
 import { getServiceById, type ServiceData } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { formatMoney } from "@/utils/formatters";
 
 export default function BookServicePage() {
   const router = useRouter();
@@ -24,6 +25,9 @@ export default function BookServicePage() {
   const [bookingDate, setBookingDate] = useState("");
   const [timeSlot, setTimeSlot] = useState("10:00 AM");
   const [notes, setNotes] = useState("");
+  const dateInputId = useId();
+  const timeSlotSelectId = useId();
+  const notesTextareaId = useId();
 
   useEffect(() => {
     let isMounted = true;
@@ -58,9 +62,9 @@ export default function BookServicePage() {
     service?.service_discount_price ||
     service?.service_price ||
     service?.pricing?.basePrice ||
-    99.99
+    0
   );
-  const serviceCurrency = service?.pricing?.currency || "USD";
+  const serviceCurrency = service?.pricing?.currency || "INR";
   const serviceTitle = service?.service_name || service?.name || "Professional Service";
   const serviceThumbnail = service?.media?.thumbnail || service?.service_images?.[0] || "";
 
@@ -117,10 +121,11 @@ export default function BookServicePage() {
               </h2>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label htmlFor={dateInputId} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                   Select Appointment Date *
                 </label>
                 <input
+                  id={dateInputId}
                   type="date"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-1 focus:ring-primary"
                   value={bookingDate}
@@ -131,10 +136,11 @@ export default function BookServicePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label htmlFor={timeSlotSelectId} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                   Select Preferred Time Slot *
                 </label>
                 <select
+                  id={timeSlotSelectId}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-1 focus:ring-primary bg-white"
                   value={timeSlot}
                   onChange={(e) => setTimeSlot(e.target.value)}
@@ -151,10 +157,11 @@ export default function BookServicePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label htmlFor={notesTextareaId} className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                   Additional Notes or Instructions (Optional)
                 </label>
                 <textarea
+                  id={notesTextareaId}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-1 focus:ring-primary h-24"
                   placeholder="Describe your location, requirements, or any specific instructions for the provider..."
                   value={notes}
@@ -171,13 +178,13 @@ export default function BookServicePage() {
                 >
                   {isSubmitting ? (
                     <>
-                      <AppIcon name="circle-notch" className="animate-spin" />
+                      <AppIcon name="circle-notch" className="animate-spin" aria-hidden="true" />
                       Scheduling Appointment...
                     </>
                   ) : (
                     <>
-                      <AppIcon name="calendar-check" />
-                      Confirm Booking — {serviceCurrency} {servicePrice.toFixed(2)}
+                      <AppIcon name="calendar-check" aria-hidden="true" />
+                      Confirm Booking — {formatMoney(servicePrice, serviceCurrency)}
                     </>
                   )}
                 </button>
@@ -217,7 +224,7 @@ export default function BookServicePage() {
                     <div className="flex justify-between">
                       <span className="text-slate-500">Service Fee</span>
                       <span className="font-semibold text-slate-900">
-                        {serviceCurrency} {servicePrice.toFixed(2)}
+                        {formatMoney(servicePrice, serviceCurrency)}
                       </span>
                     </div>
                     {service?.duration?.estimatedMinutes && (
@@ -230,7 +237,7 @@ export default function BookServicePage() {
                     )}
                     <div className="flex justify-between font-bold text-sm text-slate-900 pt-2 border-t border-slate-100">
                       <span>Total Due</span>
-                      <span className="text-primary">{serviceCurrency} {servicePrice.toFixed(2)}</span>
+                      <span className="text-primary">{formatMoney(servicePrice, serviceCurrency)}</span>
                     </div>
                   </div>
                 </div>

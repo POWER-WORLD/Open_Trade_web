@@ -36,7 +36,8 @@ const isRecentlyAdded = (createdAt: string | undefined, isNew?: boolean) => {
 };
 
 export const NewProducts = memo(function NewProducts({ productsData, filters, onResetFilters }: NewProductsProps) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const filterKey = JSON.stringify(filters);
+  const [pagination, setPagination] = useState({ key: filterKey, page: 1 });
 
   const newProducts = useMemo(() => {
     const searchQuery = filters.searchQuery.trim().toLowerCase();
@@ -97,19 +98,19 @@ export const NewProducts = memo(function NewProducts({ productsData, filters, on
     });
   }, [productsData, filters]);
 
+  const totalPages = Math.max(1, Math.ceil(newProducts.length / NEW_PAGE_SIZE));
+  const currentPage = Math.min(pagination.key === filterKey ? pagination.page : 1, totalPages);
+
   return (
     <section className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div className="space-y-0.5">
-          <h2 className="text-lg sm:text-xl font-black text-slate-900">Newly Added Products</h2>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Fresh inventory and newly onboarded products across all categories.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <p className="text-xs sm:text-sm font-medium text-slate-600">
+          Fresh inventory and newly onboarded products across all categories.
+        </p>
         <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
           {newProducts.length} {newProducts.length === 1 ? "product" : "products"}
         </span>
-      </header>
+      </div>
 
       {newProducts.length === 0 ? (
         <div
@@ -139,7 +140,7 @@ export const NewProducts = memo(function NewProducts({ productsData, filters, on
         <>
           <div className={`grid ${PRODUCT_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
             {newProducts
-              .slice((Math.min(currentPage, Math.max(1, Math.ceil(newProducts.length / NEW_PAGE_SIZE))) - 1) * NEW_PAGE_SIZE, Math.min(currentPage, Math.max(1, Math.ceil(newProducts.length / NEW_PAGE_SIZE))) * NEW_PAGE_SIZE)
+              .slice((currentPage - 1) * NEW_PAGE_SIZE, currentPage * NEW_PAGE_SIZE)
               .map((product, index) => {
             const hasDiscount =
               product.product_discount_price > 0 && product.product_discount_price < product.product_price;
@@ -151,7 +152,7 @@ export const NewProducts = memo(function NewProducts({ productsData, filters, on
             const shippingDays = product.shipping?.estimatedDays || "3-5";
             const shippingText = product.shipping?.freeShipping
               ? `Free shipping · ${shippingDays} days`
-              : `$4.99 shipping · ${shippingDays} days`;
+              : `Standard shipping · ${shippingDays} days`;
             const stockQuantity = product.stock?.quantity ?? product.product_stock_quantity ?? 0;
             const stockText =
               (product.stock?.inStock ?? stockQuantity > 0) ? `${stockQuantity} in stock` : "Out of stock";
@@ -194,9 +195,9 @@ export const NewProducts = memo(function NewProducts({ productsData, filters, on
           })}
           </div>
           <Pagination
-            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(newProducts.length / NEW_PAGE_SIZE)))}
-            totalPages={Math.max(1, Math.ceil(newProducts.length / NEW_PAGE_SIZE))}
-            onPageChange={setCurrentPage}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(page) => setPagination({ key: filterKey, page })}
             className="mt-4"
           />
         </>

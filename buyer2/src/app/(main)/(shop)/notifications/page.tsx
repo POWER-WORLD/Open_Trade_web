@@ -1,6 +1,5 @@
 "use client";
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -335,7 +334,7 @@ export default function NotificationsPage() {
 
     if (type.includes('inquiry') || entityType === 'inquiry') {
       const inq_id = item.metadata?.inquiry_id ? String(item.metadata.inquiry_id) : item.entityId;
-      router.push(`/inquiries${inq_id ? `?id=${inq_id}` : ''}`);
+      router.push(`/inquiries${inq_id ? `?inquiry_id=${encodeURIComponent(inq_id)}` : ''}`);
       return;
     }
 
@@ -376,38 +375,6 @@ export default function NotificationsPage() {
         <ResponseAlert message={error} variant="error" />
         <ResponseAlert message={success} variant="success" />
 
-        {/* Smart Communication Tri-Pillar Switcher */}
-        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
-          <Link
-            href="/messages"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-          >
-            <AppIcon name="comments" className="text-blue-600 text-sm" />
-            <span>Live Chat</span>
-          </Link>
-
-          <Link
-            href="/notifications"
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition"
-          >
-            <AppIcon name="bell" className="text-sm" />
-            <span>Notifications</span>
-            {unreadCount > 0 ? (
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-primary">
-                {unreadCount}
-              </span>
-            ) : null}
-          </Link>
-
-          <Link
-            href="/inquiries"
-            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-          >
-            <AppIcon name="circle-question" className="text-amber-500 text-sm" />
-            <span>Customer Queries</span>
-          </Link>
-        </div>
-
         <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
@@ -421,6 +388,7 @@ export default function NotificationsPage() {
               <div className="relative">
                 <AppIcon name="magnifying-glass" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
                 <input
+                  aria-label="Search notifications"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search alerts..."

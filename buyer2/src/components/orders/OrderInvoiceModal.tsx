@@ -1,10 +1,11 @@
 "use client";
 
-import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import React, { memo, useCallback, useMemo, useRef } from "react";
 import type { BuyerOrder } from "@/types/account";
 import type { ShopData } from "@/types/shop";
 import { OpenedTradeLogo } from "@/components/ui/OpenedTradeLogo";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { Modal } from "@/components/ui/Modal";
 
 interface OrderInvoiceModalProps {
   order: BuyerOrder;
@@ -14,24 +15,6 @@ interface OrderInvoiceModalProps {
 
 export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, onClose }: OrderInvoiceModalProps) {
   const invoiceRef = useRef<HTMLDivElement>(null);
-
-  // Keyboard navigation & body scroll lock
-  useEffect(() => {
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onClose]);
 
   const rawId = String(order.order_id || "");
   const currency = order.order_items[0]?.order_item_currency || "INR";
@@ -182,15 +165,6 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
     window.print();
   }, []);
 
-  const handleBackdropClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) {
-        onClose();
-      }
-    },
-    [onClose],
-  );
-
   return (
     <>
       {/* Global Print Stylesheet specifically for spotless A4 invoice print output */}
@@ -224,46 +198,37 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
         }
       `}</style>
 
-      <div
-        onClick={handleBackdropClick}
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/70 backdrop-blur-sm animate-fade-in"
-      >
-        <div className="relative w-full max-w-3xl max-h-[92vh] overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-200 flex flex-col">
-          {/* Header Action Bar */}
-          <div className="invoice-no-print flex items-center justify-between border-b border-slate-200 bg-slate-50/90 px-6 py-3.5 backdrop-blur-md">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <AppIcon name="file-invoice" className="text-base" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Commercial Tax Invoice</h3>
-                <p className="text-[11px] font-mono text-slate-500">{invoiceNumber}</p>
-              </div>
-            </div>
-
+      <Modal
+        isOpen={true}
+        onClose={onClose}
+        title="Commercial Tax Invoice"
+        description={invoiceNumber}
+        maxWidthClass="max-w-3xl"
+        bodyClassName="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100/50"
+        footer={
+          <div className="invoice-no-print flex items-center justify-between gap-3">
+            <span className="text-xs text-slate-500">Official Marketplace Bill of Supply</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-100 transition cursor-pointer"
                 title="Print or Save as PDF"
               >
-                <AppIcon name="print" className="text-slate-500" />
+                <AppIcon name="print" className="text-slate-500" aria-hidden="true" />
                 <span>Print / Save PDF</span>
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition cursor-pointer"
-                title="Close"
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800"
               >
-                <AppIcon name="xmark" className="text-sm" />
+                Close
               </button>
             </div>
           </div>
-
-          {/* Scrollable Printable Invoice Content */}
-          <div className="overflow-y-auto p-4 sm:p-8 flex-1 bg-slate-100/50">
+        }
+      >
             <div
               id="openedtrade-invoice-sheet"
               ref={invoiceRef}
@@ -357,7 +322,7 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
                     ))
                   ) : (
                     <p className="text-slate-400 italic text-[11px]">
-                      Registered merchant on Opened Trade Platform
+                      Registered merchant on OpenedTrade Platform
                     </p>
                   )}
                   {merchantContact && (
@@ -465,7 +430,7 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
                       : "Applicable taxes are included in individual item prices."}
                   </p>
                   <p className="text-[11px] leading-relaxed">
-                    Transactions are covered under Opened Trade Buyer Protection Guarantee.
+                    Transactions are covered under OpenedTrade Buyer Protection Guarantee.
                   </p>
                 </div>
 
@@ -499,7 +464,7 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
               <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
                 <div className="space-y-1">
                   <p className="text-[11px] font-semibold text-slate-700">
-                    Thank you for shopping on Opened Trade!
+                    Thank you for shopping on OpenedTrade!
                   </p>
                   <p className="text-[10px] text-slate-400">
                     Computer-generated electronic commercial tax invoice.
@@ -511,13 +476,11 @@ export const OrderInvoiceModal = memo(function OrderInvoiceModal({ order, shop, 
                     <AppIcon name="stamp" />
                     <span>Digitally Verified</span>
                   </div>
-                  <p className="text-[9px] text-slate-400 mt-0.5">Opened Trade Authenticated Document</p>
+                  <p className="text-[9px] text-slate-400 mt-0.5">OpenedTrade Authenticated Document</p>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
+      </Modal>
     </>
   );
 });

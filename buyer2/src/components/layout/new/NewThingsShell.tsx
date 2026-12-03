@@ -125,9 +125,9 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
           </div>
 
           {/* Filter Bar */}
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 pt-3 border-t border-slate-100">
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5 pt-3 border-t border-slate-100">
             {/* Search Input */}
-            <div className="relative block lg:col-span-2">
+            <div className="relative block sm:col-span-2 lg:col-span-2">
               <label
                 htmlFor={searchInputId}
                 className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500"
@@ -185,8 +185,8 @@ export const NewThingsShell = memo(function NewThingsShell({ productsData, servi
             </div>
 
             {/* Sort & Availability */}
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
+            <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-2">
+              <div className="min-w-[140px] flex-1">
                 <label
                   htmlFor={sortSelectId}
                   className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500"

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { ServiceActions } from "@/components/service/ServiceActions";
 import { ServiceAvailability } from "@/components/service/ServiceAvailability";
@@ -27,6 +27,7 @@ const ServiceBookingModal = dynamic(
   { ssr: false },
 );
 import { AppIcon } from "@/components/ui/AppIcon";
+import { formatMoney } from "@/utils/formatters";
 
 type IndividualServiceShellProps = {
   selected_service_id: string | null;
@@ -64,6 +65,37 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
   const [isSaveBusy, setIsSaveBusy] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
+
+  useEffect(() => {
+    let isSubscribed = true;
+    if (!isAuthenticated()) {
+      setIsSaved(false);
+      return;
+    }
+
+    const loadSavedStatus = async () => {
+      try {
+        const response = await buyerApi.getWishlist();
+        const items = Array.isArray(response?.data?.items) ? response.data.items : [];
+        const targetId = String(service.service_id || "").toLowerCase();
+        const match = items.some((item: { item_id?: string; ref_id?: string }) => {
+          const itemId = String(item.item_id || item.ref_id || "").toLowerCase();
+          return Boolean(targetId && itemId === targetId);
+        });
+        if (isSubscribed) {
+          setIsSaved(match);
+        }
+      } catch {
+        // Non-critical initial saved state check
+      }
+    };
+
+    void loadSavedStatus();
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [service.service_id]);
 
   const selectedPlan = useMemo(() => {
     return detail.plans.find((plan) => plan.id === selectedPlanId) ?? detail.plans[0] ?? null;
@@ -170,15 +202,20 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
 
       setIsSaveBusy(true);
       try {
-        await buyerApi.addWishlistItem({
-          item_type: "service",
-          item_id: service.service_id,
-          title: service.service_name,
-          thumbnail: service.service_images?.[0] || service.media?.thumbnail,
-        });
-
-        setIsSaved((prev) => !prev);
-        setActionSuccess("Service saved to your wishlist.");
+        if (isSaved) {
+          await buyerApi.removeWishlistItem(service.service_id);
+          setIsSaved(false);
+          setActionSuccess("Service removed from your saved list.");
+        } else {
+          await buyerApi.addWishlistItem({
+            item_type: "service",
+            item_id: service.service_id,
+            title: service.service_name,
+            thumbnail: service.service_images?.[0] || service.media?.thumbnail,
+          });
+          setIsSaved(true);
+          setActionSuccess("Service saved to your wishlist.");
+        }
       } catch (requestError) {
         const message = requestError instanceof Error ? requestError.message : "Unable to update saved services.";
         setActionError(message);
@@ -186,7 +223,7 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
         setIsSaveBusy(false);
       }
     })();
-  }, [ensureAuthenticated, service.media?.thumbnail, service.service_id, service.service_images, service.service_name]);
+  }, [ensureAuthenticated, isSaved, service.media?.thumbnail, service.service_id, service.service_images, service.service_name]);
 
   const handleContactProvider = () => {
     setActionError("");
@@ -236,8 +273,8 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
           </button>
 
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-              SERVICE: {service.id}
+            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+              SERVICE: {service.service_id}
             </span>
           </div>
         </div>
@@ -431,7 +468,10 @@ const ServiceDetailContent = memo(function ServiceDetailContent({
                         {relatedService.service_name}
                       </p>
                       <p className="mt-1 text-xs font-extrabold text-slate-800">
-                        ₹{(relatedService.service_price ?? relatedService.pricing?.basePrice ?? 0).toLocaleString()}
+                        {formatMoney(
+                          relatedService.service_price ?? relatedService.pricing?.basePrice ?? 0,
+                          relatedService.pricing?.currency || "INR",
+                        )}
                       </p>
                     </div>
                   </button>

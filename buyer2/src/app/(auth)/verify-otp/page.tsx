@@ -136,10 +136,10 @@ function VerifyOtpPageContent() {
   if (isVerified && purpose === "password_reset") {
     return (
       <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-        <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 font-bold sm:p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">Reset Password</p>
-          <h1 className="mt-2 text-2xl font-bold font-sans">Set New Password</h1>
-          <p className="mt-1 text-sm text-slate-200">Your identity is verified. Choose a strong password to protect your account.</p>
+        <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 sm:p-5 shadow-xs">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-900">Reset Password</p>
+          <h1 className="mt-2 text-2xl font-bold font-sans text-slate-950">Set New Password</h1>
+          <p className="mt-1 text-sm font-medium text-slate-900">Your identity is verified. Choose a strong password to protect your account.</p>
         </div>
 
         <form className="mt-6 space-y-4" onSubmit={handleResetPassword}>
@@ -200,13 +200,15 @@ function VerifyOtpPageContent() {
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-xl backdrop-blur sm:p-8">
-      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 font-bold sm:p-5 shadow-xs">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">Email Verification</p>
-        <h1 className="mt-2 text-2xl font-bold font-sans">Verify Your Account</h1>
-        <p className="mt-1 text-sm text-slate-200">
+      <div className="rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 p-4 text-slate-950 sm:p-5 shadow-xs">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-900">Email Verification</p>
+        <h1 className="mt-2 text-2xl font-bold font-sans text-slate-950">Verify Your Account</h1>
+        <p className="mt-1 text-sm font-medium text-slate-900">
           Enter the 6-digit OTP code sent to your email address:
         </p>
-        <p className="font-semibold text-amber-600 mt-1.5 break-all text-sm">{email || "No email specified"}</p>
+        <p className="mt-2 inline-block rounded-lg bg-slate-950/15 px-2.5 py-0.5 font-semibold text-slate-950 break-all text-sm">
+          {email || "No email specified"}
+        </p>
       </div>
 
       <form className="mt-6 space-y-4" onSubmit={handleVerifyOtp}>

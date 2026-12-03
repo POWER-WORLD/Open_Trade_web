@@ -155,14 +155,15 @@ export function ServicesSidebar({
           <AppIcon name="magnifying-glass" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
           <input
             type="text"
+            aria-label="Search services"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="e.g. cleaning, web dev…"
             className="w-full rounded-xl border border-gray-200 py-1.5 pl-8 pr-8 text-xs transition-all focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
           />
           {searchQuery && (
-            <button onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors" type="button">
-              <AppIcon name="xmark" className="text-xs" />
+            <button onClick={() => setSearchQuery("")} aria-label="Clear service search" className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors" type="button">
+              <AppIcon name="xmark" className="text-xs" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -231,16 +232,17 @@ export function ServicesSidebar({
         </div>
       </SidebarSection>
 
-      <SidebarSection title="Max Price" icon="fa-solid fa-dollar-sign">
+      <SidebarSection title="Max Price" icon="fa-solid fa-indian-rupee-sign">
         <div className="px-1">
           <div className="flex justify-between text-xs text-gray-500 mb-2">
             <span>Up to</span>
             <span className="font-bold text-amber-600">
-              {priceRange[1] >= 100000 ? "All prices ($100k+)" : `₹${priceRange[1].toLocaleString()}`}
+              {priceRange[1] >= 100000 ? "All prices (₹1,00,000+)" : `₹${priceRange[1].toLocaleString("en-IN")}`}
             </span>
           </div>
           <input
             type="range"
+            aria-label="Maximum service price"
             min={0}
             max={100000}
             step={500}

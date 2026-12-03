@@ -42,15 +42,15 @@ export default function GlobalErrorPage({ error, reset }: ErrorProps) {
           <button
             type="button"
             onClick={() => reset()}
-            className="flex-1 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
+            className="inline-flex flex-1 items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
           >
-            <AppIcon name="rotate-right" className="mr-2" />
+            <AppIcon name="rotate-right" className="mr-2" aria-hidden="true" />
             Try Again
           </button>
 
           <Link
             href="/"
-            className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition text-center"
+            className="inline-flex flex-1 items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
             Back to Home
           </Link>

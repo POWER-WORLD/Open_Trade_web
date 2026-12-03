@@ -38,7 +38,8 @@ const isRecentlyAdded = (createdAt: string | undefined, isNew?: boolean) => {
 };
 
 export const NewServices = memo(function NewServices({ servicesData, filters, onResetFilters }: NewServicesProps) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const filterKey = JSON.stringify(filters);
+  const [pagination, setPagination] = useState({ key: filterKey, page: 1 });
 
   const newServices = useMemo(() => {
     const searchQuery = filters.searchQuery.trim().toLowerCase();
@@ -99,19 +100,19 @@ export const NewServices = memo(function NewServices({ servicesData, filters, on
     });
   }, [servicesData, filters]);
 
+  const totalPages = Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE));
+  const currentPage = Math.min(pagination.key === filterKey ? pagination.page : 1, totalPages);
+
   return (
     <section className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div className="space-y-0.5">
-          <h2 className="text-lg sm:text-xl font-black text-slate-900">Newly Added Services</h2>
-          <p className="text-xs sm:text-sm text-slate-600">
-            Freshly onboarded freelance services and specialized agency packages.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <p className="text-xs sm:text-sm font-medium text-slate-600">
+          Freshly onboarded freelance services and specialized agency packages.
+        </p>
         <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
           {newServices.length} {newServices.length === 1 ? "service" : "services"}
         </span>
-      </header>
+      </div>
 
       {newServices.length === 0 ? (
         <div
@@ -141,7 +142,7 @@ export const NewServices = memo(function NewServices({ servicesData, filters, on
         <>
           <div className={`grid ${SERVICE_CARD_GRID_CLASS} items-stretch [&>*]:min-w-0 [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col`}>
             {newServices
-              .slice((Math.min(currentPage, Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE))) - 1) * NEW_PAGE_SIZE, Math.min(currentPage, Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE))) * NEW_PAGE_SIZE)
+              .slice((currentPage - 1) * NEW_PAGE_SIZE, currentPage * NEW_PAGE_SIZE)
               .map((service, index) => {
             const price = service.service_price || service.pricing?.basePrice || 0;
             const durationMin = service.duration?.estimatedMinutes ?? service.service_duration_minutes ?? 60;
@@ -188,9 +189,9 @@ export const NewServices = memo(function NewServices({ servicesData, filters, on
           })}
           </div>
           <Pagination
-            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE)))}
-            totalPages={Math.max(1, Math.ceil(newServices.length / NEW_PAGE_SIZE))}
-            onPageChange={setCurrentPage}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(page) => setPagination({ key: filterKey, page })}
             className="mt-4"
           />
         </>

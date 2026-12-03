@@ -227,7 +227,7 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
     const contextId = entity.id || (isShop ? shopEntity.shop_id : providerEntity.provider_id) || "";
     const contextUrl = isShop
       ? `/shop/${shopEntity.slug || shopEntity.shop_slug || entity.id || ""}`
-      : `/providers/${providerEntity.slug || entity.id || ""}`;
+      : `/provider/${providerEntity.slug || entity.id || ""}`;
 
     const params = new URLSearchParams({
       receiverId,
@@ -249,15 +249,11 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
   const handleShareAction = async () => {
     setActionFeedback("");
 
-    if (!ensureAuthenticated("share this profile")) {
-      return;
-    }
-
     setIsShareBusy(true);
 
     const shareUrl = typeof window !== "undefined" ? window.location.href : "";
     const shareTitle = name || (isShop ? "Shop Profile" : "Service Provider Profile");
-    const shareText = tagline || `Check out ${shareTitle} on Open Trade`;
+    const shareText = tagline || `Check out ${shareTitle} on OpenedTrade`;
 
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
@@ -317,8 +313,8 @@ export function IndividualShopProviderBanner({ viewMode, entity, backHref, onBac
         />
       </div>
 
-      {/* ── Subtle Transparent Dark Overlay across entire banner ── */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/20 to-black/35" />
+      {/* ── Contrast Scrim Overlay across entire banner ── */}
+      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/65 via-slate-900/50 to-slate-950/75" />
 
       {/* ── Upper Hero Section ── */}
       <div className="relative z-10">

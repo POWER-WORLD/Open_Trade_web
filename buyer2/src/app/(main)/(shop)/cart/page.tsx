@@ -16,6 +16,7 @@ import { getServiceById } from "@/lib/serviceData";
 import { buyerApi } from "@/services/api";
 import type { BuyerCartItem } from "@/types/account";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { formatMoney } from "@/utils/formatters";
 import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 // Dynamically import the heavy ServiceBookingModal to minimize initial bundle size
@@ -120,13 +121,12 @@ const CartItemRow = React.memo(function CartItemRow({
         ) : (
           <div className="mt-0.5 flex items-center gap-2 flex-wrap">
             <p className="text-xs font-bold text-primary">
-              {item.order_item_currency ?? "INR"}{" "}
-              {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
+              {formatMoney(item.order_item_price ?? 0, item.order_item_currency ?? "INR")}
             </p>
             {item.price_changed && item.original_price !== undefined && item.original_price !== null && (
               <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">
-                <AppIcon name="circle-info" className="text-[9px]" />
-                Price updated (Was {item.order_item_currency ?? "INR"} {item.original_price.toFixed(2)})
+                <AppIcon name="circle-info" className="text-[9px]" aria-hidden="true" />
+                Price updated (Was {formatMoney(item.original_price, item.order_item_currency ?? "INR")})
               </span>
             )}
           </div>
@@ -134,25 +134,27 @@ const CartItemRow = React.memo(function CartItemRow({
       </div>
       <div className="flex flex-shrink-0 flex-col items-end gap-2">
         {!isService && !isUnavailable && (
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
             <button
               type="button"
               disabled={isBusy || item.order_item_quantity <= 1}
               onClick={handleMinus}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40"
+              aria-label={`Decrease quantity for ${item.order_item_name}`}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-700 transition hover:bg-slate-200 disabled:opacity-40"
             >
-              <AppIcon name="minus" className="text-[9px]" />
+              <AppIcon name="minus" className="text-[10px]" aria-hidden="true" />
             </button>
-            <span className="min-w-[20px] text-center text-xs font-bold text-slate-900 flex items-center justify-center">
+            <span className="min-w-[24px] text-center text-xs font-bold text-slate-900 flex items-center justify-center">
               {isBusy ? <CircularSpinner sizeClass="h-3 w-3" colorClass="border-slate-800" /> : item.order_item_quantity}
             </span>
             <button
               type="button"
               disabled={isBusy}
               onClick={handlePlus}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-600 transition hover:bg-slate-200 disabled:opacity-40"
+              aria-label={`Increase quantity for ${item.order_item_name}`}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-700 transition hover:bg-slate-200 disabled:opacity-40"
             >
-              <AppIcon name="plus" className="text-[9px]" />
+              <AppIcon name="plus" className="text-[10px]" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -217,8 +219,7 @@ const ServiceCartItemRow = React.memo(function ServiceCartItemRow({
           </span>
           <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.order_item_name}</p>
           <p className="mt-0.5 text-sm font-bold text-primary">
-            {item.order_item_currency ?? "INR"}{" "}
-            {typeof item.order_item_price === "number" ? item.order_item_price.toFixed(2) : "0.00"}
+            {formatMoney(item.order_item_price ?? 0, item.order_item_currency ?? "INR")}
           </p>
         </div>
         <button
@@ -438,7 +439,7 @@ export default function CartPage() {
           service_name: item.order_item_name,
           thumbnail: item.order_item_thumbnail ?? "",
           service_price: String(data.planPrice || item.order_item_price || 0),
-          currency: item.order_item_currency ?? "USD",
+          currency: item.order_item_currency ?? "INR",
           planId: data.planId,
           planName: data.planName,
           bookingDate: data.bookingDate,
@@ -475,7 +476,7 @@ export default function CartPage() {
 
   const bookingPlans = useMemo(() => {
     if (!bookingItem) return [];
-    return buildDefaultBookingPlans(bookingItem.order_item_price ?? 0, bookingItem.order_item_currency ?? "USD");
+    return buildDefaultBookingPlans(bookingItem.order_item_price ?? 0, bookingItem.order_item_currency ?? "INR");
   }, [bookingItem]);
 
   return (
@@ -512,7 +513,7 @@ export default function CartPage() {
                 </div>
                 {availableProductItems.length > 0 && !isLoading && (
                   <span className="text-xs font-semibold text-slate-600">
-                    Total: {currency} {productTotal.toFixed(2)}
+                    Total: {formatMoney(productTotal, currency || "INR")}
                   </span>
                 )}
               </div>
@@ -574,7 +575,7 @@ export default function CartPage() {
                           {availableProductItems.reduce((s, i) => s + i.order_item_quantity, 0)} available item(s)
                         </p>
                         <p className="text-base font-bold text-slate-900">
-                          {currency} {productTotal.toFixed(2)}
+                          {formatMoney(productTotal, currency || "INR")}
                         </p>
                       </div>
                       <button
@@ -637,7 +638,7 @@ export default function CartPage() {
         <ServiceBookingModal
           serviceName={bookingItem.order_item_name}
           servicePrice={bookingItem.order_item_price ?? 0}
-          serviceCurrency={bookingItem.order_item_currency ?? "USD"}
+          serviceCurrency={bookingItem.order_item_currency ?? "INR"}
           serviceThumbnail={bookingItem.order_item_thumbnail ?? undefined}
           plans={bookingPlans}
           availableTimeSlots={[]}

@@ -11,6 +11,7 @@ import { buyerApi } from "@/services/api";
 import type { BuyerBooking } from "@/types/account";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { Pagination } from "@/components/shared/Pagination";
+import { formatMoney } from "@/utils/formatters";
 
 function getBookingStatusBadge(status?: string): string {
   const normalized = (status || "pending").toLowerCase();
@@ -31,15 +32,22 @@ function getBookingStatusBadge(status?: string): string {
 interface BookingItemRowProps {
   booking: BuyerBooking;
   isCancelling: boolean;
-  onCancel: (bookingId: string) => void;
+  isConfirmingCancel: boolean;
+  onRequestCancel: (bookingId: string) => void;
+  onDismissCancel: () => void;
+  onConfirmCancel: (bookingId: string) => void;
 }
 
 const BookingItemRow = React.memo(function BookingItemRow({
   booking,
   isCancelling,
-  onCancel,
+  isConfirmingCancel,
+  onRequestCancel,
+  onDismissCancel,
+  onConfirmCancel,
 }: BookingItemRowProps) {
   const canCancel = ["pending", "confirmed"].includes((booking.status || "").toLowerCase());
+  const currency = (booking as BuyerBooking & { currency?: string }).currency || "INR";
 
   const formattedDate = useMemo(() => {
     return new Date(booking.booking_date).toLocaleDateString(undefined, {
@@ -50,74 +58,75 @@ const BookingItemRow = React.memo(function BookingItemRow({
     });
   }, [booking.booking_date]);
 
-  const handleCancelClick = useCallback(() => {
-    onCancel(booking.booking_id);
-  }, [booking.booking_id, onCancel]);
-
   return (
-    <article className="rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-50 p-5 transition">
+    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs transition hover:border-slate-300 hover:shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5 flex-1 min-w-[240px]">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <AppIcon name="calendar" className="text-primary text-sm" />
-              {formattedDate}
-            </p>
-            <span className="text-slate-400 font-normal">at</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
-              <AppIcon name="clock" className="text-slate-400 text-xs" />
-              {booking.time_slot}
+        <div className="min-w-[220px] flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900">
+              {booking.service_name || "Service Booking"}
+            </h3>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${getBookingStatusBadge(
+                booking.status,
+              )}`}
+            >
+              {booking.status || "Pending"}
             </span>
           </div>
 
-          {booking.service_name && (
-            <p className="text-sm font-semibold text-slate-800">{booking.service_name}</p>
-          )}
-          <div className="flex items-center gap-3 text-xs text-slate-500">
-            <span>
-              Booking ID: <strong className="text-slate-700">{booking.booking_id}</strong>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <AppIcon name="calendar" className="text-primary text-xs" aria-hidden="true" />
+              {formattedDate}
             </span>
-            <span>•</span>
-            <span>
-              Service ID: <strong className="text-slate-700">{booking.service_id}</strong>
+            <span className="inline-flex items-center gap-1.5">
+              <AppIcon name="clock" className="text-slate-400 text-xs" aria-hidden="true" />
+              {booking.time_slot}
             </span>
+            <span className="text-slate-400">#{booking.booking_id.slice(0, 8).toUpperCase()}</span>
           </div>
 
           {booking.notes && (
-            <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-600">
-              <strong className="text-slate-700">Notes / Details:</strong> {booking.notes}
-            </div>
+            <p className="line-clamp-1 pt-0.5 text-xs text-slate-500">
+              {booking.notes}
+            </p>
           )}
         </div>
 
-        <div className="flex flex-col items-end gap-2.5">
-          <span
-            className={`rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${getBookingStatusBadge(
-              booking.status,
-            )}`}
-          >
-            {booking.status || "Pending"}
-          </span>
-          <p className="text-lg font-bold text-slate-900">${Number(booking.price || 0).toFixed(2)}</p>
-          {canCancel && (
+        <div className="flex flex-col items-end gap-2">
+          <p className="text-lg font-bold text-slate-900">{formatMoney(booking.price ?? 0, currency)}</p>
+          {canCancel && !isConfirmingCancel && (
             <button
               type="button"
-              onClick={handleCancelClick}
+              onClick={() => onRequestCancel(booking.booking_id)}
               disabled={isCancelling}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-800 hover:underline disabled:opacity-50 transition"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50 transition"
             >
-              {isCancelling ? (
-                <>
-                  <AppIcon name="circle-notch" className="animate-spin text-[10px]" />
-                  Cancelling...
-                </>
-              ) : (
-                <>
-                  <AppIcon name="xmark" className="text-[11px]" />
-                  Cancel Appointment
-                </>
-              )}
+              <AppIcon name="xmark" className="text-[11px]" aria-hidden="true" />
+              Cancel Appointment
             </button>
+          )}
+          {canCancel && isConfirmingCancel && (
+            <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5">
+              <span className="text-[11px] font-semibold text-rose-800">Cancel booking?</span>
+              <button
+                type="button"
+                onClick={() => onConfirmCancel(booking.booking_id)}
+                disabled={isCancelling}
+                className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50 transition"
+              >
+                {isCancelling ? "Cancelling..." : "Yes, Cancel"}
+              </button>
+              <button
+                type="button"
+                onClick={onDismissCancel}
+                disabled={isCancelling}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition"
+              >
+                Keep
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -134,6 +143,7 @@ function BookingsListPageContent() {
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
@@ -179,12 +189,12 @@ function BookingsListPageContent() {
   }, [refreshTrigger]);
 
   const handleCancel = useCallback(async (booking_id: string) => {
-    if (!window.confirm("Are you sure you want to cancel this booking appointment?")) return;
     setCancellingId(booking_id);
     setError("");
     setSuccess("");
     try {
       await buyerApi.cancelBooking(booking_id);
+      setConfirmCancelId(null);
       setSuccess("Booking appointment cancelled successfully.");
       setRefreshTrigger((prev) => prev + 1);
     } catch (err) {
@@ -235,7 +245,10 @@ function BookingsListPageContent() {
                     key={booking.booking_id}
                     booking={booking}
                     isCancelling={cancellingId === booking.booking_id}
-                    onCancel={handleCancel}
+                    isConfirmingCancel={confirmCancelId === booking.booking_id}
+                    onRequestCancel={setConfirmCancelId}
+                    onDismissCancel={() => setConfirmCancelId(null)}
+                    onConfirmCancel={handleCancel}
                   />
                 ))}
               </div>

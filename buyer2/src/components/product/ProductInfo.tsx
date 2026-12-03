@@ -16,6 +16,7 @@ type ProductInfoProps = {
   shippingSummary: string;
   deliveryEstimate: string;
   returnPolicySummary: string;
+  warrantyInfo?: string;
   brand?: string;
   category?: string;
   children?: ReactNode;
@@ -34,6 +35,7 @@ export const ProductInfo = memo(function ProductInfo({
   shippingSummary,
   deliveryEstimate,
   returnPolicySummary,
+  warrantyInfo,
   brand,
   category,
   children,
@@ -168,13 +170,25 @@ export const ProductInfo = memo(function ProductInfo({
 
         <div className="flex items-start gap-2.5">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-            <AppIcon name="rotate-left" className="text-[10px]" />
+            <AppIcon name="rotate-left" className="text-[10px]" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="font-semibold text-slate-800">Returns & Replacement</p>
+            <p className="font-semibold text-slate-800">Returns &amp; Replacement</p>
             <p className="text-slate-500 leading-snug">{returnPolicySummary || "7-day easy return policy"}</p>
           </div>
         </div>
+
+        {warrantyInfo && (
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+              <AppIcon name="shield-check" className="text-[10px]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-800">Warranty Coverage</p>
+              <p className="text-slate-500 leading-snug">{warrantyInfo}</p>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

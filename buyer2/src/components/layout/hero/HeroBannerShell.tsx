@@ -25,7 +25,6 @@ export const HeroBannerShell = memo(function HeroBannerShell({
   if (children) {
     return (
       <section
-        role="region"
         aria-label={ariaLabel}
         className={`w-full animate-fadeIn ${className}`.trim()}
       >

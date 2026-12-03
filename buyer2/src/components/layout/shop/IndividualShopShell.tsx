@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useCallback, useMemo, useState } from "react";
-import Image from "next/image";
 
 import { HeroBannerShell } from "@/components/layout/hero/HeroBannerShell";
 import { MainAreaShell } from "@/components/layout/main/MainAreaShell";
@@ -16,7 +15,6 @@ import type { ShopData } from "@/types/shop";
 import { getShopProductDetailHref } from "@/utils/detailRoutes";
 import { EntityReviewsSection } from "@/features/reviews/components/EntityReviewsSection";
 import { formatMoney } from "@/utils/formatters";
-import { shouldUnoptimizeImage } from "@/utils/imageSource";
 
 type IndividualShopShellProps = {
   shop: ShopData;
@@ -120,16 +118,6 @@ export const IndividualShopShell = memo(function IndividualShopShell({
     [shop],
   );
 
-  const resolvedRating = typeof shop.rating === "number" && !Number.isNaN(shop.rating) && shop.rating >= 0
-    ? shop.rating
-    : (shop.rating && !Number.isNaN(Number(shop.rating)) ? Number(shop.rating) : 0);
-  const resolvedReviewsCount = typeof shop.reviewsCount === "number" && !Number.isNaN(shop.reviewsCount) && shop.reviewsCount >= 0
-    ? shop.reviewsCount
-    : (shop.reviewsCount && !Number.isNaN(Number(shop.reviewsCount)) ? Number(shop.reviewsCount) : 0);
-  const totalListedProducts = shopScopedProducts.length > 0
-    ? shopScopedProducts.length
-    : (typeof shop.stats?.productsCount === "number" && !Number.isNaN(shop.stats.productsCount) ? Math.max(0, shop.stats.productsCount) : 0);
-
   return (
     <>
       <HeroBannerShell>
@@ -166,23 +154,6 @@ export const IndividualShopShell = memo(function IndividualShopShell({
           getPrice={getPrice}
           getAvailability={getAvailability}
           emptyState={<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 lg:p-7">No products available for this shop.</div>}
-          headerContext={
-            <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-              <div className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                <Image
-                  src={shop.shop_logo_url || shop.media?.logoImage || "/images/placeholder-store-banner.jpg"}
-                  alt={shop.shop_name}
-                  fill
-                  sizes="28px"
-                  className="object-cover"
-                  unoptimized={shouldUnoptimizeImage(shop.shop_logo_url || shop.media?.logoImage || "/images/placeholder-store-banner.jpg")}
-                />
-              </div>
-              <p className="text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">{resolvedRating.toFixed(1)}</span> rating ({resolvedReviewsCount} {resolvedReviewsCount === 1 ? "review" : "reviews"}) · {totalListedProducts} {totalListedProducts === 1 ? "listed product" : "listed products"}
-              </p>
-            </div>
-          }
           renderCard={renderCard}
         />
       </MainAreaShell>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { ResponseAlertViewport } from "@/components/ui/ResponseAlert";
@@ -12,6 +13,18 @@ import {
 
 import "@/styles/globals.css";
 import "@/styles/reviews.css";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_CONFIG.canonicalUrl),
@@ -97,7 +110,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   const marketplaceSchema = buildMarketplaceSchema();
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable}`}>
       <head>
         <JsonLd id="ld-website" data={websiteSchema} />
         <JsonLd id="ld-organization" data={organizationSchema} />

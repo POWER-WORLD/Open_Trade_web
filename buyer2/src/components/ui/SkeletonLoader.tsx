@@ -8,6 +8,11 @@
 "use client";
 
 import { memo, type HTMLAttributes } from "react";
+import {
+  DENSE_CARD_LIST_CLASS,
+  SERVICE_CARD_GRID_CLASS,
+  SHOP_CARD_GRID_CLASS,
+} from "@/constants/cardLayout";
 
 // ─── Atomic Skeleton Block Primitive ─────────────────────────────────────────
 
@@ -209,7 +214,7 @@ export const CardSkeleton = memo(function CardSkeleton({
         role="status"
         aria-live="polite"
         aria-label="Loading card"
-        className={`h-[380px] sm:h-[400px] w-full rounded-[22px] border border-slate-200/60 bg-slate-100/80 ${
+        className={`h-[360px] w-full rounded-2xl border border-slate-200/60 bg-slate-100/80 ${
           shimmer ? "shimmer-effect" : "animate-pulse"
         } ${className}`}
       >
@@ -223,33 +228,34 @@ export const CardSkeleton = memo(function CardSkeleton({
       role="status"
       aria-live="polite"
       aria-label="Loading card content"
-      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-xs sm:p-4 ${className}`}
+      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs ${className}`}
     >
       <span className="sr-only">Loading item card...</span>
 
-      {/* Media placeholder */}
-      <SkeletonBlock
-        shimmer={shimmer}
-        className="aspect-square w-full rounded-xl mb-3 sm:mb-4"
-        rounded="xl"
-      />
-
-      {/* Badges / Category row */}
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <SkeletonBlock shimmer={shimmer} className="h-4 w-20" rounded="full" />
-        <SkeletonBlock shimmer={shimmer} className="h-4 w-12" rounded="full" />
+      {/* 1. Media + single badge */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+        <SkeletonBlock shimmer={shimmer} className="h-full w-full border-0" rounded="none" />
+        <SkeletonBlock shimmer={shimmer} className="absolute left-3 top-3 h-5 w-16 bg-white/80" rounded="full" />
       </div>
 
-      {/* Title */}
-      <SkeletonBlock shimmer={shimmer} className="h-5 w-4/5 mb-1.5" rounded="md" />
-      <SkeletonBlock shimmer={shimmer} className="h-4 w-3/5 mb-3" rounded="md" />
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
+        {/* 2. Seller / category line */}
+        <SkeletonBlock shimmer={shimmer} className="h-3.5 w-24" rounded="md" />
 
-      {/* Rating & price row */}
-      <div className="mt-auto flex items-center justify-between pt-2 border-t border-slate-100">
-        <div className="flex items-center gap-1.5">
-          <SkeletonBlock shimmer={shimmer} className="h-4 w-14" rounded="md" />
+        {/* 3. Title */}
+        <div className="space-y-1.5">
+          <SkeletonBlock shimmer={shimmer} className="h-4 w-5/6" rounded="md" />
+          <SkeletonBlock shimmer={shimmer} className="h-4 w-2/3" rounded="md" />
         </div>
-        <SkeletonBlock shimmer={shimmer} className="h-6 w-16" rounded="md" />
+
+        {/* 4. Rating */}
+        <SkeletonBlock shimmer={shimmer} className="h-3.5 w-24" rounded="md" />
+
+        {/* 5. Price / metric */}
+        <SkeletonBlock shimmer={shimmer} className="h-5 w-24" rounded="md" />
+
+        {/* 6. Primary action */}
+        <SkeletonBlock shimmer={shimmer} className="mt-auto h-10 w-full" rounded="xl" />
       </div>
     </div>
   );
@@ -262,60 +268,65 @@ export const ProductCardSkeleton = memo(function ProductCardSkeleton({ className
   return <CardSkeleton variant="product" className={className} />;
 });
 
-/** ShopCardSkeleton — structured skeleton representing a loading shop card. */
+/** ShopCardSkeleton — structured 5-6 element skeleton representing a loading shop card. */
 export const ShopCardSkeleton = memo(function ShopCardSkeleton({ className = "" }: { className?: string }) {
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label="Loading shop"
-      className={`flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-slate-200/70 bg-white p-4 shadow-xs ${className}`}
+      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs ${className}`}
     >
       <span className="sr-only">Loading shop storefront...</span>
-      {/* Banner / Storefront cover */}
-      <SkeletonBlock shimmer className="h-32 w-full rounded-xl mb-3" rounded="xl" />
-      {/* Store logo & header */}
-      <div className="flex items-center gap-3 mb-3">
-        <SkeletonBlock shimmer rounded="full" className="h-12 w-12 flex-shrink-0 -mt-6 border-2 border-white shadow-xs" />
-        <div className="flex-1 space-y-1">
-          <SkeletonBlock shimmer className="h-4 w-28" rounded="sm" />
-          <SkeletonBlock shimmer className="h-3 w-16" rounded="sm" />
-        </div>
+      {/* 1. Cover media + badge */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+        <SkeletonBlock shimmer className="h-full w-full border-0" rounded="none" />
+        <SkeletonBlock shimmer className="absolute left-3 top-3 h-5 w-20 bg-white/80" rounded="full" />
       </div>
-      {/* Store stats */}
-      <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-100 mb-3">
-        <SkeletonBlock shimmer className="h-6 w-full" rounded="sm" />
-        <SkeletonBlock shimmer className="h-6 w-full" rounded="sm" />
-        <SkeletonBlock shimmer className="h-6 w-full" rounded="sm" />
+
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
+        {/* 2. Store name */}
+        <SkeletonBlock shimmer className="h-4 w-3/4" rounded="md" />
+        {/* 3. Category + location */}
+        <SkeletonBlock shimmer className="h-3.5 w-4/5" rounded="md" />
+        {/* 4. Rating */}
+        <SkeletonBlock shimmer className="h-3.5 w-24" rounded="md" />
+        {/* 5. Key metric */}
+        <SkeletonBlock shimmer className="h-4 w-28" rounded="md" />
+        {/* 6. Primary CTA */}
+        <SkeletonBlock shimmer className="mt-auto h-10 w-full" rounded="xl" />
       </div>
-      {/* Action button */}
-      <SkeletonBlock shimmer className="h-9 w-full mt-auto" rounded="xl" />
     </div>
   );
 });
 
-/** ProviderCardSkeleton — structured skeleton representing a loading service provider card. */
+/** ProviderCardSkeleton — structured 5-6 element skeleton representing a loading service provider card. */
 export const ProviderCardSkeleton = memo(function ProviderCardSkeleton({ className = "" }: { className?: string }) {
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label="Loading service provider"
-      className={`flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-slate-200/70 bg-white p-4 shadow-xs ${className}`}
+      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs ${className}`}
     >
       <span className="sr-only">Loading provider profile...</span>
-      <div className="flex items-start gap-3.5 mb-3">
-        <SkeletonBlock shimmer rounded="2xl" className="h-14 w-14 flex-shrink-0" />
-        <div className="flex-1 space-y-1.5">
-          <SkeletonBlock shimmer className="h-5 w-32" rounded="md" />
-          <SkeletonBlock shimmer className="h-3.5 w-24" rounded="sm" />
-          <SkeletonBlock shimmer className="h-3.5 w-16" rounded="full" />
-        </div>
+      {/* 1. Cover media + badge */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+        <SkeletonBlock shimmer className="h-full w-full border-0" rounded="none" />
+        <SkeletonBlock shimmer className="absolute left-3 top-3 h-5 w-24 bg-white/80" rounded="full" />
       </div>
-      <SkeletonBlock shimmer className="h-12 w-full mb-3" rounded="xl" />
-      <div className="mt-auto flex items-center justify-between pt-2 border-t border-slate-100">
-        <SkeletonBlock shimmer className="h-5 w-20" rounded="md" />
-        <SkeletonBlock shimmer className="h-8 w-24" rounded="lg" />
+
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
+        {/* 2. Provider name */}
+        <SkeletonBlock shimmer className="h-4 w-3/4" rounded="md" />
+        {/* 3. Category + location */}
+        <SkeletonBlock shimmer className="h-3.5 w-4/5" rounded="md" />
+        {/* 4. Rating */}
+        <SkeletonBlock shimmer className="h-3.5 w-24" rounded="md" />
+        {/* 5. Key metric */}
+        <SkeletonBlock shimmer className="h-4 w-28" rounded="md" />
+        {/* 6. Primary CTA */}
+        <SkeletonBlock shimmer className="mt-auto h-10 w-full" rounded="xl" />
       </div>
     </div>
   );
@@ -339,12 +350,19 @@ export const CardGridSkeleton = memo(function CardGridSkeleton({
   variant = "product",
   gridClassName = "",
 }: CardGridSkeletonProps) {
+  const resolvedGridClass =
+    variant === "shop"
+      ? `grid ${SHOP_CARD_GRID_CLASS}`
+      : variant === "service"
+      ? `grid ${SERVICE_CARD_GRID_CLASS}`
+      : DENSE_CARD_LIST_CLASS;
+
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label="Loading catalog items"
-      className={`grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 ${gridClassName}`}
+      className={`${resolvedGridClass} ${gridClassName}`.trim()}
     >
       <span className="sr-only">Loading items...</span>
       {Array.from({ length: count }, (_, idx) => {
@@ -852,6 +870,39 @@ export const SettingsSkeleton = memo(function SettingsSkeleton() {
       <span className="sr-only">Loading user settings...</span>
       <div className="h-[480px] rounded-2xl border border-slate-200/60 bg-slate-100/80 shimmer-effect" />
       <div className="h-[320px] rounded-2xl border border-slate-200/60 bg-slate-100/80 shimmer-effect" />
+    </div>
+  );
+});
+
+/** AccountListSkeleton — standardized skeleton for account list pages (orders, bookings, addresses, inquiries, notifications). */
+export const AccountListSkeleton = memo(function AccountListSkeleton({
+  count = 4,
+  withHeader = true,
+  className = "",
+}: {
+  count?: number;
+  withHeader?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading account records"
+      className={`space-y-4 ${className}`.trim()}
+    >
+      <span className="sr-only">Loading account records...</span>
+      {withHeader ? <AccountPageHeaderSkeleton /> : null}
+      <div className="mx-auto w-full max-w-[1920px] space-y-3 px-3 sm:px-4 lg:px-5 xl:px-6">
+        {Array.from({ length: Math.max(1, count) }, (_, idx) => (
+          <SkeletonBlock
+            key={`account-list-skel-${idx}`}
+            shimmer
+            rounded="2xl"
+            className="h-28 sm:h-32 w-full"
+          />
+        ))}
+      </div>
     </div>
   );
 });

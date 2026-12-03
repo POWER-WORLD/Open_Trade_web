@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { SidebarItem } from "@/components/layout/sidebar/SidebarItem";
 import { SidebarSection } from "@/components/layout/sidebar/SidebarSection";
@@ -51,16 +51,11 @@ const PROVIDER_TYPES: ProviderTypeOption[] = [
   { key: "independent", label: "Independent Pros", icon: "fa-user-check" },
 ];
 
-const AVAILABILITY = ["Available Today", "This Week", "Accepts Emergencies", "Remote / Online"];
-const EXPERIENCE = ["Entry Level (< 2 yrs)", "Intermediate (2-5 yrs)", "Expert (5+ yrs)"];
-
 export function ServiceProvidersSidebar({
   isOpen,
   onClose,
   serviceGroups = SERVICE_GROUPS,
   providerTypes = PROVIDER_TYPES,
-  availabilityOptions = AVAILABILITY,
-  experienceOptions = EXPERIENCE,
   embedded = false,
   spActiveType = "all",
   setSpActiveType,
@@ -71,42 +66,20 @@ export function ServiceProvidersSidebar({
   minRating = 0,
   setMinRating,
 }: ServiceProvidersSidebarProps) {
-  const [minRate, setMinRate] = useState("");
-  const [maxRate, setMaxRate] = useState("5000");
-  const [distance, setDistance] = useState(25);
-  const [availability, setAvailability] = useState<string[]>([]);
-  const [experienceLevel, setExperienceLevel] = useState("");
-
-  const safeMaxRate = Number.isNaN(Number(maxRate)) || Number(maxRate) <= 0 ? 5000 : Number(maxRate);
-
   const hasActiveFilters = useMemo(
     () =>
       spActiveType !== "all" ||
       spActiveCategory !== "all" ||
       Boolean(spSearchQuery) ||
-      (minRating !== undefined && minRating > 0) ||
-      Boolean(minRate) ||
-      maxRate !== "5000" ||
-      distance !== 25 ||
-      availability.length > 0 ||
-      Boolean(experienceLevel),
-    [spActiveType, spActiveCategory, spSearchQuery, minRating, minRate, maxRate, distance, availability, experienceLevel],
+      (minRating !== undefined && minRating > 0),
+    [spActiveType, spActiveCategory, spSearchQuery, minRating],
   );
-
-  const toggleAvailability = (opt: string) => {
-    setAvailability((curr) => (curr.includes(opt) ? curr.filter((i) => i !== opt) : [...curr, opt]));
-  };
 
   const clearAll = () => {
     setSpActiveType?.("all");
     setSpActiveCategory?.("all");
     setSpSearchQuery?.("");
     setMinRating?.(0);
-    setMinRate("");
-    setMaxRate("5000");
-    setDistance(25);
-    setAvailability([]);
-    setExperienceLevel("");
   };
 
   const content = (
@@ -134,19 +107,7 @@ export function ServiceProvidersSidebar({
           {minRating > 0 && (
             <span className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300 text-xs px-2.5 py-1 rounded-full font-medium">
               ★ {minRating}+
-              <button onClick={() => setMinRating?.(0)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
-            </span>
-          )}
-          {availability.map((option) => (
-            <span key={option} className="flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs px-2.5 py-1 rounded-full font-medium">
-              {option}
-              <button onClick={() => toggleAvailability(option)} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
-            </span>
-          ))}
-          {experienceLevel && (
-            <span className="flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-200 text-xs px-2.5 py-1 rounded-full font-medium">
-              {experienceLevel}
-              <button onClick={() => setExperienceLevel("")} className="hover:text-red-500 transition-colors" type="button"><AppIcon name="times" className="text-[10px]" /></button>
+              <button onClick={() => setMinRating?.(0)} className="hover:text-red-500 transition-colors" type="button" aria-label="Clear minimum rating filter"><AppIcon name="times" className="text-[10px]" aria-hidden="true" /></button>
             </span>
           )}
         </div>
@@ -154,17 +115,18 @@ export function ServiceProvidersSidebar({
 
       <SidebarSection title="Search" icon="fa-solid fa-magnifying-glass">
         <div className="relative">
-          <AppIcon name="magnifying-glass" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+          <AppIcon name="magnifying-glass" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" aria-hidden="true" />
           <input
             type="text"
+            aria-label="Search service providers"
             value={spSearchQuery}
             onChange={(e) => setSpSearchQuery?.(e.target.value)}
             placeholder="Name, specialty, service..."
             className="w-full rounded-xl border border-gray-200 py-1.5 pl-8 pr-8 text-xs transition-all focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
           />
           {spSearchQuery && (
-            <button onClick={() => setSpSearchQuery?.("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors" type="button">
-              <AppIcon name="times" className="text-xs" />
+            <button onClick={() => setSpSearchQuery?.("")} aria-label="Clear provider search" className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors" type="button">
+              <AppIcon name="times" className="text-xs" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -223,66 +185,6 @@ export function ServiceProvidersSidebar({
                   ))}
                   <span className="ml-1.5 text-gray-500 text-xs">& Up</span>
                 </span>
-              </label>
-            </SidebarItem>
-          ))}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Rate Range ($/hr)" icon="fa-solid fa-dollar-sign" defaultOpen={false}>
-        <div className="flex gap-2 mb-2">
-          <div className="relative w-1/2">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
-            <input type="number" placeholder="Min" value={minRate} onChange={(e) => setMinRate(e.target.value)} className="w-full pl-6 pr-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
-          </div>
-          <div className="relative w-1/2">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
-            <input type="number" placeholder="Max" value={maxRate} onChange={(e) => setMaxRate(e.target.value)} className="w-full pl-6 pr-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
-          </div>
-        </div>
-        <input
-          type="range"
-          min="10"
-          max="5000"
-          value={safeMaxRate}
-          onChange={(e) => setMaxRate(e.target.value)}
-          className="w-full accent-amber-500"
-        />
-        <div className="text-xs text-center text-gray-400 mt-1">Up to ${safeMaxRate.toLocaleString()}</div>
-      </SidebarSection>
-
-      <SidebarSection title="Availability" icon="fa-solid fa-calendar" defaultOpen={false}>
-        <div className="space-y-0.5">
-          {availabilityOptions.map((opt) => (
-            <SidebarItem key={opt} className="group hover:bg-amber-50/60">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="checkbox" checked={availability.includes(opt)} onChange={() => toggleAvailability(opt)} className="w-4 h-4 accent-amber-500 rounded" />
-                <span className="text-xs text-gray-700 group-hover:text-amber-800 transition-colors">{opt}</span>
-              </label>
-            </SidebarItem>
-          ))}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Distance" icon="fa-solid fa-location-dot" defaultOpen={false}>
-        <div className="flex justify-between text-xs text-gray-500 mb-2">
-          <span>Within</span>
-          <span className="font-bold text-amber-600">{distance} miles</span>
-        </div>
-        <input type="range" min="1" max="100" value={distance} onChange={(e) => setDistance(Number(e.target.value))} className="w-full accent-amber-500" />
-        <div className="flex justify-between text-xs text-gray-400 mt-1">
-          <span>1 mi</span>
-          <span>100 mi</span>
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Experience Level" icon="fa-solid fa-award" defaultOpen={false}>
-        <div className="space-y-0.5">
-          {experienceOptions.map((level) => (
-            <SidebarItem key={level} active={experienceLevel === level}>
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="radio" name="sp-experience" checked={experienceLevel === level} onChange={() => setExperienceLevel(level)} className="w-4 h-4 accent-amber-500" />
-                <span className="text-xs text-gray-700">{level}</span>
               </label>
             </SidebarItem>
           ))}

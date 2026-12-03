@@ -73,12 +73,9 @@ export function DefaultHeroBanner({
       <div className="pointer-events-none absolute top-1/3 -right-20 h-96 w-96 rounded-full bg-orange-400/15 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-10 left-10 h-72 w-72 rounded-full bg-yellow-300/20 blur-3xl" />
 
-      <div className="relative z-10 mx-auto max-w-[1920px] px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16 lg:px-8 xl:px-12">
-        {/* 2-Column Hero Showcase */}
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8 xl:gap-14">
-          {/* Left Column: Core Value Proposition */}
-          <div className="lg:col-span-7 xl:col-span-7">
-            {/* Main Headline */}
+      <div className="relative z-10 mx-auto max-w-[1920px] px-4 pt-6 pb-10 sm:px-6 sm:pt-8 sm:pb-12 lg:px-8 xl:px-12">
+        <div className="max-w-5xl">
+          {/* Main Headline */}
             <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl lg:text-5xl xl:text-6xl leading-[1.12]">
               One Marketplace.{" "}
               <span className="bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 bg-clip-text text-transparent">
@@ -151,16 +148,6 @@ export function DefaultHeroBanner({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Bottom Future of Commerce Ribbon */}
-        <div className="mt-8 flex justify-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-gradient-to-r from-amber-50 via-white to-amber-50 px-5 py-2 text-xs font-bold text-slate-800 shadow-sm">
-            <span className="text-base">🚀</span>
-            <span className="font-extrabold text-amber-800">Building the Future of Commerce:</span>
-            <span className="text-slate-600">One secure ecosystem for buyers, sellers, and service providers.</span>
-          </div>
         </div>
       </div>
     </section>
