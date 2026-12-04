@@ -7,7 +7,6 @@ import {
   MessageCircleReply,
   MessageSquare,
   MessagesSquare,
-  RefreshCcw,
   Zap
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -236,33 +235,22 @@ const InquiriesPage: React.FC = () => {
         title="Customer Inquiries & Tickets"
         subtitle="Manage, resolve, and escalate customer support questions and product inquiries."
         variant="gradient"
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Inquiries' }
-        ]}
+        onRefresh={() => void loadInquiries()}
+        isRefreshing={isLoading}
         actions={
-          <div className="flex items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm focus:border-blue-500 focus:outline-none"
-            >
-              <option value="all">All statuses</option>
-              {INQUIRY_STATUS_OPTIONS.map((statusOption) => (
-                <option key={statusOption} value={statusOption}>
-                  {statusOption.replace('_', ' ')}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={loadInquiries}
-              className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
-              title="Refresh"
-            >
-              <RefreshCcw size={15} className={isLoading ? 'animate-spin' : ''} />
-            </button>
-          </div>
+          <select
+            aria-label="Filter inquiries by status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            className="h-9 rounded-xl border border-input bg-card px-3 text-xs font-semibold text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <option value="all">All statuses</option>
+            {INQUIRY_STATUS_OPTIONS.map((statusOption) => (
+              <option key={statusOption} value={statusOption}>
+                {statusOption.replace('_', ' ')}
+              </option>
+            ))}
+          </select>
         }
       />
 

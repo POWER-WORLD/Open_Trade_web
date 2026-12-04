@@ -23,6 +23,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
+import BaseModal from '@/components/common/BaseModal';
+import StatusBadge from '@/components/common/StatusBadge';
+import { Button } from '@/components/ui/button';
 import { fetchDeliveryAssignments, DeliveryAssignment } from '@/services/workforceService';
 
 const ASSIGNMENT_STATUS_STYLES: Record<string, string> = {
@@ -150,106 +153,81 @@ function AssignmentDetailModal({
   assignment: DeliveryAssignment | null;
   onClose: () => void;
 }) {
-  if (!assignment) return null;
-
-  const status = (assignment.status || 'assigned').toLowerCase().replace(/ /g, '_');
-  const statusClass = ASSIGNMENT_STATUS_STYLES[status] || ASSIGNMENT_STATUS_STYLES.assigned;
+  const status = (assignment?.status || 'assigned').toLowerCase().replace(/ /g, '_');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-violet-600 to-indigo-600 p-6 text-white relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
-              <Package className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold">{assignment.assignmentId}</h2>
-                <span className="bg-white/20 text-white text-xs px-2.5 py-0.5 rounded-full capitalize">
-                  {status.replace(/_/g, ' ')}
-                </span>
-              </div>
-              {assignment.order_id && (
-                <p className="text-violet-100 text-xs font-mono mt-0.5">Order Ref: {assignment.order_id}</p>
-              )}
-            </div>
+    <BaseModal
+      isOpen={Boolean(assignment)}
+      onClose={onClose}
+      title={assignment?.assignmentId || 'Delivery Assignment'}
+      description={assignment?.order_id ? `Order Ref: ${assignment.order_id}` : undefined}
+      icon={Package}
+      iconColorClass="bg-violet-50 text-violet-600"
+      maxWidthClass="max-w-lg"
+      actions={
+        <Button type="button" onClick={onClose} className="rounded-xl">
+          Close Details
+        </Button>
+      }
+    >
+      {assignment && (
+        <div className="space-y-4 text-xs">
+          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-2.5">
+            <span className="font-medium text-muted-foreground">Status</span>
+            <StatusBadge status={status} size="sm" />
           </div>
-        </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-          {/* Dispatch Details */}
-          <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 grid grid-cols-2 gap-3">
+          <div className="bg-muted/30 border border-border rounded-xl p-4 grid grid-cols-2 gap-3">
             <div>
-              <span className="text-slate-400 font-medium">Assigned Agent</span>
-              <p className="font-semibold text-slate-800 text-sm mt-0.5">{assignment.employeeId || 'Unassigned'}</p>
+              <span className="text-muted-foreground font-medium">Assigned Agent</span>
+              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.employeeId || 'Unassigned'}</p>
             </div>
             <div>
-              <span className="text-slate-400 font-medium">Customer</span>
-              <p className="font-semibold text-slate-800 text-sm mt-0.5">{assignment.customerName || '—'}</p>
+              <span className="text-muted-foreground font-medium">Customer</span>
+              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.customerName || '—'}</p>
             </div>
             {assignment.customerPhone && (
               <div>
-                <span className="text-slate-400 font-medium">Customer Phone</span>
-                <p className="font-semibold text-slate-800 mt-0.5">{assignment.customerPhone}</p>
+                <span className="text-muted-foreground font-medium">Customer Phone</span>
+                <p className="font-semibold text-foreground mt-0.5">{assignment.customerPhone}</p>
               </div>
             )}
             <div>
-              <span className="text-slate-400 font-medium">Payment Mode</span>
-              <p className="font-semibold text-slate-800 mt-0.5">
+              <span className="text-muted-foreground font-medium">Payment Mode</span>
+              <p className="font-semibold text-foreground mt-0.5">
                 {assignment.isCOD ? `Cash on Delivery (₹${assignment.codAmount ?? 0})` : 'Prepaid Online'}
               </p>
             </div>
           </div>
 
-          {/* Route Section */}
           <div className="space-y-2">
-            <h4 className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Dispatch Route</h4>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3">
+            <h4 className="text-muted-foreground font-semibold uppercase tracking-wider text-xs">Dispatch Route</h4>
+            <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3">
               <div className="flex items-start gap-2.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-blue-500 mt-1 flex-shrink-0"></span>
                 <div>
-                  <span className="text-slate-400 font-medium">Pickup Location</span>
-                  <p className="font-semibold text-slate-800 mt-0.5">{assignment.pickupAddress || 'Shop Warehouse'}</p>
+                  <span className="text-muted-foreground font-medium">Pickup Location</span>
+                  <p className="font-semibold text-foreground mt-0.5">{assignment.pickupAddress || 'Shop Warehouse'}</p>
                 </div>
               </div>
-              <div className="border-l-2 border-dashed border-slate-200 ml-1.5 h-3"></div>
+              <div className="border-l-2 border-dashed border-border ml-1.5 h-3"></div>
               <div className="flex items-start gap-2.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 flex-shrink-0"></span>
                 <div>
-                  <span className="text-slate-400 font-medium">Delivery Destination</span>
-                  <p className="font-semibold text-slate-800 mt-0.5">{assignment.deliveryAddress || 'Customer Address'}</p>
+                  <span className="text-muted-foreground font-medium">Delivery Destination</span>
+                  <p className="font-semibold text-foreground mt-0.5">{assignment.deliveryAddress || 'Customer Address'}</p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Timestamps */}
-          <div className="pt-2 border-t border-slate-100 text-slate-400 flex items-center justify-between text-[11px]">
+          <div className="pt-2 border-t border-border text-muted-foreground flex items-center justify-between text-xs">
             <span>Assigned: {assignment.assignedAt ? new Date(assignment.assignedAt).toLocaleString() : 'Recent'}</span>
             <span className="font-mono">{assignment.deliveryZone || 'Standard Dispatch'}</span>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors"
-          >
-            Close Details
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </BaseModal>
   );
 }
 
@@ -312,14 +290,15 @@ const DeliveryAssignmentsPage: React.FC = () => {
       <PageHeader
         title="Delivery Assignments"
         description="Track, inspect, and monitor active orders assigned to your delivery fleet"
+        onRefresh={() => loadAssignments(currentPage, statusFilter)}
+        isRefreshing={loading}
         actions={
-          <Link
-            to="/seller/fleet/agents"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition-all"
-          >
-            <Truck className="w-3.5 h-3.5" />
-            Manage Fleet
-          </Link>
+          <Button asChild size="sm" className="rounded-xl">
+            <Link to="/seller/fleet/agents" className="inline-flex items-center gap-1.5">
+              <Truck className="w-4 h-4" aria-hidden="true" />
+              Manage Fleet
+            </Link>
+          </Button>
         }
       />
 

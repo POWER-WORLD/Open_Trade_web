@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { FC } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -9,30 +9,49 @@ import { changeProductStatus, deleteProduct, getProducts } from '@/services/prod
 import { buildAtoZDetails, findFirstValue, formatValue, getImageList } from '@/lib/entityCardUtils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-const ButtonAny: any = (Button as any);
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { FormSelect } from '@/components/ui/form-select';
-const FormSelectAny: any = (FormSelect as any);
 import StatusBadge from '@/components/common/StatusBadge';
-import { 
-  Plus, 
-  RefreshCw, 
-  Package, 
-  CheckCircle, 
-  XCircle, 
-  Calendar, 
+import ConfirmationModal from '@/components/common/ConfirmationModal';
+import EmptyState from '@/components/common/EmptyState';
+import ErrorState from '@/components/common/ErrorState';
+import FilterBar from '@/components/common/FilterBar';
+import { PageHeader } from '@/components/common/PageHeader';
+import { MetricCard } from '@/components/common/MetricCard';
+import {
+  Plus,
+  Package,
+  CheckCircle,
+  XCircle,
+  Calendar,
   Clock,
   Edit2,
   Trash2,
   ImageIcon,
   Tag,
-  ShoppingBag
+  ShoppingBag,
+  AlertCircle,
+  ChevronDown
 } from 'lucide-react';
-import { PageHeader } from '@/components/common/PageHeader';
-import { MetricCard } from '@/components/common/MetricCard';
 
-const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onManagePriceInventory, onManageSku }) => {
-  const productIdentifier = product.product_id || product._id;
+interface ProductCardProps {
+  product: any;
+  onEdit: (product: any) => void;
+  onRequestDelete: (product: any) => void;
+  onChangeStatus: (productId: string, status: string) => void;
+  onManagePriceInventory: (product: any) => void;
+  onManageSku: (product: any) => void;
+}
+
+const ProductCard: FC<ProductCardProps> = ({
+  product,
+  onEdit,
+  onRequestDelete,
+  onChangeStatus,
+  onManagePriceInventory,
+  onManageSku
+}) => {
+  const productIdentifier = String(product.product_id || product._id || '');
   const imageList = getImageList(product);
   const details = buildAtoZDetails(product, {
     excludeKeys: ['images', 'imageUrls', 'product_images', '__v']
@@ -61,202 +80,202 @@ const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onMan
     'quantity'
   ]);
 
-  const productName = product.product_name || product.productName;
-  const productStatus = product.product_status || product.status;
+  const productName = product.product_name || product.productName || 'Untitled Product';
+  const productStatus = product.product_status || product.status || 'inactive';
   const productCategory = product.product_category_id || product.category;
   const productSubcategory = product.product_subcategory_id || product.subcategory;
   const productDescription = product.product_description || product.description;
 
   return (
-    <Card className="hover:shadow-lg transition-all duration-300 border-l-4 border-l-emerald-500">
+    <Card className="hover:shadow-md transition-all duration-200 border-l-4 border-l-emerald-500">
       <CardContent className="p-0">
         <div className="flex flex-col lg:flex-row">
-          <div className="flex-1 p-5">
-            <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex-1 p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <h2 className="text-lg font-semibold text-gray-900 break-words line-clamp-2">
+                <h2 className="text-lg font-semibold text-foreground break-words line-clamp-2">
                   {productName}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-2">
-                  <StatusBadge status={productStatus} className="" />
-                  <span className="flex items-center gap-1 text-xs text-gray-500">
-                    <Tag className="w-3 h-3" />
-                    {productCategory || 'Uncategorized'}
-                  </span>
+                  <StatusBadge status={productStatus} />
+                  {productCategory && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">
+                      <Tag className="w-3 h-3" aria-hidden="true" />
+                      {productCategory}
+                    </span>
+                  )}
+                  {productSubcategory && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-xs font-medium">
+                      {productSubcategory}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
-            <p className="text-sm text-gray-600 break-words line-clamp-2 mb-3">
+            <p className="text-sm text-muted-foreground break-words line-clamp-2">
               {productDescription || 'No description provided'}
             </p>
 
-            <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-2">
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Price Snapshot</p>
-                <p className="text-sm text-emerald-900 break-words">{formatValue(priceSnapshot)}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Price Snapshot</p>
+                <p className="text-sm font-medium text-emerald-950 break-words">{formatValue(priceSnapshot)}</p>
               </div>
-              <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Inventory Snapshot</p>
-                <p className="text-sm text-blue-900 break-words">{formatValue(inventorySnapshot)}</p>
+              <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Inventory Snapshot</p>
+                <p className="text-sm font-medium text-blue-950 break-words">{formatValue(inventorySnapshot)}</p>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 mb-4">
-              {productCategory && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">
-                  <Package className="w-3 h-3" />
-                  {productCategory}
-                </span>
-              )}
-              {productSubcategory && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-violet-50 text-violet-700 text-xs font-medium">
-                  {productSubcategory}
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-gray-600 bg-gray-50 rounded-lg p-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-muted-foreground bg-muted/40 rounded-lg p-3">
               <div className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                <Calendar className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="font-medium text-gray-700">Created:</span>{' '}
+                  <span className="font-medium text-foreground">Created:</span>{' '}
                   {product.createdAt ? new Date(product.createdAt).toLocaleDateString() : '-'}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-gray-400" />
+                <Clock className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="font-medium text-gray-700">Updated:</span>{' '}
+                  <span className="font-medium text-foreground">Updated:</span>{' '}
                   {product.updatedAt ? new Date(product.updatedAt).toLocaleDateString() : '-'}
                 </span>
               </div>
-              <div className="col-span-2 flex items-center gap-1.5">
-                <CheckCircle className="w-3.5 h-3.5 text-gray-400" />
-                <span className="truncate font-mono text-[10px]">
-                  <span className="font-medium text-gray-700">ID:</span> {product.product_id || product._id}
+              <div className="col-span-2 flex items-center gap-1.5 min-w-0">
+                <CheckCircle className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                <span className="truncate font-mono text-xs">
+                  <span className="font-medium text-foreground font-sans">ID:</span> {productIdentifier}
                 </span>
               </div>
             </div>
 
-            {(imageList.length > 0 || details.length > 0) && (
-              <div className="mt-4 pt-4 border-t border-gray-100">
-                {imageList.length > 0 && (
-                  <div className="mb-4">
-                    <p className="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      Images ({imageList.length})
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {imageList.slice(0, 4).map((imageUrl, imageIndex) => (
-                        <a
-                          key={`${productIdentifier}-image-${imageIndex}`}
-                          href={imageUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="w-16 h-16 rounded-lg overflow-hidden border hover:ring-2 hover:ring-emerald-500 transition-all"
-                        >
-                          <img
-                            src={buildCloudinaryUrl(imageUrl, { width: 128, height: 128, crop: 'fill' })}
-                            alt={`Product image ${imageIndex + 1}`}
-                            width={64}
-                            height={64}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover"
-                            onError={(e: any) => {
-                              e.target.style.display = 'none';
-                              e.target.nextSibling?.classList.remove('hidden');
-                            }}
-                          />
-                          <div className="hidden w-full h-full bg-gray-100 flex items-center justify-center">
-                            <ImageIcon className="w-4 h-4 text-gray-400" />
-                          </div>
-                        </a>
-                      ))}
-                      {imageList.length > 4 && (
-                        <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center text-xs text-gray-500 font-medium">
-                          +{imageList.length - 4}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {details.length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-gray-700 mb-2">A-Z Product Information ({details.length} fields)</p>
-                    <div className="max-h-72 overflow-y-auto pr-1">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {details.map((detail: any) => (
-                          <div key={`${productIdentifier}-${detail.key}`} className="flex items-start gap-2 text-xs">
-                            <span className="font-medium text-gray-700 min-w-[130px]">{detail.label}:</span>
-                            <span className="text-gray-600 break-words">{detail.value}</span>
-                          </div>
-                        ))}
+            {imageList.length > 0 && (
+              <div className="pt-2 border-t border-border">
+                <p className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                  Images ({imageList.length})
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {imageList.slice(0, 4).map((imageUrl, imageIndex) => (
+                    <a
+                      key={`${productIdentifier}-image-${imageIndex}`}
+                      href={imageUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`View image ${imageIndex + 1} for ${productName}`}
+                      className="w-16 h-16 rounded-lg overflow-hidden border border-border hover:ring-2 hover:ring-emerald-500 transition-all"
+                    >
+                      <img
+                        src={buildCloudinaryUrl(imageUrl, { width: 128, height: 128, crop: 'fill' })}
+                        alt={`${productName} thumbnail ${imageIndex + 1}`}
+                        width={64}
+                        height={64}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                        onError={(e: any) => {
+                          e.target.style.display = 'none';
+                          e.target.nextSibling?.classList.remove('hidden');
+                        }}
+                      />
+                      <div className="hidden w-full h-full bg-muted flex items-center justify-center">
+                        <ImageIcon className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                       </div>
+                    </a>
+                  ))}
+                  {imageList.length > 4 && (
+                    <div className="w-16 h-16 rounded-lg bg-muted flex items-center justify-center text-xs text-muted-foreground font-medium">
+                      +{imageList.length - 4}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
+            )}
+
+            {details.length > 0 && (
+              <details className="group pt-2 border-t border-border">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-foreground hover:text-primary">
+                  <span>View all product attributes ({details.length} fields)</span>
+                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="mt-3 max-h-64 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {details.map((detail: any) => (
+                      <div key={`${productIdentifier}-${detail.key}`} className="flex items-start gap-2 text-xs">
+                        <span className="font-medium text-foreground min-w-[130px]">{detail.label}:</span>
+                        <span className="text-muted-foreground break-words">{detail.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </details>
             )}
           </div>
 
-          <div className="lg:w-56 bg-gray-50 lg:border-l border-t lg:border-t-0 p-4 flex flex-col gap-3">
-            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Actions</p>
+          <div className="lg:w-60 bg-muted/30 lg:border-l border-t lg:border-t-0 border-border p-4 flex flex-col gap-2.5">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Actions</p>
 
-            <ButtonAny
+            <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={() => onManagePriceInventory(product)}
               className="w-full justify-start gap-2"
             >
-              <Package className="w-4 h-4" />
+              <Package className="w-4 h-4" aria-hidden="true" />
               Update Price & Inventory
-            </ButtonAny>
+            </Button>
 
-            <ButtonAny
+            <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={() => onManageSku(product)}
               className="w-full justify-start gap-2"
             >
-              <Tag className="w-4 h-4" />
+              <Tag className="w-4 h-4" aria-hidden="true" />
               Update SKU
-            </ButtonAny>
-            
-            <ButtonAny 
-              variant="outline" 
-              size="sm" 
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => onEdit(product)}
               className="w-full justify-start gap-2"
             >
-              <Edit2 className="w-4 h-4" />
+              <Edit2 className="w-4 h-4" aria-hidden="true" />
               Edit Product
-            </ButtonAny>
+            </Button>
 
-            <ButtonAny 
-              variant="outline" 
-              size="sm" 
-              className="w-full justify-start gap-2 text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
-              onClick={() => onDelete(productIdentifier)}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full justify-start gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+              onClick={() => onRequestDelete(product)}
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
               Delete
-            </ButtonAny>
+            </Button>
 
             <div className="pt-2 mt-auto">
-              <FormSelectAny
-                label="Change Status"
-                value={product.product_status || product.status}
-                onChange={(event: any) => onChangeStatus(productIdentifier, event.target.value)}
+              <FormSelect
+                label="Status"
+                value={productStatus}
+                onChange={(event) => {
+                  const nextStatus = Array.isArray(event.target.value) ? event.target.value[0] : event.target.value;
+                  if (nextStatus) onChangeStatus(productIdentifier, nextStatus);
+                }}
                 options={[
                   { value: 'active', label: 'Active' },
                   { value: 'inactive', label: 'Inactive' }
                 ]}
                 placeholder="Select status"
-                labelClassName="text-xs text-gray-600"
-                selectClassName="py-2 text-sm focus:ring-emerald-500 focus:border-emerald-500"
+                labelClassName="text-xs text-muted-foreground"
+                selectClassName="py-2 text-sm"
               />
             </div>
           </div>
@@ -267,24 +286,32 @@ const ProductCard: FC<any> = ({ product, onEdit, onDelete, onChangeStatus, onMan
 };
 
 const ProductShowPage: FC = () => {
-  const { token, currentUser } = useAuth();
+  const { token, currentUser } = useAuth() as any;
   const navigate = useNavigate();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [pendingDeleteProduct, setPendingDeleteProduct] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadProducts = async () => {
     if (!token) return;
 
     setLoading(true);
+    setError(null);
     try {
-      const shop_id = (currentUser as any)?.shop_id;
+      const shop_id = currentUser?.shop_id;
       const response = await getProducts({
         token,
         searchParams: shop_id ? { shop_id } : {}
       });
       setProducts(response.products || []);
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to load products');
+    } catch (err: any) {
+      const message = err?.message || 'Failed to load products';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -292,20 +319,23 @@ const ProductShowPage: FC = () => {
 
   useEffect(() => {
     loadProducts();
-  }, [token, (currentUser as any)?.shop_id]);
+  }, [token, currentUser?.shop_id]);
 
-  const onDeleteProduct = async (product_id: string) => {
-    if (!token) return;
+  const handleConfirmDelete = async () => {
+    if (!token || !pendingDeleteProduct) return;
+    const product_id = String(pendingDeleteProduct.product_id || pendingDeleteProduct._id || '');
+    if (!product_id) return;
 
-    const confirmed = window.confirm('Are you sure you want to delete this product?');
-    if (!confirmed) return;
-
+    setDeleting(true);
     try {
       await deleteProduct({ token, product_id });
-      setProducts((previous) => previous.filter((item: any) => (item.product_id || item._id) !== product_id));
+      setProducts((previous) => previous.filter((item: any) => String(item.product_id || item._id) !== product_id));
       toast.success('Product deleted successfully');
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to delete product');
+      setPendingDeleteProduct(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete product');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -315,11 +345,11 @@ const ProductShowPage: FC = () => {
     try {
       const response = await changeProductStatus({ token, product_id, product_status: status });
       setProducts((previous) =>
-        previous.map((item: any) => ((item.product_id || item._id) === product_id ? response.product : item))
+        previous.map((item: any) => (String(item.product_id || item._id) === product_id ? response.product : item))
       );
       toast.success('Product status updated successfully');
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to update product status');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update product status');
     }
   };
 
@@ -385,102 +415,154 @@ const ProductShowPage: FC = () => {
   const activeCount = products.filter((item: any) => (item.product_status || item.status) === 'active').length;
   const inactiveCount = products.filter((item: any) => (item.product_status || item.status) === 'inactive').length;
 
+  const filteredProducts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return products.filter((item) => {
+      const status = String(item.product_status || item.status || 'inactive').toLowerCase();
+      if (statusFilter !== 'all' && status !== statusFilter) return false;
+      if (!query) return true;
+
+      const name = String(item.product_name || item.productName || '').toLowerCase();
+      const cat = String(item.product_category_id || item.category || '').toLowerCase();
+      const sub = String(item.product_subcategory_id || item.subcategory || '').toLowerCase();
+      const id = String(item.product_id || item._id || '').toLowerCase();
+      return name.includes(query) || cat.includes(query) || sub.includes(query) || id.includes(query);
+    });
+  }, [products, searchQuery, statusFilter]);
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        <PageHeader
-          title="Products"
-          subtitle="Manage and add products based on your seller subcategory."
-          variant="gradient"
-          badgeText="Product Catalog"
-          badgeIcon={<ShoppingBag className="w-4 h-4 text-emerald-600" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Products' }
-          ]}
-          actions={
-            <div className="flex items-center gap-2">
-              <ButtonAny 
-                variant="outline" 
-                size="sm" 
-                onClick={loadProducts}
-                className="gap-2"
-                disabled={loading}
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                Refresh
-              </ButtonAny>
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <PageHeader
+        title="Products"
+        subtitle="Manage and add products based on your seller subcategory."
+        variant="gradient"
+        onRefresh={loadProducts}
+        isRefreshing={loading}
+        actions={
+          <Button asChild size="sm" className="gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">
+            <Link to="/seller/products/add">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add Product
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard
+          icon={Package}
+          label="Total Products"
+          value={products.length}
+          colorClass="bg-emerald-50 border-emerald-100 text-emerald-600"
+          variant="bordered"
+        />
+        <MetricCard
+          icon={CheckCircle}
+          label="Active Products"
+          value={activeCount}
+          colorClass="bg-green-50 border-green-100 text-green-600"
+          variant="bordered"
+        />
+        <MetricCard
+          icon={XCircle}
+          label="Inactive Products"
+          value={inactiveCount}
+          colorClass="bg-slate-50 border-slate-200 text-slate-600"
+          variant="bordered"
+        />
+      </div>
+
+      {error && (
+        <ErrorState
+          message={error}
+          onRetry={loadProducts}
+          retrying={loading}
+          compact
+        />
+      )}
+
+      {products.length > 0 && (
+        <Card className="rounded-2xl border-border">
+          <CardContent className="p-4">
+            <FilterBar
+              searchPlaceholder="Search products by name, category, or ID..."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              filters={[
+                {
+                  key: 'status',
+                  value: statusFilter,
+                  onChange: (val) => setStatusFilter(val as 'all' | 'active' | 'inactive'),
+                  title: 'Filter by status',
+                  options: [
+                    { value: 'all', label: 'All Statuses' },
+                    { value: 'active', label: 'Active' },
+                    { value: 'inactive', label: 'Inactive' }
+                  ]
+                }
+              ]}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {loading ? (
+        <div className="bg-card rounded-2xl border border-border p-12 text-center">
+          <LoadingSpinner size="lg" className="mx-auto mb-4" />
+          <p className="text-sm text-muted-foreground">Loading products...</p>
+        </div>
+      ) : products.length === 0 ? (
+        <EmptyState
+          icon={ShoppingBag}
+          title="No products found"
+          description="Get started by adding your first product. Products help you showcase what you sell to customers."
+          action={
+            <Button asChild className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
               <Link to="/seller/products/add">
-                <ButtonAny className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
-                  <Plus className="w-4 h-4" />
-                  Add Product
-                </ButtonAny>
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                Add Your First Product
               </Link>
-            </div>
+            </Button>
           }
         />
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <MetricCard 
-            icon={Package} 
-            label="Total Products" 
-            value={products.length}
-            colorClass="bg-emerald-50 border-emerald-100 text-emerald-600"
-            variant="bordered"
-          />
-          <MetricCard 
-            icon={CheckCircle} 
-            label="Active Products" 
-            value={activeCount}
-            colorClass="bg-green-50 border-green-100 text-green-600"
-            variant="bordered"
-          />
-          <MetricCard 
-            icon={XCircle} 
-            label="Inactive Products" 
-            value={inactiveCount}
-            colorClass="bg-slate-50 border-slate-200 text-slate-600"
-            variant="bordered"
-          />
+      ) : filteredProducts.length === 0 ? (
+        <EmptyState
+          icon={ShoppingBag}
+          title="No matching products"
+          description="Try clearing your search or changing the status filter."
+          actionLabel="Clear Filters"
+          onAction={() => {
+            setSearchQuery('');
+            setStatusFilter('all');
+          }}
+          compact
+        />
+      ) : (
+        <div className="space-y-4">
+          {filteredProducts.map((product) => (
+            <ProductCard
+              key={product.product_id || product._id}
+              product={product}
+              onEdit={onUpdateProduct}
+              onManagePriceInventory={onManagePriceInventory}
+              onManageSku={onManageSku}
+              onRequestDelete={setPendingDeleteProduct}
+              onChangeStatus={onChangeStatus}
+            />
+          ))}
         </div>
+      )}
 
-        {loading ? (
-          <div className="bg-white rounded-xl border p-12 text-center">
-            <LoadingSpinner size="lg" className="mx-auto mb-4" />
-            <p className="text-gray-500">Loading products...</p>
-          </div>
-        ) : products.length === 0 ? (
-          <div className="bg-white rounded-xl border border-dashed p-12 text-center">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <ShoppingBag className="w-8 h-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No products found</h3>
-            <p className="text-gray-500 mb-6 max-w-md mx-auto">
-              Get started by adding your first product. Products help you showcase what you sell to customers.
-            </p>
-            <Link to="/seller/products/add">
-              <ButtonAny className="gap-2 bg-emerald-600 hover:bg-emerald-700">
-                <Plus className="w-4 h-4" />
-                Add Your First Product
-              </ButtonAny>
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {products.map((product) => (
-              <ProductCard
-                key={product.product_id || product._id}
-                product={product}
-                onEdit={onUpdateProduct}
-                onManagePriceInventory={onManagePriceInventory}
-                onManageSku={onManageSku}
-                onDelete={onDeleteProduct}
-                onChangeStatus={onChangeStatus}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      <ConfirmationModal
+        isOpen={Boolean(pendingDeleteProduct)}
+        onClose={() => !deleting && setPendingDeleteProduct(null)}
+        onConfirm={handleConfirmDelete}
+        title="Delete Product"
+        message={`Are you sure you want to delete "${pendingDeleteProduct?.product_name || pendingDeleteProduct?.productName || 'this product'}"? This action cannot be undone.`}
+        confirmText="Delete Product"
+        variant="destructive"
+        submitting={deleting}
+      />
     </div>
   );
 };

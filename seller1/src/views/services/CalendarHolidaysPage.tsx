@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Palmtree, AlertTriangle, CheckCircle, Power, ShieldAlert, Calendar } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
@@ -65,20 +67,18 @@ const CalendarHolidaysPage: React.FC = () => {
     }
   };
 
-  const breadcrumbs = [
-    { label: 'Dashboard', href: '/seller/dashboard' },
-    { label: 'Calendar', href: '/seller/calendar' },
-    { label: 'Holiday Mode' }
-  ];
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Holiday Mode"
         subtitle="Temporarily take your services offline for vacations, public holidays, or scheduled breaks."
-        breadcrumbs={breadcrumbs}
-        badgeText="Store Control"
-        badgeIcon={<Palmtree className="h-3.5 w-3.5 text-blue-600" />}
+        onRefresh={loadSettings}
+        isRefreshing={loading}
+        actions={
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/calendar/hours">Working Hours</Link>
+          </Button>
+        }
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

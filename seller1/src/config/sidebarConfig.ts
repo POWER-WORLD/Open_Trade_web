@@ -1,10 +1,10 @@
 import { CORE_MODULES } from './modules/coreModules';
 import { GOODS_MODULES } from './modules/goodsModules';
 import { SERVICE_MODULES } from './modules/serviceModules';
-import { DELIVERY_FLEET_MODULES, DELIVERY_FLEET_MODULE } from './modules/deliveryFleetModule';
-import { SERVICE_WORKFORCE_MODULES, SERVICE_WORKFORCE_MODULE } from './modules/serviceWorkforceModule';
+import { DELIVERY_FLEET_MODULES } from './modules/deliveryFleetModule';
+import { SERVICE_WORKFORCE_MODULES } from './modules/serviceWorkforceModule';
 
-export { DELIVERY_FLEET_MODULE, SERVICE_WORKFORCE_MODULE, DELIVERY_FLEET_MODULES, SERVICE_WORKFORCE_MODULES };
+export { DELIVERY_FLEET_MODULES, SERVICE_WORKFORCE_MODULES };
 
 export const SPACE_TYPES = {
   GOODS: 'goods',

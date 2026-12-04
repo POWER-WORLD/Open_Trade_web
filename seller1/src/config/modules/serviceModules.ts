@@ -33,7 +33,7 @@ export const SERVICE_MODULES = [
     description: 'Manage your services',
     submenus: [
       { label: 'All Services', route: '/seller/services' },
-      { label: 'add Services', route: '/seller/services/add' }
+      { label: 'Add Service', route: '/seller/services/add' }
     ]
   },
   // OPERATIONS - Availability

@@ -171,23 +171,11 @@ export const PaymentPayoutsPage: React.FC = () => {
           title="Payout Requests"
           subtitle="Request transfers from your available balance to your active bank, UPI, or PayPal credentials."
           variant="gradient"
-          badgeText="Payout Management"
-          badgeIcon={<Landmark className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Financials', href: '/seller/payments' },
-            { label: 'Payout Requests' }
-          ]}
+          onRefresh={() => loadPayoutData(false)}
+          isRefreshing={loading}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => loadPayoutData(false)}
-              disabled={loading}
-              className="gap-2 rounded-xl bg-white/80 border-slate-200 text-slate-800 shadow-sm"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/payments/settings">Payment Settings</Link>
             </Button>
           }
         />

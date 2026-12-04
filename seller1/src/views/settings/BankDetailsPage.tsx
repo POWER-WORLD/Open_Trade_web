@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { CreditCard, Landmark, Plus, RefreshCw, Trash2, Wallet, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FormInput } from '@/components/ui/form-input';
 import { FormSelect } from '@/components/ui/form-select';
@@ -9,8 +10,10 @@ import { FileUploadField } from '@/components/ui/file-upload-field';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest, isAbortError } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
-import { CreditCard, Landmark, Plus, RefreshCw, ShieldCheck, Trash2, Wallet } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
+import ConfirmationModal from '@/components/common/ConfirmationModal';
+import ErrorState from '@/components/common/ErrorState';
+import { FinancialSubNav } from '@/components/payments/FinancialSubNav';
 
 const createEmptyBankAccount = () => ({
   accountHolderName: '',
@@ -26,11 +29,17 @@ const sanitizeOptionalString = (value: string) => {
   return nextValue ? nextValue : undefined;
 };
 
-export const BankDetailsPage: React.FC = () => {
+interface PaymentDetailsManagerProps {
+  variant?: 'settings' | 'payments';
+}
+
+export const PaymentDetailsManager: React.FC<PaymentDetailsManagerProps> = ({ variant = 'settings' }) => {
   const { token } = useAuth() as any;
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [formData, setFormData] = useState<any>({
     bankAccounts: [createEmptyBankAccount()],
     upiIdHolderName: '',
@@ -40,47 +49,53 @@ export const BankDetailsPage: React.FC = () => {
     paypalId: ''
   });
 
+  const loadPaymentDetails = async (signal?: AbortSignal, notify = false) => {
+    if (!token) return;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const response = await apiRequest('/api/profile/payment-details', {
+        method: 'GET',
+        token,
+        signal
+      });
+      if (signal?.aborted) return;
+
+      const data = response.paymentDetails || response.paymentMethodDetails || {};
+      const incomingAccounts = Array.isArray(data.bankAccounts) ? data.bankAccounts.slice(0, 2) : [];
+
+      setFormData({
+        bankAccounts: incomingAccounts.length > 0 ? incomingAccounts : [createEmptyBankAccount()],
+        upiIdHolderName: data.upi?.idHolderName || '',
+        upiId: data.upi?.upiId || '',
+        upiQrCodeImage: data.upi?.qrCodeImage || '',
+        paypalAccountHolderName: data.paypal?.accountHolderName || '',
+        paypalId: data.paypal?.paypalId || ''
+      });
+
+      if (notify) {
+        toast({ title: 'Refreshed', description: 'Payment details refreshed successfully.' });
+      }
+    } catch (error: any) {
+      if (isAbortError(error) || signal?.aborted) return;
+      setLoadError(error.message || 'Failed to load payment details.');
+      toast({ title: 'Load Failed', description: error.message, variant: 'destructive' });
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
+    }
+  };
+
   useEffect(() => {
     if (!token) return;
     const controller = new AbortController();
-
-    const loadPaymentDetails = async () => {
-      setLoading(true);
-      try {
-        const response = await apiRequest('/api/profile/payment-details', {
-          method: 'GET',
-          token,
-          signal: controller.signal
-        });
-        if (controller.signal.aborted) return;
-
-        const data = response.paymentDetails || response.paymentMethodDetails || {};
-        const incomingAccounts = Array.isArray(data.bankAccounts) ? data.bankAccounts.slice(0, 2) : [];
-
-        setFormData({
-          bankAccounts: incomingAccounts.length > 0 ? incomingAccounts : [createEmptyBankAccount()],
-          upiIdHolderName: data.upi?.idHolderName || '',
-          upiId: data.upi?.upiId || '',
-          upiQrCodeImage: data.upi?.qrCodeImage || '',
-          paypalAccountHolderName: data.paypal?.accountHolderName || '',
-          paypalId: data.paypal?.paypalId || ''
-        });
-      } catch (error: any) {
-        if (isAbortError(error) || controller.signal.aborted) return;
-        toast({ title: 'Load Failed', description: error.message, variant: 'destructive' });
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    loadPaymentDetails();
+    loadPaymentDetails(controller.signal, false);
     return () => controller.abort();
-  }, [token, toast]);
+  }, [token]);
 
-  const setBankField = (index: number, field: string) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const value = event.target.value;
+  const setBankField = (index: number, field: string) => (event: { target: { value: string | string[] } }) => {
+    const value = Array.isArray(event.target.value) ? event.target.value[0] || '' : event.target.value;
     setFormData((prev: any) => ({
       ...prev,
       bankAccounts: prev.bankAccounts.map((account: any, accountIndex: number) =>
@@ -111,12 +126,8 @@ export const BankDetailsPage: React.FC = () => {
     setFormData((prev: any) => ({ ...prev, upiQrCodeImage: '' }));
   };
 
-  const resetPaymentDetails = async () => {
+  const handleConfirmReset = async () => {
     if (!token) return;
-
-    const confirmed = window.confirm('Clear all saved payment details? This action cannot be undone.');
-    if (!confirmed) return;
-
     setSaving(true);
     try {
       await apiRequest('/api/profile/payment-details', {
@@ -132,7 +143,7 @@ export const BankDetailsPage: React.FC = () => {
         paypalAccountHolderName: '',
         paypalId: ''
       });
-
+      setConfirmResetOpen(false);
       toast({ title: 'Cleared', description: 'All payment details have been removed.' });
     } catch (error: any) {
       toast({ title: 'Clear Failed', description: error.message, variant: 'destructive' });
@@ -144,12 +155,12 @@ export const BankDetailsPage: React.FC = () => {
   const buildPayload = () => {
     const bankAccounts = formData.bankAccounts
       .map((account: any) => ({
-        accountHolderName: account.accountHolderName.trim(),
-        bankName: account.bankName.trim(),
-        accountNumber: account.accountNumber.trim(),
-        ifscCode: account.ifscCode.trim(),
-        branchName: account.branchName.trim(),
-        accountType: account.accountType
+        accountHolderName: (account.accountHolderName || '').trim(),
+        bankName: (account.bankName || '').trim(),
+        accountNumber: (account.accountNumber || '').trim(),
+        ifscCode: (account.ifscCode || '').trim(),
+        branchName: (account.branchName || '').trim(),
+        accountType: account.accountType || ''
       }))
       .filter((account: any) => account.accountHolderName || account.bankName || account.accountNumber || account.ifscCode || account.branchName || account.accountType);
 
@@ -207,71 +218,44 @@ export const BankDetailsPage: React.FC = () => {
     }
   };
 
+  const isPaymentsVariant = variant === 'payments';
+
   return (
     <>
       <Helmet>
-        <title>Bank Details - Seller Dashboard</title>
+        <title>{isPaymentsVariant ? 'Payment Settings' : 'Bank Details'} - Seller Dashboard</title>
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
         <PageHeader
-          title="Bank Details"
-          subtitle="Keep your payout accounts, UPI, and PayPal details organized in a cleaner workspace designed for quick edits and safe review."
-          variant="simple"
-          badgeText="Secure payout settings"
-          badgeIcon={<ShieldCheck className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Settings', href: '/seller/settings/Profileinfo' },
-            { label: 'Bank Details' }
-          ]}
-          actions={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={async () => {
-                setLoading(true);
-                try {
-                  const response = await apiRequest('/api/profile/payment-details', {
-                    method: 'GET',
-                    token
-                  });
-                  const data = response.paymentDetails || response.paymentMethodDetails || {};
-                  const incomingAccounts = Array.isArray(data.bankAccounts) ? data.bankAccounts.slice(0, 2) : [];
-                  setFormData({
-                    bankAccounts: incomingAccounts.length > 0 ? incomingAccounts : [createEmptyBankAccount()],
-                    upiIdHolderName: data.upi?.idHolderName || '',
-                    upiId: data.upi?.upiId || '',
-                    upiQrCodeImage: data.upi?.qrCodeImage || '',
-                    paypalAccountHolderName: data.paypal?.accountHolderName || '',
-                    paypalId: data.paypal?.paypalId || ''
-                  });
-                  toast({ title: 'Refreshed', description: 'Bank details refreshed successfully.' });
-                } catch (error: any) {
-                  toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              disabled={loading || saving}
-              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          }
+          title={isPaymentsVariant ? 'Payment Settings' : 'Bank Details'}
+          subtitle="Configure your bank accounts, UPI, and PayPal credentials for settlement payouts."
+          variant={isPaymentsVariant ? 'gradient' : 'simple'}
+          onRefresh={() => loadPaymentDetails(undefined, true)}
+          isRefreshing={loading || saving}
         />
 
-        <form onSubmit={handleSave} className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-sm sm:p-8">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
+        {isPaymentsVariant && <FinancialSubNav />}
+
+        {loadError && (
+          <ErrorState
+            message={loadError}
+            onRetry={() => loadPaymentDetails(undefined, false)}
+            retrying={loading}
+            compact
+          />
+        )}
+
+        <form onSubmit={handleSave} className="space-y-6 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-border bg-muted/30 p-5 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600">
-                  <Landmark className="h-5 w-5" />
+                  <Landmark className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-900">Bank 1 Details</h2>
-                  <p className="text-sm text-slate-500">Primary payout account, required for settlement.</p>
+                  <h2 className="text-base font-semibold text-foreground">Bank 1 Details</h2>
+                  <p className="text-xs text-muted-foreground">Primary payout account, required for settlement.</p>
                 </div>
               </div>
 
@@ -296,15 +280,15 @@ export const BankDetailsPage: React.FC = () => {
               </div>
             </div>
 
-            {formData.bankAccounts.length > 1 && (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
+            {formData.bankAccounts.length > 1 ? (
+              <div className="rounded-2xl border border-border bg-muted/30 p-5 shadow-sm">
                 <div className="flex items-center gap-3">
                   <div className="rounded-2xl bg-sky-500/10 p-3 text-sky-600">
-                    <CreditCard className="h-5 w-5" />
+                    <CreditCard className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">Bank 2 Details</h2>
-                    <p className="text-sm text-slate-500">Optional backup account for failover payouts.</p>
+                    <h2 className="text-base font-semibold text-foreground">Bank 2 Details</h2>
+                    <p className="text-xs text-muted-foreground">Optional backup account for failover payouts.</p>
                   </div>
                 </div>
                 <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -327,39 +311,52 @@ export const BankDetailsPage: React.FC = () => {
                   />
                 </div>
               </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center space-y-3 rounded-2xl border border-dashed border-border bg-muted/10 p-6 text-center">
+                <Plus className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
+                <div className="space-y-1">
+                  <h2 className="text-sm font-semibold text-foreground">Secondary Bank Account</h2>
+                  <p className="max-w-xs text-xs text-muted-foreground">
+                    Add an optional backup bank account for settlement payouts.
+                  </p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={addSecondBankAccount} disabled={loading || saving} className="rounded-xl">
+                  Add Second Bank Account
+                </Button>
+              </div>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-3">
-            {formData.bankAccounts.length < 2 && (
-              <Button type="button" variant="outline" onClick={addSecondBankAccount} disabled={loading || saving} className="gap-2 rounded-xl">
-                <Plus className="h-4 w-4" />
-                Add second bank account
+          {formData.bankAccounts.length > 1 && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={removeSecondBankAccount}
+                disabled={loading || saving}
+                className="gap-2 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Remove Second Bank Account
               </Button>
-            )}
-            {formData.bankAccounts.length > 1 && (
-              <Button type="button" variant="outline" onClick={removeSecondBankAccount} disabled={loading || saving} className="gap-2 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800">
-                <Trash2 className="h-4 w-4" />
-                Remove second bank account
-              </Button>
-            )}
-          </div>
+            </div>
+          )}
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 space-y-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-violet-500/10 p-3 text-violet-600">
-                <Wallet className="h-5 w-5" />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-border bg-muted/30 p-5 space-y-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="rounded-2xl bg-violet-500/10 p-3 text-violet-600">
+                  <Wallet className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">UPI Details</h2>
+                  <p className="text-xs text-muted-foreground">Fast digital payment credentials and QR upload.</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">UPI Details</h2>
-                <p className="text-sm text-slate-500">Fast digital payment credentials and QR upload.</p>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <FormInput label="UPI Holder Name" value={formData.upiIdHolderName} onChange={setField('upiIdHolderName')} disabled={loading || saving} />
+                <FormInput label="UPI ID" value={formData.upiId} onChange={setField('upiId')} disabled={loading || saving} />
               </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInput label="UPI Holder Name" value={formData.upiIdHolderName} onChange={setField('upiIdHolderName')} disabled={loading || saving} />
-              <FormInput label="UPI ID" value={formData.upiId} onChange={setField('upiId')} disabled={loading || saving} />
-            </div>
-            <div className="space-y-2">
               <FileUploadField
                 label="UPI QR Code"
                 value={formData.upiQrCodeImage}
@@ -374,37 +371,56 @@ export const BankDetailsPage: React.FC = () => {
                 disabled={loading || saving}
               />
             </div>
-          </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 space-y-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-indigo-500/10 p-3 text-indigo-600">
-                <CreditCard className="h-5 w-5" />
+            <div className="rounded-2xl border border-border bg-muted/30 p-5 space-y-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="rounded-2xl bg-indigo-500/10 p-3 text-indigo-600">
+                  <CreditCard className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">PayPal Details</h2>
+                  <p className="text-xs text-muted-foreground">Optional global payout route for supported markets.</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">PayPal Details</h2>
-                <p className="text-sm text-slate-500">Optional global payout route for supported markets.</p>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <FormInput label="PayPal Holder Name" value={formData.paypalAccountHolderName} onChange={setField('paypalAccountHolderName')} disabled={loading || saving} />
+                <FormInput label="PayPal Email / ID" value={formData.paypalId} onChange={setField('paypalId')} disabled={loading || saving} />
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormInput label="PayPal Holder Name" value={formData.paypalAccountHolderName} onChange={setField('paypalAccountHolderName')} disabled={loading || saving} />
-              <FormInput label="PayPal Email / ID" value={formData.paypalId} onChange={setField('paypalId')} disabled={loading || saving} />
-            </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button type="submit" disabled={loading || saving} className="gap-2 rounded-xl bg-slate-900 px-5 text-white shadow-lg shadow-slate-900/15 hover:bg-slate-800">
+          <div className="flex flex-wrap gap-3 border-t border-border pt-4">
+            <Button type="submit" disabled={loading || saving} className="gap-2 rounded-xl px-5">
               {saving ? 'Saving...' : 'Save Payment Details'}
             </Button>
-            <Button type="button" variant="outline" onClick={resetPaymentDetails} disabled={loading || saving} className="gap-2 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800">
-              <RefreshCw className="h-4 w-4" />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmResetOpen(true)}
+              disabled={loading || saving}
+              className="gap-2 rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
               {saving ? 'Clearing...' : 'Reset Payment Details'}
             </Button>
           </div>
         </form>
       </div>
+
+      <ConfirmationModal
+        isOpen={confirmResetOpen}
+        onClose={() => !saving && setConfirmResetOpen(false)}
+        onConfirm={handleConfirmReset}
+        title="Clear Payment Details"
+        message="Clear all saved bank account, UPI, and PayPal details? This action cannot be undone."
+        confirmText="Clear Details"
+        variant="destructive"
+        submitting={saving}
+      />
     </>
   );
 };
+
+export const BankDetailsPage: React.FC = () => <PaymentDetailsManager variant="settings" />;
 
 export default BankDetailsPage;

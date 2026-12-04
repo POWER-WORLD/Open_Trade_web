@@ -1,11 +1,12 @@
 import React, { Suspense, lazy } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from './components/ProtectedRoute';
 import SellerLayout from './components/layout/SellerLayout';
 import { LoadingSpinner } from './components/ui/loading-spinner';
+import { Button } from './components/ui/button';
 import { Toaster } from 'react-hot-toast';
 
 const SellerRegistrationPage = lazy(() => import('./views/sellerloginragistration/SellerRegistrationPage'));
@@ -236,7 +237,25 @@ function App() {
           <Route path="/seller/workforce/analytics" element={<ProtectedRoute><SellerLayout><ServiceWorkforceAnalyticsPage /></SellerLayout></ProtectedRoute>} />
 
           {/* 404 Fallback */}
-          <Route path="*" element={<div className="p-10 text-center"><h1>404 - Page Not Found</h1></div>} />
+          <Route
+            path="*"
+            element={
+              <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center text-foreground">
+                <div className="max-w-md space-y-4 rounded-2xl border border-border bg-card p-8 shadow-sm">
+                  <p className="text-sm font-semibold uppercase tracking-wider text-primary">404</p>
+                  <h1 className="text-2xl font-bold tracking-tight text-foreground">Page Not Found</h1>
+                  <p className="text-sm text-muted-foreground">
+                    The seller portal page you requested does not exist or has been moved.
+                  </p>
+                  <div className="pt-2">
+                    <Button asChild>
+                      <Link to="/seller/dashboard">Go to Dashboard</Link>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            }
+          />
           </Routes>
         </Suspense>
         <Toaster position="top-right" />

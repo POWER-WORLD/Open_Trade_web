@@ -1,16 +1,19 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-interface BaseModalProps {
+export interface BaseModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   description?: string;
   icon?: React.ComponentType<{ className?: string }>;
-  iconColorClass?: string; // e.g. "bg-slate-900 text-white"
+  iconColorClass?: string;
   children: React.ReactNode;
   actions?: React.ReactNode;
-  maxWidthClass?: string; // e.g. "max-w-md", "max-w-lg"
+  maxWidthClass?: string;
+  closeDisabled?: boolean;
+  className?: string;
 }
 
 export const BaseModal: React.FC<BaseModalProps> = ({
@@ -19,64 +22,116 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   title,
   description,
   icon: Icon,
-  iconColorClass = 'bg-slate-900 text-white',
+  iconColorClass = 'bg-primary/10 text-primary',
   children,
   actions,
   maxWidthClass = 'max-w-md',
+  closeDisabled = false,
+  className,
 }) => {
-  // Prevent body scroll when modal is open
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    if (isOpen) {
-      document.body.classList.add('overflow-hidden');
-    } else {
-      document.body.classList.remove('overflow-hidden');
-    }
-    return () => {
-      document.body.classList.remove('overflow-hidden');
+    if (!isOpen) return;
+
+    const previousFocused = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    // Move initial focus inside dialog for keyboard and screen reader users
+    const focusTimer = window.setTimeout(() => {
+      dialogRef.current?.focus();
+    }, 0);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !closeDisabled) {
+        event.preventDefault();
+        onClose();
+      }
     };
-  }, [isOpen]);
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocused?.focus?.();
+    };
+  }, [isOpen, onClose, closeDisabled]);
 
   if (!isOpen) return null;
 
+  const handleBackdropClick = () => {
+    if (!closeDisabled) {
+      onClose();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm transition-all duration-300">
-      <div 
-        className="fixed inset-0" 
-        onClick={onClose}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm"
+      role="presentation"
+    >
+      <div
+        className="fixed inset-0"
+        onClick={handleBackdropClick}
         aria-hidden="true"
       />
-      <div className={`relative w-full ${maxWidthClass} space-y-4 rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)] z-10 transition-transform duration-300 transform scale-100`}>
-        {/* Close button */}
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
-          title="Close modal"
-        >
-          <X className="h-5 w-5" />
-        </button>
-
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
+        className={cn(
+          'relative z-10 flex max-h-[90vh] w-full flex-col rounded-2xl border border-border bg-card text-card-foreground shadow-2xl outline-none',
+          maxWidthClass,
+          className
+        )}
+      >
         {/* Header */}
-        <div className="flex items-start gap-3">
-          {Icon && (
-            <div className={`rounded-2xl p-3 shrink-0 ${iconColorClass}`}>
-              <Icon className="h-5 w-5" />
-            </div>
-          )}
-          <div className="space-y-1 pr-6">
-            <h3 className="text-lg font-semibold text-slate-900 leading-none">{title}</h3>
-            {description && (
-              <p className="text-sm text-slate-500 leading-normal">{description}</p>
+        <div className="flex items-start justify-between gap-3 border-b border-border px-6 py-5">
+          <div className="flex items-start gap-3">
+            {Icon && (
+              <div className={cn('shrink-0 rounded-xl p-2.5', iconColorClass)} aria-hidden="true">
+                <Icon className="h-5 w-5" />
+              </div>
             )}
+            <div className="space-y-1">
+              <h2 id={titleId} className="text-lg font-semibold leading-snug text-foreground">
+                {title}
+              </h2>
+              {description && (
+                <p id={descriptionId} className="text-sm leading-normal text-muted-foreground">
+                  {description}
+                </p>
+              )}
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={closeDisabled}
+            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
 
-        {/* Body Content */}
-        <div className="py-2 text-sm text-slate-600">{children}</div>
+        {/* Scrollable Body Content */}
+        <div className="max-h-[80vh] overflow-y-auto px-6 py-4 text-sm text-foreground">
+          {children}
+        </div>
 
         {/* Footer Actions */}
         {actions && (
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-muted/30 px-6 py-4">
             {actions}
           </div>
         )}

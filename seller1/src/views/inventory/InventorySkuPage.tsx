@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Search, RefreshCw, PencilLine, Save } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { Search, PencilLine, Save } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -213,15 +213,11 @@ const InventorySkuPage = () => {
 				title="SKU Management"
 				subtitle="Manage product SKU and barcode identifiers from one place."
 				variant="gradient"
-				breadcrumbs={[
-					{ label: 'Home', href: '/seller' },
-					{ label: 'Inventory', href: '/seller/inventory' },
-					{ label: 'SKU' }
-				]}
+				onRefresh={() => loadRows()}
+				isRefreshing={loading}
 				actions={
-					<Button type="button" variant="outline" onClick={() => loadRows()}>
-						<RefreshCw className="w-4 h-4 mr-2" />
-						Refresh
+					<Button asChild variant="outline" size="sm" className="rounded-xl">
+						<Link to="/seller/inventory">Price &amp; Stock</Link>
 					</Button>
 				}
 			/>
@@ -234,6 +230,7 @@ const InventorySkuPage = () => {
 							<Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
 							<input
 								type="text"
+								aria-label="Search SKU by product, ID, SKU, or barcode"
 								value={searchText}
 								onChange={(event: React.ChangeEvent<HTMLInputElement>) => setSearchText(event.target.value)}
 								placeholder="Search by product, product id, sku, barcode"
@@ -241,6 +238,7 @@ const InventorySkuPage = () => {
 							/>
 						</div>
 						<select
+							aria-label="Filter SKUs by status"
 							value={statusFilter}
 							onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value)}
 							className="w-full rounded-lg border border-gray-300 py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

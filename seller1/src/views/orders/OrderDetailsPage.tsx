@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft as FiArrowLeft,
-  Calendar as FiCalendar,
   CheckCircle as FiCheckCircle,
+  ChevronRight,
   Clock as FiClock,
   CreditCard as FiCreditCard,
   FileText as FiFileText,
@@ -16,6 +16,7 @@ import {
   User as FiUser,
   XCircle as FiXCircle,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 import {
   ActivityTimelineCard,
@@ -666,29 +667,56 @@ export default function OrderDetailsPage(): JSX.Element {
         <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-              <FiCalendar className="h-3.5 w-3.5" />
-              Order operations overview
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate('/seller/orders')}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
-              >
-                <FiArrowLeft className="h-4 w-4" />
-              </button>
-              <div className="flex flex-col">
-                <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                  {order ? (order.orderNumber || `Order #${order.id.slice(-8).toUpperCase()}`) : 'Order Details'}
-                </h1>
-                {order && (
-                  <p className="mt-1 font-mono text-xs text-slate-500">
-                    ID: {order.id} {order.orderNumber && order.orderNumber !== order.id ? `• Reference: ${order.orderNumber}` : ''}
-                  </p>
-                )}
-                <p className="mt-1 text-sm leading-6 text-slate-700 sm:text-base">Track fulfillment, payment, and customer context in a seller-first order workspace.</p>
+            <nav aria-label="Breadcrumb">
+              <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-600">
+                <li className="inline-flex items-center gap-1.5">
+                  <span>Sales Management</span>
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Link to="/seller/orders" className="hover:text-blue-700 transition-colors">Orders</Link>
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <span aria-current="page" className="font-semibold text-slate-900">
+                    {order ? (order.orderNumber || `Order #${order.id.slice(-8).toUpperCase()}`) : 'Order Details'}
+                  </span>
+                </li>
+              </ol>
+            </nav>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  aria-label="Back to orders"
+                  onClick={() => navigate('/seller/orders')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
+                >
+                  <FiArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div className="flex flex-col">
+                  <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                    {order ? (order.orderNumber || `Order #${order.id.slice(-8).toUpperCase()}`) : 'Order Details'}
+                  </h1>
+                  {order && (
+                    <p className="mt-1 font-mono text-xs text-slate-500">
+                      ID: {order.id} {order.orderNumber && order.orderNumber !== order.id ? `• Reference: ${order.orderNumber}` : ''}
+                    </p>
+                  )}
+                  <p className="mt-1 text-sm leading-6 text-slate-700 sm:text-base">Track fulfillment, payment, and customer context in a seller-first order workspace.</p>
+                </div>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void fetchOrder()}
+                disabled={loading}
+                className="gap-2 rounded-xl bg-white/90"
+              >
+                <FiRefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Refresh
+              </Button>
             </div>
             {order && (
               <div className="flex flex-wrap items-center gap-2">

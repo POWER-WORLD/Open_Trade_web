@@ -8,6 +8,10 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import FilterBar from '@/components/common/FilterBar';
+import BaseModal from '@/components/common/BaseModal';
+import ConfirmationModal from '@/components/common/ConfirmationModal';
+import StatusBadge from '@/components/common/StatusBadge';
+import ErrorState from '@/components/common/ErrorState';
 import { formatCurrency } from '@/utils/formatters';
 import { getProducts } from '@/services/productService';
 import { getServices } from '@/services/serviceService';
@@ -34,6 +38,7 @@ const DEFAULT_FORM_STATE = {
 const PromotionsFlashSalesPage: React.FC = () => {
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [offers, setOffers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -41,6 +46,8 @@ const PromotionsFlashSalesPage: React.FC = () => {
   const [editingOffer, setEditingOffer] = useState<any | null>(null);
   const [formState, setFormState] = useState(DEFAULT_FORM_STATE);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingDeleteOffer, setPendingDeleteOffer] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [page, setPage] = useState(1);
 
   // Catalog items lists for targets selection
@@ -51,6 +58,7 @@ const PromotionsFlashSalesPage: React.FC = () => {
   const fetchOffers = async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const filters: Record<string, string> = {};
       if (statusFilter !== 'all') {
@@ -61,8 +69,10 @@ const PromotionsFlashSalesPage: React.FC = () => {
       }
       const response = await getOffers({ token, searchParams: filters });
       setOffers(Array.isArray(response?.offers) ? response.offers : []);
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to load offers');
+    } catch (err: any) {
+      const message = err?.message || 'Failed to load offers';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -149,17 +159,18 @@ const PromotionsFlashSalesPage: React.FC = () => {
     }
   };
 
-  const handleDeleteOffer = async (offer: any) => {
-    if (!token) return;
-    const offerTitle = offer.offer_title;
-    if (!window.confirm(`Are you sure you want to delete offer '${offerTitle}'?`)) return;
-
+  const handleConfirmDeleteOffer = async () => {
+    if (!token || !pendingDeleteOffer) return;
+    setDeleting(true);
     try {
-      await deleteOffer({ token, offer_id: offer.offer_id });
+      await deleteOffer({ token, offer_id: pendingDeleteOffer.offer_id });
       toast.success('Offer deleted');
+      setPendingDeleteOffer(null);
       fetchOffers();
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to delete offer');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete offer');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -293,19 +304,7 @@ const PromotionsFlashSalesPage: React.FC = () => {
     {
       key: 'status',
       label: 'Status',
-      render: (row: any) => {
-        const currentStatus = row.offer_status || 'active';
-        let color = 'bg-slate-100 text-slate-800 border-slate-200';
-        if (currentStatus === 'active') color = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        if (currentStatus === 'inactive') color = 'bg-amber-50 text-amber-700 border-amber-200';
-        if (currentStatus === 'expired') color = 'bg-rose-50 text-rose-700 border-rose-200';
-
-        return (
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${color} capitalize`}>
-            {currentStatus}
-          </span>
-        );
-      }
+      render: (row: any) => <StatusBadge status={row.offer_status || 'active'} />
     },
     {
       key: 'actions',
@@ -313,27 +312,33 @@ const PromotionsFlashSalesPage: React.FC = () => {
       render: (row: any) => (
         <div className="flex items-center justify-end gap-2">
           <button
+            type="button"
             title="Toggle Status"
+            aria-label={`Toggle status for ${row.offer_title}`}
             onClick={() => handleToggleStatus(row)}
             className={`p-1.5 rounded-lg border transition hover:bg-slate-50 cursor-pointer ${
               row.offer_status === 'active' ? 'text-emerald-600 border-emerald-100' : 'text-slate-400 border-slate-200'
             }`}
           >
-            <Power className="w-4 h-4" />
+            <Power className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             title="Edit Offer"
+            aria-label={`Edit ${row.offer_title}`}
             onClick={() => handleOpenEditModal(row)}
             className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
           >
-            <Pencil className="w-4 h-4" />
+            <Pencil className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             title="Delete Offer"
-            onClick={() => handleDeleteOffer(row)}
+            aria-label={`Delete ${row.offer_title}`}
+            onClick={() => setPendingDeleteOffer(row)}
             className="p-1.5 rounded-lg border border-rose-100 text-rose-600 hover:bg-rose-50 cursor-pointer"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )
@@ -352,15 +357,19 @@ const PromotionsFlashSalesPage: React.FC = () => {
       <PageHeader
         title="Promotions & Deals"
         subtitle="Configure seasonal campaigns, set flash sale durations, and assign targeted items or collection discounts."
-        badgeText="Flash Sales Manager"
-        badgeIcon={<Percent className="h-3.5 w-3.5" />}
+        onRefresh={fetchOffers}
+        isRefreshing={loading}
         actions={
-          <Button onClick={handleOpenCreateModal} className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 flex items-center gap-1.5 rounded-xl py-2 px-4">
-            <Plus className="w-4 h-4" />
+          <Button size="sm" onClick={handleOpenCreateModal} className="rounded-xl gap-1.5">
+            <Plus className="w-4 h-4" aria-hidden="true" />
             Add Promotion
           </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchOffers} retrying={loading} compact />
+      )}
 
       <Card>
         <CardContent className="p-6 space-y-6">
@@ -403,61 +412,74 @@ const PromotionsFlashSalesPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Creation / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-200 relative">
-            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500" />
-            
-            <div className="flex items-center justify-between p-6 border-b border-slate-100">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  {editingOffer ? 'Edit Promotion Deal' : 'Add New Promotion Deal'}
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">Specify catalog items and scheduled discount rates.</p>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 transition p-1.5 rounded-xl hover:bg-slate-50 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[72vh] overflow-y-auto">
+      <BaseModal
+        isOpen={modalOpen}
+        onClose={() => !submitting && setModalOpen(false)}
+        closeDisabled={submitting}
+        title={editingOffer ? 'Edit Promotion Deal' : 'Add New Promotion Deal'}
+        description="Specify catalog items and scheduled discount rates."
+        icon={Percent}
+        iconColorClass="bg-pink-50 text-pink-600"
+        maxWidthClass="max-w-2xl"
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setModalOpen(false)}
+              disabled={submitting}
+              className="rounded-xl"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="offer-editor-form"
+              disabled={submitting}
+              className="rounded-xl min-w-[120px]"
+            >
+              {submitting ? <LoadingSpinner size="sm" className="text-primary-foreground" /> : 'Save Offer'}
+            </Button>
+          </>
+        }
+      >
+        <form id="offer-editor-form" onSubmit={handleSubmit} className="space-y-4">
               {/* Title */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Promotion Title *</label>
+                <label htmlFor="offerTitleInput" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Promotion Title *</label>
                 <input
+                  id="offerTitleInput"
                   type="text"
                   required
                   placeholder="e.g. Clearance Sale, Black Friday Week"
                   value={formState.offer_title}
                   onChange={(e) => setFormState({ ...formState, offer_title: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                 />
               </div>
 
               {/* Description */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Description</label>
+                <label htmlFor="offerDescriptionInput" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Description</label>
                 <input
+                  id="offerDescriptionInput"
                   type="text"
                   placeholder="e.g. 20% price cut on select catalog items"
                   value={formState.offer_description}
                   onChange={(e) => setFormState({ ...formState, offer_description: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-border pt-4">
                 {/* Discount Type */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Deal Type</label>
+                  <label htmlFor="offerDealType" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Deal Type</label>
                   <select
+                    id="offerDealType"
                     value={formState.offer_discount_type}
                     onChange={(e) => setFormState({ ...formState, offer_discount_type: e.target.value as any })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   >
                     <option value="percentage">Percentage Off (%)</option>
                     <option value="flat">Flat Price Cut (INR)</option>
@@ -467,25 +489,27 @@ const PromotionsFlashSalesPage: React.FC = () => {
 
                 {/* Discount Value */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Discount Value *</label>
+                  <label htmlFor="offerDiscountValue" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Discount Value *</label>
                   <input
+                    id="offerDiscountValue"
                     type="number"
                     required
                     min="0"
                     placeholder="e.g. 20"
                     value={formState.offer_discount_value || ''}
                     onChange={(e) => setFormState({ ...formState, offer_discount_value: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   />
                 </div>
 
                 {/* Status */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Status</label>
+                  <label htmlFor="offerStatusInput" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Status</label>
                   <select
+                    id="offerStatusInput"
                     value={formState.offer_status}
                     onChange={(e) => setFormState({ ...formState, offer_status: e.target.value as any })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   >
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
@@ -493,37 +517,40 @@ const PromotionsFlashSalesPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border pt-4">
                 {/* Start Date */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Launch Date</label>
+                  <label htmlFor="offerValidFrom" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Launch Date</label>
                   <input
+                    id="offerValidFrom"
                     type="date"
                     value={formState.offer_valid_from}
                     onChange={(e) => setFormState({ ...formState, offer_valid_from: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   />
                 </div>
 
                 {/* End Date */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Closure Date</label>
+                  <label htmlFor="offerValidUntil" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Closure Date</label>
                   <input
+                    id="offerValidUntil"
                     type="date"
                     value={formState.offer_valid_until}
                     onChange={(e) => setFormState({ ...formState, offer_valid_until: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   />
                 </div>
               </div>
 
               {/* Scope Selection */}
-              <div className="border-t border-slate-100 pt-4">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Applicable To</label>
+              <div className="border-t border-border pt-4">
+                <label htmlFor="offerApplicableTo" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Applicable To</label>
                 <select
+                  id="offerApplicableTo"
                   value={formState.applicableTo}
                   onChange={(e) => setFormState({ ...formState, applicableTo: e.target.value as any, targetIds: [] })}
-                  className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                 >
                   <option value="all">Entire Catalog (All items in shop)</option>
                   <option value="products">Specific Products only</option>
@@ -533,18 +560,18 @@ const PromotionsFlashSalesPage: React.FC = () => {
 
               {/* Target Items Checklist */}
               {formState.applicableTo !== 'all' && (
-                <div className="space-y-2 border border-slate-100 rounded-2xl p-4 bg-slate-50/50">
-                  <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <div className="space-y-2 border border-border rounded-2xl p-4 bg-muted/30">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                     Select Target {formState.applicableTo === 'products' ? 'Products' : 'Services'} *
                   </span>
-                  
+
                   {loadingCatalog ? (
                     <div className="py-6 flex items-center justify-center">
                       <LoadingSpinner size="sm" />
                     </div>
                   ) : formState.applicableTo === 'products' ? (
                     catalogProducts.length === 0 ? (
-                      <p className="text-xs text-slate-500 py-2">No products found in your catalog. Please add products first.</p>
+                      <p className="text-xs text-muted-foreground py-2">No products found in your catalog. Please add products first.</p>
                     ) : (
                       <div className="max-h-[160px] overflow-y-auto space-y-1.5 pr-2">
                         {catalogProducts.map((p) => {
@@ -555,12 +582,12 @@ const PromotionsFlashSalesPage: React.FC = () => {
                               key={product_id}
                               type="button"
                               onClick={() => handleToggleTarget(product_id)}
-                              className="flex items-center gap-2.5 w-full text-left p-2.5 hover:bg-slate-100/50 rounded-xl transition cursor-pointer text-xs"
+                              className="flex items-center gap-2.5 w-full text-left p-2.5 hover:bg-muted rounded-xl transition cursor-pointer text-xs"
                             >
-                              {isSelected ? <CheckSquare className="w-4 h-4 text-indigo-600 shrink-0" /> : <Square className="w-4 h-4 text-slate-300 shrink-0" />}
+                              {isSelected ? <CheckSquare className="w-4 h-4 text-primary shrink-0" aria-hidden="true" /> : <Square className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />}
                               <div className="truncate">
-                                <p className="font-semibold text-slate-800 truncate">{p.product_name || p.productName}</p>
-                                <p className="text-[10px] text-slate-500 truncate">{product_id}</p>
+                                <p className="font-semibold text-foreground truncate">{p.product_name || p.productName}</p>
+                                <p className="text-xs text-muted-foreground truncate">{product_id}</p>
                               </div>
                             </button>
                           );
@@ -569,7 +596,7 @@ const PromotionsFlashSalesPage: React.FC = () => {
                     )
                   ) : (
                     catalogServices.length === 0 ? (
-                      <p className="text-xs text-slate-500 py-2">No services found in your catalog. Please add services first.</p>
+                      <p className="text-xs text-muted-foreground py-2">No services found in your catalog. Please add services first.</p>
                     ) : (
                       <div className="max-h-[160px] overflow-y-auto space-y-1.5 pr-2">
                         {catalogServices.map((s) => {
@@ -580,12 +607,12 @@ const PromotionsFlashSalesPage: React.FC = () => {
                               key={service_id}
                               type="button"
                               onClick={() => handleToggleTarget(service_id)}
-                              className="flex items-center gap-2.5 w-full text-left p-2.5 hover:bg-slate-100/50 rounded-xl transition cursor-pointer text-xs"
+                              className="flex items-center gap-2.5 w-full text-left p-2.5 hover:bg-muted rounded-xl transition cursor-pointer text-xs"
                             >
-                              {isSelected ? <CheckSquare className="w-4 h-4 text-indigo-600 shrink-0" /> : <Square className="w-4 h-4 text-slate-300 shrink-0" />}
+                              {isSelected ? <CheckSquare className="w-4 h-4 text-primary shrink-0" aria-hidden="true" /> : <Square className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />}
                               <div className="truncate">
-                                <p className="font-semibold text-slate-800 truncate">{s.service_name || s.serviceName}</p>
-                                <p className="text-[10px] text-slate-500 truncate">{service_id}</p>
+                                <p className="font-semibold text-foreground truncate">{s.service_name || s.serviceName}</p>
+                                <p className="text-xs text-muted-foreground truncate">{service_id}</p>
                               </div>
                             </button>
                           );
@@ -595,29 +622,19 @@ const PromotionsFlashSalesPage: React.FC = () => {
                   )}
                 </div>
               )}
+        </form>
+      </BaseModal>
 
-              {/* Actions Footer */}
-              <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setModalOpen(false)}
-                  className="cursor-pointer rounded-xl py-2.5 px-4"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={submitting}
-                  className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 rounded-xl py-2.5 px-6 font-semibold flex items-center justify-center min-w-[120px]"
-                >
-                  {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Save Offer'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <ConfirmationModal
+        isOpen={Boolean(pendingDeleteOffer)}
+        onClose={() => !deleting && setPendingDeleteOffer(null)}
+        onConfirm={handleConfirmDeleteOffer}
+        title="Delete Promotion"
+        message={`Are you sure you want to delete offer "${pendingDeleteOffer?.offer_title || ''}"? This action cannot be undone.`}
+        confirmText="Delete Offer"
+        variant="destructive"
+        submitting={deleting}
+      />
     </div>
   );
 };

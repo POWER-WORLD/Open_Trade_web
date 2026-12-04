@@ -28,6 +28,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
+import BaseModal from '@/components/common/BaseModal';
+import { Button } from '@/components/ui/button';
 import {
   fetchDeliveryApplications,
   submitDeliveryApplication,
@@ -157,12 +159,10 @@ function NewApplicationModal({ isOpen, onClose, onSuccess }: NewApplicationModal
     availability: 'full_time',
     vehicleType: 'Bike',
     vehicleNumber: '',
-    previousDeliveryExperience: 'Experienced with local delivery services',
-    preferredDeliveryZones: 'City Center, Commercial Zone',
-    languagePreferences: 'English, Hindi',
+    previousDeliveryExperience: '',
+    preferredDeliveryZones: '',
+    languagePreferences: '',
   });
-
-  if (!isOpen) return null;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -191,105 +191,112 @@ function NewApplicationModal({ isOpen, onClose, onSuccess }: NewApplicationModal
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
-        <div className="bg-gradient-to-r from-orange-600 to-amber-600 p-6 text-white relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center">
-              <Truck className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold">Manual Agent Onboarding</h2>
-              <p className="text-orange-100 text-xs">Directly register an applicant for your fleet</p>
-            </div>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+    <BaseModal
+      isOpen={isOpen}
+      onClose={() => !submitting && onClose()}
+      closeDisabled={submitting}
+      title="Manual Agent Onboarding"
+      description="Directly register an applicant for your fleet"
+      icon={Truck}
+      iconColorClass="bg-orange-50 text-orange-600"
+      maxWidthClass="max-w-lg"
+      actions={
+        <>
+          <Button type="button" variant="outline" onClick={onClose} disabled={submitting} className="rounded-xl">
+            Cancel
+          </Button>
+          <Button type="submit" form="manual-agent-onboard-form" disabled={submitting} className="rounded-xl">
+            {submitting ? 'Registering...' : 'Register Candidate'}
+          </Button>
+        </>
+      }
+    >
+      <form id="manual-agent-onboard-form" onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-slate-700 font-semibold mb-1">Full Legal Name *</label>
+              <label htmlFor="agentFullName" className="block text-foreground font-semibold mb-1">Full Legal Name *</label>
               <input
+                id="agentFullName"
                 type="text"
                 name="fullName"
                 required
                 value={formData.fullName}
                 onChange={handleChange}
                 placeholder="Candidate Full Name"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 py-2 border border-input rounded-xl bg-background focus:ring-2 focus:ring-ring"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">Phone Number *</label>
+              <label htmlFor="agentPhone" className="block text-foreground font-semibold mb-1">Phone Number *</label>
               <input
+                id="agentPhone"
                 type="tel"
                 name="phone"
                 required
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder="10-digit phone"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 py-2 border border-input rounded-xl bg-background focus:ring-2 focus:ring-ring"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">Email Address *</label>
+              <label htmlFor="agentEmail" className="block text-foreground font-semibold mb-1">Email Address *</label>
               <input
+                id="agentEmail"
                 type="email"
                 name="email"
                 required
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="name@email.com"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 py-2 border border-input rounded-xl bg-background focus:ring-2 focus:ring-ring"
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-slate-700 font-semibold mb-1">Street Address</label>
+              <label htmlFor="agentAddress" className="block text-foreground font-semibold mb-1">Street Address</label>
               <input
+                id="agentAddress"
                 type="text"
                 name="address"
                 value={formData.address}
                 onChange={handleChange}
                 placeholder="Door No, Street"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 py-2 border border-input rounded-xl bg-background focus:ring-2 focus:ring-ring"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">City *</label>
+              <label htmlFor="agentCity" className="block text-foreground font-semibold mb-1">City *</label>
               <input
+                id="agentCity"
                 type="text"
                 name="city"
                 required
                 value={formData.city}
                 onChange={handleChange}
-                placeholder="e.g. Bengaluru"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500"
+                placeholder="City"
+                className="w-full px-3 py-2 border border-input rounded-xl bg-background focus:ring-2 focus:ring-ring"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">Pincode</label>
+              <label htmlFor="agentPincode" className="block text-foreground font-semibold mb-1">Pincode</label>
               <input
+                id="agentPincode"
                 type="text"
                 name="pincode"
                 value={formData.pincode}
                 onChange={handleChange}
-                placeholder="e.g. 560001"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500"
+                placeholder="Postal code"
+                className="w-full px-3 py-2 border border-input rounded-xl bg-background focus:ring-2 focus:ring-ring"
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">Vehicle Type *</label>
+              <label htmlFor="agentVehicleType" className="block text-foreground font-semibold mb-1">Vehicle Type *</label>
               <select
+                id="agentVehicleType"
                 name="vehicleType"
                 value={formData.vehicleType}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500 bg-white"
+                className="w-full px-3 py-2 border border-input rounded-xl focus:ring-2 focus:ring-ring bg-background"
               >
                 <option value="Bike">Bike / Motorcycle</option>
                 <option value="Scooter">Scooter / EV</option>
@@ -298,38 +305,21 @@ function NewApplicationModal({ isOpen, onClose, onSuccess }: NewApplicationModal
               </select>
             </div>
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">Registration Plate *</label>
+              <label htmlFor="agentVehicleNumber" className="block text-foreground font-semibold mb-1">Registration Plate *</label>
               <input
+                id="agentVehicleNumber"
                 type="text"
                 name="vehicleNumber"
                 required
                 value={formData.vehicleNumber}
                 onChange={handleChange}
-                placeholder="e.g. KA-01-AB-1234"
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500"
+                placeholder="Registration number"
+                className="w-full px-3 py-2 border border-input rounded-xl bg-background focus:ring-2 focus:ring-ring"
               />
             </div>
           </div>
-
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-semibold transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold transition-colors disabled:opacity-50"
-            >
-              {submitting ? 'Registering...' : 'Register Candidate'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </BaseModal>
   );
 }
 
@@ -403,23 +393,21 @@ const DeliveryApplicationsPage: React.FC = () => {
       <PageHeader
         title="Delivery Fleet Applications"
         description="Verify and audit incoming delivery partner applications submitted via the Deliver3 platform"
+        onRefresh={handleRefresh}
+        isRefreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsNewModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-sm transition-all"
-            >
-              <Plus className="w-3.5 h-3.5" />
+          <>
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/fleet/agents" className="inline-flex items-center gap-1.5">
+                <Truck className="w-4 h-4" aria-hidden="true" />
+                Active Fleet
+              </Link>
+            </Button>
+            <Button type="button" size="sm" onClick={() => setIsNewModalOpen(true)} className="rounded-xl gap-1.5">
+              <Plus className="w-4 h-4" aria-hidden="true" />
               Onboard Agent
-            </button>
-            <Link
-              to="/seller/fleet/agents"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition-all"
-            >
-              <Truck className="w-3.5 h-3.5" />
-              Active Fleet
-            </Link>
-          </div>
+            </Button>
+          </>
         }
       />
 

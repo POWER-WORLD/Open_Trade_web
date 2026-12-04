@@ -7,7 +7,7 @@ import { formatCurrency, formatDateTime } from '@/utils/formatters';
 import { 
   Package, ShoppingCart, TrendingUp, Users, Calendar, 
   MapPin, Clock, CheckCircle, AlertCircle, Plus, Eye, 
-  Settings, DollarSign, Star, RefreshCw, ChevronRight, Inbox,
+  Settings, DollarSign, Star, ChevronRight, Inbox,
   TrendingDown, ShieldCheck, Wallet
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -36,6 +36,7 @@ const DashboardOverviewPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<any>(null);
   const [dateRange, setDateRange] = useState<'today' | '7days' | '30days'>('30days');
   const [chartType, setChartType] = useState<'revenue' | 'volume'>('revenue');
@@ -44,6 +45,7 @@ const DashboardOverviewPage: React.FC = () => {
   const fetchStats = async (showToast = false, signal?: AbortSignal) => {
     try {
       setLoading(true);
+      setError(null);
       const res = await dashboardService.getDashboardStats({ token, signal });
       if (signal?.aborted) return;
       if (res && res.status === 'success') {
@@ -57,7 +59,9 @@ const DashboardOverviewPage: React.FC = () => {
     } catch (err: any) {
       if (isAbortError(err) || signal?.aborted) return;
       console.error('[DashboardOverview] Failed to fetch dashboard stats:', err);
-      toast.error(err?.message || 'Could not update dashboard data');
+      const message = err?.message || 'Could not update dashboard data';
+      setError(message);
+      toast.error(message);
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -80,13 +84,14 @@ const DashboardOverviewPage: React.FC = () => {
 
     if (dateRange === 'today') {
       const todayStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      const foundToday = rawChartData.find((d: any) => d.date === todayStr);
+      const foundToday = rawChartData.find((d: any) => d && d.date === todayStr);
+      if (!foundToday) return [];
       return [
-        { date: '00:00', earnings: 0, count: 0 },
-        { date: '08:00', earnings: foundToday ? foundToday.earnings * 0.2 : 0, count: 0 },
-        { date: '12:00', earnings: foundToday ? foundToday.earnings * 0.5 : 0, count: 1 },
-        { date: '16:00', earnings: foundToday ? foundToday.earnings * 0.8 : 0, count: 1 },
-        { date: '20:00', earnings: foundToday ? foundToday.earnings : 0, count: foundToday ? 1 : 0 },
+        {
+          date: todayStr,
+          earnings: Number(foundToday.earnings) || 0,
+          count: Number(foundToday.count) || 0
+        }
       ];
     }
 
@@ -153,42 +158,41 @@ const DashboardOverviewPage: React.FC = () => {
           title="Dashboard Overview"
           subtitle={`Welcome back, ${currentUser?.full_name || 'Seller'}! Performance analytics, feeds, and catalog snapshot for ${shopName}.`}
           variant="gradient"
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Dashboard' },
-            { label: 'Overview' }
-          ]}
+          onRefresh={() => fetchStats(true)}
+          isRefreshing={loading}
           actions={
-            <div className="flex items-center gap-2">
-              <Button 
-                id="dashboard-refresh-btn"
-                variant="outline" 
-                size="icon" 
-                onClick={() => fetchStats(true)} 
-                disabled={loading}
-                className="bg-white border-slate-200 text-slate-650 hover:bg-slate-50 shadow-sm"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              </Button>
-              <nav aria-label="Dashboard Date Filter" className="inline-flex rounded-xl bg-slate-200/60 p-1 border border-slate-300/40">
-                {(['today', '7days', '30days'] as const).map((range) => (
-                  <button
-                    id={`dashboard-range-btn-${range}`}
-                    key={range}
-                    onClick={() => setDateRange(range)}
-                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
-                      dateRange === range
-                        ? 'bg-white text-slate-800 shadow-sm'
-                        : 'text-slate-550 hover:text-slate-800'
-                    }`}
-                  >
-                    {range === 'today' ? 'Today' : range === '7days' ? '7D' : '30D'}
-                  </button>
-                ))}
-              </nav>
-            </div>
+            <nav aria-label="Dashboard Date Filter" className="inline-flex rounded-xl bg-muted p-1 border border-border">
+              {(['today', '7days', '30days'] as const).map((range) => (
+                <button
+                  id={`dashboard-range-btn-${range}`}
+                  key={range}
+                  type="button"
+                  aria-pressed={dateRange === range}
+                  onClick={() => setDateRange(range)}
+                  className={`rounded-lg px-3 py-1 text-xs font-bold transition-all ${
+                    dateRange === range
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {range === 'today' ? 'Today' : range === '7days' ? '7D' : '30D'}
+                </button>
+              ))}
+            </nav>
           }
         />
+
+        {error && (
+          <div role="alert" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => fetchStats(false)} className="self-start sm:self-auto rounded-xl">
+              Retry
+            </Button>
+          </div>
+        )}
 
         {/* Overview Visual Graph and catalog status */}
         <section aria-label="Performance and Catalog Insights" className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -197,26 +201,30 @@ const DashboardOverviewPage: React.FC = () => {
           <Card className="lg:col-span-2 shadow-sm border-slate-200 bg-white rounded-3xl overflow-hidden relative">
             <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-slate-100 bg-slate-50/20 px-6 py-5">
               <div>
-                <CardTitle className="text-lg font-bold text-slate-850">Performance Trends</CardTitle>
-                <span className="text-xs text-slate-550">
+                <CardTitle className="text-lg font-bold text-foreground">Performance Trends</CardTitle>
+                <span className="text-xs text-muted-foreground">
                   Daily visual representation of earnings and volumes (Sum: {formatCurrency(statsSummary.totalEarnings)})
                 </span>
               </div>
-              <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+              <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg border border-border">
                 <button
                   id="dashboard-chart-revenue-btn"
+                  type="button"
+                  aria-pressed={chartType === 'revenue'}
                   onClick={() => setChartType('revenue')}
-                  className={`px-3 py-1 rounded text-[11px] font-bold transition-all ${
-                    chartType === 'revenue' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-550 hover:text-slate-700'
+                  className={`px-3 py-1 rounded text-xs font-bold transition-all ${
+                    chartType === 'revenue' ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   Earnings
                 </button>
                 <button
                   id="dashboard-chart-volume-btn"
+                  type="button"
+                  aria-pressed={chartType === 'volume'}
                   onClick={() => setChartType('volume')}
-                  className={`px-3 py-1 rounded text-[11px] font-bold transition-all ${
-                    chartType === 'volume' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-550 hover:text-slate-700'
+                  className={`px-3 py-1 rounded text-xs font-bold transition-all ${
+                    chartType === 'volume' ? 'bg-background text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   Orders
@@ -231,9 +239,9 @@ const DashboardOverviewPage: React.FC = () => {
                     <SkeletonLoader variant="rectangle" className="h-full w-full rounded-2xl animate-pulse bg-slate-100" />
                   </div>
                 ) : chartData.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
-                    <Inbox className="w-10 h-10 mb-2 stroke-[1.5] text-slate-350" />
-                    <span>No earnings records found.</span>
+                  <div className="h-full flex flex-col items-center justify-center text-muted-foreground text-sm">
+                    <Inbox className="w-10 h-10 mb-2 stroke-[1.5] text-muted-foreground/60" aria-hidden="true" />
+                    <span>No earnings records found for this period.</span>
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
@@ -274,9 +282,9 @@ const DashboardOverviewPage: React.FC = () => {
 
           {/* Catalog snapshot */}
           <Card className="shadow-sm border-slate-200 bg-white rounded-3xl overflow-hidden relative">
-            <CardHeader className="pb-4 border-b border-slate-100 bg-slate-50/20 px-6 py-5">
-              <CardTitle className="text-lg font-bold text-slate-850">Catalog Snapshot</CardTitle>
-              <span className="text-xs text-slate-555">Distribution of listed items</span>
+            <CardHeader className="pb-4 border-b border-border bg-muted/20 px-6 py-5">
+              <CardTitle className="text-lg font-bold text-foreground">Catalog Snapshot</CardTitle>
+              <span className="text-xs text-muted-foreground">Distribution of listed items</span>
             </CardHeader>
             
             <CardContent className="p-6 space-y-6">
@@ -309,7 +317,7 @@ const DashboardOverviewPage: React.FC = () => {
                         />
                       </div>
                       
-                      <div className="flex justify-between text-xs font-bold text-slate-555">
+                      <div className="flex justify-between text-xs font-bold text-muted-foreground">
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-emerald-500 rounded-full" /> {stats?.products?.active || 0} Active</span>
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-slate-300 rounded-full" /> {stats?.products?.inactive || 0} Inactive</span>
                       </div>
@@ -345,7 +353,7 @@ const DashboardOverviewPage: React.FC = () => {
                         />
                       </div>
                       
-                      <div className="flex justify-between text-xs font-bold text-slate-555">
+                      <div className="flex justify-between text-xs font-bold text-muted-foreground">
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-teal-500 rounded-full" /> {stats?.services?.active || 0} Active</span>
                         <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-slate-300 rounded-full" /> {stats?.services?.inactive || 0} Inactive</span>
                       </div>
@@ -359,10 +367,19 @@ const DashboardOverviewPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Fulfillment score */}
-                  <div className="pt-4 border-t border-slate-100 text-xs font-semibold text-slate-500 flex justify-between items-center">
-                    <span>Fulfillment Score</span>
-                    <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100">98.4% Exceptional</span>
+                  {/* Catalog Active Rate */}
+                  <div className="pt-4 border-t border-border text-xs font-semibold text-muted-foreground flex justify-between items-center">
+                    <span>Active Catalog Rate</span>
+                    {(() => {
+                      const totalCatalog = (stats?.products?.total || 0) + (stats?.services?.total || 0);
+                      const activeCatalog = (stats?.products?.active || 0) + (stats?.services?.active || 0);
+                      const activePct = totalCatalog > 0 ? Math.round((activeCatalog / totalCatalog) * 100) : 0;
+                      return (
+                        <span className="text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-100">
+                          {totalCatalog > 0 ? `${activePct}% Active` : 'No items yet'}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </>
               )}
@@ -377,14 +394,14 @@ const DashboardOverviewPage: React.FC = () => {
           <Card className="shadow-sm border-slate-200 bg-white rounded-3xl overflow-hidden relative">
             <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-slate-100 bg-slate-50/20 px-6 py-4">
               <div>
-                <CardTitle className="text-lg font-bold text-slate-850">
+                <CardTitle className="text-lg font-bold text-foreground">
                   {spaceType === 'services'
                     ? 'Recent Service Bookings'
                     : spaceType === 'hybrid_seller'
                       ? (hybridTab === 'orders' ? 'Recent Customer Orders' : 'Recent Service Bookings')
                       : 'Recent Customer Orders'}
                 </CardTitle>
-                <span className="text-xs text-slate-500">Business events needing fulfillment</span>
+                <span className="text-xs text-muted-foreground">Business events needing fulfillment</span>
               </div>
               <div className="flex items-center gap-2">
                 {spaceType === 'hybrid_seller' && (
@@ -436,8 +453,8 @@ const DashboardOverviewPage: React.FC = () => {
                   {(spaceType === 'goods' || (spaceType === 'hybrid_seller' && hybridTab === 'orders')) && (
                     <div className="divide-y divide-slate-100">
                       {(!stats?.orders?.orders || stats.orders.orders.length === 0) ? (
-                        <div className="py-8 text-center text-slate-400 text-sm flex flex-col items-center justify-center">
-                          <Inbox className="w-8 h-8 mb-2 text-slate-350" />
+                        <div className="py-8 text-center text-muted-foreground text-sm flex flex-col items-center justify-center">
+                          <Inbox className="w-8 h-8 mb-2 text-muted-foreground/60" aria-hidden="true" />
                           <span>No customer orders placed yet.</span>
                         </div>
                       ) : (
@@ -471,8 +488,8 @@ const DashboardOverviewPage: React.FC = () => {
                   {(spaceType === 'services' || (spaceType === 'hybrid_seller' && hybridTab === 'bookings')) && (
                     <div className="divide-y divide-slate-100">
                       {(!stats?.bookings?.bookings || stats.bookings.bookings.length === 0) ? (
-                        <div className="py-8 text-center text-slate-400 text-sm flex flex-col items-center justify-center">
-                          <Inbox className="w-8 h-8 mb-2 text-slate-350" />
+                        <div className="py-8 text-center text-muted-foreground text-sm flex flex-col items-center justify-center">
+                          <Inbox className="w-8 h-8 mb-2 text-muted-foreground/60" aria-hidden="true" />
                           <span>No service bookings scheduled yet.</span>
                         </div>
                       ) : (
@@ -508,10 +525,10 @@ const DashboardOverviewPage: React.FC = () => {
 
           {/* Transaction Ledger */}
           <Card className="shadow-sm border-slate-200 bg-white rounded-3xl overflow-hidden relative">
-            <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-slate-100 bg-slate-50/20 px-6 py-4">
+            <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-border bg-muted/20 px-6 py-4">
               <div>
-                <CardTitle className="text-lg font-bold text-slate-850">Recent Ledger Activity</CardTitle>
-                <span className="text-xs text-slate-550">Latest deposits and payout actions</span>
+                <CardTitle className="text-lg font-bold text-foreground">Recent Ledger Activity</CardTitle>
+                <span className="text-xs text-muted-foreground">Latest deposits and payout actions</span>
               </div>
               <Button asChild variant="ghost" size="sm" className="text-blue-600 font-bold hover:bg-blue-50 text-xs">
                 <Link to="/seller/payments/transactions">
@@ -528,21 +545,21 @@ const DashboardOverviewPage: React.FC = () => {
               ) : (
                 <div className="divide-y divide-slate-100">
                   {(!stats?.financials?.recentTransactions || stats.financials.recentTransactions.length === 0) ? (
-                    <div className="py-8 text-center text-slate-400 text-sm flex flex-col items-center justify-center">
-                      <Inbox className="w-8 h-8 mb-2 text-slate-350" />
+                    <div className="py-8 text-center text-muted-foreground text-sm flex flex-col items-center justify-center">
+                      <Inbox className="w-8 h-8 mb-2 text-muted-foreground/60" aria-hidden="true" />
                       <span>No ledger transactions completed.</span>
                     </div>
                   ) : (
                     stats.financials.recentTransactions.map((txn: any) => (
-                      <div key={txn.transaction_id} className="py-3 flex items-center justify-between hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
+                      <div key={txn.transaction_id} className="py-3 flex items-center justify-between hover:bg-muted/30 px-2 rounded-xl transition-colors">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-slate-850">#{txn.transaction_id.slice(-8)}</span>
-                            <Badge variant="default" className="text-[9px] uppercase font-bold text-slate-500">
+                            <span className="text-sm font-bold text-foreground">#{txn.transaction_id.slice(-8)}</span>
+                            <Badge variant="default" className="text-[11px] uppercase font-bold">
                               {txn.type.replace('_', ' ')}
                             </Badge>
                           </div>
-                          <p className="text-xs text-slate-500 font-medium">
+                          <p className="text-xs text-muted-foreground font-medium">
                             {txn.description} • {formatDateTime(txn.created_at)}
                           </p>
                         </div>
@@ -550,7 +567,7 @@ const DashboardOverviewPage: React.FC = () => {
                           <span className={`text-sm ${getTransactionTypeColor(txn.type)}`}>
                             {txn.amount > 0 ? '+' : ''}{formatCurrency(txn.amount)}
                           </span>
-                          <p className="text-[10px] text-slate-450 font-semibold uppercase">{txn.status}</p>
+                          <p className="text-[11px] text-muted-foreground font-semibold uppercase">{txn.status}</p>
                         </div>
                       </div>
                     ))

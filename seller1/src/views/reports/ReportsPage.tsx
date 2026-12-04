@@ -206,8 +206,17 @@ const ReportsPage: React.FC = () => {
       <PageHeader
         title="Report Generator"
         subtitle="Configure custom parameters, filter by date intervals, view immediate item lists, and export spreadsheets or documents."
-        badgeText="Exports & Auditing"
-        badgeIcon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+        onRefresh={handleGenerate}
+        isRefreshing={loading}
+        refreshLabel="Run Report"
+        actions={
+          generated && reportData.length > 0 ? (
+            <Button size="sm" onClick={handleDownload} className="gap-1.5 rounded-xl">
+              <Download className="w-4 h-4" aria-hidden="true" />
+              Export .{format.toUpperCase()}
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
+import { Button } from '@/components/ui/button';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { WorkSample, WorkSampleInput } from '@/types/portfolio';
 import { Upload, X, Plus, ExternalLink, Sparkles } from 'lucide-react';
@@ -58,7 +59,7 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
         projectUrl: '',
         coverImage: '',
         galleryImages: [],
-        tags: ['React', 'TypeScript'],
+        tags: [],
         isFeatured: false
       });
     }
@@ -245,16 +246,16 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
                 decoding="async"
                 className="h-full w-full object-cover"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src =
-                    'https://via.placeholder.com/600x300?text=Invalid+Image+URL';
+                  (e.target as HTMLImageElement).src = '/images/image_not_available.png';
                 }}
               />
               <button
                 type="button"
+                aria-label="Remove cover image"
                 onClick={() => setFormData({ ...formData, coverImage: '' })}
                 className="absolute right-2 top-2 rounded-full bg-slate-900/70 p-1 text-white hover:bg-slate-900 transition-colors"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -297,9 +298,10 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleRemoveTag(tag)}
+                  aria-label={`Remove tag ${tag}`}
                   className="text-slate-400 hover:text-slate-600"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -336,21 +338,13 @@ export const WorkSampleModal: React.FC<WorkSampleModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
+          <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors shadow-sm"
-          >
+          </Button>
+          <Button type="submit" disabled={loading}>
             {loading ? 'Saving...' : initialData ? 'Update Sample' : 'Save Work Sample'}
-          </button>
+          </Button>
         </div>
       </form>
     </BaseModal>

@@ -19,7 +19,6 @@ import {
   Phone, 
   MapPin, 
   Calendar,
-  RefreshCw,
   CheckCircle,
   XCircle,
   AlertCircle,
@@ -287,25 +286,8 @@ const AccReviewPage: React.FC = () => {
           title="Account Review"
           subtitle="Review your complete account information across all sections in a consolidated, responsive dashboard layout."
           variant="simple"
-          badgeText="Read-only account summary"
-          badgeIcon={<User className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Settings', href: '/seller/settings/Profileinfo' },
-            { label: 'Account Review' }
-          ]}
-          actions={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void loadAllData()}
-              disabled={loading}
-              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          }
+          onRefresh={() => void loadAllData()}
+          isRefreshing={loading}
         />
 
         {/* Info Banner */}

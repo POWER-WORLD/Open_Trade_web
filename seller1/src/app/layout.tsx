@@ -154,7 +154,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="min-h-screen bg-white text-slate-900 antialiased" suppressHydrationWarning>
+      <body className="min-h-screen bg-background text-foreground font-sans antialiased" suppressHydrationWarning>
         {children}
       </body>
     </html>

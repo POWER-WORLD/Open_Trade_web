@@ -2,26 +2,19 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { LockKeyhole, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
 import { FormInput } from '@/components/ui/form-input';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest, isAbortError } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
-import { Fingerprint, LockKeyhole, ShieldCheck, LogOut, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
+import BaseModal from '@/components/common/BaseModal';
 
 export const SecurityPage: React.FC = () => {
   const { token } = useAuth() as any;
   const { toast } = useToast();
-  const [shopStatus, setShopStatus] = useState('active');
+  const [shopStatus, setShopStatus] = useState<'active' | 'inactive'>('active');
   const [statusLoading, setStatusLoading] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
@@ -31,37 +24,36 @@ export const SecurityPage: React.FC = () => {
     confirmPassword: ''
   });
 
-  const recentLogins = [
-    { device: 'Chrome on Windows', location: 'Mumbai, India', time: '2026-02-14 10:22 AM', status: 'Success' },
-    { device: 'Mobile App (Android)', location: 'Mumbai, India', time: '2026-02-13 08:45 PM', status: 'Success' }
-  ];
-
-  const sessions = [
-    { session: 'Current Session', device: 'Chrome on Windows', lastActive: 'Now' },
-    { session: 'Session 2', device: 'Android App', lastActive: '2 hours ago' }
-  ];
+  const loadShopStatus = async (signal?: AbortSignal, notify = false) => {
+    if (!token) return;
+    setStatusLoading(true);
+    try {
+      const response = await apiRequest('/api/shop/me', {
+        method: 'GET',
+        token,
+        signal
+      });
+      if (signal?.aborted) return;
+      setShopStatus(response?.shop?.status === 'inactive' ? 'inactive' : 'active');
+      if (notify) {
+        toast({ title: 'Refreshed', description: 'Security data refreshed successfully.' });
+      }
+    } catch (error: any) {
+      if (isAbortError(error) || signal?.aborted) return;
+      if (notify) {
+        toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setStatusLoading(false);
+      }
+    }
+  };
 
   useEffect(() => {
     if (!token) return;
     const controller = new AbortController();
-
-    const loadShopStatus = async () => {
-      try {
-        const response = await apiRequest('/api/shop/me', {
-          method: 'GET',
-          token,
-          signal: controller.signal
-        });
-        if (controller.signal.aborted) return;
-
-        setShopStatus(response?.shop?.status === 'inactive' ? 'inactive' : 'active');
-      } catch (error) {
-        if (isAbortError(error) || controller.signal.aborted) return;
-        setShopStatus('active');
-      }
-    };
-
-    loadShopStatus();
+    loadShopStatus(controller.signal, false);
     return () => controller.abort();
   }, [token]);
 
@@ -77,7 +69,8 @@ export const SecurityPage: React.FC = () => {
     setPasswordForm({ previousPassword: '', newPassword: '', confirmPassword: '' });
   };
 
-  const handleChangePassword = async () => {
+  const handleChangePassword = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!token) return;
 
     if (!passwordForm.previousPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
@@ -125,7 +118,10 @@ export const SecurityPage: React.FC = () => {
       });
 
       setShopStatus(response?.shop?.status === 'inactive' ? 'inactive' : 'active');
-      toast({ title: 'Account status updated', description: `Shop is now ${targetStatus === 'inactive' ? 'deactivated' : 'active'}.` });
+      toast({
+        title: 'Account status updated',
+        description: `Shop is now ${targetStatus === 'inactive' ? 'deactivated' : 'active'}.`
+      });
     } catch (error: any) {
       toast({ title: 'Status update failed', description: error.message, variant: 'destructive' });
     } finally {
@@ -140,174 +136,135 @@ export const SecurityPage: React.FC = () => {
       </Helmet>
 
       <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
-        {/* Header */}
         <PageHeader
           title="Security"
-          subtitle="Manage your account security, sessions, and privacy settings from one place."
+          subtitle="Manage your account password and store availability status."
           variant="simple"
-          badgeText="Account security"
-          badgeIcon={<ShieldCheck className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Settings', href: '/seller/settings/Profileinfo' },
-            { label: 'Security' }
-          ]}
-          actions={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={async () => {
-                try {
-                  setStatusLoading(true);
-                  const response = await apiRequest('/api/shop/me', {
-                    method: 'GET',
-                    token
-                  });
-                  setShopStatus(response?.shop?.status === 'inactive' ? 'inactive' : 'active');
-                  toast({ title: 'Refreshed', description: 'Security data refreshed successfully.' });
-                } catch (error: any) {
-                  toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
-                  setShopStatus('active');
-                } finally {
-                  setStatusLoading(false);
-                }
-              }}
-              disabled={statusLoading}
-              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-            >
-              <RefreshCw className={`w-4 h-4 ${statusLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          }
+          onRefresh={() => loadShopStatus(undefined, true)}
+          isRefreshing={statusLoading}
         />
 
-        <div className="space-y-6 rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-sm sm:p-8">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900">Authentication</h2>
+        <div className="space-y-6 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
+          <section aria-labelledby="security-auth-heading" className="rounded-2xl border border-border bg-muted/30 p-5">
+            <h2 id="security-auth-heading" className="text-base font-semibold text-foreground">
+              Password & Authentication
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Update your seller account password regularly to protect your store credentials.
+            </p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <Button type="button" onClick={() => setPasswordModalOpen(true)} className="gap-2 rounded-xl bg-slate-900 px-4 text-white shadow-sm hover:bg-slate-800">
-                <LockKeyhole className="h-4 w-4" />
+              <Button
+                type="button"
+                onClick={() => setPasswordModalOpen(true)}
+                className="gap-2 rounded-xl"
+              >
+                <LockKeyhole className="h-4 w-4" aria-hidden="true" />
                 Change Password
               </Button>
-              <Button type="button" variant="outline" className="gap-2 rounded-xl">
-                <Fingerprint className="h-4 w-4" />
-                Enable / Disable Two-Factor Authentication
-              </Button>
-              <Button type="button" variant="outline" className="gap-2 rounded-xl">
-                <ShieldCheck className="h-4 w-4" />
-                Generate Backup Codes
-              </Button>
             </div>
-          </div>
+          </section>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 shadow-sm space-y-4">
-            <h2 className="text-base font-semibold text-slate-900">Login Activity</h2>
-
-            <div>
-              <h3 className="mb-2 text-sm font-medium text-slate-700">Active Sessions</h3>
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Session</TableHead>
-                      <TableHead>Device</TableHead>
-                      <TableHead>Last Active</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sessions.map((session, index) => (
-                      <TableRow key={`${session.device}-${index}`}>
-                        <TableCell>{session.session}</TableCell>
-                        <TableCell>{session.device}</TableCell>
-                        <TableCell>{session.lastActive}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+          <section aria-labelledby="security-sessions-heading" className="rounded-2xl border border-border bg-muted/30 p-5">
+            <h2 id="security-sessions-heading" className="text-base font-semibold text-foreground">
+              Session & Login Activity
+            </h2>
+            <div className="mt-3 flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <div>
+                <p className="font-medium text-foreground">Session telemetry is managed by your auth token</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Changing your password or signing out from the navigation menu ends your active session. Multi-device session logs are not enabled for this workspace.
+                </p>
               </div>
             </div>
+          </section>
 
-            <div>
-              <h3 className="mb-2 text-sm font-medium text-slate-700">Recent Login History</h3>
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Device</TableHead>
-                      <TableHead>Location</TableHead>
-                      <TableHead>Time</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recentLogins.map((log, index) => (
-                      <TableRow key={`${log.time}-${index}`}>
-                        <TableCell>{log.device}</TableCell>
-                        <TableCell>{log.location}</TableCell>
-                        <TableCell>{log.time}</TableCell>
-                        <TableCell>{log.status}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+          <section aria-labelledby="security-controls-heading" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 space-y-3">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 id="security-controls-heading" className="text-base font-semibold text-destructive">
+                  Store Visibility Controls
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Current shop status:{' '}
+                  <span className="font-semibold text-foreground capitalize">{shopStatus}</span>
+                </p>
               </div>
             </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Button type="button" variant="outline" className="gap-2 rounded-xl">
-                <LogOut className="h-4 w-4" />
-                Logout All Devices
-              </Button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5 space-y-3 shadow-sm">
-            <h2 className="text-base font-semibold text-rose-700">Account Controls</h2>
-            <div className="flex flex-wrap gap-3">
-              <button
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Button
                 type="button"
+                variant={isShopActive ? 'destructive' : 'default'}
                 onClick={handleToggleAccountStatus}
                 disabled={statusLoading}
-                className={isShopActive ? 'rounded-xl bg-rose-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-rose-700 disabled:opacity-50' : 'rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-50'}
+                className="rounded-xl"
               >
-                {statusLoading ? 'Updating...' : isShopActive ? 'Deactivate Account' : 'Activate Account'}
-              </button>
-              <button type="button" className="rounded-xl border border-rose-300 px-4 py-2 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-100">
-                Request Account Deletion
-              </button>
+                {statusLoading
+                  ? 'Updating...'
+                  : isShopActive
+                    ? 'Deactivate Storefront'
+                    : 'Activate Storefront'}
+              </Button>
             </div>
-          </div>
+          </section>
         </div>
       </div>
 
-      {passwordModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white/95 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.2)]">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-slate-900 p-3 text-white">
-                <LockKeyhole className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900">Change Password</h3>
-                <p className="text-sm text-slate-500">Use a strong password and keep it private.</p>
-              </div>
-            </div>
-
-            <FormInput label="Previous Password" type="password" value={passwordForm.previousPassword} onChange={setPasswordField('previousPassword')} disabled={passwordSubmitting} />
-            <FormInput label="New Password" type="password" value={passwordForm.newPassword} onChange={setPasswordField('newPassword')} disabled={passwordSubmitting} />
-            <FormInput label="Confirm Password" type="password" value={passwordForm.confirmPassword} onChange={setPasswordField('confirmPassword')} disabled={passwordSubmitting} />
-
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={closePasswordModal} disabled={passwordSubmitting} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">
-                Cancel
-              </button>
-              <button type="button" onClick={handleChangePassword} disabled={passwordSubmitting} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:opacity-50">
-                {passwordSubmitting ? 'Updating...' : 'Update Password'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BaseModal
+        isOpen={passwordModalOpen}
+        onClose={closePasswordModal}
+        title="Change Password"
+        description="Use a strong password and keep it private."
+        icon={LockKeyhole}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closePasswordModal}
+              disabled={passwordSubmitting}
+              className="rounded-xl"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => handleChangePassword()}
+              disabled={passwordSubmitting}
+              className="rounded-xl"
+            >
+              {passwordSubmitting ? 'Updating...' : 'Update Password'}
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          <FormInput
+            label="Previous Password"
+            type="password"
+            value={passwordForm.previousPassword}
+            onChange={setPasswordField('previousPassword')}
+            disabled={passwordSubmitting}
+            required
+          />
+          <FormInput
+            label="New Password"
+            type="password"
+            value={passwordForm.newPassword}
+            onChange={setPasswordField('newPassword')}
+            disabled={passwordSubmitting}
+            required
+          />
+          <FormInput
+            label="Confirm Password"
+            type="password"
+            value={passwordForm.confirmPassword}
+            onChange={setPasswordField('confirmPassword')}
+            disabled={passwordSubmitting}
+            required
+          />
+        </form>
+      </BaseModal>
     </>
   );
 };

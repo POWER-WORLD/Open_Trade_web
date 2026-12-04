@@ -1,13 +1,16 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { dashboardService } from '@/services/dashboardService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  Activity, Users, Award, DollarSign, Star, ShoppingCart, RefreshCw
+  Activity, Users, Award, DollarSign, Star, ShoppingCart
 } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -16,19 +19,24 @@ const AnalyticsPerformancePage: React.FC = () => {
   const isServices = currentUser?.shop_type === 'services';
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [page, setPage] = useState(1);
 
   const fetchStats = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await dashboardService.getDashboardStats({ token });
       if (res?.status === 'success') {
         setDashboardData(res.data);
+      } else {
+        setError(res?.message || 'Failed to load performance metrics');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load performance metrics:', err);
+      setError(err?.message || 'Failed to load performance metrics');
     } finally {
       setLoading(false);
     }
@@ -86,20 +94,18 @@ const AnalyticsPerformancePage: React.FC = () => {
       <PageHeader
         title="Performance Metrics"
         subtitle="Analyze digital storefront conversions, customer satisfaction scores, and operational performance metrics."
-        badgeText="Fulfillment & Operations KPIs"
-        badgeIcon={<Activity className="h-3.5 w-3.5" />}
+        onRefresh={fetchStats}
+        isRefreshing={loading}
         actions={
-          <Button
-            onClick={fetchStats}
-            variant="outline"
-            disabled={loading}
-            className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/analytics">Revenue Analytics</Link>
           </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchStats} retrying={loading} compact />
+      )}
 
       {/* KPI Cards Row */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -140,18 +146,18 @@ const AnalyticsPerformancePage: React.FC = () => {
           <p className="text-xs text-slate-500 mt-1">Daily records of fulfilled customer purchases and revenue collection.</p>
         </CardHeader>
         <CardContent>
-          {performanceRows.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 text-sm">
-              <Activity className="w-10 h-10 mx-auto mb-3 stroke-1 text-slate-300" />
-              <h4 className="font-bold text-slate-700 text-sm">No performance records logged yet</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
-                Completed orders and client bookings will automatically generate timeline performance entries here.
-              </p>
-            </div>
+          {performanceRows.length === 0 && !loading ? (
+            <EmptyState
+              icon={Activity}
+              title="No performance records logged yet"
+              description="Completed orders and client bookings will automatically generate timeline performance entries here."
+              compact
+            />
           ) : (
             <DataTable
               columns={columns}
               data={performanceRows}
+              loading={loading}
               pagination={{
                 page,
                 limit: 10,

@@ -18,9 +18,7 @@ import {
   Phone,
   MapPin,
   Clock,
-  Building2,
-  RefreshCw,
-  Info
+  Building2
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 
@@ -626,40 +624,23 @@ const SpaceShopinfo: React.FC = () => {
           title="Shop / Space Information"
           subtitle="Manage what buyers see: branding, gallery, address, and operating hours."
           variant="simple"
-          badgeText="Public storefront details"
-          badgeIcon={<Info className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Settings', href: '/seller/settings/Profileinfo' },
-            { label: 'Shop Info' }
-          ]}
-          actions={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={async () => {
-                if (!token) return;
-                setLoading(true);
-                try {
-                  const response = await apiRequest('/api/shop/me', {
-                    method: 'GET',
-                    token
-                  });
-                  mapShopToForm((response as { shop: any }).shop);
-                  toast({ title: 'Refreshed', description: 'Shop data refreshed successfully.' });
-                } catch (error: any) {
-                  toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              disabled={loading}
-              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-          }
+          onRefresh={async () => {
+            if (!token) return;
+            setLoading(true);
+            try {
+              const response = await apiRequest('/api/shop/me', {
+                method: 'GET',
+                token
+              });
+              mapShopToForm((response as { shop: any }).shop);
+              toast({ title: 'Refreshed', description: 'Shop data refreshed successfully.' });
+            } catch (error: any) {
+              toast({ title: 'Refresh failed', description: error.message, variant: 'destructive' });
+            } finally {
+              setLoading(false);
+            }
+          }}
+          isRefreshing={loading}
         />
 
         {/* Sections */}

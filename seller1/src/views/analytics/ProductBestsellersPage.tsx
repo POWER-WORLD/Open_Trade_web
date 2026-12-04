@@ -2,13 +2,15 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { formatCurrency } from '@/utils/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { getProducts } from '@/services/productService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  Award, TrendingUp, DollarSign, Star, ShoppingBag, Eye, RefreshCw, Plus, ArrowRight
+  Award, TrendingUp, DollarSign, Star, ShoppingBag, Eye, Plus, ArrowRight
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -31,6 +33,7 @@ interface ProductRecord {
 const ProductBestsellersPage: React.FC = () => {
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [productList, setProductList] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -39,6 +42,7 @@ const ProductBestsellersPage: React.FC = () => {
   const fetchCatalogProducts = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await getProducts({ token });
       const rawProducts = Array.isArray(res?.products)
@@ -49,8 +53,9 @@ const ProductBestsellersPage: React.FC = () => {
         ? res
         : [];
       setProductList(rawProducts);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load products for bestsellers:', err);
+      setError(err?.message || 'Failed to load bestseller product data');
     } finally {
       setLoading(false);
     }
@@ -165,45 +170,40 @@ const ProductBestsellersPage: React.FC = () => {
       <PageHeader
         title="Best Selling Products"
         subtitle="Rank your top catalog performers, compare order volumes, and identify the items generating the most capital."
-        badgeText="Sales Analytics"
-        badgeIcon={<Award className="h-3.5 w-3.5" />}
+        onRefresh={fetchCatalogProducts}
+        isRefreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={fetchCatalogProducts}
-              variant="outline"
-              disabled={loading}
-              className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Link to="/seller/productmanagement/addproduct">
-              <Button className="cursor-pointer bg-slate-950 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1.5">
-                <Plus className="w-4 h-4" />
-                Add Product
-              </Button>
+          <Button asChild size="sm" className="rounded-xl">
+            <Link to="/seller/products/add" className="inline-flex items-center gap-1.5">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add Product
             </Link>
-          </div>
+          </Button>
         }
       />
 
+      {error && (
+        <ErrorState message={error} onRetry={fetchCatalogProducts} retrying={loading} compact />
+      )}
+
       {/* Filter / Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card p-4 rounded-2xl border border-border shadow-sm">
         <div className="w-full sm:w-80">
           <input
             type="text"
+            aria-label="Search bestsellers by product name or SKU"
             placeholder="Search by product name or SKU..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-xs outline-none focus:border-indigo-400 focus:bg-white"
+            className="w-full rounded-xl border border-input bg-background py-2 px-3 text-xs outline-none focus:border-primary"
           />
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <select
+            aria-label="Filter bestsellers by category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+            className="rounded-xl border border-input bg-background py-2 px-3 text-xs font-semibold text-foreground outline-none cursor-pointer"
           >
             {categoriesList.map((cat) => (
               <option key={cat} value={cat}>
@@ -214,23 +214,19 @@ const ProductBestsellersPage: React.FC = () => {
         </div>
       </div>
 
-      {products.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
-              <ShoppingBag className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900">No products recorded in catalog</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
-              Add products to your catalog and start fulfilling customer orders to view bestseller rankings.
-            </p>
-            <Link to="/seller/productmanagement/addproduct">
-              <Button className="bg-slate-950 hover:bg-slate-800 text-white rounded-xl text-xs px-4 py-2">
+      {products.length === 0 && !loading ? (
+        <EmptyState
+          icon={ShoppingBag}
+          title="No products recorded in catalog"
+          description="Add products to your catalog and start fulfilling customer orders to view bestseller rankings."
+          action={
+            <Link to="/seller/products/add">
+              <Button className="rounded-xl text-xs px-4 py-2">
                 Add Product
               </Button>
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
         <>
           {/* Top 3 Bestsellers Podium */}

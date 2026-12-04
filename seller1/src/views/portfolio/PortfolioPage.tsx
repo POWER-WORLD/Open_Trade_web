@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Button } from '@/components/ui/button';
 import { MetricCard } from '@/components/common/MetricCard';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import {
@@ -142,40 +143,49 @@ const PortfolioPage: React.FC = () => {
         title="Portfolio & Credentials"
         subtitle="Manage and showcase your work samples, professional accreditations, and career accomplishments."
         variant="gradient"
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Portfolio & Credentials' }
-        ]}
+        onRefresh={loadData}
+        isRefreshing={loading}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
+          <>
+            <Button
+              type="button"
+              size="sm"
               onClick={() => {
                 setEditingSample(null);
                 setSampleModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+              className="gap-1.5 rounded-xl"
             >
-              <Plus className="h-4 w-4" /> Add Work Sample
-            </button>
-            <button
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add Work Sample
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setEditingCert(null);
                 setCertModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+              className="gap-1.5 rounded-xl"
             >
-              <Award className="h-4 w-4 text-indigo-600" /> Add Certification
-            </button>
-            <button
+              <Award className="h-4 w-4 text-primary" aria-hidden="true" />
+              Add Certification
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setEditingExp(null);
                 setExpModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+              className="gap-1.5 rounded-xl"
             >
-              <Briefcase className="h-4 w-4 text-indigo-600" /> Add Experience
-            </button>
-          </div>
+              <Briefcase className="h-4 w-4 text-primary" aria-hidden="true" />
+              Add Experience
+            </Button>
+          </>
         }
       />
 

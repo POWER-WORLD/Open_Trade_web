@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
+import { Button } from '@/components/ui/button';
 import { Certification, CertificationInput } from '@/types/portfolio';
-import { Upload, X, ShieldCheck } from 'lucide-react';
+import { Upload, ShieldCheck } from 'lucide-react';
 
 interface CertificationModalProps {
   isOpen: boolean;
@@ -48,8 +49,8 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
       setFormData({
         name: '',
         issuingOrganization: '',
-        issueDate: '2024-01',
-        expirationDate: '2027-01',
+        issueDate: '',
+        expirationDate: '',
         hasNoExpiration: false,
         credentialId: '',
         credentialUrl: '',
@@ -260,21 +261,13 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
+          <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors shadow-sm"
-          >
+          </Button>
+          <Button type="submit" disabled={loading}>
             {loading ? 'Saving...' : initialData ? 'Update Certification' : 'Save Certification'}
-          </button>
+          </Button>
         </div>
       </form>
     </BaseModal>

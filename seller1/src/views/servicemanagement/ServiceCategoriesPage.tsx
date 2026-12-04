@@ -94,21 +94,26 @@ const ServiceCategoriesPage: React.FC = () => {
         <PageHeader
           title="Service Categories & Specialties"
           subtitle="Manage your business taxonomy, review offered specialties, and expand your service coverage."
+          breadcrumbs={[
+            { label: 'Catalog' },
+            { label: 'Service Management', href: '/seller/services' },
+            { label: 'Service Categories' }
+          ]}
           actions={
-            <div className="flex gap-2">
-              <Button asChild variant="outline" size="sm">
+            <>
+              <Button asChild variant="outline" size="sm" className="rounded-xl">
                 <Link to="/seller/settings/SpaceShopinfo" className="flex items-center gap-1.5">
-                  <Settings className="w-4 h-4 text-gray-500" />
+                  <Settings className="w-4 h-4" aria-hidden="true" />
                   Edit Shop Taxonomy
                 </Link>
               </Button>
-              <Button asChild size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+              <Button asChild size="sm" className="rounded-xl">
                 <Link to="/seller/services/add" className="flex items-center gap-1.5">
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4" aria-hidden="true" />
                   Add New Service
                 </Link>
               </Button>
-            </div>
+            </>
           }
         />
 

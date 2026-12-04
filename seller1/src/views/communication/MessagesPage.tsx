@@ -23,6 +23,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
+import ConfirmationModal from '@/components/common/ConfirmationModal';
 import { isAbortError } from '@/services/apiClient';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import { uploadFileDirectToCloudinary } from '@/services/cloudinaryUpload';
@@ -237,6 +238,7 @@ const MessagesPage: React.FC = () => {
   const [is_sending, setIsSending] = useState(false);
   const [is_refreshing, setIsRefreshing] = useState(false);
   const [deleting_conversation_id, setDeletingConversationId] = useState('');
+  const [pending_delete_conversation, setPendingDeleteConversation] = useState<ConversationItem | null>(null);
   const [is_uploading, setIsUploading] = useState(false);
   const [upload_progress, setUploadProgress] = useState(0);
   const [typing_indicator_by_user, setTypingIndicatorByUser] = useState<Record<string, boolean>>({});
@@ -958,23 +960,10 @@ const MessagesPage: React.FC = () => {
     }
   }, [active_conversation_id, loadMessages]);
 
-  const handleDeleteConversation = useCallback(async (conversation: ConversationItem) => {
+  const handleConfirmDeleteConversation = useCallback(async () => {
+    const conversation = pending_delete_conversation;
     const conversation_id = conversation?.conversation_id;
     if (!token || !conversation_id) {
-      return;
-    }
-
-    const counterpart_label =
-      conversation?.counterpart?.display_name ||
-      conversation?.counterpart?.displayName ||
-      conversation?.counterpart?.id ||
-      'this participant';
-
-    const should_delete = window.confirm(
-      `Delete chat with ${counterpart_label}? This will permanently remove all messages in this conversation.`
-    );
-
-    if (!should_delete) {
       return;
     }
 
@@ -999,13 +988,14 @@ const MessagesPage: React.FC = () => {
         setAttachedMedia(null);
       }
 
+      setPendingDeleteConversation(null);
       toast.success('Conversation deleted');
     } catch (error) {
       toast.error((error as Error).message || 'Failed to delete conversation');
     } finally {
       setDeletingConversationId('');
     }
-  }, [active_conversation_id, conversations, token]);
+  }, [active_conversation_id, conversations, pending_delete_conversation, token]);
 
   const handleOpenAttachmentPicker = () => {
     fileInputRef.current?.click();
@@ -1377,12 +1367,8 @@ const MessagesPage: React.FC = () => {
         title="Live Messages"
         subtitle="Communicate with customers and partners in real-time."
         variant="gradient"
-        badgeText={is_socket_connected ? 'Real-time connected' : 'Offline mode (HTTP fallback)'}
-        badgeIcon={is_socket_connected ? <Wifi size={14} className="text-emerald-500" /> : <WifiOff size={14} className="text-amber-500" />}
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Messages' }
-        ]}
+        onRefresh={() => void handleRefreshAllData()}
+        isRefreshing={is_refreshing || is_loading_conversations}
       />
 
       {/* Tri-Pillar Communication Hub Navigation Switcher */}
@@ -1417,7 +1403,7 @@ const MessagesPage: React.FC = () => {
         <div className="border-b border-slate-200/80 px-4 py-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">Live Messages</h1>
+              <h2 className="text-xl font-semibold tracking-tight text-slate-900">Conversations</h2>
               <p className="mt-1 flex items-center gap-2 text-xs text-slate-500">
                 {is_socket_connected ? <Wifi size={12} className="text-emerald-600" /> : <WifiOff size={12} className="text-amber-600" />}
                 {is_socket_connected ? 'Real-time connected' : 'Offline mode (HTTP fallback)'}
@@ -1430,16 +1416,18 @@ const MessagesPage: React.FC = () => {
                 disabled={is_refreshing || is_loading_conversations || is_loading_messages}
                 className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                 title="Refresh"
+                aria-label="Refresh conversations"
               >
-                <RefreshCcw size={16} className={is_refreshing ? 'animate-spin' : ''} />
+                <RefreshCcw size={16} className={is_refreshing ? 'animate-spin' : ''} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={handleStartNewChat}
                 className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50"
                 title="New chat"
+                aria-label="Start new chat"
               >
-                <MessageSquarePlus size={16} />
+                <MessageSquarePlus size={16} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -1511,7 +1499,7 @@ const MessagesPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => handleDeleteConversation(conversation)}
+                    onClick={() => setPendingDeleteConversation(conversation)}
                     disabled={is_deleting}
                     className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
                     title="Delete chat"
@@ -1566,7 +1554,7 @@ const MessagesPage: React.FC = () => {
             {active_conversation?.conversation_id && (
               <button
                 type="button"
-                onClick={() => handleDeleteConversation(active_conversation)}
+                onClick={() => setPendingDeleteConversation(active_conversation)}
                 disabled={deleting_conversation_id === active_conversation.conversation_id}
                 className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60 md:text-sm"
               >
@@ -1664,8 +1652,9 @@ const MessagesPage: React.FC = () => {
                 onClick={() => setAttachedMedia(null)}
                 className="rounded-md p-1 text-slate-500 transition hover:bg-slate-200"
                 title="Remove attachment"
+                aria-label="Remove attachment"
               >
-                <X size={14} />
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -1696,6 +1685,7 @@ const MessagesPage: React.FC = () => {
               disabled={is_uploading || is_sending}
               className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               title="Attach image or file"
+              aria-label="Attach image or file"
             >
               {is_uploading ? <Loader2 size={16} className="animate-spin" /> : <Paperclip size={16} />}
               <ImagePlus size={14} />
@@ -1723,6 +1713,22 @@ const MessagesPage: React.FC = () => {
         </footer>
       </section>
       </div>
+
+      <ConfirmationModal
+        isOpen={Boolean(pending_delete_conversation)}
+        onClose={() => !deleting_conversation_id && setPendingDeleteConversation(null)}
+        onConfirm={handleConfirmDeleteConversation}
+        title="Delete Conversation"
+        message={`Delete chat with ${
+          pending_delete_conversation?.counterpart?.display_name ||
+          pending_delete_conversation?.counterpart?.displayName ||
+          pending_delete_conversation?.counterpart?.id ||
+          'this participant'
+        }? This will permanently remove all messages in this conversation.`}
+        confirmText="Delete Chat"
+        variant="destructive"
+        submitting={Boolean(deleting_conversation_id)}
+      />
     </div>
   );
 };

@@ -3,9 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import BaseModal from './BaseModal';
 import { Button } from '@/components/ui/button';
 
-const ButtonAny: any = Button as any;
-
-interface ConfirmationModalProps {
+export interface ConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
@@ -13,9 +11,11 @@ interface ConfirmationModalProps {
   message: string;
   confirmText?: string;
   cancelText?: string;
+  variant?: 'default' | 'destructive';
   icon?: React.ComponentType<{ className?: string }>;
   iconColorClass?: string;
   submitting?: boolean;
+  loading?: boolean;
 }
 
 export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
@@ -26,28 +26,37 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   message,
   confirmText = 'Confirm',
   cancelText = 'Cancel',
+  variant = 'default',
   icon: Icon = AlertTriangle,
-  iconColorClass = 'bg-amber-100 text-amber-600',
+  iconColorClass,
   submitting = false,
+  loading = false,
 }) => {
+  const isBusy = submitting || loading;
+  const resolvedIconColor =
+    iconColorClass ||
+    (variant === 'destructive'
+      ? 'bg-rose-100 text-rose-700'
+      : 'bg-amber-100 text-amber-700');
+
   const actions = (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={onClose}
-        disabled={submitting}
-        className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+        disabled={isBusy}
       >
         {cancelText}
-      </button>
-      <ButtonAny
+      </Button>
+      <Button
         type="button"
+        variant={variant === 'destructive' ? 'destructive' : 'default'}
         onClick={onConfirm}
-        disabled={submitting}
-        className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-slate-800 transition-colors disabled:opacity-50"
+        disabled={isBusy}
       >
-        {submitting ? 'Processing...' : confirmText}
-      </ButtonAny>
+        {isBusy ? 'Processing...' : confirmText}
+      </Button>
     </>
   );
 
@@ -57,10 +66,11 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       onClose={onClose}
       title={title}
       icon={Icon}
-      iconColorClass={iconColorClass}
+      iconColorClass={resolvedIconColor}
       actions={actions}
+      closeDisabled={isBusy}
     >
-      <p className="text-slate-600 text-sm leading-relaxed">{message}</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">{message}</p>
     </BaseModal>
   );
 };

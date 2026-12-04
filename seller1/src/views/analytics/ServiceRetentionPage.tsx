@@ -1,13 +1,16 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import MetricCard from '@/components/common/MetricCard';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  Users, UserCheck, Heart, TrendingUp, RefreshCw
+  Users, UserCheck, Heart, TrendingUp
 } from 'lucide-react';
 import { 
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend
@@ -29,12 +32,14 @@ interface ClientRecord {
 const ServiceRetentionPage: React.FC = () => {
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [bookingList, setBookingList] = useState<any[]>([]);
   const [page, setPage] = useState(1);
 
   const fetchBookings = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await bookingService.getBookings({ token, limit: 100 });
       const raw = Array.isArray(res?.data?.bookings)
@@ -45,8 +50,9 @@ const ServiceRetentionPage: React.FC = () => {
         ? res.data
         : [];
       setBookingList(raw);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load bookings for client retention:', err);
+      setError(err?.message || 'Failed to load client retention data');
     } finally {
       setLoading(false);
     }
@@ -154,24 +160,18 @@ const ServiceRetentionPage: React.FC = () => {
       <PageHeader
         title="Client Retention"
         subtitle="Audit repeat client return rates, evaluate client lifetime values (LTV), and target loyal accounts with reward coupons."
-        badgeText="Customer Loyalty Cohorts"
-        badgeIcon={<Heart className="h-3.5 w-3.5" />}
-        breadcrumbs={[
-          { label: 'Analytics', href: '/seller/analytics/services' },
-          { label: 'Client Retention' }
-        ]}
+        onRefresh={fetchBookings}
+        isRefreshing={loading}
         actions={
-          <Button
-            onClick={fetchBookings}
-            variant="outline"
-            disabled={loading}
-            className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/customers">View Customers</Link>
           </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchBookings} retrying={loading} compact />
+      )}
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -248,15 +248,18 @@ const ServiceRetentionPage: React.FC = () => {
             <p className="text-xs text-slate-500 mt-1">Directory of clients and lifetime booking statistics.</p>
           </CardHeader>
           <CardContent>
-            {clients.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 text-sm">
-                <Users className="w-8 h-8 mx-auto mb-2 stroke-1" />
-                No client records logged yet.
-              </div>
+            {clients.length === 0 && !loading ? (
+              <EmptyState
+                icon={Users}
+                title="No client records logged yet"
+                description="Repeat client cohorts and lifetime spend will appear once bookings are recorded."
+                compact
+              />
             ) : (
               <DataTable
                 columns={columns}
                 data={clients}
+                loading={loading}
                 pagination={{
                   page,
                   limit: 8,

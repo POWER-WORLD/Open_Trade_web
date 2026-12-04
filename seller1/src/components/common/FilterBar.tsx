@@ -1,12 +1,13 @@
 import React from 'react';
-import { Search, Filter } from 'lucide-react';
+import { ChevronDown, Filter, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
-interface FilterOption {
+export interface FilterOption {
   value: string;
   label: string;
 }
 
-interface FilterField {
+export interface FilterField {
   key: string;
   value: string;
   onChange: (value: string) => void;
@@ -15,7 +16,7 @@ interface FilterField {
   placeholder?: string;
 }
 
-interface FilterBarProps {
+export interface FilterBarProps {
   searchPlaceholder?: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
@@ -40,9 +41,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 }) => {
   const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (onSearchSubmit) {
-      onSearchSubmit(event);
-    }
+    onSearchSubmit?.(event);
   };
 
   return (
@@ -52,71 +51,81 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         {(controlsTitle || controlsSubtitle) && (
           <div>
             {controlsTitle && (
-              <p className="text-xs font-medium uppercase tracking-wide text-blue-700">
+              <p className="text-xs font-medium uppercase tracking-wide text-primary">
                 {controlsTitle}
               </p>
             )}
             {controlsSubtitle && (
-              <p className="mt-1 text-sm text-gray-500">{controlsSubtitle}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{controlsSubtitle}</p>
             )}
           </div>
         )}
 
-        <form 
-          onSubmit={handleFormSubmit} 
-          className="flex w-full flex-col gap-3 sm:flex-row lg:max-w-2xl lg:ml-auto"
+        <form
+          onSubmit={handleFormSubmit}
+          role="search"
+          className="flex w-full flex-col gap-3 sm:flex-row lg:ml-auto lg:max-w-2xl"
         >
           <div className="relative w-full">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
             <input
-              type="text"
+              type="search"
               value={searchValue}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-slate-400 focus:bg-white"
+              aria-label={searchPlaceholder}
+              className="w-full rounded-xl border border-input bg-card py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
 
-          <button 
-            type="submit" 
-            className="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 sm:w-auto w-full whitespace-nowrap"
-          >
+          <Button type="submit" className="w-full whitespace-nowrap rounded-xl sm:w-auto">
             Search
-          </button>
-          
+          </Button>
+
           {rightActions}
         </form>
       </div>
 
       {/* Bottom Dropdowns Filters Row */}
       {filters.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:flex lg:flex-wrap lg:items-center lg:gap-4 border-t border-slate-100 pt-4">
-          {filters.map((filter) => (
-            <div key={filter.key} className="relative flex items-center w-full lg:w-auto">
-              <Filter className="absolute left-3 z-10 h-4 w-4 text-slate-400 pointer-events-none" />
-              <select
-                title={filter.placeholder || filter.title || `Filter by ${filter.key}`}
-                value={filter.value}
-                onChange={(e) => filter.onChange(e.target.value)}
-                className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-violet-500 lg:min-w-[160px]"
-              >
-                {filter.options.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <span className="absolute right-3 p-1 pointer-events-none text-slate-400 text-xs">▼</span>
-            </div>
-          ))}
+        <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-2 md:grid-cols-3 lg:flex lg:flex-wrap lg:items-center lg:gap-4">
+          {filters.map((filter) => {
+            const label = filter.placeholder || filter.title || `Filter by ${filter.key}`;
+            return (
+              <div key={filter.key} className="relative flex w-full items-center lg:w-auto">
+                <Filter
+                  className="pointer-events-none absolute left-3 z-10 h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label={label}
+                  title={label}
+                  value={filter.value}
+                  onChange={(e) => filter.onChange(e.target.value)}
+                  className="w-full cursor-pointer appearance-none rounded-xl border border-input bg-card py-2.5 pl-9 pr-9 text-sm font-medium text-foreground outline-none transition-colors hover:bg-muted/50 focus:ring-2 focus:ring-ring lg:min-w-[160px]"
+                >
+                  {filter.options.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </div>
+            );
+          })}
         </div>
       )}
 
       {/* Advanced Filters Drawer/Content */}
       {advancedFilters && (
-        <div className="border-t border-slate-100 pt-4">
-          {advancedFilters}
-        </div>
+        <div className="border-t border-border pt-4">{advancedFilters}</div>
       )}
     </div>
   );

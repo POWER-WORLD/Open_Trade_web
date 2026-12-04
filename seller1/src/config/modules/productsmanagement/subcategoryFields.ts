@@ -227,27 +227,3 @@ export const getProductFormConfig = (subcategory: string): CategoryFormConfig =>
     under_products: [`generic_${subcategory}_product`]
   };
 };
-
-export const getServiceFormConfig = (subcategory: string): CategoryFormConfig => {
-  const found = subcategoryData[subcategory];
-  if (found) {
-    return {
-      id: subcategory,
-      ...found
-    };
-  }
-
-  // Fallback for any service subcategory
-  const readableTitle = subcategory
-    .split('_')
-    .filter(Boolean)
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
-
-  return {
-    id: subcategory,
-    title: `Add ${readableTitle} Service`,
-    subtitle: `Subcategory: ${subcategory.replace(/_/g, ' ')}`,
-    under_products: [`generic_${subcategory}_service`]
-  };
-};

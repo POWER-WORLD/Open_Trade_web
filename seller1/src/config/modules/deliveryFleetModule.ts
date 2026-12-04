@@ -44,19 +44,3 @@ export const DELIVERY_FLEET_MODULES = [
   },
 ];
 
-export const DELIVERY_FLEET_MODULE = {
-  id: 'delivery_fleet',
-  label: 'Delivery Fleet',
-  route: '/seller/fleet/agents',
-  icon: Truck,
-  section: 'Delivery Fleet',
-  permissions: ['basic', 'premium', 'enterprise'],
-  description: 'Manage delivery agents and assignments for your shop',
-  submenus: [
-    { label: 'Delivery Agents', route: '/seller/fleet/agents' },
-    { label: 'Pending Applications', route: '/seller/fleet/applications' },
-    { label: 'Assignments', route: '/seller/fleet/assignments' },
-    { label: 'Fleet Analytics', route: '/seller/fleet/analytics' },
-  ],
-};
-

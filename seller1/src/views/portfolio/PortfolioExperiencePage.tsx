@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import {
   getPortfolioData,
@@ -83,21 +84,21 @@ const PortfolioExperiencePage: React.FC = () => {
         title="Experience Details & Track Record"
         subtitle="Manage your employment timeline, role titles, key achievements, and demonstrated competencies."
         variant="gradient"
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Portfolio', href: '/seller/portfolio' },
-          { label: 'Experience Details' }
-        ]}
+        onRefresh={loadExperiences}
+        isRefreshing={loading}
         actions={
-          <button
+          <Button
+            type="button"
+            size="sm"
             onClick={() => {
               setEditingExp(null);
               setIsModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+            className="gap-1.5 rounded-xl"
           >
-            <Plus className="h-4 w-4" /> Add Experience
-          </button>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Experience
+          </Button>
         }
       />
 

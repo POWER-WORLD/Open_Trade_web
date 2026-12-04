@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import toast from 'react-hot-toast';
 import { Helmet } from 'react-helmet-async';
@@ -9,16 +9,14 @@ import {
   Calendar,
   CalendarCheck,
   CheckCircle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Eye,
-  Filter,
   LayoutGrid,
   MapPin,
   Phone,
-  RefreshCw,
-  Search,
   Settings,
   Users,
   XCircle
@@ -28,6 +26,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
+import FilterBar from '@/components/common/FilterBar';
+import StatusBadge from '@/components/common/StatusBadge';
+import EmptyState from '@/components/common/EmptyState';
+import ErrorState from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/utils/formatters';
 
 type BookingStatus = 'pending' | 'confirmed' | 'executor_assigned' | 'in_progress' | 'paused' | 'completed' | 'cancelled' | 'failed';
@@ -242,12 +245,6 @@ function normalizeResponse(response: BookingApiResponse): { bookings: Booking[];
 
 
 
-function BookingStatusBadge({ status }: { status: BookingStatus }): JSX.Element {
-  const meta = STATUS_META[status];
-
-  return <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}>{meta.label}</span>;
-}
-
 export const BookingsPage: React.FC = () => {
   const { token } = useAuth();
   const navigate = useNavigate();
@@ -369,116 +366,88 @@ export const BookingsPage: React.FC = () => {
         <PageHeader
           title="Bookings Dashboard"
           subtitle="Manage service appointments, update schedules, and track completions in a responsive seller workflow."
-          badgeText="Live booking operations"
-          badgeIcon={<Calendar className="h-3.5 w-3.5" />}
+          onRefresh={() => void fetchBookings()}
+          isRefreshing={loading}
           actions={
-            <button
-              type="button"
-              onClick={() => void fetchBookings()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
-            >
-              <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-              Refresh
-            </button>
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/calendar/view" className="inline-flex items-center gap-1.5">
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                Calendar View
+              </Link>
+            </Button>
           }
         />
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          {/* Top Section: Header, Search, and Filters */}
-          <div className="flex flex-col gap-6">
-
-            {/* Header & Search Bar Row */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-blue-700">Booking controls</p>
-                <p className="mt-1 text-sm text-gray-500">Find a booking and change its status from one place.</p>
-              </div>
-
-              <form className="flex w-full flex-col gap-3 sm:flex-row lg:max-w-xl" onSubmit={handleSearchSubmit}>
-                <div className="relative w-full">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchInput}
-                    onChange={(event) => setSearchInput(event.target.value)}
-                    placeholder="Search by ID, client, service, or location"
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-slate-400 focus:bg-white"
-                  />
-                </div>
-
-                <button type="submit" className="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 sm:w-auto w-full whitespace-nowrap">
-                  Search
-                </button>
-              </form>
-            </div>
-
-            {/* Filters Row */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:flex lg:flex-wrap lg:gap-4 border-t border-slate-100 pt-4">
-              {/* Status Filter */}
-              <div className="relative flex items-center w-full lg:w-auto">
-                <Filter className="absolute left-3 z-10 h-4 w-4 text-slate-400 pointer-events-none" />
-                <select
-                  title="Filter by status"
-                  value={filters.status}
-                  onChange={(event) => {
-                    setFilters((currentFilters) => ({ ...currentFilters, status: event.target.value as BookingFilterStatus }));
-                    setPagination((currentPagination) => ({ ...currentPagination, page: 1 }));
-                  }}
-                  className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-violet-500 lg:min-w-[160px]"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="executor_assigned">Executor Assigned</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="paused">Paused</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="failed">Failed</option>
-                </select>
-                <span className="absolute right-3 p-1 pointer-events-none text-slate-400 text-xs">▼</span>
-              </div>
-
-              {/* Executor Filter */}
-              <div className="relative flex items-center w-full lg:w-auto">
-                <Filter className="absolute left-3 z-10 h-4 w-4 text-slate-400 pointer-events-none" />
-                <select
-                  title="Filter by executor assignment"
-                  value={filters.executor}
-                  onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, executor: event.target.value as FiltersState['executor'] }))}
-                  className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-violet-500 lg:min-w-[160px]"
-                >
-                  <option value="all">All Executors</option>
-                  <option value="assigned">Assigned</option>
-                  <option value="unassigned">Unassigned</option>
-                </select>
-                <span className="absolute right-3 p-1 pointer-events-none text-slate-400 text-xs">▼</span>
-              </div>
-
-              {/* Payment Filter */}
-              <div className="relative flex items-center w-full lg:w-auto sm:col-span-2 md:col-span-1">
-                <Filter className="absolute left-3 z-10 h-4 w-4 text-slate-400 pointer-events-none" />
-                <select
-                  title="Filter by payment status"
-                  value={filters.paymentStatus}
-                  onChange={(event) => setFilters((currentFilters) => ({ ...currentFilters, paymentStatus: event.target.value as FiltersState['paymentStatus'] }))}
-                  className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm font-medium text-slate-700 outline-none transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-violet-500 lg:min-w-[160px]"
-                >
-                  <option value="all">All Payments</option>
-                  <option value="paid">Paid</option>
-                  <option value="pending">Pending</option>
-                  <option value="refunded">Refunded</option>
-                </select>
-                <span className="absolute right-3 p-1 pointer-events-none text-slate-400 text-xs">▼</span>
-              </div>
-            </div>
-
-          </div>
+        <div className="rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6">
+          <FilterBar
+            controlsTitle="Booking controls"
+            controlsSubtitle="Find a booking and change its status from one place."
+            searchPlaceholder="Search by ID, client, service, or location"
+            searchValue={searchInput}
+            onSearchChange={setSearchInput}
+            onSearchSubmit={handleSearchSubmit}
+            filters={[
+              {
+                key: 'status',
+                title: 'Filter by status',
+                value: filters.status,
+                onChange: (value) => {
+                  setFilters((currentFilters) => ({
+                    ...currentFilters,
+                    status: value as BookingFilterStatus,
+                  }));
+                  setPagination((currentPagination) => ({ ...currentPagination, page: 1 }));
+                },
+                options: [
+                  { value: 'all', label: 'All Statuses' },
+                  { value: 'pending', label: 'Pending' },
+                  { value: 'confirmed', label: 'Confirmed' },
+                  { value: 'executor_assigned', label: 'Executor Assigned' },
+                  { value: 'in_progress', label: 'In Progress' },
+                  { value: 'paused', label: 'Paused' },
+                  { value: 'completed', label: 'Completed' },
+                  { value: 'cancelled', label: 'Cancelled' },
+                  { value: 'failed', label: 'Failed' },
+                ],
+              },
+              {
+                key: 'executor',
+                title: 'Filter by executor assignment',
+                value: filters.executor,
+                onChange: (value) =>
+                  setFilters((currentFilters) => ({
+                    ...currentFilters,
+                    executor: value as FiltersState['executor'],
+                  })),
+                options: [
+                  { value: 'all', label: 'All Executors' },
+                  { value: 'assigned', label: 'Assigned' },
+                  { value: 'unassigned', label: 'Unassigned' },
+                ],
+              },
+              {
+                key: 'paymentStatus',
+                title: 'Filter by payment status',
+                value: filters.paymentStatus,
+                onChange: (value) =>
+                  setFilters((currentFilters) => ({
+                    ...currentFilters,
+                    paymentStatus: value as FiltersState['paymentStatus'],
+                  })),
+                options: [
+                  { value: 'all', label: 'All Payments' },
+                  { value: 'paid', label: 'Paid' },
+                  { value: 'pending', label: 'Pending' },
+                  { value: 'refunded', label: 'Refunded' },
+                ],
+              },
+            ]}
+          />
 
           {/* Bottom Section: Stat Cards Grid */}
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6 border-t border-slate-100 pt-6">
+          <div className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-6 sm:grid-cols-3 lg:grid-cols-6">
             <MetricCard label="Total" value={stats?.totalBookings ?? 0} icon={LayoutGrid} />
-            <MetricCard label="Active" value={stats?.activeBookings ?? 0} icon={Clock} colorClass="border-blue-100 bg-blue-50/60 text-blue-600" />
+            <MetricCard label="Active" value={stats?.activeBookings ?? 0} icon={Clock} colorClass="border-blue-200 bg-blue-50/60 text-blue-700" />
             <MetricCard label="Upcoming" value={stats?.upcomingBookings ?? 0} icon={CheckCircle} />
             <MetricCard label="Completed" value={stats?.completedBookings ?? 0} icon={XCircle} />
             <MetricCard label="Cancelled" value={stats?.cancelledBookings ?? 0} icon={XCircle} />
@@ -487,38 +456,31 @@ export const BookingsPage: React.FC = () => {
         </div>
 
 
-        <div className="relative flex min-h-[400px] flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="relative flex min-h-[400px] flex-col rounded-2xl border border-border bg-card shadow-sm">
           {loading ? (
-            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-white/60 backdrop-blur-sm">
-              <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white px-6 py-3 font-semibold text-violet-600 shadow-lg animate-pulse">
-                <Calendar className="animate-bounce" /> Loading bookings...
+            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-card/70 backdrop-blur-sm">
+              <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-6 py-3 font-semibold text-primary shadow-lg">
+                <Calendar className="animate-pulse" aria-hidden="true" /> Loading bookings...
               </div>
             </div>
           ) : null}
 
           <div className="flex-1 overflow-x-auto">
             {error ? (
-              <div className="flex h-full flex-col items-center justify-center p-16 text-center">
-                <div className="mb-5 rounded-full bg-rose-50 p-5 text-rose-500 shadow-inner text-3xl">
-                  ⚠️
-                </div>
-                <h3 className="text-xl font-bold text-slate-800">Failed to load bookings</h3>
-                <p className="mt-2 max-w-sm text-slate-500">{error}</p>
-                <button
-                  type="button"
-                  onClick={() => void fetchBookings()}
-                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
-                >
-                  <RefreshCw className="h-4 w-4" /> Try Again
-                </button>
+              <div className="p-6">
+                <ErrorState
+                  title="Failed to load bookings"
+                  message={error}
+                  onRetry={() => void fetchBookings()}
+                />
               </div>
             ) : visibleBookings.length === 0 && !loading ? (
-              <div className="flex h-full flex-col items-center justify-center p-16 text-center">
-                <div className="mb-5 rounded-full bg-slate-50 p-6 text-violet-200 shadow-inner">
-                  <Calendar size={56} />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800">No bookings</h3>
-                <p className="mt-2 max-w-sm text-slate-500">There are currently no bookings to display.</p>
+              <div className="p-6">
+                <EmptyState
+                  icon={Calendar}
+                  title="No bookings"
+                  description="There are currently no bookings to display."
+                />
               </div>
             ) : (
               <table className="min-w-full divide-y divide-slate-100">
@@ -643,7 +605,7 @@ export const BookingsPage: React.FC = () => {
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-5 py-4 align-top">
-                          <BookingStatusBadge status={booking.status} />
+                          <StatusBadge status={booking.status} label={STATUS_META[booking.status]?.label} />
                         </td>
                         <td className="whitespace-nowrap px-5 py-4 text-right align-top">
   <div className="flex flex-col items-end gap-2.5">
@@ -653,23 +615,24 @@ export const BookingsPage: React.FC = () => {
       <button
         type="button"
         onClick={() => navigate(`/seller/bookings/${booking.id}`)}
-        className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-400 shadow-sm transition-all hover:border-violet-100 hover:bg-violet-50 hover:text-violet-600"
+        aria-label={`View details for booking ${booking.id.slice(0, 8).toUpperCase()}`}
+        className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground shadow-sm transition-all hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
         title="View Details"
       >
-        <Eye size={18} />
+        <Eye size={18} aria-hidden="true" />
       </button>
 
       {quickAction ? (
-        <button
+        <Button
           type="button"
+          size="sm"
           disabled={mutatingBookingId === booking.id}
           onClick={() => void handleStatusChange(booking.id, quickAction.nextStatus)}
-          className="inline-flex h-[38px] flex-1 items-center justify-center rounded-xl bg-slate-950 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
+          className="h-[38px] flex-1 whitespace-nowrap rounded-xl text-xs font-semibold"
         >
           {quickAction.label}
-        </button>
+        </Button>
       ) : (
-        /* Empty layout spacer matching active button height when quickAction is null */
         <div className="h-[38px] flex-1" />
       )}
     </div>
@@ -677,8 +640,9 @@ export const BookingsPage: React.FC = () => {
     {/* Dropdown Select Status Element */}
     <div className="relative w-full max-w-[170px]">
       <select
+        aria-label={`Update status for booking ${booking.id.slice(0, 8).toUpperCase()}`}
         title="Update status"
-        className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm font-semibold text-slate-700 shadow-sm outline-none transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60 text-left"
+        className="w-full cursor-pointer appearance-none rounded-xl border border-input bg-card py-2 pl-3 pr-9 text-left text-sm font-semibold text-foreground shadow-sm outline-none transition-colors hover:bg-muted/50 focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
         value={booking.status}
         onChange={(event) => void handleStatusChange(booking.id, event.target.value as BookingStatus)}
         disabled={mutatingBookingId === booking.id || booking.status === 'completed' || booking.status === 'cancelled' || booking.status === 'failed'}
@@ -689,7 +653,7 @@ export const BookingsPage: React.FC = () => {
           </option>
         ))}
       </select>
-      <span className="absolute right-3 top-1/2 -translate-y-1/2 p-1 pointer-events-none text-slate-400 text-xs">▼</span>
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
     </div>
 
   </div>
@@ -711,22 +675,26 @@ export const BookingsPage: React.FC = () => {
                 <span className="font-bold text-slate-700">{pagination.total}</span> results
               </div>
               <div className="flex gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="Previous bookings page"
                   onClick={() => setPagination((currentPagination) => ({ ...currentPagination, page: Math.max(1, currentPagination.page - 1) }))}
                   disabled={pagination.page === 1 || loading}
-                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <ChevronLeft size={18} />
-                </button>
-                <button
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </Button>
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="Next bookings page"
                   onClick={() => setPagination((currentPagination) => ({ ...currentPagination, page: Math.min(currentPagination.totalPages, currentPagination.page + 1) }))}
                   disabled={pagination.page >= pagination.totalPages || loading}
-                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <ChevronRight size={18} />
-                </button>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </Button>
               </div>
             </div>
           ) : null}

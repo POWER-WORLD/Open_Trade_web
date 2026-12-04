@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { Button } from '@/components/ui/button';
 import { OTPInput } from '@/components/ui/otp-input';
 import { useToast } from '@/components/ui/use-toast';
 import { Mail, CheckCircle2, ArrowRight, RefreshCw, LogIn, Edit2 } from 'lucide-react';
@@ -151,33 +152,35 @@ export const OTPVerification: React.FC = () => {
         {/* Target Email Display / Edit Field */}
         <div className="pt-2">
           {isEditingEmail ? (
-            <div className="flex items-center gap-2 max-w-xs mx-auto">
+            <div className="mx-auto flex max-w-xs items-center gap-2">
               <input
                 type="email"
+                aria-label="Verification email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="flex-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex-1 rounded-lg border border-input bg-card px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={() => setIsEditingEmail(false)}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition"
               >
                 Set
-              </button>
+              </Button>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 rounded-full text-xs font-medium">
-              <Mail size={13} className="text-blue-600" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
+              <Mail size={13} className="text-primary" aria-hidden="true" />
               <span>{email || 'No email provided'}</span>
               <button
                 type="button"
                 onClick={() => setIsEditingEmail(true)}
-                className="text-blue-500 hover:text-blue-800 transition ml-1"
+                aria-label="Change verification email"
+                className="ml-1 text-primary/80 transition hover:text-primary"
                 title="Change Email"
               >
-                <Edit2 size={12} />
+                <Edit2 size={12} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -194,23 +197,24 @@ export const OTPVerification: React.FC = () => {
 
       {/* Action Buttons */}
       <div className="space-y-3">
-        <button
+        <Button
+          type="button"
           onClick={handleVerify}
           disabled={isSubmitting || otp.trim().length !== 6}
-          className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium rounded-xl py-3 px-4 shadow-sm hover:shadow transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="w-full rounded-xl py-3"
         >
           {isSubmitting ? (
             <>
-              <RefreshCw className="w-4 h-4 animate-spin" />
+              <RefreshCw className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
               <span>Verifying Email...</span>
             </>
           ) : (
             <>
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Verify & Continue</span>
+              <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
+              <span>Verify &amp; Continue</span>
             </>
           )}
-        </button>
+        </Button>
 
         <div className="flex items-center justify-between text-xs pt-1 px-1">
           <button

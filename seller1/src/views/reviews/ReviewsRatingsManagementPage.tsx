@@ -3,7 +3,6 @@ import { toast } from 'react-hot-toast';
 import { Helmet } from 'react-helmet-async';
 import {
   Search,
-  RefreshCw,
   Plus,
   PencilLine,
   Trash2,
@@ -20,6 +19,10 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import RatingStars from '@/components/common/RatingStars';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MetricCard } from '@/components/common/MetricCard';
+import StatusBadge from '@/components/common/StatusBadge';
+import ConfirmationModal from '@/components/common/ConfirmationModal';
+import EmptyState from '@/components/common/EmptyState';
+import ErrorState from '@/components/common/ErrorState';
 import { getProducts } from '@/services/productService';
 import { getServices } from '@/services/serviceService';
 import {
@@ -150,9 +153,12 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
   const target_copy = TARGET_COPY[targetType] || TARGET_COPY.shop;
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [stats_loading, setStatsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [target_options_loading, setTargetOptionsLoading] = useState(false);
+  const [pending_delete_review, setPendingDeleteReview] = useState<Review | null>(null);
+  const [deleting_review, setDeletingReview] = useState(false);
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stats, setStats] = useState({
@@ -271,6 +277,7 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
     if (!token) return;
 
     setLoading(true);
+    setError(null);
     try {
       const response = await getReviewsRatings({
         token,
@@ -286,8 +293,10 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
           totalPages: 1
         }
       );
-    } catch (error) {
-      toast.error((error as Error)?.message || 'Failed to load reviews and ratings');
+    } catch (err) {
+      const message = (err as Error)?.message || 'Failed to load reviews and ratings';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -451,21 +460,23 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
     }
   };
 
-  const onDeleteReview = async (review_id: string) => {
+  const handleConfirmDeleteReview = async () => {
+    const review_id = pending_delete_review?.review_id || pending_delete_review?._id;
     if (!token || !review_id) return;
 
-    const confirmed = window.confirm('Are you sure you want to delete this review?');
-    if (!confirmed) return;
-
+    setDeletingReview(true);
     try {
       await deleteReviewRating({ token, review_id });
       toast.success('Review deleted successfully');
+      setPendingDeleteReview(null);
       await refreshAll(buildFilters());
       if (editing_review_id === review_id) {
         onCancelEdit();
       }
-    } catch (error) {
-      toast.error((error as Error)?.message || 'Failed to delete review');
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Failed to delete review');
+    } finally {
+      setDeletingReview(false);
     }
   };
 
@@ -515,32 +526,18 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
           title={pageTitle}
           subtitle={target_copy.listDescription}
           variant="gradient"
-          badgeText="Read-only and managed review workspace"
-          badgeIcon={<MessageSquare className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Reviews' }
-          ]}
+          onRefresh={() => refreshAll(buildFilters())}
+          isRefreshing={loading || stats_loading}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => refreshAll(buildFilters())}
-                className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white shadow-md hover:bg-blue-600"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Refresh
-              </Button>
-              <Button
-                type="button"
-                onClick={onStartCreate}
-                className="gap-2 rounded-xl border-blue-700 bg-slate-900 text-white shadow-md hover:bg-slate-800"
-              >
-                <Plus className="w-4 h-4" />
-                Add Review
-              </Button>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={onStartCreate}
+              className="gap-2 rounded-xl"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add Review
+            </Button>
           }
         />
 
@@ -660,13 +657,22 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
 
         <Card>
           <CardContent className="p-0">
-            {loading ? (
+            {error ? (
+              <div className="p-4">
+                <ErrorState message={error} onRetry={() => loadReviews(buildFilters())} retrying={loading} compact />
+              </div>
+            ) : loading ? (
               <div className="py-16 flex items-center justify-center">
                 <LoadingSpinner size="lg" />
               </div>
             ) : reviews.length === 0 ? (
-              <div className="py-12 text-center text-sm text-gray-500">
-                No reviews found for current filters.
+              <div className="p-6">
+                <EmptyState
+                  icon={Star}
+                  title="No reviews found"
+                  description="No reviews match your current search or filter criteria."
+                  compact
+                />
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -706,9 +712,7 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
                             <RatingStars rating={toSafeNumber(review.rating, 0)} />
                           </td>
                           <td className="p-3">
-                            <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${status_class}`}>
-                              {review.status || 'published'}
-                            </span>
+                            <StatusBadge status={review.status || 'published'} />
                           </td>
                           <td className="p-3 min-w-[220px]">
                             {response_text ? (
@@ -736,10 +740,11 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
                                 type="button"
                                 variant="outline"
                                 size="sm"
+                                aria-label={`Delete review ${review.title || review_id}`}
                                 className="text-red-600 border-red-200 hover:bg-red-50"
-                                onClick={() => onDeleteReview(review_id)}
+                                onClick={() => setPendingDeleteReview(review)}
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </Button>
                             </div>
                           </td>
@@ -936,10 +941,21 @@ const ReviewsRatingsManagementPage: React.FC<ReviewsRatingsManagementPageProps> 
           </Card>
         )}
 
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-muted-foreground">
           Showing {reviews.length} of {pagination.total || 0} reviews.
         </p>
       </div>
+
+      <ConfirmationModal
+        isOpen={Boolean(pending_delete_review)}
+        onClose={() => !deleting_review && setPendingDeleteReview(null)}
+        onConfirm={handleConfirmDeleteReview}
+        title="Delete Review"
+        message={`Are you sure you want to delete "${pending_delete_review?.title || 'this review'}"? This action cannot be undone.`}
+        confirmText="Delete Review"
+        variant="destructive"
+        submitting={deleting_review}
+      />
     </>
   );
 };

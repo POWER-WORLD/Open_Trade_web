@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Calendar as CalendarIcon, Clock, Lock, Unlock, ShieldAlert, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -88,20 +89,19 @@ const AvailabilityCalendar: React.FC = () => {
 
   const currentDayBlocked = blockedSlots.filter((b) => b.date === selectedDate);
 
-  const breadcrumbs = [
-    { label: 'Dashboard', href: '/seller/dashboard' },
-    { label: 'Calendar' },
-    { label: 'Set Availability' }
-  ];
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Set Availability"
         subtitle="Manage and block out specific calendar time slots to prevent bookings during breaks, meetings, or personal hours."
-        breadcrumbs={breadcrumbs}
-        badgeText="Availability Controls"
-        badgeIcon={<CalendarIcon className="h-3.5 w-3.5 text-blue-600" />}
+        actions={
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/calendar/view" className="inline-flex items-center gap-1.5">
+              <CalendarIcon className="h-4 w-4" aria-hidden="true" />
+              Calendar View
+            </Link>
+          </Button>
+        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

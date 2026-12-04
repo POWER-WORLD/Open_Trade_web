@@ -92,18 +92,20 @@ export const CertificationCard: React.FC<CertificationCardProps> = ({ cert, onEd
           <button
             type="button"
             title="Edit Certification"
+            aria-label={`Edit certification ${cert.name}`}
             onClick={() => onEdit(cert)}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 transition-colors"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
           >
-            <Edit2 className="h-4 w-4" />
+            <Edit2 className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             title="Delete Certification"
+            aria-label={`Delete certification ${cert.name}`}
             onClick={() => onDelete(cert.id)}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-rose-50 hover:text-destructive transition-colors"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>

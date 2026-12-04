@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
-interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   className?: string;
 }
@@ -10,7 +10,7 @@ export const Card: React.FC<CardProps> = ({ children, className, ...props }) => 
   return (
     <div
       className={cn(
-        "bg-white rounded-xl shadow-sm border border-gray-200",
+        'rounded-xl border border-border bg-card text-card-foreground shadow-sm',
         className
       )}
       {...props}
@@ -23,7 +23,7 @@ export const Card: React.FC<CardProps> = ({ children, className, ...props }) => 
 export const CardHeader: React.FC<CardProps> = ({ children, className, ...props }) => {
   return (
     <div
-      className={cn("px-6 py-4 border-b border-gray-200", className)}
+      className={cn('border-b border-border px-6 py-4', className)}
       {...props}
     >
       {children}
@@ -31,10 +31,12 @@ export const CardHeader: React.FC<CardProps> = ({ children, className, ...props 
   );
 };
 
-export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement> & { children: React.ReactNode; className?: string }> = ({ children, className, ...props }) => {
+export const CardTitle: React.FC<
+  React.HTMLAttributes<HTMLHeadingElement> & { children: React.ReactNode; className?: string }
+> = ({ children, className, ...props }) => {
   return (
     <h3
-      className={cn("text-lg font-semibold text-gray-900", className)}
+      className={cn('text-lg font-semibold text-foreground', className)}
       {...props}
     >
       {children}
@@ -44,7 +46,7 @@ export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement> & { ch
 
 export const CardContent: React.FC<CardProps> = ({ children, className, ...props }) => {
   return (
-    <div className={cn("px-6 py-4", className)} {...props}>
+    <div className={cn('px-6 py-4', className)} {...props}>
       {children}
     </div>
   );
@@ -53,7 +55,7 @@ export const CardContent: React.FC<CardProps> = ({ children, className, ...props
 export const CardFooter: React.FC<CardProps> = ({ children, className, ...props }) => {
   return (
     <div
-      className={cn("px-6 py-4 border-t border-gray-200", className)}
+      className={cn('border-t border-border px-6 py-4', className)}
       {...props}
     >
       {children}

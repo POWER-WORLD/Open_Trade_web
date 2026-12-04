@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Search, RefreshCw, PencilLine, Save, Plus, Trash2 } from 'lucide-react';
+import { Search, PencilLine, Save, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -184,22 +184,8 @@ const ServicePackagesManagementPage: React.FC = () => {
         title="Service Packages Management"
         subtitle="Create and update package plans mapped to each service."
         variant="gradient"
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Services', href: '/seller/services' },
-          { label: 'Packages' }
-        ]}
-        actions={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={loadRows}
-            className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        }
+        onRefresh={loadRows}
+        isRefreshing={loading}
       />
 
       <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-sm">
@@ -209,6 +195,7 @@ const ServicePackagesManagementPage: React.FC = () => {
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Search service packages by ID, name, or category"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
                 placeholder="Search by service id, name, category"
@@ -216,6 +203,7 @@ const ServicePackagesManagementPage: React.FC = () => {
               />
             </div>
             <select
+              aria-label="Filter service packages by status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
               className="w-full rounded-lg border border-gray-300 py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

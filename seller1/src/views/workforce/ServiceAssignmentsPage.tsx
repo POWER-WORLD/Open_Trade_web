@@ -21,6 +21,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
+import BaseModal from '@/components/common/BaseModal';
+import StatusBadge from '@/components/common/StatusBadge';
+import { Button } from '@/components/ui/button';
 import { fetchServiceAssignments, ServiceAssignment } from '@/services/workforceService';
 
 const STATUS_STYLES: Record<string, string> = {
@@ -132,94 +135,69 @@ function ServiceAssignmentDetailModal({
   assignment: ServiceAssignment | null;
   onClose: () => void;
 }) {
-  if (!assignment) return null;
-
-  const status = (assignment.status || 'assigned').toLowerCase().replace(/ /g, '_');
-  const statusClass = STATUS_STYLES[status] || STATUS_STYLES.assigned;
-  const bookingRef = assignment.booking_id || assignment.requestId;
-  const address = assignment.serviceAddress || assignment.serviceLocation;
-  const dateValue = assignment.scheduledAt || assignment.assignedAt || assignment.createdAt;
+  const status = (assignment?.status || 'assigned').toLowerCase().replace(/ /g, '_');
+  const bookingRef = assignment?.booking_id || assignment?.requestId;
+  const address = assignment?.serviceAddress || assignment?.serviceLocation;
+  const dateValue = assignment?.scheduledAt || assignment?.assignedAt || assignment?.createdAt;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-teal-600 to-cyan-600 p-6 text-white relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
-              <Wrench className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold">{assignment.assignmentId}</h2>
-                <span className="bg-white/20 text-white text-xs px-2.5 py-0.5 rounded-full capitalize">
-                  {status.replace(/_/g, ' ')}
-                </span>
-              </div>
-              {bookingRef && (
-                <p className="text-teal-100 text-xs font-mono mt-0.5">Booking Ref: {bookingRef}</p>
-              )}
-            </div>
+    <BaseModal
+      isOpen={Boolean(assignment)}
+      onClose={onClose}
+      title={assignment?.assignmentId || 'Service Assignment'}
+      description={bookingRef ? `Booking Ref: ${bookingRef}` : undefined}
+      icon={Wrench}
+      iconColorClass="bg-teal-50 text-teal-600"
+      maxWidthClass="max-w-lg"
+      actions={
+        <Button type="button" onClick={onClose} className="rounded-xl">
+          Close Details
+        </Button>
+      }
+    >
+      {assignment && (
+        <div className="space-y-4 text-xs">
+          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-2.5">
+            <span className="font-medium text-muted-foreground">Status</span>
+            <StatusBadge status={status} size="sm" />
           </div>
-        </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-          {/* Allocation Info */}
-          <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 grid grid-cols-2 gap-3">
+          <div className="bg-muted/30 border border-border rounded-xl p-4 grid grid-cols-2 gap-3">
             <div>
-              <span className="text-slate-400 font-medium">Assigned Executor</span>
-              <p className="font-semibold text-slate-800 text-sm mt-0.5">{assignment.employeeId || 'Unallocated'}</p>
+              <span className="text-muted-foreground font-medium">Assigned Executor</span>
+              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.employeeId || 'Unallocated'}</p>
             </div>
             <div>
-              <span className="text-slate-400 font-medium">Customer</span>
-              <p className="font-semibold text-slate-800 text-sm mt-0.5">{assignment.customerName || '—'}</p>
+              <span className="text-muted-foreground font-medium">Customer</span>
+              <p className="font-semibold text-foreground text-sm mt-0.5">{assignment.customerName || '—'}</p>
             </div>
             {assignment.customerPhone && (
               <div>
-                <span className="text-slate-400 font-medium">Contact Number</span>
-                <p className="font-semibold text-slate-800 mt-0.5">{assignment.customerPhone}</p>
+                <span className="text-muted-foreground font-medium">Contact Number</span>
+                <p className="font-semibold text-foreground mt-0.5">{assignment.customerPhone}</p>
               </div>
             )}
             <div>
-              <span className="text-slate-400 font-medium">Priority</span>
-              <p className="font-semibold text-slate-800 mt-0.5 capitalize">{assignment.priority || 'Normal'}</p>
+              <span className="text-muted-foreground font-medium">Priority</span>
+              <p className="font-semibold text-foreground mt-0.5 capitalize">{assignment.priority || 'Normal'}</p>
             </div>
           </div>
 
-          {/* Location */}
           <div className="space-y-1.5">
-            <h4 className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Service Venue Location</h4>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex items-start gap-2.5 text-slate-700">
-              <MapPin className="w-4 h-4 text-teal-600 flex-shrink-0 mt-0.5" />
+            <h4 className="text-muted-foreground font-semibold uppercase tracking-wider text-xs">Service Venue Location</h4>
+            <div className="bg-muted/30 border border-border rounded-xl p-4 flex items-start gap-2.5 text-foreground">
+              <MapPin className="w-4 h-4 text-teal-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
               <p className="font-medium text-xs leading-relaxed">{address || 'Customer site location provided on dispatch'}</p>
             </div>
           </div>
 
-          {/* Date info */}
-          <div className="pt-2 border-t border-slate-100 text-slate-400 flex items-center justify-between text-[11px]">
+          <div className="pt-2 border-t border-border text-muted-foreground flex items-center justify-between text-xs">
             <span>Scheduled: {dateValue ? new Date(dateValue).toLocaleString() : 'Recent allocation'}</span>
-            <span className="font-mono">OpenTrade Service Sync</span>
+            <span className="font-mono">Service Sync</span>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors"
-          >
-            Close Details
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </BaseModal>
   );
 }
 
@@ -284,14 +262,15 @@ const ServiceAssignmentsPage: React.FC = () => {
       <PageHeader
         title="Service Assignments"
         description="Track and manage active service booking allocations dispatched to your workforce"
+        onRefresh={() => loadAssignments(currentPage, statusFilter)}
+        isRefreshing={loading}
         actions={
-          <Link
-            to="/seller/workforce/executors"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm transition-all"
-          >
-            <Wrench className="w-3.5 h-3.5" />
-            Manage Workforce
-          </Link>
+          <Button asChild size="sm" className="rounded-xl">
+            <Link to="/seller/workforce/executors" className="inline-flex items-center gap-1.5">
+              <Wrench className="w-4 h-4" aria-hidden="true" />
+              Manage Workforce
+            </Link>
+          </Button>
         }
       />
 

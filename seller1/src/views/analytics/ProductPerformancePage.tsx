@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { formatCurrency } from '@/utils/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { getProducts } from '@/services/productService';
@@ -10,7 +12,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
   Package, ShoppingCart, AlertTriangle, TrendingUp,
-  ArrowRight, Award, Compass, RefreshCw, Plus
+  ArrowRight, Award, Compass, Plus
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -23,12 +25,14 @@ const ProductPerformancePage: React.FC = () => {
   const navigate = useNavigate();
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [productList, setProductList] = useState<any[]>([]);
   const [page, setPage] = useState(1);
 
   const fetchCatalogProducts = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await getProducts({ token });
       const rawProducts = Array.isArray(res?.products)
@@ -39,8 +43,9 @@ const ProductPerformancePage: React.FC = () => {
         ? res
         : [];
       setProductList(rawProducts);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load products for performance page:', err);
+      setError(err?.message || 'Failed to load product performance data');
     } finally {
       setLoading(false);
     }
@@ -134,28 +139,21 @@ const ProductPerformancePage: React.FC = () => {
       <PageHeader
         title="Product Performance Hub"
         subtitle="Review physical inventory movement, monitor SKU health and catalog trends, and drill down into checkout conversion levels."
-        badgeText="Catalog Analytics"
-        badgeIcon={<Package className="h-3.5 w-3.5" />}
+        onRefresh={fetchCatalogProducts}
+        isRefreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={fetchCatalogProducts}
-              variant="outline"
-              disabled={loading}
-              className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Link to="/seller/productmanagement/addproduct">
-              <Button className="cursor-pointer bg-slate-950 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1.5">
-                <Plus className="w-4 h-4" />
-                Add Product
-              </Button>
+          <Button asChild size="sm" className="rounded-xl">
+            <Link to="/seller/products/add" className="inline-flex items-center gap-1.5">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add Product
             </Link>
-          </div>
+          </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchCatalogProducts} retrying={loading} compact />
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -191,47 +189,47 @@ const ProductPerformancePage: React.FC = () => {
 
       {/* Sub-feature Routing Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div 
-          onClick={() => navigate('/seller/analytics/products/bestsellers')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
+        <Link
+          to="/seller/analytics/products/bestsellers"
+          className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
             <div className="p-2 w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition duration-300">
-              <Award className="w-5 h-5" />
+              <Award className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm mt-3">Best Sellers</h3>
-            <p className="text-xs text-slate-500">View rankings of highest-grossing products.</p>
+            <h3 className="font-bold text-foreground text-sm mt-3">Best Sellers</h3>
+            <p className="text-xs text-muted-foreground">View rankings of highest-grossing products.</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-indigo-600 transition group-hover:translate-x-1" />
-        </div>
+          <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-indigo-600 transition group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
 
-        <div 
-          onClick={() => navigate('/seller/analytics/products/movement')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
+        <Link
+          to="/seller/analytics/products/movement"
+          className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
             <div className="p-2 w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition duration-300">
-              <Compass className="w-5 h-5" />
+              <Compass className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm mt-3">Inventory Movement</h3>
-            <p className="text-xs text-slate-500">Track replenishment planners and logistics.</p>
+            <h3 className="font-bold text-foreground text-sm mt-3">Inventory Movement</h3>
+            <p className="text-xs text-muted-foreground">Track replenishment planners and logistics.</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-600 transition group-hover:translate-x-1" />
-        </div>
+          <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-emerald-600 transition group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
 
-        <div 
-          onClick={() => navigate('/seller/analytics/products/cart')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
+        <Link
+          to="/seller/analytics/products/cart"
+          className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
             <div className="p-2 w-9 h-9 rounded-lg bg-rose-50 text-rose-600 group-hover:bg-rose-600 group-hover:text-white transition duration-300">
-              <ShoppingCart className="w-5 h-5" />
+              <ShoppingCart className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm mt-3">Abandoned Carts</h3>
-            <p className="text-xs text-slate-500">Analyze checkout leaks and recovery runs.</p>
+            <h3 className="font-bold text-foreground text-sm mt-3">Abandoned Carts</h3>
+            <p className="text-xs text-muted-foreground">Analyze checkout leaks and recovery runs.</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-rose-600 transition group-hover:translate-x-1" />
-        </div>
+          <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-rose-600 transition group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
       </div>
 
       {/* Charts Row */}
@@ -308,15 +306,18 @@ const ProductPerformancePage: React.FC = () => {
           <p className="text-xs text-slate-500 mt-1">Comprehensive breakdown of sales stats and stock levels for all products.</p>
         </CardHeader>
         <CardContent>
-          {products.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 text-sm">
-              <Package className="w-8 h-8 mx-auto mb-2 stroke-1" />
-              No products found in catalog.
-            </div>
+          {products.length === 0 && !loading ? (
+            <EmptyState
+              icon={Package}
+              title="No products found in catalog"
+              description="Add products to your catalog to track category performance and sales."
+              compact
+            />
           ) : (
             <DataTable
               columns={columns}
               data={products}
+              loading={loading}
               pagination={{
                 page,
                 limit: 5,

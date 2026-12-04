@@ -9,12 +9,15 @@ import {
   HelpCircle,
   Loader2,
   MessageSquare,
-  RefreshCcw,
   ShoppingBag
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
+import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -52,6 +55,7 @@ export const NotificationsPage: React.FC = () => {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
   const [category, setCategory] = useState<NotificationCategory>('all');
   const [isReadFilter, setIsReadFilter] = useState<'all' | 'read' | 'unread'>('all');
@@ -66,6 +70,7 @@ export const NotificationsPage: React.FC = () => {
     if (!token) return;
 
     setIsLoading(true);
+    setError(null);
     try {
       const response = await getNotifications({
         token,
@@ -80,7 +85,9 @@ export const NotificationsPage: React.FC = () => {
       setNotifications(Array.isArray(response?.notifications) ? response.notifications : []);
       setUnreadCount(Number(response?.summary?.unreadCount) || 0);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to load notifications');
+      const message = error?.message || 'Failed to load notifications';
+      setError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -207,64 +214,61 @@ export const NotificationsPage: React.FC = () => {
         title="Notifications & Alerts"
         subtitle={`Real-time updates, customer inquiry alerts, and order events. Unread: ${unreadCount}`}
         variant="gradient"
-        badgeText="Alerts Center"
-        badgeIcon={<Bell className="h-3.5 w-3.5 text-blue-600" />}
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Notifications' }
-        ]}
+        onRefresh={loadNotifications}
+        isRefreshing={isLoading}
         actions={
-          <div className="flex items-center gap-2 bg-white/60 p-1.5 rounded-2xl border border-slate-200 backdrop-blur shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Filter notifications by read status"
               value={isReadFilter}
               onChange={(event) => setIsReadFilter(event.target.value as 'all' | 'read' | 'unread')}
-              className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+              className="h-9 rounded-xl border border-input bg-card px-3 text-xs font-medium text-foreground outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="all">All statuses</option>
               <option value="unread">Unread only</option>
               <option value="read">Read only</option>
             </select>
 
-            <button
+            <Button
               type="button"
-              onClick={loadNotifications}
-              className="p-2 rounded-xl border border-slate-200 text-slate-600 bg-white hover:bg-slate-50 transition"
-              title="Refresh"
-            >
-              <RefreshCcw size={15} />
-            </button>
-
-            <button
-              type="button"
+              size="sm"
+              className="rounded-xl"
               onClick={handleMarkAllRead}
               disabled={isMarkingAll || unreadCount === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
             >
-              {isMarkingAll ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
+              {isMarkingAll ? (
+                <Loader2 size={14} className="mr-1.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCheck size={14} className="mr-1.5" aria-hidden="true" />
+              )}
               Mark all read
-            </button>
+            </Button>
           </div>
         }
       />
 
       {/* Tri-Pillar Communication Hub Navigation Switcher */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+      <nav
+        aria-label="Communication sections"
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-xs"
+      >
         <Link
           to="/seller/messages"
-          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-foreground/80 transition hover:bg-muted"
         >
-          <MessageSquare size={14} className="text-blue-600" />
+          <MessageSquare size={14} className="text-primary" aria-hidden="true" />
           <span>Live Messages</span>
         </Link>
 
         <Link
           to="/seller/notifications"
-          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition"
+          aria-current="page"
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs transition"
         >
-          <Bell size={14} />
+          <Bell size={14} aria-hidden="true" />
           <span>Notifications</span>
           {unreadCount > 0 && (
-            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-blue-600">
+            <span className="rounded-full bg-card px-2 py-0.5 text-[10px] font-extrabold text-primary">
               {unreadCount}
             </span>
           )}
@@ -272,27 +276,28 @@ export const NotificationsPage: React.FC = () => {
 
         <Link
           to="/seller/inquiries"
-          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-foreground/80 transition hover:bg-muted"
         >
-          <HelpCircle size={14} className="text-purple-600" />
+          <HelpCircle size={14} className="text-violet-600" aria-hidden="true" />
           <span>Customer Inquiries</span>
         </Link>
-      </div>
+      </nav>
 
-      <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden p-4 sm:p-5 space-y-4">
+      <div className="space-y-4 overflow-hidden rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-5">
         {/* Category Filters */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-3">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
           {CATEGORIES.map((cat) => {
             const isActive = category === cat.id;
             return (
               <button
                 key={cat.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setCategory(cat.id)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    ? 'bg-foreground text-background shadow-xs'
+                    : 'border border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
                 {cat.icon}
@@ -303,16 +308,22 @@ export const NotificationsPage: React.FC = () => {
         </div>
 
         {isLoading ? (
-          <div className="p-12 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
-            <Loader2 size={16} className="animate-spin text-blue-600" />
-            Loading notifications...
+          <div className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground">
+            <LoadingSpinner size="sm" label="Loading notifications" />
+            <span>Loading notifications...</span>
           </div>
+        ) : error ? (
+          <ErrorState
+            title="Unable to load notifications"
+            message={error}
+            onRetry={loadNotifications}
+          />
         ) : filteredNotifications.length === 0 ? (
-          <div className="p-12 text-center text-sm text-slate-500">
-            <Bell size={28} className="mx-auto text-slate-300 mb-2" />
-            <p className="font-semibold text-slate-700">No notifications found</p>
-            <p className="text-xs text-slate-400 mt-1">There are no updates matching your current filter.</p>
-          </div>
+          <EmptyState
+            icon={Bell}
+            title="No notifications found"
+            description="There are no updates matching your current filter."
+          />
         ) : (
           <div className="space-y-2.5">
             {filteredNotifications.map((notification) => {

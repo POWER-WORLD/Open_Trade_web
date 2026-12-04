@@ -1,25 +1,31 @@
 import React from 'react';
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 import { SkeletonLoader } from '@/components/ui/skeleton-loader';
+import { EmptyState } from '@/components/common/EmptyState';
 
-interface Column<T = Record<string, unknown>> {
+export interface Column<T = Record<string, unknown>> {
   key: string;
   label: string;
   sortable?: boolean;
   render?: (row: T) => React.ReactNode;
 }
 
-interface Pagination {
+export interface Pagination {
   page: number;
   limit: number;
   total: number;
 }
 
-interface DataTableProps<T extends { id?: string | number } = Record<string, unknown>> {
+export interface DataTableProps<T extends { id?: string | number } = Record<string, unknown>> {
   columns: Column<T>[];
   data: T[];
   loading?: boolean;
@@ -27,23 +33,28 @@ interface DataTableProps<T extends { id?: string | number } = Record<string, unk
   sort?: { key: string; direction: 'asc' | 'desc' } | null;
   pagination?: Pagination;
   onPageChange?: (page: number) => void;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
-function DataTable<T extends { id?: string | number } = Record<string, unknown>>({
+export function DataTable<T extends { id?: string | number } = Record<string, unknown>>({
   columns,
   data,
   loading,
   onSort,
+  sort,
   pagination,
-  onPageChange
+  onPageChange,
+  emptyTitle = 'No data found',
+  emptyDescription,
 }: DataTableProps<T>) {
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="border rounded-lg overflow-hidden">
-          <div className="h-12 bg-gray-100 border-b" />
+      <div className="space-y-4" aria-busy="true">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="h-12 border-b border-border bg-muted/60" />
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="p-4 border-b last:border-0">
+            <div key={i} className="border-b border-border p-4 last:border-0">
               <SkeletonLoader className="h-6 w-full" />
             </div>
           ))}
@@ -53,11 +64,7 @@ function DataTable<T extends { id?: string | number } = Record<string, unknown>>
   }
 
   if (!data || data.length === 0) {
-    return (
-      <div className="text-center py-12 border-2 border-dashed border-gray-200 rounded-lg">
-        <p className="text-gray-500">No data found</p>
-      </div>
-    );
+    return <EmptyState title={emptyTitle} description={emptyDescription} />;
   }
 
   const visibleData =
@@ -70,22 +77,39 @@ function DataTable<T extends { id?: string | number } = Record<string, unknown>>
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <Table>
           <TableHeader>
             <TableRow>
-              {columns.map((col) => (
-                <TableHead
-                  key={col.key}
-                  onClick={col.sortable && onSort ? () => onSort(col.key) : undefined}
-                  className={`whitespace-nowrap ${col.sortable ? 'cursor-pointer hover:bg-gray-100' : ''}`}
-                >
-                  <div className="flex items-center gap-2">
-                    {col.label}
-                    {col.sortable && <ArrowUpDown size={14} className="text-gray-400" />}
-                  </div>
-                </TableHead>
-              ))}
+              {columns.map((col) => {
+                const isSorted = sort?.key === col.key;
+                return (
+                  <TableHead
+                    key={col.key}
+                    aria-sort={
+                      isSorted
+                        ? sort?.direction === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : undefined
+                    }
+                    className="whitespace-nowrap"
+                  >
+                    {col.sortable && onSort ? (
+                      <button
+                        type="button"
+                        onClick={() => onSort(col.key)}
+                        className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-left font-medium text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <span>{col.label}</span>
+                        <ArrowUpDown size={14} className="text-muted-foreground" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span>{col.label}</span>
+                    )}
+                  </TableHead>
+                );
+              })}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -95,7 +119,9 @@ function DataTable<T extends { id?: string | number } = Record<string, unknown>>
                 <TableRow key={rowId}>
                   {columns.map((col) => (
                     <TableCell key={`${rowId}-${col.key}`}>
-                      {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? '')}
+                      {col.render
+                        ? col.render(row)
+                        : String((row as Record<string, unknown>)[col.key] ?? '')}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -105,31 +131,36 @@ function DataTable<T extends { id?: string | number } = Record<string, unknown>>
         </Table>
       </div>
 
-      {/* Pagination */}
       {pagination && onPageChange && (
-        <div className="flex items-center justify-between px-2">
-          <div className="text-sm text-gray-500">
-            Showing {((pagination.page - 1) * pagination.limit) + 1} to {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} results
+        <div className="flex flex-col items-center justify-between gap-3 px-2 sm:flex-row">
+          <div className="text-sm text-muted-foreground">
+            Showing {(pagination.page - 1) * pagination.limit + 1} to{' '}
+            {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total}{' '}
+            results
           </div>
           <div className="flex items-center gap-2">
             <Button
+              type="button"
               variant="outline"
               size="sm"
+              aria-label="Previous page"
               onClick={() => onPageChange(pagination.page - 1)}
               disabled={pagination.page === 1}
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={16} aria-hidden="true" />
             </Button>
-            <span className="text-sm font-medium px-2">
+            <span className="px-2 text-sm font-medium text-foreground">
               Page {pagination.page}
             </span>
             <Button
+              type="button"
               variant="outline"
               size="sm"
+              aria-label="Next page"
               onClick={() => onPageChange(pagination.page + 1)}
               disabled={pagination.page * pagination.limit >= pagination.total}
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={16} aria-hidden="true" />
             </Button>
           </div>
         </div>

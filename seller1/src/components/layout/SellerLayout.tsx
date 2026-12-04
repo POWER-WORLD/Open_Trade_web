@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import Navbar from '@/components/layout/Navbar';
 import DynamicSidebar from '@/components/layout/DynamicSidebar';
 import { useAuth } from '@/contexts/AuthContext';
 import { SellerProvider } from '@/contexts/SellerContext';
+import { cn } from '@/lib/utils';
 
 type SellerLayoutProps = {
   children: ReactNode;
@@ -16,10 +17,25 @@ export default function SellerLayout({ children }: SellerLayoutProps) {
   const { currentUser } = useAuth();
   const location = useLocation();
 
+  // Close mobile navigation drawer whenever the active route changes
+  useEffect(() => {
+    setIsSidebarOpen(false);
+  }, [location.pathname]);
+
   return (
     <SellerProvider sellerProfile={currentUser}>
-      <div className="min-h-screen bg-gray-50">
-        <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
+      <div className="min-h-screen bg-background text-foreground">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+
+        <Navbar
+          isSidebarOpen={isSidebarOpen}
+          onMenuClick={() => setIsSidebarOpen((prev) => !prev)}
+        />
 
         <DynamicSidebar
           sellerProfile={currentUser}
@@ -27,11 +43,18 @@ export default function SellerLayout({ children }: SellerLayoutProps) {
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
           isExpanded={isSidebarExpanded}
-          onToggleExpand={() => setIsSidebarExpanded(!isSidebarExpanded)}
+          onToggleExpand={() => setIsSidebarExpanded((prev) => !prev)}
         />
 
-        <main className={`pt-16 min-h-screen bg-gray-50 transition-all duration-300 ${isSidebarExpanded ? 'lg:ml-64' : 'lg:ml-20'}`}>
-          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</div>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={cn(
+            'min-h-screen bg-background pt-16 outline-none transition-all duration-300',
+            isSidebarExpanded ? 'lg:ml-64' : 'lg:ml-20'
+          )}
+        >
+          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</div>
         </main>
       </div>
     </SellerProvider>

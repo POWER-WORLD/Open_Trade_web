@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
@@ -28,6 +28,7 @@ import { getInquiries } from '@/services/communicationService';
 import { orderService } from '@/services/orderService';
 import { PageHeader } from '@/components/common/PageHeader';
 import { MetricCard } from '@/components/common/MetricCard';
+import { Button } from '@/components/ui/button';
 
 type CustomerSegment = 'vip' | 'repeat' | 'active' | 'new' | 'at_risk';
 type CustomerSourceFilter = 'all' | 'buyers' | 'booking_clients' | 'mixed' | 'needs_follow_up';
@@ -758,31 +759,15 @@ const CustomersPage: React.FC = () => {
           title="Customer Command Center"
           subtitle="This page combines orders, bookings, and inquiries into a single customer directory so you can spot repeat buyers, high-value clients, and customers who need a response quickly."
           variant="gradient"
-          badgeText="Customer command center"
-          badgeIcon={<UsersRound className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Customers' }
-          ]}
+          onRefresh={() => void loadCustomers()}
+          isRefreshing={loading}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void loadCustomers()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
-              >
-                <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-                Refresh
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/seller/orders')}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-blue-50"
-              >
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/orders" className="inline-flex items-center gap-1.5">
                 Open orders
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
           }
         />
 
@@ -821,6 +806,7 @@ const CustomersPage: React.FC = () => {
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
+                    aria-label="Search customers, IDs, bookings, and inquiries"
                     value={searchInput}
                     onChange={(event) => setSearchInput(event.target.value)}
                     placeholder="Search customers, IDs, bookings, and inquiries..."
@@ -840,6 +826,7 @@ const CustomersPage: React.FC = () => {
             <div className="relative">
               <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <select
+                aria-label="Filter customers by segment"
                 value={segmentFilter}
                 onChange={(event) => setSegmentFilter(event.target.value as CustomerSegment | 'all')}
                 className="w-full appearance-none rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition focus:border-slate-400"
@@ -856,6 +843,7 @@ const CustomersPage: React.FC = () => {
             <div className="relative">
               <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <select
+                aria-label="Filter customers by source"
                 value={sourceFilter}
                 onChange={(event) => setSourceFilter(event.target.value as CustomerSourceFilter)}
                 className="w-full appearance-none rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition focus:border-slate-400"
@@ -872,6 +860,7 @@ const CustomersPage: React.FC = () => {
             <div className="relative">
               <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <select
+                aria-label="Sort customers"
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as CustomerSortKey)}
                 className="w-full appearance-none rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none transition focus:border-slate-400"

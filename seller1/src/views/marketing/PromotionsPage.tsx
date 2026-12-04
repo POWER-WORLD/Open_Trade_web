@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, Percent, BarChart3, ArrowRight, Sparkles, Megaphone, BadgePercent } from 'lucide-react';
+import { Tag, Percent, BarChart3, ArrowRight, Megaphone, BadgePercent } from 'lucide-react';
 import PageHeader from '@/components/common/PageHeader';
+import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 
 const PromotionsPage: React.FC = () => {
@@ -40,8 +41,16 @@ const PromotionsPage: React.FC = () => {
       <PageHeader
         title="Discounts & Promotions"
         subtitle="Access marketing tools, generate discount voucher keys, and launch product conversion deals."
-        badgeText="Marketing Suite"
-        badgeIcon={<Sparkles className="h-3.5 w-3.5 text-indigo-500" />}
+        actions={
+          <>
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/promotions/coupons">Manage Coupons</Link>
+            </Button>
+            <Button asChild size="sm" className="rounded-xl">
+              <Link to="/seller/promotions/flash-sales">Flash Sales</Link>
+            </Button>
+          </>
+        }
       />
 
       {/* Hub Categories Grid */}

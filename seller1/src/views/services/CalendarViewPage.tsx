@@ -3,10 +3,11 @@ import { Calendar, dateFnsLocalizer, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { toast } from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Calendar as CalendarIcon, Clock, Filter, Phone, MapPin, Eye } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
@@ -156,20 +157,18 @@ const CalendarViewPage: React.FC = () => {
     };
   };
 
-  const breadcrumbs = [
-    { label: 'Dashboard', href: '/seller/dashboard' },
-    { label: 'Calendar' },
-    { label: 'Grid View' }
-  ];
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Calendar View"
         subtitle="Track your scheduled appointments, filter jobs by status, and plan slots in an interactive calendar grid."
-        breadcrumbs={breadcrumbs}
-        badgeText="Interactive Schedulers"
-        badgeIcon={<CalendarIcon className="h-3.5 w-3.5 text-blue-600" />}
+        onRefresh={fetchBookings}
+        isRefreshing={loading}
+        actions={
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/bookings">All Bookings</Link>
+          </Button>
+        }
       />
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">

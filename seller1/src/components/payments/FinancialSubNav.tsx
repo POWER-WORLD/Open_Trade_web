@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { DollarSign, ArrowRightLeft, Landmark, Settings } from 'lucide-react';
+import { ArrowRightLeft, DollarSign, Landmark, Settings } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export const FinancialSubNav: React.FC = () => {
   const location = useLocation();
@@ -13,25 +14,33 @@ export const FinancialSubNav: React.FC = () => {
   ];
 
   return (
-    <div className="flex border-b border-slate-200/80 gap-1 mb-6 overflow-x-auto pb-px scrollbar-none">
+    <nav
+      aria-label="Financial management navigation"
+      className="mb-6 flex gap-1 overflow-x-auto border-b border-border pb-px"
+    >
       {tabs.map((tab) => {
         const isActive = location.pathname === tab.path;
         return (
           <Link
             key={tab.path}
             to={tab.path}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
+            aria-current={isActive ? 'page' : undefined}
+            className={cn(
+              'flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition-all',
               isActive
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'
-            }`}
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+            )}
           >
-            <tab.icon className={`w-4 h-4 transition-transform ${isActive ? 'scale-110' : ''}`} />
+            <tab.icon
+              className={cn('h-4 w-4 transition-transform', isActive && 'scale-110')}
+              aria-hidden="true"
+            />
             {tab.label}
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 };
 

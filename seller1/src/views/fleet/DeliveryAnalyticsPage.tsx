@@ -17,6 +17,7 @@ import {
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
 import { fetchDeliveryAnalytics, WorkforceAnalytics } from '@/services/workforceService';
@@ -95,13 +96,16 @@ const DeliveryAnalyticsPage: React.FC = () => {
       <PageHeader
         title="Fleet Analytics"
         description="Real-time performance metrics, capacity utilization, and telemetry for your delivery fleet"
+        onRefresh={handleRefresh}
+        isRefreshing={loading}
+        refreshLabel="Refresh Telemetry"
         actions={
-          <button
-            onClick={handleRefresh}
-            className="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors bg-white shadow-sm text-slate-700"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh Telemetry
-          </button>
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/fleet/agents" className="inline-flex items-center gap-1.5">
+              <Truck className="w-4 h-4" aria-hidden="true" />
+              Manage Fleet
+            </Link>
+          </Button>
         }
       />
 

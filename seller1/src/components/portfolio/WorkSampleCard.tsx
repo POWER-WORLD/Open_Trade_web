@@ -30,8 +30,7 @@ export const WorkSampleCard: React.FC<WorkSampleCardProps> = ({
             decoding="async"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             onError={(e) => {
-              (e.target as HTMLImageElement).src =
-                'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=800&q=80';
+              (e.target as HTMLImageElement).src = '/images/image_not_available.png';
             }}
           />
         ) : (
@@ -118,31 +117,34 @@ export const WorkSampleCard: React.FC<WorkSampleCardProps> = ({
               <button
                 type="button"
                 title={sample.isFeatured ? 'Unfeature sample' : 'Feature sample'}
+                aria-label={sample.isFeatured ? `Unfeature ${sample.title}` : `Feature ${sample.title}`}
                 onClick={() => onToggleFeatured(sample)}
                 className={`rounded-lg p-1.5 transition-colors ${
                   sample.isFeatured
                     ? 'text-amber-500 hover:bg-amber-50'
-                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
             <button
               type="button"
               title="Edit Work Sample"
+              aria-label={`Edit work sample ${sample.title}`}
               onClick={() => onEdit(sample)}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 transition-colors"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
             >
-              <Edit2 className="h-4 w-4" />
+              <Edit2 className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               title="Delete Work Sample"
+              aria-label={`Delete work sample ${sample.title}`}
               onClick={() => onDelete(sample.id)}
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-rose-50 hover:text-destructive transition-colors"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>

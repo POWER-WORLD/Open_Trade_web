@@ -82,7 +82,7 @@ export const CORE_MODULES = [
   // },
   {
     id: 'review',
-    label: 'Account review',
+    label: 'Account Review',
     route: '/seller/account-review',
     icon: Settings,
     section: 'Account',
@@ -99,7 +99,7 @@ export const CORE_MODULES = [
     description: 'Profile, documents, and settings',
     submenus: [
       { label: 'Profile Information', route: '/seller/settings/Profileinfo' },
-      { label: 'space/shop Information', route: '/seller/settings/SpaceShopinfo' },
+      { label: 'Space / Shop Information', route: '/seller/settings/SpaceShopinfo' },
       { label: 'Business Details', route: '/seller/settings/business' },
       { label: 'Bank Details', route: '/seller/settings/bank' },
       { label: 'Security', route: '/seller/settings/security' }

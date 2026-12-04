@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useId } from 'react';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
 import {
   X,
@@ -67,15 +67,46 @@ const STATUS_BADGES: Record<string, { label: string; bg: string; text: string; b
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
-export const ApplicationVerificationModal: React.FC<ApplicationVerificationModalProps> = ({
-  isOpen,
+export const ApplicationVerificationModal: React.FC<ApplicationVerificationModalProps> = (props) => {
+  if (!props.isOpen || !props.application) return null;
+  return (
+    <ApplicationVerificationModalContent
+      {...props}
+      application={props.application}
+    />
+  );
+};
+
+interface ApplicationVerificationModalContentProps
+  extends Omit<ApplicationVerificationModalProps, 'application'> {
+  application: DeliveryApplication | ServiceApplication;
+}
+
+const ApplicationVerificationModalContent: React.FC<ApplicationVerificationModalContentProps> = ({
   onClose,
   role,
   application,
   token,
   onDecisionComplete,
 }) => {
-  if (!isOpen || !application) return null;
+  const titleId = useId();
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
 
   const isDelivery = role === 'delivery-agent';
   const deliveryApp = isDelivery ? (application as DeliveryApplication) : null;
@@ -283,57 +314,24 @@ export const ApplicationVerificationModal: React.FC<ApplicationVerificationModal
     }
   };
 
-  // Uploaded docs list with fallbacks
+  // Uploaded docs list from application or draft (never invent mock verification files)
   const uploads: ApplicationUploadItem[] = useMemo(() => {
     if (Array.isArray(application.uploads) && application.uploads.length > 0) {
       return application.uploads;
     }
-    // Fallback mocks if uploads are stored in draft
-    const res: ApplicationUploadItem[] = [];
-    if (isDelivery) {
-      res.push({
-        type: 'government_id',
-        label: 'Government ID (Aadhaar / Passport)',
-        fileName: 'aadhaar_card_front_back.pdf',
-        mimeType: 'application/pdf',
-        size: 1420000,
-        url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-        uploadedAt: application.submittedAt,
-      });
-      res.push({
-        type: 'driving_license',
-        label: 'Commercial / Personal Driving License',
-        fileName: 'driving_license_verified.jpg',
-        mimeType: 'image/jpeg',
-        size: 890000,
-        url: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=800&auto=format&fit=crop&q=80',
-        uploadedAt: application.submittedAt,
-      });
-    } else {
-      res.push({
-        type: 'government_id',
-        label: 'Government ID (National Card)',
-        fileName: 'national_id_doc.pdf',
-        mimeType: 'application/pdf',
-        size: 1250000,
-        url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-        uploadedAt: application.submittedAt,
-      });
-      res.push({
-        type: 'certification',
-        label: 'Trade Skill Certification / License',
-        fileName: 'trade_accreditation_certificate.jpg',
-        mimeType: 'image/jpeg',
-        size: 960000,
-        url: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=800&auto=format&fit=crop&q=80',
-        uploadedAt: application.submittedAt,
-      });
+    if (Array.isArray(draft.uploads) && draft.uploads.length > 0) {
+      return draft.uploads as ApplicationUploadItem[];
     }
-    return res;
-  }, [application, isDelivery]);
+    return [];
+  }, [application.uploads, draft.uploads]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
       <div className="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col transform transition-all">
         {/* ── Header ────────────────────────────────────────────────────────── */}
         <div className={`p-6 text-white relative ${isDelivery ? 'bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700' : 'bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-800'}`}>

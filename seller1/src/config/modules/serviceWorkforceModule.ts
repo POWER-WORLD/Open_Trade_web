@@ -44,19 +44,3 @@ export const SERVICE_WORKFORCE_MODULES = [
   },
 ];
 
-export const SERVICE_WORKFORCE_MODULE = {
-  id: 'service_workforce',
-  label: 'Service Workforce',
-  route: '/seller/workforce/executors',
-  icon: Wrench,
-  section: 'Service Workforce',
-  permissions: ['basic', 'premium', 'enterprise'],
-  description: 'Manage service executors and assignments for your shop',
-  submenus: [
-    { label: 'Service Executors', route: '/seller/workforce/executors' },
-    { label: 'Pending Applications', route: '/seller/workforce/applications' },
-    { label: 'Assignments', route: '/seller/workforce/assignments' },
-    { label: 'Workforce Analytics', route: '/seller/workforce/analytics' },
-  ],
-};
-

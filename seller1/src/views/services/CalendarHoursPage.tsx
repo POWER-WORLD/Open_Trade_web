@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Clock, Calendar, Check, Save } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -114,20 +115,18 @@ const CalendarHoursPage: React.FC = () => {
     }
   };
 
-  const breadcrumbs = [
-    { label: 'Dashboard', href: '/seller/dashboard' },
-    { label: 'Calendar', href: '/seller/calendar' },
-    { label: 'Working Hours' }
-  ];
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Working Hours"
         subtitle="Configure your service operating hours and working days. Scheduled appointments will align with these times."
-        breadcrumbs={breadcrumbs}
-        badgeText="Scheduler Settings"
-        badgeIcon={<Clock className="h-3.5 w-3.5 text-blue-600" />}
+        onRefresh={loadSettings}
+        isRefreshing={loading}
+        actions={
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/calendar/holidays">Holiday Mode</Link>
+          </Button>
+        }
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

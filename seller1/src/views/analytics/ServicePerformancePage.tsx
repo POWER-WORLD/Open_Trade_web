@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { formatCurrency } from '@/utils/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { getServices } from '@/services/serviceService';
@@ -10,7 +12,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
   Briefcase, Calendar, TrendingUp, Star, Users, Award, 
-  ArrowRight, ClipboardCheck, RefreshCw, Plus
+  ArrowRight, ClipboardCheck, Plus
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -23,12 +25,14 @@ const ServicePerformancePage: React.FC = () => {
   const navigate = useNavigate();
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [serviceList, setServiceList] = useState<any[]>([]);
   const [page, setPage] = useState(1);
 
   const fetchServices = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await getServices({ token });
       const raw = Array.isArray(res?.services)
@@ -39,8 +43,9 @@ const ServicePerformancePage: React.FC = () => {
         ? res
         : [];
       setServiceList(raw);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load services for performance page:', err);
+      setError(err?.message || 'Failed to load service performance data');
     } finally {
       setLoading(false);
     }
@@ -132,28 +137,21 @@ const ServicePerformancePage: React.FC = () => {
       <PageHeader
         title="Service Performance Hub"
         subtitle="Track service contracts, schedule bookings velocity, check category distributions, and monitor customer reviews ratings."
-        badgeText="Services Operations Hub"
-        badgeIcon={<Briefcase className="h-3.5 w-3.5" />}
+        onRefresh={fetchServices}
+        isRefreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={fetchServices}
-              variant="outline"
-              disabled={loading}
-              className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Link to="/seller/servicemanagement/addservice">
-              <Button className="cursor-pointer bg-slate-950 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1.5">
-                <Plus className="w-4 h-4" />
-                Add Service
-              </Button>
+          <Button asChild size="sm" className="rounded-xl">
+            <Link to="/seller/services/add" className="inline-flex items-center gap-1.5">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add Service
             </Link>
-          </div>
+          </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchServices} retrying={loading} compact />
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -189,33 +187,33 @@ const ServicePerformancePage: React.FC = () => {
 
       {/* Sub-routes Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div 
-          onClick={() => navigate('/seller/analytics/services/completion')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
+        <Link
+          to="/seller/analytics/services/completion"
+          className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
             <div className="p-2 w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition duration-300">
-              <ClipboardCheck className="w-5 h-5" />
+              <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm mt-3">Completion & Cancellation</h3>
-            <p className="text-xs text-slate-500">Track fulfillment velocity and reason breakdowns.</p>
+            <h3 className="font-bold text-foreground text-sm mt-3">Completion & Cancellation</h3>
+            <p className="text-xs text-muted-foreground">Track fulfillment velocity and reason breakdowns.</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-600 transition group-hover:translate-x-1" />
-        </div>
+          <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-emerald-600 transition group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
 
-        <div 
-          onClick={() => navigate('/seller/analytics/services/retention')}
-          className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition duration-300 flex items-center justify-between"
+        <Link
+          to="/seller/analytics/services/retention"
+          className="group rounded-2xl border border-border bg-card p-5 shadow-sm hover:shadow-md hover:border-primary/40 transition duration-300 flex items-center justify-between"
         >
           <div className="space-y-1">
             <div className="p-2 w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition duration-300">
-              <Users className="w-5 h-5" />
+              <Users className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-slate-800 text-sm mt-3">Client Retention Cohorts</h3>
-            <p className="text-xs text-slate-500">Measure client loyalty, re-bookings, and customer lifetime spend.</p>
+            <h3 className="font-bold text-foreground text-sm mt-3">Client Retention Cohorts</h3>
+            <p className="text-xs text-muted-foreground">Measure client loyalty, re-bookings, and customer lifetime spend.</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-indigo-600 transition group-hover:translate-x-1" />
-        </div>
+          <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-indigo-600 transition group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
       </div>
 
       {/* Charts Row */}
@@ -292,15 +290,18 @@ const ServicePerformancePage: React.FC = () => {
           <p className="text-xs text-slate-500 mt-1">Comprehensive breakdown of active service offerings, pricing, and ratings.</p>
         </CardHeader>
         <CardContent>
-          {services.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 text-sm">
-              <Briefcase className="w-8 h-8 mx-auto mb-2 stroke-1" />
-              No service offerings found.
-            </div>
+          {services.length === 0 && !loading ? (
+            <EmptyState
+              icon={Briefcase}
+              title="No service offerings found"
+              description="Add services to your catalog to track service billings and booking performance."
+              compact
+            />
           ) : (
             <DataTable
               columns={columns}
               data={services}
+              loading={loading}
               pagination={{
                 page,
                 limit: 5,

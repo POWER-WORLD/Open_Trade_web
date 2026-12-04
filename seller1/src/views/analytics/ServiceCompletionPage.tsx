@@ -1,25 +1,31 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import MetricCard from '@/components/common/MetricCard';
+import StatusBadge from '@/components/common/StatusBadge';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  ClipboardCheck, Clock, XCircle, RefreshCw, AlertCircle, Calendar
+  ClipboardCheck, Clock, XCircle, AlertCircle, Calendar
 } from 'lucide-react';
 import { formatCurrency, formatDateTime } from '@/utils/formatters';
 
 const ServiceCompletionPage: React.FC = () => {
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [bookingList, setBookingList] = useState<any[]>([]);
   const [page, setPage] = useState(1);
 
   const fetchBookings = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await bookingService.getBookings({ token, limit: 100 });
       const raw = Array.isArray(res?.data?.bookings)
@@ -30,8 +36,9 @@ const ServiceCompletionPage: React.FC = () => {
         ? res.data
         : [];
       setBookingList(raw);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load bookings for completion analysis:', err);
+      setError(err?.message || 'Failed to load service completion metrics');
     } finally {
       setLoading(false);
     }
@@ -89,11 +96,7 @@ const ServiceCompletionPage: React.FC = () => {
     { 
       key: 'status', 
       label: 'Fulfillment State',
-      render: (row: any) => {
-        const isCancelled = row.status === 'cancelled';
-        const badge = isCancelled ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200';
-        return <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize ${badge}`}>{row.status}</span>;
-      }
+      render: (row: any) => <StatusBadge status={row.status} />
     },
     { 
       key: 'notes', 
@@ -107,24 +110,18 @@ const ServiceCompletionPage: React.FC = () => {
       <PageHeader
         title="Job Completion Rate"
         subtitle="Review bookings fulfillment metrics, analyze cancellation percentages, and investigate scheduling conflict histories."
-        badgeText="Job Operations Audit"
-        badgeIcon={<ClipboardCheck className="h-3.5 w-3.5" />}
-        breadcrumbs={[
-          { label: 'Analytics', href: '/seller/analytics/services' },
-          { label: 'Job Completion' }
-        ]}
+        onRefresh={fetchBookings}
+        isRefreshing={loading}
         actions={
-          <Button
-            onClick={fetchBookings}
-            variant="outline"
-            disabled={loading}
-            className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/bookings">View Bookings</Link>
           </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchBookings} retrying={loading} compact />
+      )}
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -165,18 +162,18 @@ const ServiceCompletionPage: React.FC = () => {
           <p className="text-xs text-slate-500 mt-1">Audit log of cancelled or failed service engagements.</p>
         </CardHeader>
         <CardContent>
-          {problemBookings.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 text-sm">
-              <ClipboardCheck className="w-10 h-10 mx-auto mb-3 stroke-1 text-emerald-500" />
-              <h4 className="font-bold text-slate-700 text-sm">No cancelled or failed bookings</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
-                All client appointments are currently fulfilled or in good standing.
-              </p>
-            </div>
+          {problemBookings.length === 0 && !loading ? (
+            <EmptyState
+              icon={ClipboardCheck}
+              title="No cancelled or failed bookings"
+              description="All client appointments are currently fulfilled or in good standing."
+              compact
+            />
           ) : (
             <DataTable
               columns={columns}
               data={problemBookings}
+              loading={loading}
               pagination={{
                 page,
                 limit: 10,

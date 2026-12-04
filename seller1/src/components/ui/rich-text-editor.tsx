@@ -1,36 +1,61 @@
-import React from 'react';
+import React, { useId } from 'react';
+import { cn } from '@/lib/utils';
 
-type RichTextEditorProps = {
+export interface RichTextEditorProps {
+  id?: string;
   label?: string;
   value?: string;
   onChange?: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  error?: string;
+  helperText?: string;
   className?: string;
   minHeight?: number;
-  [key: string]: unknown;
-};
+}
 
 export const RichTextEditor: React.FC<RichTextEditorProps> = ({
+  id,
   label,
   value = '',
   onChange,
   placeholder,
   disabled,
+  error,
+  helperText,
   className,
-  minHeight
+  minHeight,
 }) => {
+  const generatedId = useId();
+  const textareaId = id || generatedId;
+  const feedbackId = `${textareaId}-feedback`;
+
   return (
     <div className={className}>
-      {label ? <label className="mb-1 block text-sm font-medium text-gray-700">{label}</label> : null}
+      {label ? (
+        <label htmlFor={textareaId} className="mb-1.5 block text-sm font-medium text-foreground">
+          {label}
+        </label>
+      ) : null}
       <textarea
+        id={textareaId}
         value={value}
         onChange={(event) => onChange?.(event.target.value)}
         placeholder={placeholder}
         disabled={disabled}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error || helperText ? feedbackId : undefined}
         style={minHeight ? { minHeight } : undefined}
-        className="min-h-[120px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:cursor-not-allowed disabled:bg-gray-100"
+        className={cn(
+          'min-h-[120px] w-full rounded-lg border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60',
+          error ? 'border-destructive focus:ring-destructive' : 'border-input focus:ring-ring'
+        )}
       />
+      {(error || helperText) && (
+        <p id={feedbackId} className={cn('mt-1.5 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>
+          {error || helperText}
+        </p>
+      )}
     </div>
   );
 };

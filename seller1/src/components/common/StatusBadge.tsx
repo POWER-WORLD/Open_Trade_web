@@ -1,54 +1,120 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { BADGE_VARIANTS, type BadgeVariant } from '@/components/ui/badge';
 
-type StatusVariant =
-  | 'active' | 'completed' | 'paid' | 'delivered' | 'published'
-  | 'pending' | 'processing' | 'shipped'
-  | 'cancelled' | 'failed' | 'rejected' | 'out_of_stock'
-  | 'draft' | 'inactive'
-  | 'low_stock' | 'refunded' | 'vip' | 'new';
+export type StatusVariant =
+  | 'active'
+  | 'completed'
+  | 'paid'
+  | 'delivered'
+  | 'published'
+  | 'confirmed'
+  | 'approved'
+  | 'resolved'
+  | 'open'
+  | 'pending'
+  | 'processing'
+  | 'packed'
+  | 'pickup_requested'
+  | 'shipped'
+  | 'in_transit'
+  | 'out_for_delivery'
+  | 'executor_assigned'
+  | 'in_progress'
+  | 'paused'
+  | 'cancelled'
+  | 'failed'
+  | 'rejected'
+  | 'out_of_stock'
+  | 'suspended'
+  | 'blocked'
+  | 'flagged'
+  | 'returned'
+  | 'refunded'
+  | 'hidden'
+  | 'draft'
+  | 'inactive'
+  | 'closed'
+  | 'expired'
+  | 'low_stock'
+  | 'vip'
+  | 'new';
 
-const variants: Record<StatusVariant, string> = {
-  active: 'bg-green-100 text-green-800 border-green-200',
-  completed: 'bg-green-100 text-green-800 border-green-200',
-  paid: 'bg-green-100 text-green-800 border-green-200',
-  delivered: 'bg-green-100 text-green-800 border-green-200',
-  published: 'bg-green-100 text-green-800 border-green-200',
+const STATUS_BADGE_MAP: Record<StatusVariant, BadgeVariant> = {
+  active: 'success',
+  completed: 'success',
+  paid: 'success',
+  delivered: 'success',
+  published: 'success',
+  confirmed: 'success',
+  approved: 'success',
+  resolved: 'success',
 
-  pending: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-  processing: 'bg-blue-100 text-blue-800 border-blue-200',
-  shipped: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+  open: 'info',
+  processing: 'info',
+  packed: 'info',
+  pickup_requested: 'info',
+  shipped: 'info',
+  in_transit: 'info',
+  out_for_delivery: 'info',
+  executor_assigned: 'info',
+  in_progress: 'info',
+  new: 'info',
 
-  cancelled: 'bg-red-100 text-red-800 border-red-200',
-  failed: 'bg-red-100 text-red-800 border-red-200',
-  rejected: 'bg-red-100 text-red-800 border-red-200',
-  out_of_stock: 'bg-red-100 text-red-800 border-red-200',
+  pending: 'warning',
+  paused: 'warning',
+  low_stock: 'warning',
 
-  draft: 'bg-gray-100 text-gray-800 border-gray-200',
-  inactive: 'bg-gray-100 text-gray-800 border-gray-200',
+  cancelled: 'error',
+  failed: 'error',
+  rejected: 'error',
+  out_of_stock: 'error',
+  suspended: 'error',
+  blocked: 'error',
+  flagged: 'error',
+  expired: 'error',
 
-  low_stock: 'bg-orange-100 text-orange-800 border-orange-200',
-  refunded: 'bg-purple-100 text-purple-800 border-purple-200',
-  vip: 'bg-purple-100 text-purple-800 border-purple-200',
-  new: 'bg-blue-50 text-blue-600 border-blue-100',
+  returned: 'purple',
+  refunded: 'purple',
+  vip: 'purple',
+
+  hidden: 'neutral',
+  draft: 'neutral',
+  inactive: 'neutral',
+  closed: 'neutral',
 };
 
-interface StatusBadgeProps {
+export interface StatusBadgeProps {
   status?: string;
+  label?: string;
+  size?: 'sm' | 'md';
   className?: string;
 }
 
-const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className }) => {
-  const normalizedStatus = status?.toLowerCase().replace(' ', '_') as StatusVariant;
-  const variantClass = variants[normalizedStatus] || 'bg-gray-100 text-gray-800 border-gray-200';
+export const StatusBadge: React.FC<StatusBadgeProps> = ({
+  status,
+  label,
+  size = 'md',
+  className,
+}) => {
+  const normalizedStatus = (status || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_') as StatusVariant;
+
+  const badgeVariant = STATUS_BADGE_MAP[normalizedStatus] || 'neutral';
+  const displayLabel = label || (status ? status.replace(/_/g, ' ') : 'Unknown');
 
   return (
-    <span className={cn(
-      "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize",
-      variantClass,
-      className
-    )}>
-      {status?.replace(/_/g, ' ')}
+    <span
+      className={cn(
+        'inline-flex items-center rounded-full border font-medium capitalize',
+        size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs',
+        BADGE_VARIANTS[badgeVariant],
+        className
+      )}
+    >
+      {displayLabel}
     </span>
   );
 };

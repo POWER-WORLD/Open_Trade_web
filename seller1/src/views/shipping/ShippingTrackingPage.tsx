@@ -8,6 +8,7 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import FilterBar from '@/components/common/FilterBar';
+import BaseModal from '@/components/common/BaseModal';
 import { getShipments, createShipment, updateShipmentStatus, getShippingSettings } from '@/services/shippingService';
 
 const ShippingTrackingPage: React.FC = () => {
@@ -33,7 +34,7 @@ const ShippingTrackingPage: React.FC = () => {
     carrier_id: 'dp_dhl',
     carrier_name: 'DHL Express',
     tracking_number: '',
-    location: 'Mumbai Warehouse',
+    location: '',
     description: 'Package packed and ready for carrier pickup.'
   });
 
@@ -269,26 +270,33 @@ const ShippingTrackingPage: React.FC = () => {
       <PageHeader
         title="Shipment Tracking"
         subtitle="Generate barcode labels, request carrier pickups, and track shipment event histories in real time."
-        badgeText="Logistics Control"
-        badgeIcon={<Navigation className="h-3.5 w-3.5" />}
-        breadcrumbs={[{ label: 'Home', href: '/seller' }, { label: 'Logistics' }, { label: 'Tracking' }]}
+        onRefresh={() => {
+          void fetchShipments();
+          void fetchSettings();
+        }}
+        isRefreshing={loading}
         actions={
-          <div className="flex gap-2">
+          <>
             <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setPickupModalOpen(true)}
-              className="cursor-pointer bg-white text-slate-800 hover:bg-slate-50 border border-slate-200 flex items-center gap-1.5 rounded-xl py-2 px-4 shadow-sm"
+              className="gap-1.5 rounded-xl"
             >
-              <CalendarRange className="w-4 h-4" />
+              <CalendarRange className="w-4 h-4" aria-hidden="true" />
               Schedule Pickup
             </Button>
             <Button
+              type="button"
+              size="sm"
               onClick={() => setCreateModalOpen(true)}
-              className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 flex items-center gap-1.5 rounded-xl py-2 px-4 shadow-sm"
+              className="gap-1.5 rounded-xl"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" aria-hidden="true" />
               New Shipment
             </Button>
-          </div>
+          </>
         }
       />
 
@@ -410,38 +418,47 @@ const ShippingTrackingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* CREATE SHIPMENT MODAL */}
-      {createModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <form
-            onSubmit={handleCreateShipment}
-            className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative"
-          >
-            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-500 to-indigo-500" />
-            <div className="p-6 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Initiate Shipment</h3>
-              <p className="text-xs text-slate-500 mt-1">Assign carrier details and print the initial shipping tracking logs.</p>
-            </div>
-            <div className="p-6 space-y-4">
+      <BaseModal
+        isOpen={createModalOpen}
+        onClose={() => !submitting && setCreateModalOpen(false)}
+        closeDisabled={submitting}
+        title="Initiate Shipment"
+        description="Assign carrier details and log the initial shipping tracking event."
+        icon={Plus}
+        iconColorClass="bg-blue-50 text-blue-600"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setCreateModalOpen(false)} disabled={submitting} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button type="submit" form="create-shipment-form" disabled={submitting} className="rounded-xl min-w-[120px]">
+              {submitting ? <LoadingSpinner size="sm" className="text-primary-foreground" /> : 'Create Shipment'}
+            </Button>
+          </>
+        }
+      >
+        <form id="create-shipment-form" onSubmit={handleCreateShipment} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Order Reference ID *</label>
+                <label htmlFor="shipCreateOrderId" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Order Reference ID *</label>
                 <input
+                  id="shipCreateOrderId"
                   type="text"
                   required
                   placeholder="e.g. ord_749302"
                   value={createForm.order_id}
                   onChange={(e) => setCreateForm({ ...createForm, order_id: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none focus:border-indigo-400 focus:bg-white font-mono"
+                  className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none focus:border-primary font-mono"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Select Carrier</label>
+                  <label htmlFor="shipCreateCarrier" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Select Carrier</label>
                   <select
+                    id="shipCreateCarrier"
                     value={createForm.carrier_id}
                     onChange={(e) => setCreateForm({ ...createForm, carrier_id: e.target.value })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3 text-sm outline-none focus:border-primary"
                   >
                     <option value="dp_dhl">DHL Express</option>
                     <option value="dp_fedex">FedEx B2B</option>
@@ -451,70 +468,72 @@ const ShippingTrackingPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Tracking Code (Optional)</label>
+                  <label htmlFor="shipCreateTracking" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Tracking Code (Optional)</label>
                   <input
+                    id="shipCreateTracking"
                     type="text"
                     placeholder="Auto-generated if blank"
                     value={createForm.tracking_number}
                     onChange={(e) => setCreateForm({ ...createForm, tracking_number: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white font-mono"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3 text-sm outline-none focus:border-primary font-mono"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border pt-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Current Location</label>
+                  <label htmlFor="shipCreateLocation" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Current Location</label>
                   <input
+                    id="shipCreateLocation"
                     type="text"
+                    placeholder="e.g. Origin Warehouse"
                     value={createForm.location}
                     onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Status Message</label>
+                  <label htmlFor="shipCreateDesc" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Status Message</label>
                   <input
+                    id="shipCreateDesc"
                     type="text"
                     value={createForm.description}
                     onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
               </div>
-            </div>
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50">
-              <Button type="button" variant="outline" onClick={() => setCreateModalOpen(false)} className="rounded-xl px-4 py-2 text-xs">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting} className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs font-semibold min-w-[90px]">
-                {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Create Shipment'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </BaseModal>
 
-      {/* UPDATE STATUS MODAL */}
-      {updateModalOpen && selectedShipment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <form
-            onSubmit={handleUpdateStatus}
-            className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative"
-          >
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-violet-500" />
-            <div className="p-6 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Update Shipment Log</h3>
-              <p className="text-xs text-slate-500 mt-1">Append new tracking checkpoints to history log.</p>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+      <BaseModal
+        isOpen={updateModalOpen && Boolean(selectedShipment)}
+        onClose={() => !submitting && setUpdateModalOpen(false)}
+        closeDisabled={submitting}
+        title="Update Shipment Log"
+        description="Append new tracking checkpoints to history log."
+        icon={Navigation}
+        iconColorClass="bg-indigo-50 text-indigo-600"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setUpdateModalOpen(false)} disabled={submitting} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button type="submit" form="update-shipment-form" disabled={submitting} className="rounded-xl min-w-[100px]">
+              {submitting ? <LoadingSpinner size="sm" className="text-primary-foreground" /> : 'Log Event'}
+            </Button>
+          </>
+        }
+      >
+        <form id="update-shipment-form" onSubmit={handleUpdateStatus} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">New Status</label>
+                  <label htmlFor="shipUpdateStatus" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">New Status</label>
                   <select
+                    id="shipUpdateStatus"
                     value={updateForm.status}
                     onChange={(e) => setUpdateForm({ ...updateForm, status: e.target.value as any })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3 text-sm outline-none focus:border-primary"
                   >
                     <option value="pending">Pending</option>
                     <option value="pickup_requested">Pickup Arranged</option>
@@ -525,87 +544,83 @@ const ShippingTrackingPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Tracking Code</label>
+                  <label htmlFor="shipUpdateTracking" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Tracking Code</label>
                   <input
+                    id="shipUpdateTracking"
                     type="text"
                     value={updateForm.tracking_number}
                     onChange={(e) => setUpdateForm({ ...updateForm, tracking_number: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white font-mono text-xs"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3 text-xs outline-none focus:border-primary font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Current Transit Location</label>
+                <label htmlFor="shipUpdateLocation" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Current Transit Location</label>
                 <input
+                  id="shipUpdateLocation"
                   type="text"
                   required
-                  placeholder="e.g. DHL sorting center, Delhi"
+                  placeholder="e.g. Sorting Hub"
                   value={updateForm.location}
                   onChange={(e) => setUpdateForm({ ...updateForm, location: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                  className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Status Description</label>
+                <label htmlFor="shipUpdateDesc" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Status Description</label>
                 <textarea
+                  id="shipUpdateDesc"
                   rows={2}
                   required
-                  placeholder="e.g. Pacakge processed and loaded onto dispatch transport vehicle."
+                  placeholder="e.g. Package processed and loaded onto dispatch transport vehicle."
                   value={updateForm.description}
                   onChange={(e) => setUpdateForm({ ...updateForm, description: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none focus:border-indigo-400 focus:bg-white resize-none"
+                  className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none focus:border-primary resize-none"
                 />
               </div>
-            </div>
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50">
-              <Button type="button" variant="outline" onClick={() => setUpdateModalOpen(false)} className="rounded-xl px-4 py-2 text-xs">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting} className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs font-semibold min-w-[90px]">
-                {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Log Event'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </BaseModal>
 
-      {/* SCHEDULE PICKUP MODAL */}
-      {pickupModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <form
-            onSubmit={handleArrangePickup}
-            className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative"
-          >
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
-            <div className="p-6 border-b border-slate-100 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-xl bg-slate-100 text-slate-600">
-                <CalendarRange className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Request Courier Pickup</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Schedule warehouse package dispatch collection.</p>
-              </div>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+      <BaseModal
+        isOpen={pickupModalOpen}
+        onClose={() => setPickupModalOpen(false)}
+        title="Request Courier Pickup"
+        description="Schedule warehouse package dispatch collection."
+        icon={CalendarRange}
+        iconColorClass="bg-emerald-50 text-emerald-600"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setPickupModalOpen(false)} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button type="submit" form="schedule-pickup-form" className="rounded-xl">
+              Arrange Dispatch
+            </Button>
+          </>
+        }
+      >
+        <form id="schedule-pickup-form" onSubmit={handleArrangePickup} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Pickup Date</label>
+                  <label htmlFor="shipPickupDate" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Pickup Date</label>
                   <input
+                    id="shipPickupDate"
                     type="date"
                     required
                     value={pickupForm.pickupDate}
                     onChange={(e) => setPickupForm({ ...pickupForm, pickupDate: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Time Windows</label>
+                  <label htmlFor="shipPickupSlot" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Time Window</label>
                   <select
+                    id="shipPickupSlot"
                     value={pickupForm.pickupTimeSlot}
                     onChange={(e) => setPickupForm({ ...pickupForm, pickupTimeSlot: e.target.value })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   >
                     <option value="09:00 AM - 12:00 PM">09:00 AM - 12:00 PM</option>
                     <option value="10:00 AM - 01:00 PM">10:00 AM - 01:00 PM</option>
@@ -616,140 +631,110 @@ const ShippingTrackingPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Special Driver Notes</label>
+                <label htmlFor="shipPickupNotes" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Special Driver Notes</label>
                 <textarea
+                  id="shipPickupNotes"
                   rows={2}
-                  placeholder="Gate passcode is #102, ring building reception bell..."
+                  placeholder="Optional gate or loading dock instructions..."
                   value={pickupForm.instructions}
                   onChange={(e) => setPickupForm({ ...pickupForm, instructions: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white resize-none"
+                  className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary resize-none"
                 />
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-start gap-3">
-                <MapPin className="w-5 h-5 text-indigo-500 shrink-0 mt-0.5" />
-                <div className="text-xs text-slate-600">
-                  <span className="font-semibold text-slate-800 block mb-0.5">Pickup Location Address</span>
+              <div className="bg-muted/30 p-4 rounded-2xl border border-border flex items-start gap-3">
+                <MapPin className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground block mb-0.5">Pickup Location Address</span>
                   {originAddress ? (
-                    <p>{originAddress.street}, {originAddress.city}, {originAddress.state} - {originAddress.zip}</p>
+                    <p>{[originAddress.street, originAddress.city, originAddress.state, originAddress.zip].filter(Boolean).join(', ')}</p>
                   ) : (
-                    <p className="text-rose-500 font-semibold flex items-center gap-1">
-                      <ShieldAlert className="w-3.5 h-3.5" /> Warehouse origin address is not configured!
+                    <p className="text-destructive font-semibold flex items-center gap-1">
+                      <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" /> Warehouse origin address is not configured.
                     </p>
                   )}
                 </div>
               </div>
-            </div>
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50">
-              <Button type="button" variant="outline" onClick={() => setPickupModalOpen(false)} className="rounded-xl px-4 py-2 text-xs">
-                Cancel
-              </Button>
-              <Button type="submit" className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs font-semibold">
-                Arrange Dispatch
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </BaseModal>
 
-      {/* VIEW PRINTABLE LABEL MODAL */}
-      {labelModalOpen && selectedShipment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200 relative">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <div>
-                <h3 className="text-base font-bold text-slate-800">Print Shipping Label</h3>
-                <p className="text-xs text-slate-500">Official carrier barcode and package routing slip.</p>
+      <BaseModal
+        isOpen={labelModalOpen && Boolean(selectedShipment)}
+        onClose={() => setLabelModalOpen(false)}
+        title="Shipping Label"
+        description="Carrier routing slip generated from shipment and warehouse records."
+        icon={Printer}
+        iconColorClass="bg-muted text-foreground"
+        maxWidthClass="max-w-lg"
+        actions={
+          <div className="flex w-full items-center justify-between gap-2">
+            <Button type="button" variant="outline" onClick={() => setLabelModalOpen(false)} className="rounded-xl">
+              Close
+            </Button>
+            <Button type="button" onClick={() => window.print()} className="gap-1.5 rounded-xl">
+              <Printer className="w-4 h-4" aria-hidden="true" />
+              Print Slip
+            </Button>
+          </div>
+        }
+      >
+        {selectedShipment && (
+          <div className="flex justify-center rounded-2xl bg-muted/40 p-4">
+            <div className="bg-white border-2 border-slate-950 w-full max-w-sm p-4 font-sans text-slate-900 flex flex-col gap-3 print:border-0 print:p-0">
+              <div className="flex justify-between items-center border-b-2 border-slate-950 pb-2">
+                <span className="font-black text-lg tracking-tight">
+                  {(selectedShipment.carrier_name || 'CARRIER').toUpperCase()}
+                </span>
+                <span className="border border-slate-950 font-bold px-2 py-0.5 text-xs uppercase">
+                  {selectedShipment.status || 'PENDING'}
+                </span>
               </div>
-              <button
-                onClick={() => window.print()}
-                className="flex items-center gap-1 bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs py-1.5 px-3 rounded-xl cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" /> Print Slip
-              </button>
-            </div>
 
-            {/* Simulated Label Box */}
-            <div className="p-6 flex justify-center bg-slate-100">
-              <div className="bg-white border-2 border-slate-950 w-full max-w-sm p-4 font-sans text-slate-900 flex flex-col gap-3 print:border-0 print:p-0">
-                {/* Header */}
-                <div className="flex justify-between items-center border-b-2 border-slate-950 pb-2">
-                  <span className="font-black text-xl tracking-tighter">{selectedShipment.carrier_name?.toUpperCase()}</span>
-                  <span className="border border-slate-950 font-bold px-2 py-0.5 text-xs">STANDARD</span>
+              <div className="grid grid-cols-2 gap-4 text-xs border-b border-slate-950 pb-2">
+                <div className="space-y-0.5 border-r border-slate-200 pr-2">
+                  <span className="font-bold uppercase text-xs text-slate-500 block">From:</span>
+                  {originAddress ? (
+                    <>
+                      <p className="font-semibold">{originAddress.street || 'Origin Warehouse'}</p>
+                      <p>{[originAddress.city, originAddress.state, originAddress.zip].filter(Boolean).join(', ')}</p>
+                    </>
+                  ) : (
+                    <p className="text-slate-600">Warehouse origin not set</p>
+                  )}
                 </div>
-
-                {/* Addresses */}
-                <div className="grid grid-cols-2 gap-4 text-[10px] border-b border-slate-950 pb-2">
-                  <div className="space-y-0.5 border-r border-slate-200 pr-2">
-                    <span className="font-extrabold uppercase text-[9px] text-slate-500 block">From:</span>
-                    <span className="font-bold block">OpenTrade B2B Seller</span>
-                    {originAddress ? (
-                      <>
-                        <p>{originAddress.street}</p>
-                        <p>{originAddress.city}, {originAddress.state} - {originAddress.zip}</p>
-                      </>
-                    ) : (
-                      <p>Mumbai Warehouse HQ</p>
-                    )}
-                  </div>
-                  <div className="space-y-0.5">
-                    <span className="font-extrabold uppercase text-[9px] text-slate-500 block">To:</span>
-                    <span className="font-bold block">Consignee Buyer Recipient</span>
-                    <p className="font-medium">104/A Sector 5, HSR Layout</p>
-                    <p>Bengaluru, Karnataka - 560102</p>
-                  </div>
-                </div>
-
-                {/* Routing info & weights */}
-                <div className="grid grid-cols-3 gap-2 text-[10px] border-b border-slate-950 pb-2 text-center">
-                  <div className="border-r border-slate-200">
-                    <span className="text-slate-400 block text-[8px] uppercase">Weight</span>
-                    <span className="font-bold text-slate-800">4.50 KG</span>
-                  </div>
-                  <div className="border-r border-slate-200">
-                    <span className="text-slate-400 block text-[8px] uppercase">Order ID</span>
-                    <span className="font-bold text-slate-800 font-mono text-[9px]">{selectedShipment.order_id}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[8px] uppercase">Route Code</span>
-                    <span className="font-extrabold text-slate-800">BLR-HSR</span>
-                  </div>
-                </div>
-
-                {/* Printable Barcode */}
-                <div className="flex flex-col items-center gap-1.5 py-4 border-b border-slate-950">
-                  <div className="w-full flex items-center justify-center gap-[2px] h-12 bg-white px-2">
-                    {/* Bar lines */}
-                    {[1,2,4,1,3,2,1,5,2,1,3,4,1,2,1,4,3,1,2,1,1,3,2,4,1,2,1,5,3,1,2,1,4,2,3].map((w, bi) => (
-                      <span key={bi} className="bg-slate-950 block h-full shrink-0" style={{ width: `${w}px` }} />
-                    ))}
-                  </div>
-                  <span className="font-mono text-xs tracking-widest font-extrabold">*{selectedShipment.tracking_number || selectedShipment.shipment_id}*</span>
-                </div>
-
-                {/* QR Code and carrier routing */}
-                <div className="flex justify-between items-end pt-1">
-                  <div className="space-y-0.5 text-[8px] text-slate-500 font-mono">
-                    <p>Label Ref: {selectedShipment.shipment_id}</p>
-                    <p>Printed: {new Date().toLocaleString()}</p>
-                  </div>
-                  {/* Printable QR Code */}
-                  <div className="w-10 h-10 border border-slate-950 flex flex-wrap p-0.5 shrink-0 bg-white gap-[1px]">
-                    {[...Array(16)].map((_, qri) => (
-                      <span key={qri} className={`w-[8px] h-[8px] block ${qri % 3 === 0 || qri % 5 === 0 ? 'bg-slate-950' : 'bg-white'}`} />
-                    ))}
-                  </div>
+                <div className="space-y-0.5">
+                  <span className="font-bold uppercase text-xs text-slate-500 block">Destination:</span>
+                  <p className="font-semibold">{selectedShipment.buyer_name || 'Order Recipient'}</p>
+                  <p>{selectedShipment.destination || selectedShipment.current_location || 'See order details'}</p>
                 </div>
               </div>
-            </div>
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end bg-slate-50">
-              <Button type="button" onClick={() => setLabelModalOpen(false)} className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs">
-                Close
-              </Button>
+
+              <div className="grid grid-cols-2 gap-2 text-xs border-b border-slate-950 pb-2 text-center">
+                <div className="border-r border-slate-200">
+                  <span className="text-slate-500 block text-xs uppercase">Order ID</span>
+                  <span className="font-bold text-slate-900 font-mono">{selectedShipment.order_id}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-xs uppercase">Shipment ID</span>
+                  <span className="font-bold text-slate-900 font-mono">{selectedShipment.shipment_id}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center gap-1 py-3 border-b border-slate-950">
+                <span className="text-xs uppercase text-slate-500 font-semibold">Tracking Number</span>
+                <span className="font-mono text-sm tracking-widest font-extrabold">
+                  {selectedShipment.tracking_number || selectedShipment.shipment_id}
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center text-xs text-slate-500 font-mono">
+                <span>Ref: {selectedShipment.shipment_id}</span>
+                <span>{new Date().toLocaleDateString()}</span>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </BaseModal>
     </div>
   );
 };

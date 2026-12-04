@@ -22,22 +22,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
+import BaseModal from '@/components/common/BaseModal';
+import StatusBadge from '@/components/common/StatusBadge';
+import EmptyState from '@/components/common/EmptyState';
+import ErrorState from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { fetchServiceExecutors, ServiceExecutor } from '@/services/workforceService';
 
-// ─── Status Styles ────────────────────────────────────────────────────────────
-
-const EXECUTOR_STATUS_STYLES: Record<string, string> = {
-  active: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  online: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  inactive: 'bg-slate-50 text-slate-600 border border-slate-200',
-  suspended: 'bg-amber-50 text-amber-700 border border-amber-200',
-  blocked: 'bg-rose-50 text-rose-700 border border-rose-200',
-};
-
 function ExecutorStatusBadge({ status, online }: { status: string; online?: boolean }) {
-  const normalized = (status || 'inactive').toLowerCase();
-  const className = EXECUTOR_STATUS_STYLES[normalized] || EXECUTOR_STATUS_STYLES.inactive;
-
   return (
     <div className="flex items-center gap-1.5">
       {online && (
@@ -46,9 +38,7 @@ function ExecutorStatusBadge({ status, online }: { status: string; online?: bool
           <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500"></span>
         </span>
       )}
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${className}`}>
-        {normalized}
-      </span>
+      <StatusBadge status={status || 'inactive'} size="sm" />
     </div>
   );
 }
@@ -62,78 +52,70 @@ function ExecutorDetailModal({
   executor: ServiceExecutor | null;
   onClose: () => void;
 }) {
-  if (!executor) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-teal-600 to-cyan-600 p-6 text-white relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
-            aria-label="Close modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-inner">
-              <Wrench className="w-7 h-7 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold">{executor.provider_name || 'Executor'}</h2>
-                <ExecutorStatusBadge status={executor.provider_status} online={executor.online} />
-              </div>
-              <p className="text-teal-100 text-sm font-mono mt-0.5">{executor.provider_id}</p>
-            </div>
-          </div>
+    <BaseModal
+      isOpen={Boolean(executor)}
+      onClose={onClose}
+      title={executor?.provider_name || 'Service Executor'}
+      description={executor?.provider_id || undefined}
+      icon={Wrench}
+      iconColorClass="bg-teal-50 text-teal-600"
+      maxWidthClass="max-w-xl"
+      actions={
+        <div className="flex w-full items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">Verified Platform Service Provider</span>
+          <Button type="button" onClick={onClose} className="rounded-xl">
+            Close Details
+          </Button>
         </div>
+      }
+    >
+      {executor && (
+        <div className="space-y-5">
+          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-2.5">
+            <span className="text-xs font-medium text-muted-foreground">Current Status</span>
+            <ExecutorStatusBadge status={executor.provider_status} online={executor.online} />
+          </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
-          {/* Key Metrics */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
-              <span className="text-xs text-slate-500 font-medium">Completed Jobs</span>
-              <p className="text-xl font-bold text-slate-900 mt-0.5">{executor.completedServices ?? 0}</p>
+            <div className="bg-muted/30 border border-border rounded-xl p-3 text-center">
+              <span className="text-xs text-muted-foreground font-medium">Completed Jobs</span>
+              <p className="text-xl font-bold text-foreground mt-0.5">{executor.completedServices ?? 0}</p>
             </div>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
-              <span className="text-xs text-slate-500 font-medium">Customer Rating</span>
+            <div className="bg-muted/30 border border-border rounded-xl p-3 text-center">
+              <span className="text-xs text-muted-foreground font-medium">Customer Rating</span>
               <div className="flex items-center justify-center gap-1 mt-0.5">
-                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                <span className="text-xl font-bold text-slate-900">{(executor.provider_rating ?? 0).toFixed(1)}</span>
+                <Star className="w-4 h-4 text-amber-400 fill-amber-400" aria-hidden="true" />
+                <span className="text-xl font-bold text-foreground">{(executor.provider_rating ?? 0).toFixed(1)}</span>
               </div>
             </div>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
-              <span className="text-xs text-slate-500 font-medium">Experience</span>
-              <p className="text-lg font-bold text-slate-900 mt-0.5">{executor.provider_experience ?? 0} Years</p>
+            <div className="bg-muted/30 border border-border rounded-xl p-3 text-center">
+              <span className="text-xs text-muted-foreground font-medium">Experience</span>
+              <p className="text-lg font-bold text-foreground mt-0.5">{executor.provider_experience ?? 0} Years</p>
             </div>
           </div>
 
-          {/* Contact Information */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Contact & Location</h3>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-2.5 text-sm">
-              <div className="flex items-center gap-3 text-slate-700">
-                <Mail className="w-4 h-4 text-teal-600 flex-shrink-0" />
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Contact & Location</h3>
+            <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-2.5 text-sm">
+              <div className="flex items-center gap-3 text-foreground">
+                <Mail className="w-4 h-4 text-teal-600 flex-shrink-0" aria-hidden="true" />
                 <span className="font-medium truncate">{executor.provider_email || '—'}</span>
               </div>
-              <div className="flex items-center gap-3 text-slate-700">
-                <Phone className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <div className="flex items-center gap-3 text-foreground">
+                <Phone className="w-4 h-4 text-emerald-600 flex-shrink-0" aria-hidden="true" />
                 <span className="font-medium">{executor.provider_phone_number || '—'}</span>
               </div>
-              <div className="flex items-center gap-3 text-slate-700">
-                <MapPin className="w-4 h-4 text-rose-600 flex-shrink-0" />
+              <div className="flex items-center gap-3 text-foreground">
+                <MapPin className="w-4 h-4 text-rose-600 flex-shrink-0" aria-hidden="true" />
                 <span className="font-medium">{[executor.city, executor.state].filter(Boolean).join(', ') || 'Base Service Zone'}</span>
               </div>
             </div>
           </div>
 
-          {/* Service Categories */}
           {executor.serviceCategories && executor.serviceCategories.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Expertise & Service Domains</h3>
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Expertise & Service Domains</h3>
               <div className="flex flex-wrap gap-2">
                 {executor.serviceCategories.map((cat, i) => (
                   <span key={i} className="px-3 py-1 rounded-xl bg-teal-50 text-teal-700 border border-teal-100 text-xs font-medium">
@@ -144,28 +126,16 @@ function ExecutorDetailModal({
             </div>
           )}
 
-          {/* Status Note */}
-          <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 text-xs text-slate-600 flex items-center justify-between">
-            <span className="text-slate-500">Service Dispatch Status:</span>
-            <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+          <div className="bg-muted/30 border border-border rounded-xl p-4 text-xs text-muted-foreground flex items-center justify-between">
+            <span>Service Dispatch Status:</span>
+            <span className="font-semibold text-foreground flex items-center gap-1.5">
               <span className={`w-2 h-2 rounded-full ${executor.online ? 'bg-teal-500' : 'bg-slate-400'}`}></span>
               {executor.online ? 'Available for Bookings' : 'Standby / Scheduled'}
             </span>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-between">
-          <span className="text-xs text-slate-500">Verified Platform Service Provider</span>
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 transition-colors"
-          >
-            Close Details
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </BaseModal>
   );
 }
 
@@ -179,9 +149,10 @@ function ExecutorCard({
   onSelect: (ex: ServiceExecutor) => void;
 }) {
   return (
-    <div
+    <button
+      type="button"
       onClick={() => onSelect(executor)}
-      className="group bg-white border border-slate-200/80 rounded-2xl shadow-sm hover:shadow-lg hover:border-teal-300 transition-all duration-200 p-5 cursor-pointer relative overflow-hidden flex flex-col justify-between"
+      className="group w-full text-left bg-card border border-border rounded-2xl shadow-sm hover:shadow-md hover:border-teal-400 transition-all duration-200 p-5 cursor-pointer relative overflow-hidden flex flex-col justify-between"
     >
       <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-teal-50 to-transparent rounded-bl-full -z-0 opacity-0 group-hover:opacity-100 transition-opacity"></div>
 
@@ -248,7 +219,7 @@ function ExecutorCard({
           <p className="text-[11px] text-slate-400 font-medium">Exp</p>
         </div>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -263,6 +234,7 @@ const ServiceExecutorsPage: React.FC = () => {
   const [pages, setPages] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedExecutor, setSelectedExecutor] = useState<ServiceExecutor | null>(null);
@@ -271,6 +243,7 @@ const ServiceExecutorsPage: React.FC = () => {
     async (page: number, q: string, status: string) => {
       if (!token) return;
       setLoading(true);
+      setError(null);
       try {
         const response = await fetchServiceExecutors({
           token,
@@ -283,8 +256,10 @@ const ServiceExecutorsPage: React.FC = () => {
         setExecutors(data?.executors || []);
         setTotal(data?.total || 0);
         setPages(data?.pages || 1);
-      } catch (error: any) {
-        toast.error(error?.message || 'Failed to load service executors');
+      } catch (err: any) {
+        const msg = err?.message || 'Failed to load service executors';
+        setError(msg);
+        toast.error(msg);
       } finally {
         setLoading(false);
       }
@@ -310,22 +285,27 @@ const ServiceExecutorsPage: React.FC = () => {
 
   const activeCount = useMemo(() => executors.filter((e) => e.provider_status === 'active' || e.online).length, [executors]);
   const onlineCount = useMemo(() => executors.filter((e) => e.online).length, [executors]);
+  const avgRating = useMemo(() => {
+    const rated = executors.filter((e) => typeof e.provider_rating === 'number' && e.provider_rating > 0);
+    if (rated.length === 0) return '—';
+    const avg = rated.reduce((sum, e) => sum + Number(e.provider_rating || 0), 0) / rated.length;
+    return avg.toFixed(1);
+  }, [executors]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Service Workforce"
         description="View and coordinate active service technicians and executors assigned to your shop bookings"
+        onRefresh={handleRefresh}
+        isRefreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <Link
-              to="/seller/workforce/applications"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm transition-all"
-            >
-              <Clock className="w-3.5 h-3.5" />
+          <Button asChild size="sm" className="rounded-xl">
+            <Link to="/seller/workforce/applications" className="inline-flex items-center gap-1.5">
+              <Clock className="w-4 h-4" aria-hidden="true" />
               Pending Applications
             </Link>
-          </div>
+          </Button>
         }
       />
 
@@ -358,13 +338,13 @@ const ServiceExecutorsPage: React.FC = () => {
             <p className="text-xl font-bold text-slate-900">{activeCount}</p>
           </div>
         </div>
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center gap-3">
+        <div className="bg-card border border-border rounded-2xl p-4 shadow-sm flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
-            <Briefcase className="w-5 h-5" />
+            <Star className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <span className="text-xs text-slate-500 font-medium">Verified Base</span>
-            <p className="text-xl font-bold text-slate-900">100%</p>
+            <span className="text-xs text-muted-foreground font-medium">Avg Rating</span>
+            <p className="text-xl font-bold text-foreground">{avgRating}</p>
           </div>
         </div>
       </div>
@@ -376,10 +356,11 @@ const ServiceExecutorsPage: React.FC = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
+              aria-label="Search service executors"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name, ID, phone, city..."
-              className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white shadow-sm"
+              className="w-full pl-10 pr-4 py-2.5 border border-input rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-background shadow-sm"
             />
           </div>
           <button
@@ -392,12 +373,13 @@ const ServiceExecutorsPage: React.FC = () => {
 
         <div className="flex gap-2">
           <select
+            aria-label="Filter executors by status"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white shadow-sm text-slate-700"
+            className="px-3.5 py-2.5 border border-input rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-background shadow-sm text-foreground"
           >
             <option value="">All Statuses</option>
             <option value="active">Active</option>
@@ -407,14 +389,25 @@ const ServiceExecutorsPage: React.FC = () => {
           </select>
 
           <button
+            type="button"
             onClick={handleRefresh}
-            className="p-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors bg-white shadow-sm"
+            aria-label="Refresh service workforce"
+            className="p-2.5 border border-input rounded-xl hover:bg-accent transition-colors bg-background shadow-sm"
             title="Refresh workforce"
           >
-            <RefreshCw className="w-4 h-4 text-slate-600" />
+            <RefreshCw className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           </button>
         </div>
       </div>
+
+      {error && (
+        <ErrorState
+          message={error}
+          onRetry={() => loadExecutors(currentPage, searchQuery, statusFilter)}
+          retrying={loading}
+          compact
+        />
+      )}
 
       {/* Summary */}
       {!loading && (
@@ -430,25 +423,23 @@ const ServiceExecutorsPage: React.FC = () => {
           <LoadingSpinner />
         </div>
       ) : executors.length === 0 ? (
-        <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-teal-50 text-teal-500 flex items-center justify-center mb-4">
-              <Wrench className="w-8 h-8" />
-            </div>
-            <h3 className="font-semibold text-slate-800 text-base mb-1">No service executors found</h3>
-            <p className="text-xs text-slate-500 max-w-sm mb-4">
-              {searchQuery || statusFilter
-                ? 'Try adjusting your search criteria.'
-                : 'No service executors have been assigned to your shop yet.'}
-            </p>
+        <EmptyState
+          icon={Wrench}
+          title="No service executors found"
+          description={
+            searchQuery || statusFilter
+              ? 'Try adjusting your search criteria.'
+              : 'No service executors have been assigned to your shop yet.'
+          }
+          action={
             <Link
               to="/seller/workforce/applications"
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-semibold hover:bg-teal-700 transition-colors"
             >
               Review Pending Applications
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {executors.map((executor) => (
@@ -465,21 +456,25 @@ const ServiceExecutorsPage: React.FC = () => {
       {pages > 1 && (
         <div className="flex items-center justify-center gap-2 pt-2">
           <button
+            type="button"
+            aria-label="Previous page"
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+            className="p-2 rounded-xl border border-border bg-background hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
           >
-            <ChevronLeft className="w-4 h-4 text-slate-600" />
+            <ChevronLeft className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           </button>
-          <span className="text-xs font-medium text-slate-600 px-3">
+          <span className="text-xs font-medium text-muted-foreground px-3">
             Page {currentPage} of {pages}
           </span>
           <button
+            type="button"
+            aria-label="Next page"
             onClick={() => setCurrentPage((p) => Math.min(pages, p + 1))}
             disabled={currentPage === pages}
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+            className="p-2 rounded-xl border border-border bg-background hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
           >
-            <ChevronRight className="w-4 h-4 text-slate-600" />
+            <ChevronRight className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           </button>
         </div>
       )}

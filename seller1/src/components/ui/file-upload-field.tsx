@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -13,7 +13,8 @@ interface UploadResult {
   [key: string]: unknown;
 }
 
-interface FileUploadFieldProps {
+export interface FileUploadFieldProps {
+  id?: string;
   label?: string;
   helperText?: string;
   accept?: string;
@@ -63,6 +64,7 @@ const formatBytes = (bytes: number): string => {
 };
 
 export const FileUploadField: React.FC<FileUploadFieldProps> = ({
+  id,
   label,
   helperText,
   accept,
@@ -89,9 +91,11 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   previewAlt = 'Preview',
   previewClassName,
   inputClassName,
-  className
+  className,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const generatedId = useId();
+  const inputId = id || generatedId;
   const [localError, setLocalError] = useState('');
   const [localSelectedName, setLocalSelectedName] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -161,12 +165,12 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
         setUploadingLabel(file.name);
         setUploadProgress(0);
 
-        const uploaded = await uploadFileDirectToCloudinary({
+        const uploaded = (await uploadFileDirectToCloudinary({
           file,
           folder: uploadFolder,
           resourceType: uploadResourceType,
-          onProgress: setUploadProgress
-        }) as UploadResult;
+          onProgress: setUploadProgress,
+        })) as UploadResult;
 
         if (uploaded?.secureUrl) {
           uploadedUrls.push(uploaded.secureUrl);
@@ -199,22 +203,33 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   const resolvedError = showError ? error || localError : '';
 
   if (variant === 'grid') {
-    const images = Array.isArray(currentValues) ? currentValues as string[] : [];
+    const images = Array.isArray(currentValues) ? (currentValues as string[]) : [];
 
     return (
       <div className={cn('space-y-3', className)}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            {label && <p className="text-sm font-medium text-gray-700">{label}</p>}
-            {helperText && <p className="text-xs text-gray-500">{helperText}</p>}
+            {label && (
+              <label htmlFor={inputId} className="block text-sm font-medium text-foreground">
+                {label}
+              </label>
+            )}
+            {helperText && <p className="text-xs text-muted-foreground">{helperText}</p>}
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={handlePickClick} disabled={disabled || isUploading}>
-            <Upload size={16} className="mr-2" />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handlePickClick}
+            disabled={disabled || isUploading}
+          >
+            <Upload size={16} className="mr-2" aria-hidden="true" />
             {buttonLabel}
           </Button>
         </div>
 
         <input
+          id={inputId}
           ref={inputRef}
           type="file"
           accept={accept}
@@ -224,41 +239,54 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
           disabled={disabled || isUploading}
         />
 
-        {resolvedError && <p className="text-xs text-red-600 whitespace-pre-line">{resolvedError}</p>}
+        {resolvedError && (
+          <p className="whitespace-pre-line text-xs text-destructive" role="alert">
+            {resolvedError}
+          </p>
+        )}
         {isUploading && showUploadProgress && (
           <div className="space-y-1">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
-              <div className="h-full bg-blue-600 transition-all duration-150" style={{ width: `${uploadProgress}%` }} />
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full bg-primary transition-all duration-150"
+                style={{ width: `${uploadProgress}%` }}
+              />
             </div>
-            <p className="text-xs text-gray-600">Uploading {uploadingLabel || 'image'}... {uploadProgress}%</p>
+            <p className="text-xs text-muted-foreground">
+              Uploading {uploadingLabel || 'image'}... {uploadProgress}%
+            </p>
           </div>
         )}
 
         {images.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {images.map((item, index) => {
               const preview = String(item || '');
               return (
-                <div key={`${preview}-${index}`} className="relative border rounded-lg p-2 bg-white">
+                <div
+                  key={`${preview}-${index}`}
+                  className="relative rounded-lg border border-border bg-card p-2"
+                >
                   {preview ? (
                     <img
                       src={buildCloudinaryUrl(preview, { width: 256 })}
                       alt={`Upload ${index + 1}`}
                       loading="lazy"
                       decoding="async"
-                      className="h-24 w-full object-cover rounded-md"
+                      className="h-24 w-full rounded-md object-cover"
                     />
                   ) : (
-                    <div className="h-24 w-full rounded-md bg-gray-100 flex items-center justify-center text-xs text-gray-500">
+                    <div className="flex h-24 w-full items-center justify-center rounded-md bg-muted text-xs text-muted-foreground">
                       File {index + 1}
                     </div>
                   )}
                   <button
                     type="button"
                     onClick={() => handleRemoveItem(index)}
-                    className="absolute -top-2 -right-2 bg-white border rounded-full p-1 text-gray-600 shadow-sm hover:text-red-500"
+                    aria-label={`Remove upload ${index + 1}`}
+                    className="absolute -right-2 -top-2 rounded-full border border-border bg-card p-1 text-muted-foreground shadow-sm transition-colors hover:text-destructive"
                   >
-                    <X size={12} />
+                    <X size={12} aria-hidden="true" />
                   </button>
                 </div>
               );
@@ -271,8 +299,13 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
 
   return (
     <div className={cn('w-full', className)}>
-      {label && <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>}
+      {label && (
+        <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-foreground">
+          {label}
+        </label>
+      )}
       <input
+        id={inputId}
         ref={inputRef}
         type="file"
         accept={accept}
@@ -280,22 +313,34 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
         autoComplete="off"
         onChange={handleInputChange}
         disabled={disabled || isUploading}
+        aria-invalid={Boolean(resolvedError)}
         className={cn(
-          'w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500',
+          'w-full rounded-lg border border-input bg-card px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring',
           inputClassName
         )}
       />
-      {helperText && <p className="mt-1 text-xs text-gray-500">{helperText}</p>}
-      {resolvedSelectedName && <p className="mt-1 text-xs text-gray-600">Selected: {resolvedSelectedName}</p>}
+      {helperText && <p className="mt-1 text-xs text-muted-foreground">{helperText}</p>}
+      {resolvedSelectedName && (
+        <p className="mt-1 text-xs text-muted-foreground">Selected: {resolvedSelectedName}</p>
+      )}
       {isUploading && showUploadProgress && (
         <div className="mt-2 space-y-1">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
-            <div className="h-full bg-blue-600 transition-all duration-150" style={{ width: `${uploadProgress}%` }} />
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full bg-primary transition-all duration-150"
+              style={{ width: `${uploadProgress}%` }}
+            />
           </div>
-          <p className="text-xs text-gray-600">Uploading {uploadingLabel || 'file'}... {uploadProgress}%</p>
+          <p className="text-xs text-muted-foreground">
+            Uploading {uploadingLabel || 'file'}... {uploadProgress}%
+          </p>
         </div>
       )}
-      {resolvedError && <p className="mt-1 text-xs text-red-600 whitespace-pre-line">{resolvedError}</p>}
+      {resolvedError && (
+        <p className="mt-1 whitespace-pre-line text-xs text-destructive" role="alert">
+          {resolvedError}
+        </p>
+      )}
       {onRemove && (
         <div className="mt-2">
           <Button type="button" variant="outline" onClick={onRemove} disabled={disabled || isUploading}>
@@ -311,7 +356,10 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
           height={64}
           loading="lazy"
           decoding="async"
-          className={cn('mt-2 h-16 w-16 rounded object-cover border border-gray-200', previewClassName)}
+          className={cn(
+            'mt-2 h-16 w-16 rounded border border-border object-cover',
+            previewClassName
+          )}
         />
       )}
     </div>

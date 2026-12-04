@@ -6,7 +6,6 @@ import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
-  Calendar,
   CalendarCheck,
   CheckCircle,
   ChevronLeft,
@@ -16,7 +15,6 @@ import {
   FileText,
   Filter,
   LayoutGrid,
-  RefreshCw,
   Search,
   Settings,
   Truck,
@@ -29,6 +27,7 @@ import { orderService } from '@/services/orderService';
 import { isAbortError } from '@/services/apiClient';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
+import { Button } from '@/components/ui/button';
 import { formatDateTime, formatCurrency } from '@/utils/formatters';
 import OrderInvoiceModal from '@/components/orders/OrderInvoiceModal';
 
@@ -630,17 +629,6 @@ export default function OrdersPage(): JSX.Element {
     setBulkAction('');
   }, [bulkAction, fetchOrders, selectedOrderIds, token, visibleOrders]);
 
-  const refreshButton = (
-    <button
-      type="button"
-      onClick={() => void fetchOrders()}
-      className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-600"
-    >
-      <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-      Refresh
-    </button>
-  );
-
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
       <Helmet>
@@ -650,9 +638,16 @@ export default function OrdersPage(): JSX.Element {
       <PageHeader
         title="Orders Dashboard"
         subtitle="Monitor order flow, update fulfillment state, and keep every transaction in sync with a modern seller workflow."
-        badgeText="Sales operations overview"
-        badgeIcon={<Calendar className="h-3.5 w-3.5" />}
-        actions={refreshButton}
+        onRefresh={() => void fetchOrders()}
+        isRefreshing={loading}
+        actions={
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/shipping" className="inline-flex items-center gap-1.5">
+              <Truck className="h-4 w-4" aria-hidden="true" />
+              Shipping Settings
+            </Link>
+          </Button>
+        }
       />
 
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

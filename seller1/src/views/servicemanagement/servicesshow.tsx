@@ -1,6 +1,6 @@
 'use client';
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { buildCloudinaryUrl } from '@/services/cloudinary';
@@ -11,9 +11,14 @@ import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { FormSelect } from '@/components/ui/form-select';
 import StatusBadge from '@/components/common/StatusBadge';
+import ConfirmationModal from '@/components/common/ConfirmationModal';
+import EmptyState from '@/components/common/EmptyState';
+import ErrorState from '@/components/common/ErrorState';
+import FilterBar from '@/components/common/FilterBar';
+import { PageHeader } from '@/components/common/PageHeader';
+import { MetricCard } from '@/components/common/MetricCard';
 import {
   Plus,
-  RefreshCw,
   Package,
   CheckCircle,
   XCircle,
@@ -23,18 +28,24 @@ import {
   Edit2,
   Trash2,
   ImageIcon,
-  Layers
+  Layers,
+  AlertCircle,
+  ChevronDown
 } from 'lucide-react';
 
-// Types
 interface Service {
   service_id?: string | number;
   _id?: string;
-  service_name: string;
+  service_name?: string;
+  serviceName?: string;
   service_description?: string;
-  service_status: 'active' | 'inactive';
+  description?: string;
+  service_status?: 'active' | 'inactive';
+  status?: 'active' | 'inactive';
   service_category_id?: string;
+  category?: string;
   service_subcategory_id?: string;
+  subcategory?: string;
   service_price?: number;
   location?: string;
   service_images?: any[];
@@ -43,30 +54,22 @@ interface Service {
   [key: string]: any;
 }
 
-interface StatCardProps {
-  icon: any;
-  label: string;
-  value: number | string;
-  colorClass: string;
-}
-
 interface ServiceCardProps {
   service: Service;
   onEdit: (service: Service) => void;
-  onDelete: (service_id: string | number) => void;
-  onChangeStatus: (service_id: string | number, status: string) => void;
+  onRequestDelete: (service: Service) => void;
+  onChangeStatus: (serviceId: string, status: string) => void;
   onUpdatePrice: (service: Service) => void;
 }
 
-import { PageHeader } from '@/components/common/PageHeader';
-import { MetricCard } from '@/components/common/MetricCard';
-
-// Type assertions for UI components
-const ButtonAny: any = Button as any;
-const FormSelectAny: any = FormSelect as any;
-
-const ServiceCard: React.FC<ServiceCardProps> = ({ service, onEdit, onDelete, onChangeStatus, onUpdatePrice }) => {
-  const serviceIdentifier = service.service_id || service._id;
+const ServiceCard: React.FC<ServiceCardProps> = ({
+  service,
+  onEdit,
+  onRequestDelete,
+  onChangeStatus,
+  onUpdatePrice
+}) => {
+  const serviceIdentifier = String(service.service_id || service._id || '');
   const imageList = getImageList(service);
   const details = buildAtoZDetails(service, {
     excludeKeys: ['images', 'imageUrls', '__v']
@@ -75,6 +78,7 @@ const ServiceCard: React.FC<ServiceCardProps> = ({ service, onEdit, onDelete, on
   const priceSnapshot = findFirstValue(service, [
     'pricing.salePrice',
     'pricing.listPrice',
+    'service_price',
     'price',
     'basePrice',
     'baseConsultationFee',
@@ -82,191 +86,197 @@ const ServiceCard: React.FC<ServiceCardProps> = ({ service, onEdit, onDelete, on
     'hourlyRate'
   ]);
 
+  const serviceName = service.serviceName || service.service_name || 'Untitled Service';
+  const serviceStatus = service.status || service.service_status || 'inactive';
+  const serviceCategory = service.category || service.service_category_id;
+  const serviceSubcategory = service.subcategory || service.service_subcategory_id;
+  const serviceDescription = service.description || service.service_description;
+
   return (
-    <Card className="hover:shadow-lg transition-all duration-300 border-l-4 border-l-blue-500">
+    <Card className="hover:shadow-md transition-all duration-200 border-l-4 border-l-blue-500">
       <CardContent className="p-0">
         <div className="flex flex-col lg:flex-row">
-          <div className="flex-1 p-5">
-            <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex-1 p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <h2 className="text-lg font-semibold text-gray-900 break-words line-clamp-2">
-                  {service.serviceName}
+                <h2 className="text-lg font-semibold text-foreground break-words line-clamp-2">
+                  {serviceName}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 mt-2">
-                  <StatusBadge status={service.status} className="" />
-                  <span className="flex items-center gap-1 text-xs text-gray-500">
-                    <Layers className="w-3 h-3" />
-                    {service.category || 'Uncategorized'}
-                  </span>
+                  <StatusBadge status={serviceStatus} />
+                  {serviceCategory && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-medium">
+                      <Layers className="w-3 h-3" aria-hidden="true" />
+                      {serviceCategory}
+                    </span>
+                  )}
+                  {serviceSubcategory && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 text-xs font-medium">
+                      {serviceSubcategory}
+                    </span>
+                  )}
+                  {service.location && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-green-50 text-green-700 text-xs font-medium">
+                      <MapPin className="w-3 h-3" aria-hidden="true" />
+                      {service.location}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
-            <p className="text-sm text-gray-600 break-words line-clamp-2 mb-3">
-              {service.description || 'No description provided'}
+            <p className="text-sm text-muted-foreground break-words line-clamp-2">
+              {serviceDescription || 'No description provided'}
             </p>
 
-            <div className="mb-4">
-              <span className="text-2xl font-bold text-gray-900">₹ {Number(priceSnapshot || 0).toFixed(2)}</span>
-              <span className="text-xs text-gray-500 ml-2">starting from</span>
+            <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Price Snapshot</p>
+                <p className="text-sm font-medium text-blue-950 break-words">{formatValue(priceSnapshot)}</p>
+              </div>
+              <div className="text-right">
+                <span className="text-xl font-bold text-blue-950">₹ {Number(priceSnapshot || 0).toFixed(2)}</span>
+                <span className="text-xs text-blue-700 ml-1.5">starting from</span>
+              </div>
             </div>
 
-            <div className="mb-4 rounded-md border border-blue-200 bg-blue-50 px-3 py-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Price Snapshot</p>
-              <p className="text-sm text-blue-900 break-words">{formatValue(priceSnapshot)}</p>
-            </div>
-
-            <div className="flex flex-wrap gap-2 mb-4">
-              {service.category && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 text-xs font-medium">
-                  <Package className="w-3 h-3" />
-                  {service.category}
-                </span>
-              )}
-              {service.subcategory && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 text-xs font-medium">
-                  {service.subcategory}
-                </span>
-              )}
-              {service.location && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-50 text-green-700 text-xs font-medium">
-                  <MapPin className="w-3 h-3" />
-                  {service.location}
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-gray-600 bg-gray-50 rounded-lg p-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-muted-foreground bg-muted/40 rounded-lg p-3">
               <div className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                <Calendar className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="font-medium text-gray-700">Created:</span>{' '}
+                  <span className="font-medium text-foreground">Created:</span>{' '}
                   {service.createdAt ? new Date(service.createdAt).toLocaleDateString() : '-'}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-gray-400" />
+                <Clock className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="font-medium text-gray-700">Updated:</span>{' '}
+                  <span className="font-medium text-foreground">Updated:</span>{' '}
                   {service.updatedAt ? new Date(service.updatedAt).toLocaleDateString() : '-'}
                 </span>
               </div>
-              <div className="col-span-2 flex items-center gap-1.5">
-                <CheckCircle className="w-3.5 h-3.5 text-gray-400" />
-                <span className="truncate font-mono text-[10px]">
-                  <span className="font-medium text-gray-700">ID:</span> {serviceIdentifier || '-'}
+              <div className="col-span-2 flex items-center gap-1.5 min-w-0">
+                <CheckCircle className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                <span className="truncate font-mono text-xs">
+                  <span className="font-medium text-foreground font-sans">ID:</span> {serviceIdentifier || '-'}
                 </span>
               </div>
             </div>
 
-            {(imageList.length > 0 || details.length > 0) && (
-              <div className="mt-4 pt-4 border-t border-gray-100">
-                {imageList.length > 0 && (
-                  <div className="mb-4">
-                    <p className="text-xs font-semibold text-gray-700 mb-2 flex items-center gap-1">
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      Images ({imageList.length})
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {imageList.slice(0, 4).map((imageUrl, imageIndex) => (
-                        <a
-                          key={`${serviceIdentifier}-image-${imageIndex}`}
-                          href={imageUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="w-16 h-16 rounded-lg overflow-hidden border hover:ring-2 hover:ring-blue-500 transition-all"
-                        >
-                          <img
-                            src={buildCloudinaryUrl(imageUrl, { width: 128, height: 128, crop: 'fill' })}
-                            alt={`Service image ${imageIndex + 1}`}
-                            width={64}
-                            height={64}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover"
-                            onError={(event) => {
-                              const target = event.target as HTMLImageElement;
-                              target.style.display = 'none';
-                              target.nextSibling && (target.nextSibling as HTMLElement).classList.remove('hidden');
-                            }}
-                          />
-                          <div className="hidden w-full h-full bg-gray-100 flex items-center justify-center">
-                            <ImageIcon className="w-4 h-4 text-gray-400" />
-                          </div>
-                        </a>
-                      ))}
-                      {imageList.length > 4 && (
-                        <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center text-xs text-gray-500 font-medium">
-                          +{imageList.length - 4}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {details.length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-gray-700 mb-2">A-Z Service Information ({details.length} fields)</p>
-                    <div className="max-h-72 overflow-y-auto pr-1">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {details.map((detail: any) => (
-                          <div key={`${serviceIdentifier}-${detail.key}`} className="flex items-start gap-2 text-xs">
-                            <span className="font-medium text-gray-700 min-w-[130px]">{detail.label}:</span>
-                            <span className="text-gray-600 break-words">{detail.value}</span>
-                          </div>
-                        ))}
+            {imageList.length > 0 && (
+              <div className="pt-2 border-t border-border">
+                <p className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                  Images ({imageList.length})
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {imageList.slice(0, 4).map((imageUrl, imageIndex) => (
+                    <a
+                      key={`${serviceIdentifier}-image-${imageIndex}`}
+                      href={imageUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`View image ${imageIndex + 1} for ${serviceName}`}
+                      className="w-16 h-16 rounded-lg overflow-hidden border border-border hover:ring-2 hover:ring-blue-500 transition-all"
+                    >
+                      <img
+                        src={buildCloudinaryUrl(imageUrl, { width: 128, height: 128, crop: 'fill' })}
+                        alt={`${serviceName} thumbnail ${imageIndex + 1}`}
+                        width={64}
+                        height={64}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                        onError={(event) => {
+                          const target = event.target as HTMLImageElement;
+                          target.style.display = 'none';
+                          target.nextSibling && (target.nextSibling as HTMLElement).classList.remove('hidden');
+                        }}
+                      />
+                      <div className="hidden w-full h-full bg-muted flex items-center justify-center">
+                        <ImageIcon className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                       </div>
+                    </a>
+                  ))}
+                  {imageList.length > 4 && (
+                    <div className="w-16 h-16 rounded-lg bg-muted flex items-center justify-center text-xs text-muted-foreground font-medium">
+                      +{imageList.length - 4}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
+            )}
+
+            {details.length > 0 && (
+              <details className="group pt-2 border-t border-border">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-foreground hover:text-primary">
+                  <span>View all service attributes ({details.length} fields)</span>
+                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="mt-3 max-h-64 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {details.map((detail: any) => (
+                      <div key={`${serviceIdentifier}-${detail.key}`} className="flex items-start gap-2 text-xs">
+                        <span className="font-medium text-foreground min-w-[130px]">{detail.label}:</span>
+                        <span className="text-muted-foreground break-words">{detail.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </details>
             )}
           </div>
 
-          <div className="lg:w-56 bg-gray-50 lg:border-l border-t lg:border-t-0 p-4 flex flex-col gap-3">
-            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Actions</p>
+          <div className="lg:w-60 bg-muted/30 lg:border-l border-t lg:border-t-0 border-border p-4 flex flex-col gap-2.5">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Actions</p>
 
-            <ButtonAny
+            <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={() => onUpdatePrice(service)}
               className="w-full justify-start gap-2"
             >
-              <Package className="w-4 h-4" />
+              <Package className="w-4 h-4" aria-hidden="true" />
               Update Price
-            </ButtonAny>
+            </Button>
 
-            <ButtonAny
+            <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={() => onEdit(service)}
               className="w-full justify-start gap-2"
             >
-              <Edit2 className="w-4 h-4" />
+              <Edit2 className="w-4 h-4" aria-hidden="true" />
               Edit Service
-            </ButtonAny>
+            </Button>
 
-            <ButtonAny
+            <Button
+              type="button"
               variant="outline"
               size="sm"
-              className="w-full justify-start gap-2 text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
-              onClick={() => serviceIdentifier && onDelete(serviceIdentifier)}
+              className="w-full justify-start gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+              onClick={() => serviceIdentifier && onRequestDelete(service)}
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
               Delete Service
-            </ButtonAny>
+            </Button>
 
             <div className="pt-2 mt-auto">
-              <FormSelectAny
-                label="Change Status"
-                value={service.status}
-                onChange={(event: any) => serviceIdentifier && onChangeStatus(serviceIdentifier, (event.target as HTMLSelectElement).value)}
+              <FormSelect
+                label="Status"
+                value={serviceStatus}
+                onChange={(event) => {
+                  const nextStatus = Array.isArray(event.target.value) ? event.target.value[0] : event.target.value;
+                  if (serviceIdentifier && nextStatus) onChangeStatus(serviceIdentifier, nextStatus);
+                }}
                 options={[
                   { value: 'active', label: 'Active' },
                   { value: 'inactive', label: 'Inactive' }
                 ]}
                 placeholder="Select status"
-                labelClassName="text-xs text-gray-600"
+                labelClassName="text-xs text-muted-foreground"
                 selectClassName="py-2 text-sm"
               />
             </div>
@@ -287,11 +297,17 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
   const navigate = useNavigate();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [pendingDeleteService, setPendingDeleteService] = useState<Service | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadServices = async () => {
     if (!token) return;
 
     setLoading(true);
+    setError(null);
     try {
       const shop_id = currentUser?.shop_id;
       const response = await getServices({
@@ -299,8 +315,10 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
         searchParams: shop_id ? { shop_id } : {}
       });
       setServices(response.services || []);
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to load services');
+    } catch (err: any) {
+      const message = err?.message || 'Failed to load services';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -310,34 +328,37 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
     loadServices();
   }, [token, currentUser?.shop_id]);
 
-  const onDeleteService = async (service_id: string | number) => {
-    if (!token) return;
+  const handleConfirmDelete = async () => {
+    if (!token || !pendingDeleteService) return;
+    const service_id = String(pendingDeleteService.service_id || pendingDeleteService._id || '');
+    if (!service_id) return;
 
-    const confirmed = window.confirm('Are you sure you want to delete this service?');
-    if (!confirmed) return;
-
+    setDeleting(true);
     try {
-      await deleteService({ token, service_id: String(service_id) });
+      await deleteService({ token, service_id });
       setServices((previous) =>
-        previous.filter((item) => (item.service_id || item._id) !== service_id)
+        previous.filter((item) => String(item.service_id || item._id) !== service_id)
       );
       toast.success('Service deleted successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to delete service');
+      setPendingDeleteService(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete service');
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const onChangeStatus = async (service_id: string | number, status: string) => {
+  const onChangeStatus = async (service_id: string, status: string) => {
     if (!token) return;
 
     try {
-      const response: any = await changeServiceStatus({ token, service_id: String(service_id), service_status: status });
+      const response: any = await changeServiceStatus({ token, service_id, service_status: status });
       setServices((previous) =>
-        previous.map((item) => ((item.service_id || item._id) === service_id ? response.service : item))
+        previous.map((item) => (String(item.service_id || item._id) === service_id ? response.service : item))
       );
       toast.success('Service status updated successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update service status');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update service status');
     }
   };
 
@@ -368,108 +389,155 @@ const ServicesPage: React.FC<ServicesPageProps> = () => {
         highlight_service_id: serviceIdentifier,
         highlight_service_alt_id: alternateServiceId || undefined,
         highlight_service_ids: [serviceIdentifier, alternateServiceId].filter(Boolean),
-        highlight_service_name: service?.service_name || ''
+        highlight_service_name: service?.service_name || service?.serviceName || ''
       }
     });
   };
 
-  const activeCount = services.filter((item) => item.status === 'active').length;
-  const inactiveCount = services.filter((item) => item.status === 'inactive').length;
+  const activeCount = services.filter((item) => (item.status || item.service_status) === 'active').length;
+  const inactiveCount = services.filter((item) => (item.status || item.service_status) === 'inactive').length;
+
+  const filteredServices = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return services.filter((item) => {
+      const status = String(item.status || item.service_status || 'inactive').toLowerCase();
+      if (statusFilter !== 'all' && status !== statusFilter) return false;
+      if (!query) return true;
+
+      const name = String(item.serviceName || item.service_name || '').toLowerCase();
+      const cat = String(item.category || item.service_category_id || '').toLowerCase();
+      const sub = String(item.subcategory || item.service_subcategory_id || '').toLowerCase();
+      const id = String(item.service_id || item._id || '').toLowerCase();
+      return name.includes(query) || cat.includes(query) || sub.includes(query) || id.includes(query);
+    });
+  }, [services, searchQuery, statusFilter]);
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        <PageHeader
-          title="Services"
-          subtitle="Manage and add services based on your seller subcategory."
-          variant="gradient"
-          badgeText="Service Offerings"
-          badgeIcon={<Package className="w-4 h-4 text-blue-600" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Services' }
-          ]}
-          actions={
-            <div className="flex items-center gap-2">
-              <ButtonAny
-                variant="outline"
-                size="sm"
-                onClick={loadServices}
-                className="gap-2"
-                disabled={loading}
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                Refresh
-              </ButtonAny>
-              <ButtonAny
-                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
-                onClick={() => navigate('/seller/services/add')}
-              >
-                <Plus className="w-4 h-4" />
-                Add Service
-              </ButtonAny>
-            </div>
-          }
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+      <PageHeader
+        title="Services"
+        subtitle="Manage and add services based on your seller subcategory."
+        variant="gradient"
+        onRefresh={loadServices}
+        isRefreshing={loading}
+        actions={
+          <Button asChild size="sm" className="gap-2 rounded-xl">
+            <Link to="/seller/services/add">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add Service
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard
+          icon={Package}
+          label="Total Services"
+          value={services.length}
+          colorClass="bg-blue-50 border-blue-100 text-blue-600"
+          variant="bordered"
         />
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <MetricCard
-            icon={Package}
-            label="Total Services"
-            value={services.length}
-            colorClass="bg-blue-50 border-blue-100 text-blue-600"
-            variant="bordered"
-          />
-          <MetricCard
-            icon={CheckCircle}
-            label="Active Services"
-            value={activeCount}
-            colorClass="bg-green-50 border-green-100 text-green-600"
-            variant="bordered"
-          />
-          <MetricCard
-            icon={XCircle}
-            label="Inactive Services"
-            value={inactiveCount}
-            colorClass="bg-slate-50 border-slate-200 text-slate-600"
-            variant="bordered"
-          />
-        </div>
-
-        {loading ? (
-          <div className="bg-white rounded-xl border p-12 text-center">
-            <LoadingSpinner size="lg" className="mx-auto mb-4" />
-            <p className="text-gray-500">Loading services...</p>
-          </div>
-        ) : services.length === 0 ? (
-          <div className="bg-white rounded-xl border border-dashed p-12 text-center">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Package className="w-8 h-8 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No services found</h3>
-            <p className="text-gray-500 mb-6 max-w-md mx-auto">
-              Get started by adding your first service. Services help you showcase what you offer to customers.
-            </p>
-            <ButtonAny className="gap-2 bg-blue-600 hover:bg-blue-700" onClick={() => navigate('/seller/services/add')}>
-              <Plus className="w-4 h-4" />
-              Add Your First Service
-            </ButtonAny>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {services.map((service) => (
-              <ServiceCard
-                key={service.service_id || service._id}
-                service={service}
-                onEdit={onEditService}
-                onUpdatePrice={onUpdateServicePrice}
-                onDelete={onDeleteService}
-                onChangeStatus={onChangeStatus}
-              />
-            ))}
-          </div>
-        )}
+        <MetricCard
+          icon={CheckCircle}
+          label="Active Services"
+          value={activeCount}
+          colorClass="bg-green-50 border-green-100 text-green-600"
+          variant="bordered"
+        />
+        <MetricCard
+          icon={XCircle}
+          label="Inactive Services"
+          value={inactiveCount}
+          colorClass="bg-slate-50 border-slate-200 text-slate-600"
+          variant="bordered"
+        />
       </div>
+
+      {error && (
+        <ErrorState
+          message={error}
+          onRetry={loadServices}
+          retrying={loading}
+          compact
+        />
+      )}
+
+      {services.length > 0 && (
+        <Card className="rounded-2xl border-border">
+          <CardContent className="p-4">
+            <FilterBar
+              searchPlaceholder="Search services by name, category, or ID..."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              filters={[
+                {
+                  key: 'status',
+                  value: statusFilter,
+                  onChange: (val) => setStatusFilter(val as 'all' | 'active' | 'inactive'),
+                  title: 'Filter by status',
+                  options: [
+                    { value: 'all', label: 'All Statuses' },
+                    { value: 'active', label: 'Active' },
+                    { value: 'inactive', label: 'Inactive' }
+                  ]
+                }
+              ]}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {loading ? (
+        <div className="bg-card rounded-2xl border border-border p-12 text-center">
+          <LoadingSpinner size="lg" className="mx-auto mb-4" />
+          <p className="text-sm text-muted-foreground">Loading services...</p>
+        </div>
+      ) : services.length === 0 ? (
+        <EmptyState
+          icon={Package}
+          title="No services found"
+          description="Get started by adding your first service. Services help you showcase what you offer to customers."
+          actionLabel="Add Your First Service"
+          onAction={() => navigate('/seller/services/add')}
+        />
+      ) : filteredServices.length === 0 ? (
+        <EmptyState
+          icon={Package}
+          title="No matching services"
+          description="Try clearing your search or changing the status filter."
+          actionLabel="Clear Filters"
+          onAction={() => {
+            setSearchQuery('');
+            setStatusFilter('all');
+          }}
+          compact
+        />
+      ) : (
+        <div className="space-y-4">
+          {filteredServices.map((service) => (
+            <ServiceCard
+              key={service.service_id || service._id}
+              service={service}
+              onEdit={onEditService}
+              onUpdatePrice={onUpdateServicePrice}
+              onRequestDelete={setPendingDeleteService}
+              onChangeStatus={onChangeStatus}
+            />
+          ))}
+        </div>
+      )}
+
+      <ConfirmationModal
+        isOpen={Boolean(pendingDeleteService)}
+        onClose={() => !deleting && setPendingDeleteService(null)}
+        onConfirm={handleConfirmDelete}
+        title="Delete Service"
+        message={`Are you sure you want to delete "${pendingDeleteService?.serviceName || pendingDeleteService?.service_name || 'this service'}"? This action cannot be undone.`}
+        confirmText="Delete Service"
+        variant="destructive"
+        submitting={deleting}
+      />
     </div>
   );
 };

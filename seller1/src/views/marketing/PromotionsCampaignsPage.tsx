@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { Tag, TrendingUp, Layers, CheckCircle2, Calendar, RefreshCw, Plus, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Tag, TrendingUp, Layers, CheckCircle2, Calendar, Plus, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -167,26 +167,15 @@ const PromotionsCampaignsPage: React.FC = () => {
       <PageHeader
         title="Promotions Campaigns"
         subtitle="Track active marketing campaigns, coupon distribution, and discount strategies for your shop."
-        badgeText="Marketing Campaigns Hub"
-        badgeIcon={<TrendingUp className="h-3.5 w-3.5" />}
+        onRefresh={fetchCampaigns}
+        isRefreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={fetchCampaigns}
-              variant="outline"
-              className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-              disabled={loading}
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Link to="/seller/marketing/coupons">
-              <Button className="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl flex items-center gap-1.5">
-                <Plus className="w-4 h-4" />
-                New Coupon
-              </Button>
+          <Button asChild size="sm" className="rounded-xl">
+            <Link to="/seller/promotions/coupons" className="inline-flex items-center gap-1.5">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              New Coupon
             </Link>
-          </div>
+          </Button>
         }
       />
 
@@ -298,7 +287,7 @@ const PromotionsCampaignsPage: React.FC = () => {
             <CardTitle>Campaigns Directory</CardTitle>
             <p className="text-xs text-slate-500 mt-1">Complete list of registered coupon codes and flash sale offers.</p>
           </div>
-          <Link to="/seller/marketing/coupons" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+          <Link to="/seller/promotions/coupons" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
             Manage Coupons <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </CardHeader>
@@ -312,7 +301,7 @@ const PromotionsCampaignsPage: React.FC = () => {
               <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
                 Boost sales and customer acquisition by creating discount coupons or flash sales for your products and services.
               </p>
-              <Link to="/seller/marketing/coupons">
+              <Link to="/seller/promotions/coupons">
                 <Button className="bg-slate-950 hover:bg-slate-800 text-white rounded-xl text-xs px-4 py-2">
                   Create Your First Coupon
                 </Button>

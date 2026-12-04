@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
@@ -12,7 +13,7 @@ import StatusBadge from '@/components/common/StatusBadge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  ArrowRightLeft, Search, Filter, RefreshCw, 
+  Search, Filter, RefreshCw,
   TrendingUp, TrendingDown, FileText
 } from 'lucide-react';
 
@@ -207,23 +208,11 @@ export const PaymentTransactionsPage: React.FC = () => {
           title="Transactions Ledger"
           subtitle="View an audit list of credit and debit transactions processed on your account."
           variant="gradient"
-          badgeText="Financial Transactions"
-          badgeIcon={<ArrowRightLeft className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Financials', href: '/seller/payments' },
-            { label: 'Transactions' }
-          ]}
+          onRefresh={() => fetchTransactions(pagination.page)}
+          isRefreshing={loading}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchTransactions(pagination.page)}
-              disabled={loading}
-              className="gap-2 rounded-xl bg-white/80 border-slate-200 text-slate-800 shadow-sm"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+            <Button asChild variant="outline" size="sm" className="rounded-xl">
+              <Link to="/seller/payments/payouts">Payouts</Link>
             </Button>
           }
         />

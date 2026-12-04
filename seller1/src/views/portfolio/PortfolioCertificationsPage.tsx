@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import {
   getPortfolioData,
@@ -82,21 +83,21 @@ const PortfolioCertificationsPage: React.FC = () => {
         title="Certifications & Accreditations"
         subtitle="Manage professional credentials, industry certifications, and educational degrees."
         variant="gradient"
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Portfolio', href: '/seller/portfolio' },
-          { label: 'Certifications' }
-        ]}
+        onRefresh={loadCerts}
+        isRefreshing={loading}
         actions={
-          <button
+          <Button
+            type="button"
+            size="sm"
             onClick={() => {
               setEditingCert(null);
               setIsModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+            className="gap-1.5 rounded-xl"
           >
-            <Plus className="h-4 w-4" /> Add Certification
-          </button>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Certification
+          </Button>
         }
       />
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import {
   getPortfolioData,
@@ -102,21 +103,21 @@ const PortfolioSamplesPage: React.FC = () => {
         title="Work Samples & Portfolio"
         subtitle="Manage and organize case studies, projects, and work samples showcasing your expertise."
         variant="gradient"
-        breadcrumbs={[
-          { label: 'Home', href: '/seller' },
-          { label: 'Portfolio', href: '/seller/portfolio' },
-          { label: 'Work Samples' }
-        ]}
+        onRefresh={loadSamples}
+        isRefreshing={loading}
         actions={
-          <button
+          <Button
+            type="button"
+            size="sm"
             onClick={() => {
               setEditingSample(null);
               setIsModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+            className="gap-1.5 rounded-xl"
           >
-            <Plus className="h-4 w-4" /> Add Work Sample
-          </button>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Work Sample
+          </Button>
         }
       />
 

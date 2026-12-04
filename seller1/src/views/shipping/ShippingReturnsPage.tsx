@@ -8,6 +8,7 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import FilterBar from '@/components/common/FilterBar';
+import BaseModal from '@/components/common/BaseModal';
 import { getReturns, createReturnRequest, updateReturnStatus } from '@/services/shippingService';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -265,15 +266,16 @@ const ShippingReturnsPage: React.FC = () => {
       <PageHeader
         title="Return Management"
         subtitle="Review reverse logistics requests, authorize return shipping slips, inspect packages, and execute buyer refunds."
-        badgeText="Reverse Logistics"
-        badgeIcon={<RefreshCcw className="h-3.5 w-3.5" />}
-        breadcrumbs={[{ label: 'Home', href: '/seller' }, { label: 'Logistics' }, { label: 'Returns' }]}
+        onRefresh={fetchReturns}
+        isRefreshing={loading}
         actions={
           <Button
+            type="button"
+            size="sm"
             onClick={() => setCreateModalOpen(true)}
-            className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 flex items-center gap-1.5 rounded-xl py-2 px-4 shadow-sm"
+            className="gap-1.5 rounded-xl"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             File Return Request
           </Button>
         }
@@ -426,49 +428,56 @@ const ShippingReturnsPage: React.FC = () => {
       )}
 
       {/* PROCESS RETURN MODAL */}
-      {processModalOpen && selectedReturn && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <form
-            onSubmit={handleProcessSubmit}
-            className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative"
-          >
-            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-slate-700 to-indigo-700" />
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Process Return Request</h3>
-                <p className="text-xs text-slate-500 mt-1">Review customer claim and process refund details.</p>
-              </div>
-            </div>
-
-            <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+      <BaseModal
+        isOpen={processModalOpen && Boolean(selectedReturn)}
+        onClose={() => !submitting && setProcessModalOpen(false)}
+        closeDisabled={submitting}
+        title="Process Return Request"
+        description="Review customer claim and process refund details."
+        icon={RefreshCcw}
+        iconColorClass="bg-slate-100 text-slate-700"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setProcessModalOpen(false)} disabled={submitting} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button type="submit" form="process-return-form" disabled={submitting} className="rounded-xl min-w-[100px]">
+              {submitting ? <LoadingSpinner size="sm" className="text-primary-foreground" /> : 'Apply Action'}
+            </Button>
+          </>
+        }
+      >
+        {selectedReturn && (
+          <form id="process-return-form" onSubmit={handleProcessSubmit} className="space-y-4">
               {/* Product and Claim */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-2 text-xs">
+              <div className="bg-muted/30 p-4 rounded-2xl border border-border space-y-2 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Order ID:</span>
-                  <span className="font-mono font-bold text-slate-800">{selectedReturn.order_id}</span>
+                  <span className="text-muted-foreground">Order ID:</span>
+                  <span className="font-mono font-bold text-foreground">{selectedReturn.order_id}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Customer:</span>
-                  <span className="font-bold text-slate-800">{selectedReturn.customer_name}</span>
+                  <span className="text-muted-foreground">Customer:</span>
+                  <span className="font-bold text-foreground">{selectedReturn.customer_name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Returned Item:</span>
-                  <span className="font-bold text-slate-800">{selectedReturn.items?.[0]?.product_name}</span>
+                  <span className="text-muted-foreground">Returned Item:</span>
+                  <span className="font-bold text-foreground">{selectedReturn.items?.[0]?.product_name}</span>
                 </div>
-                <div className="border-t border-slate-200/60 pt-2 flex flex-col gap-1">
-                  <span className="text-slate-400 font-semibold">Buyer Reason:</span>
-                  <p className="text-slate-700 italic">"{selectedReturn.reason}"</p>
+                <div className="border-t border-border pt-2 flex flex-col gap-1">
+                  <span className="text-muted-foreground font-semibold">Buyer Reason:</span>
+                  <p className="text-foreground italic">"{selectedReturn.reason}"</p>
                 </div>
               </div>
 
               {/* Status Update */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Set Status</label>
+                  <label htmlFor="returnProcessStatus" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Set Status</label>
                   <select
+                    id="returnProcessStatus"
                     value={processForm.status}
                     onChange={(e) => setProcessForm({ ...processForm, status: e.target.value as any })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3 text-sm outline-none focus:border-primary"
                   >
                     <option value="requested">Requested</option>
                     <option value="approved">Approved (Generate Return Label)</option>
@@ -480,174 +489,183 @@ const ShippingReturnsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Restocking Fee (%)</label>
+                  <label htmlFor="returnProcessFee" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Restocking Fee (%)</label>
                   <div className="relative">
                     <input
+                      id="returnProcessFee"
                       type="number"
                       min="0"
                       max="100"
                       value={processForm.restocking_fee}
                       onChange={(e) => setProcessForm({ ...processForm, restocking_fee: Number(e.target.value) })}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 pr-8 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                      className="w-full rounded-xl border border-input bg-background py-2 px-3 pr-8 text-sm outline-none focus:border-primary"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
                   </div>
                 </div>
               </div>
 
               {/* Refund and details */}
-              <div className="grid grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border pt-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Refund Amount</label>
+                  <label htmlFor="returnRefundAmount" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Refund Amount</label>
                   <div className="relative">
                     <input
+                      id="returnRefundAmount"
                       type="number"
                       value={processForm.refund_amount}
                       onChange={(e) => setProcessForm({ ...processForm, refund_amount: Number(e.target.value) })}
                       disabled={processForm.status === 'refunded'}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-3 pr-8 text-sm outline-none focus:border-indigo-400 focus:bg-white disabled:opacity-70"
+                      className="w-full rounded-xl border border-input bg-background py-2 pl-3 pr-8 text-sm outline-none focus:border-primary disabled:opacity-70"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
                   </div>
                   {processForm.status === 'refunded' && (
-                    <p className="text-[10px] text-indigo-500 mt-1">Calculated automatically minus restocking fee.</p>
+                    <p className="text-xs text-primary mt-1">Calculated automatically minus restocking fee.</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Return Carrier</label>
+                  <label htmlFor="returnProcessCarrier" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Return Carrier</label>
                   <input
+                    id="returnProcessCarrier"
                     type="text"
                     value={processForm.return_carrier}
                     onChange={(e) => setProcessForm({ ...processForm, return_carrier: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Return Tracking Code</label>
+                <label htmlFor="returnProcessTracking" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Return Tracking Code</label>
                 <input
+                  id="returnProcessTracking"
                   type="text"
                   placeholder="e.g. RET-DLV-748921-IN"
                   value={processForm.return_tracking_number}
                   onChange={(e) => setProcessForm({ ...processForm, return_tracking_number: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white font-mono"
+                  className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Internal Process Notes</label>
+                <label htmlFor="returnProcessNotes" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Internal Process Notes</label>
                 <textarea
+                  id="returnProcessNotes"
                   rows={2}
                   placeholder="Verify original barcode seal before confirming inspected state..."
                   value={processForm.notes}
                   onChange={(e) => setProcessForm({ ...processForm, notes: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3.5 text-sm outline-none focus:border-indigo-400 focus:bg-white resize-none"
+                  className="w-full rounded-xl border border-input bg-background py-2 px-3.5 text-sm outline-none focus:border-primary resize-none"
                 />
               </div>
-            </div>
-
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50">
-              <Button type="button" variant="outline" onClick={() => setProcessModalOpen(false)} className="rounded-xl px-4 py-2 text-xs">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting} className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs font-semibold min-w-[90px]">
-                {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Apply Action'}
-              </Button>
-            </div>
           </form>
-        </div>
-      )}
+        )}
+      </BaseModal>
 
-      {/* CREATE RETURN MODAL */}
-      {createModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <form
-            onSubmit={handleCreateReturn}
-            className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative"
-          >
-            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-orange-400 to-amber-500" />
-            <div className="p-6 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">File Return Request</h3>
-              <p className="text-xs text-slate-500 mt-1">Initiate and record a return request for an order.</p>
-            </div>
-            <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
-              <div className="grid grid-cols-2 gap-4">
+      <BaseModal
+        isOpen={createModalOpen}
+        onClose={() => !submitting && setCreateModalOpen(false)}
+        closeDisabled={submitting}
+        title="File Return Request"
+        description="Initiate and record a return request for an order."
+        icon={Plus}
+        iconColorClass="bg-amber-50 text-amber-600"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setCreateModalOpen(false)} disabled={submitting} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button type="submit" form="create-return-form" disabled={submitting} className="rounded-xl min-w-[100px]">
+              {submitting ? <LoadingSpinner size="sm" className="text-primary-foreground" /> : 'Add Request'}
+            </Button>
+          </>
+        }
+      >
+        <form id="create-return-form" onSubmit={handleCreateReturn} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Order ID *</label>
+                  <label htmlFor="createReturnOrderId" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Order ID *</label>
                   <input
+                    id="createReturnOrderId"
                     type="text"
                     required
                     placeholder="e.g. ord_104829"
                     value={createForm.order_id}
                     onChange={(e) => setCreateForm({ ...createForm, order_id: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none focus:border-indigo-400 focus:bg-white font-mono"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Customer Name</label>
+                  <label htmlFor="createReturnCustomer" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Customer Name</label>
                   <input
+                    id="createReturnCustomer"
                     type="text"
-                    placeholder="e.g. Rohan Varma"
+                    placeholder="Customer name"
                     value={createForm.customer_name}
                     onChange={(e) => setCreateForm({ ...createForm, customer_name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none focus:border-primary"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Returned Product Name</label>
+                <label htmlFor="createReturnProduct" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Returned Product Name</label>
                 <input
+                  id="createReturnProduct"
                   type="text"
-                  placeholder="e.g. Safety Goggles"
+                  placeholder="Product name"
                   value={createForm.product_name}
                   onChange={(e) => setCreateForm({ ...createForm, product_name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                  className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Quantity</label>
+                  <label htmlFor="createReturnQty" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Quantity</label>
                   <input
+                    id="createReturnQty"
                     type="number"
                     min="1"
                     value={createForm.quantity}
                     onChange={(e) => setCreateForm({ ...createForm, quantity: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Unit Price</label>
+                  <label htmlFor="createReturnPrice" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Unit Price</label>
                   <input
+                    id="createReturnPrice"
                     type="number"
                     min="0"
                     value={createForm.price}
                     onChange={(e) => setCreateForm({ ...createForm, price: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Restock Fee %</label>
+                  <label htmlFor="createReturnFee" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Restock Fee %</label>
                   <input
+                    id="createReturnFee"
                     type="number"
                     min="0"
                     max="100"
                     value={createForm.restocking_fee}
                     onChange={(e) => setCreateForm({ ...createForm, restocking_fee: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Reason for Return</label>
+                <label htmlFor="createReturnReason" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Reason for Return</label>
                 <select
+                  id="createReturnReason"
                   value={createForm.reason}
                   onChange={(e) => setCreateForm({ ...createForm, reason: e.target.value })}
-                  className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                  className="w-full cursor-pointer rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
                 >
                   <option value="Defective keys or ports">Defective / broken item</option>
                   <option value="Buyer remorse or wrong purchase">Ordered incorrect variant</option>
@@ -657,27 +675,18 @@ const ShippingReturnsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Return Notes</label>
+                <label htmlFor="createReturnNotes" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Return Notes</label>
                 <textarea
+                  id="createReturnNotes"
                   rows={2}
                   placeholder="Additional customer notes..."
                   value={createForm.notes}
                   onChange={(e) => setCreateForm({ ...createForm, notes: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white resize-none"
+                  className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary resize-none"
                 />
               </div>
-            </div>
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50">
-              <Button type="button" variant="outline" onClick={() => setCreateModalOpen(false)} className="rounded-xl px-4 py-2 text-xs">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting} className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs font-semibold min-w-[90px]">
-                {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Add Request'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </BaseModal>
     </div>
   );
 };

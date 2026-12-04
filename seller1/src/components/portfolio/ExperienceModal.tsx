@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BaseModal } from '@/components/common/BaseModal';
+import { Button } from '@/components/ui/button';
 import { Experience, ExperienceInput, EmploymentType } from '@/types/portfolio';
 import { Plus, X } from 'lucide-react';
 
@@ -51,11 +52,11 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
         company: '',
         employmentType: 'Full-time',
         location: '',
-        startDate: '2022-01',
+        startDate: '',
         endDate: '',
-        isCurrent: true,
+        isCurrent: false,
         description: '',
-        skills: ['Team Leadership', 'Project Management']
+        skills: []
       });
     }
     setError(null);
@@ -283,9 +284,10 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleRemoveSkill(skill)}
+                  aria-label={`Remove skill ${skill}`}
                   className="text-slate-400 hover:text-slate-600"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -293,21 +295,13 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-          >
+        <div className="flex justify-end gap-3 border-t border-border pt-4">
+          <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors shadow-sm"
-          >
+          </Button>
+          <Button type="submit" disabled={loading}>
             {loading ? 'Saving...' : initialData ? 'Update Experience' : 'Save Experience'}
-          </button>
+          </Button>
         </div>
       </form>
     </BaseModal>

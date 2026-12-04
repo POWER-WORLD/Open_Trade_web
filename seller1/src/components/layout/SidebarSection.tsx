@@ -1,55 +1,76 @@
 import React, { useState } from 'react';
-import SidebarMenu from './SidebarMenu';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { LucideIcon } from 'lucide-react';
-
-interface Submenu {
-  label: string;
-  route: string;
-  isHeader?: boolean;
-}
-
-interface SidebarModule {
-  id: string;
-  label: string;
-  route: string;
-  icon: LucideIcon;
-  submenus?: Submenu[];
-}
+import type { SidebarModule } from '@/hooks/useSidebarModules';
+import SidebarMenu from './SidebarMenu';
 
 interface SidebarSectionProps {
   title: string;
   modules: SidebarModule[];
   currentRoute: string;
   isSidebarExpanded: boolean;
+  onNavigate?: () => void;
+  onExpandSidebar?: () => void;
 }
 
-const SidebarSection: React.FC<SidebarSectionProps> = ({ title, modules, currentRoute, isSidebarExpanded }) => {
+const isModuleRouteActive = (module: SidebarModule, currentRoute: string): boolean => {
+  if (module.submenus && module.submenus.length > 0) {
+    return module.submenus.some((sub) => {
+      if (sub.isHeader) return false;
+      if (currentRoute === sub.route) return true;
+      // Match edit/detail sub-routes for catalog items (e.g. /seller/products/:id/edit)
+      if (sub.route === module.route) {
+        return (
+          (sub.route === '/seller/products' &&
+            currentRoute.startsWith('/seller/products/') &&
+            currentRoute !== '/seller/products/add') ||
+          (sub.route === '/seller/services' &&
+            currentRoute.startsWith('/seller/services/') &&
+            currentRoute.endsWith('/edit'))
+        );
+      }
+      return currentRoute.startsWith(`${sub.route}/`);
+    });
+  }
+
+  return currentRoute === module.route || currentRoute.startsWith(`${module.route}/`);
+};
+
+const SidebarSection: React.FC<SidebarSectionProps> = ({
+  title,
+  modules,
+  currentRoute,
+  isSidebarExpanded,
+  onNavigate,
+  onExpandSidebar,
+}) => {
   const [isExpanded, setIsExpanded] = useState(true);
 
   if (!modules || modules.length === 0) return null;
 
   return (
-    <div className="mb-6">
-      {isSidebarExpanded && (
+    <div className="mb-5">
+      {isSidebarExpanded ? (
         <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center w-full px-3 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors"
+          type="button"
+          onClick={() => setIsExpanded((prev) => !prev)}
+          aria-expanded={isExpanded}
+          className="mb-2 flex w-full items-center px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
         >
           <span className="flex-1 text-left">{title}</span>
-          {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {isExpanded ? (
+            <ChevronDown size={12} aria-hidden="true" />
+          ) : (
+            <ChevronRight size={12} aria-hidden="true" />
+          )}
         </button>
+      ) : (
+        <div className="mx-3 mb-3 h-px bg-border" aria-hidden="true" />
       )}
 
-      {/* If sidebar is collapsed, show a separator line instead of title */}
-      {!isSidebarExpanded && (
-        <div className="h-px bg-gray-200 mx-3 mb-3" />
-      )}
-
-      <div className={cn("space-y-0.5", !isExpanded && isSidebarExpanded && "hidden")}>
+      <div className={cn('space-y-0.5', !isExpanded && isSidebarExpanded && 'hidden')}>
         {modules.map((module) => {
-          const isActive = currentRoute.startsWith(module.route);
+          const isActive = isModuleRouteActive(module, currentRoute);
           return (
             <SidebarMenu
               key={module.id}
@@ -57,6 +78,8 @@ const SidebarSection: React.FC<SidebarSectionProps> = ({ title, modules, current
               isActive={isActive}
               currentRoute={currentRoute}
               isExpanded={isSidebarExpanded}
+              onNavigate={onNavigate}
+              onExpandSidebar={onExpandSidebar}
             />
           );
         })}

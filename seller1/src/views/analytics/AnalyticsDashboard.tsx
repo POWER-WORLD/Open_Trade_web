@@ -1,8 +1,11 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import PageHeader from '@/components/common/PageHeader';
 import MetricCard from '@/components/common/MetricCard';
 import DataTable from '@/components/common/DataTable';
+import ErrorState from '@/components/common/ErrorState';
+import EmptyState from '@/components/common/EmptyState';
 import { formatCurrency, formatDateTime } from '@/utils/formatters';
 import { dashboardService } from '@/services/dashboardService';
 import { 
@@ -12,7 +15,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  TrendingUp, DollarSign, ShoppingCart, CreditCard, Layers, RefreshCw, AlertCircle
+  TrendingUp, DollarSign, ShoppingCart, CreditCard, Layers, AlertCircle
 } from 'lucide-react';
 
 const COLORS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
@@ -22,6 +25,7 @@ const AnalyticsDashboard: React.FC = () => {
   const isServices = currentUser?.shop_type === 'services';
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
@@ -30,13 +34,17 @@ const AnalyticsDashboard: React.FC = () => {
   const fetchStats = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await dashboardService.getDashboardStats({ token });
       if (res?.status === 'success') {
         setDashboardData(res.data);
+      } else {
+        setError(res?.message || 'Failed to load analytics dashboard stats');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load analytics dashboard stats:', err);
+      setError(err?.message || 'Failed to load analytics dashboard stats');
     } finally {
       setLoading(false);
     }
@@ -155,20 +163,18 @@ const AnalyticsDashboard: React.FC = () => {
       <PageHeader
         title="Revenue Analytics"
         subtitle="Monitor cash flows, analyze sales channels, track earnings history, and drill down into daily operational performance metrics."
-        badgeText="Financial Analytics Hub"
-        badgeIcon={<DollarSign className="h-3.5 w-3.5" />}
+        onRefresh={fetchStats}
+        isRefreshing={loading}
         actions={
-          <Button
-            onClick={fetchStats}
-            variant="outline"
-            disabled={loading}
-            className="cursor-pointer flex items-center gap-1.5 rounded-xl border-slate-200"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+          <Button asChild variant="outline" size="sm" className="rounded-xl">
+            <Link to="/seller/reports">Generate Report</Link>
           </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchStats} retrying={loading} compact />
+      )}
 
       {/* Grid of Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -304,23 +310,27 @@ const AnalyticsDashboard: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3">
             <input
               type="text"
+              aria-label="Search transactions by reference ID or date"
               placeholder="Search reference ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="px-4 py-2 border border-slate-200 bg-slate-50 rounded-xl text-xs outline-none transition focus:border-slate-400 focus:bg-white w-full sm:w-[200px]"
+              className="px-4 py-2 border border-input bg-background rounded-xl text-xs outline-none transition focus:border-primary w-full sm:w-[200px]"
             />
           </div>
         </CardHeader>
         <CardContent>
-          {tableData.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 text-sm">
-              <CreditCard className="w-8 h-8 mx-auto mb-2 stroke-1" />
-              No transaction history recorded yet.
-            </div>
+          {tableData.length === 0 && !loading ? (
+            <EmptyState
+              icon={CreditCard}
+              title="No transaction history recorded yet"
+              description="Recent transactions matching your filter will appear here."
+              compact
+            />
           ) : (
             <DataTable
               columns={columns}
               data={tableData}
+              loading={loading}
               pagination={{
                 page,
                 limit: 8,

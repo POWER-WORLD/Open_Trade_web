@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   FileText,
   Printer,
@@ -90,6 +90,24 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const invoiceRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
 
   const rawId = String(order.id || order.order_id || '');
   const rawDate = order.createdAt || order.order_created_at || order.created_at || '';
@@ -364,6 +382,9 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({
       `}</style>
 
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -373,11 +394,11 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({
           {/* Header Action Bar */}
           <div className="seller-invoice-no-print flex items-center justify-between border-b border-slate-200 bg-slate-50/95 px-6 py-3.5 backdrop-blur-md">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600" aria-hidden="true">
                 <FileText className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Commercial Tax Invoice</h3>
+                <h2 id={titleId} className="text-sm font-bold text-slate-900">Commercial Tax Invoice</h2>
                 <p className="text-[11px] font-mono text-slate-500">{invoiceNumber}</p>
               </div>
             </div>
@@ -389,16 +410,17 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-100 transition cursor-pointer"
                 title="Print or Save PDF"
               >
-                <Printer className="h-4 w-4 text-slate-500" />
+                <Printer className="h-4 w-4 text-slate-500" aria-hidden="true" />
                 <span>Print / Save PDF</span>
               </button>
               <button
                 type="button"
                 onClick={onClose}
+                aria-label="Close invoice modal"
                 className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition cursor-pointer"
                 title="Close"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -435,6 +457,7 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({
                     <button
                       type="button"
                       onClick={copyInvoiceNumber}
+                      aria-label="Copy invoice number"
                       className="seller-invoice-no-print text-slate-400 hover:text-slate-600 transition"
                       title="Copy Invoice ID"
                     >

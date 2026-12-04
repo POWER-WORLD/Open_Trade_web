@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
-interface OTPInputProps {
+export interface OTPInputProps {
   length?: number;
   value?: string;
   onChange: (value: string) => void;
@@ -49,8 +49,8 @@ export const OTPInput: React.FC<OTPInputProps> = ({ length = 6, value = '', onCh
   };
 
   return (
-    <div className="w-full">
-      <div className="flex gap-2 justify-center">
+    <div className="w-full" role="group" aria-label="One-time verification code">
+      <div className="flex justify-center gap-2">
         {Array.from({ length }).map((_, index) => (
           <input
             key={index}
@@ -58,23 +58,27 @@ export const OTPInput: React.FC<OTPInputProps> = ({ length = 6, value = '', onCh
               inputRefs.current[index] = el;
             }}
             type="text"
+            inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={1}
             value={otp[index] || ''}
+            aria-label={`Verification digit ${index + 1} of ${length}`}
+            aria-invalid={Boolean(error)}
             onChange={(e) => handleChange(index, e.target.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             onPaste={handlePaste}
             className={cn(
-              "w-12 h-14 text-center text-2xl font-semibold border-2 rounded-lg",
-              "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent",
-              "transition-all text-gray-900",
-              error ? "border-red-500" : "border-gray-300"
+              'h-14 w-12 rounded-lg border-2 bg-card text-center text-2xl font-semibold text-foreground transition-all',
+              'focus:border-transparent focus:outline-none focus:ring-2 focus:ring-ring',
+              error ? 'border-destructive' : 'border-input'
             )}
           />
         ))}
       </div>
       {error && (
-        <p className="mt-2 text-sm text-red-600 text-center">{error}</p>
+        <p className="mt-2 text-center text-sm text-destructive" role="alert">
+          {error}
+        </p>
       )}
     </div>
   );

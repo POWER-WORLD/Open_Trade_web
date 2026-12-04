@@ -14,8 +14,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <LoadingSpinner size="xl" className="w-12 h-12" />
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <LoadingSpinner size="xl" className="h-12 w-12" />
       </div>
     );
   }

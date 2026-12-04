@@ -6,12 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
+import BaseModal from '@/components/common/BaseModal';
+import ConfirmationModal from '@/components/common/ConfirmationModal';
+import ErrorState from '@/components/common/ErrorState';
 import { getShippingSettings, updateShippingSettings } from '@/services/shippingService';
 import { formatCurrency } from '@/utils/formatters';
 
 const ShippingPage: React.FC = () => {
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Form states
@@ -36,9 +40,13 @@ const ShippingPage: React.FC = () => {
   const [editingPackageIndex, setEditingPackageIndex] = useState<number | null>(null);
   const [packageForm, setPackageForm] = useState({ name: '', length: 0, width: 0, height: 0, max_weight: 0 });
 
+  const [pendingDeleteZoneIndex, setPendingDeleteZoneIndex] = useState<number | null>(null);
+  const [pendingDeletePackageIndex, setPendingDeletePackageIndex] = useState<number | null>(null);
+
   const fetchSettings = async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const response = await getShippingSettings({ token });
       if (response?.status === 'success' && response.data) {
@@ -54,8 +62,10 @@ const ShippingPage: React.FC = () => {
         setZones(settings.shipping_zones || []);
         setPackages(settings.package_sizes || []);
       }
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to load shipping settings');
+    } catch (err: any) {
+      const message = err?.message || 'Failed to load shipping settings';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -140,11 +150,11 @@ const ShippingPage: React.FC = () => {
     setZoneModalOpen(false);
   };
 
-  const handleDeleteZone = (index: number) => {
-    if (window.confirm('Delete this shipping zone? Remember to click Save to apply changes.')) {
-      setZones(zones.filter((_, i) => i !== index));
-      toast.success('Zone removed');
-    }
+  const handleConfirmDeleteZone = () => {
+    if (pendingDeleteZoneIndex === null) return;
+    setZones(zones.filter((_, i) => i !== pendingDeleteZoneIndex));
+    setPendingDeleteZoneIndex(null);
+    toast.success('Zone removed. Click Save All Settings to apply changes.');
   };
 
   // Packaging handlers
@@ -193,11 +203,11 @@ const ShippingPage: React.FC = () => {
     setPackageModalOpen(false);
   };
 
-  const handleDeletePackage = (index: number) => {
-    if (window.confirm('Delete this package profile? Remember to click Save to apply changes.')) {
-      setPackages(packages.filter((_, i) => i !== index));
-      toast.success('Package profile removed');
-    }
+  const handleConfirmDeletePackage = () => {
+    if (pendingDeletePackageIndex === null) return;
+    setPackages(packages.filter((_, i) => i !== pendingDeletePackageIndex));
+    setPendingDeletePackageIndex(null);
+    toast.success('Package profile removed. Click Save All Settings to apply changes.');
   };
 
   if (loading) {
@@ -213,20 +223,25 @@ const ShippingPage: React.FC = () => {
       <PageHeader
         title="Shipping Settings"
         subtitle="Manage global rates, warehouse pickup location, standard packaging sizes, and geo-delivery zones."
-        badgeText="Core Logistics"
-        badgeIcon={<Settings className="h-3.5 w-3.5" />}
-        breadcrumbs={[{ label: 'Home', href: '/seller' }, { label: 'Logistics' }, { label: 'Settings' }]}
+        onRefresh={fetchSettings}
+        isRefreshing={loading}
         actions={
           <Button
+            type="button"
+            size="sm"
             onClick={handleSaveSettings}
             disabled={saving}
-            className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 flex items-center gap-1.5 rounded-xl py-2 px-4 shadow-sm"
+            className="gap-1.5 rounded-xl"
           >
-            {saving ? <LoadingSpinner size="sm" className="text-white" /> : <Save className="w-4 h-4" />}
+            {saving ? <LoadingSpinner size="sm" className="text-white" /> : <Save className="w-4 h-4" aria-hidden="true" />}
             Save All Settings
           </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchSettings} retrying={loading} compact />
+      )}
 
       <form onSubmit={handleSaveSettings} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Side: General Rates & Origin Address */}
@@ -412,17 +427,19 @@ const ShippingPage: React.FC = () => {
                       <div className="flex items-center justify-end gap-2 border-t border-slate-100/80 mt-4 pt-2">
                         <button
                           type="button"
+                          aria-label={`Edit shipping zone ${zone.name}`}
                           onClick={() => handleOpenZoneModal(idx)}
                           className="p-1 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded transition cursor-pointer"
                         >
-                          <Edit2 className="w-3.5 h-3.5" />
+                          <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteZone(idx)}
+                          aria-label={`Delete shipping zone ${zone.name}`}
+                          onClick={() => setPendingDeleteZoneIndex(idx)}
                           className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -480,17 +497,19 @@ const ShippingPage: React.FC = () => {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
+                                aria-label={`Edit package ${pkg.name}`}
                                 onClick={() => handleOpenPackageModal(idx)}
                                 className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeletePackage(idx)}
+                                aria-label={`Delete package ${pkg.name}`}
+                                onClick={() => setPendingDeletePackageIndex(idx)}
                                 className="p-1.5 text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           </td>
@@ -505,151 +524,178 @@ const ShippingPage: React.FC = () => {
         </div>
       </form>
 
-      {/* ZONE MODAL */}
-      {zoneModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-violet-500 to-indigo-500" />
-            <div className="p-6 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">{editingZoneIndex !== null ? 'Edit Shipping Zone' : 'Create Shipping Zone'}</h3>
-              <p className="text-xs text-slate-500 mt-1">Configure special geo-location delivery pricing rules.</p>
-            </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Zone Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Zone C - North East"
-                  value={zoneForm.name}
-                  onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Zone Cost *</label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      min="0"
-                      required
-                      value={zoneForm.rate}
-                      onChange={(e) => setZoneForm({ ...zoneForm, rate: Number(e.target.value) })}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-3 pr-8 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Transit Time</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 3-5 business days"
-                    value={zoneForm.estimated_days}
-                    onChange={(e) => setZoneForm({ ...zoneForm, estimated_days: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Countries (comma separated)</label>
-                <input
-                  type="text"
-                  placeholder="India, Nepal, Bangladesh"
-                  value={zoneForm.countries}
-                  onChange={(e) => setZoneForm({ ...zoneForm, countries: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                />
-              </div>
-            </div>
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50">
-              <Button type="button" variant="outline" onClick={() => setZoneModalOpen(false)} className="rounded-xl px-4 py-2 text-xs">
-                Cancel
-              </Button>
-              <Button type="button" onClick={handleSaveZone} className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs">
-                Apply Zone
-              </Button>
-            </div>
+      <BaseModal
+        isOpen={zoneModalOpen}
+        onClose={() => setZoneModalOpen(false)}
+        title={editingZoneIndex !== null ? 'Edit Shipping Zone' : 'Create Shipping Zone'}
+        description="Configure special geo-location delivery pricing rules."
+        icon={Globe}
+        iconColorClass="bg-violet-50 text-violet-600"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setZoneModalOpen(false)} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleSaveZone} className="rounded-xl">
+              Apply Zone
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="shippingZoneName" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Zone Name *</label>
+            <input
+              id="shippingZoneName"
+              type="text"
+              required
+              placeholder="e.g. Zone C - North East"
+              value={zoneForm.name}
+              onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
+              className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+            />
           </div>
-        </div>
-      )}
-
-      {/* PACKAGE MODAL */}
-      {packageModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 relative">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500 to-orange-500" />
-            <div className="p-6 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">{editingPackageIndex !== null ? 'Edit Package Profile' : 'Create Package Profile'}</h3>
-              <p className="text-xs text-slate-500 mt-1">Configure box profile dimensions for automated carrier rate checks.</p>
-            </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Profile Name *</label>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="shippingZoneRate" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Zone Cost *</label>
+              <div className="relative">
                 <input
-                  type="text"
-                  required
-                  placeholder="e.g. Heavy Duty Wooden Pallet"
-                  value={packageForm.name}
-                  onChange={(e) => setPackageForm({ ...packageForm, name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Length (cm)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={packageForm.length}
-                    onChange={(e) => setPackageForm({ ...packageForm, length: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Width (cm)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={packageForm.width}
-                    onChange={(e) => setPackageForm({ ...packageForm, width: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Height (cm)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={packageForm.height}
-                    onChange={(e) => setPackageForm({ ...packageForm, height: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Max Weight Capacity (kg)</label>
-                <input
+                  id="shippingZoneRate"
                   type="number"
                   min="0"
-                  value={packageForm.max_weight}
-                  onChange={(e) => setPackageForm({ ...packageForm, max_weight: Number(e.target.value) })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                  required
+                  value={zoneForm.rate}
+                  onChange={(e) => setZoneForm({ ...zoneForm, rate: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-input bg-background py-2 pl-3 pr-8 text-sm outline-none focus:border-primary"
                 />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₹</span>
               </div>
             </div>
-            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50">
-              <Button type="button" variant="outline" onClick={() => setPackageModalOpen(false)} className="rounded-xl px-4 py-2 text-xs">
-                Cancel
-              </Button>
-              <Button type="button" onClick={handleSavePackage} className="bg-slate-950 text-white hover:bg-slate-800 rounded-xl px-4 py-2 text-xs">
-                Apply Package
-              </Button>
+            <div>
+              <label htmlFor="shippingZoneTransit" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Transit Time</label>
+              <input
+                id="shippingZoneTransit"
+                type="text"
+                placeholder="e.g. 3-5 business days"
+                value={zoneForm.estimated_days}
+                onChange={(e) => setZoneForm({ ...zoneForm, estimated_days: e.target.value })}
+                className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+              />
             </div>
           </div>
+          <div>
+            <label htmlFor="shippingZoneCountries" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Countries (comma separated)</label>
+            <input
+              id="shippingZoneCountries"
+              type="text"
+              placeholder="India, Nepal, Bangladesh"
+              value={zoneForm.countries}
+              onChange={(e) => setZoneForm({ ...zoneForm, countries: e.target.value })}
+              className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+            />
+          </div>
         </div>
-      )}
+      </BaseModal>
+
+      <BaseModal
+        isOpen={packageModalOpen}
+        onClose={() => setPackageModalOpen(false)}
+        title={editingPackageIndex !== null ? 'Edit Package Profile' : 'Create Package Profile'}
+        description="Configure box profile dimensions for automated carrier rate checks."
+        icon={Box}
+        iconColorClass="bg-amber-50 text-amber-600"
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setPackageModalOpen(false)} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleSavePackage} className="rounded-xl">
+              Apply Package
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="shippingPackageName" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Profile Name *</label>
+            <input
+              id="shippingPackageName"
+              type="text"
+              required
+              placeholder="e.g. Heavy Duty Wooden Pallet"
+              value={packageForm.name}
+              onChange={(e) => setPackageForm({ ...packageForm, name: e.target.value })}
+              className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label htmlFor="shippingPackageLength" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Length (cm)</label>
+              <input
+                id="shippingPackageLength"
+                type="number"
+                min="0"
+                value={packageForm.length}
+                onChange={(e) => setPackageForm({ ...packageForm, length: Number(e.target.value) })}
+                className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+              />
+            </div>
+            <div>
+              <label htmlFor="shippingPackageWidth" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Width (cm)</label>
+              <input
+                id="shippingPackageWidth"
+                type="number"
+                min="0"
+                value={packageForm.width}
+                onChange={(e) => setPackageForm({ ...packageForm, width: Number(e.target.value) })}
+                className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+              />
+            </div>
+            <div>
+              <label htmlFor="shippingPackageHeight" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Height (cm)</label>
+              <input
+                id="shippingPackageHeight"
+                type="number"
+                min="0"
+                value={packageForm.height}
+                onChange={(e) => setPackageForm({ ...packageForm, height: Number(e.target.value) })}
+                className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="shippingPackageWeight" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Max Weight Capacity (kg)</label>
+            <input
+              id="shippingPackageWeight"
+              type="number"
+              min="0"
+              value={packageForm.max_weight}
+              onChange={(e) => setPackageForm({ ...packageForm, max_weight: Number(e.target.value) })}
+              className="w-full rounded-xl border border-input bg-background py-2 px-3 text-sm outline-none focus:border-primary"
+            />
+          </div>
+        </div>
+      </BaseModal>
+
+      <ConfirmationModal
+        isOpen={pendingDeleteZoneIndex !== null}
+        onClose={() => setPendingDeleteZoneIndex(null)}
+        onConfirm={handleConfirmDeleteZone}
+        title="Delete Shipping Zone"
+        message="Delete this shipping zone? Remember to click Save All Settings to apply changes."
+        confirmText="Delete Zone"
+        variant="destructive"
+      />
+
+      <ConfirmationModal
+        isOpen={pendingDeletePackageIndex !== null}
+        onClose={() => setPendingDeletePackageIndex(null)}
+        onConfirm={handleConfirmDeletePackage}
+        title="Delete Package Profile"
+        message="Delete this package profile? Remember to click Save All Settings to apply changes."
+        confirmText="Delete Package"
+        variant="destructive"
+      />
     </div>
   );
 };

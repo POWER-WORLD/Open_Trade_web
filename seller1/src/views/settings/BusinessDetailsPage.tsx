@@ -282,25 +282,9 @@ const BusinessDetailsPage: React.FC = () => {
           title="Business Details"
           subtitle="Update business information by seller group with a cleaner layout, better spacing, and stronger focus on the data you need to complete."
           variant="simple"
-          badgeText="Dynamic business profile"
-          badgeIcon={<Building2 className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Settings', href: '/seller/settings/Profileinfo' },
-            { label: 'Business Details' }
-          ]}
-          actions={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleRefresh}
-              disabled={refreshing || saving}
-              className="gap-2 rounded-xl border-blue-300 bg-blue-500 text-white hover:bg-blue-600 shadow-md"
-            >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-              {refreshing ? 'Refreshing...' : 'Refresh'}
-            </Button>
-          }
+          onRefresh={handleRefresh}
+          isRefreshing={refreshing || saving}
+          refreshLabel={refreshing ? 'Refreshing...' : 'Refresh'}
         />
 
         <div className="rounded-3xl border border-slate-200/80 bg-white/95 shadow-sm">

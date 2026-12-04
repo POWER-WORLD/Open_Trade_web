@@ -1,13 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
+import { ChevronLeft, ChevronRight, LogOut, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSidebarModules } from '@/hooks/useSidebarModules';
 import SidebarSection from './SidebarSection';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 
-interface SellerProfile {
-  [key: string]: unknown;
-}
+type SellerProfile = Record<string, unknown>;
 
 interface DynamicSidebarProps {
   sellerProfile: SellerProfile | null;
@@ -18,72 +16,103 @@ interface DynamicSidebarProps {
   onToggleExpand: () => void;
 }
 
-const DynamicSidebar: React.FC<DynamicSidebarProps> = ({ 
-  sellerProfile, 
-  currentRoute, 
-  isOpen, 
+const DynamicSidebar: React.FC<DynamicSidebarProps> = ({
+  sellerProfile,
+  currentRoute,
+  isOpen,
   onClose,
   isExpanded,
-  onToggleExpand
+  onToggleExpand,
 }) => {
   const { logout } = useAuth();
   const sections = useSidebarModules(sellerProfile);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   return (
     <>
       {/* Mobile Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 top-16 bg-black/50 z-30 lg:hidden backdrop-blur-sm transition-opacity"
+          aria-hidden="true"
+          className="fixed inset-0 top-16 z-30 bg-slate-950/50 backdrop-blur-sm transition-opacity lg:hidden"
           onClick={onClose}
         />
       )}
 
-      <aside className={cn(
-        "fixed top-16 left-0 z-40 h-[calc(100vh-4rem)] bg-white border-r border-gray-200 transition-all duration-300 ease-in-out flex flex-col shadow-sm",
-        isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-        isExpanded ? "w-64" : "w-20"
-      )}>
+      <aside
+        aria-label="Seller sidebar"
+        className={cn(
+          'fixed left-0 top-16 z-40 flex h-[calc(100vh-4rem)] flex-col border-r border-border bg-card shadow-sm transition-all duration-300 ease-in-out',
+          isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+          isExpanded ? 'w-64' : 'w-20'
+        )}
+      >
         {/* Mobile Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className="lg:hidden absolute top-3 right-3 text-gray-500 hover:text-gray-700 z-50"
+          aria-label="Close navigation menu"
+          className="absolute right-3 top-3 z-50 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
         >
-          <X size={20} />
+          <X size={20} aria-hidden="true" />
         </button>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto py-4 px-3 scrollbar-thin scrollbar-thumb-gray-200">
-          {sections.map((section, idx) => (
+        {/* Scrollable Navigation */}
+        <nav aria-label="Primary seller navigation" className="flex-1 overflow-y-auto px-3 py-4">
+          {sections.map((section) => (
             <SidebarSection
-              key={idx}
+              key={section.title}
               title={section.title}
               modules={section.modules}
               currentRoute={currentRoute}
               isSidebarExpanded={isExpanded}
+              onNavigate={onClose}
+              onExpandSidebar={!isExpanded ? onToggleExpand : undefined}
             />
           ))}
-        </div>
+        </nav>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-gray-100 bg-gray-50/50">
+        <div className="border-t border-border bg-muted/30 p-3">
           <button
+            type="button"
             onClick={logout}
-            className={cn(
-              "flex items-center w-full px-3 py-2.5 text-sm font-medium text-red-600 rounded-lg hover:bg-red-50 transition-colors",
-              !isExpanded && "justify-center px-0"
-            )}
+            aria-label="Logout"
             title="Logout"
+            className={cn(
+              'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-rose-50',
+              !isExpanded && 'justify-center px-0'
+            )}
           >
+            <LogOut size={18} className="shrink-0" aria-hidden="true" />
             {isExpanded && <span>Logout</span>}
           </button>
 
           {/* Desktop Collapse Toggle */}
           <button
+            type="button"
             onClick={onToggleExpand}
-            className="hidden lg:flex absolute -right-3 top-20 bg-white border border-gray-200 rounded-full p-1 shadow-md text-gray-500 hover:text-blue-600 transition-colors"
+            aria-label={isExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-expanded={isExpanded}
+            className="absolute -right-3 top-20 hidden rounded-full border border-border bg-card p-1 text-muted-foreground shadow-md transition-colors hover:text-primary lg:flex"
           >
-            {isExpanded ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+            {isExpanded ? (
+              <ChevronLeft size={14} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={14} aria-hidden="true" />
+            )}
           </button>
         </div>
       </aside>

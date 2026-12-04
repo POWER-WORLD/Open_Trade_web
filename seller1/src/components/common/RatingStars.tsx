@@ -1,31 +1,45 @@
 import React from 'react';
+import { Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-interface RatingStarsProps {
+export interface RatingStarsProps {
   rating: number;
   max?: number;
   size?: number;
+  showValue?: boolean;
   className?: string;
 }
 
-import { Star } from 'lucide-react';
+export const RatingStars: React.FC<RatingStarsProps> = ({
+  rating,
+  max = 5,
+  size = 16,
+  showValue = true,
+  className,
+}) => {
+  const safeRating = Number.isFinite(rating) ? Math.max(0, Math.min(max, rating)) : 0;
 
-const RatingStars: React.FC<RatingStarsProps> = ({ rating, max = 5, size = 16, className }) => {
   return (
-    <div className={cn("flex items-center", className)}>
+    <div
+      className={cn('inline-flex items-center', className)}
+      aria-label={`Rated ${safeRating} out of ${max} stars`}
+    >
       {[...Array(max)].map((_, i) => (
         <Star
           key={i}
           size={size}
+          aria-hidden="true"
           className={cn(
-            "mr-0.5",
-            i < Math.floor(rating)
-              ? "text-yellow-400 fill-yellow-400"
-              : "text-gray-300"
+            'mr-0.5',
+            i < Math.floor(safeRating)
+              ? 'fill-amber-400 text-amber-400'
+              : 'text-muted-foreground/40'
           )}
         />
       ))}
-      <span className="ml-1.5 text-sm text-gray-600 font-medium">{rating}</span>
+      {showValue && (
+        <span className="ml-1.5 text-sm font-medium text-muted-foreground">{safeRating}</span>
+      )}
     </div>
   );
 };

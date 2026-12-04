@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/services/apiClient';
 import { useToast } from '@/components/ui/use-toast';
 import { 
-  DollarSign, TrendingUp, Wallet, Landmark, 
+  TrendingUp, DollarSign, Wallet, Landmark, 
   AlertCircle, ArrowRight, RefreshCw, HelpCircle,
   FileText
 } from 'lucide-react';
@@ -93,22 +93,11 @@ export const PaymentsPage: React.FC = () => {
           title="Financial Overview"
           subtitle="Track your business earnings, view balances, check processing payments, and manage payouts."
           variant="gradient"
-          badgeText="Financial Management"
-          badgeIcon={<DollarSign className="h-3.5 w-3.5" />}
-          breadcrumbs={[
-            { label: 'Home', href: '/seller' },
-            { label: 'Financials' }
-          ]}
+          onRefresh={() => fetchEarningsData(false)}
+          isRefreshing={loading}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchEarningsData(false)}
-              disabled={loading}
-              className="gap-2 rounded-xl bg-white/80 hover:bg-white text-slate-800 border-slate-200 shadow-sm"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh Data
+            <Button asChild size="sm" className="rounded-xl">
+              <Link to="/seller/payments/payouts">Request Payout</Link>
             </Button>
           }
         />

@@ -8,6 +8,10 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import FilterBar from '@/components/common/FilterBar';
+import BaseModal from '@/components/common/BaseModal';
+import ConfirmationModal from '@/components/common/ConfirmationModal';
+import StatusBadge from '@/components/common/StatusBadge';
+import ErrorState from '@/components/common/ErrorState';
 import { formatCurrency } from '@/utils/formatters';
 import {
   getCoupons,
@@ -33,6 +37,7 @@ const DEFAULT_FORM_STATE = {
 const PromotionsCouponsPage: React.FC = () => {
   const { token } = useAuth() as any;
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -40,11 +45,14 @@ const PromotionsCouponsPage: React.FC = () => {
   const [editingCoupon, setEditingCoupon] = useState<any | null>(null);
   const [formState, setFormState] = useState(DEFAULT_FORM_STATE);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingDeleteCoupon, setPendingDeleteCoupon] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [page, setPage] = useState(1);
 
   const fetchCoupons = async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const filters: Record<string, string> = {};
       if (statusFilter !== 'all') {
@@ -55,8 +63,10 @@ const PromotionsCouponsPage: React.FC = () => {
       }
       const response = await getCoupons({ token, searchParams: filters });
       setCoupons(Array.isArray(response?.coupons) ? response.coupons : []);
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to load coupons');
+    } catch (err: any) {
+      const message = err?.message || 'Failed to load coupons';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -118,17 +128,18 @@ const PromotionsCouponsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteCoupon = async (coupon: any) => {
-    if (!token) return;
-    const code = coupon.coupon_code;
-    if (!window.confirm(`Are you sure you want to delete coupon '${code}'?`)) return;
-
+  const handleConfirmDeleteCoupon = async () => {
+    if (!token || !pendingDeleteCoupon) return;
+    setDeleting(true);
     try {
-      await deleteCoupon({ token, coupon_id: coupon.coupon_id });
+      await deleteCoupon({ token, coupon_id: pendingDeleteCoupon.coupon_id });
       toast.success('Coupon deleted');
+      setPendingDeleteCoupon(null);
       fetchCoupons();
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to delete coupon');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete coupon');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -269,19 +280,7 @@ const PromotionsCouponsPage: React.FC = () => {
     {
       key: 'status',
       label: 'Status',
-      render: (row: any) => {
-        const currentStatus = row.coupon_status || 'active';
-        let color = 'bg-slate-100 text-slate-800 border-slate-200';
-        if (currentStatus === 'active') color = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        if (currentStatus === 'inactive') color = 'bg-amber-50 text-amber-700 border-amber-200';
-        if (currentStatus === 'expired') color = 'bg-rose-50 text-rose-700 border-rose-200';
-
-        return (
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${color} capitalize`}>
-            {currentStatus}
-          </span>
-        );
-      }
+      render: (row: any) => <StatusBadge status={row.coupon_status || 'active'} />
     },
     {
       key: 'actions',
@@ -289,27 +288,33 @@ const PromotionsCouponsPage: React.FC = () => {
       render: (row: any) => (
         <div className="flex items-center justify-end gap-2">
           <button
+            type="button"
             title="Toggle Status"
+            aria-label={`Toggle status for coupon ${row.coupon_code}`}
             onClick={() => handleToggleStatus(row)}
             className={`p-1.5 rounded-lg border transition hover:bg-slate-50 cursor-pointer ${
               row.coupon_status === 'active' ? 'text-emerald-600 border-emerald-100' : 'text-slate-400 border-slate-200'
             }`}
           >
-            <Power className="w-4 h-4" />
+            <Power className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             title="Edit Coupon"
+            aria-label={`Edit coupon ${row.coupon_code}`}
             onClick={() => handleOpenEditModal(row)}
             className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
           >
-            <Pencil className="w-4 h-4" />
+            <Pencil className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             title="Delete Coupon"
-            onClick={() => handleDeleteCoupon(row)}
+            aria-label={`Delete coupon ${row.coupon_code}`}
+            onClick={() => setPendingDeleteCoupon(row)}
             className="p-1.5 rounded-lg border border-rose-100 text-rose-600 hover:bg-rose-50 cursor-pointer"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )
@@ -336,15 +341,19 @@ const PromotionsCouponsPage: React.FC = () => {
       <PageHeader
         title="Promotions Coupons"
         subtitle="Manage customer coupon codes, configure usage limits, and setup fixed or percentage-based cart discounts."
-        badgeText="Marketing Campaign Center"
-        badgeIcon={<Tag className="h-3.5 w-3.5" />}
+        onRefresh={fetchCoupons}
+        isRefreshing={loading}
         actions={
-          <Button onClick={handleOpenCreateModal} className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 flex items-center gap-1.5 rounded-xl py-2 px-4">
-            <Plus className="w-4 h-4" />
+          <Button size="sm" onClick={handleOpenCreateModal} className="rounded-xl gap-1.5">
+            <Plus className="w-4 h-4" aria-hidden="true" />
             Create Coupon
           </Button>
         }
       />
+
+      {error && (
+        <ErrorState message={error} onRetry={fetchCoupons} retrying={loading} compact />
+      )}
 
       <Card>
         <CardContent className="p-6 space-y-6">
@@ -383,49 +392,61 @@ const PromotionsCouponsPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Creation / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-200 relative">
-            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-            
-            <div className="flex items-center justify-between p-6 border-b border-slate-100">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  {editingCoupon ? 'Edit Coupon Settings' : 'Create New Coupon'}
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">Configure code rules and spend conditions.</p>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 transition p-1.5 rounded-xl hover:bg-slate-50 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+      <BaseModal
+        isOpen={modalOpen}
+        onClose={() => !submitting && setModalOpen(false)}
+        closeDisabled={submitting}
+        title={editingCoupon ? 'Edit Coupon Settings' : 'Create New Coupon'}
+        description="Configure code rules and spend conditions."
+        icon={Tag}
+        iconColorClass="bg-indigo-50 text-indigo-600"
+        maxWidthClass="max-w-2xl"
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setModalOpen(false)}
+              disabled={submitting}
+              className="rounded-xl"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="coupon-editor-form"
+              disabled={submitting}
+              className="rounded-xl min-w-[120px]"
+            >
+              {submitting ? <LoadingSpinner size="sm" className="text-primary-foreground" /> : 'Save Coupon'}
+            </Button>
+          </>
+        }
+      >
+        <form id="coupon-editor-form" onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Code */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Coupon Code *</label>
+                  <label htmlFor="couponCodeInput" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Coupon Code *</label>
                   <input
+                    id="couponCodeInput"
                     type="text"
                     required
                     placeholder="e.g. WELCOME10"
                     value={formState.coupon_code}
                     onChange={(e) => setFormState({ ...formState, coupon_code: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white uppercase font-mono tracking-wider"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary uppercase font-mono tracking-wider"
                   />
                 </div>
 
                 {/* Status */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Default Status</label>
+                  <label htmlFor="couponStatusInput" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Default Status</label>
                   <select
+                    id="couponStatusInput"
                     value={formState.coupon_status}
                     onChange={(e) => setFormState({ ...formState, coupon_status: e.target.value as any })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   >
                     <option value="active">Active (Available for checkouts)</option>
                     <option value="inactive">Inactive (Disabled)</option>
@@ -435,24 +456,26 @@ const PromotionsCouponsPage: React.FC = () => {
 
               {/* Description */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Coupon Description</label>
+                <label htmlFor="couponDescriptionInput" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Coupon Description</label>
                 <input
+                  id="couponDescriptionInput"
                   type="text"
                   placeholder="e.g. Get 10% off your first B2B purchase"
                   value={formState.coupon_description}
                   onChange={(e) => setFormState({ ...formState, coupon_description: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                  className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border pt-4">
                 {/* Discount Type */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Discount Type</label>
+                  <label htmlFor="couponDiscountType" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Discount Type</label>
                   <select
+                    id="couponDiscountType"
                     value={formState.coupon_discount_type}
                     onChange={(e) => setFormState({ ...formState, coupon_discount_type: e.target.value as any })}
-                    className="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full cursor-pointer rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   >
                     <option value="percentage">Percentage (%)</option>
                     <option value="flat">Flat Amount (INR)</option>
@@ -461,9 +484,10 @@ const PromotionsCouponsPage: React.FC = () => {
 
                 {/* Discount Value */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Discount Value *</label>
+                  <label htmlFor="couponDiscountValue" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Discount Value *</label>
                   <div className="relative">
                     <input
+                      id="couponDiscountValue"
                       type="number"
                       required
                       min="0"
@@ -471,103 +495,98 @@ const PromotionsCouponsPage: React.FC = () => {
                       placeholder="e.g. 15"
                       value={formState.coupon_discount_value || ''}
                       onChange={(e) => setFormState({ ...formState, coupon_discount_value: Number(e.target.value) })}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-8 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                      className="w-full rounded-xl border border-input bg-background py-2.5 pl-3.5 pr-8 text-sm outline-none transition focus:border-primary"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">
                       {formState.coupon_discount_type === 'percentage' ? '%' : '₹'}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-border pt-4">
                 {/* Min Order */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Min Order Value</label>
+                  <label htmlFor="couponMinOrder" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Min Order Value</label>
                   <input
+                    id="couponMinOrder"
                     type="number"
                     min="0"
                     placeholder="None"
                     value={formState.coupon_min_order_amount || ''}
                     onChange={(e) => setFormState({ ...formState, coupon_min_order_amount: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   />
                 </div>
 
                 {/* Max Discount (for percentage coupons) */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Max Discount Cap</label>
+                  <label htmlFor="couponMaxDiscount" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Max Discount Cap</label>
                   <input
+                    id="couponMaxDiscount"
                     type="number"
                     min="0"
                     placeholder="Unlimited"
                     value={formState.coupon_max_discount_amount}
                     onChange={(e) => setFormState({ ...formState, coupon_max_discount_amount: e.target.value })}
                     disabled={formState.coupon_discount_type === 'flat'}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white disabled:opacity-50"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary disabled:opacity-50"
                   />
                 </div>
 
                 {/* Usage Limit */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Usage Limit (Total)</label>
+                  <label htmlFor="couponUsageLimit" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Usage Limit (Total)</label>
                   <input
+                    id="couponUsageLimit"
                     type="number"
                     min="1"
                     placeholder="Unlimited"
                     value={formState.coupon_usage_limit}
                     onChange={(e) => setFormState({ ...formState, coupon_usage_limit: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border pt-4">
                 {/* Valid From */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Start Date</label>
+                  <label htmlFor="couponValidFrom" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Start Date</label>
                   <input
+                    id="couponValidFrom"
                     type="date"
                     value={formState.coupon_valid_from}
                     onChange={(e) => setFormState({ ...formState, coupon_valid_from: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   />
                 </div>
 
                 {/* Valid Until */}
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">End Date</label>
+                  <label htmlFor="couponValidUntil" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">End Date</label>
                   <input
+                    id="couponValidUntil"
                     type="date"
                     value={formState.coupon_valid_until}
                     onChange={(e) => setFormState({ ...formState, coupon_valid_until: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-sm outline-none transition focus:border-indigo-400 focus:bg-white"
+                    className="w-full rounded-xl border border-input bg-background py-2.5 px-3.5 text-sm outline-none transition focus:border-primary"
                   />
                 </div>
               </div>
+        </form>
+      </BaseModal>
 
-              {/* Actions Footer */}
-              <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setModalOpen(false)}
-                  className="cursor-pointer rounded-xl py-2.5 px-4"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={submitting}
-                  className="cursor-pointer bg-slate-950 text-white hover:bg-slate-800 rounded-xl py-2.5 px-6 font-semibold flex items-center justify-center min-w-[120px]"
-                >
-                  {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Save Coupon'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <ConfirmationModal
+        isOpen={Boolean(pendingDeleteCoupon)}
+        onClose={() => !deleting && setPendingDeleteCoupon(null)}
+        onConfirm={handleConfirmDeleteCoupon}
+        title="Delete Coupon"
+        message={`Are you sure you want to delete coupon "${pendingDeleteCoupon?.coupon_code || ''}"? This action cannot be undone.`}
+        confirmText="Delete Coupon"
+        variant="destructive"
+        submitting={deleting}
+      />
     </div>
   );
 };

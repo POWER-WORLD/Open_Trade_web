@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft as FiArrowLeft,
   BadgeDollarSign as FiBadgeDollarSign,
   Calendar as FiCalendar,
   CheckCircle as FiCheckCircle,
+  ChevronRight,
   Clock as FiClock,
   FileText as FiFileText,
   MapPin as FiMapPin,
@@ -16,6 +17,7 @@ import {
   User as FiUser,
   XCircle as FiXCircle,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 import {
   ActivityTimelineCard,
@@ -28,6 +30,10 @@ import {
 } from '@/components/operations/OperationalWidgets';
 import { useAuth } from '@/contexts/AuthContext';
 import { bookingService } from '@/services/bookingService';
+import StatusBadge from '@/components/common/StatusBadge';
+import EmptyState from '@/components/common/EmptyState';
+import ErrorState from '@/components/common/ErrorState';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 type BookingStatus = 'pending' | 'confirmed' | 'executor_assigned' | 'in_progress' | 'paused' | 'completed' | 'cancelled' | 'failed';
 
@@ -454,28 +460,55 @@ export const BookingDetailsPage: React.FC = () => {
         <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-blue-50/40 px-3 py-1 text-xs font-medium text-blue-700/80 backdrop-blur">
-              <FiCalendar className="h-3.5 w-3.5" />
-              Booking operations overview
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate('/seller/bookings')}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
-              >
-                <FiArrowLeft className="h-4 w-4" />
-              </button>
-              <div>
-                <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                  {booking ? `Booking #${booking.id.slice(-8).toUpperCase()}` : 'Booking Details'}
-                </h1>
-                <p className="mt-1 text-sm leading-6 text-slate-700 sm:text-base">Review the appointment, service context, and client notes in a seller-friendly workflow.</p>
+            <nav aria-label="Breadcrumb">
+              <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-600">
+                <li className="inline-flex items-center gap-1.5">
+                  <span>Sales Management</span>
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Link to="/seller/bookings" className="hover:text-blue-700 transition-colors">Bookings</Link>
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <span aria-current="page" className="font-semibold text-slate-900">
+                    {booking ? `Booking #${booking.id.slice(-8).toUpperCase()}` : 'Booking Details'}
+                  </span>
+                </li>
+              </ol>
+            </nav>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  aria-label="Back to bookings"
+                  onClick={() => navigate('/seller/bookings')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
+                >
+                  <FiArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div>
+                  <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                    {booking ? `Booking #${booking.id.slice(-8).toUpperCase()}` : 'Booking Details'}
+                  </h1>
+                  <p className="mt-1 text-sm leading-6 text-slate-700 sm:text-base">Review the appointment, service context, and client notes in a seller-friendly workflow.</p>
+                </div>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void fetchBooking()}
+                disabled={loading}
+                className="gap-2 rounded-xl bg-white/90"
+              >
+                <FiRefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Refresh
+              </Button>
             </div>
             {booking && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusBadge?.className ?? ''}`}>{statusBadge?.label ?? 'Pending'}</span>
+                <StatusBadge status={booking.status} label={statusBadge?.label} />
                 {paymentBadge && <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${paymentBadge.className}`}>{paymentBadge.label}</span>}
                 {settlementBadge && <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${settlementBadge.className}`}>{settlementBadge.label}</span>}
                 <span className="inline-flex rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-slate-600 backdrop-blur">Updated {formatDateTime(booking.updatedAt || booking.createdAt)}</span>
@@ -519,6 +552,7 @@ export const BookingDetailsPage: React.FC = () => {
                 </div>
               </div>
               <select
+                aria-label="Update booking lifecycle status"
                 className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                 value={booking.status}
                 disabled={booking.status === 'completed' || booking.status === 'cancelled' || booking.status === 'failed' || statusSaving}
@@ -539,28 +573,24 @@ export const BookingDetailsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="flex h-64 items-center justify-center text-indigo-600 animate-pulse bg-white rounded-3xl border border-slate-200 shadow-sm">
-          Loading booking details...
+        <div className="flex h-64 items-center justify-center gap-3 rounded-3xl border border-border bg-card text-muted-foreground shadow-sm">
+          <LoadingSpinner size="default" label="Loading booking details" />
+          <span>Loading booking details...</span>
         </div>
       ) : error ? (
-        <div className="rounded-3xl border border-rose-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-50 text-rose-500 mb-4 text-3xl">⚠️</div>
-          <h2 className="text-xl font-bold text-slate-900">Failed to load booking</h2>
-          <p className="mt-2 text-sm text-slate-500">{error}</p>
-          <button
-            type="button"
-            onClick={() => void fetchBooking()}
-            className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
-          >
-            <FiRefreshCw className="h-4 w-4" /> Try Again
-          </button>
-        </div>
+        <ErrorState
+          title="Failed to load booking"
+          message={error}
+          onRetry={() => void fetchBooking()}
+        />
       ) : !booking ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-50 text-slate-400 mb-4 text-3xl">📅</div>
-          <h2 className="text-xl font-bold text-slate-900">Booking not found</h2>
-          <p className="mt-2 text-sm text-slate-500">The booking with ID "{id}" could not be found.</p>
-        </div>
+        <EmptyState
+          icon={FiCalendar}
+          title="Booking not found"
+          description={`The booking with ID "${id}" could not be found.`}
+          actionLabel="Back to bookings"
+          onAction={() => navigate('/seller/bookings')}
+        />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
