@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { NavbarRowFour } from "@/components/layout/navbar/NavbarRowFour";
 import { NavbarAsSidebar } from "@/components/layout/navbar/NavbarAsSidebar";
@@ -16,14 +16,75 @@ export interface NavbarShellProps {
   setViewType?: (value: ViewType) => void;
 }
 
-export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, setViewType: propsSetViewType }: NavbarShellProps) {
-  const [localViewType, setLocalViewType] = useState<ViewType>("shops");
+function isViewType(tab: ActiveTab | null | undefined): tab is ViewType {
+  return (
+    tab === "shops" ||
+    tab === "products" ||
+    tab === "serviceProviders" ||
+    tab === "allServices"
+  );
+}
+
+function resolveRouteActiveTab(normalizedPath: string): ActiveTab | null {
+  if (normalizedPath === "/featured") return "featured";
+  if (normalizedPath === "/deals") return "deals";
+  if (normalizedPath === "/new") return "new";
+
+  if (/^\/shop\/[^/]+\/[^/]+$/.test(normalizedPath)) {
+    return "products";
+  }
+  if (normalizedPath === "/products" || normalizedPath.startsWith("/product/")) {
+    return "products";
+  }
+  if (normalizedPath === "/services" || normalizedPath.startsWith("/service/")) {
+    return "allServices";
+  }
+  if (normalizedPath === "/providers" || normalizedPath.startsWith("/provider/")) {
+    return "serviceProviders";
+  }
+  if (normalizedPath === "/shops" || normalizedPath.startsWith("/shop/") || normalizedPath === "/") {
+    return "shops";
+  }
+
+  return null;
+}
+
+export const NavbarShell = memo(function NavbarShell({
+  viewType: propsViewType,
+  setViewType: propsSetViewType,
+}: NavbarShellProps) {
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const [pendingTabState, setPendingTabState] = useState<{
+    tab: ActiveTab;
+    fromPath: string;
+  } | null>(null);
+
+  const headerRef = useRef<HTMLElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const { setSelectedCategory, selectedNavbarCategories, setSelectedNavbarCategory, activeView } = useMarketplaceCategory();
-  const router = useRouter();
+  const {
+    setSelectedCategory,
+    selectedNavbarCategories,
+    setSelectedNavbarCategory,
+    activeView,
+  } = useMarketplaceCategory();
   const pathname = usePathname();
   const normalizedPath = pathname ? pathname.replace(/\/+$/, "") || "/" : "";
+
+  const routeActiveTab = resolveRouteActiveTab(normalizedPath);
+  const pendingTab =
+    pendingTabState && pendingTabState.fromPath === normalizedPath
+      ? pendingTabState.tab
+      : null;
+
+  const activeTab: ActiveTab | null =
+    propsViewType ?? pendingTab ?? routeActiveTab;
+
+  const effectiveViewType: ViewType = isViewType(activeTab)
+    ? activeTab
+    : isViewType(routeActiveTab)
+    ? routeActiveTab
+    : "shops";
+
   const isDefaultMarketplaceView = activeView === "default";
   const showNavbarRowFour =
     isDefaultMarketplaceView &&
@@ -33,27 +94,6 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
       normalizedPath === "/providers" ||
       normalizedPath === "/services");
 
-  let routeViewType: ViewType | undefined;
-  if (pathname?.startsWith("/product") || pathname?.startsWith("/products")) {
-    routeViewType = "products";
-  } else if (pathname?.startsWith("/service") || pathname?.startsWith("/services")) {
-    routeViewType = "allServices";
-  } else if (pathname?.startsWith("/provider") || pathname?.startsWith("/providers")) {
-    routeViewType = "serviceProviders";
-  } else if (pathname?.startsWith("/shop") || pathname?.startsWith("/shops") || pathname === "/") {
-    routeViewType = "shops";
-  }
-
-  const viewType = propsViewType ?? routeViewType ?? localViewType;
-  const setViewType = propsSetViewType ?? setLocalViewType;
-  const activeTab: ActiveTab =
-    normalizedPath === "/featured"
-      ? "featured"
-      : normalizedPath === "/deals"
-      ? "deals"
-      : normalizedPath === "/new"
-      ? "new"
-      : viewType;
   const isMobileMenuOpen = mobileMenuPath === normalizedPath;
 
   useEffect(() => {
@@ -61,25 +101,25 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
       return;
     }
 
-    if (pathname.startsWith("/product") || pathname.startsWith("/products")) {
+    if (/^\/shop\/[^/]+\/[^/]+$/.test(normalizedPath) || normalizedPath === "/products" || normalizedPath.startsWith("/product/")) {
       setSelectedCategory("products");
       return;
     }
 
-    if (pathname.startsWith("/service") || pathname.startsWith("/services")) {
+    if (normalizedPath === "/services" || normalizedPath.startsWith("/service/")) {
       setSelectedCategory("services");
       return;
     }
 
-    if (pathname.startsWith("/provider") || pathname.startsWith("/providers")) {
+    if (normalizedPath === "/providers" || normalizedPath.startsWith("/provider/")) {
       setSelectedCategory("providers");
       return;
     }
 
-    if (pathname.startsWith("/shop") || pathname.startsWith("/shops") || pathname === "/") {
+    if (normalizedPath === "/shops" || normalizedPath.startsWith("/shop/") || normalizedPath === "/") {
       setSelectedCategory("shops");
     }
-  }, [pathname, setSelectedCategory]);
+  }, [normalizedPath, pathname, setSelectedCategory]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -87,14 +127,16 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
     }
 
     const root = document.documentElement;
+    const header = headerRef.current;
     const rowTwo = document.getElementById("navbar-row-2");
     const rowThree = document.getElementById("navbar-row-3");
 
-    if (!rowTwo || !rowThree) {
+    if (!header || !rowTwo || !rowThree) {
       return;
     }
 
     const updateNavbarOffsets = () => {
+      const headerHeight = header.getBoundingClientRect().height;
       const rowTwoHeight = rowTwo.getBoundingClientRect().height;
       const rowThreeHeight = rowThree.getBoundingClientRect().height;
       const rowThreeTop = Math.max(0, rowTwoHeight - 1);
@@ -104,11 +146,14 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
       root.style.setProperty("--navbar-row3-height", `${rowThreeHeight}px`);
       root.style.setProperty("--navbar-row3-top", `${rowThreeTop}px`);
       root.style.setProperty("--navbar-row4-top", `${rowFourTop}px`);
+      root.style.setProperty("--navbar-sidebar-top", `${Math.max(0, headerHeight)}px`);
     };
 
     updateNavbarOffsets();
 
-    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateNavbarOffsets) : null;
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateNavbarOffsets) : null;
+    resizeObserver?.observe(header);
     resizeObserver?.observe(rowTwo);
     resizeObserver?.observe(rowThree);
     window.addEventListener("resize", updateNavbarOffsets);
@@ -117,7 +162,7 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
       window.removeEventListener("resize", updateNavbarOffsets);
       resizeObserver?.disconnect();
     };
-  }, [pathname]);
+  }, [pathname, showNavbarRowFour]);
 
   const handleOpenMobileMenu = useCallback(() => {
     setMobileMenuPath(normalizedPath);
@@ -127,49 +172,52 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
     setMobileMenuPath(null);
   }, []);
 
-  const handleViewChange = useCallback((nextView: ViewType) => {
-    setViewType(nextView);
+  const handleViewChange = useCallback(
+    (nextView: ViewType) => {
+      propsSetViewType?.(nextView);
+      setPendingTabState({ tab: nextView, fromPath: normalizedPath });
 
-    if (nextView === "shops") {
-      setSelectedCategory("shops");
-      router.push("/shops");
-      return;
-    }
+      if (nextView === "shops") {
+        setSelectedCategory("shops");
+        return;
+      }
 
-    if (nextView === "products") {
-      setSelectedCategory("products");
-      router.push("/products");
-      return;
-    }
+      if (nextView === "products") {
+        setSelectedCategory("products");
+        return;
+      }
 
-    if (nextView === "serviceProviders") {
-      setSelectedCategory("providers");
-      router.push("/providers");
-      return;
-    }
+      if (nextView === "serviceProviders") {
+        setSelectedCategory("providers");
+        return;
+      }
 
-    setSelectedCategory("services");
-    router.push("/services");
-  }, [router, setSelectedCategory, setViewType]);
+      setSelectedCategory("services");
+    },
+    [normalizedPath, propsSetViewType, setSelectedCategory],
+  );
 
   const handleFeaturedClick = useCallback(() => {
-    router.push("/featured");
-  }, [router]);
+    setPendingTabState({ tab: "featured", fromPath: normalizedPath });
+  }, [normalizedPath]);
 
   const handleDealsClick = useCallback(() => {
-    router.push("/deals");
-  }, [router]);
+    setPendingTabState({ tab: "deals", fromPath: normalizedPath });
+  }, [normalizedPath]);
 
   const handleNewClick = useCallback(() => {
-    router.push("/new");
-  }, [router]);
+    setPendingTabState({ tab: "new", fromPath: normalizedPath });
+  }, [normalizedPath]);
 
-  const handleCategoryChange = useCallback((category: string) => {
-    setSelectedNavbarCategory(viewType, category);
-  }, [viewType, setSelectedNavbarCategory]);
+  const handleCategoryChange = useCallback(
+    (category: string) => {
+      setSelectedNavbarCategory(effectiveViewType, category);
+    },
+    [effectiveViewType, setSelectedNavbarCategory],
+  );
 
   return (
-    <header role="banner" className="relative z-50">
+    <header ref={headerRef} role="banner" className="sticky top-0 z-50">
       <NavbarRowTwo
         onOpenMobileMenu={handleOpenMobileMenu}
         mobileMenuTriggerRef={mobileMenuTriggerRef}
@@ -184,8 +232,8 @@ export const NavbarShell = memo(function NavbarShell({ viewType: propsViewType, 
       />
       {showNavbarRowFour ? (
         <NavbarRowFour
-          viewType={viewType}
-          activeCategory={selectedNavbarCategories[viewType]}
+          viewType={effectiveViewType}
+          activeCategory={selectedNavbarCategories[effectiveViewType]}
           onCategoryChange={handleCategoryChange}
         />
       ) : null}

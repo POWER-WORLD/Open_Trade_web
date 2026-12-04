@@ -26,7 +26,7 @@ export const SidebarShell = memo(function SidebarShell({
   onClose,
   headerRight,
   variant = "plain",
-  stickyTopClassName = "top-[calc(var(--navbar-row4-top,108px)+12px)]",
+  stickyTopClassName = "top-[calc(var(--navbar-sidebar-top,var(--navbar-row4-top,108px))+12px)]",
   triggerRef,
 }: SidebarShellProps) {
   const drawerRef = useRef<HTMLDivElement | null>(null);
@@ -117,7 +117,7 @@ export const SidebarShell = memo(function SidebarShell({
       <aside
         aria-label={title}
         role="complementary"
-        className={`hidden lg:col-span-2 lg:flex flex-col self-start w-full sticky ${stickyTopClassName} max-h-[calc(100vh-var(--navbar-row4-top,108px)-24px)]`}
+        className={`hidden lg:col-span-2 lg:flex flex-col self-start w-full sticky ${stickyTopClassName} max-h-[calc(100vh-var(--navbar-sidebar-top,var(--navbar-row4-top,108px))-24px)]`}
       >
         <div className="flex flex-col h-full bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <SidebarHeader title={title} icon={icon} rightSlot={headerRight} />

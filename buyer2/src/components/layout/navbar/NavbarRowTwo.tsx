@@ -220,7 +220,7 @@ export const NavbarRowTwo = memo(function NavbarRowTwo({
     <nav
       id="navbar-row-2"
       aria-label="Main marketplace navigation"
-      className={`sticky top-0 z-50 bg-white/95 backdrop-blur-md py-2 text-slate-800 transition-shadow duration-200 lg:py-2 border-b border-gray-200/80 ${
+      className={`relative z-30 bg-white/95 backdrop-blur-md py-2 text-slate-800 transition-shadow duration-200 border-b border-gray-200/80 ${
         isScrolled ? "shadow-md" : "shadow-xs"
       }`}
     >
@@ -271,22 +271,22 @@ const NavbarLogo = memo(function NavbarLogo({
 
   return (
     <div className="flex w-full items-center justify-between lg:w-auto">
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         <Link
           href="/"
           id="logo"
-          className="flex items-center cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          className="flex shrink-0 items-center cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           aria-label="OpenedTrade homepage"
         >
           <OpenedTradeLogo size="md" />
         </Link>
         <Link
           href={addressHref}
-          className="flex max-w-[170px] items-center gap-2 rounded-xl border border-transparent px-2.5 py-1 text-left transition-all hover:bg-amber-50/70 hover:border-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          className="hidden xs:flex sm:flex max-w-[130px] sm:max-w-[170px] min-w-0 items-center gap-1.5 sm:gap-2 rounded-xl border border-transparent px-2 py-1 text-left transition-all hover:bg-amber-50/70 hover:border-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           aria-label={`Deliver to ${deliveryLabel}`}
         >
-          <span aria-hidden="true" className="text-base leading-none">🇮🇳</span>
-          <div className="leading-tight">
+          <span aria-hidden="true" className="text-base leading-none shrink-0">🇮🇳</span>
+          <div className="min-w-0 leading-tight">
             <div className="text-[10px] font-medium text-slate-500">Deliver to</div>
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 sm:text-sm">
               <span className="truncate">{deliveryLabel}</span>
@@ -295,7 +295,7 @@ const NavbarLogo = memo(function NavbarLogo({
         </Link>
       </div>
 
-      <div className="flex lg:hidden items-center space-x-2 sm:space-x-3">
+      <div className="flex lg:hidden shrink-0 items-center space-x-1.5 sm:space-x-3">
         <Link
           href="/messages"
           className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-amber-50 hover:text-amber-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
@@ -448,7 +448,7 @@ const NavbarSearch = memo(function NavbarSearch() {
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             onKeyDown={handleKeyDown}
-            className="w-full px-3.5 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none bg-transparent"
+            className="w-full px-3.5 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none bg-transparent [&::-webkit-search-cancel-button]:hidden"
             placeholder="Search products, shops, services & providers..."
             aria-label="Search query"
             autoComplete="off"
@@ -511,23 +511,51 @@ const NavbarActions = memo(function NavbarActions({
   const router = useRouter();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const triggerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const greetingName = useMemo(() => getBuyerGreetingName(userDisplayName), [userDisplayName]);
   const cartHref = loggedIn ? "/cart" : "/login?redirectAfterLogin=%2Fcart";
 
-  // Handle clicking outside to close account dropdown
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimeoutRef.current !== null) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+  }, []);
+
+  const handleOpenMenu = useCallback(() => {
+    clearCloseTimer();
+    setAccountMenuOpen(true);
+  }, [clearCloseTimer]);
+
+  const handleScheduleCloseMenu = useCallback(() => {
+    clearCloseTimer();
+    closeTimeoutRef.current = setTimeout(() => {
+      setAccountMenuOpen(false);
+    }, 150);
+  }, [clearCloseTimer]);
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, [clearCloseTimer]);
+
+  // Handle clicking outside or Escape to close account dropdown
   useEffect(() => {
     if (!accountMenuOpen) return;
 
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        clearCloseTimer();
         setAccountMenuOpen(false);
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        clearCloseTimer();
         setAccountMenuOpen(false);
+        triggerBtnRef.current?.focus();
       }
     };
 
@@ -538,14 +566,15 @@ const NavbarActions = memo(function NavbarActions({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, clearCloseTimer]);
 
   const handleLogout = useCallback(() => {
+    clearCloseTimer();
     logout();
     onLoggedOut();
     setAccountMenuOpen(false);
     router.push("/login");
-  }, [onLoggedOut, router]);
+  }, [clearCloseTimer, onLoggedOut, router]);
 
   return (
     <div className="hidden items-center space-x-2.5 lg:flex xl:space-x-4">
@@ -554,12 +583,16 @@ const NavbarActions = memo(function NavbarActions({
         ref={dropdownRef}
         id="account-dropdown"
         className="relative group"
-        onMouseEnter={() => setAccountMenuOpen(true)}
-        onMouseLeave={() => setAccountMenuOpen(false)}
+        onMouseEnter={handleOpenMenu}
+        onMouseLeave={handleScheduleCloseMenu}
       >
         <button
+          ref={triggerBtnRef}
           type="button"
-          onClick={() => setAccountMenuOpen((prev) => !prev)}
+          onClick={() => {
+            clearCloseTimer();
+            setAccountMenuOpen((prev) => !prev);
+          }}
           className="border border-transparent hover:border-amber-200 hover:bg-amber-50/60 px-3 py-1.5 rounded-xl transition-all flex items-center space-x-2.5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
           aria-label="Account and user options menu"
           aria-haspopup="menu"
@@ -583,17 +616,19 @@ const NavbarActions = memo(function NavbarActions({
           </div>
         </button>
 
-        {/* Dropdown Menu */}
+        {/* Hover bridge (pt-2) + Dropdown Menu — zero cursor gap between trigger and panel */}
         <div
           id="account-dropdown-menu"
           role="menu"
           aria-label="Account menu options"
-          className={`absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-2xl transition-all duration-200 ${
+          aria-hidden={!accountMenuOpen}
+          className={`absolute right-0 top-full z-50 w-80 pt-2 transition-all duration-150 ${
             accountMenuOpen
-              ? "opacity-100 visible translate-y-0"
-              : "opacity-0 invisible -translate-y-2 pointer-events-none"
+              ? "opacity-100 visible translate-y-0 pointer-events-auto"
+              : "opacity-0 invisible -translate-y-1 pointer-events-none"
           }`}
         >
+          <div className="rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-2xl">
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
             {loggedIn ? (
               <p className="text-sm text-center text-slate-700">
@@ -741,6 +776,7 @@ const NavbarActions = memo(function NavbarActions({
                 </li>
               </ul>
             </div>
+          </div>
           </div>
         </div>
       </div>

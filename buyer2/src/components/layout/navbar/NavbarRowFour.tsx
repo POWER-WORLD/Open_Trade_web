@@ -254,7 +254,7 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
     <nav
       id={`navbar-row-4-${labelSuffix.toLowerCase()}`}
       aria-label={`${labelSuffix} categories`}
-      className="group sticky top-[var(--navbar-row4-top)] z-30 overflow-hidden border-b border-gray-200/80 bg-white/95 backdrop-blur-md py-1.5 shadow-2xs"
+      className="group relative z-10 overflow-hidden border-b border-gray-200/80 bg-white/95 backdrop-blur-md py-1.5 shadow-2xs"
     >
       <div className="relative mx-auto max-w-[1920px] px-3 md:px-4 lg:px-5 xl:px-6">
         {/* Left Arrow Button */}
@@ -262,8 +262,8 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
           type="button"
           onClick={() => scroll("left")}
           disabled={!canScrollLeft}
-          className={`hidden lg:flex absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-all duration-200 translate-x-2 hover:border-amber-400 hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-0 disabled:pointer-events-none ${
-            canScrollLeft ? "group-hover:opacity-100" : "opacity-0"
+          className={`hidden lg:flex absolute left-2 top-1/2 -translate-y-1/2 z-10 bg-white/95 border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-all duration-200 hover:border-amber-400 hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-0 disabled:pointer-events-none ${
+            canScrollLeft ? "opacity-90 group-hover:opacity-100" : "opacity-0"
           }`}
           aria-label={`Scroll ${labelSuffix} categories left`}
         >
@@ -273,7 +273,7 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
         {/* Scrollable Container */}
         <div
           ref={scrollRef}
-          className="hide-scrollbar flex items-center space-x-2 overflow-x-auto px-0.5 pb-0.5 scroll-smooth overscroll-x-contain"
+          className="hide-scrollbar flex items-center space-x-2 overflow-x-auto px-0.5 py-0.5 scroll-smooth overscroll-x-contain"
         >
           {dynamicCategories.map((cat) => {
             const bgGradient = cat.bgFrom ? `bg-gradient-to-br ${cat.bgFrom} ${cat.bgTo}` : "bg-amber-50";
@@ -320,8 +320,8 @@ const NavbarCategoryNav = memo(function NavbarCategoryNav({
           type="button"
           onClick={() => scroll("right")}
           disabled={!canScrollRight}
-          className={`hidden lg:flex absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-all duration-200 -translate-x-2 hover:border-amber-400 hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-0 disabled:pointer-events-none ${
-            canScrollRight ? "group-hover:opacity-100" : "opacity-0"
+          className={`hidden lg:flex absolute right-2 top-1/2 -translate-y-1/2 z-10 bg-white/95 border border-slate-200 shadow-md rounded-full w-8 h-8 items-center justify-center text-slate-600 transition-all duration-200 hover:border-amber-400 hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer disabled:opacity-0 disabled:pointer-events-none ${
+            canScrollRight ? "opacity-90 group-hover:opacity-100" : "opacity-0"
           }`}
           aria-label={`Scroll ${labelSuffix} categories right`}
         >
